@@ -3540,7 +3540,7 @@ export class Communities {
   /**
    * List communities
    *
-   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
    */
   public static listCommunities<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -3661,7 +3661,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4099,6 +4099,64 @@ export class Communities {
   }
 
   /**
+   * Mute a space, or clear your mute
+   *
+   * For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.
+   */
+  public static setSpaceSubscription<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      spaceId: string;
+      body:
+        | {
+            state: "muted";
+            /**
+             * When the mute ends. Omit or null to mute until you change it
+             */
+            mutedUntil?: string | null;
+          }
+        | {
+            state: "none";
+          };
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    SetSpaceSubscriptionResponses,
+    SetSpaceSubscriptionErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "spaceId" },
+            { key: "body", map: "body" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetSpaceSubscriptionResponses,
+      SetSpaceSubscriptionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/spaces/{spaceId}/subscription",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
    * Link a course, download, or community into a space
    *
    * Requires `communities:write` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.
@@ -4225,7 +4283,7 @@ export class Communities {
   /**
    * List the members of a community
    *
-   * For a caller who holds `communities:read` or `communities:moderate` on the community, or is a member of it; anyone else gets 404, as for a community that does not exist. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
+   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4278,7 +4336,7 @@ export class Communities {
   /**
    * List the members, requests and invitations of a space
    *
-   * For a caller who can open the space or holds `communities:moderate` on its community; anyone else gets 404, as for a space the community does not have. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A caller with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
+   * For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
    */
   public static listCommunitySpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4697,62 +4755,6 @@ export class Communities {
       url: "/api/communities/{communityId}/spaces/{spaceId}/departure",
       ...options,
       ...params,
-    });
-  }
-
-  /**
-   * Mute a space, or clear your mute
-   *
-   * For anyone who can open the space. `muted` stops its activity notifying you, until `mutedUntil` when given; mentions, actions on you and moderation work still notify. `none` clears the mute.
-   */
-  public static setSpaceSubscription<ThrowOnError extends boolean = false>(
-    parameters: {
-      spaceId: string;
-      body:
-        | {
-            state: "muted";
-            /**
-             * When the mute ends. Omit or null to mute until you change it
-             */
-            mutedUntil?: string | null;
-          }
-        | {
-            state: "none";
-          };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    SetSpaceSubscriptionResponses,
-    SetSpaceSubscriptionErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "spaceId" },
-            { key: "body", map: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetSpaceSubscriptionResponses,
-      SetSpaceSubscriptionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/spaces/{spaceId}/subscription",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
     });
   }
 

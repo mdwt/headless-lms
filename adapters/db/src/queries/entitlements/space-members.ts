@@ -13,7 +13,7 @@ import type {
 } from "@headless-lms/core/types";
 import { opensEverySpace, opensSpaceWith } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { covers, standingOf } from "../reach.js";
+import { standingOf } from "../reach.js";
 import { personCtes, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
@@ -77,8 +77,8 @@ export async function listSpaceMembers(
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const sees = sql`(
-    ${covers(scope.moderates, sql`s.community_id`)}
-    or ${opensSpaceWith(standingOf(scope), org, sql`${scope.viewerId}`, sql`s.id`)}
+    ${standingOf(scope, scope)(sql`s.community_id`).moderates}
+    or ${opensSpaceWith(standingOf(scope, scope), org, sql`${scope.viewerId}`, sql`s.id`)}
   )`;
   const search = query.search?.trim();
   const result = await db.execute<SpaceMemberRecord>(sql`
@@ -101,7 +101,7 @@ export async function listSpaceMembers(
         and sm.space_id = ${spaceId}
         and sm.community_id = ${communityId}
         and v.found
-        and (${covers(scope.moderates, sql`sm.community_id`)} or sm.status = 'active')
+        and (${standingOf(scope, scope)(sql`sm.community_id`).moderates} or sm.status = 'active')
         and not ${opensEverySpace(defaults, org, sql`sm.org_user_id`, sql`sm.community_id`)}
     ),
     searched as (
@@ -163,11 +163,11 @@ export async function getSpaceMember(
   const defaults = ports.roles.defaults;
   const viewer = sql`${scope.viewerId}`;
   const sees = sql`(
-    ${covers(scope.moderates, sql`sm.community_id`)}
+    ${standingOf(scope, scope)(sql`sm.community_id`).moderates}
     or sm.org_user_id = ${viewer}
     or (
       sm.status = 'active'
-      and ${opensSpaceWith(standingOf(scope), sql`${orgId}`, viewer, sql`sm.space_id`)}
+      and ${opensSpaceWith(standingOf(scope, scope), sql`${orgId}`, viewer, sql`sm.space_id`)}
     )
   )`;
   const result = await db.execute<PlacementRecord>(sql`

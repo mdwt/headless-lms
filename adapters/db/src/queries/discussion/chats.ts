@@ -91,7 +91,7 @@ async function readChats(
   const { orgId, viewerId } = scope;
   const org = sql`${orgId}`;
   const viewer = sql`${viewerId}`;
-  const standing = standingOf(scope.communities);
+  const standing = standingOf(scope.communities, scope);
   const defaults = ports.roles.defaults;
   const community =
     "communityId" in target
@@ -304,7 +304,7 @@ async function readMessages(
   const { orgId, viewerId } = scope;
   const org = sql`${orgId}`;
   const viewer = sql`${viewerId}`;
-  const standing = standingOf(scope.communities);
+  const standing = standingOf(scope.communities, scope);
   const defaults = ports.roles.defaults;
   const moderates = standing(sql`c.community_id`).moderates;
   const participates = sql`exists (

@@ -98,7 +98,7 @@ function viewerOf(scope: NotificationsScope, ports: AutomationsQueryPorts): View
   return {
     org: sql`${scope.orgId}`,
     viewer: sql`${scope.viewerId}`,
-    standing: standingOf(scope.communities),
+    standing: standingOf(scope.communities, scope),
     scope,
     ports,
   };

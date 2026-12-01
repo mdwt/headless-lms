@@ -13,7 +13,7 @@ import { spaceMemberStatusSchema } from './entitlements.js';
 export const communityListItemSchema = communitySchema
   .extend({
     status: communityStatusSchema.describe(
-      '`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it',
+      '`draft`: only holders of `communities:read` on it see it. `published`: its members see it',
     ),
     thumbnailUrl: z
       .string()
@@ -32,7 +32,7 @@ export const communityListItemSchema = communitySchema
     member: z
       .boolean()
       .describe(
-        'Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`',
+        'Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true',
       ),
   })
   .strict();

@@ -9936,7 +9936,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.",
+        "description": "Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.",
         "parameters": [
           {
             "schema": {
@@ -10002,7 +10002,7 @@
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it."
+            "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
           }
         ],
         "responses": {
@@ -10047,7 +10047,7 @@
                               "draft",
                               "published"
                             ],
-                            "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                            "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                           },
                           "thumbnailAssetId": {
                             "nullable": true,
@@ -10165,7 +10165,7 @@
                           },
                           "member": {
                             "type": "boolean",
-                            "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                            "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                           }
                         },
                         "required": [
@@ -10408,7 +10408,7 @@
                         "draft",
                         "published"
                       ],
-                      "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                      "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                     },
                     "thumbnailAssetId": {
                       "nullable": true,
@@ -10526,7 +10526,7 @@
                     },
                     "member": {
                       "type": "boolean",
-                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                     }
                   },
                   "required": [
@@ -10706,7 +10706,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.",
+        "description": "Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -10754,7 +10754,7 @@
                         "draft",
                         "published"
                       ],
-                      "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                      "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                     },
                     "thumbnailAssetId": {
                       "nullable": true,
@@ -10872,7 +10872,7 @@
                     },
                     "member": {
                       "type": "boolean",
-                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                     }
                   },
                   "required": [
@@ -11202,7 +11202,7 @@
                         "draft",
                         "published"
                       ],
-                      "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                      "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                     },
                     "thumbnailAssetId": {
                       "nullable": true,
@@ -11320,7 +11320,7 @@
                     },
                     "member": {
                       "type": "boolean",
-                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                     }
                   },
                   "required": [
@@ -12642,17 +12642,17 @@
                       "maximum": 9007199254740991,
                       "description": "Of those flags, the ones that are resolved."
                     },
-                    "grantsLapsed": {
+                    "lapsedGrantHolders": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`."
+                      "description": "People who had a grant that opens the community, to it or to a bundle that holds it now, expire in the last 30 days: not revoked, with `expiresAt` in that window and past. Each person counts once, however many of their grants expired."
                     },
-                    "grantsRenewed": {
+                    "renewedGrantHolders": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "People who hold such an expired grant and can open the community now through another, active grant. Each person counts once."
+                      "description": "Of the people in `lapsedGrantHolders`, those who hold an active grant that opens the community now. Each person counts once."
                     }
                   },
                   "required": [
@@ -12662,8 +12662,8 @@
                     "messagesSent",
                     "flagsRaised",
                     "flagsResolved",
-                    "grantsLapsed",
-                    "grantsRenewed"
+                    "lapsedGrantHolders",
+                    "renewedGrantHolders"
                   ],
                   "additionalProperties": false
                 }
@@ -16092,6 +16092,239 @@
         }
       }
     },
+    "/api/communities/{communityId}/spaces/{spaceId}/subscription": {
+      "put": {
+        "operationId": "setSpaceSubscription",
+        "summary": "Mute a space, or clear your mute",
+        "tags": [
+          "Communities"
+        ],
+        "description": "For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "muted"
+                        ]
+                      },
+                      "mutedUntil": {
+                        "description": "When the mute ends. Omit or null to mute until you change it",
+                        "nullable": true,
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Mute it: its activity stops notifying you, except mentions and actions on you"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "none"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Neither follow nor mute it"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/communities/{communityId}/spaces/{spaceId}/links": {
       "post": {
         "operationId": "addSpaceLink",
@@ -17626,7 +17859,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who holds `communities:read` or `communities:moderate` on the community, or is a member of it; anyone else gets 404, as for a community that does not exist. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
+        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -17992,7 +18225,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who can open the space or holds `communities:moderate` on its community; anyone else gets 404, as for a space the community does not have. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A caller with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
+        "description": "For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -32291,231 +32524,6 @@
                   ],
                   "additionalProperties": false
                 }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/spaces/{spaceId}/subscription": {
-      "put": {
-        "operationId": "setSpaceSubscription",
-        "summary": "Mute a space, or clear your mute",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For anyone who can open the space. `muted` stops its activity notifying you, until `mutedUntil` when given; mentions, actions on you and moderation work still notify. `none` clears the mute.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": {
-                        "type": "string",
-                        "enum": [
-                          "muted"
-                        ]
-                      },
-                      "mutedUntil": {
-                        "description": "When the mute ends. Omit or null to mute until you change it",
-                        "nullable": true,
-                        "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-                      }
-                    },
-                    "required": [
-                      "state"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Mute it: its activity stops notifying you, except mentions and actions on you"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": {
-                        "type": "string",
-                        "enum": [
-                          "none"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "state"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Neither follow nor mute it"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },

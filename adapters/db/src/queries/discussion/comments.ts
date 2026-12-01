@@ -96,7 +96,7 @@ function lessonSide(scope: CommentsScope) {
 }
 
 function postSide(scope: CommentsScope) {
-  const standing = standingOf(scope.communities);
+  const standing = standingOf(scope.communities, scope);
   return {
     visible: postVisibleWith(standing, sql`${scope.orgId}`, sql`${scope.viewerId}`, sql`p`),
     moderates: standing(sql`p.community_id`).moderates,

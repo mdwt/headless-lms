@@ -4288,7 +4288,7 @@ export type ListCommunitiesData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it.
+     * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.
      */
     status?: "draft" | "published";
   };
@@ -4352,7 +4352,7 @@ export type ListCommunitiesResponses = {
       slug: string;
       description: string;
       /**
-       * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+       * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
        */
       status: "draft" | "published";
       thumbnailAssetId: string | null;
@@ -4397,7 +4397,7 @@ export type ListCommunitiesResponses = {
        */
       spaceCount: number;
       /**
-       * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+       * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
        */
       member: boolean;
     }>;
@@ -4489,7 +4489,7 @@ export type CreateCommunityResponses = {
     slug: string;
     description: string;
     /**
-     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
      */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
@@ -4534,7 +4534,7 @@ export type CreateCommunityResponses = {
      */
     spaceCount: number;
     /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
      */
     member: boolean;
   };
@@ -4683,7 +4683,7 @@ export type GetCommunityResponses = {
     slug: string;
     description: string;
     /**
-     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
      */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
@@ -4728,7 +4728,7 @@ export type GetCommunityResponses = {
      */
     spaceCount: number;
     /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
      */
     member: boolean;
   };
@@ -4861,7 +4861,7 @@ export type UpdateCommunityResponses = {
     slug: string;
     description: string;
     /**
-     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
      */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
@@ -4906,7 +4906,7 @@ export type UpdateCommunityResponses = {
      */
     spaceCount: number;
     /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
      */
     member: boolean;
   };
@@ -5344,13 +5344,13 @@ export type GetCommunityAnalyticsResponses = {
      */
     flagsResolved: number;
     /**
-     * Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`.
+     * People who had a grant that opens the community, to it or to a bundle that holds it now, expire in the last 30 days: not revoked, with `expiresAt` in that window and past. Each person counts once, however many of their grants expired.
      */
-    grantsLapsed: number;
+    lapsedGrantHolders: number;
     /**
-     * People who hold such an expired grant and can open the community now through another, active grant. Each person counts once.
+     * Of the people in `lapsedGrantHolders`, those who hold an active grant that opens the community now. Each person counts once.
      */
-    grantsRenewed: number;
+    renewedGrantHolders: number;
   };
 };
 
@@ -6493,6 +6493,86 @@ export type SetSpaceTopicsResponses = {
 };
 
 export type SetSpaceTopicsResponse = SetSpaceTopicsResponses[keyof SetSpaceTopicsResponses];
+
+export type SetSpaceSubscriptionData = {
+  body:
+    | {
+        state: "muted";
+        /**
+         * When the mute ends. Omit or null to mute until you change it
+         */
+        mutedUntil?: string | null;
+      }
+    | {
+        state: "none";
+      };
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/subscription";
+};
+
+export type SetSpaceSubscriptionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetSpaceSubscriptionError =
+  SetSpaceSubscriptionErrors[keyof SetSpaceSubscriptionErrors];
+
+export type SetSpaceSubscriptionResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
 
 export type AddSpaceLinkData = {
   body: {
@@ -13000,85 +13080,6 @@ export type UpdateMemberProfileResponses = {
 
 export type UpdateMemberProfileResponse =
   UpdateMemberProfileResponses[keyof UpdateMemberProfileResponses];
-
-export type SetSpaceSubscriptionData = {
-  body:
-    | {
-        state: "muted";
-        /**
-         * When the mute ends. Omit or null to mute until you change it
-         */
-        mutedUntil?: string | null;
-      }
-    | {
-        state: "none";
-      };
-  path: {
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/spaces/{spaceId}/subscription";
-};
-
-export type SetSpaceSubscriptionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetSpaceSubscriptionError =
-  SetSpaceSubscriptionErrors[keyof SetSpaceSubscriptionErrors];
-
-export type SetSpaceSubscriptionResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
 
 export type ReportProgressData = {
   body: {

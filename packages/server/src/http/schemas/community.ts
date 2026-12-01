@@ -43,7 +43,7 @@ export const CommunitiesQuery = ListQuery.extend({
   status: communityStatusSchema
     .optional()
     .describe(
-      'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it.',
+      'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.',
     ),
 });
 type _CommunitiesQueryMatches = Matches<DomainCommunitiesQuery, z.infer<typeof CommunitiesQuery>>;

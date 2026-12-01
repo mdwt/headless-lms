@@ -25,7 +25,7 @@ import {
   refusals,
 } from '../schemas/index.js';
 
-const SEES = `A caller sees a community they hold \`communities:read\` or \`communities:moderate\` on in any status, and a published community an active grant opens to them.`;
+const SEES = `A caller sees a community they are a member of: one they hold \`communities:read\` on, in any status, and a published community an active grant opens to them. \`communities:moderate\` counts only inside a community the caller is a member of.`;
 const LOCKED = `A space the caller cannot open comes back with \`locked\` true, without its description, capacity, settings, topics, links and subscription.`;
 const RETURNS_COMMUNITY = `Returns the community as \`getCommunity\` does.`;
 const RETURNS_SPACE = `Returns the space as \`getSpace\` does.`;

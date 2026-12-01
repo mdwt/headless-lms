@@ -3125,7 +3125,7 @@
     {
       "name": "list_communities",
       "title": "List communities",
-      "description": "Search and page through the communities the caller sees: every community they hold communities:read or communities:moderate on, drafts included, and the published communities a grant opens to them. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
+      "description": "Search and page through the communities the caller sees: every community they hold communities:read on, drafts included, and the published communities a grant opens to them. communities:moderate counts only inside a community the caller is a member of. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3159,7 +3159,7 @@
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it."
+          "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
         }
       ]
     },
@@ -3666,7 +3666,7 @@
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A holder of communities:moderate on the community sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
+      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,

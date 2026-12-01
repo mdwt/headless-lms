@@ -145,7 +145,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
     const orgId = sql`${scope.orgId}`;
     const community = sql`${communityId}`;
     const badgeOf = (orgUserId: SQL) => badgeJson(defaults, orgId, orgUserId, community);
-    const standing = standingOf(scope.communities);
+    const standing = standingOf(scope.communities, scope);
     const visible = (post: SQL) => postVisibleWith(standing, orgId, sql`${scope.viewerId}`, post);
     const result = await this.db.execute<FlagRecord>(sql`
       with flag as (

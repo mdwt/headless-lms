@@ -99,7 +99,7 @@ async function readSpaces(
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
   const viewer = sql`${scope.viewerId}`;
-  const standing = standingOf(scope);
+  const standing = standingOf(scope, scope);
   const defaults = ports.roles.defaults;
   const result = await db.execute<SpaceRecord>(sql`
     with community as (
@@ -109,10 +109,7 @@ async function readSpaces(
       from communities c
       where c.org_id = ${orgId}
         and c.id = ${communityId}
-        and (
-          ${standing(sql`c.id`).moderates}
-          or ${communityMemberWith(standing, org, viewer, sql`c.id`)}
-        )
+        and ${communityMemberWith(standing, org, viewer, sql`c.id`)}
     )
     select community.published as community_published,
       s.org_id, s.id, s.community_id, s.name, s.seq, s.access_rule,
