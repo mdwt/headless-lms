@@ -37,7 +37,9 @@ describe("withMentionNames", () => {
     ).toBe("Thanks @Emma Adams and @James Park, see @Emma Adams");
   });
 
-  it("leaves a token it has no name for as it is", () => {
-    expect(withMentionNames("Ask <@ou_gone>", [])).toBe("Ask <@ou_gone>");
+  it("shows a person no longer in the organization as a deleted user", () => {
+    expect(withMentionNames("What do you think <@orm_gone>?", [])).toBe(
+      "What do you think @Deleted user?",
+    );
   });
 });

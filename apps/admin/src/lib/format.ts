@@ -11,10 +11,12 @@ export function fullName(p: {
   return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
 }
 
+export const DELETED_USER = "Deleted user";
+
 export function authorName(
   p: { firstName?: string | null; lastName?: string | null; email?: string | null } | null,
 ): string {
-  return p ? fullName(p) : "Deleted user";
+  return p ? fullName(p) : DELETED_USER;
 }
 
 export function personLines(
@@ -111,8 +113,8 @@ export function withMentionNames(
   mentions: { orgUserId: string; name: string }[],
 ): string {
   const names = new Map(mentions.map((mention) => [mention.orgUserId, mention.name]));
-  return body.replace(MENTION, (token, orgUserId: string) => {
-    const name = names.get(orgUserId);
-    return name === undefined ? token : `@${name}`;
-  });
+  return body.replace(
+    MENTION,
+    (_token, orgUserId: string) => `@${names.get(orgUserId) ?? DELETED_USER}`,
+  );
 }
