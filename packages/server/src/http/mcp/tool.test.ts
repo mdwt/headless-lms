@@ -204,4 +204,32 @@ describe('runTool', () => {
       expect.objectContaining({ tool: 'probe', status: 404 }),
     );
   });
+
+  it('logs the ids a refused call named, and no other argument', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    const named = defineTool({
+      name: 'probe',
+      title: 'Probe',
+      description: 'Probe',
+      kind: 'write',
+      idempotent: false,
+      openWorld: false,
+      input: z.object({ courseId: z.string(), key: z.string(), body: z.string() }),
+      call: () => Promise.reject(new NotFoundError('Course', 'crs_1')),
+    });
+    await runTool(
+      named,
+      { courseId: 'crs_1', key: 'admin', body: 'private text' },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool refused',
+      expect.objectContaining({
+        tool: 'probe',
+        status: 404,
+        ids: { courseId: 'crs_1', key: 'admin' },
+      }),
+    );
+  });
 });

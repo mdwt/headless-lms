@@ -58,31 +58,46 @@ export function toToolResult(data: unknown): ToolResult {
   };
 }
 
-function describeFailure(error: unknown, tool: Tool, ctx: ToolContext): string {
+type Subject = { tool: string; orgId: string; actorId: string; ids: Record<string, string> };
+
+function idsOf(args: unknown): Record<string, string> {
+  if (args === null || typeof args !== 'object') {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(args).filter(
+      (entry): entry is [string, string] =>
+        (entry[0].endsWith('Id') || entry[0] === 'key') && typeof entry[1] === 'string',
+    ),
+  );
+}
+
+function describeFailure(error: unknown, subject: Subject, ctx: ToolContext): string {
   const known = classifyError(error);
   if (known) {
     ctx.container.logger.info('mcp tool refused', {
-      tool: tool.name,
+      ...subject,
       status: known.status,
       error: known.error,
       message: known.message,
-      orgId: ctx.caller.orgId,
-      actorId: ctx.caller.orgUserId,
       ...refusalSubject(error),
     });
     return known.message;
   }
   ctx.container.logger.error('mcp tool failed', {
     err: error instanceof Error ? error : new Error(String(error)),
-    tool: tool.name,
-    orgId: ctx.caller.orgId,
-    actorId: ctx.caller.orgUserId,
+    ...subject,
   });
   return `Internal error (request ${ctx.requestId})`;
 }
 
 export async function runTool(tool: Tool, args: unknown, ctx: ToolContext): Promise<ToolResult> {
-  const subject = { tool: tool.name, orgId: ctx.caller.orgId, actorId: ctx.caller.orgUserId };
+  const subject: Subject = {
+    tool: tool.name,
+    orgId: ctx.caller.orgId,
+    actorId: ctx.caller.orgUserId,
+    ids: idsOf(args),
+  };
   const input = tool.input.safeParse(args);
   if (!input.success) {
     ctx.container.logger.info('mcp tool input refused', {
@@ -99,7 +114,11 @@ export async function runTool(tool: Tool, args: unknown, ctx: ToolContext): Prom
   try {
     const result = await tool.call(input.data, ctx);
     if (result === null || result === false) {
-      ctx.container.logger.info('mcp tool refused', { ...subject, status: 404, error: 'not_found' });
+      ctx.container.logger.info('mcp tool refused', {
+        ...subject,
+        status: 404,
+        error: 'not_found',
+      });
       return toolError('Not found.');
     }
     const shaped = toToolResult(
@@ -111,6 +130,6 @@ export async function runTool(tool: Tool, args: unknown, ctx: ToolContext): Prom
     });
     return shaped;
   } catch (error) {
-    return toolError(describeFailure(error, tool, ctx));
+    return toolError(describeFailure(error, subject, ctx));
   }
 }
