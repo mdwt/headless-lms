@@ -15,7 +15,7 @@ export function ReactionBar({
   onReact,
 }: {
   reactions: ReactionCounts;
-  viewerReaction: ReactionEmoji | undefined;
+  viewerReaction: ReactionEmoji | null;
   canReact: boolean;
   onReact: (emoji: ReactionEmoji | null) => Promise<void>;
 }) {

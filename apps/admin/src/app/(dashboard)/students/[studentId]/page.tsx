@@ -26,12 +26,12 @@ export default async function StudentDetailPage({
   const { permissions } = await requirePermission("people:read");
   const canSeeAccess = permissions.has("access:read");
 
-  const [student, entitlements, analytics] = await Promise.all([
+  const [student, entitlements, progress] = await Promise.all([
     serverApi.getPerson(studentId),
     canSeeAccess
       ? serverApi.studentEntitlements(studentId, listParams)
       : Promise.resolve({ rows: [], total: 0, page: 1, pageSize: listParams.pageSize }),
-    serverApi.studentAnalytics(studentId),
+    serverApi.personProgress(studentId),
   ]);
 
   return (
@@ -39,7 +39,7 @@ export default async function StudentDetailPage({
       student={student}
       entitlements={entitlements}
       params={listParams}
-      analytics={analytics}
+      progress={progress}
     />
   );
 }

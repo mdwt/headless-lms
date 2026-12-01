@@ -6,13 +6,8 @@ import {
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
 import { createFileUrls } from "@headless-lms/core/assets";
-import {
-  AdminReportServiceImpl,
-  type SpaceOpenersReader,
-} from "@headless-lms/core/reporting/admin";
 import type { Mailer } from "@headless-lms/core/shared/mailer";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
-import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleIdentityRepository } from "./identity.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
@@ -58,19 +53,4 @@ export function organizationsOn(
     grants: () => ({ holdsAnyGrant: async () => false }),
     ...(defaultRoles && { defaultRoles }),
   });
-}
-
-export function adminReportsOn(
-  db: NodePgDatabase,
-  spaces: SpaceOpenersReader = { everySpaceOpeners: async () => [] },
-): { admin: AdminReportServiceImpl; organizations: OrganizationServiceImpl } {
-  const organizations = organizationsOn(db);
-  const admin = new AdminReportServiceImpl({
-    repo: new DrizzleAdminRepository(db),
-    permissions: organizations,
-    people: organizations,
-    spaces,
-    events: { findEvent: async () => null },
-  });
-  return { admin, organizations };
 }

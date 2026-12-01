@@ -91,33 +91,7 @@ const QUERY_SECRETS_REASON =
   "A query never reads the auth provider's tables or stored credentials (docs/api-design.md, rule 4).";
 
 const KNOWN_VIOLATIONS = {
-  pagedRepositoryMethods: [
-    {
-      issue: 54,
-      methods: [
-        "ContentRepository.listCourses",
-        "ContentRepository.listContent",
-        "ContentRepository.listDownloads",
-        "ContentRepository.listBundles",
-        "DiscussionRepository.listCommentThreadsByPost",
-        "DiscussionRepository.listComments",
-        "DiscussionRepository.listPublishedPosts",
-        "DiscussionRepository.listPostsByAuthor",
-        "DiscussionRepository.listBookmarkedPosts",
-        "DiscussionRepository.listChatsForUser",
-        "DiscussionRepository.listMessages",
-        "EntitlementsRepository.listSpaceMembers",
-      ],
-    },
-    {
-      issue: 55,
-      methods: [
-        "AdminReportRepository.communityMembers",
-        "AdminReportRepository.spaceRoster",
-        "MemberReportRepository.directory",
-      ],
-    },
-  ],
+  pagedRepositoryMethods: [],
   foreignSqlInRepositories: [],
 };
 
@@ -179,26 +153,6 @@ const REPOSITORY_SCHEMA = [
   { files: ["integrations.ts"], schema: ["integrations"], owner: "integrations" },
   { files: ["credentials.ts"], schema: ["credentials"], owner: "the credentials store" },
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
-  {
-    files: ["admin.ts", "member.ts", "event-reports.ts", "reporting-access.ts"],
-    schema: [
-      "organizations",
-      "roles",
-      "settings",
-      "content",
-      "entitlements",
-      "discussion",
-      "automations",
-      "assets",
-      "progress",
-      "integrations",
-      "credentials",
-      "outbox",
-      "reporting",
-    ],
-    message:
-      "reporting reads every context's tables except identity's and better-auth's; people come through organizations",
-  },
 ];
 
 module.exports = {

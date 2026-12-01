@@ -70,7 +70,8 @@ function CommunityMembersTableInner({
     <section className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-pretty text-ink-3">
-          Everyone with access to this community, granted directly or through a bundle.
+          Everyone who holds this community, on its own or in a bundle, and the team who can read
+          it.
         </p>
         {canGrant && (
           <GrantAccessButton contentId={communityId} contentNoun="community" variant="secondary" />
@@ -85,7 +86,7 @@ function CommunityMembersTableInner({
         isFetching={!sameParams(table.params, params)}
         isError={false}
         refetch={() => router.refresh()}
-        getRowId={(m) => m.id}
+        getRowId={(m) => m.orgUserId}
         searchPlaceholder="Search by name or email…"
         emptyTitle="No members yet"
         emptyDescription="People appear here once they're granted the community, on its own or in a bundle."

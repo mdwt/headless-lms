@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  CourseAnalytics,
   CourseIdPathParam,
   CourseLearnersPage,
   CourseLearnersQuery,
@@ -9,8 +10,10 @@ import {
   EntitlementsPage,
   EntitlementsQuery,
   GrantEntitlement,
+  OrgUserIdParam,
+  Overview,
+  PersonProgress,
   RevokeEntitlement,
-  StudentIdParam,
 } from '../../schemas/index.js';
 import { defineTool, noInput, type Tool } from '../tool.js';
 
@@ -53,15 +56,16 @@ export const peopleTools: Tool[] = [
     call: (input, { container, caller }) => container.entitlements.revoke(input, caller.actor),
   }),
   defineTool({
-    name: 'get_dashboard',
-    title: 'Get dashboard',
+    name: 'get_overview',
+    title: 'Get overview',
     description:
-      'Published and draft course counts, active students, and access grants expiring soon.',
+      "The organization's overview figures: published courses, draft courses, people an active grant opens at least one content item to, active grants that expire within the next 14 days, and published events that have not ended. Needs analytics:read.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: noInput,
-    call: (_input, { container, caller }) => container.reporting.admin.overview(caller.actor),
+    output: Overview,
+    call: (_input, { container, caller }) => container.queries.reporting.getOverview(caller.actor),
   }),
   defineTool({
     name: 'get_enrollment_trend',
@@ -81,13 +85,14 @@ export const peopleTools: Tool[] = [
     name: 'get_course_analytics',
     title: 'Get course analytics',
     description:
-      'Enrolled, started and completed counts, average progress and per-activity engagement for one course.',
+      'The figures of one course over the people enrolled in it now, everyone an active grant opens it to, directly or through a bundle: how many are enrolled, how many opened a published activity, how many completed the course and their average progress percentage. activities has one entry per published activity in course order, with its title, its module and how many enrolled people opened and completed it. Needs progress:read on the course.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: CourseIdPathParam,
+    output: CourseAnalytics,
     call: ({ courseId }, { container, caller }) =>
-      container.reporting.admin.courseAnalytics(courseId, caller.actor),
+      container.queries.progress.getCourseAnalytics(courseId, caller.actor),
   }),
   defineTool({
     name: 'list_course_learners',
@@ -103,15 +108,16 @@ export const peopleTools: Tool[] = [
       container.queries.entitlements.listCourseLearners(courseId, query, caller.actor),
   }),
   defineTool({
-    name: 'get_student_analytics',
-    title: 'Get student analytics',
+    name: 'get_person_progress',
+    title: 'Get person progress',
     description:
-      "One student's enrolled, started and completed counts, average progress and progress in each course.",
+      "One person's progress in each course an active grant opens to them, directly or through a bundle: the course's title, its published activities, how many they completed, the percentage, and when they started, were last active and completed it, by course title. enrolled, started and completed count those courses and avgProgress is the mean of their percentages. Needs people:read.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: StudentIdParam,
-    call: ({ id }, { container, caller }) =>
-      container.reporting.admin.studentAnalytics(id, caller.actor),
+    input: OrgUserIdParam,
+    output: PersonProgress,
+    call: ({ orgUserId }, { container, caller }) =>
+      container.queries.progress.getPersonProgress(orgUserId, caller.actor),
   }),
 ];

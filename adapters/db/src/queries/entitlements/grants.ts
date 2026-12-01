@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
 import type { GrantsScope } from "@headless-lms/core/entitlements";
+import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type {
   EntitlementListItem,
   EntitlementSort,
@@ -18,6 +19,7 @@ import { pageBounds, toPage, type Counted } from "../page.js";
 
 export interface EntitlementsQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;
+  roles: OrgRoleSet;
 }
 
 type GrantRecord = Counted & {

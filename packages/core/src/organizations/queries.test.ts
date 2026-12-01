@@ -11,14 +11,14 @@ const entries: [string, (actor: Actor) => unknown][] = [
     'listRoleHolders',
     (actor) => organizationsQueryAccess.listRoleHolders(actor, 'crs_1', { page: 1, pageSize: 20 }),
   ],
-  ['listRoles', (actor) => organizationsQueryAccess.listRoles(actor)],
+  ['listRoles', (actor) => organizationsQueryAccess.listRoles(actor, {})],
   ['getRole', (actor) => organizationsQueryAccess.getRole(actor, 'admin')],
 ];
 
 describe('organizationsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(organizationsQueryAccess).sort()).toEqual(
-      entries.map(([name]) => name).sort(),
+      [...entries.map(([name]) => name), 'getOrganization'].sort(),
     );
   });
 
@@ -36,8 +36,49 @@ describe('organizationsQueryAccess', () => {
   it.each(entries.slice(3))('%s needs roles:read', (_name, scopeOf) => {
     const reader = actorWith({ id: 'ou_emma', orgId: 'org_acme', org: ['roles:read'] });
 
-    expect(scopeOf(reader)).toEqual({ orgId: 'org_acme', viewerId: 'ou_emma' });
+    expect(scopeOf(reader)).toMatchObject({ orgId: 'org_acme', viewerId: 'ou_emma' });
     expect(() => scopeOf(actorWith({ org: ['people:read'] }))).toThrow(ForbiddenError);
+  });
+
+  it('listRoles without the grantable filter puts no limit in the scope', () => {
+    const reader = actorWith({ id: 'ou_emma', orgId: 'org_acme', org: ['roles:read'] });
+
+    expect(organizationsQueryAccess.listRoles(reader, {})).toEqual({
+      orgId: 'org_acme',
+      viewerId: 'ou_emma',
+      grantable: null,
+    });
+    expect(organizationsQueryAccess.listRoles(reader, { grantable: false })).toMatchObject({
+      grantable: null,
+    });
+  });
+
+  it('listRoles with the grantable filter opens to api_keys:write and passes what the caller holds anywhere', () => {
+    const james = actorWith({
+      id: 'ou_james',
+      orgId: 'org_acme',
+      org: ['api_keys:write'],
+      content: { crs_1: ['courses:write'] },
+    });
+
+    expect(organizationsQueryAccess.listRoles(james, { grantable: true })).toEqual({
+      orgId: 'org_acme',
+      viewerId: 'ou_james',
+      grantable: ['api_keys:read', 'api_keys:write', 'courses:read', 'courses:write'],
+    });
+    expect(() => organizationsQueryAccess.listRoles(james, {})).toThrow(ForbiddenError);
+    expect(() =>
+      organizationsQueryAccess.listRoles(actorWith({ org: ['people:read'] }), { grantable: true }),
+    ).toThrow(ForbiddenError);
+    expect(
+      organizationsQueryAccess.listRoles(actorWith({ org: ['roles:read'] }), { grantable: true }),
+    ).toMatchObject({ grantable: ['roles:read'] });
+  });
+
+  it('getOrganization opens to every member of the organization', () => {
+    expect(
+      organizationsQueryAccess.getOrganization(actorWith({ id: 'ou_emma', orgId: 'org_acme' })),
+    ).toEqual({ orgId: 'org_acme', viewerId: 'ou_emma' });
   });
 
   it('does not open a person through a permission held on one item', () => {

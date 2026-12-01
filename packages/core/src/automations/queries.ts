@@ -1,6 +1,6 @@
-import type { PermissionReach } from '../content/index.js';
+import { communityReach, type CommunityScope } from '../discussion/index.js';
 import type { Actor } from '../shared/actor.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
   AutomationDetail,
   AutomationListItem,
@@ -16,18 +16,11 @@ import type {
   WebhookListItem,
 } from '../types/index.js';
 
-export interface NotificationsScope extends QueryScope {
-  reads: {
-    course: PermissionReach;
-    download: PermissionReach;
-    event: PermissionReach;
-    community: PermissionReach;
-    bundles: boolean;
-  };
-  moderates: {
-    course: PermissionReach;
-    community: PermissionReach;
-  };
+export interface NotificationsScope extends CommunityScope {
+  courses: { reads: PermissionReach; moderates: PermissionReach };
+  downloads: PermissionReach;
+  events: PermissionReach;
+  bundles: boolean;
 }
 
 export interface AutomationsQueries {
@@ -63,17 +56,11 @@ function notificationsScope(actor: Actor): NotificationsScope {
   return {
     orgId: actor.orgId,
     viewerId: actor.id,
-    reads: {
-      course: can.where('courses:read'),
-      download: can.where('downloads:read'),
-      event: can.where('events:read'),
-      community: can.where('communities:read'),
-      bundles: can.has('bundles:read'),
-    },
-    moderates: {
-      course: can.where('courses:moderate'),
-      community: can.where('communities:moderate'),
-    },
+    communities: communityReach(actor),
+    courses: { reads: can.where('courses:read'), moderates: can.where('courses:moderate') },
+    downloads: can.where('downloads:read'),
+    events: can.where('events:read'),
+    bundles: can.has('bundles:read'),
   };
 }
 

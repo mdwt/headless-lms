@@ -58,8 +58,11 @@ describe('automationsQueryAccess', () => {
     expect(automationsQueryAccess.listNotifications(member, { page: 1, pageSize: 20 })).toEqual({
       orgId: 'org_acme',
       viewerId: 'ou_james',
-      reads: { course: none, download: none, event: none, community: none, bundles: false },
-      moderates: { course: none, community: none },
+      communities: { reads: none, moderates: none },
+      courses: { reads: none, moderates: none },
+      downloads: none,
+      events: none,
+      bundles: false,
     });
   });
 
@@ -73,10 +76,10 @@ describe('automationsQueryAccess', () => {
 
     const scope = automationsQueryAccess.getUnreadCounts(moderator);
 
-    expect(scope.reads.bundles).toBe(true);
-    expect(scope.reads.community).toEqual({ org: false, content: ['cmy_1'] });
-    expect(scope.moderates.community).toEqual({ org: false, content: ['cmy_1'] });
-    expect(scope.reads.course).toEqual({ org: false, content: ['crs_1'] });
+    expect(scope.bundles).toBe(true);
+    expect(scope.communities.reads).toEqual({ org: false, content: ['cmy_1'] });
+    expect(scope.communities.moderates).toEqual({ org: false, content: ['cmy_1'] });
+    expect(scope.courses.reads).toEqual({ org: false, content: ['crs_1'] });
     expect(automationsQueryAccess.getNotification(moderator, 'ntf_1')).toEqual(scope);
   });
 });

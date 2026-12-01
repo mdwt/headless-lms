@@ -2,10 +2,10 @@ import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
 import {
   MENTION_PATTERN,
-  UNNAMED_MENTION,
   notificationExcerpt,
   type NotificationsScope,
 } from "@headless-lms/core/automations";
+import { UNNAMED } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -26,11 +26,13 @@ import {
   opensSpaceWith,
   type CommunityStandingOf,
 } from "../access.js";
-import { CONTENT_SETTINGS, covers, standingOfViewer } from "../content/reach.js";
+import { CONTENT_SETTINGS } from "../content/reach.js";
 import type { QueryDb } from "../db.js";
+import { postVisibleWith } from "../discussion/post-visible.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { personBadge, textArray, toDate } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
+import { covers, standingOf } from "../reach.js";
 
 export interface AutomationsQueryPorts {
   roles: OrgRoleSet;
@@ -94,10 +96,7 @@ function viewerOf(scope: NotificationsScope, ports: AutomationsQueryPorts): View
   return {
     org: sql`${scope.orgId}`,
     viewer: sql`${scope.viewerId}`,
-    standing: standingOfViewer({
-      reads: scope.reads.community,
-      moderates: scope.moderates.community,
-    }),
+    standing: standingOf(scope.communities),
     scope,
     ports,
   };
@@ -113,17 +112,7 @@ function activityPublished(activity: SQL): SQL {
 }
 
 function postShown(v: Viewer, post: SQL): SQL {
-  return sql`(
-    ${opensSpaceWith(v.standing, v.org, v.viewer, sql`${post}.space_id`)}
-    and (
-      ${post}.org_user_id = ${v.viewer}
-      or ${post}.status = 'published'
-      or (
-        ${post}.status in ('pending', 'removed')
-        and ${v.standing(sql`${post}.community_id`).moderates}
-      )
-    )
-  )`;
+  return postVisibleWith(v.standing, v.org, v.viewer, post);
 }
 
 function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
@@ -131,7 +120,7 @@ function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
   return sql<string | null>`(
     select case
       when bool_or(ct_part.org_user_id <> ${v.viewer}) then string_agg(
-        coalesce(ct_name.display_name, ${UNNAMED_MENTION}),
+        coalesce(ct_name.display_name, ${UNNAMED}),
         ', ' order by ct_part.org_user_id collate "C"
       ) filter (where ct_part.org_user_id <> ${v.viewer})
       when bool_or(ct_chat.kind = 'group') then 'Group chat'
@@ -162,7 +151,6 @@ function mentionNames(v: Viewer, body: SQL): SQL<Record<string, string>> {
 
 function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
   const { org, viewer, scope } = v;
-  const reads = scope.reads;
   const grantOpens = (contentId: SQL) => holdsActiveGrant(org, viewer, contentId);
   return sql`(
     select it_found.title, it_found.body,
@@ -173,7 +161,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       from courses it_course
       where ${type} = 'course' and it_course.org_id = ${org} and it_course.id = ${id}
         and (
-          ${covers(reads.course, sql`it_course.id`)}
+          ${covers(scope.courses.reads, sql`it_course.id`)}
           or (it_course.status = 'published' and ${grantOpens(sql`it_course.id`)})
         )
       union all
@@ -183,7 +171,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
         on it_held.org_id = it_activity.org_id and it_held.id = it_activity.course_id
       where ${type} = 'activity' and it_activity.org_id = ${org} and it_activity.id = ${id}
         and (
-          ${covers(reads.course, sql`it_activity.course_id`)}
+          ${covers(scope.courses.reads, sql`it_activity.course_id`)}
           or (
             it_held.status = 'published'
             and ${activityPublished(sql`it_activity`)}
@@ -195,7 +183,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       from downloads it_download
       where ${type} = 'download' and it_download.org_id = ${org} and it_download.id = ${id}
         and (
-          ${covers(reads.download, sql`it_download.id`)}
+          ${covers(scope.downloads, sql`it_download.id`)}
           or (it_download.status = 'published' and ${grantOpens(sql`it_download.id`)})
         )
       union all
@@ -209,7 +197,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
         and ${eventSeen(
           sql`it_event.status`,
           eventTypeOf(sql`it_event_settings`),
-          covers(reads.event, sql`it_event.id`),
+          covers(scope.events, sql`it_event.id`),
           grantOpens(sql`it_event.id`),
         )}
       union all
@@ -217,7 +205,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       from bundles it_bundle
       where ${type} = 'bundle' and it_bundle.org_id = ${org} and it_bundle.id = ${id}
         and (
-          ${reads.bundles ? sql`true` : sql`false`}
+          ${scope.bundles ? sql`true` : sql`false`}
           or exists (
             select 1 from bundle_items it_bundled
             where it_bundled.org_id = it_bundle.org_id and it_bundled.bundle_id = it_bundle.id
@@ -261,7 +249,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
           )
           or (
             it_lesson.id is not null
-            and ${covers(scope.moderates.course, sql`it_lesson.course_id`)}
+            and ${covers(scope.courses.moderates, sql`it_lesson.course_id`)}
           )
           or (it_comment.org_user_id = ${viewer} and it_comment.status = 'pending')
         )
@@ -270,7 +258,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
           or (
             it_lesson.id is not null
             and (
-              ${covers(reads.course, sql`it_lesson.course_id`)}
+              ${covers(scope.courses.reads, sql`it_lesson.course_id`)}
               or ${grantOpens(sql`it_lesson.course_id`)}
             )
           )

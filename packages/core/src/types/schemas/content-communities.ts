@@ -25,7 +25,9 @@ export const communityListItemSchema = communitySchema
       .number()
       .int()
       .min(0)
-      .describe('The people an active grant opens the community to, directly or through a bundle'),
+      .describe(
+        'The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it',
+      ),
     spaceCount: z.number().int().min(0).describe('How many spaces the community has'),
     member: z
       .boolean()

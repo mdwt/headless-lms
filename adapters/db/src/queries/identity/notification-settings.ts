@@ -7,14 +7,16 @@ import {
 } from "@headless-lms/core/identity";
 import { digestScheduleSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   CommunityNotificationSettings,
   NotificationSettings,
   StoredSetting,
 } from "@headless-lms/core/types";
 import { communityMemberWith, opensSpaceWith } from "../access.js";
-import { CONTENT_SETTINGS, standingOfViewer } from "../content/reach.js";
+import { CONTENT_SETTINGS } from "../content/reach.js";
 import type { QueryDb } from "../db.js";
+import { standingOf } from "../reach.js";
 
 const ORGANIZATIONS_SETTINGS = "organizations";
 
@@ -28,7 +30,7 @@ type CommunitySettingsRecord = OrgSettingsRecord & {
   spaces: { spaceId: string; name: string }[];
 };
 
-function storedSettings(scope: NotificationSettingsScope, communityId: SQL): SQL<StoredSetting[]> {
+function storedSettings(scope: QueryScope, communityId: SQL): SQL<StoredSetting[]> {
   return sql<StoredSetting[]>`coalesce((
     select json_agg(json_build_object(
       'communityId', ns.community_id,
@@ -81,7 +83,7 @@ export async function getCommunityNotificationSettings(
 ): Promise<CommunityNotificationSettings> {
   const org = sql`${scope.orgId}`;
   const viewer = sql`${scope.viewerId}`;
-  const standing = standingOfViewer(scope);
+  const standing = standingOf(scope.communities);
   const result = await db.execute<CommunitySettingsRecord>(sql`
     select st.value -> 'notificationCategories' as categories,
       st.value -> 'digest' as digest,

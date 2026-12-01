@@ -20,7 +20,8 @@ import {
 } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
-import { covers, standingOfViewer, type ContentQueryPorts } from "./reach.js";
+import { imageUrl, type ContentQueryPorts } from "./reach.js";
+import { covers, standingOf } from "../reach.js";
 
 interface TopicRecord {
   orgId: string;
@@ -98,7 +99,7 @@ async function readSpaces(
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
   const viewer = sql`${scope.viewerId}`;
-  const standing = standingOfViewer(scope);
+  const standing = standingOf(scope);
   const defaults = ports.roles.defaults;
   const result = await db.execute<SpaceRecord>(sql`
     with community as (
@@ -219,15 +220,14 @@ async function readSpaces(
 }
 
 async function toListItem(ports: ContentQueryPorts, row: FoundSpace): Promise<SpaceListItem> {
-  const url = async (assetId: string | null, key: string | null): Promise<string | null> => {
-    if (!assetId) {
-      return null;
-    }
-    if (row.community_published) {
-      return ports.fileUrls.publicImage(row.org_id, row.id, assetId);
-    }
-    return key ? ports.links.sign(key) : null;
-  };
+  const url = (assetId: string | null, key: string | null): Promise<string | null> =>
+    imageUrl(ports, {
+      orgId: row.org_id,
+      ownerId: row.id,
+      assetId,
+      key,
+      shownPublicly: row.community_published,
+    });
   const [coverUrl, backgroundUrl, iconUrl] = await Promise.all([
     url(row.cover_asset_id, row.cover_key),
     url(row.background_asset_id, row.background_key),

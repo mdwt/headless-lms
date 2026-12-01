@@ -73,8 +73,7 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
     orgId: org,
     viewerId,
     moderator: false,
-    reads: none,
-    moderates: none,
+    communities: { reads: none, moderates: none },
     ...over,
   });
 
@@ -251,7 +250,7 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
       communities.cohort,
       member(people.james.id, {
         moderator: true,
-        reads: { org: false, content: [communities.cohort] },
+        communities: { reads: { org: false, content: [communities.cohort] }, moderates: none },
       }),
     );
 
@@ -275,7 +274,9 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
   it("uses a stored category list, keeping only the configured channels", async () => {
     const found = await queries.getCommunityNotificationSettings(
       communities.closed,
-      member(people.james.id, { reads: { org: true, content: [] } }),
+      member(people.james.id, {
+        communities: { reads: { org: true, content: [] }, moderates: none },
+      }),
     );
 
     expect(found.digest).toBeNull();

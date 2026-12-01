@@ -1,17 +1,19 @@
 {
   "title": "Posts",
-  "description": "Posts in a space, reactions, and the moderation queue",
+  "description": "Posts in a community's spaces: writing, reactions, bookmarks, flags and moderation",
   "pages": [
-    "getMemberFeed",
-    "listOwnPosts",
-    "listBookmarkedPosts",
-    "getSpaceFeed",
+    "listPostComments",
+    "createPostComment",
+    "listPosts",
     "createPost",
     "getPost",
     "updatePost",
     "submitPost",
     "schedulePost",
     "unschedulePost",
+    "approvePost",
+    "removePost",
+    "restorePost",
     "pinPost",
     "unpinPost",
     "closePostComments",
@@ -23,7 +25,6 @@
     "bookmarkPost",
     "unbookmarkPost",
     "flagPost",
-    "listPostComments",
-    "createPostComment"
+    "resolvePostFlags"
   ]
 }

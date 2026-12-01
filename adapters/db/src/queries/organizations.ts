@@ -1,6 +1,7 @@
-import type { OrganizationsQueries } from "@headless-lms/core/organizations";
+import type { OrganizationsQueries, RolesScope } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
+  OrganizationDetail,
   Page,
   PeopleQuery,
   PersonDetail,
@@ -8,8 +9,10 @@ import type {
   RoleDetail,
   RoleHolderListItem,
   RoleHoldersQuery,
+  RolesQuery,
 } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
+import { getOrganization } from "./organizations/organization.js";
 import { getPerson, listPeople } from "./organizations/people.js";
 import { listRoleHolders } from "./organizations/role-holders.js";
 import { getRole, listRoles } from "./organizations/roles.js";
@@ -39,11 +42,15 @@ export class DrizzleOrganizationsQueries implements OrganizationsQueries {
     return listRoleHolders(this.db, this.ports, contentId, query, scope);
   }
 
-  listRoles(scope: QueryScope): Promise<RoleDetail[]> {
+  listRoles(_query: RolesQuery, scope: RolesScope): Promise<RoleDetail[]> {
     return listRoles(this.db, this.ports, scope);
   }
 
   getRole(key: string, scope: QueryScope): Promise<RoleDetail> {
     return getRole(this.db, this.ports, key, scope);
+  }
+
+  getOrganization(scope: QueryScope): Promise<OrganizationDetail> {
+    return getOrganization(this.db, scope);
   }
 }

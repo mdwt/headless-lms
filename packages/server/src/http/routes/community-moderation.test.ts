@@ -6,9 +6,13 @@ import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { communityModerationRoutes } from './community-moderation.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
+import { entitlementsQueryAccess, type EntitlementsQueries } from '@headless-lms/core/entitlements';
 import { actorWith } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
+import { guardQueries } from '@headless-lms/core/shared/queries';
+import type { CommunityMemberListItem, SpaceMemberDetail } from '@headless-lms/core/types';
+import { CommunityMembersPage, SpaceMember, SpaceMembersPage } from '../schemas/index.js';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -21,7 +25,6 @@ const EMMA = actorWith({
 const calls: { method: string; args: unknown[] }[] = [];
 const orgUser = { id: 'ou_emma', orgId: ORG.id };
 let actor: Actor | null = EMMA;
-let membersPage: unknown = { rows: [], total: 0, page: 1, pageSize: 20 };
 
 function record(method: string, result: (...args: unknown[]) => unknown) {
   return async (...args: unknown[]) => {
@@ -30,16 +33,66 @@ function record(method: string, result: (...args: unknown[]) => unknown) {
   };
 }
 
-const spaceMember = {
-  orgId: ORG.id,
-  id: 'spm_1',
-  spaceId: 'spc_1',
-  communityId: 'cmy_1',
+const SARAH: CommunityMemberListItem = {
   orgUserId: 'ou_sarah',
+  firstName: 'Sarah',
+  lastName: 'Jones',
+  displayName: 'Sarah Jones',
+  headline: 'Potter',
+  bio: null,
+  image: null,
+  email: null,
+  team: false,
+  roleName: null,
+  opensEverySpace: false,
+};
+const { opensEverySpace: _opens, ...person } = SARAH;
+const PLACEMENT: SpaceMemberDetail = {
+  id: 'spm_1',
+  ...person,
   status: 'active',
   source: 'request',
-  createdAt: AT,
-  updatedAt: AT,
+  createdAt: new Date(AT),
+  updatedAt: new Date(AT),
+};
+const SCOPE = {
+  orgId: ORG.id,
+  viewerId: 'ou_emma',
+  reads: { org: false, content: [] },
+  moderates: { org: false, content: ['cmy_1'] },
+  people: false,
+};
+
+const unused = async () => {
+  throw new Error('not used');
+};
+const port: EntitlementsQueries = {
+  listGrants: unused,
+  listEventAttendees: unused,
+  listCourseLearners: unused,
+  listEnrollmentSeries: unused,
+  getEventAnalytics: unused,
+  listCommunityMembers: record('listCommunityMembers', (communityId, query) => {
+    if (communityId === 'cmy_x') {
+      throw new NotFoundError('Community', 'cmy_x');
+    }
+    const { page, pageSize } = query as { page: number; pageSize: number };
+    return { rows: [SARAH], total: 1, page, pageSize };
+  }) as EntitlementsQueries['listCommunityMembers'],
+  listSpaceMembers: record('listSpaceMembers', (_communityId, _spaceId, query) => {
+    const { page, pageSize } = query as { page: number; pageSize: number };
+    return {
+      rows: [PLACEMENT],
+      total: 1,
+      page,
+      pageSize,
+      counts: { requested: 0, invited: 0, active: 1, revoked: 0 },
+    };
+  }) as EntitlementsQueries['listSpaceMembers'],
+  getSpaceMember: record(
+    'getSpaceMember',
+    () => PLACEMENT,
+  ) as EntitlementsQueries['getSpaceMember'],
 };
 
 const container = {
@@ -62,47 +115,18 @@ const container = {
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
-  reporting: {
-    admin: {
-      communityMembers: record('communityMembers', (communityId) => {
-        if (communityId === 'cmy_x') {
-          throw new NotFoundError('Community', 'cmy_x');
-        }
-        return membersPage;
-      }),
-    },
-  },
+  queries: { entitlements: guardQueries<EntitlementsQueries>(port, entitlementsQueryAccess) },
   entitlements: {
-    listSpaceMembers: record('listSpaceMembers', () => ({
-      rows: [spaceMember],
-      total: 1,
-      page: 2,
-      pageSize: 10,
-    })),
-    addSpaceMember: record('addSpaceMember', () => spaceMember),
-    invite: record('invite', () => spaceMember),
-    approve: record('approveSpaceRequest', () => spaceMember),
-    decline: record('decline', () => spaceMember),
-    remove: record('removeSpaceMember', () => spaceMember),
+    addSpaceMember: record('addSpaceMember', () => undefined),
+    invite: record('invite', () => undefined),
+    approve: record('approveSpaceRequest', () => undefined),
+    decline: record('decline', () => undefined),
+    remove: record('removeSpaceMember', () => undefined),
+    requestJoin: record('requestJoin', () => undefined),
+    accept: record('accept', () => undefined),
+    refuse: record('refuse', () => undefined),
+    leave: record('leave', () => undefined),
   },
-  posts: {
-    moderationQueue: record('moderationQueue', () => ({
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-    })),
-    communityModerationQueue: record('communityModerationQueue', () => ({
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-      counts: [{ spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 }],
-    })),
-    resolveFlags: record('resolvePostFlags', () => undefined),
-  },
-  discussion: { resolveReports: record('resolveReports', () => undefined) },
-  chats: { resolveMessageFlags: record('resolveMessageFlags', () => undefined) },
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -125,7 +149,6 @@ afterAll(async () => {
 beforeEach(() => {
   calls.length = 0;
   actor = EMMA;
-  membersPage = { rows: [], total: 0, page: 1, pageSize: 20 };
 });
 
 function last(method: string) {
@@ -133,34 +156,35 @@ function last(method: string) {
 }
 
 describe('community moderation routes', () => {
-  it('lists the people who hold a community, paged and searched', async () => {
-    membersPage = {
-      rows: [
-        {
-          id: 'ou_sarah',
-          firstName: 'Sarah',
-          lastName: 'Jones',
-          email: 'sarah@example.com',
-          image: null,
-          team: false,
-          roleName: null,
-          opensEverySpace: false,
-        },
-      ],
+  it('lists the members of a community through one query, paged, searched and filtered', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/communities/cmy_1/members?page=2&pageSize=5&search=sarah&team=false&notInSpace=spc_1&excluding=ou_a,ou_b&sort=-lastName',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(CommunityMembersPage.parse(res.json())).toEqual({
+      rows: [SARAH],
       total: 1,
       page: 2,
       pageSize: 5,
-    };
-    const res = await app.inject({
-      method: 'GET',
-      url: '/api/communities/cmy_1/members?page=2&pageSize=5&search=sarah',
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual(membersPage);
-    expect(last('communityMembers')).toEqual([
-      'cmy_1',
-      { page: 2, pageSize: 5, search: 'sarah' },
-      EMMA,
+    expect(calls).toEqual([
+      {
+        method: 'listCommunityMembers',
+        args: [
+          'cmy_1',
+          {
+            page: 2,
+            pageSize: 5,
+            search: 'sarah',
+            team: false,
+            notInSpace: 'spc_1',
+            excluding: ['ou_a', 'ou_b'],
+            sort: '-lastName',
+          },
+          SCOPE,
+        ],
+      },
     ]);
   });
 
@@ -175,98 +199,133 @@ describe('community moderation routes', () => {
       url: '/api/communities/cmy_1/members?sort=email',
     });
     expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
   });
 
-  it('manages space membership as the caller', async () => {
-    const list = await app.inject({
+  it('lists the placements of a space through one query', async () => {
+    const res = await app.inject({
       method: 'GET',
-      url: '/api/communities/cmy_1/spaces/spc_1/members?page=2&pageSize=10',
+      url: '/api/communities/cmy_1/spaces/spc_1/members?page=2&pageSize=10&status=active&search=sa&sort=-updatedAt',
     });
-    expect(list.statusCode).toBe(200);
-    expect(list.json()).toMatchObject({ total: 1, page: 2, pageSize: 10 });
-    expect(last('listSpaceMembers')).toEqual(['cmy_1', 'spc_1', { page: 2, pageSize: 10 }, EMMA]);
+    expect(res.statusCode).toBe(200);
+    expect(SpaceMembersPage.parse(res.json())).toEqual({
+      rows: [PLACEMENT],
+      total: 1,
+      page: 2,
+      pageSize: 10,
+      counts: { requested: 0, invited: 0, active: 1, revoked: 0 },
+    });
+    expect(last('listSpaceMembers')).toEqual([
+      'cmy_1',
+      'spc_1',
+      { page: 2, pageSize: 10, status: 'active', search: 'sa', sort: '-updatedAt' },
+      SCOPE,
+    ]);
+  });
+
+  it('answers a moderator command with the placement as the query reads it afterwards', async () => {
     for (const [path, method] of [
       ['members', 'addSpaceMember'],
       ['invites', 'invite'],
     ] as const) {
+      calls.length = 0;
       const res = await app.inject({
         method: 'POST',
         url: `/api/communities/cmy_1/spaces/spc_1/${path}`,
         payload: { orgUserId: 'ou_sarah' },
       });
       expect(res.statusCode).toBe(201);
-      expect(last(method)).toEqual(['cmy_1', 'spc_1', 'ou_sarah', EMMA]);
+      expect(SpaceMember.parse(res.json())).toEqual(PLACEMENT);
+      expect(calls).toEqual([
+        { method, args: ['cmy_1', 'spc_1', 'ou_sarah', EMMA] },
+        { method: 'getSpaceMember', args: ['cmy_1', 'spc_1', 'ou_sarah', SCOPE] },
+      ]);
     }
     for (const [action, method] of [
       ['approve', 'approveSpaceRequest'],
-      ['decline', 'decline'],
       ['remove', 'removeSpaceMember'],
     ] as const) {
+      calls.length = 0;
       const res = await app.inject({
         method: 'POST',
         url: `/api/communities/cmy_1/spaces/spc_1/members/ou_sarah/${action}`,
       });
       expect(res.statusCode).toBe(200);
-      expect(last(method)).toEqual(['cmy_1', 'spc_1', 'ou_sarah', EMMA]);
+      expect(SpaceMember.parse(res.json())).toEqual(PLACEMENT);
+      expect(calls).toEqual([
+        { method, args: ['cmy_1', 'spc_1', 'ou_sarah', EMMA] },
+        { method: 'getSpaceMember', args: ['cmy_1', 'spc_1', 'ou_sarah', SCOPE] },
+      ]);
+    }
+    calls.length = 0;
+    const declined = await app.inject({
+      method: 'POST',
+      url: '/api/communities/cmy_1/spaces/spc_1/members/ou_sarah/decline',
+    });
+    expect(declined.statusCode).toBe(204);
+    expect(calls).toEqual([{ method: 'decline', args: ['cmy_1', 'spc_1', 'ou_sarah', EMMA] }]);
+  });
+
+  it("acts on the caller's own placement beside the other membership routes", async () => {
+    for (const [path, method, status] of [
+      ['requests', 'requestJoin', 201],
+      ['accept', 'accept', 200],
+    ] as const) {
+      calls.length = 0;
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/communities/cmy_1/spaces/spc_1/${path}`,
+      });
+      expect(res.statusCode).toBe(status);
+      expect(SpaceMember.parse(res.json())).toEqual(PLACEMENT);
+      expect(calls).toEqual([
+        { method, args: ['cmy_1', 'spc_1', EMMA] },
+        { method: 'getSpaceMember', args: ['cmy_1', 'spc_1', 'ou_emma', SCOPE] },
+      ]);
+    }
+    for (const [path, method] of [
+      ['refuse', 'refuse'],
+      ['departure', 'leave'],
+    ] as const) {
+      calls.length = 0;
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/communities/cmy_1/spaces/spc_1/${path}`,
+      });
+      expect(res.statusCode).toBe(204);
+      expect(calls).toEqual([{ method, args: ['cmy_1', 'spc_1', EMMA] }]);
     }
   });
 
-  it('passes the community of the path to the queue and every flag resolution', async () => {
-    const queue = await app.inject({
-      method: 'GET',
-      url: '/api/communities/cmy_1/spaces/spc_1/queue',
-    });
-    expect(queue.statusCode).toBe(200);
-    expect(last('moderationQueue')).toEqual(['cmy_1', 'spc_1', EMMA]);
-    const post = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/posts/pst_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    const comment = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/comments/cmt_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    const message = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/messages/msg_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    expect([post.statusCode, comment.statusCode, message.statusCode]).toEqual([204, 204, 204]);
-    expect(last('resolvePostFlags')).toEqual(['pst_1', 'dismissed', 'cmy_1', EMMA]);
-    expect(last('resolveReports')).toEqual(['cmt_1', { communityId: 'cmy_1' }, EMMA]);
-    expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
+  it('no longer serves the routes the member lists replaced', async () => {
+    for (const [method, url] of [
+      ['GET', '/api/communities/cmy_1/spaces/spc_1/roster'],
+      ['GET', '/api/member/communities/cmy_1/directory'],
+      ['POST', '/api/member/communities/cmy_1/spaces/spc_1/requests'],
+      ['POST', '/api/member/communities/cmy_1/spaces/spc_1/accept'],
+      ['POST', '/api/member/communities/cmy_1/spaces/spc_1/refuse'],
+      ['POST', '/api/member/communities/cmy_1/spaces/spc_1/departure'],
+    ] as const) {
+      expect((await app.inject({ method, url })).statusCode, url).toBe(404);
+    }
+    expect(calls).toEqual([]);
   });
 
-  it('accepts only a dismissal when resolving post flags', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/posts/pst_1/flags/resolve',
-      payload: { resolution: 'removed' },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it("serves the whole community's queue with each space's counts", async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/queue' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().counts).toEqual([
-      { spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 },
-    ]);
-    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 100]);
-    const limited = await app.inject({
-      method: 'GET',
-      url: '/api/communities/cmy_1/queue?limit=20',
-    });
-    expect(limited.statusCode).toBe(200);
-    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 20]);
-    for (const limit of ['0', '101']) {
-      const refused = await app.inject({
-        method: 'GET',
-        url: `/api/communities/cmy_1/queue?limit=${limit}`,
-      });
-      expect(refused.statusCode, limit).toBe(400);
+  it('no longer serves the queues or the post, comment, message and chat commands under the community', async () => {
+    for (const [method, url] of [
+      ['GET', '/api/communities/cmy_1/queue'],
+      ['GET', '/api/communities/cmy_1/spaces/spc_1/queue'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/approve'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/remove'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/restore'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/comments/cmt_1/remove'],
+      ['POST', '/api/communities/cmy_1/comments/cmt_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/messages/msg_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/chats/cht_1/lock'],
+    ] as const) {
+      const res = await app.inject({ method, url });
+      expect(res.statusCode, url).toBe(404);
     }
   });
 

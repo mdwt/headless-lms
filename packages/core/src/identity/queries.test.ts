@@ -58,7 +58,7 @@ describe('identityQueryAccess', () => {
     const scope = identityQueryAccess.getCommunityNotificationSettings(emma, 'cmy_1');
 
     expect(scope.moderator).toBe(true);
-    expect(scope.moderates).toEqual({ org: false, content: ['cmy_1'] });
+    expect(scope.communities.moderates).toEqual({ org: false, content: ['cmy_1'] });
     expect(identityQueryAccess.getCommunityNotificationSettings(emma, 'cmy_2').moderator).toBe(
       false,
     );

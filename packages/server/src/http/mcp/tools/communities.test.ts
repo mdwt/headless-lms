@@ -186,8 +186,18 @@ const cases: ToolCase[] = [
   {
     tool: 'get_community_analytics',
     args: { communityId: 'cmy_1' },
-    service: 'reporting.admin.communityAnalytics',
+    service: 'queries.reporting.getCommunityAnalytics',
     expected: ['cmy_1', OWNER],
+    returns: {
+      communityId: 'cmy_1',
+      memberCount: 20,
+      activeMembers: 7,
+      messagesSent: 140,
+      flagsRaised: 3,
+      flagsResolved: 2,
+      grantsLapsed: 4,
+      grantsRenewed: 1,
+    },
   },
 ];
 

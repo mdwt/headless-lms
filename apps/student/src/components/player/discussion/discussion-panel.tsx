@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
 
 import { useApp } from "@/lib/store";
-import { canPost, groupComments } from "./comment-state";
+import { canPost, groupComments, hasMore } from "./comment-state";
 import { useComments } from "./use-comments";
 import { CommentAvatar } from "./avatar";
 import { CommentComposer } from "./comment-composer";
@@ -21,6 +21,7 @@ export function DiscussionPanel({
 }) {
   const panel = useComments(activityId);
   const { showToast } = useApp();
+  const [loadingMore, setLoadingMore] = useState(false);
 
   // Surface a refused mutation once, then let the comments carry on.
   const lastError = useRef<string | null>(null);
@@ -143,6 +144,19 @@ export function DiscussionPanel({
                 }
               />
             ))}
+            {hasMore(panel) && (
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => {
+                  setLoadingMore(true);
+                  void panel.loadMore().finally(() => setLoadingMore(false));
+                }}
+                className="self-start rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-3 transition-colors hover:bg-hover-surface hover:text-ink disabled:opacity-40"
+              >
+                {loadingMore ? "Loading…" : "Show more comments"}
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -37,7 +37,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { activityPublished } from "@/lib/api/compose";
+import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -112,8 +112,12 @@ function useIsDesktop() {
   );
 }
 
-function titleOf(activity: ActivityNode) {
-  return ((activity.settings ?? {}) as ActivitySettings).title?.trim() || "Untitled activity";
+function titleOf(activity: Pick<ActivityNode, "title">) {
+  return activity.title ?? "Untitled activity";
+}
+
+function savedTitle(activity: Activity): string | null {
+  return ((activity.settings ?? {}) as ActivitySettings).title?.trim() || null;
 }
 
 export function ActivityBuilder({
@@ -175,6 +179,7 @@ export function ActivityBuilder({
   const position = (currentModule?.activities.findIndex((a) => a.id === activity.id) ?? 0) + 1;
 
   const ordered = useMemo(() => modules.flatMap((m) => m.activities), [modules]);
+  const assetUrls = useMemo(() => activityAssetUrls(activity), [activity]);
   const index = ordered.findIndex((a) => a.id === activity.id);
   const previous = index > 0 ? ordered[index - 1] : undefined;
   const next = index >= 0 ? ordered[index + 1] : undefined;
@@ -442,7 +447,7 @@ export function ActivityBuilder({
                 onChange={onEditorChange}
                 onSave={onEditorSave}
                 pickAsset={pickAsset}
-                assetUrls={activity.assetUrls}
+                assetUrls={assetUrls}
                 uploadFile={(file, opts) => uploadEditorFile(course.id, file, opts)}
                 slots={slots}
               />
@@ -518,8 +523,9 @@ export function ActivityBuilder({
         title="Delete activity"
         description={
           <>
-            Delete <span className="font-medium text-ink">{titleOf(activity)}</span>? This
-            can&apos;t be undone.
+            Delete{" "}
+            <span className="font-medium text-ink">{titleOf({ title: savedTitle(activity) })}</span>
+            ? This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete activity"

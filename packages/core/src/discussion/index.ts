@@ -15,7 +15,7 @@ export { SubscriptionServiceImpl, activeSubscription } from './subscriptions.js'
 export { authorName, authorView } from './authors.js';
 export { isTeam, skipsReview, teamBadge, NO_BADGE } from './rules.js';
 export type { ReviewedItem, TeamBadge } from './rules.js';
-export { mentionTokens, nameMentions } from './mentions.js';
+export { UNNAMED, mentionTokens, nameMentions } from './mentions.js';
 export { discussionEvents } from './events.js';
 export {
   DIGEST_OPEN_JOB,
@@ -28,13 +28,8 @@ export type {
   DiscussionRepository,
   DiscussionUnitOfWork,
   DiscussionWriteScope,
-  ActivityComments,
   Actor,
   AuthorProfileReader,
-  CommentReactions,
-  CommentCounts,
-  CommentsPage,
-  CommentWithin,
   ContentAccessReader,
   PostCommentInput,
   AuthorPermissionReader,
@@ -46,30 +41,17 @@ export type {
   UpdatePostInput,
   PostPatch,
   PostGuard,
-  FeedQuery,
-  PageQuery,
-  PostThreadsQuery,
-  BookmarkQuery,
-  PostReactions,
   MessageReactions,
-  CommunityModerationQueue,
-  SpaceModerationQueue,
-  SpaceQueueCounts,
   PostService,
   PublishedPost,
   StartDirectInput,
   StartGroupInput,
   SendMessageInput,
-  ChatListItem,
-  ChatListQuery,
-  ChatInboxRow,
   ChatLiveReads,
   ChatMemberState,
   ChatMemberStates,
   ChatUnread,
-  LiveChat,
   ReactionChange,
-  MessageQueue,
   ChatService,
   DigestScheduleReader,
   DigestService,
@@ -82,17 +64,34 @@ export type {
   CommentAuthor,
   CommentStatus,
   CommentReaction,
-  CommentReport,
+  CommentFlag,
   CommentSettings,
 } from './model.js';
 export type {
+  ActivityCommentsPage,
+  CommentActivity,
+  CommentCounts,
+  CommentPost,
   CommentsConfig,
+  CommentsPage,
+  CommentsSort,
+  CommentThreadsQuery,
   CommentView,
-  CommentReportSummary,
-  CommentListItem,
+  FlagView,
   ListCommentsQuery,
   ReactionCounts,
   ReactionEmoji,
 } from './types.js';
+export { communityReach, communityScope } from './queries/scope.js';
+export type { CommunityScope, ContentReach, PermissionReach } from './queries/scope.js';
+export { MODERATOR_STATUSES, READER_STATUSES } from './post-visibility.js';
+export { commentsQueryAccess } from './queries/comments.js';
+export type { CommentsQueries, CommentsScope } from './queries/comments.js';
+export { createPostFileUrls, postsQueryAccess } from './queries/posts.js';
+export type { PostBodyFile, PostCoverFile, PostFileUrls, PostsQueries } from './queries/posts.js';
+export { flagsQueryAccess } from './queries/flags.js';
+export type { FlagsPage, FlagsQueries } from './queries/flags.js';
+export { chatsQueryAccess } from './queries/chats.js';
+export type { ChatsPage, ChatsQueries } from './queries/chats.js';
 export type { DiscussionEvent } from './events.js';
-export type { ChatLiveEvent, ChatUnreadSummary, LiveMessage } from '../types/index.js';
+export type { ChatLiveEvent, ChatUnreadSummary } from '../types/index.js';

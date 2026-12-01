@@ -8,7 +8,7 @@ export default async function ApiKeysPage() {
   const canCreate = permissions.has("api_keys:write");
   const [keys, roles] = await Promise.all([
     serverApi.listApiKeys(),
-    canCreate ? serverApi.listApiKeyRoles() : Promise.resolve([]),
+    canCreate ? serverApi.grantableRoles() : Promise.resolve([]),
   ]);
 
   return (

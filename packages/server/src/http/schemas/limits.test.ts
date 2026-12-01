@@ -19,13 +19,12 @@ describe('request limits', () => {
 
   it('caps attachments, group invitees and ids', () => {
     const ids = (n: number) => Array.from({ length: n }, (_, i) => `ast_${i}`);
-    const direct = { communityId: 'cmy_1', orgUserId: 'ou_1', body: 'hi' };
+    const direct = { orgUserId: 'ou_1', body: 'hi' };
     expect(StartDirectChat.safeParse({ ...direct, assetIds: ids(10) }).success).toBe(true);
     expect(StartDirectChat.safeParse({ ...direct, assetIds: ids(11) }).success).toBe(false);
     expect(StartDirectChat.safeParse({ ...direct, orgUserId: ' ' }).success).toBe(false);
-    expect(StartGroupChat.safeParse({ communityId: 'cmy_1', orgUserIds: ids(100) }).success).toBe(
-      false,
-    );
+    expect(StartGroupChat.safeParse({ orgUserIds: ids(99) }).success).toBe(true);
+    expect(StartGroupChat.safeParse({ orgUserIds: ids(100) }).success).toBe(false);
   });
 
   it('bounds community, topic and direct-message settings input', () => {

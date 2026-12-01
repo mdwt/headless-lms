@@ -148,7 +148,7 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     expect(await set(null)).toEqual({ inserted: false, changed: false });
   });
 
-  it("filters the inbox to requests, reads one row, and totals unread past mutes", async () => {
+  it("reads each member's chat states and totals unread past mutes, a request counting once", async () => {
     const request = await chat("direct", "pending", james, [sarah, james]);
     await send(request.id, james);
     const group = await chat("group", "open", sarah, [sarah, james, emma]);
@@ -156,57 +156,45 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     await send(group.id, emma);
     const quiet = await chat("group", "open", emma, [sarah, james, emma]);
     await send(quiet.id, emma);
-    await repo.upsertSubscription(org, {
-      orgId: org,
-      orgUserId: sarah,
-      itemType: "chat",
-      itemId: quiet.id,
-      state: "muted",
-      mutedUntil: null,
-      createdAt: new Date(),
-    });
+    const lapsed = await chat("group", "open", emma, [sarah, james, emma]);
+    await send(lapsed.id, emma);
+    const muted = (itemId: string, mutedUntil: Date | null) =>
+      repo.upsertSubscription(org, {
+        orgId: org,
+        orgUserId: sarah,
+        itemType: "chat",
+        itemId,
+        state: "muted",
+        mutedUntil,
+        createdAt: new Date(),
+      });
+    await muted(quiet.id, null);
+    await muted(lapsed.id, new Date("2026-11-01T00:00:00.000Z"));
     await repo.markLeftChat(org, group.id, emma, tick());
 
-    const page = { page: 1, pageSize: 50 };
-    const requests = await repo.listChatsForUser(org, community, sarah, {
-      ...page,
-      requests: true,
-    });
-    expect(requests.rows.map((row) => row.chat.id)).toEqual([request.id]);
-    expect(requests.total).toBe(1);
-    const rest = await repo.listChatsForUser(org, community, sarah, { ...page, requests: false });
-    expect(rest.rows.map((row) => row.chat.id)).not.toContain(request.id);
-    expect(rest.rows.map((row) => row.chat.id)).toEqual(
-      expect.arrayContaining([group.id, quiet.id]),
-    );
-    expect(
-      (await repo.listChatsForUser(org, community, james, { ...page, requests: true })).rows,
-    ).toEqual([]);
-
-    expect(await repo.chatInboxRow(org, group.id, sarah)).toMatchObject({
-      chat: { id: group.id },
-      participantIds: [sarah, james].sort(),
-      unread: 2,
-      lastMessage: { orgUserId: emma },
-    });
-    expect(await repo.chatInboxRow(org, group.id, emma)).toBeNull();
     expect(await repo.activeChatParticipants(org, group.id)).toEqual([sarah, james].sort());
+    expect(await repo.latestMessageBody(org, group.id)).toBe("Hola");
+    expect(await repo.latestMessageBody(org, genId("chat"))).toBeNull();
 
-    const [states] = await repo.chatMemberStates(org, community, [sarah], new Date());
-    const before = (await repo.listChatsForUser(org, community, sarah, page)).rows.filter(
-      (row) => row.chat.id !== request.id && row.chat.id !== quiet.id,
-    );
-    const expected = before.reduce((sum, row) => sum + row.unread, 0) + 1;
-    expect(states?.unread).toEqual({ unread: expected, requests: 1 });
-    expect(states?.chats.find((state) => state.chatId === quiet.id)).toMatchObject({
+    const at = new Date("2026-11-05T12:00:00.000Z");
+    const [states, others] = await repo.chatMemberStates(org, community, [sarah, emma], at);
+    const mine = (chatId: string) => states?.chats.find((state) => state.chatId === chatId);
+    expect(mine(request.id)).toMatchObject({ unread: 1, subscription: null });
+    expect(mine(group.id)).toMatchObject({ unread: 2, subscription: null });
+    expect(mine(quiet.id)).toMatchObject({
       unread: 1,
       subscription: { state: "muted", mutedUntil: null },
     });
-    expect(await repo.chatUnreadSummary(org, community, sarah, new Date())).toEqual(states?.unread);
-    expect(await repo.chatUnreadSummary(org, community, james, new Date())).toEqual({
-      unread: expect.any(Number),
-      requests: 0,
-    });
-    expect(await repo.chatMemberStates(org, community, [], new Date())).toEqual([]);
+    expect(mine(lapsed.id)).toMatchObject({ unread: 1, subscription: null });
+    const counted = (states?.chats ?? [])
+      .filter((state) => state.chatId !== request.id && state.chatId !== quiet.id)
+      .reduce((sum, state) => sum + state.unread, 0);
+    expect(states?.unread).toEqual({ unread: counted + 1, requests: 1 });
+    expect(others).toMatchObject({ orgUserId: emma, unread: { requests: 0 } });
+    expect(others?.chats.map((state) => state.chatId)).not.toContain(group.id);
+    expect(
+      await repo.chatMemberStates(org, community, [sarah], new Date("2026-10-31T00:00:00.000Z")),
+    ).toMatchObject([{ unread: { unread: counted, requests: 1 } }]);
+    expect(await repo.chatMemberStates(org, community, [], at)).toEqual([]);
   });
 });

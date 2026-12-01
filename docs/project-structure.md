@@ -40,7 +40,7 @@ tools/
 migrations. The root `db:generate` / `db:migrate` scripts filter to this package.
 
 `@headless-lms/core` exposes subpaths only — one per context (`@headless-lms/core/content`),
-plus `/shared/*`, `/reporting/*`, `/types` and `/schemas`. There is no root entry, so a
+plus `/shared/*`, `/types` and `/schemas`. There is no root entry, so a
 context's internals are unreachable from outside it.
 
 ## Queries

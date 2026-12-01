@@ -1,14 +1,19 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { Check, Flag, Lock, LockOpen, ShieldCheck, Trash2, X } from "lucide-react";
+import { Check, Flag, Lock, LockOpen, RotateCcw, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, fullName, relativeTime } from "@/lib/format";
-import type { CommunityModeration, MessageQueueEntry } from "@/lib/api/types";
+import type {
+  CommunityModeration,
+  MessageQueueEntry,
+  QueueEntry,
+  QueueItemStatus,
+} from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
@@ -16,8 +21,9 @@ import {
   moderateCommentAction,
   moderatePostAction,
   setChatLockedAction,
+  type PostMove,
 } from "../../../../actions";
-import { QUEUE_STEP } from "../_lib/queue";
+import { QUEUE_MAX, QUEUE_STEP } from "../_lib/queue";
 
 type Person = {
   firstName: string | null;
@@ -52,12 +58,15 @@ export function ModerationQueue({
   function loadMore() {
     startLoading(async () => {
       try {
-        setData(await loadModerationAction(communityId, data.limit + QUEUE_STEP));
+        setData(
+          await loadModerationAction(communityId, Math.min(data.limit + QUEUE_STEP, QUEUE_MAX)),
+        );
       } catch (err) {
         toast.error("Couldn't load more", { description: (err as Error).message });
       }
     });
   }
+  const onMore = data.limit < QUEUE_MAX ? loadMore : undefined;
 
   if (pending.length + flaggedPosts.length + flaggedComments.length + messages.length === 0) {
     return (
@@ -81,7 +90,7 @@ export function ModerationQueue({
           items={pending}
           count={totals.pending}
           loading={loading}
-          onMore={loadMore}
+          onMore={onMore}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -89,7 +98,7 @@ export function ModerationQueue({
               meta={
                 <>
                   <Badge variant="outline">{entry.space.name}</Badge>
-                  {entry.createdAt ? <span>{relativeTime(entry.createdAt)}</span> : null}
+                  <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
               title={entry.title}
@@ -102,14 +111,14 @@ export function ModerationQueue({
                       icon: <Check />,
                       variant: "primary",
                       done: "Post published",
-                      run: () => moderatePostAction(communityId, entry.id, "approve"),
+                      run: () => moderatePostAction(entry.id, "approve"),
                     },
                     {
                       label: "Remove",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Post removed",
-                      run: () => moderatePostAction(communityId, entry.id, "remove"),
+                      run: () => moderatePostAction(entry.id, "remove"),
                     },
                   ]}
                 />
@@ -124,8 +133,6 @@ export function ModerationQueue({
           title="Flagged posts"
           items={flaggedPosts}
           count={totals.flaggedPosts}
-          loading={loading}
-          onMore={loadMore}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -134,7 +141,8 @@ export function ModerationQueue({
               meta={
                 <>
                   <Badge variant="outline">{entry.space.name}</Badge>
-                  {entry.createdAt ? <span>{relativeTime(entry.createdAt)}</span> : null}
+                  <StatusBadge status={entry.status} />
+                  <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
               flags={entry.flags}
@@ -142,22 +150,9 @@ export function ModerationQueue({
               body={entry.excerpt}
               actions={
                 <ItemActions
-                  actions={[
-                    {
-                      label: "Dismiss flags",
-                      icon: <X />,
-                      variant: "ghost",
-                      done: "Flags dismissed",
-                      run: () => moderatePostAction(communityId, entry.id, "dismiss"),
-                    },
-                    {
-                      label: "Remove post",
-                      icon: <Trash2 />,
-                      variant: "destructive",
-                      done: "Post removed",
-                      run: () => moderatePostAction(communityId, entry.id, "remove"),
-                    },
-                  ]}
+                  actions={flaggedActions(entry, "Post", (move) =>
+                    moderatePostAction(entry.id, move),
+                  )}
                 />
               }
             />
@@ -170,34 +165,25 @@ export function ModerationQueue({
           title="Flagged comments"
           items={flaggedComments}
           count={totals.flaggedComments}
-          loading={loading}
-          onMore={loadMore}
           render={(entry) => (
             <QueueItem
               key={entry.id}
               flagged
               person={entry.author}
-              meta={<Badge variant="outline">{entry.space.name}</Badge>}
+              meta={
+                <>
+                  <Badge variant="outline">{entry.space.name}</Badge>
+                  <StatusBadge status={entry.status} />
+                  <span>{relativeTime(entry.createdAt)}</span>
+                </>
+              }
               flags={entry.flags}
               body={entry.excerpt}
               actions={
                 <ItemActions
-                  actions={[
-                    {
-                      label: "Dismiss flags",
-                      icon: <X />,
-                      variant: "ghost",
-                      done: "Flags dismissed",
-                      run: () => moderateCommentAction(communityId, entry.id, "dismiss"),
-                    },
-                    {
-                      label: "Remove comment",
-                      icon: <Trash2 />,
-                      variant: "destructive",
-                      done: "Comment removed",
-                      run: () => moderateCommentAction(communityId, entry.id, "remove"),
-                    },
-                  ]}
+                  actions={flaggedActions(entry, "Comment", (move) =>
+                    moderateCommentAction(entry.id, move),
+                  )}
                 />
               }
             />
@@ -209,41 +195,36 @@ export function ModerationQueue({
         <QueueSection
           title="Flagged messages"
           items={messages}
-          count={messages.length}
-          render={(entry) => (
-            <MessageItem key={entry.message.id} communityId={communityId} entry={entry} />
-          )}
+          count={totals.flaggedMessages}
+          render={(entry) => <MessageItem key={entry.id} entry={entry} />}
         />
       )}
     </div>
   );
 }
 
-function MessageItem({ communityId, entry }: { communityId: string; entry: MessageQueueEntry }) {
-  const { message, chat, flags } = entry;
-  const locked = chat.lockedAt !== null;
+function MessageItem({ entry }: { entry: MessageQueueEntry }) {
+  const { chat } = entry;
   return (
     <QueueItem
       flagged
-      person={message.sender}
+      person={entry.author}
       meta={
         <>
           <Badge variant="outline">
-            {chat.kind === "direct"
-              ? "Direct message"
-              : `Group chat · ${entry.participantIds.length}`}
+            {chat.kind === "direct" ? "Direct message" : `Group chat · ${chat.participantCount}`}
           </Badge>
-          {locked && (
+          {chat.locked && (
             <Badge variant="warning">
               <Lock />
               Locked
             </Badge>
           )}
-          <span>{relativeTime(message.createdAt)}</span>
+          <span>{relativeTime(entry.createdAt)}</span>
         </>
       }
-      flags={flags.map((f) => f.reason)}
-      body={message.body}
+      flags={entry.flags}
+      body={entry.excerpt}
       actions={
         <ItemActions
           actions={[
@@ -252,28 +233,81 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
               icon: <X />,
               variant: "ghost",
               done: "Flags dismissed",
-              run: () => dismissMessageFlagsAction(communityId, message.id),
+              run: () => dismissMessageFlagsAction(entry.id),
             },
-            locked
+            chat.locked
               ? {
                   label: "Unlock chat",
                   icon: <LockOpen />,
                   variant: "secondary",
                   done: "Chat unlocked",
-                  run: () => setChatLockedAction(communityId, chat.id, false),
+                  run: () => setChatLockedAction(chat.id, false),
                 }
               : {
                   label: "Lock chat",
                   icon: <Lock />,
                   variant: "destructive",
                   done: "Chat locked",
-                  run: () => setChatLockedAction(communityId, chat.id, true),
+                  run: () => setChatLockedAction(chat.id, true),
                 },
           ]}
         />
       }
     />
   );
+}
+
+function StatusBadge({ status }: { status: QueueItemStatus }) {
+  if (status === "removed") return <Badge variant="warning">Removed</Badge>;
+  if (status === "pending") return <Badge variant="outline">Awaiting review</Badge>;
+  return null;
+}
+
+function flaggedActions(
+  entry: QueueEntry,
+  noun: "Post" | "Comment",
+  run: (move: PostMove) => Promise<void>,
+): ItemAction[] {
+  const dismiss: ItemAction = {
+    label: "Dismiss flags",
+    icon: <X />,
+    variant: "ghost",
+    done: "Flags dismissed",
+    run: () => run("dismiss"),
+  };
+  if (entry.status === "removed") {
+    return [
+      dismiss,
+      {
+        label: `Restore ${noun.toLowerCase()}`,
+        icon: <RotateCcw />,
+        variant: "secondary",
+        done: `${noun} restored`,
+        run: () => run("restore"),
+      },
+    ];
+  }
+  const remove: ItemAction = {
+    label: `Remove ${noun.toLowerCase()}`,
+    icon: <Trash2 />,
+    variant: "destructive",
+    done: `${noun} removed`,
+    run: () => run("remove"),
+  };
+  if (entry.status === "pending") {
+    return [
+      {
+        label: "Approve",
+        icon: <Check />,
+        variant: "primary",
+        done: `${noun} published`,
+        run: () => run("approve"),
+      },
+      dismiss,
+      remove,
+    ];
+  }
+  return [dismiss, remove];
 }
 
 function QueueSection<T>({

@@ -62,22 +62,24 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
   ): NotificationsScope => ({
     orgId: org,
     viewerId,
-    reads: { course: none, download: none, event: none, community: none, bundles: false },
-    moderates: { course: none, community: none },
+    communities: { reads: none, moderates: none },
+    courses: { reads: none, moderates: none },
+    downloads: none,
+    events: none,
+    bundles: false,
     ...over,
   });
+  const everywhere = { org: true, content: [] };
   const asSarah = member(people.sarah.id);
   const asEmma = member(people.emma.id, {
-    moderates: { course: none, community: { org: false, content: [communities.cohort] } },
+    communities: { reads: none, moderates: { org: false, content: [communities.cohort] } },
   });
   const asOliver = member(people.oliver.id, {
-    reads: {
-      course: { org: true, content: [] },
-      download: { org: true, content: [] },
-      event: { org: true, content: [] },
-      community: { org: true, content: [] },
-      bundles: true,
-    },
+    communities: { reads: everywhere, moderates: none },
+    courses: { reads: everywhere, moderates: none },
+    downloads: everywhere,
+    events: everywhere,
+    bundles: true,
   });
   const asZoe: NotificationsScope = { ...member(zoe.id), orgId: elsewhere };
   const page = (over: Partial<NotificationsQuery> = {}): NotificationsQuery => ({

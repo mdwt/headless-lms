@@ -6,7 +6,6 @@ export type {
   AssetSort,
   AssetSource,
   AssetStatus,
-  AssetUrls,
   AssetsQuery,
   RequestUploadInput,
   UploadTicket,

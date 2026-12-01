@@ -17,3 +17,4 @@ export * from './content-events.js';
 export * from './content-communities.js';
 export * from './automations-notifications.js';
 export * from './identity-notification-settings.js';
+export * from './reporting.js';

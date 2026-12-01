@@ -8,7 +8,6 @@ import type {
 import type {
   CreateRoleInput,
   InviteDetails,
-  OrgUserIdsQuery,
   UpdateRoleInput,
   ViewerPermissions,
 } from './members.js';
@@ -55,12 +54,6 @@ export interface CreateApiKeyInput {
   name: string;
   role: string;
   expiresInDays?: number | undefined;
-}
-
-export interface ApiKeyRole {
-  key: string;
-  name: string;
-  description: string;
 }
 
 export type CallerLimit = { scopes: readonly Permission[] } | { roleKey: string };
@@ -112,13 +105,11 @@ export interface OrganizationService {
   getByExternalId(externalId: string): Promise<Organization | null>;
   getBySlug(slug: string): Promise<Organization | null>;
   getById(id: string): Promise<Organization | null>;
-  portalIdentity(id: string): Promise<Pick<Organization, 'id' | 'name' | 'slug'>>;
   getOrgUser(orgId: string, userId: string): Promise<OrgUser | null>;
   getOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
   getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
   getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
-  listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]>;
   orgIds(): Promise<string[]>;
 
   appOfPerson(email: string, domains: readonly string[]): Promise<App | null>;
@@ -175,7 +166,6 @@ export interface OrganizationService {
   acceptInvite(input: AcceptInviteInput, headers: AuthHeaders): Promise<OrgUser>;
 
   listApiKeys(actor: Actor): Promise<ApiKeySummary[]>;
-  listApiKeyRoles(actor: Actor): Promise<ApiKeyRole[]>;
   createApiKey(input: CreateApiKeyInput, actor: Actor): Promise<CreatedApiKey>;
   deleteApiKey(keyId: string, actor: Actor): Promise<void>;
   listConnectedApps(actor: Actor): Promise<ConnectedApp[]>;

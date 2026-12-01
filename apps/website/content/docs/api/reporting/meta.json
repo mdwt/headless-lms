@@ -3,8 +3,6 @@
   "description": "Reporting and analytics",
   "pages": [
     "getOverview",
-    "getCourseAnalytics",
-    "listCourseLearners",
-    "getStudentAnalytics"
+    "listCourseLearners"
   ]
 }

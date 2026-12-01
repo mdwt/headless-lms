@@ -12,11 +12,12 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { communityMemberWith, openItems } from "../access.js";
+import { communityMember, communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { CONTENT_SETTINGS, standingOfViewer, type ContentQueryPorts } from "./reach.js";
+import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { standingOf } from "../reach.js";
 
 type CommunityRecord = Counted & {
   org_id: string;
@@ -85,7 +86,7 @@ async function readCommunities(
 ): Promise<Page<CommunityListItem>> {
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
-  const standing = standingOfViewer(scope);
+  const standing = standingOf(scope);
   const result = await db.execute<CommunityRecord>(sql`
     with seen as (
       select c.org_id, c.id, c.title, c.slug, c.description, c.status, c.thumbnail_asset_id,
@@ -124,9 +125,10 @@ async function readCommunities(
     left join assets thumb
       on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
     left join lateral (
-      select count(distinct a.org_user_id)::int as total
-      from ${openItems(org)} a
-      where a.content_id = paged.id
+      select count(*)::int as total
+      from org_users ou
+      where ou.org_id = m.org_id
+        and ${communityMember(ports.roles.defaults, org, sql`ou.id`, sql`m.id`)}
     ) members on true
     left join lateral (
       select count(*)::int as total
@@ -147,13 +149,13 @@ async function toListItem(
   row: CommunityRecord,
 ): Promise<CommunityListItem> {
   const digest = digestScheduleSchema.safeParse(row.digest);
-  const thumbnailUrl = !row.thumbnail_asset_id
-    ? null
-    : row.status === "published"
-      ? ports.fileUrls.publicImage(row.org_id, row.id, row.thumbnail_asset_id)
-      : row.thumbnail_key
-        ? await ports.links.sign(row.thumbnail_key)
-        : null;
+  const thumbnailUrl = await imageUrl(ports, {
+    orgId: row.org_id,
+    ownerId: row.id,
+    assetId: row.thumbnail_asset_id,
+    key: row.thumbnail_key,
+    shownPublicly: row.status === "published",
+  });
   return {
     orgId: row.org_id,
     id: row.id,

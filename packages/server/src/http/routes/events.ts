@@ -277,13 +277,15 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'getEventAnalytics',
       tags: ['Events'],
       summary: "An event's attendance figures",
-      description: `Requires \`events:read\`. On the event or the org. The attendees now and by source, the capacity, the revoked direct grants, and the current direct grants by grant date before the start.`,
+      description:
+        "Requires `events:read` on the event or the organization; 403 without it. Returns `attendees`, the people who can open the event now through an active grant to it or to a bundle that holds it; `bySource`, those people by how they got their place, as `source` reads on the attendee list; `revoked`, the grants to the event itself that are revoked; and `grantsOverTime`, the active grants to the event itself made before it starts, per UTC day, oldest first, days without a grant left out. The event's capacity is `settings.capacity` on the event and is not repeated here. There is no filter and no sort. 404 when the organization has no event with that id.",
       params: EventIdParam,
       response: { 200: EventAnalytics, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.admin.eventAnalytics(req.params.eventId, actor);
-    },
+    handler: async (req) =>
+      container.queries.entitlements.getEventAnalytics(
+        req.params.eventId,
+        await resolveActor(container, req),
+      ),
   });
 }

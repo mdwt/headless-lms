@@ -147,7 +147,7 @@ describe("forwardToApi", () => {
         }),
     );
     const res = await forwardToApi(
-      new Request("https://learn.acme.com/api/member/org", { headers: visitor }),
+      new Request("https://learn.acme.com/api/organizations/current", { headers: visitor }),
       API,
       send,
     );

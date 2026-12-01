@@ -27,7 +27,6 @@ const STAFFLESS = new Set([
   'getApp',
   'getInvite',
   'acceptInvite',
-  'getMemberOrg',
   'getMemberProfile',
   'createPlatformOrganization',
   'createPlatformApiKey',

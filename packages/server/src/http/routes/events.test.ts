@@ -102,7 +102,6 @@ const container = {
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
-  reporting: { admin: {}, member: {} },
   content,
   queries: { content: queries },
   entitlements: {},

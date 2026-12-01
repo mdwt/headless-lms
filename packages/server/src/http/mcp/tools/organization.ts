@@ -16,11 +16,12 @@ import {
   RoleHoldersQuery,
   RoleKeyParam,
   RoleList,
+  RolesQuery,
   SetRole,
   UpdateOrganization,
   UpdateRole,
 } from '../../schemas/index.js';
-import { defineTool, noInput, type Tool } from '../tool.js';
+import { defineTool, type Tool } from '../tool.js';
 
 export const organizationTools: Tool[] = [
   defineTool({
@@ -38,7 +39,7 @@ export const organizationTools: Tool[] = [
         id: org.id,
         name: org.name,
         slug: org.slug,
-        createdAt: org.createdAt.toISOString(),
+        createdAt: org.createdAt,
       };
     },
   }),
@@ -46,14 +47,14 @@ export const organizationTools: Tool[] = [
     name: 'list_roles',
     title: 'List roles',
     description:
-      "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read.",
+      "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; api_keys:write is then enough.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: noInput,
+    input: RolesQuery,
     output: z.object({ roles: RoleList }),
-    call: async (_input, { container, caller }) => ({
-      roles: await container.queries.organizations.listRoles(caller.actor),
+    call: async (input, { container, caller }) => ({
+      roles: await container.queries.organizations.listRoles(input, caller.actor),
     }),
   }),
   defineTool({

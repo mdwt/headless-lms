@@ -12,6 +12,7 @@ import { grantOpens, grantStatus } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personCtes, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
+import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
 import type { EntitlementsQueryPorts } from "./grants.js";
 
 type LearnerRecord = Counted & {
@@ -81,7 +82,7 @@ export async function listCourseLearners(
       select a.id from activities a
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
-        and coalesce((a.settings ->> 'published')::boolean, true)
+        and ${activityIsPublished(sql`a`)}
     ),
     course_progress as (
       select pr.org_user_id,
@@ -134,12 +135,7 @@ export async function listCourseLearners(
       paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
       paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
       paged.completed_activities,
-      case
-        when counted.total_activities = 0 then 0
-        else round(
-          least(paged.completed_activities::numeric / counted.total_activities, 1) * 100
-        )::int
-      end as progress,
+      ${courseProgressPercent(sql`paged.completed_activities`, sql`counted.total_activities`)} as progress,
       paged.last_activity_at, paged.completed_at
     from (
       select (select count(*)::int from matched) as total,

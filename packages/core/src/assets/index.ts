@@ -32,11 +32,4 @@ export type { AssetLinks, FileUrls } from './file-urls.js';
 export { assetsQueryAccess } from './queries.js';
 export type { AssetReach, AssetScope, AssetsQueries } from './queries.js';
 export type { AssetCreated, AssetDeleted, AssetEvent, AssetReady } from './events.js';
-export type {
-  Asset,
-  AssetKind,
-  AssetSource,
-  AssetStatus,
-  AssetUrls,
-  RequestUploadInput,
-} from './model.js';
+export type { Asset, AssetKind, AssetSource, AssetStatus, RequestUploadInput } from './model.js';

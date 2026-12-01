@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingRow, SettingsSection, SettingsSurface } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { ApiKeyRole, ApiKeySummary } from "@/lib/api/types";
+import type { ApiKeySummary, OrgRole } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
 
 import { deleteApiKeyAction } from "./actions";
@@ -27,7 +27,7 @@ export function ApiKeysView({
   canRevoke,
 }: {
   keys: ApiKeySummary[];
-  roles: ApiKeyRole[];
+  roles: OrgRole[];
   canCreate: boolean;
   canRevoke: boolean;
 }) {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { levelSchema, permissionSchema } from '@headless-lms/core/schemas';
+import { levelSchema, permissionSchema, viewerPermissionsSchema } from '@headless-lms/core/schemas';
 
 export const Permission = permissionSchema;
 export const Level = levelSchema;
@@ -14,12 +14,7 @@ export const PermissionDefinition = z.object({
 });
 export const PermissionDefinitionList = z.array(PermissionDefinition);
 
-export const ViewerPermissions = z.object({
-  orgRole: z.object({ key: z.string(), name: z.string() }),
-  isOwner: z.boolean(),
-  org: z.array(permissionSchema),
-  content: z.record(z.string(), z.array(permissionSchema)),
-});
+export const ViewerPermissions = viewerPermissionsSchema;
 
 export const ConnectedApp = z.object({
   clientId: z.string(),
@@ -63,5 +58,3 @@ export const CreateApiKey = z.object({
     .describe('Days until the key stops working. Leave out for a key that does not expire'),
 });
 export const ApiKeyIdParam = z.object({ id: z.string() });
-export const ApiKeyRole = z.object({ key: z.string(), name: z.string(), description: z.string() });
-export const ApiKeyRoleList = z.array(ApiKeyRole);

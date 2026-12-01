@@ -1,4 +1,4 @@
-import type { PermissionReach } from '../content/index.js';
+import { communityScope, type CommunityScope } from '../discussion/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
@@ -13,9 +13,8 @@ export interface NotificationSettingsScope extends QueryScope {
   moderator: boolean;
 }
 
-export interface CommunityNotificationSettingsScope extends NotificationSettingsScope {
-  reads: PermissionReach;
-  moderates: PermissionReach;
+export interface CommunityNotificationSettingsScope extends CommunityScope {
+  moderator: boolean;
 }
 
 export interface IdentityQueries {
@@ -42,10 +41,8 @@ function communitySettingsScope(
   communityId: string,
 ): CommunityNotificationSettingsScope {
   return {
-    ...ownScope(actor),
+    ...communityScope(actor),
     moderator: actor.permissions.has('communities:moderate', communityId),
-    reads: actor.permissions.where('communities:read'),
-    moderates: actor.permissions.where('communities:moderate'),
   };
 }
 

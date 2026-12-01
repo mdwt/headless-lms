@@ -1,10 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { StoredOrgRole } from "@headless-lms/core/organizations";
+import type { RolesScope, StoredOrgRole } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { RoleDetail } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
-import { defaultRoleCte, personCtes, type OrganizationsQueryPorts } from "./sql.js";
+import { defaultRoleCte, personCtes, roleGrantsOnly, type OrganizationsQueryPorts } from "./sql.js";
 
 type RoleRecord = Omit<StoredOrgRole, "base"> & {
   base: string | null;
@@ -56,9 +56,21 @@ async function readRoles(
 export function listRoles(
   db: QueryDb,
   ports: OrganizationsQueryPorts,
-  scope: QueryScope,
+  scope: RolesScope,
 ): Promise<RoleDetail[]> {
-  return readRoles(db, ports, scope.orgId);
+  return readRoles(
+    db,
+    ports,
+    scope.orgId,
+    scope.grantable
+      ? roleGrantsOnly(
+          ports.roles.defaults,
+          sql`${scope.orgId}`,
+          sql`coalesce(stored.key, d.key)`,
+          scope.grantable,
+        )
+      : undefined,
+  );
 }
 
 export async function getRole(

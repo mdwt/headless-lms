@@ -10,7 +10,7 @@ import {
   toCourseView,
   type CourseView,
 } from "./dashboard";
-import type { Completion, CourseSummaryVM } from "./types";
+import type { CourseSummaryVM } from "./types";
 
 function course(id: string, title: string, lessonCount: number): CourseSummaryVM {
   return { id, title, description: "", category: "General", tone: "indigo", lessonCount };
@@ -59,26 +59,43 @@ describe("dashboardHref", () => {
 });
 
 describe("toCourseView", () => {
-  it("counts in-progress lessons as half", () => {
-    const completion: Completion = { a: "completed", b: "completed", c: "in-progress" };
-    const v = toCourseView(course("c1", "Course", 10), completion);
-    expect(v.percent).toBe(25);
+  it("shows the percent and the completed lessons the course carries", () => {
+    const v = toCourseView(course("c1", "Course", 10), {
+      percent: 20,
+      completedLessons: 2,
+      startedLessons: 1,
+    });
+    expect(v.percent).toBe(20);
     expect(v.done).toBe(2);
     expect(v.state).toBe("in-progress");
   });
 
-  it("is not-started with no reported lessons", () => {
-    const v = toCourseView(course("c1", "Course", 4), {});
-    expect(v).toMatchObject({ percent: 0, done: 0, state: "not-started" });
+  it("is in progress once a lesson is opened, before any is completed", () => {
+    const v = toCourseView(course("c1", "Course", 4), {
+      percent: 0,
+      completedLessons: 0,
+      startedLessons: 1,
+    });
+    expect(v).toMatchObject({ percent: 0, done: 0, state: "in-progress" });
+  });
+
+  it("is not-started with no reported lessons, and without progress", () => {
+    const none = { percent: 0, completedLessons: 0, startedLessons: 0 };
+    expect(toCourseView(course("c1", "Course", 4), none)).toMatchObject({
+      percent: 0,
+      done: 0,
+      state: "not-started",
+    });
+    expect(toCourseView(course("c1", "Course", 4), null).state).toBe("not-started");
   });
 
   it("is completed once every lesson is done", () => {
-    const v = toCourseView(course("c1", "Course", 2), { a: "completed", b: "completed" });
+    const v = toCourseView(course("c1", "Course", 2), {
+      percent: 100,
+      completedLessons: 2,
+      startedLessons: 0,
+    });
     expect(v).toMatchObject({ percent: 100, state: "completed" });
-  });
-
-  it("stays at 0 percent for a course with no lessons", () => {
-    expect(toCourseView(course("c1", "Course", 0), {}).percent).toBe(0);
   });
 });
 

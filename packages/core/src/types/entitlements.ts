@@ -20,5 +20,14 @@ export type {
   SpaceMember,
   SpaceMemberSource,
   SpaceMemberStatus,
+  CommunityMemberListItem,
+  CommunityMemberSort,
+  CommunityMembersQuery,
+  SpaceMemberCounts,
+  SpaceMemberDetail,
+  SpaceMemberListItem,
+  SpaceMembersQuery,
+  SpaceMemberSort,
+  SpaceMembersPage,
 } from './schemas/entitlements.js';
 export type { Page } from './shared.js';

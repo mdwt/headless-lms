@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ApiKeyRole } from "@/lib/api/types";
+import type { OrgRole } from "@/lib/api/types";
 
 import { createApiKeyAction } from "./actions";
 
@@ -49,7 +49,7 @@ export function CreateApiKeyDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  roles: ApiKeyRole[];
+  roles: OrgRole[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();

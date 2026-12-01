@@ -364,7 +364,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         status: "draft",
         thumbnailUrl: signed(`files/${images.draft}`),
         settings: { dm: dmSettingsDefaults, digest: null },
-        memberCount: 1,
+        memberCount: 0,
         spaceCount: 1,
         member: true,
       });
