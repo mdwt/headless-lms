@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { EventItem, ListParams } from "@/lib/api/types";
+import type { EventListItem, ListParams } from "@/lib/api/types";
 
 import { eventsColumns } from "./events-columns";
 import { EventFormDialog } from "./_components/event-form-dialog";
@@ -26,7 +26,7 @@ function EventsTableInner({
   params,
   now,
 }: {
-  rows: EventItem[];
+  rows: EventListItem[];
   total: number;
   params: ListParams;
   now: number;
@@ -39,23 +39,23 @@ function EventsTableInner({
 
   const [optimisticRows, applyOptimistic] = useOptimistic(
     rows,
-    (state: EventItem[], patch: { id: string; status: EventItem["status"] }) =>
+    (state: EventListItem[], patch: { id: string; status: EventListItem["status"] }) =>
       state.map((e) => (e.id === patch.id ? { ...e, status: patch.status } : e)),
   );
 
   const [isPending, startTransition] = useTransition();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [toDelete, setToDelete] = useState<EventItem | null>(null);
+  const [toDelete, setToDelete] = useState<EventListItem | null>(null);
 
   const canCreate = permissions.has("events:write");
 
   const goToDetail = useCallback(
-    (event: EventItem) => router.push(`/events/${event.id}`),
+    (event: EventListItem) => router.push(`/events/${event.id}`),
     [router],
   );
 
   const onTogglePublish = useCallback(
-    (event: EventItem) => {
+    (event: EventListItem) => {
       const next = event.status === "published" ? "draft" : "published";
       startTransition(async () => {
         applyOptimistic({ id: event.id, status: next });
@@ -112,7 +112,7 @@ function EventsTableInner({
         }
       />
 
-      <DataTable<EventItem>
+      <DataTable<EventListItem>
         columns={columns}
         rows={optimisticRows}
         total={total}
@@ -183,7 +183,7 @@ function EventsTableInner({
 }
 
 export function EventsTable(props: {
-  rows: EventItem[];
+  rows: EventListItem[];
   total: number;
   params: ListParams;
   now: number;

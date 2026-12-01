@@ -31,11 +31,11 @@ export function SpaceBasicsForm({ communityId, space }: { communityId: string; s
     formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: space.name, description: space.description },
+    defaultValues: { name: space.name, description: space.description ?? "" },
   });
 
   useEffect(() => {
-    reset({ name: space.name, description: space.description });
+    reset({ name: space.name, description: space.description ?? "" });
   }, [space.id, space.name, space.description, reset]);
 
   function onValid(values: FormValues) {
