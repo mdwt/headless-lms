@@ -25,11 +25,14 @@
     "listCommunityMembers",
     "listCommunitySpaceMembers",
     "addCommunitySpaceMember",
-    "listCommunitySpaceRoster",
     "inviteCommunitySpaceMember",
     "approveCommunitySpaceRequest",
     "declineCommunitySpaceRequest",
     "removeCommunitySpaceMember",
+    "requestSpaceMembership",
+    "acceptSpaceInvite",
+    "refuseSpaceInvite",
+    "leaveSpace",
     "getCommunitySpaceQueue",
     "getCommunityQueue",
     "approveCommunityPost",
@@ -44,11 +47,6 @@
     "unlockCommunityChat",
     "getMemberCommunityHome",
     "getMemberSpace",
-    "getMemberCommunityDirectory",
-    "requestSpaceMembership",
-    "acceptSpaceInvite",
-    "refuseSpaceInvite",
-    "leaveSpace",
     "setSpaceSubscription"
   ]
 }
