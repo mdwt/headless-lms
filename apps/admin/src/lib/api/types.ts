@@ -72,7 +72,6 @@ export type CourseSettings = Course["settings"];
 /** A download as the list serves it, with its file count and size. */
 export type Download = ListDownloadsResponse["rows"][number];
 export type DownloadStatus = Download["status"];
-/** One download with its files and, for a caller who may see grants, how many people hold it. */
 export type DownloadDetail = GetDownloadResponse;
 /** A file of a download: its name, type, size, position and link. */
 export type DownloadAsset = DownloadDetail["files"][number];
@@ -94,7 +93,6 @@ export type BundleRow = ListBundlesResponse["rows"][number];
 
 /** A module with its activities, as the API serves the course's module tree. */
 export type ModuleTree = ListModulesResponse[number];
-/** An activity in the module tree: its id, position, title, content format and published flag. */
 export type ActivityNode = ModuleTree["activities"][number];
 
 /**

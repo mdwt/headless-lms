@@ -10,7 +10,6 @@ import type {
   EntitlementStatus,
 } from "./types";
 
-/** The URL of each file an activity links, keyed by asset id, as the editor and renderer take them. */
 export function activityAssetUrls(activity: Pick<Activity, "files">): Record<string, string> {
   return Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
 }

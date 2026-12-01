@@ -51,7 +51,6 @@ async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
 
 const PAGE_SIZE = 100;
 
-/** Every row of a paged list: the first page, then the rest when there are more. */
 async function everyPage<Row>(
   read: (page: number) => Promise<{ rows: Row[]; total: number }>,
 ): Promise<Row[]> {
@@ -64,7 +63,6 @@ async function everyPage<Row>(
 }
 
 export const memberApi = {
-  /** The student's courses, newest first, each with its lesson count and their progress. */
   async listCourses(): Promise<CourseSummary[]> {
     const headers = await authHeaders();
     return everyPage((page) =>
@@ -100,7 +98,6 @@ export const memberApi = {
     const headers = await authHeaders();
     return orNull(() => Progress.getMemberCourseProgress({ courseId }, headers));
   },
-  /** The student's downloads, newest first, each with its file count. */
   async listDownloads(): Promise<Download[]> {
     const headers = await authHeaders();
     return everyPage((page) =>
