@@ -43,6 +43,8 @@ export const validatorCompiler: FastifySchemaCompiler<ZodSchema> = (route) => {
   const validate = zodValidatorCompiler(route);
   return (data) => {
     const path = nulPath(data);
-    return path ? zodValidatorCompiler({ ...route, schema: refuseNul(path) })(data) : validate(data);
+    return path
+      ? zodValidatorCompiler({ ...route, schema: refuseNul(path) })(data)
+      : validate(data);
   };
 };
