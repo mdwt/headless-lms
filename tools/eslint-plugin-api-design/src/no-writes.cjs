@@ -3,6 +3,7 @@
 const { sqlTexts } = require("./sql.cjs");
 
 const WRITE_METHODS = new Set(["insert", "update", "delete"]);
+const DATABASE_RECEIVERS = ["db", "tx", "database", "transaction"];
 const WRITE_SQL =
   /\b(insert\s+into|delete\s+from|update\s+(?:only\s+)?"?[a-z_][a-z0-9_]*"?\s+(?:as\s+)?(?:[a-z_][a-z0-9_]*\s+)?set|truncate\s|merge\s+into|drop\s+(?:table|view)|alter\s+table)\b/i;
 
@@ -12,7 +13,13 @@ module.exports = {
     docs: {
       description: "a query never runs INSERT, UPDATE or DELETE (docs/api-design.md, rule 4)",
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { receivers: { type: "array", items: { type: "string" } } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
       method:
         "`.{{method}}()` in query code. A query never writes; a write is a command in the context that owns the table (docs/api-design.md, rule 4).",
@@ -20,6 +27,7 @@ module.exports = {
     },
   },
   create(context) {
+    const receivers = new Set(context.options[0]?.receivers ?? DATABASE_RECEIVERS);
     return {
       CallExpression(node) {
         const callee = node.callee;
@@ -27,7 +35,8 @@ module.exports = {
           callee.type === "MemberExpression" &&
           !callee.computed &&
           callee.property.type === "Identifier" &&
-          WRITE_METHODS.has(callee.property.name)
+          WRITE_METHODS.has(callee.property.name) &&
+          isDatabase(callee.object)
         ) {
           context.report({
             node: callee.property,
@@ -39,6 +48,22 @@ module.exports = {
       },
       TaggedTemplateExpression: reportSql,
     };
+
+    function isDatabase(node) {
+      let current = node;
+      while (current.type === "CallExpression" || current.type === "MemberExpression") {
+        if (
+          current.type === "MemberExpression" &&
+          current.object.type === "ThisExpression" &&
+          !current.computed &&
+          current.property.type === "Identifier"
+        ) {
+          return receivers.has(current.property.name);
+        }
+        current = current.type === "CallExpression" ? current.callee : current.object;
+      }
+      return current.type === "Identifier" && receivers.has(current.name);
+    }
 
     function reportSql(node) {
       for (const { node: at, text } of sqlTexts(node)) {

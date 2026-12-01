@@ -90,20 +90,127 @@ const REPOSITORY_SQL_REASON =
 const QUERY_SECRETS_REASON =
   "A query never reads the auth provider's tables or stored credentials (docs/api-design.md, rule 4).";
 
-const KNOWN_VIOLATIONS = {
-  pagedRepositoryMethods: [],
-  foreignSqlInRepositories: [],
-};
-
-const KNOWN_PAGED_REPOSITORY_METHODS = KNOWN_VIOLATIONS.pagedRepositoryMethods.flatMap(
-  ({ methods }) => methods,
-);
-const KNOWN_FOREIGN_SQL = KNOWN_VIOLATIONS.foreignSqlInRepositories;
-
 const ROUTES = "packages/server/src/http/routes";
 const MCP_TOOLS = "packages/server/src/http/mcp/tools";
-const READ_EXCEPTIONS = [];
-const WRITE_EXCEPTIONS = [];
+const AUTH_PROVIDER =
+  "the data lives in the auth provider or the credential store, which no query reads (docs/api-design.md, rule 4)";
+const READ_EXCEPTIONS = [
+  {
+    method: "GET",
+    url: "/api/automations/actions",
+    reason: "a code catalog: the actions the installation registers",
+  },
+  {
+    method: "GET",
+    url: "/api/automations/triggers",
+    reason: "a code catalog: the triggers the installation registers",
+  },
+  { tool: "list_automation_actions", reason: "a code catalog: the actions the installation registers" },
+  { tool: "list_automation_triggers", reason: "a code catalog: the triggers the installation registers" },
+  {
+    method: "GET",
+    url: "/api/integrations/available",
+    reason: "configuration: the integrations the installation loaded from its plugins folder",
+  },
+  {
+    method: "GET",
+    url: "/api/member/push-config",
+    reason: "configuration: the push providers the installation is set up with",
+  },
+  {
+    method: "GET",
+    url: "/api/access/permissions/list",
+    reason: "a code catalog: every permission with its label, description and level",
+  },
+  {
+    method: "GET",
+    url: "/api/access/permissions",
+    reason: "the caller's permissions as resolved for the request; nothing is read from the database",
+  },
+  {
+    method: "GET",
+    url: "/api/notification-types",
+    reason: "a code catalog: the notification types the installation declares",
+  },
+  {
+    method: "GET",
+    url: "/api/notification-channels",
+    reason: "configuration: the notification channels the installation delivers on",
+  },
+  { method: "GET", url: "/api/access/connected-apps", reason: AUTH_PROVIDER },
+  { method: "GET", url: "/api/access/api-keys", reason: AUTH_PROVIDER },
+  {
+    method: "GET",
+    url: "/api/automations/webhooks/:id/secret",
+    reason: `reveals a webhook secret: ${AUTH_PROVIDER}`,
+  },
+  {
+    method: "GET",
+    url: "/api/communities/:communityId/chats/events",
+    reason: "the live chat stream (server-sent events), not a read of one resource",
+  },
+  {
+    method: "GET",
+    url: "/api/app",
+    reason:
+      "the app lookup before sign-in: answers for the request's domain, with no caller and no organization to scope a query to",
+  },
+  {
+    method: "GET",
+    url: "/api/organizations/invites/:token",
+    reason:
+      "the invite lookup before sign-in: resolves a token with no caller and no organization to scope a query to",
+  },
+  {
+    method: "GET",
+    url: "/api/platform/organizations",
+    reason:
+      "platform key only: finds an organization by slug across organizations, with no organization caller to scope a query to",
+  },
+];
+const WRITE_EXCEPTIONS = [
+  {
+    method: "POST",
+    url: "/api/access/api-keys",
+    reason: `returns the new key once, which cannot be read back: ${AUTH_PROVIDER}`,
+  },
+  {
+    method: "POST",
+    url: "/api/automations/webhooks/:id/secret/rotate",
+    reason: `returns the new secret once: ${AUTH_PROVIDER}`,
+  },
+  {
+    method: "POST",
+    url: "/api/platform/organizations",
+    reason: "platform key only: returns the new organization and its first API key once, with no organization caller to scope a query to",
+  },
+  {
+    method: "POST",
+    url: "/api/platform/organizations/:orgId/api-keys",
+    reason: `platform key only: returns the new key once: ${AUTH_PROVIDER}`,
+  },
+  {
+    method: "POST",
+    url: "/api/organizations",
+    reason:
+      "the caller is not yet a member of the organization the command creates, so there is no caller in it to scope a query to",
+  },
+  {
+    method: "POST",
+    url: "/api/organizations/invites/accept",
+    reason: "returns an empty object; there is no resource to read back",
+  },
+  {
+    method: "POST",
+    url: "/api/integrations/:id/actions/:actionId",
+    reason: "returns what the integration's action answered, not a stored resource",
+  },
+  {
+    method: "POST",
+    url: "/api/member/progress",
+    reason: "returns whether the report completed the activity, an outcome of the command, not a resource",
+  },
+];
 
 const sqlTablesRule = (allow, reason) => ["error", { tables: TABLE_MODULES, allow, reason }];
 
@@ -159,6 +266,46 @@ const REPOSITORY_SCHEMA = [
   { files: ["credentials.ts"], schema: ["credentials"], owner: "the credentials store" },
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
 ];
+
+const REPOSITORY_HELPERS = ["contains.ts", "deep-merge.ts", "inserted-row.ts", "pg-errors.ts"];
+
+function repositoryFiles(dir = "") {
+  return fs
+    .readdirSync(path.join(__dirname, REPOSITORIES, dir), { withFileTypes: true })
+    .flatMap((entry) => {
+      const file = dir ? `${dir}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        return repositoryFiles(file);
+      }
+      return file.endsWith(".ts") && !file.endsWith(".test.ts") && entry.name !== "testing.ts"
+        ? [file]
+        : [];
+    });
+}
+
+function matchesPattern(pattern, file) {
+  return pattern.endsWith("/*.ts")
+    ? path.dirname(file) === pattern.slice(0, -"/*.ts".length)
+    : pattern === file;
+}
+
+(function assertOneOwnerPerRepositoryFile() {
+  const files = repositoryFiles();
+  const patterns = [...REPOSITORY_SCHEMA.flatMap(({ files: owned }) => owned), ...REPOSITORY_HELPERS];
+  for (const pattern of patterns) {
+    if (!files.some((file) => matchesPattern(pattern, file))) {
+      throw new Error(`.eslintrc.cjs names ${REPOSITORIES}/${pattern}, which no longer exists`);
+    }
+  }
+  for (const file of files) {
+    const owners = patterns.filter((pattern) => matchesPattern(pattern, file));
+    if (owners.length !== 1) {
+      throw new Error(
+        `${REPOSITORIES}/${file} must map to exactly one owner in .eslintrc.cjs; it maps to ${owners.length}`,
+      );
+    }
+  }
+})();
 
 module.exports = {
   root: true,
@@ -296,10 +443,6 @@ module.exports = {
         "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON),
       },
     })),
-    ...KNOWN_FOREIGN_SQL.map(({ files, schema }) => ({
-      files: files.map((f) => `${REPOSITORIES}/${f}`),
-      rules: { "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON) },
-    })),
     {
       files: [`${QUERIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
@@ -329,7 +472,7 @@ module.exports = {
       files: ["packages/core/src/**/*.ts"],
       excludedFiles: ["**/*.test.ts", "**/testing.ts"],
       rules: {
-        "api-design/no-paged-repository": ["error", { known: KNOWN_PAGED_REPOSITORY_METHODS }],
+        "api-design/no-paged-repository": "error",
       },
     },
     {

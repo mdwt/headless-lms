@@ -179,12 +179,13 @@ function containerCalls(fn, aliases) {
 }
 
 function isFunction(node) {
-  return (
-    node && (node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression")
-  );
+  return node && (node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression");
 }
 
 function isEmptySchema(node) {
+  if (node.type === "Identifier" && node.name === "undefined") {
+    return true;
+  }
   if (
     node.type === "CallExpression" &&
     node.callee.type === "MemberExpression" &&
@@ -199,7 +200,9 @@ function isEmptySchema(node) {
     }
     if (name === "object") {
       const [shape] = node.arguments;
-      return shape !== undefined && shape.type === "ObjectExpression" && shape.properties.length === 0;
+      return (
+        shape !== undefined && shape.type === "ObjectExpression" && shape.properties.length === 0
+      );
     }
   }
   return false;
