@@ -94,7 +94,6 @@ import type {
   StudentAnalytics,
   Webhook,
 } from "./types";
-import { MEMBER_ROLE_KEY } from "@/lib/org-roles";
 import type { PermissionDefinition } from "@/lib/permissions";
 
 function entitlementOf(grant: EntitlementGrant): Entitlement {
@@ -305,24 +304,11 @@ const reads = {
   },
 
   // people
-  async listStudents(params: ListParams): Promise<Paginated<Person>> {
-    return await People.listPeople(
-      { ...peopleQuery(params), orgRole: MEMBER_ROLE_KEY },
-      await authHeaders(),
-    );
-  },
-  async listTeam(params: ListParams): Promise<Paginated<Person>> {
-    const orgRole = params.filters?.roleKey;
-    const status = params.filters?.status;
-    return await People.listPeople(
-      {
-        ...peopleQuery(params),
-        ...(orgRole?.length ? { orgRole } : {}),
-        ...(status?.length ? { status } : {}),
-        team: "true",
-      },
-      await authHeaders(),
-    );
+  async listPeople(
+    params: ListParams,
+    filter: Pick<PeopleQuery, "orgRole" | "status" | "team"> = {},
+  ): Promise<Paginated<Person>> {
+    return await People.listPeople({ ...peopleQuery(params), ...filter }, await authHeaders());
   },
   async getPerson(orgUserId: string): Promise<Person> {
     return await People.getPerson({ orgUserId }, await authHeaders());
