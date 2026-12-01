@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createRootLogger } from "./index.js";
+import { createRootLogger, requestLogContext } from "./index.js";
 
 /** Collect pino's JSON output lines synchronously. */
 function collector() {
@@ -71,6 +71,26 @@ describe("createRootLogger / PinoLogger", () => {
       method: "GET",
       route: "/api/organizations/invites/:token",
       remoteAddress: "127.0.0.1",
+    });
+  });
+
+  it("writes the request context once on a logger already bound to it", () => {
+    const chunks: string[] = [];
+    const { instance, logger } = createRootLogger("info", {
+      write: (chunk: string) => void chunks.push(chunk),
+    });
+    requestLogContext.run({ reqId: "req-1", orgId: "org_1" }, () => {
+      instance.child({ reqId: "req-1" }).info("request completed");
+      logger.child({ name: "discussion" }).info("post created");
+    });
+    const [completed, created] = chunks;
+    expect(completed?.match(/"reqId"/g)).toHaveLength(1);
+    expect(JSON.parse(completed!)).toMatchObject({ reqId: "req-1", orgId: "org_1" });
+    expect(created?.match(/"reqId"/g)).toHaveLength(1);
+    expect(JSON.parse(created!)).toMatchObject({
+      reqId: "req-1",
+      orgId: "org_1",
+      name: "discussion",
     });
   });
 });
