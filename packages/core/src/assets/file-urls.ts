@@ -22,9 +22,7 @@ export function createFileUrls(publicUrl: (key: string) => string): FileUrls {
   };
 }
 
-/** Signed storage links to stored files, for a read that has already decided who sees them. */
 export interface AssetLinks {
-  /** A short-lived link that shows the file; with `saveAs`, one that downloads it under that name. */
   sign(key: string, saveAs?: string): Promise<string>;
 }
 

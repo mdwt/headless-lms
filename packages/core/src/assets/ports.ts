@@ -48,7 +48,6 @@ export interface AssetFiles {
   syncPublicImages(orgId: string, ownerId: string, assetIds: readonly string[]): Promise<void>;
 }
 
-/** A registered upload: the pending asset and the presigned request that stores its bytes. */
 export interface PendingUpload {
   asset: Asset;
   uploadUrl: string;
@@ -59,11 +58,8 @@ export interface PendingUpload {
 
 export interface AssetsService
   extends MemberImageReader, MemberUploadReader, LibraryAssetReader, AssetFiles {
-  /** Registers a library upload, or with `source: member` an upload of the caller's own. */
   requestUpload(input: RequestUploadInput, actor: Actor): Promise<PendingUpload>;
-  /** Makes a pending upload ready: a library upload for whoever reaches it, a member upload for its uploader. */
   confirm(id: string, actor: Actor): Promise<Asset>;
-  /** Deletes an asset: the caller's own member upload, or any asset with `media:delete`. */
   remove(id: string, actor: Actor): Promise<void>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
 }

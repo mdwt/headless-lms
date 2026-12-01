@@ -2057,7 +2057,7 @@ export class Notifications {
   /**
    * List the devices you registered for push notifications
    *
-   * For anyone signed in to the organization; no permission is needed. Returns each app install or browser the caller registered in this organization, most recently seen first. The list is not paged and takes no filter. A device not seen for 30 days receives no push until it registers again.
+   * For anyone signed in to the organization; no permission is needed. Returns each app install or browser the caller registered in this organization, most recently seen first. The list is not paged and takes no filter. A device not seen for 30 days receives no push until it registers again. 403 for a caller who is not an active member of the organization.
    */
   public static listMemberDevices<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -2077,7 +2077,7 @@ export class Notifications {
   /**
    * Register this device for push notifications, or refresh it
    *
-   * For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
+   * For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
    */
   public static registerMemberDevice<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6699,7 +6699,7 @@ export class Profile {
   /**
    * Read your profile
    *
-   * For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null.
+   * For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null. 403 for a caller who is not an active member of the organization.
    */
   public static getMemberProfile<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -6719,7 +6719,7 @@ export class Profile {
   /**
    * Update your profile
    *
-   * For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.
+   * For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.
    */
   public static updateMemberProfile<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -9978,7 +9978,7 @@ export class Assets {
   /**
    * Get an asset
    *
-   * Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 404 when the organization has no asset with that id, and for an asset the caller may not read.
+   * Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.
    */
   public static getAsset<ThrowOnError extends boolean = false>(
     parameters: {

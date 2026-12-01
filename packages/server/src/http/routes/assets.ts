@@ -83,7 +83,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       tags,
       summary: 'Get an asset',
       description:
-        'Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 404 when the organization has no asset with that id, and for an asset the caller may not read.',
+        'Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.',
       params: AssetIdParam,
       response: { 200: AssetDetail, ...refusals(403, 404) },
     },

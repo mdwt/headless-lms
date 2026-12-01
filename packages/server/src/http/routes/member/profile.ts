@@ -25,7 +25,7 @@ export async function memberProfileRoutes(
       tags,
       summary: 'Read your profile',
       description:
-        "For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null.",
+        "For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null. 403 for a caller who is not an active member of the organization.",
       response: { 200: ProfileDetail, ...refusals(403) },
     },
     handler: async (req) =>
@@ -41,7 +41,7 @@ export async function memberProfileRoutes(
       tags,
       summary: 'Update your profile',
       description:
-        'For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.',
+        'For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.',
       body: UpdateProfile,
       response: { 200: ProfileDetail, ...refusals(400, 403, 404) },
     },

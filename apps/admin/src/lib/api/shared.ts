@@ -36,7 +36,6 @@ const ASSET_KINDS = ["image", "video", "audio", "document"] as const;
 
 export type AssetsQuery = NonNullable<ListAssetsData["query"]>;
 
-/** The asset list's query: only the sort keys and media classes the API names are sent. */
 export function assetsQuery(params: ListParams): AssetsQuery {
   const sort = params.sort?.[0];
   const key = sort ? ASSET_SORTS.find((known) => known === sort.id) : undefined;

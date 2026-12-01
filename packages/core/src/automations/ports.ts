@@ -141,7 +141,6 @@ export interface NotificationsService {
   markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }>;
 }
 
-/** What creating a webhook hands back: its id, and the signing secret shown only then. */
 export interface CreatedWebhookSecret {
   id: string;
   secret: string;

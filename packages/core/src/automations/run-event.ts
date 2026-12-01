@@ -12,7 +12,6 @@ function publicEventData(event: DomainEvent): JsonValue {
   return parsed?.success ? (JSON.parse(JSON.stringify(parsed.data)) as JsonValue) : null;
 }
 
-/** The event of a run as callers see it: only what a webhook of that event would carry. */
 export function publicRunEvent(event: DomainEvent): AutomationRunEvent {
   const { type, version, id, orgId, occurredAt } = event;
   return { type, version, id, orgId, occurredAt, data: publicEventData(event) };

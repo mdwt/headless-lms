@@ -4,7 +4,6 @@ import type { QueryAccess, QueryScope } from '../shared/queries.js';
 import type { AssetDetail, AssetListItem, AssetsQuery, ContentType, Page } from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 
-/** Where the viewer may write items of one content type: everywhere in the org, or on these items. */
 export interface AssetReach {
   type: ContentType;
   everywhere: boolean;
@@ -12,7 +11,6 @@ export interface AssetReach {
 }
 
 export interface AssetScope extends QueryScope {
-  /** `all` with `media:read`. Otherwise the content items whose files the viewer reaches by a write permission. */
   reach: 'all' | AssetReach[];
 }
 
