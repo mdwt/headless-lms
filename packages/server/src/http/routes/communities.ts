@@ -383,7 +383,7 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'removeSpaceLink',
       tags,
       summary: 'Remove a link from a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space is not in the community.`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space is not in the community or has no such link.`,
       params: SpaceLinkParam,
       response: { 200: SpaceListItem, ...refusals(403, 404) },
     },
