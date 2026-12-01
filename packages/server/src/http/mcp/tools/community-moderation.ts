@@ -19,7 +19,7 @@ export const communityModerationTools: Tool[] = [
     name: 'list_flags',
     title: 'List flags',
     description:
-      "Page through the open flags of a community: one row per open flag on a post, on a comment on a post or on a chat message. Each row has who raised the flag, why and when, the flagged item with its author, and the space or chat it is in. Items come in the order they were first flagged, oldest first, with all the open flags of an item next to each other. Filter by type (post, comment or message) or by spaceId. counts gives how many posts, comments and messages carry an open flag. Needs communities:moderate on the community, as a member of it.",
+      'Page through the open flags of a community: one row per open flag on a post, on a comment on a post or on a chat message. Each row has who raised the flag, why and when, the flagged item with its author, and the space or chat it is in. Items come in the order they were first flagged, oldest first, with all the open flags of an item next to each other. Filter by type (post, comment or message) or by spaceId. counts gives how many posts, comments and messages carry an open flag. Needs communities:moderate on the community, as a member of it.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

@@ -68,7 +68,11 @@ type FlagRecord = Counted & {
       }
   );
 
-async function toFlag(ports: FlagsQueryPorts, orgId: string, row: FlagRecord): Promise<FlagListItem> {
+async function toFlag(
+  ports: FlagsQueryPorts,
+  orgId: string,
+  row: FlagRecord,
+): Promise<FlagListItem> {
   const flag = {
     id: row.id,
     reporter: toAuthor(orgId, row.reporter, ports.fileUrls),

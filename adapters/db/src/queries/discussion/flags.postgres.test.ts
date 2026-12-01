@@ -50,8 +50,16 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
     resolved = false,
   ): Promise<void> {
     const { pool, org } = fixture;
-    const column = { post_flags: "post_id", comment_flags: "comment_id", message_flags: "message_id" };
-    const prefix = { post_flags: "postFlag", comment_flags: "commentReport", message_flags: "messageFlag" } as const;
+    const column = {
+      post_flags: "post_id",
+      comment_flags: "comment_id",
+      message_flags: "message_id",
+    };
+    const prefix = {
+      post_flags: "postFlag",
+      comment_flags: "commentReport",
+      message_flags: "messageFlag",
+    } as const;
     const community = table === "message_flags" ? ", community_id" : "";
     const communityValue = table === "message_flags" ? `, '${communities.cohort}'` : "";
     await pool.query(
@@ -266,9 +274,7 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
           id: messages.threat,
           body: "Or else",
           deletedAt: null,
-          attachments: [
-            { assetId: files.photo, url: `https://files.test/uploads/${files.photo}` },
-          ],
+          attachments: [{ assetId: files.photo, url: `https://files.test/uploads/${files.photo}` }],
           author: { id: people.oliver },
         },
         chat: { id: chat, kind: "group", participantCount: 2 },

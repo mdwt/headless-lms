@@ -17,7 +17,7 @@ import {
   moderatePostAction,
   setChatLockedAction,
 } from "../../../../actions";
-import { QUEUE_STEP } from "../_lib/queue";
+import { QUEUE_MAX, QUEUE_STEP } from "../_lib/queue";
 
 type Person = {
   firstName: string | null;
@@ -52,12 +52,15 @@ export function ModerationQueue({
   function loadMore() {
     startLoading(async () => {
       try {
-        setData(await loadModerationAction(communityId, data.limit + QUEUE_STEP));
+        setData(
+          await loadModerationAction(communityId, Math.min(data.limit + QUEUE_STEP, QUEUE_MAX)),
+        );
       } catch (err) {
         toast.error("Couldn't load more", { description: (err as Error).message });
       }
     });
   }
+  const onMore = data.limit < QUEUE_MAX ? loadMore : undefined;
 
   if (pending.length + flaggedPosts.length + flaggedComments.length + messages.length === 0) {
     return (
@@ -81,7 +84,7 @@ export function ModerationQueue({
           items={pending}
           count={totals.pending}
           loading={loading}
-          onMore={loadMore}
+          onMore={onMore}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -89,7 +92,7 @@ export function ModerationQueue({
               meta={
                 <>
                   <Badge variant="outline">{entry.space.name}</Badge>
-                  {entry.createdAt ? <span>{relativeTime(entry.createdAt)}</span> : null}
+                  <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
               title={entry.title}
@@ -102,14 +105,14 @@ export function ModerationQueue({
                       icon: <Check />,
                       variant: "primary",
                       done: "Post published",
-                      run: () => moderatePostAction(communityId, entry.id, "approve"),
+                      run: () => moderatePostAction(entry.id, "approve"),
                     },
                     {
                       label: "Remove",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Post removed",
-                      run: () => moderatePostAction(communityId, entry.id, "remove"),
+                      run: () => moderatePostAction(entry.id, "remove"),
                     },
                   ]}
                 />
@@ -124,8 +127,6 @@ export function ModerationQueue({
           title="Flagged posts"
           items={flaggedPosts}
           count={totals.flaggedPosts}
-          loading={loading}
-          onMore={loadMore}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -134,7 +135,7 @@ export function ModerationQueue({
               meta={
                 <>
                   <Badge variant="outline">{entry.space.name}</Badge>
-                  {entry.createdAt ? <span>{relativeTime(entry.createdAt)}</span> : null}
+                  <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
               flags={entry.flags}
@@ -148,14 +149,14 @@ export function ModerationQueue({
                       icon: <X />,
                       variant: "ghost",
                       done: "Flags dismissed",
-                      run: () => moderatePostAction(communityId, entry.id, "dismiss"),
+                      run: () => moderatePostAction(entry.id, "dismiss"),
                     },
                     {
                       label: "Remove post",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Post removed",
-                      run: () => moderatePostAction(communityId, entry.id, "remove"),
+                      run: () => moderatePostAction(entry.id, "remove"),
                     },
                   ]}
                 />
@@ -170,14 +171,17 @@ export function ModerationQueue({
           title="Flagged comments"
           items={flaggedComments}
           count={totals.flaggedComments}
-          loading={loading}
-          onMore={loadMore}
           render={(entry) => (
             <QueueItem
               key={entry.id}
               flagged
               person={entry.author}
-              meta={<Badge variant="outline">{entry.space.name}</Badge>}
+              meta={
+                <>
+                  <Badge variant="outline">{entry.space.name}</Badge>
+                  <span>{relativeTime(entry.createdAt)}</span>
+                </>
+              }
               flags={entry.flags}
               body={entry.excerpt}
               actions={
@@ -209,10 +213,8 @@ export function ModerationQueue({
         <QueueSection
           title="Flagged messages"
           items={messages}
-          count={messages.length}
-          render={(entry) => (
-            <MessageItem key={entry.message.id} communityId={communityId} entry={entry} />
-          )}
+          count={totals.flaggedMessages}
+          render={(entry) => <MessageItem key={entry.id} communityId={communityId} entry={entry} />}
         />
       )}
     </div>
@@ -220,30 +222,27 @@ export function ModerationQueue({
 }
 
 function MessageItem({ communityId, entry }: { communityId: string; entry: MessageQueueEntry }) {
-  const { message, chat, flags } = entry;
-  const locked = chat.lockedAt !== null;
+  const { chat } = entry;
   return (
     <QueueItem
       flagged
-      person={message.sender}
+      person={entry.author}
       meta={
         <>
           <Badge variant="outline">
-            {chat.kind === "direct"
-              ? "Direct message"
-              : `Group chat · ${entry.participantIds.length}`}
+            {chat.kind === "direct" ? "Direct message" : `Group chat · ${chat.participantCount}`}
           </Badge>
-          {locked && (
+          {chat.locked && (
             <Badge variant="warning">
               <Lock />
               Locked
             </Badge>
           )}
-          <span>{relativeTime(message.createdAt)}</span>
+          <span>{relativeTime(entry.createdAt)}</span>
         </>
       }
-      flags={flags.map((f) => f.reason)}
-      body={message.body}
+      flags={entry.flags}
+      body={entry.excerpt}
       actions={
         <ItemActions
           actions={[
@@ -252,9 +251,9 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
               icon: <X />,
               variant: "ghost",
               done: "Flags dismissed",
-              run: () => dismissMessageFlagsAction(communityId, message.id),
+              run: () => dismissMessageFlagsAction(communityId, entry.id),
             },
-            locked
+            chat.locked
               ? {
                   label: "Unlock chat",
                   icon: <LockOpen />,

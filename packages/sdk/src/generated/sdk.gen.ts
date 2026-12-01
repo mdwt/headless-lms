@@ -31,12 +31,12 @@ import type {
   AddEventAttendeeResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
-  ApproveCommunityPostErrors,
-  ApproveCommunityPostResponses,
   ApproveCommunitySpaceRequestErrors,
   ApproveCommunitySpaceRequestResponses,
   ApproveMemberCommentErrors,
   ApproveMemberCommentResponses,
+  ApprovePostErrors,
+  ApprovePostResponses,
   AssignRoleErrors,
   AssignRoleResponses,
   BlockMemberErrors,
@@ -168,11 +168,7 @@ import type {
   GetCommunityMessageQueueResponses,
   GetCommunityNotificationCategoriesErrors,
   GetCommunityNotificationCategoriesResponses,
-  GetCommunityQueueErrors,
-  GetCommunityQueueResponses,
   GetCommunityResponses,
-  GetCommunitySpaceQueueErrors,
-  GetCommunitySpaceQueueResponses,
   GetConnectionErrors,
   GetConnectionResponses,
   GetCourseAnalyticsErrors,
@@ -215,8 +211,6 @@ import type {
   GetMemberDownloadResponses,
   GetMemberEventErrors,
   GetMemberEventResponses,
-  GetMemberFeedErrors,
-  GetMemberFeedResponses,
   GetMemberNotificationErrors,
   GetMemberNotificationResponses,
   GetMemberNotificationSettingsErrors,
@@ -248,8 +242,6 @@ import type {
   GetRoleErrors,
   GetRoleResponses,
   GetSpaceErrors,
-  GetSpaceFeedErrors,
-  GetSpaceFeedResponses,
   GetSpaceResponses,
   GetStudentAnalyticsErrors,
   GetStudentAnalyticsResponses,
@@ -294,8 +286,6 @@ import type {
   ListAutomationTriggersResponses,
   ListAvailableIntegrationsErrors,
   ListAvailableIntegrationsResponses,
-  ListBookmarkedPostsErrors,
-  ListBookmarkedPostsResponses,
   ListBundleItemsErrors,
   ListBundleItemsResponses,
   ListBundlesErrors,
@@ -336,6 +326,8 @@ import type {
   ListEventAttendeesResponses,
   ListEventsErrors,
   ListEventsResponses,
+  ListFlagsErrors,
+  ListFlagsResponses,
   ListMemberActivitiesErrors,
   ListMemberActivitiesResponses,
   ListMemberChatsErrors,
@@ -358,14 +350,14 @@ import type {
   ListNotificationChannelsResponses,
   ListNotificationTypesErrors,
   ListNotificationTypesResponses,
-  ListOwnPostsErrors,
-  ListOwnPostsResponses,
   ListPeopleErrors,
   ListPeopleResponses,
   ListPermissionsErrors,
   ListPermissionsResponses,
   ListPostCommentsErrors,
   ListPostCommentsResponses,
+  ListPostsErrors,
+  ListPostsResponses,
   ListRoleHoldersErrors,
   ListRoleHoldersResponses,
   ListRolesErrors,
@@ -406,8 +398,6 @@ import type {
   RemoveBundleItemResponses,
   RemoveCommunityCommentErrors,
   RemoveCommunityCommentResponses,
-  RemoveCommunityPostErrors,
-  RemoveCommunityPostResponses,
   RemoveCommunitySpaceMemberErrors,
   RemoveCommunitySpaceMemberResponses,
   RemoveDownloadAssetErrors,
@@ -420,6 +410,8 @@ import type {
   RemoveMemberDeviceResponses,
   RemovePersonErrors,
   RemovePersonResponses,
+  RemovePostErrors,
+  RemovePostResponses,
   RemoveSpaceLinkErrors,
   RemoveSpaceLinkResponses,
   RenameDownloadAssetErrors,
@@ -470,14 +462,14 @@ import type {
   ResolveCommunityCommentFlagsResponses,
   ResolveCommunityMessageFlagsErrors,
   ResolveCommunityMessageFlagsResponses,
-  ResolveCommunityPostFlagsErrors,
-  ResolveCommunityPostFlagsResponses,
+  ResolvePostFlagsErrors,
+  ResolvePostFlagsResponses,
   RestoreCommunityCommentErrors,
   RestoreCommunityCommentResponses,
-  RestoreCommunityPostErrors,
-  RestoreCommunityPostResponses,
   RestoreMemberCommentErrors,
   RestoreMemberCommentResponses,
+  RestorePostErrors,
+  RestorePostResponses,
   RevokeConnectedAppErrors,
   RevokeConnectedAppResponses,
   RevokeEntitlementErrors,
@@ -5107,249 +5099,6 @@ export class Communities {
   }
 
   /**
-   * The moderation queue of a space
-   *
-   * Requires `communities:moderate`. Posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.
-   */
-  public static getCommunitySpaceQueue<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetCommunitySpaceQueueResponses,
-    GetCommunitySpaceQueueErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetCommunitySpaceQueueResponses,
-      GetCommunitySpaceQueueErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/queue",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * The moderation queue of a community
-   *
-   * Requires `communities:moderate`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most `limit` of each space's oldest entries (100 by default); `counts` gives each space's full numbers.
-   */
-  public static getCommunityQueue<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      limit?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetCommunityQueueResponses, GetCommunityQueueErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "query", key: "limit" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetCommunityQueueResponses,
-      GetCommunityQueueErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/queue",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Publish a post that is awaiting review
-   *
-   * Requires `communities:moderate`. 409 when the post is not awaiting review.
-   */
-  public static approveCommunityPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ApproveCommunityPostResponses,
-    ApproveCommunityPostErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "postId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ApproveCommunityPostResponses,
-      ApproveCommunityPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/posts/{postId}/approve",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Remove a post
-   *
-   * The author can remove their own post; anyone else needs `communities:moderate` on the community. Takes a published or pending post down; removing someone else's post resolves its open flags as `removed`. 409 when it is already removed or was never submitted.
-   */
-  public static removeCommunityPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RemoveCommunityPostResponses, RemoveCommunityPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "postId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RemoveCommunityPostResponses,
-      RemoveCommunityPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/posts/{postId}/remove",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Restore a removed post
-   *
-   * Requires `communities:moderate`. 409 when the post is not removed.
-   */
-  public static restoreCommunityPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RestoreCommunityPostResponses,
-    RestoreCommunityPostErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "postId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RestoreCommunityPostResponses,
-      RestoreCommunityPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/posts/{postId}/restore",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Dismiss the open flags on a post
-   *
-   * Requires `communities:moderate`. Closes every open flag on the post and leaves it up.
-   */
-  public static resolveCommunityPostFlags<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      postId: string;
-      resolution: "dismissed";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ResolveCommunityPostFlagsResponses,
-    ResolveCommunityPostFlagsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "postId" },
-            { in: "body", key: "resolution" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ResolveCommunityPostFlagsResponses,
-      ResolveCommunityPostFlagsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/posts/{postId}/flags/resolve",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Remove a comment on a post
    *
    * The author can remove their own comment; anyone else needs `communities:moderate` on the community. Hides the comment; removing someone else's comment resolves its open flags as `removed`. Removing a removed comment returns it unchanged.
@@ -5915,6 +5664,48 @@ export class Communities {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+
+  /**
+   * List the open flags of a community
+   *
+   * Requires `communities:moderate` on the community (403 otherwise), as a member of it: a holder of `communities:read` on it, or of an active grant to it while it is published (404 otherwise). One row per open flag on a post, on a comment on a post or on a chat message of the community. Each row carries who raised the flag, why and when, the flagged item with its author and their badge, and where the item is: the space of a post or comment, the chat of a message. A message comes with its text and files also when its sender deleted it, and a comment with its text also when it is removed. Filter with `type` and `spaceId`. The order is fixed: items in the order they were first flagged, oldest first, and all the open flags of an item next to each other, oldest first. `counts` gives the number of flagged posts, comments and messages. 404 when the community does not exist.
+   */
+  public static listFlags<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      page?: number;
+      pageSize?: number;
+      type?: "post" | "comment" | "message";
+      spaceId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListFlagsResponses, ListFlagsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "type" },
+            { in: "query", key: "spaceId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListFlagsResponses,
+      ListFlagsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/flags",
+      ...options,
+      ...params,
     });
   }
 }
@@ -6798,729 +6589,6 @@ export class Profile {
 
 export class Posts {
   /**
-   * Published posts across the spaces you can open
-   *
-   * For a member of the community. Pinned posts first, then newest first. 404 when you are not a member.
-   */
-  public static getMemberFeed<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      page?: number;
-      pageSize?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberFeedResponses, GetMemberFeedErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetMemberFeedResponses,
-      GetMemberFeedErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/feed",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Your own posts in a community, newest first
-   *
-   * For a member of the community. Your posts in any status, drafts included, in the spaces you can open. 404 when you are not a member.
-   */
-  public static listOwnPosts<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      page?: number;
-      pageSize?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListOwnPostsResponses, ListOwnPostsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListOwnPostsResponses,
-      ListOwnPostsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/own-posts",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * The posts you bookmarked in a community, newest bookmark first
-   *
-   * For a member of the community. Only posts you can still read. 404 when you are not a member.
-   */
-  public static listBookmarkedPosts<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      page?: number;
-      pageSize?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListBookmarkedPostsResponses, ListBookmarkedPostsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListBookmarkedPostsResponses,
-      ListBookmarkedPostsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/bookmarks",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Published posts in a space
-   *
-   * For anyone who can open the space (403 otherwise). Filter by `topicId`; an unknown topic is a 404.
-   */
-  public static getSpaceFeed<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      page?: number;
-      pageSize?: number;
-      topicId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetSpaceFeedResponses, GetSpaceFeedErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "topicId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetSpaceFeedResponses,
-      GetSpaceFeedErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/feed",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Create a post
-   *
-   * For anyone who can open the space. `mode` decides the status: `draft`, `scheduled`, or on `submit` `published`, or `pending` when the space requires review and you do not hold `communities:moderate` on the community. 409 when the space has topics and none is given. 400 when a schedule is missing or in the past. 503 when a scheduled post could not be timed; the post is then kept as a draft, and `details.postId` names it, so open that draft instead of creating the post again.
-   */
-  public static createPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      title: string;
-      body: string;
-      topicId: string | null;
-      extra?: JsonValueInput;
-      coverAssetId: string | null;
-      mode: "draft" | "submit" | "schedule";
-      scheduledAt: string | null;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "body", key: "title" },
-            { in: "body", key: "body" },
-            { in: "body", key: "topicId" },
-            { in: "body", key: "extra" },
-            { in: "body", key: "coverAssetId" },
-            { in: "body", key: "mode" },
-            { in: "body", key: "scheduledAt" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      CreatePostResponses,
-      CreatePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/posts",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Read a post
-   *
-   * For anyone who can open the space while the post is published; for its author in any status; for moderators also while it is pending or removed. Any other post is a 404.
-   */
-  public static getPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetPostResponses, GetPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).get<GetPostResponses, GetPostErrors, ThrowOnError, "data">({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Edit your own post
-   *
-   * Author only. Changes only the fields sent. 409 when the post is removed, or the topic rules of the space are not met.
-   */
-  public static updatePost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      title?: string;
-      body?: string;
-      topicId?: string | null;
-      extra?: JsonValueInput;
-      coverAssetId?: string | null;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UpdatePostResponses, UpdatePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { in: "body", key: "title" },
-            { in: "body", key: "body" },
-            { in: "body", key: "topicId" },
-            { in: "body", key: "extra" },
-            { in: "body", key: "coverAssetId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      UpdatePostResponses,
-      UpdatePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Submit your draft or scheduled post
-   *
-   * Author only. Publishes it now, or holds it for review when the space requires review and you do not hold `communities:moderate` on the community. A scheduled post is no longer published at its time. 409 when the post is not a draft or scheduled.
-   */
-  public static submitPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SubmitPostResponses, SubmitPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      SubmitPostResponses,
-      SubmitPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/submit",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Schedule your post
-   *
-   * Author only. Schedules a draft, or moves a scheduled post to a new time; the post is submitted at `scheduledAt`. 409 when it is already submitted or removed, or the time is not in the future. 503 when the time could not be set; a draft stays a draft and a moved post keeps its previous time, and `details.postId` names the post.
-   */
-  public static schedulePost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      scheduledAt: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SchedulePostResponses, SchedulePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { in: "body", key: "scheduledAt" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      SchedulePostResponses,
-      SchedulePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/schedule",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Unschedule your post
-   *
-   * Author only. The scheduled post becomes a draft and is not submitted at its time. 409 when the post is not scheduled.
-   */
-  public static unschedulePost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnschedulePostResponses, UnschedulePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      UnschedulePostResponses,
-      UnschedulePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/unschedule",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Pin a post in a space you moderate
-   *
-   * For a moderator. Pinned posts lead the feeds. 409 when the post is removed.
-   */
-  public static pinPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<PinPostResponses, PinPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<PinPostResponses, PinPostErrors, ThrowOnError, "data">({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/pin",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Unpin a post in a space you moderate
-   *
-   * For a moderator. 409 when the post is removed.
-   */
-  public static unpinPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnpinPostResponses, UnpinPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      UnpinPostResponses,
-      UnpinPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/unpin",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Close comments on a post in a space you moderate
-   *
-   * For a moderator. Nobody can comment until they are opened again. 409 when the post is removed.
-   */
-  public static closePostComments<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ClosePostCommentsResponses, ClosePostCommentsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      ClosePostCommentsResponses,
-      ClosePostCommentsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/comments/close",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Open comments on a post in a space you moderate
-   *
-   * For a moderator. 409 when the post is removed.
-   */
-  public static openPostComments<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<OpenPostCommentsResponses, OpenPostCommentsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      OpenPostCommentsResponses,
-      OpenPostCommentsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/comments/open",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Turn reactions on or off for a post in a space you moderate
-   *
-   * For a moderator. Overrides the space's reactions setting for this post. 409 when the post is removed.
-   */
-  public static setPostReactionPolicy<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      enabled: boolean;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    SetPostReactionPolicyResponses,
-    SetPostReactionPolicyErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { in: "body", key: "enabled" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetPostReactionPolicyResponses,
-      SetPostReactionPolicyErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/reactions",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Withdraw your reaction from a post
-   *
-   * For anyone who can read the post, while reactions are on for it (403 otherwise). Returns the new counts.
-   */
-  public static clearPostReaction<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ClearPostReactionResponses, ClearPostReactionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).delete<
-      ClearPostReactionResponses,
-      ClearPostReactionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/reaction",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Set your reaction on a post
-   *
-   * For anyone who can read the post, while reactions are on for it (403 otherwise). Replaces any reaction you already had and returns the new counts.
-   */
-  public static setPostReaction<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      emoji: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SetPostReactionResponses, SetPostReactionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { in: "body", key: "emoji" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetPostReactionResponses,
-      SetPostReactionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/reaction",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Follow or mute a post, or clear either
-   *
-   * For anyone who can read the post. `following` notifies you of its new comments. `muted` stops its activity notifying you, until `mutedUntil` when given; mentions and actions on you still notify. `none` clears both.
-   */
-  public static setPostSubscription<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      body:
-        | {
-            state: "following";
-          }
-        | {
-            state: "muted";
-            /**
-             * When the mute ends. Omit or null to mute until you change it
-             */
-            mutedUntil?: string | null;
-          }
-        | {
-            state: "none";
-          };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SetPostSubscriptionResponses, SetPostSubscriptionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { key: "body", map: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetPostSubscriptionResponses,
-      SetPostSubscriptionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/subscription",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Remove a bookmark
-   *
-   * For anyone who can read the post. Harmless when you have not bookmarked it.
-   */
-  public static unbookmarkPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnbookmarkPostResponses, UnbookmarkPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).delete<
-      UnbookmarkPostResponses,
-      UnbookmarkPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/bookmark",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Bookmark a post
-   *
-   * For anyone who can read the post. Bookmarking twice is harmless.
-   */
-  public static bookmarkPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<BookmarkPostResponses, BookmarkPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      BookmarkPostResponses,
-      BookmarkPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/bookmark",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Flag a post for the moderators
-   *
-   * For anyone who can read the post. Flagging it again while your flag is open returns that flag.
-   */
-  public static flagPost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      reason: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<FlagPostResponses, FlagPostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { in: "body", key: "reason" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      FlagPostResponses,
-      FlagPostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/flags",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Read a post's comments
    *
    * For anyone who can read the post. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments.
@@ -7591,6 +6659,750 @@ export class Posts {
     >({
       responseStyle: "data",
       url: "/api/member/posts/{postId}/comments",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * List the posts of a community
+   *
+   * For a member of the community: a person who holds `communities:read` on it, or an active grant to it while it is published. Returns the posts in the spaces the caller can open: published posts, the caller's own posts in every status and, for a holder of `communities:moderate` on the community, pending and removed posts. Each post comes with its space, its author and their badge, the reaction counts and the caller's own reaction, the number of published comments, the caller's follow or mute and bookmark, the people it mentions and links to its cover and the files its body shows; `flags` holds its open flags for a moderator and is null for anyone else. Filter with `status`, `spaceId`, `topicId`, `author`, `bookmarked` and `flagged`; a filter never refuses, it keeps fewer rows, except `flagged`, which requires `communities:moderate` on the community. Sort with `sort`; `pinned` when absent. 403 when `flagged` is sent without `communities:moderate`. 404 when the community does not exist or the caller is not a member of it.
+   */
+  public static listPosts<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      page?: number;
+      pageSize?: number;
+      sort?:
+        | "pinned"
+        | "publishedAt"
+        | "-publishedAt"
+        | "createdAt"
+        | "-createdAt"
+        | "bookmarkedAt"
+        | "-bookmarkedAt"
+        | "flaggedAt"
+        | "-flaggedAt";
+      spaceId?: string;
+      topicId?: string;
+      author?: string;
+      bookmarked?: string;
+      status?: string | Array<"draft" | "scheduled" | "pending" | "published" | "removed">;
+      flagged?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListPostsResponses, ListPostsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "spaceId" },
+            { in: "query", key: "topicId" },
+            { in: "query", key: "author" },
+            { in: "query", key: "bookmarked" },
+            { in: "query", key: "status" },
+            { in: "query", key: "flagged" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListPostsResponses,
+      ListPostsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/posts",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Create a post in a space
+   *
+   * For anyone who can open the space. `mode` decides the status: `draft`; `scheduled`, with a timer that submits it at `scheduledAt`; or on `submit` `published`, or `pending` when the space requires review and the caller does not hold `communities:moderate` on the community. Emits `discussion.post.created`, and `discussion.post.published` with the people the post mentions when it is published at once. Returns the post as `getPost` reads it afterwards. 400 when a schedule has no time or a time that is not in the future, or the body shows more than 20 files. 404 when the caller cannot open the space, the space is not in this community, the topic is not one of the space's topics, or the cover or a file the body shows is not a finalized upload of the caller. 503 when the timer of a scheduled post could not be set; the post is then kept as a draft and `details.postId` names it, so open that draft instead of creating the post again.
+   */
+  public static createPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      spaceId: string;
+      title: string;
+      body: string;
+      topicId: string | null;
+      extra?: JsonValueInput;
+      coverAssetId: string | null;
+      mode: "draft" | "submit" | "schedule";
+      scheduledAt: string | null;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "spaceId" },
+            { in: "body", key: "title" },
+            { in: "body", key: "body" },
+            { in: "body", key: "topicId" },
+            { in: "body", key: "extra" },
+            { in: "body", key: "coverAssetId" },
+            { in: "body", key: "mode" },
+            { in: "body", key: "scheduledAt" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      CreatePostResponses,
+      CreatePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/spaces/{spaceId}/posts",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Read a post
+   *
+   * A post is readable by its author in any status; by anyone who can open its space while it is `published`; and by a holder of `communities:moderate` on the community who can open the space while it is `pending` or `removed`. Any other post answers 404. Returns the post with its space, its author and their badge, the reaction counts and the caller's own reaction, the number of published comments, the caller's follow or mute and bookmark, the people it mentions and links to its cover and the files its body shows. `flags` holds its open flags for a holder of `communities:moderate` on the community and is null for anyone else.
+   */
+  public static getPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetPostResponses, GetPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).get<GetPostResponses, GetPostErrors, ThrowOnError, "data">({
+      responseStyle: "data",
+      url: "/api/posts/{postId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Edit a post
+   *
+   * For the author of the post (403 for anyone else who can read it, 404 otherwise). Changes only the fields sent and keeps the status. Emits `discussion.post.updated`, naming the people a published post newly mentions; nothing is emitted when no field changes. Returns the post as `getPost` reads it afterwards. 400 when the body shows more than 20 files. 404 when the topic is not one of the space's topics, or the cover or a file the body shows is not a finalized upload of the caller. 409 when the post is removed.
+   */
+  public static updatePost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      title?: string;
+      body?: string;
+      topicId?: string | null;
+      extra?: JsonValueInput;
+      coverAssetId?: string | null;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UpdatePostResponses, UpdatePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { in: "body", key: "title" },
+            { in: "body", key: "body" },
+            { in: "body", key: "topicId" },
+            { in: "body", key: "extra" },
+            { in: "body", key: "coverAssetId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).patch<
+      UpdatePostResponses,
+      UpdatePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Submit a draft or scheduled post
+   *
+   * For the author of the post (403 for anyone else who can read it, 404 otherwise). The post becomes `published`, or `pending` when the space requires review and the author does not hold `communities:moderate` on the community; the timer of a scheduled post is cancelled. Emits `discussion.post.published` with the people the post mentions, or `discussion.post.updated` when it is held for review. Returns the post as `getPost` reads it afterwards. 404 when its topic is no longer one of the space's topics. 409 when the post is not a draft or scheduled.
+   */
+  public static submitPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SubmitPostResponses, SubmitPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      SubmitPostResponses,
+      SubmitPostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/submit",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Schedule a post
+   *
+   * For the author of the post (403 for anyone else who can read it, 404 otherwise). Schedules a draft, or moves a scheduled post to a new time, and sets the timer that submits it at `scheduledAt`. Emits `discussion.post.updated`. Returns the post as `getPost` reads it afterwards. 400 when the time is not in the future. 409 when the post is pending, published or removed. 503 when the timer could not be set; a draft stays a draft and a moved post keeps its previous time, and `details.postId` names the post.
+   */
+  public static schedulePost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      scheduledAt: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SchedulePostResponses, SchedulePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { in: "body", key: "scheduledAt" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      SchedulePostResponses,
+      SchedulePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/schedule",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Unschedule a post
+   *
+   * For the author of the post (403 for anyone else who can read it, 404 otherwise). The scheduled post becomes a draft and its timer is cancelled. Emits `discussion.post.updated`. Returns the post as `getPost` reads it afterwards. 409 when the post is not scheduled.
+   */
+  public static unschedulePost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UnschedulePostResponses, UnschedulePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      UnschedulePostResponses,
+      UnschedulePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/unschedule",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Publish a post that is awaiting review
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). The pending post becomes `published`. Emits `discussion.post.published` with the people the post mentions. Returns the post as `getPost` reads it afterwards. 409 when the post is not pending.
+   */
+  public static approvePost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ApprovePostResponses, ApprovePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      ApprovePostResponses,
+      ApprovePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/approve",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Remove a post
+   *
+   * For the author of the post, or a holder of `communities:moderate` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes `removed` and records who removed it; when someone other than the author removes it, its open flags are resolved as `removed`. Emits `discussion.post.removed`. Returns the post as `getPost` reads it afterwards. 409 when the post is already removed, or is a draft or scheduled.
+   */
+  public static removePost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RemovePostResponses, RemovePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      RemovePostResponses,
+      RemovePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/remove",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Restore a removed post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). The removed post becomes `published`, or `pending` when the space requires review and its author does not hold `communities:moderate` on the community. Emits `discussion.post.published`, or `discussion.post.updated` when it is held for review. Returns the post as `getPost` reads it afterwards. 409 when the post is not removed.
+   */
+  public static restorePost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RestorePostResponses, RestorePostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      RestorePostResponses,
+      RestorePostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/restore",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Pin a post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Pinned posts lead the `pinned` sort of the post list. Emits `discussion.post.updated`; pinning a pinned post changes nothing. Returns the post as `getPost` reads it afterwards. 409 when the post is removed.
+   */
+  public static pinPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<PinPostResponses, PinPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<PinPostResponses, PinPostErrors, ThrowOnError, "data">({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/pin",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Unpin a post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Emits `discussion.post.updated`; unpinning a post that is not pinned changes nothing. Returns the post as `getPost` reads it afterwards. 409 when the post is removed.
+   */
+  public static unpinPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UnpinPostResponses, UnpinPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      UnpinPostResponses,
+      UnpinPostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/unpin",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Close comments on a post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Sets `commentsClosed` to true: nobody can comment on the post until comments are opened again, whatever the space's setting. Emits `discussion.post.updated`. Returns the post as `getPost` reads it afterwards. 409 when the post is removed.
+   */
+  public static closePostComments<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ClosePostCommentsResponses, ClosePostCommentsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      ClosePostCommentsResponses,
+      ClosePostCommentsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/comments/close",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Open comments on a post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Sets `commentsClosed` to false: comments are open on the post, whatever the space's setting. Emits `discussion.post.updated`. Returns the post as `getPost` reads it afterwards. 409 when the post is removed.
+   */
+  public static openPostComments<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<OpenPostCommentsResponses, OpenPostCommentsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      OpenPostCommentsResponses,
+      OpenPostCommentsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/comments/open",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Turn reactions on or off for a post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Sets `reactionsEnabled`, which overrides the space's reactions setting for this post. Emits `discussion.post.updated`. Returns the post as `getPost` reads it afterwards. 409 when the post is removed.
+   */
+  public static setPostReactionPolicy<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      enabled: boolean;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    SetPostReactionPolicyResponses,
+    SetPostReactionPolicyErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { in: "body", key: "enabled" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetPostReactionPolicyResponses,
+      SetPostReactionPolicyErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/reactions",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Withdraw a reaction from a post
+   *
+   * For anyone who can read the post (404 otherwise). Removes the caller's reaction; harmless when they have none. Returns the post as `getPost` reads it afterwards. `reactions` carries the new counts and `viewerReaction` is null. 403 when reactions are off for the post.
+   */
+  public static clearPostReaction<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ClearPostReactionResponses, ClearPostReactionErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).delete<
+      ClearPostReactionResponses,
+      ClearPostReactionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/reaction",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * React to a post
+   *
+   * For anyone who can read the post (404 otherwise). Replaces any reaction the caller already had. Emits `discussion.post.reaction.added` when it is the caller's first reaction to the post. Returns the post as `getPost` reads it afterwards. `reactions` and `viewerReaction` carry the new counts. 403 when reactions are off for the post.
+   */
+  public static setPostReaction<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      emoji: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SetPostReactionResponses, SetPostReactionErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { in: "body", key: "emoji" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetPostReactionResponses,
+      SetPostReactionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/reaction",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Follow or mute a post, or clear either
+   *
+   * For anyone who can read the post (404 otherwise). `following` notifies the caller of its new comments. `muted` stops its activity notifying the caller, until `mutedUntil` when given; mentions and actions on the caller still notify. `none` clears both. The `subscription` field of the post shows the result.
+   */
+  public static setPostSubscription<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      body:
+        | {
+            state: "following";
+          }
+        | {
+            state: "muted";
+            /**
+             * When the mute ends. Omit or null to mute until you change it
+             */
+            mutedUntil?: string | null;
+          }
+        | {
+            state: "none";
+          };
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SetPostSubscriptionResponses, SetPostSubscriptionErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { key: "body", map: "body" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetPostSubscriptionResponses,
+      SetPostSubscriptionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/subscription",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Remove the bookmark on a post
+   *
+   * For anyone who can read the post (404 otherwise). Harmless when the caller has not bookmarked it.
+   */
+  public static unbookmarkPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UnbookmarkPostResponses, UnbookmarkPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).delete<
+      UnbookmarkPostResponses,
+      UnbookmarkPostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/bookmark",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Bookmark a post
+   *
+   * For anyone who can read the post (404 otherwise). The post then shows `bookmarked: true` and is kept by `bookmarked=true` on the post list. Bookmarking a bookmarked post changes nothing.
+   */
+  public static bookmarkPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<BookmarkPostResponses, BookmarkPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
+    return (options?.client ?? client).post<
+      BookmarkPostResponses,
+      BookmarkPostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/bookmark",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Flag a post for the moderators
+   *
+   * For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged returns that flag and emits nothing. Returns the flag.
+   */
+  public static flagPost<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      reason: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<FlagPostResponses, FlagPostErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { in: "body", key: "reason" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      FlagPostResponses,
+      FlagPostErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/flags",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Dismiss the open flags on a post
+   *
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed` and leaves the post up. Harmless when the post has no open flag.
+   */
+  public static resolvePostFlags<ThrowOnError extends boolean = false>(
+    parameters: {
+      postId: string;
+      resolution: "dismissed";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ResolvePostFlagsResponses, ResolvePostFlagsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "postId" },
+            { in: "body", key: "resolution" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      ResolvePostFlagsResponses,
+      ResolvePostFlagsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/posts/{postId}/flags/resolve",
       ...options,
       ...params,
       headers: {

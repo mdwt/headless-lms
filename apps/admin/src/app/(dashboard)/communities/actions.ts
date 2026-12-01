@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Communities, Content, Notifications } from "@headless-lms/sdk";
+import { Communities, Content, Notifications, Posts } from "@headless-lms/sdk";
 
 import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
@@ -187,8 +187,7 @@ export async function loadModerationAction(
   communityId: string,
   limit: number,
 ): Promise<CommunityModeration> {
-  const spaces = await Communities.listCommunitySpaces({ communityId }, await authHeaders());
-  return serverApi.communityModeration(communityId, spaces, limit);
+  return serverApi.communityModeration(communityId, limit);
 }
 
 export async function searchLinkableContentAction(
@@ -237,17 +236,12 @@ export async function moveSpaceMemberAction(
 
 export type PostMove = "approve" | "remove" | "restore" | "dismiss";
 
-export async function moderatePostAction(
-  communityId: string,
-  postId: string,
-  move: PostMove,
-): Promise<void> {
+export async function moderatePostAction(postId: string, move: PostMove): Promise<void> {
   const headers = await authHeaders();
-  const params = { communityId, postId };
-  if (move === "approve") await Communities.approveCommunityPost(params, headers);
-  else if (move === "remove") await Communities.removeCommunityPost(params, headers);
-  else if (move === "restore") await Communities.restoreCommunityPost(params, headers);
-  else await Communities.resolveCommunityPostFlags({ ...params, resolution: "dismissed" }, headers);
+  if (move === "approve") await Posts.approvePost({ postId }, headers);
+  else if (move === "remove") await Posts.removePost({ postId }, headers);
+  else if (move === "restore") await Posts.restorePost({ postId }, headers);
+  else await Posts.resolvePostFlags({ postId, resolution: "dismissed" }, headers);
   revalidateCommunity();
 }
 

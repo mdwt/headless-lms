@@ -266,17 +266,14 @@ describe('post routes', () => {
     ]);
   });
 
-  it.each([
-    'sort=title',
-    'status=archived',
-    'bookmarked=maybe',
-    'pageSize=101',
-    'search=hola',
-  ])('refuses the query string %s', async (query) => {
-    const res = await app.inject({ method: 'GET', url: `/api/communities/cmy_1/posts?${query}` });
-    expect(res.statusCode).toBe(400);
-    expect(calls).toHaveLength(0);
-  });
+  it.each(['sort=title', 'status=archived', 'bookmarked=maybe', 'pageSize=101', 'search=hola'])(
+    'refuses the query string %s',
+    async (query) => {
+      const res = await app.inject({ method: 'GET', url: `/api/communities/cmy_1/posts?${query}` });
+      expect(res.statusCode).toBe(400);
+      expect(calls).toHaveLength(0);
+    },
+  );
 
   it('reads one post through the query, and its response is the post schema', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/posts/pst_1' });

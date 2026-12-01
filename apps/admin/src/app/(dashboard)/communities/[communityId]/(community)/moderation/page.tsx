@@ -23,8 +23,7 @@ export default async function CommunityModerationTab({
       />
     );
   }
-  const spaces = await serverApi.communitySpaces(communityId);
-  const moderation = await serverApi.communityModeration(communityId, spaces, QUEUE_STEP);
+  const moderation = await serverApi.communityModeration(communityId, QUEUE_STEP);
 
   return <ModerationQueue communityId={communityId} moderation={moderation} />;
 }

@@ -121,7 +121,9 @@ describe('createPostFileUrls', () => {
       await expect(link(shown)).resolves.toBe('https://signed.test/uploads/file');
     }
     for (const saved of ['application/zip', 'image/svg+xml', 'text/html']) {
-      await expect(link(saved)).resolves.toBe('https://signed.test/uploads/file?download=notes.zip');
+      await expect(link(saved)).resolves.toBe(
+        'https://signed.test/uploads/file?download=notes.zip',
+      );
     }
   });
 });

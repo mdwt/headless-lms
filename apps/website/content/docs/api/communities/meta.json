@@ -30,12 +30,6 @@
     "approveCommunitySpaceRequest",
     "declineCommunitySpaceRequest",
     "removeCommunitySpaceMember",
-    "getCommunitySpaceQueue",
-    "getCommunityQueue",
-    "approveCommunityPost",
-    "removeCommunityPost",
-    "restoreCommunityPost",
-    "resolveCommunityPostFlags",
     "removeCommunityComment",
     "restoreCommunityComment",
     "resolveCommunityCommentFlags",
@@ -49,6 +43,7 @@
     "acceptSpaceInvite",
     "refuseSpaceInvite",
     "leaveSpace",
-    "setSpaceSubscription"
+    "setSpaceSubscription",
+    "listFlags"
   ]
 }

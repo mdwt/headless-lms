@@ -49,7 +49,7 @@ export const PostsQuery = PageQuery.extend({
     .max(64)
     .optional()
     .describe(
-      'Keeps the posts by one person: `me` for the caller, or an org user id. With `me` the list holds the caller\'s drafts, scheduled, pending and removed posts as well as the published ones.',
+      "Keeps the posts by one person: `me` for the caller, or an org user id. With `me` the list holds the caller's drafts, scheduled, pending and removed posts as well as the published ones.",
     ),
   bookmarked: z
     .stringbool()

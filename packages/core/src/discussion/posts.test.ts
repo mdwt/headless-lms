@@ -201,7 +201,9 @@ function harness(options?: {
   people?: Actor[];
   gone?: string[];
   images?: Partial<
-    MemberImageReader & Pick<MemberUploadReader, 'ownsUpload'> & Pick<AssetFiles, 'syncPublicImages'>
+    MemberImageReader &
+      Pick<MemberUploadReader, 'ownsUpload'> &
+      Pick<AssetFiles, 'syncPublicImages'>
   >;
   scheduler?: Partial<Pick<Scheduler, 'at' | 'cancel'>>;
   bodies?: BodyParser;
@@ -770,7 +772,6 @@ describe('posts', () => {
       [ORG, draft.id, []],
     ]);
   });
-
 });
 
 describe('scheduled posts', () => {
@@ -1100,7 +1101,6 @@ describe('post body files', () => {
     const updated = await svc.update(post.id, { body: '![](asset:ast_b)' }, member);
     expect(updated.body).toBe('![](asset:ast_b)');
   });
-
 });
 
 describe('post mentions', () => {
@@ -1374,5 +1374,4 @@ describe('post moderation on permissions', () => {
     });
     expect(calls.flat().map((event) => event.type)).toEqual(['discussion.post.updated']);
   });
-
 });

@@ -7501,966 +7501,6 @@ export type RemoveCommunitySpaceMemberResponses = {
 export type RemoveCommunitySpaceMemberResponse =
   RemoveCommunitySpaceMemberResponses[keyof RemoveCommunitySpaceMemberResponses];
 
-export type GetCommunitySpaceQueueData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/queue";
-};
-
-export type GetCommunitySpaceQueueErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetCommunitySpaceQueueError =
-  GetCommunitySpaceQueueErrors[keyof GetCommunitySpaceQueueErrors];
-
-export type GetCommunitySpaceQueueResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    pending: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    flags: Array<{
-      orgId: string;
-      id: string;
-      postId: string;
-      orgUserId: string;
-      reason: string;
-      resolvedAt: string | null;
-      resolution: "dismissed" | "removed";
-      resolvedBy: string | null;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    /**
-     * The posts the open flags are on, once each.
-     */
-    flaggedPosts: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    commentFlags: Array<{
-      id: string;
-      orgId: string;
-      commentId: string;
-      orgUserId: string;
-      reason: string;
-      resolvedAt: string | null;
-      resolution: "dismissed" | "removed";
-      resolvedBy: string | null;
-      createdAt: string;
-      updatedAt: string;
-      comment: {
-        id: string;
-        postId: string;
-        spaceId: string;
-        body: string;
-        orgUserId: string;
-        status: "pending" | "published" | "removed";
-        author: {
-          id: string;
-          firstName: string | null;
-          lastName: string | null;
-          displayName: string | null;
-          headline: string | null;
-          image: string | null;
-          imageAssetId: string | null;
-          imageUrl: string | null;
-          team: boolean;
-          roleName: string | null;
-        };
-      };
-    }>;
-  };
-};
-
-export type GetCommunitySpaceQueueResponse =
-  GetCommunitySpaceQueueResponses[keyof GetCommunitySpaceQueueResponses];
-
-export type GetCommunityQueueData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: {
-    /**
-     * The most entries each space returns in each list, oldest first.
-     */
-    limit?: number;
-  };
-  url: "/api/communities/{communityId}/queue";
-};
-
-export type GetCommunityQueueErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetCommunityQueueError = GetCommunityQueueErrors[keyof GetCommunityQueueErrors];
-
-export type GetCommunityQueueResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    pending: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    flags: Array<{
-      orgId: string;
-      id: string;
-      postId: string;
-      orgUserId: string;
-      reason: string;
-      resolvedAt: string | null;
-      resolution: "dismissed" | "removed";
-      resolvedBy: string | null;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    /**
-     * The posts the open flags are on, once each.
-     */
-    flaggedPosts: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    commentFlags: Array<{
-      id: string;
-      orgId: string;
-      commentId: string;
-      orgUserId: string;
-      reason: string;
-      resolvedAt: string | null;
-      resolution: "dismissed" | "removed";
-      resolvedBy: string | null;
-      createdAt: string;
-      updatedAt: string;
-      comment: {
-        id: string;
-        postId: string;
-        spaceId: string;
-        body: string;
-        orgUserId: string;
-        status: "pending" | "published" | "removed";
-        author: {
-          id: string;
-          firstName: string | null;
-          lastName: string | null;
-          displayName: string | null;
-          headline: string | null;
-          image: string | null;
-          imageAssetId: string | null;
-          imageUrl: string | null;
-          team: boolean;
-          roleName: string | null;
-        };
-      };
-    }>;
-    /**
-     * For each space the moderator can open, how many posts await review and how many posts and comments carry open flags, counting past the listed entries.
-     */
-    counts: Array<{
-      spaceId: string;
-      pending: number;
-      flaggedPosts: number;
-      flaggedComments: number;
-    }>;
-  };
-};
-
-export type GetCommunityQueueResponse =
-  GetCommunityQueueResponses[keyof GetCommunityQueueResponses];
-
-export type ApproveCommunityPostData = {
-  body?: never;
-  path: {
-    communityId: string;
-    postId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/posts/{postId}/approve";
-};
-
-export type ApproveCommunityPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ApproveCommunityPostError =
-  ApproveCommunityPostErrors[keyof ApproveCommunityPostErrors];
-
-export type ApproveCommunityPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type ApproveCommunityPostResponse =
-  ApproveCommunityPostResponses[keyof ApproveCommunityPostResponses];
-
-export type RemoveCommunityPostData = {
-  body?: never;
-  path: {
-    communityId: string;
-    postId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/posts/{postId}/remove";
-};
-
-export type RemoveCommunityPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RemoveCommunityPostError = RemoveCommunityPostErrors[keyof RemoveCommunityPostErrors];
-
-export type RemoveCommunityPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type RemoveCommunityPostResponse =
-  RemoveCommunityPostResponses[keyof RemoveCommunityPostResponses];
-
-export type RestoreCommunityPostData = {
-  body?: never;
-  path: {
-    communityId: string;
-    postId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/posts/{postId}/restore";
-};
-
-export type RestoreCommunityPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RestoreCommunityPostError =
-  RestoreCommunityPostErrors[keyof RestoreCommunityPostErrors];
-
-export type RestoreCommunityPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type RestoreCommunityPostResponse =
-  RestoreCommunityPostResponses[keyof RestoreCommunityPostResponses];
-
-export type ResolveCommunityPostFlagsData = {
-  body: {
-    /**
-     * `dismissed` closes the open flags and leaves the post up. Removing the post resolves its flags as `removed` instead.
-     */
-    resolution: "dismissed";
-  };
-  path: {
-    communityId: string;
-    postId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/posts/{postId}/flags/resolve";
-};
-
-export type ResolveCommunityPostFlagsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ResolveCommunityPostFlagsError =
-  ResolveCommunityPostFlagsErrors[keyof ResolveCommunityPostFlagsErrors];
-
-export type ResolveCommunityPostFlagsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
 export type RemoveCommunityCommentData = {
   body?: never;
   path: {
@@ -13436,2535 +12476,6 @@ export type SetSpaceSubscriptionResponses = {
   204: unknown;
 };
 
-export type GetMemberFeedData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-  };
-  url: "/api/member/communities/{communityId}/feed";
-};
-
-export type GetMemberFeedErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberFeedError = GetMemberFeedErrors[keyof GetMemberFeedErrors];
-
-export type GetMemberFeedResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type GetMemberFeedResponse = GetMemberFeedResponses[keyof GetMemberFeedResponses];
-
-export type ListOwnPostsData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-  };
-  url: "/api/member/communities/{communityId}/own-posts";
-};
-
-export type ListOwnPostsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListOwnPostsError = ListOwnPostsErrors[keyof ListOwnPostsErrors];
-
-export type ListOwnPostsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListOwnPostsResponse = ListOwnPostsResponses[keyof ListOwnPostsResponses];
-
-export type ListBookmarkedPostsData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-  };
-  url: "/api/member/communities/{communityId}/bookmarks";
-};
-
-export type ListBookmarkedPostsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListBookmarkedPostsError = ListBookmarkedPostsErrors[keyof ListBookmarkedPostsErrors];
-
-export type ListBookmarkedPostsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListBookmarkedPostsResponse =
-  ListBookmarkedPostsResponses[keyof ListBookmarkedPostsResponses];
-
-export type GetSpaceFeedData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-    /**
-     * Only posts under this topic
-     */
-    topicId?: string;
-  };
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}/feed";
-};
-
-export type GetSpaceFeedErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetSpaceFeedError = GetSpaceFeedErrors[keyof GetSpaceFeedErrors];
-
-export type GetSpaceFeedResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-      topicId: string | null;
-      title: string;
-      body: string;
-      extra: JsonValue;
-      coverAssetId: string | null;
-      status: "draft" | "scheduled" | "pending" | "published" | "removed";
-      scheduledAt: string | null;
-      publishedAt: string | null;
-      removedBy: string | null;
-      pinned: boolean;
-      commentsClosed: boolean | null;
-      reactionsEnabled: boolean | null;
-      createdAt: string;
-      updatedAt: string;
-      coverUrl: string | null;
-      assets: {
-        [key: string]: {
-          url: string;
-          kind: "image" | "video" | "audio" | "document";
-          filename: string;
-          size: number;
-        };
-      };
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      commentCount: number;
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      bookmarked: boolean;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type GetSpaceFeedResponse = GetSpaceFeedResponses[keyof GetSpaceFeedResponses];
-
-export type CreatePostData = {
-  body: {
-    title: string;
-    /**
-     * The post's text, in the installation's body format (plain text unless the installation sets one). Mention a member with `<@orgUserId>`.
-     */
-    body: string;
-    /**
-     * One of the space's topics. Required when the space has topics, else null
-     */
-    topicId: string | null;
-    extra?: JsonValueInput;
-    /**
-     * A finalized image you uploaded through `requestMemberUpload`
-     */
-    coverAssetId: string | null;
-    /**
-     * `draft` keeps the post to yourself. `submit` publishes it, or holds it for review when the space requires review and you do not moderate the community. `schedule` submits it at `scheduledAt`.
-     */
-    mode: "draft" | "submit" | "schedule";
-    /**
-     * When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`; ignored otherwise.
-     */
-    scheduledAt: string | null;
-  };
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}/posts";
-};
-
-export type CreatePostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  503: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    /**
-     * Ids of what the request left behind, such as the post kept as a draft
-     */
-    details?: {
-      [key: string]: string;
-    };
-  };
-};
-
-export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
-
-export type CreatePostResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
-
-export type GetPostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}";
-};
-
-export type GetPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetPostError = GetPostErrors[keyof GetPostErrors];
-
-export type GetPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
-
-export type UpdatePostData = {
-  body: {
-    title?: string;
-    /**
-     * The post's text, in the installation's body format (plain text unless the installation sets one). Mention a member with `<@orgUserId>`.
-     */
-    body?: string;
-    topicId?: string | null;
-    extra?: JsonValueInput;
-    coverAssetId?: string | null;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}";
-};
-
-export type UpdatePostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UpdatePostError = UpdatePostErrors[keyof UpdatePostErrors];
-
-export type UpdatePostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type UpdatePostResponse = UpdatePostResponses[keyof UpdatePostResponses];
-
-export type SubmitPostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/submit";
-};
-
-export type SubmitPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SubmitPostError = SubmitPostErrors[keyof SubmitPostErrors];
-
-export type SubmitPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type SubmitPostResponse = SubmitPostResponses[keyof SubmitPostResponses];
-
-export type SchedulePostData = {
-  body: {
-    /**
-     * When the post is submitted; must be in the future
-     */
-    scheduledAt: string;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/schedule";
-};
-
-export type SchedulePostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  503: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    /**
-     * Ids of what the request left behind, such as the post kept as a draft
-     */
-    details?: {
-      [key: string]: string;
-    };
-  };
-};
-
-export type SchedulePostError = SchedulePostErrors[keyof SchedulePostErrors];
-
-export type SchedulePostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type SchedulePostResponse = SchedulePostResponses[keyof SchedulePostResponses];
-
-export type UnschedulePostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/unschedule";
-};
-
-export type UnschedulePostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UnschedulePostError = UnschedulePostErrors[keyof UnschedulePostErrors];
-
-export type UnschedulePostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type UnschedulePostResponse = UnschedulePostResponses[keyof UnschedulePostResponses];
-
-export type PinPostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/pin";
-};
-
-export type PinPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PinPostError = PinPostErrors[keyof PinPostErrors];
-
-export type PinPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type PinPostResponse = PinPostResponses[keyof PinPostResponses];
-
-export type UnpinPostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/unpin";
-};
-
-export type UnpinPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UnpinPostError = UnpinPostErrors[keyof UnpinPostErrors];
-
-export type UnpinPostResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type UnpinPostResponse = UnpinPostResponses[keyof UnpinPostResponses];
-
-export type ClosePostCommentsData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/comments/close";
-};
-
-export type ClosePostCommentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ClosePostCommentsError = ClosePostCommentsErrors[keyof ClosePostCommentsErrors];
-
-export type ClosePostCommentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type ClosePostCommentsResponse =
-  ClosePostCommentsResponses[keyof ClosePostCommentsResponses];
-
-export type OpenPostCommentsData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/comments/open";
-};
-
-export type OpenPostCommentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type OpenPostCommentsError = OpenPostCommentsErrors[keyof OpenPostCommentsErrors];
-
-export type OpenPostCommentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type OpenPostCommentsResponse = OpenPostCommentsResponses[keyof OpenPostCommentsResponses];
-
-export type SetPostReactionPolicyData = {
-  body: {
-    /**
-     * Whether readers may react to this post
-     */
-    enabled: boolean;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/reactions";
-};
-
-export type SetPostReactionPolicyErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetPostReactionPolicyError =
-  SetPostReactionPolicyErrors[keyof SetPostReactionPolicyErrors];
-
-export type SetPostReactionPolicyResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    topicId: string | null;
-    title: string;
-    body: string;
-    extra: JsonValue;
-    coverAssetId: string | null;
-    status: "draft" | "scheduled" | "pending" | "published" | "removed";
-    scheduledAt: string | null;
-    publishedAt: string | null;
-    removedBy: string | null;
-    pinned: boolean;
-    commentsClosed: boolean | null;
-    reactionsEnabled: boolean | null;
-    createdAt: string;
-    updatedAt: string;
-    coverUrl: string | null;
-    assets: {
-      [key: string]: {
-        url: string;
-        kind: "image" | "video" | "audio" | "document";
-        filename: string;
-        size: number;
-      };
-    };
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    commentCount: number;
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    bookmarked: boolean;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type SetPostReactionPolicyResponse =
-  SetPostReactionPolicyResponses[keyof SetPostReactionPolicyResponses];
-
-export type ClearPostReactionData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/reaction";
-};
-
-export type ClearPostReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ClearPostReactionError = ClearPostReactionErrors[keyof ClearPostReactionErrors];
-
-export type ClearPostReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type ClearPostReactionResponse =
-  ClearPostReactionResponses[keyof ClearPostReactionResponses];
-
-export type SetPostReactionData = {
-  body: {
-    /**
-     * Replaces any reaction you already had
-     */
-    emoji: string;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/reaction";
-};
-
-export type SetPostReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetPostReactionError = SetPostReactionErrors[keyof SetPostReactionErrors];
-
-export type SetPostReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type SetPostReactionResponse = SetPostReactionResponses[keyof SetPostReactionResponses];
-
-export type SetPostSubscriptionData = {
-  body:
-    | {
-        state: "following";
-      }
-    | {
-        state: "muted";
-        /**
-         * When the mute ends. Omit or null to mute until you change it
-         */
-        mutedUntil?: string | null;
-      }
-    | {
-        state: "none";
-      };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/subscription";
-};
-
-export type SetPostSubscriptionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetPostSubscriptionError = SetPostSubscriptionErrors[keyof SetPostSubscriptionErrors];
-
-export type SetPostSubscriptionResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type UnbookmarkPostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/bookmark";
-};
-
-export type UnbookmarkPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UnbookmarkPostError = UnbookmarkPostErrors[keyof UnbookmarkPostErrors];
-
-export type UnbookmarkPostResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type BookmarkPostData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/bookmark";
-};
-
-export type BookmarkPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type BookmarkPostError = BookmarkPostErrors[keyof BookmarkPostErrors];
-
-export type BookmarkPostResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type FlagPostData = {
-  body: {
-    reason: string;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/flags";
-};
-
-export type FlagPostErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type FlagPostError = FlagPostErrors[keyof FlagPostErrors];
-
-export type FlagPostResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    orgId: string;
-    id: string;
-    postId: string;
-    orgUserId: string;
-    reason: string;
-    resolvedAt: string | null;
-    resolution: "dismissed" | "removed";
-    resolvedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type FlagPostResponse = FlagPostResponses[keyof FlagPostResponses];
-
 export type ListPostCommentsData = {
   body?: never;
   path: {
@@ -18052,6 +14563,9 @@ export type SetMessageReactionResponse =
 
 export type FlagMessageData = {
   body: {
+    /**
+     * Why the post needs a moderator.
+     */
     reason: string;
   };
   path: {
@@ -27595,6 +24109,4920 @@ export type DeleteApiKeyResponses = {
    */
   204: unknown;
 };
+
+export type ListPostsData = {
+  body?: never;
+  path: {
+    communityId: string;
+  };
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * `pinned` when absent: pinned posts first, then newest published first, posts never published last. `publishedAt`: oldest published first, posts never published last. `createdAt`: oldest created first. `bookmarkedAt`: when the caller bookmarked the post, oldest first, posts they did not bookmark last. `flaggedAt`: when the oldest open flag was raised, oldest first, posts without one last; for a caller who does not hold `communities:moderate` on the community no post has one. Put `-` in front of any of the last four for the reverse order.
+     */
+    sort?:
+      | "pinned"
+      | "publishedAt"
+      | "-publishedAt"
+      | "createdAt"
+      | "-createdAt"
+      | "bookmarkedAt"
+      | "-bookmarkedAt"
+      | "flaggedAt"
+      | "-flaggedAt";
+    /**
+     * Keeps the posts in this space. A space the caller cannot open, or of another community, keeps none.
+     */
+    spaceId?: string;
+    /**
+     * Keeps the posts under this topic of a space's topics.
+     */
+    topicId?: string;
+    /**
+     * Keeps the posts by one person: `me` for the caller, or an org user id. With `me` the list holds the caller's drafts, scheduled, pending and removed posts as well as the published ones.
+     */
+    author?: string;
+    /**
+     * `true` keeps the posts the caller bookmarked, `false` the ones they did not. Omit for both.
+     */
+    bookmarked?: string;
+    /**
+     * Keeps the posts in one of these statuses. Repeat the parameter or separate the values with commas. Omit for every status the caller may see. `published` is open to every reader of the space; `pending` and `removed` to the author and to holders of `communities:moderate` on the community; `draft` and `scheduled` to the author only. A status the caller may not see keeps no post of other people.
+     */
+    status?: string | Array<"draft" | "scheduled" | "pending" | "published" | "removed">;
+    /**
+     * `true` keeps the posts with at least one open flag, `false` the ones with none. Requires `communities:moderate` on the community; 403 otherwise.
+     */
+    flagged?: string;
+  };
+  url: "/api/communities/{communityId}/posts";
+};
+
+export type ListPostsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListPostsError = ListPostsErrors[keyof ListPostsErrors];
+
+export type ListPostsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      communityId: string;
+      spaceId: string;
+      /**
+       * The space the post is in.
+       */
+      space: {
+        id: string;
+        name: string;
+      };
+      /**
+       * The org user id of the author.
+       */
+      orgUserId: string;
+      /**
+       * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+       */
+      author: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * One of the space's topics. Null when the post is under no topic.
+       */
+      topicId: string | null;
+      title: string;
+      /**
+       * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+       */
+      body: string;
+      extra: JsonValue;
+      /**
+       * The cover image. Null when the post has none.
+       */
+      coverAssetId: string | null;
+      /**
+       * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+       */
+      coverUrl: string | null;
+      /**
+       * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+       */
+      status: "draft" | "scheduled" | "pending" | "published" | "removed";
+      /**
+       * When a scheduled post is submitted. Null in every other status.
+       */
+      scheduledAt: string | null;
+      /**
+       * When the post was last published. Null until it is published.
+       */
+      publishedAt: string | null;
+      /**
+       * The org user id of whoever removed the post. Null unless it is removed.
+       */
+      removedBy: string | null;
+      /**
+       * Pinned posts lead the `pinned` sort.
+       */
+      pinned: boolean;
+      /**
+       * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+       */
+      commentsClosed: boolean | null;
+      /**
+       * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+       */
+      reactionsEnabled: boolean | null;
+      /**
+       * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+       */
+      assets: {
+        [key: string]: {
+          /**
+           * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+           */
+          url: string;
+          kind: "image" | "video" | "audio" | "document";
+          /**
+           * The name the file was uploaded under.
+           */
+          filename: string;
+          /**
+           * The size of the file in bytes.
+           */
+          size: number;
+        };
+      };
+      /**
+       * How many people reacted with each emoji.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have not reacted.
+       */
+      viewerReaction: string | null;
+      /**
+       * How many published comments the post has.
+       */
+      commentCount: number;
+      /**
+       * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+       */
+      subscription: {
+        state: "following" | "muted";
+        mutedUntil: string | null;
+      } | null;
+      /**
+       * Whether the caller bookmarked the post.
+       */
+      bookmarked: boolean;
+      /**
+       * The people the title and body mention, each with the name to show for them.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag, with the badge of their role on the community.
+         */
+        reporter: {
+          id: string;
+          firstName: string | null;
+          lastName: string | null;
+          displayName: string | null;
+          headline: string | null;
+          image: string | null;
+          imageAssetId: string | null;
+          imageUrl: string | null;
+          team: boolean;
+          roleName: string | null;
+        };
+        /**
+         * What the reporter wrote. Empty when they gave no reason.
+         */
+        reason: string;
+        /**
+         * When the flag was raised.
+         */
+        createdAt: string;
+      }> | null;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
+
+export type CreatePostData = {
+  body: {
+    title: string;
+    /**
+     * The post's text, in the installation's body format (plain text unless the installation sets one). Mention a member with `<@orgUserId>`.
+     */
+    body: string;
+    /**
+     * One of the space's topics, or null to put the post under no topic.
+     */
+    topicId: string | null;
+    extra?: JsonValueInput;
+    /**
+     * A finalized image the caller uploaded through `requestMemberUpload`, or null for no cover.
+     */
+    coverAssetId: string | null;
+    /**
+     * `draft` keeps the post to yourself. `submit` publishes it, or holds it for review when the space requires review and you do not moderate the community. `schedule` submits it at `scheduledAt`.
+     */
+    mode: "draft" | "submit" | "schedule";
+    /**
+     * When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`; ignored otherwise.
+     */
+    scheduledAt: string | null;
+  };
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/posts";
+};
+
+export type CreatePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  503: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    /**
+     * Ids of what the request left behind, such as the post kept as a draft
+     */
+    details?: {
+      [key: string]: string;
+    };
+  };
+};
+
+export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
+
+export type CreatePostResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
+
+export type GetPostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}";
+};
+
+export type GetPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetPostError = GetPostErrors[keyof GetPostErrors];
+
+export type GetPostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
+
+export type UpdatePostData = {
+  /**
+   * The fields to change. A field left out keeps its value.
+   */
+  body: {
+    title?: string;
+    /**
+     * The post's text, in the installation's body format (plain text unless the installation sets one). Mention a member with `<@orgUserId>`.
+     */
+    body?: string;
+    /**
+     * One of the space's topics, or null to put the post under no topic.
+     */
+    topicId?: string | null;
+    extra?: JsonValueInput;
+    /**
+     * A finalized image the caller uploaded through `requestMemberUpload`, or null to remove the cover.
+     */
+    coverAssetId?: string | null;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}";
+};
+
+export type UpdatePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UpdatePostError = UpdatePostErrors[keyof UpdatePostErrors];
+
+export type UpdatePostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type UpdatePostResponse = UpdatePostResponses[keyof UpdatePostResponses];
+
+export type SubmitPostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/submit";
+};
+
+export type SubmitPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SubmitPostError = SubmitPostErrors[keyof SubmitPostErrors];
+
+export type SubmitPostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type SubmitPostResponse = SubmitPostResponses[keyof SubmitPostResponses];
+
+export type SchedulePostData = {
+  body: {
+    /**
+     * When the post is submitted; must be in the future
+     */
+    scheduledAt: string;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/schedule";
+};
+
+export type SchedulePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  503: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    /**
+     * Ids of what the request left behind, such as the post kept as a draft
+     */
+    details?: {
+      [key: string]: string;
+    };
+  };
+};
+
+export type SchedulePostError = SchedulePostErrors[keyof SchedulePostErrors];
+
+export type SchedulePostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type SchedulePostResponse = SchedulePostResponses[keyof SchedulePostResponses];
+
+export type UnschedulePostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/unschedule";
+};
+
+export type UnschedulePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UnschedulePostError = UnschedulePostErrors[keyof UnschedulePostErrors];
+
+export type UnschedulePostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type UnschedulePostResponse = UnschedulePostResponses[keyof UnschedulePostResponses];
+
+export type ApprovePostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/approve";
+};
+
+export type ApprovePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ApprovePostError = ApprovePostErrors[keyof ApprovePostErrors];
+
+export type ApprovePostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type ApprovePostResponse = ApprovePostResponses[keyof ApprovePostResponses];
+
+export type RemovePostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/remove";
+};
+
+export type RemovePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RemovePostError = RemovePostErrors[keyof RemovePostErrors];
+
+export type RemovePostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type RemovePostResponse = RemovePostResponses[keyof RemovePostResponses];
+
+export type RestorePostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/restore";
+};
+
+export type RestorePostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RestorePostError = RestorePostErrors[keyof RestorePostErrors];
+
+export type RestorePostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type RestorePostResponse = RestorePostResponses[keyof RestorePostResponses];
+
+export type PinPostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/pin";
+};
+
+export type PinPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type PinPostError = PinPostErrors[keyof PinPostErrors];
+
+export type PinPostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type PinPostResponse = PinPostResponses[keyof PinPostResponses];
+
+export type UnpinPostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/unpin";
+};
+
+export type UnpinPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UnpinPostError = UnpinPostErrors[keyof UnpinPostErrors];
+
+export type UnpinPostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type UnpinPostResponse = UnpinPostResponses[keyof UnpinPostResponses];
+
+export type ClosePostCommentsData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/comments/close";
+};
+
+export type ClosePostCommentsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ClosePostCommentsError = ClosePostCommentsErrors[keyof ClosePostCommentsErrors];
+
+export type ClosePostCommentsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type ClosePostCommentsResponse =
+  ClosePostCommentsResponses[keyof ClosePostCommentsResponses];
+
+export type OpenPostCommentsData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/comments/open";
+};
+
+export type OpenPostCommentsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type OpenPostCommentsError = OpenPostCommentsErrors[keyof OpenPostCommentsErrors];
+
+export type OpenPostCommentsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type OpenPostCommentsResponse = OpenPostCommentsResponses[keyof OpenPostCommentsResponses];
+
+export type SetPostReactionPolicyData = {
+  body: {
+    /**
+     * Whether readers may react to this post
+     */
+    enabled: boolean;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/reactions";
+};
+
+export type SetPostReactionPolicyErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetPostReactionPolicyError =
+  SetPostReactionPolicyErrors[keyof SetPostReactionPolicyErrors];
+
+export type SetPostReactionPolicyResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type SetPostReactionPolicyResponse =
+  SetPostReactionPolicyResponses[keyof SetPostReactionPolicyResponses];
+
+export type ClearPostReactionData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/reaction";
+};
+
+export type ClearPostReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ClearPostReactionError = ClearPostReactionErrors[keyof ClearPostReactionErrors];
+
+export type ClearPostReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type ClearPostReactionResponse =
+  ClearPostReactionResponses[keyof ClearPostReactionResponses];
+
+export type SetPostReactionData = {
+  body: {
+    /**
+     * Replaces any reaction you already had
+     */
+    emoji: string;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/reaction";
+};
+
+export type SetPostReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetPostReactionError = SetPostReactionErrors[keyof SetPostReactionErrors];
+
+export type SetPostReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role on the community.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the reporter wrote. Empty when they gave no reason.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type SetPostReactionResponse = SetPostReactionResponses[keyof SetPostReactionResponses];
+
+export type SetPostSubscriptionData = {
+  body:
+    | {
+        state: "following";
+      }
+    | {
+        state: "muted";
+        /**
+         * When the mute ends. Omit or null to mute until you change it
+         */
+        mutedUntil?: string | null;
+      }
+    | {
+        state: "none";
+      };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/subscription";
+};
+
+export type SetPostSubscriptionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetPostSubscriptionError = SetPostSubscriptionErrors[keyof SetPostSubscriptionErrors];
+
+export type SetPostSubscriptionResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type UnbookmarkPostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/bookmark";
+};
+
+export type UnbookmarkPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UnbookmarkPostError = UnbookmarkPostErrors[keyof UnbookmarkPostErrors];
+
+export type UnbookmarkPostResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type BookmarkPostData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/bookmark";
+};
+
+export type BookmarkPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type BookmarkPostError = BookmarkPostErrors[keyof BookmarkPostErrors];
+
+export type BookmarkPostResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type FlagPostData = {
+  body: {
+    /**
+     * Why the post needs a moderator.
+     */
+    reason: string;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/flags";
+};
+
+export type FlagPostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type FlagPostError = FlagPostErrors[keyof FlagPostErrors];
+
+export type FlagPostResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    orgId: string;
+    id: string;
+    postId: string;
+    /**
+     * The org user id of the person who raised the flag.
+     */
+    orgUserId: string;
+    /**
+     * What the reporter wrote. Empty when they gave no reason.
+     */
+    reason: string;
+    /**
+     * When a moderator closed the flag. Null while it is open.
+     */
+    resolvedAt: string | null;
+    /**
+     * `dismissed`: closed with the post left up. `removed`: closed because the post was removed. Null while the flag is open.
+     */
+    resolution: "dismissed" | "removed";
+    /**
+     * The org user id of the moderator who closed the flag. Null while it is open.
+     */
+    resolvedBy: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type FlagPostResponse = FlagPostResponses[keyof FlagPostResponses];
+
+export type ResolvePostFlagsData = {
+  body: {
+    /**
+     * `dismissed` closes the open flags and leaves the post up. Removing the post resolves its flags as `removed` instead.
+     */
+    resolution: "dismissed";
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/flags/resolve";
+};
+
+export type ResolvePostFlagsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ResolvePostFlagsError = ResolvePostFlagsErrors[keyof ResolvePostFlagsErrors];
+
+export type ResolvePostFlagsResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type ListFlagsData = {
+  body?: never;
+  path: {
+    communityId: string;
+  };
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps the flags on one kind of item: `post`, `comment` or `message`.
+     */
+    type?: "post" | "comment" | "message";
+    /**
+     * Keeps the flags on posts in this space and on comments on those posts. A message is in no space, so no message flag is kept.
+     */
+    spaceId?: string;
+  };
+  url: "/api/communities/{communityId}/flags";
+};
+
+export type ListFlagsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListFlagsError = ListFlagsErrors[keyof ListFlagsErrors];
+
+export type ListFlagsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<
+      | {
+          /**
+           * The flag id.
+           */
+          id: string;
+          /**
+           * The person who raised the flag, with the badge of their role on the community.
+           */
+          reporter: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            displayName: string | null;
+            headline: string | null;
+            image: string | null;
+            imageAssetId: string | null;
+            imageUrl: string | null;
+            team: boolean;
+            roleName: string | null;
+          };
+          /**
+           * What the reporter wrote. Empty when they gave no reason.
+           */
+          reason: string;
+          /**
+           * When the flag was raised.
+           */
+          createdAt: string;
+          type: "post";
+          /**
+           * The flagged post.
+           */
+          item: {
+            /**
+             * The post id; the post commands take it.
+             */
+            id: string;
+            title: string;
+            body: string;
+            status: "draft" | "scheduled" | "pending" | "published" | "removed";
+            /**
+             * The person who wrote the flagged item, with the badge of their role on the community.
+             */
+            author: {
+              id: string;
+              firstName: string | null;
+              lastName: string | null;
+              displayName: string | null;
+              headline: string | null;
+              image: string | null;
+              imageAssetId: string | null;
+              imageUrl: string | null;
+              team: boolean;
+              roleName: string | null;
+            };
+            createdAt: string;
+          };
+          /**
+           * The space the post is in.
+           */
+          space: {
+            id: string;
+            name: string;
+          };
+        }
+      | {
+          /**
+           * The flag id.
+           */
+          id: string;
+          /**
+           * The person who raised the flag, with the badge of their role on the community.
+           */
+          reporter: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            displayName: string | null;
+            headline: string | null;
+            image: string | null;
+            imageAssetId: string | null;
+            imageUrl: string | null;
+            team: boolean;
+            roleName: string | null;
+          };
+          /**
+           * What the reporter wrote. Empty when they gave no reason.
+           */
+          reason: string;
+          /**
+           * When the flag was raised.
+           */
+          createdAt: string;
+          type: "comment";
+          /**
+           * The flagged comment on a post.
+           */
+          item: {
+            /**
+             * The comment id; the comment commands take it.
+             */
+            id: string;
+            /**
+             * The post the comment is on.
+             */
+            postId: string;
+            postTitle: string;
+            /**
+             * The text of the comment, also when the comment is removed.
+             */
+            body: string;
+            status: "pending" | "published" | "removed";
+            /**
+             * The person who wrote the flagged item, with the badge of their role on the community.
+             */
+            author: {
+              id: string;
+              firstName: string | null;
+              lastName: string | null;
+              displayName: string | null;
+              headline: string | null;
+              image: string | null;
+              imageAssetId: string | null;
+              imageUrl: string | null;
+              team: boolean;
+              roleName: string | null;
+            };
+            createdAt: string;
+          };
+          /**
+           * The space of the post the comment is on.
+           */
+          space: {
+            id: string;
+            name: string;
+          };
+        }
+      | {
+          /**
+           * The flag id.
+           */
+          id: string;
+          /**
+           * The person who raised the flag, with the badge of their role on the community.
+           */
+          reporter: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            displayName: string | null;
+            headline: string | null;
+            image: string | null;
+            imageAssetId: string | null;
+            imageUrl: string | null;
+            team: boolean;
+            roleName: string | null;
+          };
+          /**
+           * What the reporter wrote. Empty when they gave no reason.
+           */
+          reason: string;
+          /**
+           * When the flag was raised.
+           */
+          createdAt: string;
+          type: "message";
+          /**
+           * The flagged chat message.
+           */
+          item: {
+            /**
+             * The message id; the message commands take it.
+             */
+            id: string;
+            /**
+             * The text of the message, also when the message is deleted.
+             */
+            body: string;
+            /**
+             * When the sender deleted the message. Null while it stands.
+             */
+            deletedAt: string | null;
+            /**
+             * The files attached to the message, in the order they were attached, each with a signed link that expires. A file that is not ready is left out.
+             */
+            attachments: Array<{
+              assetId: string;
+              url: string;
+            }>;
+            /**
+             * The person who wrote the flagged item, with the badge of their role on the community.
+             */
+            author: {
+              id: string;
+              firstName: string | null;
+              lastName: string | null;
+              displayName: string | null;
+              headline: string | null;
+              image: string | null;
+              imageAssetId: string | null;
+              imageUrl: string | null;
+              team: boolean;
+              roleName: string | null;
+            };
+            createdAt: string;
+          };
+          /**
+           * The chat the message is in.
+           */
+          chat: {
+            /**
+             * The chat id; the lock and unlock commands take it.
+             */
+            id: string;
+            /**
+             * `direct`: between two people. `group`: several people.
+             */
+            kind: "direct" | "group";
+            /**
+             * When a moderator locked the chat. Null while it is not locked.
+             */
+            lockedAt: string | null;
+            /**
+             * How many people are in the chat now; people who left do not count.
+             */
+            participantCount: number;
+          };
+        }
+    >;
+    total: number;
+    page: number;
+    pageSize: number;
+    /**
+     * How many posts, comments and messages of the community carry at least one open flag. `spaceId` narrows the figures; `type` and the page do not.
+     */
+    counts: {
+      /**
+       * Posts with at least one open flag.
+       */
+      post: number;
+      /**
+       * Comments with at least one open flag.
+       */
+      comment: number;
+      /**
+       * Messages with at least one open flag.
+       */
+      message: number;
+    };
+  };
+};
+
+export type ListFlagsResponse = ListFlagsResponses[keyof ListFlagsResponses];
 
 export type GetPlatformOrganizationData = {
   body?: never;

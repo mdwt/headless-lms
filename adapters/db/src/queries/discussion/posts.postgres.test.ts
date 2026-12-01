@@ -308,9 +308,9 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
         "welcome",
         "pinned",
       ]);
-      expect(
-        await names(people.oliver, { bookmarked: false, status: ["published"] }),
-      ).toEqual(["clinic"]);
+      expect(await names(people.oliver, { bookmarked: false, status: ["published"] })).toEqual([
+        "clinic",
+      ]);
     });
 
     it("sorts by publication and creation time", async () => {
@@ -324,9 +324,9 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
         "welcome",
         "pinned",
       ]);
-      expect(await names(people.james, { status: ["pending", "removed"], sort: "createdAt" })).toEqual(
-        ["pending", "removed"],
-      );
+      expect(
+        await names(people.james, { status: ["pending", "removed"], sort: "createdAt" }),
+      ).toEqual(["pending", "removed"]);
     });
 
     it("filters and sorts by open flags for a moderator and refuses the filter to anyone else", async () => {

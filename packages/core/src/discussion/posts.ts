@@ -541,11 +541,7 @@ export class PostServiceImpl implements PostService {
     );
   }
 
-  async setReaction(
-    postId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<void> {
+  async setReaction(postId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
     const { post, space } = await this.loadVisible(actor, postId);
     if (!(post.reactionsEnabled ?? space.settings.reactions)) {

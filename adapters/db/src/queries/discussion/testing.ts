@@ -51,7 +51,11 @@ export interface CommunityFixture {
     options?: { orgId?: string; status?: "active" | "invited"; displayName?: string },
   ): Promise<void>;
   role(orgUserId: string, roleKey: string, on?: string): Promise<void>;
-  community(id: string, title: string, options?: { orgId?: string; status?: string }): Promise<void>;
+  community(
+    id: string,
+    title: string,
+    options?: { orgId?: string; status?: string },
+  ): Promise<void>;
   grant(orgUserId: string, communityId: string, orgId?: string): Promise<void>;
   space(
     id: string,
@@ -219,9 +223,7 @@ export async function communityFixture(url: string): Promise<CommunityFixture> {
           fields.coverAssetId ?? null,
           status,
           status === "scheduled" ? "2030-01-01T09:00:00Z" : null,
-          status === "published" || status === "removed"
-            ? (fields.publishedAt ?? createdAt)
-            : null,
+          status === "published" || status === "removed" ? (fields.publishedAt ?? createdAt) : null,
           fields.removedBy ?? null,
           fields.pinned ?? false,
           createdAt,

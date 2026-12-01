@@ -90,11 +90,7 @@ const cases: ToolCase[] = [
     tool: 'list_posts',
     args: { communityId: 'cmy_1', status: 'pending', sort: 'createdAt' },
     service: 'queries.posts.listPosts',
-    expected: [
-      'cmy_1',
-      { status: ['pending'], sort: 'createdAt', page: 1, pageSize: 20 },
-      OWNER,
-    ],
+    expected: ['cmy_1', { status: ['pending'], sort: 'createdAt', page: 1, pageSize: 20 }, OWNER],
     returns: { rows: [POST], total: 1, page: 1, pageSize: 20 },
   },
   {

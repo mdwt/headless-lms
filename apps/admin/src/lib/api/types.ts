@@ -14,7 +14,6 @@ import type {
   ListCommentsResponse,
   GetBundleResponse,
   GetCommunityAnalyticsResponse,
-  GetCommunityMessageQueueResponse,
   GetCommunityNotificationCategoriesResponse,
   GetCommunityResponse,
   GetDownloadResponse,
@@ -54,6 +53,7 @@ import type {
   ListEventAssetsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
+  ListFlagsResponse,
   ListPeopleResponse,
   ListRoleHoldersResponse,
   ListRolesResponse,
@@ -249,7 +249,7 @@ export type SpaceRosterEntry = SpaceRosterPage["rows"][number];
 export type SpaceMemberStatus = SpaceRosterEntry["status"];
 export type SpaceRosterCounts = SpaceRosterPage["counts"];
 
-export type MessageQueueEntry = GetCommunityMessageQueueResponse["entries"][number];
+export type ModerationFlag = ListFlagsResponse["rows"][number];
 
 export interface QueuePerson {
   firstName: string | null;
@@ -265,17 +265,31 @@ export interface QueueEntry {
   author: QueuePerson;
   title: string | null;
   excerpt: string;
-  createdAt: string | null;
+  createdAt: string;
   flags: string[];
+}
+
+export interface MessageQueueEntry {
+  id: string;
+  author: QueuePerson;
+  excerpt: string;
+  createdAt: string;
+  flags: string[];
+  chat: { id: string; kind: "direct" | "group"; locked: boolean; participantCount: number };
 }
 
 export interface CommunityModeration {
   pending: QueueEntry[];
   flaggedPosts: QueueEntry[];
   flaggedComments: QueueEntry[];
-  totals: { pending: number; flaggedPosts: number; flaggedComments: number };
-  limit: number;
   messages: MessageQueueEntry[];
+  totals: {
+    pending: number;
+    flaggedPosts: number;
+    flaggedComments: number;
+    flaggedMessages: number;
+  };
+  limit: number;
 }
 
 // --- auth / session (not part of the resource API) -------------------------
