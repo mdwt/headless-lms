@@ -1,14 +1,19 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { Check, Flag, Lock, LockOpen, ShieldCheck, Trash2, X } from "lucide-react";
+import { Check, Flag, Lock, LockOpen, RotateCcw, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, fullName, relativeTime } from "@/lib/format";
-import type { CommunityModeration, FlaggedMessage } from "@/lib/api/types";
+import type {
+  CommunityModeration,
+  MessageQueueEntry,
+  QueueEntry,
+  QueueItemStatus,
+} from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
@@ -16,6 +21,7 @@ import {
   moderateCommentAction,
   moderatePostAction,
   setChatLockedAction,
+  type PostMove,
 } from "../../../../actions";
 import { QUEUE_MAX, QUEUE_STEP } from "../_lib/queue";
 
@@ -135,6 +141,7 @@ export function ModerationQueue({
               meta={
                 <>
                   <Badge variant="outline">{entry.space.name}</Badge>
+                  <StatusBadge status={entry.status} />
                   <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
@@ -143,22 +150,9 @@ export function ModerationQueue({
               body={entry.excerpt}
               actions={
                 <ItemActions
-                  actions={[
-                    {
-                      label: "Dismiss flags",
-                      icon: <X />,
-                      variant: "ghost",
-                      done: "Flags dismissed",
-                      run: () => moderatePostAction(entry.id, "dismiss"),
-                    },
-                    {
-                      label: "Remove post",
-                      icon: <Trash2 />,
-                      variant: "destructive",
-                      done: "Post removed",
-                      run: () => moderatePostAction(entry.id, "remove"),
-                    },
-                  ]}
+                  actions={flaggedActions(entry, "Post", (move) =>
+                    moderatePostAction(entry.id, move),
+                  )}
                 />
               }
             />
@@ -179,6 +173,7 @@ export function ModerationQueue({
               meta={
                 <>
                   <Badge variant="outline">{entry.space.name}</Badge>
+                  <StatusBadge status={entry.status} />
                   <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
@@ -186,22 +181,9 @@ export function ModerationQueue({
               body={entry.excerpt}
               actions={
                 <ItemActions
-                  actions={[
-                    {
-                      label: "Dismiss flags",
-                      icon: <X />,
-                      variant: "ghost",
-                      done: "Flags dismissed",
-                      run: () => moderateCommentAction(entry.id, "dismiss"),
-                    },
-                    {
-                      label: "Remove comment",
-                      icon: <Trash2 />,
-                      variant: "destructive",
-                      done: "Comment removed",
-                      run: () => moderateCommentAction(entry.id, "remove"),
-                    },
-                  ]}
+                  actions={flaggedActions(entry, "Comment", (move) =>
+                    moderateCommentAction(entry.id, move),
+                  )}
                 />
               }
             />
@@ -273,6 +255,59 @@ function MessageItem({ entry }: { entry: MessageQueueEntry }) {
       }
     />
   );
+}
+
+function StatusBadge({ status }: { status: QueueItemStatus }) {
+  if (status === "removed") return <Badge variant="warning">Removed</Badge>;
+  if (status === "pending") return <Badge variant="outline">Awaiting review</Badge>;
+  return null;
+}
+
+function flaggedActions(
+  entry: QueueEntry,
+  noun: "Post" | "Comment",
+  run: (move: PostMove) => Promise<void>,
+): ItemAction[] {
+  const dismiss: ItemAction = {
+    label: "Dismiss flags",
+    icon: <X />,
+    variant: "ghost",
+    done: "Flags dismissed",
+    run: () => run("dismiss"),
+  };
+  if (entry.status === "removed") {
+    return [
+      dismiss,
+      {
+        label: `Restore ${noun.toLowerCase()}`,
+        icon: <RotateCcw />,
+        variant: "secondary",
+        done: `${noun} restored`,
+        run: () => run("restore"),
+      },
+    ];
+  }
+  const remove: ItemAction = {
+    label: `Remove ${noun.toLowerCase()}`,
+    icon: <Trash2 />,
+    variant: "destructive",
+    done: `${noun} removed`,
+    run: () => run("remove"),
+  };
+  if (entry.status === "pending") {
+    return [
+      {
+        label: "Approve",
+        icon: <Check />,
+        variant: "primary",
+        done: `${noun} published`,
+        run: () => run("approve"),
+      },
+      dismiss,
+      remove,
+    ];
+  }
+  return [dismiss, remove];
 }
 
 function QueueSection<T>({

@@ -6,7 +6,7 @@ import { genId } from "@headless-lms/core/shared/id";
 import { guardQueries, type GuardedQueries } from "@headless-lms/core/shared/queries";
 import type { FlagsQuery } from "@headless-lms/core/types";
 import { DrizzleFlagsQueries } from "./flags.js";
-import { communityFixture, fileUrls, roles, signed, type CommunityFixture } from "./testing.js";
+import { communityFixture, fileUrls, links, roles, type CommunityFixture } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -82,7 +82,7 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
   beforeAll(async () => {
     fixture = await communityFixture(url!);
     queries = guardQueries<FlagsQueries>(
-      new DrizzleFlagsQueries(fixture.db, { roles, fileUrls, signed }),
+      new DrizzleFlagsQueries(fixture.db, { roles, fileUrls, links }),
       flagsQueryAccess,
     );
     const { org, elsewhere, pool } = fixture;

@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { FileUrls, SignedFileUrls } from "@headless-lms/core/assets";
+import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
 import type { CommunityScope, FlagsPage, FlagsQueries } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -17,12 +17,13 @@ import type { QueryDb } from "../db.js";
 import { toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
+import { postVisibleWith } from "./post-visible.js";
 import { communityExists, standingOf } from "./standing.js";
 
 export interface FlagsQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
-  signed: SignedFileUrls;
+  links: AssetLinks;
 }
 
 interface AttachmentRecord {
@@ -110,7 +111,7 @@ async function toFlag(
           attachments: await Promise.all(
             row.attachments.map(async ({ assetId, key }) => ({
               assetId,
-              url: await ports.signed.signed({ key }),
+              url: await ports.links.sign(key),
             })),
           ),
         },
@@ -143,6 +144,8 @@ export class DrizzleFlagsQueries implements FlagsQueries {
     const orgId = sql`${scope.orgId}`;
     const community = sql`${communityId}`;
     const badgeOf = (orgUserId: SQL) => badgeJson(defaults, orgId, orgUserId, community);
+    const standing = standingOf(scope.communities);
+    const visible = (post: SQL) => postVisibleWith(standing, orgId, sql`${scope.viewerId}`, post);
     const result = await this.db.execute<FlagRecord>(sql`
       with flag as (
         select 'post'::text as type, pf.id, pf.org_user_id as reporter_id, pf.reason,
@@ -150,6 +153,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
         from post_flags pf
         join posts fp on fp.org_id = pf.org_id and fp.id = pf.post_id
         where pf.org_id = ${orgId} and fp.community_id = ${community} and pf.resolved_at is null
+          and ${visible(sql`fp`)}
         union all
         select 'comment'::text, cf.id, cf.org_user_id, cf.reason,
           cf.created_at, cf.comment_id, cp.space_id
@@ -157,6 +161,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
         join comments fc on fc.org_id = cf.org_id and fc.id = cf.comment_id
         join posts cp on cp.org_id = fc.org_id and cp.id = fc.post_id
         where cf.org_id = ${orgId} and cp.community_id = ${community} and cf.resolved_at is null
+          and ${visible(sql`cp`)}
         union all
         select 'message'::text, mf.id, mf.org_user_id, mf.reason,
           mf.created_at, mf.message_id, null::text
@@ -182,7 +187,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
       select counted.total, counted.counts, paged.ordinal as position,
         (
           ${communityExists(orgId, community)}
-          and ${communityMemberWith(standingOf(scope), orgId, sql`${scope.viewerId}`, community)}
+          and ${communityMemberWith(standing, orgId, sql`${scope.viewerId}`, community)}
         ) as found,
         paged.type, paged.id, paged.reason, paged.created_at,
         ${badgeOf(sql`paged.reporter_id`)} as reporter,

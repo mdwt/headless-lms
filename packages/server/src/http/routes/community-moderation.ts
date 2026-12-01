@@ -1,9 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { z } from 'zod';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 import {
+  CommunityIdParam,
+  CommunityMembersPage,
+  CommunityMembersQuery,
+  CommunitySpaceParam,
+  OrgUserBody,
+  PageQuery,
   SpaceMember,
   SpaceMemberParam,
   SpaceMembersPage,
@@ -194,29 +199,6 @@ export async function communityModerationRoutes(
         req.params.orgUserId,
         actor,
       );
-    },
-  });
-
-  r.route({
-      response: { 204: z.void(), ...refusals(403, 404) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-        req.body.resolution,
-        req.params.communityId,
-        actor,
-      );
-      return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    },
-  });
-
-  r.route({
-    method: 'POST',
     },
   });
 }

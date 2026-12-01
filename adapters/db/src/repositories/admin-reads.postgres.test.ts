@@ -5,7 +5,6 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import { DrizzleEntitlementsRepository } from "./entitlements.js";
-import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
 import { adminReportsOn } from "./testing.js";
 
@@ -14,7 +13,6 @@ const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("admin reads on Postgres", () => {
   let pool: pg.Pool;
   let entitlementsRepo: DrizzleEntitlementsRepository;
-  let discussion: DrizzleDiscussionRepository;
   let content: DrizzleContentRepository;
   const org = genId("organization");
   const course = genId("course");
@@ -44,7 +42,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     pool = new pg.Pool({ connectionString: url });
     const db = drizzle(pool);
     entitlementsRepo = new DrizzleEntitlementsRepository(db);
-    discussion = new DrizzleDiscussionRepository(db);
     content = new DrizzleContentRepository(db);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);

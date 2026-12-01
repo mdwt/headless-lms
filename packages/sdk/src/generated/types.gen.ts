@@ -5405,145 +5405,6 @@ export type GetCommunityAnalyticsResponses = {
 export type GetCommunityAnalyticsResponse =
   GetCommunityAnalyticsResponses[keyof GetCommunityAnalyticsResponses];
 
-export type GetCommunityMessageQueueData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/message-queue";
-};
-
-export type GetCommunityMessageQueueErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetCommunityMessageQueueError =
-  GetCommunityMessageQueueErrors[keyof GetCommunityMessageQueueErrors];
-
-export type GetCommunityMessageQueueResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    entries: Array<{
-      message: {
-        orgId: string;
-        id: string;
-        communityId: string;
-        chatId: string;
-        orgUserId: string;
-        body: string;
-        replyToId: string | null;
-        clientId: string | null;
-        editedAt: string | null;
-        deletedAt: string | null;
-        createdAt: string;
-        updatedAt: string;
-        sender: {
-          id: string;
-          firstName: string | null;
-          lastName: string | null;
-          displayName: string | null;
-          headline: string | null;
-          image: string | null;
-          imageAssetId: string | null;
-          imageUrl: string | null;
-          team: boolean;
-          roleName: string | null;
-        };
-        attachments: Array<{
-          assetId: string;
-          url: string;
-        }>;
-        reactions: {
-          [key: string]: number;
-        };
-        viewerReaction: string | null;
-        mentions: Array<{
-          orgUserId: string;
-          name: string;
-        }>;
-      };
-      flags: Array<{
-        orgId: string;
-        id: string;
-        communityId: string;
-        messageId: string;
-        orgUserId: string;
-        reason: string;
-        resolvedAt: string | null;
-        resolution: "dismissed" | "deleted" | "locked";
-        resolvedBy: string | null;
-        createdAt: string;
-        updatedAt: string;
-      }>;
-      chat: {
-        orgId: string;
-        id: string;
-        communityId: string;
-        kind: "direct" | "group";
-        status: "pending" | "open" | "closed";
-        createdBy: string | null;
-        lockedAt: string | null;
-        lockedBy: string | null;
-        createdAt: string;
-        updatedAt: string;
-      };
-      participantIds: Array<string>;
-    }>;
-  };
-};
-
-export type GetCommunityMessageQueueResponse =
-  GetCommunityMessageQueueResponses[keyof GetCommunityMessageQueueResponses];
-
 export type ListCommunitySpacesData = {
   body?: never;
   path: {
@@ -7500,552 +7361,6 @@ export type RemoveCommunitySpaceMemberResponses = {
 
 export type RemoveCommunitySpaceMemberResponse =
   RemoveCommunitySpaceMemberResponses[keyof RemoveCommunitySpaceMemberResponses];
-
-export type RemoveCommunityCommentData = {
-  body?: never;
-  path: {
-    communityId: string;
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/comments/{commentId}/remove";
-};
-
-export type RemoveCommunityCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RemoveCommunityCommentError =
-  RemoveCommunityCommentErrors[keyof RemoveCommunityCommentErrors];
-
-export type RemoveCommunityCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RemoveCommunityCommentResponse =
-  RemoveCommunityCommentResponses[keyof RemoveCommunityCommentResponses];
-
-export type RestoreCommunityCommentData = {
-  body?: never;
-  path: {
-    communityId: string;
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/comments/{commentId}/restore";
-};
-
-export type RestoreCommunityCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RestoreCommunityCommentError =
-  RestoreCommunityCommentErrors[keyof RestoreCommunityCommentErrors];
-
-export type RestoreCommunityCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RestoreCommunityCommentResponse =
-  RestoreCommunityCommentResponses[keyof RestoreCommunityCommentResponses];
-
-export type ResolveCommunityCommentFlagsData = {
-  body: {
-    /**
-     * `dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead.
-     */
-    resolution: "dismissed";
-  };
-  path: {
-    communityId: string;
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/comments/{commentId}/flags/resolve";
-};
-
-export type ResolveCommunityCommentFlagsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ResolveCommunityCommentFlagsError =
-  ResolveCommunityCommentFlagsErrors[keyof ResolveCommunityCommentFlagsErrors];
-
-export type ResolveCommunityCommentFlagsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type ResolveCommunityMessageFlagsData = {
-  body: {
-    /**
-     * `dismissed` closes the open flags and leaves the message up. Deleting the message or locking the chat resolves its flags as `deleted` or `locked` instead.
-     */
-    resolution: "dismissed";
-  };
-  path: {
-    communityId: string;
-    messageId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/messages/{messageId}/flags/resolve";
-};
-
-export type ResolveCommunityMessageFlagsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ResolveCommunityMessageFlagsError =
-  ResolveCommunityMessageFlagsErrors[keyof ResolveCommunityMessageFlagsErrors];
-
-export type ResolveCommunityMessageFlagsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type LockCommunityChatData = {
-  body?: never;
-  path: {
-    communityId: string;
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/chats/{chatId}/lock";
-};
-
-export type LockCommunityChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type LockCommunityChatError = LockCommunityChatErrors[keyof LockCommunityChatErrors];
-
-export type LockCommunityChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type LockCommunityChatResponse =
-  LockCommunityChatResponses[keyof LockCommunityChatResponses];
-
-export type UnlockCommunityChatData = {
-  body?: never;
-  path: {
-    communityId: string;
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/chats/{chatId}/unlock";
-};
-
-export type UnlockCommunityChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UnlockCommunityChatError = UnlockCommunityChatErrors[keyof UnlockCommunityChatErrors];
-
-export type UnlockCommunityChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type UnlockCommunityChatResponse =
-  UnlockCommunityChatResponses[keyof UnlockCommunityChatResponses];
 
 export type ListDownloadsData = {
   body?: never;
@@ -11717,6 +11032,9 @@ export type GetMemberCommunityHomeResponses = {
            */
           subscription: {
             state: "following" | "muted";
+            /**
+             * When a mute ends. Null for a mute without an end, and when following.
+             */
             mutedUntil: string | null;
           } | null;
         }
@@ -11927,6 +11245,9 @@ export type GetMemberSpaceResponses = {
          */
         subscription: {
           state: "following" | "muted";
+          /**
+           * When a mute ends. Null for a mute without an end, and when following.
+           */
           mutedUntil: string | null;
         } | null;
       };
@@ -12476,2483 +11797,6 @@ export type SetSpaceSubscriptionResponses = {
   204: unknown;
 };
 
-export type ListPostCommentsData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-  };
-  url: "/api/member/posts/{postId}/comments";
-};
-
-export type ListPostCommentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListPostCommentsError = ListPostCommentsErrors[keyof ListPostCommentsErrors];
-
-export type ListPostCommentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      id: string;
-      activityId: string | null;
-      postId: string | null;
-      communityId: string | null;
-      parentId: string | null;
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      body: string | null;
-      status: "pending" | "published" | "removed";
-      removedBy: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      } | null;
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction?: string;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListPostCommentsResponse = ListPostCommentsResponses[keyof ListPostCommentsResponses];
-
-export type CreatePostCommentData = {
-  body: {
-    body: string;
-    /**
-     * The comment this replies to. Replies nest one level, under a root comment
-     */
-    parentId?: string | null;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/comments";
-};
-
-export type CreatePostCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type CreatePostCommentError = CreatePostCommentErrors[keyof CreatePostCommentErrors];
-
-export type CreatePostCommentResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type CreatePostCommentResponse =
-  CreatePostCommentResponses[keyof CreatePostCommentResponses];
-
-export type ListMemberChatsData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-    /**
-     * `true` for only the pending message requests to you, `false` for everything else; omit for every chat
-     */
-    requests?: string;
-  };
-  url: "/api/member/communities/{communityId}/chats";
-};
-
-export type ListMemberChatsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberChatsError = ListMemberChatsErrors[keyof ListMemberChatsErrors];
-
-export type ListMemberChatsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      chat: {
-        orgId: string;
-        id: string;
-        communityId: string;
-        kind: "direct" | "group";
-        status: "pending" | "open" | "closed";
-        createdBy: string | null;
-        lockedAt: string | null;
-        lockedBy: string | null;
-        createdAt: string;
-        updatedAt: string;
-      };
-      participantIds: Array<string>;
-      /**
-       * The profiles of the people in `participantIds`
-       */
-      participants: Array<{
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      }>;
-      lastReadMessageId: string | null;
-      /**
-       * Your mute on this chat while it applies; null when none
-       */
-      subscription: {
-        state: "following" | "muted";
-        mutedUntil: string | null;
-      } | null;
-      unread: number;
-      lastMessage: {
-        id: string;
-        orgUserId: string;
-        body: string;
-        createdAt: string;
-        deletedAt: string | null;
-      } | null;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListMemberChatsResponse = ListMemberChatsResponses[keyof ListMemberChatsResponses];
-
-export type StreamMemberChatEventsData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/chats/events";
-};
-
-export type StreamMemberChatEventsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  503: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    /**
-     * Ids of what the request left behind, such as the post kept as a draft
-     */
-    details?: {
-      [key: string]: string;
-    };
-  };
-};
-
-export type StreamMemberChatEventsError =
-  StreamMemberChatEventsErrors[keyof StreamMemberChatEventsErrors];
-
-export type StreamMemberChatEventsResponses = {
-  /**
-   * Default Response
-   */
-  200:
-    | {
-        type: "ready";
-        heartbeatMs: number;
-      }
-    | {
-        type: "message.created";
-        chatId: string;
-        message: {
-          orgId: string;
-          id: string;
-          communityId: string;
-          chatId: string;
-          orgUserId: string;
-          body: string;
-          replyToId: string | null;
-          clientId: string | null;
-          editedAt: string | null;
-          deletedAt: string | null;
-          createdAt: string;
-          updatedAt: string;
-          sender: {
-            id: string;
-            firstName: string | null;
-            lastName: string | null;
-            displayName: string | null;
-            headline: string | null;
-            image: string | null;
-            imageAssetId: string | null;
-            imageUrl: string | null;
-            team: boolean;
-            roleName: string | null;
-          };
-          attachments: Array<{
-            assetId: string;
-            url: string;
-          }>;
-          reactions: {
-            [key: string]: number;
-          };
-          mentions: Array<{
-            orgUserId: string;
-            name: string;
-          }>;
-        };
-      }
-    | {
-        type: "message.updated";
-        chatId: string;
-        message: {
-          orgId: string;
-          id: string;
-          communityId: string;
-          chatId: string;
-          orgUserId: string;
-          body: string;
-          replyToId: string | null;
-          clientId: string | null;
-          editedAt: string | null;
-          deletedAt: string | null;
-          createdAt: string;
-          updatedAt: string;
-          sender: {
-            id: string;
-            firstName: string | null;
-            lastName: string | null;
-            displayName: string | null;
-            headline: string | null;
-            image: string | null;
-            imageAssetId: string | null;
-            imageUrl: string | null;
-            team: boolean;
-            roleName: string | null;
-          };
-          attachments: Array<{
-            assetId: string;
-            url: string;
-          }>;
-          reactions: {
-            [key: string]: number;
-          };
-          mentions: Array<{
-            orgUserId: string;
-            name: string;
-          }>;
-        };
-      }
-    | {
-        type: "message.deleted";
-        chatId: string;
-        messageId: string;
-        deletedAt: string;
-      }
-    | {
-        type: "message.reactions";
-        chatId: string;
-        messageId: string;
-        reactions: {
-          [key: string]: number;
-        };
-        orgUserId: string;
-        reaction: string | null;
-      }
-    | {
-        type: "chat.updated";
-        chatId: string;
-        chat: {
-          orgId: string;
-          id: string;
-          communityId: string;
-          kind: "direct" | "group";
-          status: "pending" | "open" | "closed";
-          createdBy: string | null;
-          lockedAt: string | null;
-          lockedBy: string | null;
-          createdAt: string;
-          updatedAt: string;
-        };
-        participants: Array<{
-          id: string;
-          firstName: string | null;
-          lastName: string | null;
-          displayName: string | null;
-          headline: string | null;
-          image: string | null;
-          imageAssetId: string | null;
-          imageUrl: string | null;
-          team: boolean;
-          roleName: string | null;
-        }>;
-      }
-    | {
-        type: "chat.removed";
-        chatId: string;
-      }
-    | {
-        type: "chat.state";
-        chatId: string;
-        unread: number;
-        lastReadMessageId: string | null;
-        subscription: {
-          state: "following" | "muted";
-          mutedUntil: string | null;
-        } | null;
-      }
-    | {
-        unread: number;
-        requests: number;
-        type: "unread";
-      }
-    | {
-        type: "typing";
-        chatId: string;
-        orgUserId: string;
-        until: string;
-      }
-    | {
-        type: "resync";
-      }
-    | {
-        type: "closed";
-        reason: "shutdown";
-      };
-};
-
-export type StreamMemberChatEventsResponse =
-  StreamMemberChatEventsResponses[keyof StreamMemberChatEventsResponses];
-
-export type GetMemberChatUnreadData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/chats/unread";
-};
-
-export type GetMemberChatUnreadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberChatUnreadError = GetMemberChatUnreadErrors[keyof GetMemberChatUnreadErrors];
-
-export type GetMemberChatUnreadResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    unread: number;
-    requests: number;
-  };
-};
-
-export type GetMemberChatUnreadResponse =
-  GetMemberChatUnreadResponses[keyof GetMemberChatUnreadResponses];
-
-export type GetMemberDirectChatData = {
-  body?: never;
-  path: {
-    communityId: string;
-    orgUserId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/chats/direct/{orgUserId}";
-};
-
-export type GetMemberDirectChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberDirectChatError = GetMemberDirectChatErrors[keyof GetMemberDirectChatErrors];
-
-export type GetMemberDirectChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    chat: {
-      orgId: string;
-      id: string;
-      communityId: string;
-      kind: "direct" | "group";
-      status: "pending" | "open" | "closed";
-      createdBy: string | null;
-      lockedAt: string | null;
-      lockedBy: string | null;
-      createdAt: string;
-      updatedAt: string;
-    };
-    participantIds: Array<string>;
-    /**
-     * The profiles of the people in `participantIds`
-     */
-    participants: Array<{
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    }>;
-    lastReadMessageId: string | null;
-    /**
-     * Your mute on this chat while it applies; null when none
-     */
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    unread: number;
-    lastMessage: {
-      id: string;
-      orgUserId: string;
-      body: string;
-      createdAt: string;
-      deletedAt: string | null;
-    } | null;
-  };
-};
-
-export type GetMemberDirectChatResponse =
-  GetMemberDirectChatResponses[keyof GetMemberDirectChatResponses];
-
-export type GetMemberChatData = {
-  body?: never;
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}";
-};
-
-export type GetMemberChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberChatError = GetMemberChatErrors[keyof GetMemberChatErrors];
-
-export type GetMemberChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    chat: {
-      orgId: string;
-      id: string;
-      communityId: string;
-      kind: "direct" | "group";
-      status: "pending" | "open" | "closed";
-      createdBy: string | null;
-      lockedAt: string | null;
-      lockedBy: string | null;
-      createdAt: string;
-      updatedAt: string;
-    };
-    participantIds: Array<string>;
-    /**
-     * The profiles of the people in `participantIds`
-     */
-    participants: Array<{
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    }>;
-    lastReadMessageId: string | null;
-    /**
-     * Your mute on this chat while it applies; null when none
-     */
-    subscription: {
-      state: "following" | "muted";
-      mutedUntil: string | null;
-    } | null;
-    unread: number;
-    lastMessage: {
-      id: string;
-      orgUserId: string;
-      body: string;
-      createdAt: string;
-      deletedAt: string | null;
-    } | null;
-  };
-};
-
-export type GetMemberChatResponse = GetMemberChatResponses[keyof GetMemberChatResponses];
-
-export type SendChatTypingData = {
-  body?: never;
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/typing";
-};
-
-export type SendChatTypingErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SendChatTypingError = SendChatTypingErrors[keyof SendChatTypingErrors];
-
-export type SendChatTypingResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type StartDirectChatData = {
-  body: {
-    communityId: string;
-    /**
-     * The person to talk to
-     */
-    orgUserId: string;
-    /**
-     * The first message. Null opens the chat without one; a new chat that starts as a message request needs one, and attachments need one.
-     */
-    body: string | null;
-    /**
-     * Up to 10 finalized images you uploaded through `requestMemberUpload`
-     */
-    assetIds?: Array<string>;
-  };
-  path?: never;
-  query?: never;
-  url: "/api/member/chats/direct";
-};
-
-export type StartDirectChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type StartDirectChatError = StartDirectChatErrors[keyof StartDirectChatErrors];
-
-export type StartDirectChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type StartDirectChatResponse = StartDirectChatResponses[keyof StartDirectChatResponses];
-
-export type StartGroupChatData = {
-  body: {
-    communityId: string;
-    /**
-     * The people to add besides you. The chat may not exceed the community's group size.
-     */
-    orgUserIds: Array<string>;
-  };
-  path?: never;
-  query?: never;
-  url: "/api/member/chats/group";
-};
-
-export type StartGroupChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type StartGroupChatError = StartGroupChatErrors[keyof StartGroupChatErrors];
-
-export type StartGroupChatResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type StartGroupChatResponse = StartGroupChatResponses[keyof StartGroupChatResponses];
-
-export type AddChatParticipantData = {
-  body: {
-    orgUserId: string;
-  };
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/participants";
-};
-
-export type AddChatParticipantErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type AddChatParticipantError = AddChatParticipantErrors[keyof AddChatParticipantErrors];
-
-export type AddChatParticipantResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type AddChatParticipantResponse =
-  AddChatParticipantResponses[keyof AddChatParticipantResponses];
-
-export type LeaveChatData = {
-  body?: never;
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/leave";
-};
-
-export type LeaveChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type LeaveChatError = LeaveChatErrors[keyof LeaveChatErrors];
-
-export type LeaveChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type LeaveChatResponse = LeaveChatResponses[keyof LeaveChatResponses];
-
-export type AcceptChatData = {
-  body?: never;
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/accept";
-};
-
-export type AcceptChatErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type AcceptChatError = AcceptChatErrors[keyof AcceptChatErrors];
-
-export type AcceptChatResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    kind: "direct" | "group";
-    status: "pending" | "open" | "closed";
-    createdBy: string | null;
-    lockedAt: string | null;
-    lockedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type AcceptChatResponse = AcceptChatResponses[keyof AcceptChatResponses];
-
-export type ListChatMessagesData = {
-  body?: never;
-  path: {
-    chatId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-  };
-  url: "/api/member/chats/{chatId}/messages";
-};
-
-export type ListChatMessagesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListChatMessagesError = ListChatMessagesErrors[keyof ListChatMessagesErrors];
-
-export type ListChatMessagesResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgId: string;
-      id: string;
-      communityId: string;
-      chatId: string;
-      orgUserId: string;
-      body: string;
-      replyToId: string | null;
-      clientId: string | null;
-      editedAt: string | null;
-      deletedAt: string | null;
-      createdAt: string;
-      updatedAt: string;
-      sender: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      attachments: Array<{
-        assetId: string;
-        url: string;
-      }>;
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction: string | null;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListChatMessagesResponse = ListChatMessagesResponses[keyof ListChatMessagesResponses];
-
-export type SendChatMessageData = {
-  body: {
-    body: string;
-    /**
-     * A message in the same chat this one answers
-     */
-    replyToId?: string | null;
-    /**
-     * Up to 10 finalized images you uploaded through `requestMemberUpload`
-     */
-    assetIds?: Array<string>;
-    /**
-     * Your id for this send. Sending again with the same id returns the message already sent.
-     */
-    clientId?: string;
-  };
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/messages";
-};
-
-export type SendChatMessageErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SendChatMessageError = SendChatMessageErrors[keyof SendChatMessageErrors];
-
-export type SendChatMessageResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    chatId: string;
-    orgUserId: string;
-    body: string;
-    replyToId: string | null;
-    clientId: string | null;
-    editedAt: string | null;
-    deletedAt: string | null;
-    createdAt: string;
-    updatedAt: string;
-    sender: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    attachments: Array<{
-      assetId: string;
-      url: string;
-    }>;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type SendChatMessageResponse = SendChatMessageResponses[keyof SendChatMessageResponses];
-
-export type DeleteChatMessageData = {
-  body?: never;
-  path: {
-    messageId: string;
-  };
-  query?: never;
-  url: "/api/member/messages/{messageId}";
-};
-
-export type DeleteChatMessageErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type DeleteChatMessageError = DeleteChatMessageErrors[keyof DeleteChatMessageErrors];
-
-export type DeleteChatMessageResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    chatId: string;
-    orgUserId: string;
-    body: string;
-    replyToId: string | null;
-    clientId: string | null;
-    editedAt: string | null;
-    deletedAt: string | null;
-    createdAt: string;
-    updatedAt: string;
-    sender: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    attachments: Array<{
-      assetId: string;
-      url: string;
-    }>;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type DeleteChatMessageResponse =
-  DeleteChatMessageResponses[keyof DeleteChatMessageResponses];
-
-export type EditChatMessageData = {
-  body: {
-    body: string;
-  };
-  path: {
-    messageId: string;
-  };
-  query?: never;
-  url: "/api/member/messages/{messageId}";
-};
-
-export type EditChatMessageErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type EditChatMessageError = EditChatMessageErrors[keyof EditChatMessageErrors];
-
-export type EditChatMessageResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    chatId: string;
-    orgUserId: string;
-    body: string;
-    replyToId: string | null;
-    clientId: string | null;
-    editedAt: string | null;
-    deletedAt: string | null;
-    createdAt: string;
-    updatedAt: string;
-    sender: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    attachments: Array<{
-      assetId: string;
-      url: string;
-    }>;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction: string | null;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-  };
-};
-
-export type EditChatMessageResponse = EditChatMessageResponses[keyof EditChatMessageResponses];
-
-export type ClearMessageReactionData = {
-  body?: never;
-  path: {
-    messageId: string;
-  };
-  query?: never;
-  url: "/api/member/messages/{messageId}/reaction";
-};
-
-export type ClearMessageReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ClearMessageReactionError =
-  ClearMessageReactionErrors[keyof ClearMessageReactionErrors];
-
-export type ClearMessageReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type ClearMessageReactionResponse =
-  ClearMessageReactionResponses[keyof ClearMessageReactionResponses];
-
-export type SetMessageReactionData = {
-  body: {
-    /**
-     * Replaces any reaction you already had
-     */
-    emoji: string;
-  };
-  path: {
-    messageId: string;
-  };
-  query?: never;
-  url: "/api/member/messages/{messageId}/reaction";
-};
-
-export type SetMessageReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetMessageReactionError = SetMessageReactionErrors[keyof SetMessageReactionErrors];
-
-export type SetMessageReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type SetMessageReactionResponse =
-  SetMessageReactionResponses[keyof SetMessageReactionResponses];
-
-export type FlagMessageData = {
-  body: {
-    /**
-     * Why the post needs a moderator.
-     */
-    reason: string;
-  };
-  path: {
-    messageId: string;
-  };
-  query?: never;
-  url: "/api/member/messages/{messageId}/flags";
-};
-
-export type FlagMessageErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type FlagMessageError = FlagMessageErrors[keyof FlagMessageErrors];
-
-export type FlagMessageResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    messageId: string;
-    orgUserId: string;
-    reason: string;
-    resolvedAt: string | null;
-    resolution: "dismissed" | "deleted" | "locked";
-    resolvedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type FlagMessageResponse = FlagMessageResponses[keyof FlagMessageResponses];
-
-export type MarkChatReadData = {
-  body: {
-    /**
-     * The newest message you have read in this chat
-     */
-    messageId: string;
-  };
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/read";
-};
-
-export type MarkChatReadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type MarkChatReadError = MarkChatReadErrors[keyof MarkChatReadErrors];
-
-export type MarkChatReadResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type SetChatSubscriptionData = {
-  body:
-    | {
-        state: "muted";
-        /**
-         * When the mute ends. Omit or null to mute until you change it
-         */
-        mutedUntil?: string | null;
-      }
-    | {
-        state: "none";
-      };
-  path: {
-    chatId: string;
-  };
-  query?: never;
-  url: "/api/member/chats/{chatId}/subscription";
-};
-
-export type SetChatSubscriptionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetChatSubscriptionError = SetChatSubscriptionErrors[keyof SetChatSubscriptionErrors];
-
-export type SetChatSubscriptionResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type UnblockMemberData = {
-  body?: never;
-  path: {
-    communityId: string;
-    orgUserId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/blocks/{orgUserId}";
-};
-
-export type UnblockMemberErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UnblockMemberError = UnblockMemberErrors[keyof UnblockMemberErrors];
-
-export type UnblockMemberResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type BlockMemberData = {
-  body?: never;
-  path: {
-    communityId: string;
-    orgUserId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/blocks/{orgUserId}";
-};
-
-export type BlockMemberErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type BlockMemberError = BlockMemberErrors[keyof BlockMemberErrors];
-
-export type BlockMemberResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
 export type ListMemberCoursesData = {
   body?: never;
   path?: never;
@@ -15433,987 +12277,6 @@ export type GetMemberCourseProgressResponses = {
 
 export type GetMemberCourseProgressResponse =
   GetMemberCourseProgressResponses[keyof GetMemberCourseProgressResponses];
-
-export type ListActivityCommentsData = {
-  body?: never;
-  path: {
-    activityId: string;
-  };
-  query?: never;
-  url: "/api/member/activities/{activityId}/comments";
-};
-
-export type ListActivityCommentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListActivityCommentsError =
-  ListActivityCommentsErrors[keyof ListActivityCommentsErrors];
-
-export type ListActivityCommentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    config: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-    comments: Array<{
-      id: string;
-      activityId: string | null;
-      postId: string | null;
-      communityId: string | null;
-      parentId: string | null;
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      body: string | null;
-      status: "pending" | "published" | "removed";
-      removedBy: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      } | null;
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction?: string;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-  };
-};
-
-export type ListActivityCommentsResponse =
-  ListActivityCommentsResponses[keyof ListActivityCommentsResponses];
-
-export type PostCommentData = {
-  body: {
-    body: string;
-    /**
-     * The comment this replies to. Replies nest one level, under a root comment
-     */
-    parentId?: string | null;
-  };
-  path: {
-    activityId: string;
-  };
-  query?: never;
-  url: "/api/member/activities/{activityId}/comments";
-};
-
-export type PostCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PostCommentError = PostCommentErrors[keyof PostCommentErrors];
-
-export type PostCommentResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type PostCommentResponse = PostCommentResponses[keyof PostCommentResponses];
-
-export type DeleteCommentData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}";
-};
-
-export type DeleteCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type DeleteCommentError = DeleteCommentErrors[keyof DeleteCommentErrors];
-
-export type DeleteCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type DeleteCommentResponse = DeleteCommentResponses[keyof DeleteCommentResponses];
-
-export type EditCommentData = {
-  body: {
-    body: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}";
-};
-
-export type EditCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type EditCommentError = EditCommentErrors[keyof EditCommentErrors];
-
-export type EditCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type EditCommentResponse = EditCommentResponses[keyof EditCommentResponses];
-
-export type ClearCommentReactionData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/reaction";
-};
-
-export type ClearCommentReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ClearCommentReactionError =
-  ClearCommentReactionErrors[keyof ClearCommentReactionErrors];
-
-export type ClearCommentReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type ClearCommentReactionResponse =
-  ClearCommentReactionResponses[keyof ClearCommentReactionResponses];
-
-export type SetCommentReactionData = {
-  body: {
-    /**
-     * Replaces any reaction you already had
-     */
-    emoji: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/reaction";
-};
-
-export type SetCommentReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetCommentReactionError = SetCommentReactionErrors[keyof SetCommentReactionErrors];
-
-export type SetCommentReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type SetCommentReactionResponse =
-  SetCommentReactionResponses[keyof SetCommentReactionResponses];
-
-export type ReportCommentData = {
-  body: {
-    reason?: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/reports";
-};
-
-export type ReportCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ReportCommentError = ReportCommentErrors[keyof ReportCommentErrors];
-
-export type ReportCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    commentId: string;
-    orgUserId: string;
-    reason: string;
-    resolvedAt: string | null;
-    createdAt: string;
-  };
-};
-
-export type ReportCommentResponse = ReportCommentResponses[keyof ReportCommentResponses];
-
-export type ResolveCommentFlagsData = {
-  body: {
-    /**
-     * `dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead.
-     */
-    resolution: "dismissed";
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/flags/resolve";
-};
-
-export type ResolveCommentFlagsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ResolveCommentFlagsError = ResolveCommentFlagsErrors[keyof ResolveCommentFlagsErrors];
-
-export type ResolveCommentFlagsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type RestoreMemberCommentData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/restore";
-};
-
-export type RestoreMemberCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RestoreMemberCommentError =
-  RestoreMemberCommentErrors[keyof RestoreMemberCommentErrors];
-
-export type RestoreMemberCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RestoreMemberCommentResponse =
-  RestoreMemberCommentResponses[keyof RestoreMemberCommentResponses];
-
-export type ApproveMemberCommentData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/approve";
-};
-
-export type ApproveMemberCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ApproveMemberCommentError =
-  ApproveMemberCommentErrors[keyof ApproveMemberCommentErrors];
-
-export type ApproveMemberCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    orgId: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    orgUserId: string;
-    body: string;
-    status: "pending" | "published" | "removed";
-    removedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type ApproveMemberCommentResponse =
-  ApproveMemberCommentResponses[keyof ApproveMemberCommentResponses];
 
 export type RequestMemberUploadData = {
   body: {
@@ -18725,12 +14588,45 @@ export type ListCommentsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps comments whose text contains this, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `createdAt`: when the comment was written. `updatedAt`: when it last changed. `status`: `pending`, then `published`, then `removed`. `title`: the title of the activity or post the comment is on, ignoring case. Comments that tie are ordered by id.
+     */
+    sort?:
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt"
+      | "status"
+      | "-status"
+      | "title"
+      | "-title";
+    /**
+     * Keeps comments in this status.
+     */
     status?: "pending" | "published" | "removed";
-    reported?: string;
+    /**
+     * `true` keeps comments with at least one open flag, `false` keeps comments with none.
+     */
+    flagged?: string;
+    /**
+     * Keeps comments on the activities of this course.
+     */
     courseId?: string;
+    /**
+     * Keeps comments on the posts of this community.
+     */
+    communityId?: string;
+    /**
+     * Keeps comments on this activity.
+     */
     activityId?: string;
+    /**
+     * Keeps comments written by this person.
+     */
     orgUserId?: string;
   };
   url: "/api/comments";
@@ -18786,73 +14682,1619 @@ export type ListCommentsResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The comment id.
+       */
       id: string;
+      /**
+       * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+       */
       parentId: string | null;
-      activityId: string;
-      activityTitle: string;
-      courseId: string;
-      body: string;
-      status: "pending" | "published" | "removed";
-      author: {
+      /**
+       * The activity the comment is on, with its course. Null for a comment on a post.
+       */
+      activity: {
+        /**
+         * The activity id.
+         */
         id: string;
+        /**
+         * The activity's title. Empty when it has none.
+         */
+        title: string;
+        /**
+         * The course the activity is in.
+         */
+        courseId: string;
+        /**
+         * That course's title.
+         */
+        courseTitle: string;
+      } | null;
+      /**
+       * The post the comment is on, with its space and community. Null for a comment on an activity.
+       */
+      post: {
+        /**
+         * The post id.
+         */
+        id: string;
+        /**
+         * The post's title.
+         */
+        title: string;
+        /**
+         * The space the post is in.
+         */
+        spaceId: string;
+        /**
+         * The community that space belongs to.
+         */
+        communityId: string;
+      } | null;
+      /**
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       */
+      author: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
+      /**
+       * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+       */
       authorEmail: string | null;
-      removedBy: string | null;
-      reports: Array<{
+      /**
+       * The text. Null for a removed comment, unless the caller moderates where the comment is.
+       */
+      body: string | null;
+      /**
+       * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+       */
+      status: "pending" | "published" | "removed";
+      /**
+       * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+       */
+      removedBy: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      } | null;
+      /**
+       * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+       */
+      viewerReaction: string | null;
+      /**
+       * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag, with the badge of their role where the flagged item is.
+         */
         reporter: {
+          /**
+           * The org user id: the person in this organization.
+           */
           id: string;
+          /**
+           * Null for an invited person and when not set.
+           */
           firstName: string | null;
+          /**
+           * Null for an invited person and when not set.
+           */
           lastName: string | null;
+          /**
+           * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+           */
           displayName: string | null;
+          /**
+           * The headline on their profile. Null for an invited person and when not set.
+           */
           headline: string | null;
+          /**
+           * The same value as `imageUrl`.
+           */
           image: string | null;
+          /**
+           * The asset of the profile photo the person set in this organization. Null without one.
+           */
           imageAssetId: string | null;
+          /**
+           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+           */
           imageUrl: string | null;
+          /**
+           * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+           */
           team: boolean;
+          /**
+           * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+           */
           roleName: string | null;
         };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
         reason: string;
+        /**
+         * When the flag was raised.
+         */
         createdAt: string;
-      }>;
+      }> | null;
+      /**
+       * When it was written.
+       */
       createdAt: string;
+      /**
+       * When it last changed.
+       */
       updatedAt: string;
     }>;
     total: number;
     page: number;
     pageSize: number;
     /**
-     * Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are.
+     * How many comments are in each status, and how many carry an open flag, among those the other filters and the search keep, whatever `status` and `flagged` are.
      */
     counts: {
+      /**
+       * Comments awaiting review.
+       */
       pending: number;
+      /**
+       * Published comments.
+       */
       published: number;
+      /**
+       * Removed comments.
+       */
       removed: number;
-      reported: number;
+      /**
+       * Comments with at least one open flag.
+       */
+      flagged: number;
     };
   };
 };
 
 export type ListCommentsResponse = ListCommentsResponses[keyof ListCommentsResponses];
 
-export type ModerateRemoveCommentData = {
+export type ListActivityCommentsData = {
   body?: never;
   path: {
+    /**
+     * The activity id.
+     */
+    activityId: string;
+  };
+  query?: {
+    /**
+     * Which page of top-level comments, from 1.
+     */
+    page?: number;
+    /**
+     * How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.
+     */
+    pageSize?: number;
+  };
+  url: "/api/activities/{activityId}/comments";
+};
+
+export type ListActivityCommentsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListActivityCommentsError =
+  ListActivityCommentsErrors[keyof ListActivityCommentsErrors];
+
+export type ListActivityCommentsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The comment id.
+       */
+      id: string;
+      /**
+       * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+       */
+      parentId: string | null;
+      /**
+       * The activity the comment is on, with its course. Null for a comment on a post.
+       */
+      activity: {
+        /**
+         * The activity id.
+         */
+        id: string;
+        /**
+         * The activity's title. Empty when it has none.
+         */
+        title: string;
+        /**
+         * The course the activity is in.
+         */
+        courseId: string;
+        /**
+         * That course's title.
+         */
+        courseTitle: string;
+      } | null;
+      /**
+       * The post the comment is on, with its space and community. Null for a comment on an activity.
+       */
+      post: {
+        /**
+         * The post id.
+         */
+        id: string;
+        /**
+         * The post's title.
+         */
+        title: string;
+        /**
+         * The space the post is in.
+         */
+        spaceId: string;
+        /**
+         * The community that space belongs to.
+         */
+        communityId: string;
+      } | null;
+      /**
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       */
+      author: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+       */
+      authorEmail: string | null;
+      /**
+       * The text. Null for a removed comment, unless the caller moderates where the comment is.
+       */
+      body: string | null;
+      /**
+       * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+       */
+      status: "pending" | "published" | "removed";
+      /**
+       * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+       */
+      removedBy: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      } | null;
+      /**
+       * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+       */
+      viewerReaction: string | null;
+      /**
+       * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag, with the badge of their role where the flagged item is.
+         */
+        reporter: {
+          /**
+           * The org user id: the person in this organization.
+           */
+          id: string;
+          /**
+           * Null for an invited person and when not set.
+           */
+          firstName: string | null;
+          /**
+           * Null for an invited person and when not set.
+           */
+          lastName: string | null;
+          /**
+           * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+           */
+          displayName: string | null;
+          /**
+           * The headline on their profile. Null for an invited person and when not set.
+           */
+          headline: string | null;
+          /**
+           * The same value as `imageUrl`.
+           */
+          image: string | null;
+          /**
+           * The asset of the profile photo the person set in this organization. Null without one.
+           */
+          imageAssetId: string | null;
+          /**
+           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+           */
+          imageUrl: string | null;
+          /**
+           * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+           */
+          team: boolean;
+          /**
+           * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+           */
+          roleName: string | null;
+        };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
+        reason: string;
+        /**
+         * When the flag was raised.
+         */
+        createdAt: string;
+      }> | null;
+      /**
+       * When it was written.
+       */
+      createdAt: string;
+      /**
+       * When it last changed.
+       */
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+    /**
+     * The activity's resolved comment settings. Returned with every page, an empty one included.
+     */
+    config: {
+      /**
+       * Whether discussion is on for this activity: on for the course and not switched off on the activity. When false the activity serves no comments and accepts none.
+       */
+      enabled: boolean;
+      /**
+       * Whether a top-level comment accepts replies.
+       */
+      threaded: boolean;
+      /**
+       * Whether a new comment waits for a moderator before it is published. A comment by a holder of `courses:moderate` on the course is published at once.
+       */
+      requireReview: boolean;
+      /**
+       * Whether comments accept and show reactions.
+       */
+      reactions: boolean;
+    };
+  };
+};
+
+export type ListActivityCommentsResponse =
+  ListActivityCommentsResponses[keyof ListActivityCommentsResponses];
+
+export type CreateActivityCommentData = {
+  body: {
+    /**
+     * The text. Mention a person as `<@orgUserId>`.
+     */
+    body: string;
+    /**
+     * The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment.
+     */
+    parentId?: string | null;
+  };
+  path: {
+    /**
+     * The activity id.
+     */
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/activities/{activityId}/comments";
+};
+
+export type CreateActivityCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type CreateActivityCommentError =
+  CreateActivityCommentErrors[keyof CreateActivityCommentErrors];
+
+export type CreateActivityCommentResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type CreateActivityCommentResponse =
+  CreateActivityCommentResponses[keyof CreateActivityCommentResponses];
+
+export type ListPostCommentsData = {
+  body?: never;
+  path: {
+    postId: string;
+  };
+  query?: {
+    /**
+     * Which page of top-level comments, from 1.
+     */
+    page?: number;
+    /**
+     * How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.
+     */
+    pageSize?: number;
+  };
+  url: "/api/posts/{postId}/comments";
+};
+
+export type ListPostCommentsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListPostCommentsError = ListPostCommentsErrors[keyof ListPostCommentsErrors];
+
+export type ListPostCommentsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The comment id.
+       */
+      id: string;
+      /**
+       * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+       */
+      parentId: string | null;
+      /**
+       * The activity the comment is on, with its course. Null for a comment on a post.
+       */
+      activity: {
+        /**
+         * The activity id.
+         */
+        id: string;
+        /**
+         * The activity's title. Empty when it has none.
+         */
+        title: string;
+        /**
+         * The course the activity is in.
+         */
+        courseId: string;
+        /**
+         * That course's title.
+         */
+        courseTitle: string;
+      } | null;
+      /**
+       * The post the comment is on, with its space and community. Null for a comment on an activity.
+       */
+      post: {
+        /**
+         * The post id.
+         */
+        id: string;
+        /**
+         * The post's title.
+         */
+        title: string;
+        /**
+         * The space the post is in.
+         */
+        spaceId: string;
+        /**
+         * The community that space belongs to.
+         */
+        communityId: string;
+      } | null;
+      /**
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       */
+      author: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+       */
+      authorEmail: string | null;
+      /**
+       * The text. Null for a removed comment, unless the caller moderates where the comment is.
+       */
+      body: string | null;
+      /**
+       * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+       */
+      status: "pending" | "published" | "removed";
+      /**
+       * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+       */
+      removedBy: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      } | null;
+      /**
+       * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+       */
+      viewerReaction: string | null;
+      /**
+       * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag, with the badge of their role where the flagged item is.
+         */
+        reporter: {
+          /**
+           * The org user id: the person in this organization.
+           */
+          id: string;
+          /**
+           * Null for an invited person and when not set.
+           */
+          firstName: string | null;
+          /**
+           * Null for an invited person and when not set.
+           */
+          lastName: string | null;
+          /**
+           * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+           */
+          displayName: string | null;
+          /**
+           * The headline on their profile. Null for an invited person and when not set.
+           */
+          headline: string | null;
+          /**
+           * The same value as `imageUrl`.
+           */
+          image: string | null;
+          /**
+           * The asset of the profile photo the person set in this organization. Null without one.
+           */
+          imageAssetId: string | null;
+          /**
+           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+           */
+          imageUrl: string | null;
+          /**
+           * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+           */
+          team: boolean;
+          /**
+           * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+           */
+          roleName: string | null;
+        };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
+        reason: string;
+        /**
+         * When the flag was raised.
+         */
+        createdAt: string;
+      }> | null;
+      /**
+       * When it was written.
+       */
+      createdAt: string;
+      /**
+       * When it last changed.
+       */
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListPostCommentsResponse = ListPostCommentsResponses[keyof ListPostCommentsResponses];
+
+export type CreatePostCommentData = {
+  body: {
+    /**
+     * The text. Mention a person as `<@orgUserId>`.
+     */
+    body: string;
+    /**
+     * The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment.
+     */
+    parentId?: string | null;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/comments";
+};
+
+export type CreatePostCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type CreatePostCommentError = CreatePostCommentErrors[keyof CreatePostCommentErrors];
+
+export type CreatePostCommentResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type CreatePostCommentResponse =
+  CreatePostCommentResponses[keyof CreatePostCommentResponses];
+
+export type EditCommentData = {
+  body: {
+    /**
+     * The new text, in place of the old. Mention a person as `<@orgUserId>`.
+     */
+    body: string;
+  };
+  path: {
+    /**
+     * The comment id.
+     */
     commentId: string;
   };
   query?: never;
   url: "/api/comments/{commentId}";
 };
 
-export type ModerateRemoveCommentErrors = {
+export type EditCommentErrors = {
   /**
    * Default Response
    */
@@ -18902,156 +16344,270 @@ export type ModerateRemoveCommentErrors = {
   };
 };
 
-export type ModerateRemoveCommentError =
-  ModerateRemoveCommentErrors[keyof ModerateRemoveCommentErrors];
+export type EditCommentError = EditCommentErrors[keyof EditCommentErrors];
 
-export type ModerateRemoveCommentResponses = {
+export type EditCommentResponses = {
   /**
    * Default Response
    */
   200: {
+    /**
+     * The comment id.
+     */
     id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
     parentId: string | null;
-    author: {
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
       id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
     body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
     status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
     removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
     reactions: {
       [key: string]: number;
     };
-    viewerReaction?: string;
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
     mentions: Array<{
       orgUserId: string;
       name: string;
     }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type ModerateRemoveCommentResponse =
-  ModerateRemoveCommentResponses[keyof ModerateRemoveCommentResponses];
-
-export type PublishCommentData = {
-  body: {
-    status: "published";
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/comments/{commentId}";
-};
-
-export type PublishCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
       /**
-       * Where in the request, such as `body.topics[1].name`
+       * The flag id.
        */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PublishCommentError = PublishCommentErrors[keyof PublishCommentErrors];
-
-export type PublishCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    orgId: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    orgUserId: string;
-    body: string;
-    status: "pending" | "published" | "removed";
-    removedBy: string | null;
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
     createdAt: string;
+    /**
+     * When it last changed.
+     */
     updatedAt: string;
   };
 };
 
-export type PublishCommentResponse = PublishCommentResponses[keyof PublishCommentResponses];
+export type EditCommentResponse = EditCommentResponses[keyof EditCommentResponses];
 
-export type DismissCommentReportsData = {
+export type RemoveCommentData = {
   body?: never;
   path: {
+    /**
+     * The comment id.
+     */
     commentId: string;
   };
   query?: never;
-  url: "/api/comments/{commentId}/reports";
+  url: "/api/comments/{commentId}/remove";
 };
 
-export type DismissCommentReportsErrors = {
+export type RemoveCommentErrors = {
   /**
    * Default Response
    */
@@ -19101,129 +16657,2153 @@ export type DismissCommentReportsErrors = {
   };
 };
 
-export type DismissCommentReportsError =
-  DismissCommentReportsErrors[keyof DismissCommentReportsErrors];
+export type RemoveCommentError = RemoveCommentErrors[keyof RemoveCommentErrors];
 
-export type DismissCommentReportsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type ReplyToCommentData = {
-  body: {
-    body: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/comments/{commentId}/replies";
-};
-
-export type ReplyToCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ReplyToCommentError = ReplyToCommentErrors[keyof ReplyToCommentErrors];
-
-export type ReplyToCommentResponses = {
+export type RemoveCommentResponses = {
   /**
    * Default Response
    */
   200: {
+    /**
+     * The comment id.
+     */
     id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
     parentId: string | null;
-    author: {
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
       id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
     body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
     status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
     removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
     reactions: {
       [key: string]: number;
     };
-    viewerReaction?: string;
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
     mentions: Array<{
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
     createdAt: string;
+    /**
+     * When it last changed.
+     */
     updatedAt: string;
   };
 };
 
-export type ReplyToCommentResponse = ReplyToCommentResponses[keyof ReplyToCommentResponses];
+export type RemoveCommentResponse = RemoveCommentResponses[keyof RemoveCommentResponses];
+
+export type RestoreCommentData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/restore";
+};
+
+export type RestoreCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RestoreCommentError = RestoreCommentErrors[keyof RestoreCommentErrors];
+
+export type RestoreCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type RestoreCommentResponse = RestoreCommentResponses[keyof RestoreCommentResponses];
+
+export type ApproveCommentData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/approve";
+};
+
+export type ApproveCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ApproveCommentError = ApproveCommentErrors[keyof ApproveCommentErrors];
+
+export type ApproveCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type ApproveCommentResponse = ApproveCommentResponses[keyof ApproveCommentResponses];
+
+export type ClearCommentReactionData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/reaction";
+};
+
+export type ClearCommentReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ClearCommentReactionError =
+  ClearCommentReactionErrors[keyof ClearCommentReactionErrors];
+
+export type ClearCommentReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type ClearCommentReactionResponse =
+  ClearCommentReactionResponses[keyof ClearCommentReactionResponses];
+
+export type SetCommentReactionData = {
+  body: {
+    /**
+     * Replaces any reaction you already had
+     */
+    emoji: string;
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/reaction";
+};
+
+export type SetCommentReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetCommentReactionError = SetCommentReactionErrors[keyof SetCommentReactionErrors];
+
+export type SetCommentReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type SetCommentReactionResponse =
+  SetCommentReactionResponses[keyof SetCommentReactionResponses];
+
+export type FlagCommentData = {
+  body: {
+    /**
+     * Why the comment needs a moderator. Empty when absent.
+     */
+    reason?: string;
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/flags";
+};
+
+export type FlagCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type FlagCommentError = FlagCommentErrors[keyof FlagCommentErrors];
+
+export type FlagCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type FlagCommentResponse = FlagCommentResponses[keyof FlagCommentResponses];
+
+export type ResolveCommentFlagsData = {
+  body: {
+    /**
+     * `dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead.
+     */
+    resolution: "dismissed";
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/flags/resolve";
+};
+
+export type ResolveCommentFlagsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ResolveCommentFlagsError = ResolveCommentFlagsErrors[keyof ResolveCommentFlagsErrors];
+
+export type ResolveCommentFlagsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type ResolveCommentFlagsResponse =
+  ResolveCommentFlagsResponses[keyof ResolveCommentFlagsResponses];
 
 export type ListModulesData = {
   body?: never;
@@ -24236,15 +23816,45 @@ export type ListPostsResponses = {
        * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
        */
       author: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
@@ -24332,6 +23942,9 @@ export type ListPostsResponses = {
        */
       subscription: {
         state: "following" | "muted";
+        /**
+         * When a mute ends. Null for a mute without an end, and when following.
+         */
         mutedUntil: string | null;
       } | null;
       /**
@@ -24354,22 +23967,52 @@ export type ListPostsResponses = {
          */
         id: string;
         /**
-         * The person who raised the flag, with the badge of their role on the community.
+         * The person who raised the flag, with the badge of their role where the flagged item is.
          */
         reporter: {
+          /**
+           * The org user id: the person in this organization.
+           */
           id: string;
+          /**
+           * Null for an invited person and when not set.
+           */
           firstName: string | null;
+          /**
+           * Null for an invited person and when not set.
+           */
           lastName: string | null;
+          /**
+           * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+           */
           displayName: string | null;
+          /**
+           * The headline on their profile. Null for an invited person and when not set.
+           */
           headline: string | null;
+          /**
+           * The same value as `imageUrl`.
+           */
           image: string | null;
+          /**
+           * The asset of the profile photo the person set in this organization. Null without one.
+           */
           imageAssetId: string | null;
+          /**
+           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+           */
           imageUrl: string | null;
+          /**
+           * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+           */
           team: boolean;
+          /**
+           * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+           */
           roleName: string | null;
         };
         /**
-         * What the reporter wrote. Empty when they gave no reason.
+         * What the person wrote when they raised it. Empty when they gave none.
          */
         reason: string;
         /**
@@ -24511,15 +24154,45 @@ export type CreatePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -24607,6 +24280,9 @@ export type CreatePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -24629,22 +24305,52 @@ export type CreatePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -24744,15 +24450,45 @@ export type GetPostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -24840,6 +24576,9 @@ export type GetPostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -24862,22 +24601,52 @@ export type GetPostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -25003,15 +24772,45 @@ export type UpdatePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -25099,6 +24898,9 @@ export type UpdatePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -25121,22 +24923,52 @@ export type UpdatePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -25244,15 +25076,45 @@ export type SubmitPostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -25340,6 +25202,9 @@ export type SubmitPostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -25362,22 +25227,52 @@ export type SubmitPostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -25504,15 +25399,45 @@ export type SchedulePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -25600,6 +25525,9 @@ export type SchedulePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -25622,22 +25550,52 @@ export type SchedulePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -25745,15 +25703,45 @@ export type UnschedulePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -25841,6 +25829,9 @@ export type UnschedulePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -25863,22 +25854,52 @@ export type UnschedulePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -25986,15 +26007,45 @@ export type ApprovePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -26082,6 +26133,9 @@ export type ApprovePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -26104,22 +26158,52 @@ export type ApprovePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -26227,15 +26311,45 @@ export type RemovePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -26323,6 +26437,9 @@ export type RemovePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -26345,22 +26462,52 @@ export type RemovePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -26468,15 +26615,45 @@ export type RestorePostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -26564,6 +26741,9 @@ export type RestorePostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -26586,22 +26766,52 @@ export type RestorePostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -26709,15 +26919,45 @@ export type PinPostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -26805,6 +27045,9 @@ export type PinPostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -26827,22 +27070,52 @@ export type PinPostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -26950,15 +27223,45 @@ export type UnpinPostResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -27046,6 +27349,9 @@ export type UnpinPostResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -27068,22 +27374,52 @@ export type UnpinPostResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -27191,15 +27527,45 @@ export type ClosePostCommentsResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -27287,6 +27653,9 @@ export type ClosePostCommentsResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -27309,22 +27678,52 @@ export type ClosePostCommentsResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -27433,15 +27832,45 @@ export type OpenPostCommentsResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -27529,6 +27958,9 @@ export type OpenPostCommentsResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -27551,22 +27983,52 @@ export type OpenPostCommentsResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -27680,15 +28142,45 @@ export type SetPostReactionPolicyResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -27776,6 +28268,9 @@ export type SetPostReactionPolicyResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -27798,22 +28293,52 @@ export type SetPostReactionPolicyResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -27914,15 +28439,45 @@ export type ClearPostReactionResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -28010,6 +28565,9 @@ export type ClearPostReactionResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -28032,22 +28590,52 @@ export type ClearPostReactionResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -28153,15 +28741,45 @@ export type SetPostReactionResponses = {
      * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
     author: {
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
       displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
       headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
       image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
       imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
       team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
       roleName: string | null;
     };
     /**
@@ -28249,6 +28867,9 @@ export type SetPostReactionResponses = {
      */
     subscription: {
       state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
       mutedUntil: string | null;
     } | null;
     /**
@@ -28271,22 +28892,52 @@ export type SetPostReactionResponses = {
        */
       id: string;
       /**
-       * The person who raised the flag, with the badge of their role on the community.
+       * The person who raised the flag, with the badge of their role where the flagged item is.
        */
       reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
         id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
         firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
         lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
         displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
         headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
         image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
         imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
         team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
         roleName: string | null;
       };
       /**
-       * What the reporter wrote. Empty when they gave no reason.
+       * What the person wrote when they raised it. Empty when they gave none.
        */
       reason: string;
       /**
@@ -28776,22 +29427,52 @@ export type ListFlagsResponses = {
            */
           id: string;
           /**
-           * The person who raised the flag, with the badge of their role on the community.
+           * The person who raised the flag, with the badge of their role where the flagged item is.
            */
           reporter: {
+            /**
+             * The org user id: the person in this organization.
+             */
             id: string;
+            /**
+             * Null for an invited person and when not set.
+             */
             firstName: string | null;
+            /**
+             * Null for an invited person and when not set.
+             */
             lastName: string | null;
+            /**
+             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             */
             displayName: string | null;
+            /**
+             * The headline on their profile. Null for an invited person and when not set.
+             */
             headline: string | null;
+            /**
+             * The same value as `imageUrl`.
+             */
             image: string | null;
+            /**
+             * The asset of the profile photo the person set in this organization. Null without one.
+             */
             imageAssetId: string | null;
+            /**
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+             */
             imageUrl: string | null;
+            /**
+             * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+             */
             team: boolean;
+            /**
+             * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+             */
             roleName: string | null;
           };
           /**
-           * What the reporter wrote. Empty when they gave no reason.
+           * What the person wrote when they raised it. Empty when they gave none.
            */
           reason: string;
           /**
@@ -28814,15 +29495,45 @@ export type ListFlagsResponses = {
              * The person who wrote the flagged item, with the badge of their role on the community.
              */
             author: {
+              /**
+               * The org user id: the person in this organization.
+               */
               id: string;
+              /**
+               * Null for an invited person and when not set.
+               */
               firstName: string | null;
+              /**
+               * Null for an invited person and when not set.
+               */
               lastName: string | null;
+              /**
+               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               */
               displayName: string | null;
+              /**
+               * The headline on their profile. Null for an invited person and when not set.
+               */
               headline: string | null;
+              /**
+               * The same value as `imageUrl`.
+               */
               image: string | null;
+              /**
+               * The asset of the profile photo the person set in this organization. Null without one.
+               */
               imageAssetId: string | null;
+              /**
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+               */
               imageUrl: string | null;
+              /**
+               * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+               */
               team: boolean;
+              /**
+               * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+               */
               roleName: string | null;
             };
             createdAt: string;
@@ -28841,22 +29552,52 @@ export type ListFlagsResponses = {
            */
           id: string;
           /**
-           * The person who raised the flag, with the badge of their role on the community.
+           * The person who raised the flag, with the badge of their role where the flagged item is.
            */
           reporter: {
+            /**
+             * The org user id: the person in this organization.
+             */
             id: string;
+            /**
+             * Null for an invited person and when not set.
+             */
             firstName: string | null;
+            /**
+             * Null for an invited person and when not set.
+             */
             lastName: string | null;
+            /**
+             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             */
             displayName: string | null;
+            /**
+             * The headline on their profile. Null for an invited person and when not set.
+             */
             headline: string | null;
+            /**
+             * The same value as `imageUrl`.
+             */
             image: string | null;
+            /**
+             * The asset of the profile photo the person set in this organization. Null without one.
+             */
             imageAssetId: string | null;
+            /**
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+             */
             imageUrl: string | null;
+            /**
+             * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+             */
             team: boolean;
+            /**
+             * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+             */
             roleName: string | null;
           };
           /**
-           * What the reporter wrote. Empty when they gave no reason.
+           * What the person wrote when they raised it. Empty when they gave none.
            */
           reason: string;
           /**
@@ -28886,15 +29627,45 @@ export type ListFlagsResponses = {
              * The person who wrote the flagged item, with the badge of their role on the community.
              */
             author: {
+              /**
+               * The org user id: the person in this organization.
+               */
               id: string;
+              /**
+               * Null for an invited person and when not set.
+               */
               firstName: string | null;
+              /**
+               * Null for an invited person and when not set.
+               */
               lastName: string | null;
+              /**
+               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               */
               displayName: string | null;
+              /**
+               * The headline on their profile. Null for an invited person and when not set.
+               */
               headline: string | null;
+              /**
+               * The same value as `imageUrl`.
+               */
               image: string | null;
+              /**
+               * The asset of the profile photo the person set in this organization. Null without one.
+               */
               imageAssetId: string | null;
+              /**
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+               */
               imageUrl: string | null;
+              /**
+               * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+               */
               team: boolean;
+              /**
+               * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+               */
               roleName: string | null;
             };
             createdAt: string;
@@ -28913,22 +29684,52 @@ export type ListFlagsResponses = {
            */
           id: string;
           /**
-           * The person who raised the flag, with the badge of their role on the community.
+           * The person who raised the flag, with the badge of their role where the flagged item is.
            */
           reporter: {
+            /**
+             * The org user id: the person in this organization.
+             */
             id: string;
+            /**
+             * Null for an invited person and when not set.
+             */
             firstName: string | null;
+            /**
+             * Null for an invited person and when not set.
+             */
             lastName: string | null;
+            /**
+             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             */
             displayName: string | null;
+            /**
+             * The headline on their profile. Null for an invited person and when not set.
+             */
             headline: string | null;
+            /**
+             * The same value as `imageUrl`.
+             */
             image: string | null;
+            /**
+             * The asset of the profile photo the person set in this organization. Null without one.
+             */
             imageAssetId: string | null;
+            /**
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+             */
             imageUrl: string | null;
+            /**
+             * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+             */
             team: boolean;
+            /**
+             * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+             */
             roleName: string | null;
           };
           /**
-           * What the reporter wrote. Empty when they gave no reason.
+           * What the person wrote when they raised it. Empty when they gave none.
            */
           reason: string;
           /**
@@ -28956,22 +29757,58 @@ export type ListFlagsResponses = {
              * The files attached to the message, in the order they were attached, each with a signed link that expires. A file that is not ready is left out.
              */
             attachments: Array<{
+              /**
+               * The uploaded image.
+               */
               assetId: string;
+              /**
+               * A signed link to the file. It stops working after a while; read the message again for a new one.
+               */
               url: string;
             }>;
             /**
              * The person who wrote the flagged item, with the badge of their role on the community.
              */
             author: {
+              /**
+               * The org user id: the person in this organization.
+               */
               id: string;
+              /**
+               * Null for an invited person and when not set.
+               */
               firstName: string | null;
+              /**
+               * Null for an invited person and when not set.
+               */
               lastName: string | null;
+              /**
+               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               */
               displayName: string | null;
+              /**
+               * The headline on their profile. Null for an invited person and when not set.
+               */
               headline: string | null;
+              /**
+               * The same value as `imageUrl`.
+               */
               image: string | null;
+              /**
+               * The asset of the profile photo the person set in this organization. Null without one.
+               */
               imageAssetId: string | null;
+              /**
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+               */
               imageUrl: string | null;
+              /**
+               * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+               */
               team: boolean;
+              /**
+               * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+               */
               roleName: string | null;
             };
             createdAt: string;
@@ -29023,6 +29860,3410 @@ export type ListFlagsResponses = {
 };
 
 export type ListFlagsResponse = ListFlagsResponses[keyof ListFlagsResponses];
+
+export type ListChatsData = {
+  body?: never;
+  path: {
+    communityId: string;
+  };
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * `true` for only the pending message requests to you, `false` for every other chat. Omit it for all of them.
+     */
+    requests?: string;
+    /**
+     * An org user id. Keeps only your direct chat with that person, so the page has one row or none.
+     */
+    with?: string;
+  };
+  url: "/api/communities/{communityId}/chats";
+};
+
+export type ListChatsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListChatsError = ListChatsErrors[keyof ListChatsErrors];
+
+export type ListChatsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      id: string;
+      /**
+       * The community the chat is in.
+       */
+      communityId: string;
+      /**
+       * `direct` for a chat between two people, `group` for one started with three or more.
+       */
+      kind: "direct" | "group";
+      /**
+       * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+       */
+      status: "pending" | "open" | "closed";
+      /**
+       * The org user id of the person who started it. Null when they left the organization.
+       */
+      createdBy: string | null;
+      /**
+       * When a moderator locked it. Null for a chat that is not locked.
+       */
+      lockedAt: string | null;
+      /**
+       * The org user id of the moderator who locked it. Null when not locked.
+       */
+      lockedBy: string | null;
+      createdAt: string;
+      /**
+       * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+       */
+      updatedAt: string;
+      /**
+       * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+       */
+      participants: Array<{
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      }>;
+      /**
+       * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+       */
+      request: boolean;
+      /**
+       * The newest message the caller marked read. Null when they marked none.
+       */
+      lastReadMessageId: string | null;
+      /**
+       * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+       */
+      unread: number;
+      /**
+       * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+       */
+      subscription: {
+        state: "following" | "muted";
+        /**
+         * When a mute ends. Null for a mute without an end, and when following.
+         */
+        mutedUntil: string | null;
+      } | null;
+      /**
+       * The newest message in the chat, deleted or not. Null for a chat without messages.
+       */
+      lastMessage: {
+        id: string;
+        /**
+         * The org user id of the sender.
+         */
+        orgUserId: string;
+        /**
+         * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+         */
+        body: string;
+        /**
+         * When it was sent.
+         */
+        createdAt: string;
+        /**
+         * When it was deleted. Null for a message that is up.
+         */
+        deletedAt: string | null;
+      } | null;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+    /**
+     * The caller's unread total in the community: the unread messages in their chats that are neither muted nor requests to them, plus one for each pending request to them.
+     */
+    unread: number;
+    /**
+     * How many pending message requests to the caller the community holds.
+     */
+    requests: number;
+  };
+};
+
+export type ListChatsResponse = ListChatsResponses[keyof ListChatsResponses];
+
+export type StreamChatEventsData = {
+  body?: never;
+  path: {
+    communityId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/chats/events";
+};
+
+export type StreamChatEventsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  503: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    /**
+     * Ids of what the request left behind, such as the post kept as a draft
+     */
+    details?: {
+      [key: string]: string;
+    };
+  };
+};
+
+export type StreamChatEventsError = StreamChatEventsErrors[keyof StreamChatEventsErrors];
+
+export type StreamChatEventsResponses = {
+  /**
+   * Default Response
+   */
+  200:
+    | {
+        type: "ready";
+        heartbeatMs: number;
+      }
+    | {
+        type: "message.created";
+        chatId: string;
+        message: {
+          id: string;
+          /**
+           * The community the chat is in.
+           */
+          communityId: string;
+          chatId: string;
+          /**
+           * The org user id of the sender.
+           */
+          orgUserId: string;
+          /**
+           * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+           */
+          body: string;
+          /**
+           * The message in the same chat this one answers. Null when it answers none.
+           */
+          replyToId: string | null;
+          /**
+           * The id the sender gave the send, to recognize a repeat. Null when none was given.
+           */
+          clientId: string | null;
+          /**
+           * When the sender last edited it. Null when never.
+           */
+          editedAt: string | null;
+          /**
+           * When it was deleted. Null for a message that is up.
+           */
+          deletedAt: string | null;
+          /**
+           * When it was sent.
+           */
+          createdAt: string;
+          /**
+           * When it last changed: sent, edited or deleted.
+           */
+          updatedAt: string;
+          /**
+           * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+           */
+          sender: {
+            /**
+             * The org user id: the person in this organization.
+             */
+            id: string;
+            /**
+             * Null for an invited person and when not set.
+             */
+            firstName: string | null;
+            /**
+             * Null for an invited person and when not set.
+             */
+            lastName: string | null;
+            /**
+             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             */
+            displayName: string | null;
+            /**
+             * The headline on their profile. Null for an invited person and when not set.
+             */
+            headline: string | null;
+            /**
+             * The same value as `imageUrl`.
+             */
+            image: string | null;
+            /**
+             * The asset of the profile photo the person set in this organization. Null without one.
+             */
+            imageAssetId: string | null;
+            /**
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+             */
+            imageUrl: string | null;
+            /**
+             * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+             */
+            team: boolean;
+            /**
+             * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+             */
+            roleName: string | null;
+          };
+          /**
+           * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+           */
+          attachments: Array<{
+            /**
+             * The uploaded image.
+             */
+            assetId: string;
+            /**
+             * A signed link to the file. It stops working after a while; read the message again for a new one.
+             */
+            url: string;
+          }>;
+          /**
+           * How many people reacted with each emoji. An emoji nobody used is absent.
+           */
+          reactions: {
+            [key: string]: number;
+          };
+          /**
+           * The caller's own reaction to the message. Null when they have none.
+           */
+          viewerReaction: string | null;
+          /**
+           * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+           */
+          mentions: Array<{
+            orgUserId: string;
+            name: string;
+          }>;
+        };
+      }
+    | {
+        type: "message.updated";
+        chatId: string;
+        message: {
+          id: string;
+          /**
+           * The community the chat is in.
+           */
+          communityId: string;
+          chatId: string;
+          /**
+           * The org user id of the sender.
+           */
+          orgUserId: string;
+          /**
+           * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+           */
+          body: string;
+          /**
+           * The message in the same chat this one answers. Null when it answers none.
+           */
+          replyToId: string | null;
+          /**
+           * The id the sender gave the send, to recognize a repeat. Null when none was given.
+           */
+          clientId: string | null;
+          /**
+           * When the sender last edited it. Null when never.
+           */
+          editedAt: string | null;
+          /**
+           * When it was deleted. Null for a message that is up.
+           */
+          deletedAt: string | null;
+          /**
+           * When it was sent.
+           */
+          createdAt: string;
+          /**
+           * When it last changed: sent, edited or deleted.
+           */
+          updatedAt: string;
+          /**
+           * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+           */
+          sender: {
+            /**
+             * The org user id: the person in this organization.
+             */
+            id: string;
+            /**
+             * Null for an invited person and when not set.
+             */
+            firstName: string | null;
+            /**
+             * Null for an invited person and when not set.
+             */
+            lastName: string | null;
+            /**
+             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             */
+            displayName: string | null;
+            /**
+             * The headline on their profile. Null for an invited person and when not set.
+             */
+            headline: string | null;
+            /**
+             * The same value as `imageUrl`.
+             */
+            image: string | null;
+            /**
+             * The asset of the profile photo the person set in this organization. Null without one.
+             */
+            imageAssetId: string | null;
+            /**
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+             */
+            imageUrl: string | null;
+            /**
+             * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+             */
+            team: boolean;
+            /**
+             * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+             */
+            roleName: string | null;
+          };
+          /**
+           * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+           */
+          attachments: Array<{
+            /**
+             * The uploaded image.
+             */
+            assetId: string;
+            /**
+             * A signed link to the file. It stops working after a while; read the message again for a new one.
+             */
+            url: string;
+          }>;
+          /**
+           * How many people reacted with each emoji. An emoji nobody used is absent.
+           */
+          reactions: {
+            [key: string]: number;
+          };
+          /**
+           * The caller's own reaction to the message. Null when they have none.
+           */
+          viewerReaction: string | null;
+          /**
+           * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+           */
+          mentions: Array<{
+            orgUserId: string;
+            name: string;
+          }>;
+        };
+      }
+    | {
+        type: "message.deleted";
+        chatId: string;
+        messageId: string;
+        deletedAt: string;
+      }
+    | {
+        type: "message.reactions";
+        chatId: string;
+        messageId: string;
+        reactions: {
+          [key: string]: number;
+        };
+        orgUserId: string;
+        reaction: string | null;
+      }
+    | {
+        type: "chat.updated";
+        chatId: string;
+        chat: {
+          id: string;
+          /**
+           * The community the chat is in.
+           */
+          communityId: string;
+          /**
+           * `direct` for a chat between two people, `group` for one started with three or more.
+           */
+          kind: "direct" | "group";
+          /**
+           * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+           */
+          status: "pending" | "open" | "closed";
+          /**
+           * The org user id of the person who started it. Null when they left the organization.
+           */
+          createdBy: string | null;
+          /**
+           * When a moderator locked it. Null for a chat that is not locked.
+           */
+          lockedAt: string | null;
+          /**
+           * The org user id of the moderator who locked it. Null when not locked.
+           */
+          lockedBy: string | null;
+          createdAt: string;
+          /**
+           * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+           */
+          updatedAt: string;
+          /**
+           * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+           */
+          participants: Array<{
+            /**
+             * The org user id: the person in this organization.
+             */
+            id: string;
+            /**
+             * Null for an invited person and when not set.
+             */
+            firstName: string | null;
+            /**
+             * Null for an invited person and when not set.
+             */
+            lastName: string | null;
+            /**
+             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             */
+            displayName: string | null;
+            /**
+             * The headline on their profile. Null for an invited person and when not set.
+             */
+            headline: string | null;
+            /**
+             * The same value as `imageUrl`.
+             */
+            image: string | null;
+            /**
+             * The asset of the profile photo the person set in this organization. Null without one.
+             */
+            imageAssetId: string | null;
+            /**
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+             */
+            imageUrl: string | null;
+            /**
+             * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+             */
+            team: boolean;
+            /**
+             * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+             */
+            roleName: string | null;
+          }>;
+          /**
+           * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+           */
+          request: boolean;
+          /**
+           * The newest message the caller marked read. Null when they marked none.
+           */
+          lastReadMessageId: string | null;
+          /**
+           * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+           */
+          unread: number;
+          /**
+           * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+           */
+          subscription: {
+            state: "following" | "muted";
+            /**
+             * When a mute ends. Null for a mute without an end, and when following.
+             */
+            mutedUntil: string | null;
+          } | null;
+          /**
+           * The newest message in the chat, deleted or not. Null for a chat without messages.
+           */
+          lastMessage: {
+            id: string;
+            /**
+             * The org user id of the sender.
+             */
+            orgUserId: string;
+            /**
+             * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+             */
+            body: string;
+            /**
+             * When it was sent.
+             */
+            createdAt: string;
+            /**
+             * When it was deleted. Null for a message that is up.
+             */
+            deletedAt: string | null;
+          } | null;
+        };
+      }
+    | {
+        type: "chat.removed";
+        chatId: string;
+      }
+    | {
+        type: "chat.state";
+        chatId: string;
+        unread: number;
+        lastReadMessageId: string | null;
+        subscription: {
+          state: "following" | "muted";
+          /**
+           * When a mute ends. Null for a mute without an end, and when following.
+           */
+          mutedUntil: string | null;
+        } | null;
+      }
+    | {
+        /**
+         * The caller's unread total in the community: the unread messages in their chats that are neither muted nor requests to them, plus one for each pending request to them.
+         */
+        unread: number;
+        /**
+         * How many pending message requests to the caller the community holds.
+         */
+        requests: number;
+        type: "unread";
+      }
+    | {
+        type: "typing";
+        chatId: string;
+        orgUserId: string;
+        until: string;
+      }
+    | {
+        type: "resync";
+      }
+    | {
+        type: "closed";
+        reason: "shutdown";
+      };
+};
+
+export type StreamChatEventsResponse = StreamChatEventsResponses[keyof StreamChatEventsResponses];
+
+export type StartDirectChatData = {
+  body: {
+    /**
+     * The person to talk to
+     */
+    orgUserId: string;
+    /**
+     * The first message. Null opens the chat without one; a new chat that starts as a message request needs one, and attachments need one.
+     */
+    body: string | null;
+    /**
+     * Up to 10 finalized images you uploaded through `requestMemberUpload`
+     */
+    assetIds?: Array<string>;
+  };
+  path: {
+    communityId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/chats/direct";
+};
+
+export type StartDirectChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type StartDirectChatError = StartDirectChatErrors[keyof StartDirectChatErrors];
+
+export type StartDirectChatResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    /**
+     * `direct` for a chat between two people, `group` for one started with three or more.
+     */
+    kind: "direct" | "group";
+    /**
+     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     */
+    status: "pending" | "open" | "closed";
+    /**
+     * The org user id of the person who started it. Null when they left the organization.
+     */
+    createdBy: string | null;
+    /**
+     * When a moderator locked it. Null for a chat that is not locked.
+     */
+    lockedAt: string | null;
+    /**
+     * The org user id of the moderator who locked it. Null when not locked.
+     */
+    lockedBy: string | null;
+    createdAt: string;
+    /**
+     * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+     */
+    updatedAt: string;
+    /**
+     * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+     */
+    participants: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    }>;
+    /**
+     * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+     */
+    request: boolean;
+    /**
+     * The newest message the caller marked read. Null when they marked none.
+     */
+    lastReadMessageId: string | null;
+    /**
+     * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+     */
+    unread: number;
+    /**
+     * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * The newest message in the chat, deleted or not. Null for a chat without messages.
+     */
+    lastMessage: {
+      id: string;
+      /**
+       * The org user id of the sender.
+       */
+      orgUserId: string;
+      /**
+       * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      body: string;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+    } | null;
+  };
+};
+
+export type StartDirectChatResponse = StartDirectChatResponses[keyof StartDirectChatResponses];
+
+export type StartGroupChatData = {
+  body: {
+    /**
+     * The people to add besides you. The chat may not exceed the community's group size.
+     */
+    orgUserIds: Array<string>;
+  };
+  path: {
+    communityId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/chats/group";
+};
+
+export type StartGroupChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type StartGroupChatError = StartGroupChatErrors[keyof StartGroupChatErrors];
+
+export type StartGroupChatResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    /**
+     * `direct` for a chat between two people, `group` for one started with three or more.
+     */
+    kind: "direct" | "group";
+    /**
+     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     */
+    status: "pending" | "open" | "closed";
+    /**
+     * The org user id of the person who started it. Null when they left the organization.
+     */
+    createdBy: string | null;
+    /**
+     * When a moderator locked it. Null for a chat that is not locked.
+     */
+    lockedAt: string | null;
+    /**
+     * The org user id of the moderator who locked it. Null when not locked.
+     */
+    lockedBy: string | null;
+    createdAt: string;
+    /**
+     * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+     */
+    updatedAt: string;
+    /**
+     * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+     */
+    participants: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    }>;
+    /**
+     * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+     */
+    request: boolean;
+    /**
+     * The newest message the caller marked read. Null when they marked none.
+     */
+    lastReadMessageId: string | null;
+    /**
+     * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+     */
+    unread: number;
+    /**
+     * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * The newest message in the chat, deleted or not. Null for a chat without messages.
+     */
+    lastMessage: {
+      id: string;
+      /**
+       * The org user id of the sender.
+       */
+      orgUserId: string;
+      /**
+       * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      body: string;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+    } | null;
+  };
+};
+
+export type StartGroupChatResponse = StartGroupChatResponses[keyof StartGroupChatResponses];
+
+export type UnblockMemberData = {
+  body?: never;
+  path: {
+    communityId: string;
+    /**
+     * The person to block or unblock
+     */
+    orgUserId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/blocks/{orgUserId}";
+};
+
+export type UnblockMemberErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UnblockMemberError = UnblockMemberErrors[keyof UnblockMemberErrors];
+
+export type UnblockMemberResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type BlockMemberData = {
+  body?: never;
+  path: {
+    communityId: string;
+    /**
+     * The person to block or unblock
+     */
+    orgUserId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/blocks/{orgUserId}";
+};
+
+export type BlockMemberErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type BlockMemberError = BlockMemberErrors[keyof BlockMemberErrors];
+
+export type BlockMemberResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type GetChatData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}";
+};
+
+export type GetChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetChatError = GetChatErrors[keyof GetChatErrors];
+
+export type GetChatResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    /**
+     * `direct` for a chat between two people, `group` for one started with three or more.
+     */
+    kind: "direct" | "group";
+    /**
+     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     */
+    status: "pending" | "open" | "closed";
+    /**
+     * The org user id of the person who started it. Null when they left the organization.
+     */
+    createdBy: string | null;
+    /**
+     * When a moderator locked it. Null for a chat that is not locked.
+     */
+    lockedAt: string | null;
+    /**
+     * The org user id of the moderator who locked it. Null when not locked.
+     */
+    lockedBy: string | null;
+    createdAt: string;
+    /**
+     * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+     */
+    updatedAt: string;
+    /**
+     * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+     */
+    participants: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    }>;
+    /**
+     * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+     */
+    request: boolean;
+    /**
+     * The newest message the caller marked read. Null when they marked none.
+     */
+    lastReadMessageId: string | null;
+    /**
+     * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+     */
+    unread: number;
+    /**
+     * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * The newest message in the chat, deleted or not. Null for a chat without messages.
+     */
+    lastMessage: {
+      id: string;
+      /**
+       * The org user id of the sender.
+       */
+      orgUserId: string;
+      /**
+       * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      body: string;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+    } | null;
+  };
+};
+
+export type GetChatResponse = GetChatResponses[keyof GetChatResponses];
+
+export type AddChatParticipantData = {
+  body: {
+    /**
+     * The person to add to the chat
+     */
+    orgUserId: string;
+  };
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/participants";
+};
+
+export type AddChatParticipantErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type AddChatParticipantError = AddChatParticipantErrors[keyof AddChatParticipantErrors];
+
+export type AddChatParticipantResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    /**
+     * `direct` for a chat between two people, `group` for one started with three or more.
+     */
+    kind: "direct" | "group";
+    /**
+     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     */
+    status: "pending" | "open" | "closed";
+    /**
+     * The org user id of the person who started it. Null when they left the organization.
+     */
+    createdBy: string | null;
+    /**
+     * When a moderator locked it. Null for a chat that is not locked.
+     */
+    lockedAt: string | null;
+    /**
+     * The org user id of the moderator who locked it. Null when not locked.
+     */
+    lockedBy: string | null;
+    createdAt: string;
+    /**
+     * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+     */
+    updatedAt: string;
+    /**
+     * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+     */
+    participants: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    }>;
+    /**
+     * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+     */
+    request: boolean;
+    /**
+     * The newest message the caller marked read. Null when they marked none.
+     */
+    lastReadMessageId: string | null;
+    /**
+     * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+     */
+    unread: number;
+    /**
+     * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * The newest message in the chat, deleted or not. Null for a chat without messages.
+     */
+    lastMessage: {
+      id: string;
+      /**
+       * The org user id of the sender.
+       */
+      orgUserId: string;
+      /**
+       * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      body: string;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+    } | null;
+  };
+};
+
+export type AddChatParticipantResponse =
+  AddChatParticipantResponses[keyof AddChatParticipantResponses];
+
+export type LeaveChatData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/leave";
+};
+
+export type LeaveChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type LeaveChatError = LeaveChatErrors[keyof LeaveChatErrors];
+
+export type LeaveChatResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type AcceptChatData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/accept";
+};
+
+export type AcceptChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type AcceptChatError = AcceptChatErrors[keyof AcceptChatErrors];
+
+export type AcceptChatResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    /**
+     * `direct` for a chat between two people, `group` for one started with three or more.
+     */
+    kind: "direct" | "group";
+    /**
+     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     */
+    status: "pending" | "open" | "closed";
+    /**
+     * The org user id of the person who started it. Null when they left the organization.
+     */
+    createdBy: string | null;
+    /**
+     * When a moderator locked it. Null for a chat that is not locked.
+     */
+    lockedAt: string | null;
+    /**
+     * The org user id of the moderator who locked it. Null when not locked.
+     */
+    lockedBy: string | null;
+    createdAt: string;
+    /**
+     * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+     */
+    updatedAt: string;
+    /**
+     * The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+     */
+    participants: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    }>;
+    /**
+     * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+     */
+    request: boolean;
+    /**
+     * The newest message the caller marked read. Null when they marked none.
+     */
+    lastReadMessageId: string | null;
+    /**
+     * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+     */
+    unread: number;
+    /**
+     * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * The newest message in the chat, deleted or not. Null for a chat without messages.
+     */
+    lastMessage: {
+      id: string;
+      /**
+       * The org user id of the sender.
+       */
+      orgUserId: string;
+      /**
+       * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      body: string;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+    } | null;
+  };
+};
+
+export type AcceptChatResponse = AcceptChatResponses[keyof AcceptChatResponses];
+
+export type SendChatTypingData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/typing";
+};
+
+export type SendChatTypingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SendChatTypingError = SendChatTypingErrors[keyof SendChatTypingErrors];
+
+export type SendChatTypingResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type ListMessagesData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: {
+    page?: number;
+    pageSize?: number;
+  };
+  url: "/api/chats/{chatId}/messages";
+};
+
+export type ListMessagesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListMessagesError = ListMessagesErrors[keyof ListMessagesErrors];
+
+export type ListMessagesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      id: string;
+      /**
+       * The community the chat is in.
+       */
+      communityId: string;
+      chatId: string;
+      /**
+       * The org user id of the sender.
+       */
+      orgUserId: string;
+      /**
+       * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      body: string;
+      /**
+       * The message in the same chat this one answers. Null when it answers none.
+       */
+      replyToId: string | null;
+      /**
+       * The id the sender gave the send, to recognize a repeat. Null when none was given.
+       */
+      clientId: string | null;
+      /**
+       * When the sender last edited it. Null when never.
+       */
+      editedAt: string | null;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it last changed: sent, edited or deleted.
+       */
+      updatedAt: string;
+      /**
+       * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+       */
+      sender: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+       */
+      attachments: Array<{
+        /**
+         * The uploaded image.
+         */
+        assetId: string;
+        /**
+         * A signed link to the file. It stops working after a while; read the message again for a new one.
+         */
+        url: string;
+      }>;
+      /**
+       * How many people reacted with each emoji. An emoji nobody used is absent.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction to the message. Null when they have none.
+       */
+      viewerReaction: string | null;
+      /**
+       * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListMessagesResponse = ListMessagesResponses[keyof ListMessagesResponses];
+
+export type SendChatMessageData = {
+  body: {
+    body: string;
+    /**
+     * A message in the same chat this one answers
+     */
+    replyToId?: string | null;
+    /**
+     * Up to 10 finalized images you uploaded through `requestMemberUpload`
+     */
+    assetIds?: Array<string>;
+    /**
+     * Your id for this send. Sending again with the same id returns the message already sent.
+     */
+    clientId?: string;
+  };
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/messages";
+};
+
+export type SendChatMessageErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SendChatMessageError = SendChatMessageErrors[keyof SendChatMessageErrors];
+
+export type SendChatMessageResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
+    orgUserId: string;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
+    createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
+    updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction to the message. Null when they have none.
+     */
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+  };
+};
+
+export type SendChatMessageResponse = SendChatMessageResponses[keyof SendChatMessageResponses];
+
+export type MarkChatReadData = {
+  body: {
+    /**
+     * The newest message you have read in this chat
+     */
+    messageId: string;
+  };
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/read";
+};
+
+export type MarkChatReadErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type MarkChatReadError = MarkChatReadErrors[keyof MarkChatReadErrors];
+
+export type MarkChatReadResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type SetChatSubscriptionData = {
+  body:
+    | {
+        state: "muted";
+        /**
+         * When the mute ends. Omit or null to mute until you change it
+         */
+        mutedUntil?: string | null;
+      }
+    | {
+        state: "none";
+      };
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/subscription";
+};
+
+export type SetChatSubscriptionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetChatSubscriptionError = SetChatSubscriptionErrors[keyof SetChatSubscriptionErrors];
+
+export type SetChatSubscriptionResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type LockChatData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/lock";
+};
+
+export type LockChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type LockChatError = LockChatErrors[keyof LockChatErrors];
+
+export type LockChatResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type UnlockChatData = {
+  body?: never;
+  path: {
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/unlock";
+};
+
+export type UnlockChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UnlockChatError = UnlockChatErrors[keyof UnlockChatErrors];
+
+export type UnlockChatResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type DeleteChatMessageData = {
+  body?: never;
+  path: {
+    messageId: string;
+  };
+  query?: never;
+  url: "/api/messages/{messageId}";
+};
+
+export type DeleteChatMessageErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type DeleteChatMessageError = DeleteChatMessageErrors[keyof DeleteChatMessageErrors];
+
+export type DeleteChatMessageResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
+    orgUserId: string;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
+    createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
+    updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction to the message. Null when they have none.
+     */
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+  };
+};
+
+export type DeleteChatMessageResponse =
+  DeleteChatMessageResponses[keyof DeleteChatMessageResponses];
+
+export type EditChatMessageData = {
+  body: {
+    body: string;
+  };
+  path: {
+    messageId: string;
+  };
+  query?: never;
+  url: "/api/messages/{messageId}";
+};
+
+export type EditChatMessageErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type EditChatMessageError = EditChatMessageErrors[keyof EditChatMessageErrors];
+
+export type EditChatMessageResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
+    orgUserId: string;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
+    createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
+    updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction to the message. Null when they have none.
+     */
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+  };
+};
+
+export type EditChatMessageResponse = EditChatMessageResponses[keyof EditChatMessageResponses];
+
+export type ClearMessageReactionData = {
+  body?: never;
+  path: {
+    messageId: string;
+  };
+  query?: never;
+  url: "/api/messages/{messageId}/reaction";
+};
+
+export type ClearMessageReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ClearMessageReactionError =
+  ClearMessageReactionErrors[keyof ClearMessageReactionErrors];
+
+export type ClearMessageReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * Absent when you have no reaction
+     */
+    viewerReaction?: string;
+  };
+};
+
+export type ClearMessageReactionResponse =
+  ClearMessageReactionResponses[keyof ClearMessageReactionResponses];
+
+export type SetMessageReactionData = {
+  body: {
+    /**
+     * Replaces any reaction you already had
+     */
+    emoji: string;
+  };
+  path: {
+    messageId: string;
+  };
+  query?: never;
+  url: "/api/messages/{messageId}/reaction";
+};
+
+export type SetMessageReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetMessageReactionError = SetMessageReactionErrors[keyof SetMessageReactionErrors];
+
+export type SetMessageReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * Absent when you have no reaction
+     */
+    viewerReaction?: string;
+  };
+};
+
+export type SetMessageReactionResponse =
+  SetMessageReactionResponses[keyof SetMessageReactionResponses];
+
+export type FlagMessageData = {
+  body: {
+    /**
+     * Why the post needs a moderator.
+     */
+    reason: string;
+  };
+  path: {
+    messageId: string;
+  };
+  query?: never;
+  url: "/api/messages/{messageId}/flags";
+};
+
+export type FlagMessageErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type FlagMessageError = FlagMessageErrors[keyof FlagMessageErrors];
+
+export type FlagMessageResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    messageId: string;
+    orgUserId: string;
+    reason: string;
+    resolvedAt: string | null;
+    resolution: "dismissed" | "deleted" | "locked";
+    resolvedBy: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type FlagMessageResponse = FlagMessageResponses[keyof FlagMessageResponses];
+
+export type ResolveMessageFlagsData = {
+  body: {
+    /**
+     * `dismissed` closes the open flags and leaves the message up. Deleting the message or locking the chat resolves its flags as `deleted` or `locked` instead.
+     */
+    resolution: "dismissed";
+  };
+  path: {
+    messageId: string;
+  };
+  query?: never;
+  url: "/api/messages/{messageId}/flags/resolve";
+};
+
+export type ResolveMessageFlagsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ResolveMessageFlagsError = ResolveMessageFlagsErrors[keyof ResolveMessageFlagsErrors];
+
+export type ResolveMessageFlagsResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
 
 export type GetPlatformOrganizationData = {
   body?: never;

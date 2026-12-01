@@ -1,6 +1,6 @@
-import type { Actor, EffectivePermissions } from '../../shared/actor.js';
+import type { Actor } from '../../shared/actor.js';
 import { ForbiddenError } from '../../shared/errors.js';
-import type { QueryAccess, QueryScope } from '../../shared/queries.js';
+import type { QueryAccess } from '../../shared/queries.js';
 import type {
   ActivityCommentsPage,
   CommentsPage,
@@ -9,12 +9,10 @@ import type {
   ListCommentsQuery,
   Page,
 } from '../../types/index.js';
+import { communityScope, type CommunityScope, type ContentReach } from './scope.js';
 
-export type PermissionReach = ReturnType<EffectivePermissions['where']>;
-
-export interface CommentsScope extends QueryScope {
-  courses: { reads: PermissionReach; moderates: PermissionReach };
-  communities: { reads: PermissionReach; moderates: PermissionReach };
+export interface CommentsScope extends CommunityScope {
+  courses: ContentReach;
 }
 
 export interface CommentsQueries {
@@ -35,15 +33,10 @@ export interface CommentsQueries {
 function scopeOf(actor: Actor): CommentsScope {
   const { permissions } = actor;
   return {
-    orgId: actor.orgId,
-    viewerId: actor.id,
+    ...communityScope(actor),
     courses: {
       reads: permissions.where('courses:read'),
       moderates: permissions.where('courses:moderate'),
-    },
-    communities: {
-      reads: permissions.where('communities:read'),
-      moderates: permissions.where('communities:moderate'),
     },
   };
 }

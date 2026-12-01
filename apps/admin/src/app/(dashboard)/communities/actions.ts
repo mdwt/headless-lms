@@ -245,12 +245,11 @@ export async function moderatePostAction(postId: string, move: PostMove): Promis
   revalidateCommunity();
 }
 
-export async function moderateCommentAction(
-  commentId: string,
-  move: "remove" | "dismiss",
-): Promise<void> {
+export async function moderateCommentAction(commentId: string, move: PostMove): Promise<void> {
   const headers = await authHeaders();
-  if (move === "remove") await Discussion.removeComment({ commentId }, headers);
+  if (move === "approve") await Discussion.approveComment({ commentId }, headers);
+  else if (move === "remove") await Discussion.removeComment({ commentId }, headers);
+  else if (move === "restore") await Discussion.restoreComment({ commentId }, headers);
   else await Discussion.resolveCommentFlags({ commentId, resolution: "dismissed" }, headers);
   revalidateCommunity();
 }

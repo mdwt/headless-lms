@@ -468,6 +468,7 @@ const reads = {
     return {
       pending: pending.rows.map((post) => ({
         id: post.id,
+        status: post.status,
         space: post.space,
         author: personOf(post.author),
         title: post.title,
@@ -481,6 +482,7 @@ const reads = {
           ? [
               {
                 id: flag.item.id,
+                status: flag.item.status,
                 space: flag.space,
                 author: personOf(flag.item.author),
                 title: flag.item.title,
@@ -497,6 +499,7 @@ const reads = {
           ? [
               {
                 id: flag.item.id,
+                status: flag.item.status,
                 space: flag.space,
                 author: personOf(flag.item.author),
                 title: null,

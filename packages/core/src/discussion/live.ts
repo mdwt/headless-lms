@@ -14,7 +14,7 @@ import type {
   MessageUpdated,
 } from './events.js';
 import type { ChatLiveReads } from './ports.js';
-import { chatsQueryScope, type ChatsQueryScope } from './queries/chats.js';
+import { communityScope, type CommunityScope } from './queries/scope.js';
 
 export const CHAT_CHANNEL = 'discussion.chats';
 export const TYPING = 'typing';
@@ -194,7 +194,7 @@ class LiveStream implements AsyncIterableIterator<ChatLiveEvent> {
   readonly orgUserId: string;
 
   constructor(
-    readonly viewer: ChatsQueryScope,
+    readonly viewer: CommunityScope,
     readonly communityId: string,
     private readonly onEnd: (stream: LiveStream) => void,
     private readonly onOverflow: (stream: LiveStream) => void,
@@ -420,7 +420,7 @@ export class ChatHub {
   open(registration: LiveRegistration): AsyncIterable<ChatLiveEvent> {
     const { actor, communityId } = registration;
     const stream = new LiveStream(
-      chatsQueryScope(actor),
+      communityScope(actor),
       communityId,
       (ended) => this.unregister(ended),
       (full) => this.markDirty(full.orgId, full.communityId, full.orgUserId),
@@ -628,7 +628,7 @@ export class ChatHub {
 
   private async readFor<View>(
     streams: LiveStream[],
-    read: (viewer: ChatsQueryScope) => Promise<View | null>,
+    read: (viewer: CommunityScope) => Promise<View | null>,
   ): Promise<Map<LiveStream, View>> {
     const reads = new Map<string, Promise<View | null>>();
     const views = new Map<LiveStream, View>();

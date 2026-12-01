@@ -259,8 +259,11 @@ export interface QueuePerson {
   image: string | null;
 }
 
+export type QueueItemStatus = "draft" | "scheduled" | "pending" | "published" | "removed";
+
 export interface QueueEntry {
   id: string;
+  status: QueueItemStatus;
   space: { id: string; name: string };
   author: QueuePerson;
   title: string | null;

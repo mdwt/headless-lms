@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { ChatsQueryScope } from "@headless-lms/core/discussion";
+import type { CommunityScope, ContentReach } from "@headless-lms/core/discussion";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   chatDetailSchema,
@@ -45,12 +45,10 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
   const tick = () => new Date((clock += 60_000));
 
   const nowhere = { org: false, content: [] };
-  const scopeOf = (viewerId: string, extra: Partial<ChatsQueryScope> = {}): ChatsQueryScope => ({
+  const scopeOf = (viewerId: string, extra: Partial<ContentReach> = {}): CommunityScope => ({
     orgId: org,
     viewerId,
-    reads: nowhere,
-    moderates: nowhere,
-    ...extra,
+    communities: { reads: nowhere, moderates: nowhere, ...extra },
   });
 
   const chats = {
@@ -177,11 +175,8 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
     );
   }
 
-  const list = (
-    viewerId: string,
-    query: Partial<ChatsQuery> = {},
-    extra?: Partial<ChatsQueryScope>,
-  ) => queries.listChats(cohort, { page: 1, pageSize: 20, ...query }, scopeOf(viewerId, extra));
+  const list = (viewerId: string, query: Partial<ChatsQuery> = {}, extra?: Partial<ContentReach>) =>
+    queries.listChats(cohort, { page: 1, pageSize: 20, ...query }, scopeOf(viewerId, extra));
 
   beforeAll(async () => {
     await runMigrations(url!);
@@ -191,8 +186,8 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
     queries = new DrizzleChatsQueries(db, {
       roles: orgRoleSet(),
       fileUrls,
-      fileLinks: {
-        signed: async (key) => {
+      links: {
+        sign: async (key) => {
           signed.push(key);
           return `https://files.test/${key}?signed`;
         },
@@ -476,7 +471,9 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
       const [states] = await repo.chatMemberStates(org, cohort, [people.james], new Date());
       expect(states?.unread).toEqual({ unread: page.unread, requests: page.requests });
       expect(
-        states?.chats.map((state) => [state.chatId, state.unread, state.subscription]),
+        [...(states?.chats ?? [])]
+          .sort((a, b) => a.chatId.localeCompare(b.chatId))
+          .map((state) => [state.chatId, state.unread, state.subscription]),
       ).toEqual(
         [...page.rows]
           .sort((a, b) => a.id.localeCompare(b.id))
@@ -599,8 +596,7 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
         {
           orgId: elsewhere,
           viewerId: outsider,
-          reads: { org: true, content: [] },
-          moderates: nowhere,
+          communities: { reads: { org: true, content: [] }, moderates: nowhere },
         },
       );
       expect(other.rows.map((row) => row.id)).toEqual([chats.elsewhere]);
@@ -609,7 +605,11 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
         queries.listChats(
           cohort,
           { page: 1, pageSize: 20 },
-          { orgId: elsewhere, viewerId: people.james, reads: nowhere, moderates: nowhere },
+          {
+            orgId: elsewhere,
+            viewerId: people.james,
+            communities: { reads: nowhere, moderates: nowhere },
+          },
         ),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
@@ -626,7 +626,7 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
     });
 
     it("answers 404 for a chat the caller is not in, left, cannot reach or that is elsewhere", async () => {
-      const refused: [string, ChatsQueryScope][] = [
+      const refused: [string, CommunityScope][] = [
         [chats.direct, scopeOf(people.emma)],
         [chats.group, scopeOf(people.oliver)],
         [chats.direct, scopeOf(people.sarah)],
@@ -767,7 +767,7 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
 
     it("answers 404 for a chat the caller cannot read, moderator or not", async () => {
       const page = { page: 1, pageSize: 20 };
-      const refused: [string, ChatsQueryScope][] = [
+      const refused: [string, CommunityScope][] = [
         [chats.direct, scopeOf(people.emma)],
         [chats.group, scopeOf(people.oliver)],
         [chats.direct, scopeOf(people.sarah)],
@@ -813,7 +813,7 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
         viewerReaction: null,
       });
 
-      const refused: [string, ChatsQueryScope][] = [
+      const refused: [string, CommunityScope][] = [
         [messages.hola, scopeOf(people.emma)],
         [messages.hola, scopeOf(people.liam, { moderates: { org: false, content: [lounge] } })],
         [messages.hola, scopeOf(people.noah, { moderates: { org: true, content: [] } })],

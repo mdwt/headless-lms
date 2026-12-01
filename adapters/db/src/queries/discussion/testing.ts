@@ -1,6 +1,6 @@
 import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { createSignedFileUrls } from "@headless-lms/core/assets";
+import { createAssetLinks } from "@headless-lms/core/assets";
 import { orgRoleSet, type OrganizationServiceImpl } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { genId } from "@headless-lms/core/shared/id";
@@ -11,7 +11,7 @@ export { fileUrls };
 
 export const roles = orgRoleSet();
 
-export const signed = createSignedFileUrls(
+export const links = createAssetLinks(
   {
     presignDownload: async ({ key, downloadFilename }) =>
       `https://files.test/${key}${downloadFilename ? `?download=${downloadFilename}` : ""}`,

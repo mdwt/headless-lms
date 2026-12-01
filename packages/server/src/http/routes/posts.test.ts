@@ -9,7 +9,6 @@ import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { FlagsPage, PostDetail } from '../schemas/index.js';
 import { resolvedCaller } from '../test-caller.js';
-import { memberPostRoutes } from './member/posts.js';
 import { postsRoutes } from './posts.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -205,7 +204,6 @@ beforeAll(async () => {
   registerAuth(app, container);
   app.addHook('onRequest', app.requireOrgSession);
   await postsRoutes(app, container);
-  await memberPostRoutes(app, container);
   await app.ready();
 });
 

@@ -29,7 +29,8 @@ import { authorName, authorsById } from './authors.js';
 import { keepAllowed, mentionTokens } from './mentions.js';
 import { isTeam } from './rules.js';
 import { ChatHub, TYPING, publishChange, type ChatHubOptions } from './live.js';
-import type { ChatsQueries, ChatsQueryScope } from './queries/chats.js';
+import type { ChatsQueries } from './queries/chats.js';
+import type { CommunityScope } from './queries/scope.js';
 import type {
   AuthorPermissionReader,
   AuthorProfileReader,
@@ -124,7 +125,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     };
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
       await discussion.lockDirectPair(orgId, input.communityId, actor.id, input.orgUserId);
-      const existing = await discussion.findDirectChat(orgId, input.communityId, actor.id, input.orgUserId);
+      const existing = await discussion.findDirectChat(
+        orgId,
+        input.communityId,
+        actor.id,
+        input.orgUserId,
+      );
       if (existing) {
         const users = await discussion.chatParticipants(orgId, existing.id);
         const rejoin = users.some((user) => user.orgUserId === actor.id && user.leftAt !== null);
@@ -132,7 +138,16 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
           user.orgUserId === actor.id ? { ...user, leftAt: null } : user,
         );
         if (first) {
-          await this.assertMaySend(discussion, orgId, actor, existing, present, settings, first, teams);
+          await this.assertMaySend(
+            discussion,
+            orgId,
+            actor,
+            existing,
+            present,
+            settings,
+            first,
+            teams,
+          );
         }
         if (rejoin) {
           await discussion.joinChat(
@@ -731,11 +746,11 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return this.hub.open({ communityId, actor });
   }
 
-  messageFor(messageId: string, viewer: ChatsQueryScope): Promise<MessageDetail | null> {
+  messageFor(messageId: string, viewer: CommunityScope): Promise<MessageDetail | null> {
     return this.shown(this.queries.getMessage(messageId, viewer));
   }
 
-  chatFor(chatId: string, viewer: ChatsQueryScope): Promise<ChatDetail | null> {
+  chatFor(chatId: string, viewer: CommunityScope): Promise<ChatDetail | null> {
     return this.shown(this.queries.getChat(chatId, viewer));
   }
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
   Comment,
@@ -6,7 +6,7 @@ import type {
   CommentFlagResolution,
   ReactionEmoji,
 } from "@headless-lms/core/types";
-import { commentFlags, commentReactions, comments, posts } from "../../schema/discussion.js";
+import { commentFlags, commentReactions, comments } from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
 
 type CommentRow = typeof comments.$inferSelect;

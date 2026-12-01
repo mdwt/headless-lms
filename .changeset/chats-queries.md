@@ -29,7 +29,7 @@ Chats and messages are read through queries, a chat and a message each have one 
 
 - `getMemberChatUnread`, `GET /api/member/communities/:communityId/chats/unread`. Read `unread` and `requests` from a page of `listChats`, or from the `unread` event of the stream.
 - `getMemberDirectChat`, `GET /api/member/communities/:communityId/chats/direct/:orgUserId`. Call `listChats` with `with=<orgUserId>`.
-- `getCommunityMessageQueue`, `GET /api/communities/:communityId/message-queue`.
+- `getCommunityMessageQueue`, `GET /api/communities/:communityId/message-queue`. Flagged messages are `listFlags` with `type=message`.
 
 **MCP tools**
 
@@ -38,8 +38,8 @@ Chats and messages are read through queries, a chat and a message each have one 
 
 **For code built on the packages**
 
-- `@headless-lms/core/discussion` exports `ChatsQueries`, `ChatsPage`, `ChatsQueryScope`, `PermissionReach`, `chatsQueryAccess` and `chatsQueryScope`. `@headless-lms/core/schemas` exports `chatListItemSchema`, `chatDetailSchema`, `chatsQuerySchema`, `messageListItemSchema`, `messageDetailSchema` and `messagesQuerySchema`, with their types in `@headless-lms/core/types`. `messageViewSchema`, `liveMessageSchema`, `MessageView` and `LiveMessage` are gone.
-- `@headless-lms/core/assets` exports `FileLinks` and `createFileLinks`, which signs a link to a stored file from its key.
+- `@headless-lms/core/discussion` exports `ChatsQueries`, `ChatsPage` and `chatsQueryAccess`. The chat queries take the `CommunityScope` that posts, comments and flags take. `@headless-lms/core/schemas` exports `chatListItemSchema`, `chatDetailSchema`, `chatsQuerySchema`, `messageListItemSchema`, `messageDetailSchema` and `messagesQuerySchema`, with their types in `@headless-lms/core/types`. `messageViewSchema`, `liveMessageSchema`, `MessageView` and `LiveMessage` are gone.
+- `DrizzleChatsQueries` signs attachment links with `AssetLinks` from `@headless-lms/core/assets`, passed as `links`.
 - `@headless-lms/adapter-db` exports `DrizzleChatsQueries`. `DrizzleDiscussionRepository` no longer has `listChatsForUser`, `chatInboxRow`, `chatUnreadSummary`, `listMessages`, `messageAttachmentsOf`, `listOpenMessageFlags` and `messagesByIds`, and has `latestMessageBody`.
 - The server's container has `queries.chats`.
 - `ChatService` no longer has `listChats`, `chat`, `directChat`, `unreadSummary`, `messages`, `messageQueue`, `messageViews` and `liveChat`. `send`, `editMessage` and `deleteMessage` return the stored message row. `lock`, `unlock` and `resolveMessageFlags` no longer take a community id. `ChatServiceParams` takes `queries` and no longer `fileUrls`, and `images` needs `ownsImage` only.

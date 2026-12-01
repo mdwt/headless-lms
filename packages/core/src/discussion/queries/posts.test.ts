@@ -27,10 +27,7 @@ describe('postsQueryAccess', () => {
     const scope = {
       orgId: 'org_acme',
       viewerId: 'ou_emma',
-      reads: { org: false, content: [] },
-      moderates: { org: false, content: [] },
-      readerStatuses: ['published'],
-      moderatorStatuses: ['published', 'pending', 'removed'],
+      communities: { reads: { org: false, content: [] }, moderates: { org: false, content: [] } },
     };
     expect(postsQueryAccess.listPosts(member, 'cmy_1', page)).toEqual(scope);
     expect(postsQueryAccess.getPost(member, 'pst_1')).toEqual(scope);
@@ -38,12 +35,13 @@ describe('postsQueryAccess', () => {
 
   it('carries where the caller reads and moderates communities', () => {
     expect(postsQueryAccess.getPost(moderator, 'pst_1')).toMatchObject({
-      reads: { org: false, content: ['cmy_2'] },
-      moderates: { org: false, content: ['cmy_1'] },
+      communities: {
+        reads: { org: false, content: ['cmy_2'] },
+        moderates: { org: false, content: ['cmy_1'] },
+      },
     });
     expect(postsQueryAccess.getPost(admin, 'pst_1')).toMatchObject({
-      reads: { org: true, content: [] },
-      moderates: { org: true, content: [] },
+      communities: { reads: { org: true, content: [] }, moderates: { org: true, content: [] } },
     });
   });
 
@@ -76,11 +74,13 @@ describe('flagsQueryAccess', () => {
     expect(flagsQueryAccess.listFlags(moderator, 'cmy_1', page)).toEqual({
       orgId: 'org_acme',
       viewerId: 'ou_james',
-      reads: { org: false, content: ['cmy_2'] },
-      moderates: { org: false, content: ['cmy_1'] },
+      communities: {
+        reads: { org: false, content: ['cmy_2'] },
+        moderates: { org: false, content: ['cmy_1'] },
+      },
     });
     expect(flagsQueryAccess.listFlags(admin, 'cmy_9', page)).toMatchObject({
-      moderates: { org: true, content: [] },
+      communities: { moderates: { org: true, content: [] } },
     });
   });
 });
@@ -89,8 +89,8 @@ describe('createPostFileUrls', () => {
   const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
   const files = createPostFileUrls({
     fileUrls,
-    signed: {
-      signed: async ({ key, saveAs }) =>
+    links: {
+      sign: async (key, saveAs) =>
         `https://signed.test/${key}${saveAs ? `?download=${saveAs}` : ''}`,
     },
   });

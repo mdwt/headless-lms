@@ -54,5 +54,3 @@ export async function mentionViews(
     ]),
   );
 }
-
-export const UNNAMED_MEMBER = UNNAMED;

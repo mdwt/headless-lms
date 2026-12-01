@@ -101,8 +101,7 @@ import {
   assetsJobs,
   assetsRecurringJobs,
   createFileUrls,
-  createSignedFileUrls,
-  createFileLinks,
+  createAssetLinks,
 } from '@headless-lms/core/assets';
 import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
 import {
@@ -604,10 +603,11 @@ export async function buildContainer(
     scheduler: automationEngine,
     logger: discussionLogger,
   });
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
   const chatsQueries = new DrizzleChatsQueries(db, {
     roles: orgRoleSet(options?.roles),
     fileUrls,
-    fileLinks: createFileLinks(storage, config.deliveryExpirySeconds),
+    links: assetLinks,
   });
   const chats = new ChatServiceImpl({
     repo: discussionReads,
@@ -668,7 +668,6 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
-  const signedFileUrls = createSignedFileUrls(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
@@ -678,7 +677,7 @@ export async function buildContainer(
       new DrizzlePostsQueries(db, {
         roles: orgRoleSet(options?.roles),
         fileUrls,
-        files: createPostFileUrls({ fileUrls, signed: signedFileUrls }),
+        files: createPostFileUrls({ fileUrls, links: assetLinks }),
         bodies,
       }),
       postsQueryAccess,
@@ -687,9 +686,10 @@ export async function buildContainer(
       new DrizzleFlagsQueries(db, {
         roles: orgRoleSet(options?.roles),
         fileUrls,
-        signed: signedFileUrls,
+        links: assetLinks,
       }),
       flagsQueryAccess,
+    ),
     comments: guardQueries<CommentsQueries>(
       new DrizzleCommentsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       commentsQueryAccess,

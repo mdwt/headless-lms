@@ -5,7 +5,6 @@ import {
   UNNAMED,
   type CommentsQueries,
   type CommentsScope,
-  type PermissionReach,
 } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { spaceSettingsDefaults } from "@headless-lms/core/schemas";
@@ -13,7 +12,6 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   ActivityCommentsPage,
   CommentActivity,
-  CommentAuthor,
   CommentPost,
   CommentsPage,
   CommentsSort,
@@ -27,17 +25,13 @@ import type {
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
 import { SETTINGS_NAMESPACE } from "../../repositories/content.js";
-import { holdsActiveGrant, type CommunityStandingOf } from "../access.js";
+import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
-import {
-  personBadge,
-  personCtes,
-  textArray,
-  toDate,
-  type PersonBadgeRecord,
-} from "../organizations/sql.js";
+import { personBadge, personCtes, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
+import { toAuthor } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
+import { reaches, standingOf } from "./standing.js";
 
 export interface CommentsQueryPorts {
   roles: OrgRoleSet;
@@ -86,16 +80,6 @@ type ModerationRecord = Counted &
     count_flagged: number;
   };
 
-function reaches(reach: PermissionReach, id: SQL): SQL {
-  if (reach.org) {
-    return sql`true`;
-  }
-  if (reach.content.length === 0) {
-    return sql`false`;
-  }
-  return sql`${id} = any(${textArray(reach.content)})`;
-}
-
 function lessonSide(scope: CommentsScope) {
   const courseId = sql`a.course_id`;
   const rule = sql`coalesce(a.settings ->> 'comments', 'inherit')`;
@@ -119,10 +103,7 @@ function lessonSide(scope: CommentsScope) {
 }
 
 function postSide(scope: CommentsScope) {
-  const standing: CommunityStandingOf = (communityId) => ({
-    reads: reaches(scope.communities.reads, communityId),
-    moderates: reaches(scope.communities.moderates, communityId),
-  });
+  const standing = standingOf(scope.communities);
   return {
     visible: postVisibleWith(standing, sql`${scope.orgId}`, sql`${scope.viewerId}`, sql`p`),
     moderates: standing(sql`p.community_id`).moderates,
@@ -242,46 +223,24 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope) {
   };
 }
 
-function toAuthor(
-  ports: CommentsQueryPorts,
-  orgId: string,
-  person: PersonBadgeRecord,
-): CommentAuthor {
-  const imageUrl = person.image_asset_id
-    ? ports.fileUrls.publicImage(orgId, person.id, person.image_asset_id)
-    : null;
-  return {
-    id: person.id,
-    firstName: person.first_name,
-    lastName: person.last_name,
-    displayName: person.display_name,
-    headline: person.headline,
-    image: imageUrl,
-    imageAssetId: person.image_asset_id,
-    imageUrl,
-    team: person.team,
-    roleName: person.role_name,
-  };
-}
-
 function toView(ports: CommentsQueryPorts, orgId: string, row: CommentRecord): CommentView {
   return {
     id: row.id,
     parentId: row.parent_id,
     activity: row.activity,
     post: row.post,
-    author: toAuthor(ports, orgId, row.author),
+    author: toAuthor(orgId, row.author, ports.fileUrls),
     authorEmail: row.author_email,
     body: row.body,
     status: row.status,
-    removedBy: row.remover ? toAuthor(ports, orgId, row.remover) : null,
+    removedBy: row.remover ? toAuthor(orgId, row.remover, ports.fileUrls) : null,
     reactions: row.reactions,
     viewerReaction: row.viewer_reaction,
     mentions: row.mentions,
     flags:
       row.flags?.map((flag) => ({
         id: flag.id,
-        reporter: toAuthor(ports, orgId, flag.reporter),
+        reporter: toAuthor(orgId, flag.reporter, ports.fileUrls),
         reason: flag.reason,
         createdAt: toDate(flag.createdAt),
       })) ?? null,

@@ -1,10 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
 import {
-  UNNAMED_MEMBER,
+  UNNAMED,
   type PostFileUrls,
   type PostsQueries,
-  type PostsScope,
+  type CommunityScope,
 } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -23,11 +23,12 @@ import type {
   ReactionCounts,
   SubscriptionState,
 } from "@headless-lms/core/types";
-import { communityMemberWith, opensSpaceWith } from "../access.js";
+import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, textArray, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
+import { postVisibleWith } from "./post-visible.js";
 import { communityExists, standingOf } from "./standing.js";
 import { subscriptionIsActive } from "./subscription.js";
 
@@ -140,7 +141,7 @@ function orderingOf(sort: PostsSort | undefined, viewerId: SQL, moderates: SQL):
   }
 }
 
-function conditionsOf(filter: PostsFilter, scope: PostsScope, viewerId: SQL): SQL[] {
+function conditionsOf(filter: PostsFilter, scope: CommunityScope, viewerId: SQL): SQL[] {
   const conditions: SQL[] = [];
   if (filter.id !== undefined) {
     conditions.push(sql`p.id = ${filter.id}`);
@@ -247,21 +248,17 @@ async function toPost(
 async function readPosts(
   db: QueryDb,
   ports: PostsQueryPorts,
-  scope: PostsScope,
+  scope: CommunityScope,
   filter: PostsFilter,
   request: PageRequest,
 ): Promise<{ found: boolean; page: Page<PostListItem> }> {
   const defaults = ports.roles.defaults;
   const orgId = sql`${scope.orgId}`;
   const viewerId = sql`${scope.viewerId}`;
-  const standing = standingOf(scope);
+  const standing = standingOf(scope.communities);
   const moderates = standing(sql`p.community_id`).moderates;
   const ordering = orderingOf(filter.sort, viewerId, moderates);
   const conditions = conditionsOf(filter, scope, viewerId);
-  const within =
-    filter.id !== undefined
-      ? sql`s.id in (select x.space_id from posts x where x.org_id = ${orgId} and x.id = ${filter.id})`
-      : sql`s.community_id = ${filter.communityId}`;
   const found =
     filter.communityId !== undefined
       ? sql`(
@@ -270,24 +267,12 @@ async function readPosts(
         )`
       : sql`true`;
   const result = await db.execute<PostRecord>(sql`
-    with open_space as materialized (
-      select s.id
-      from spaces s
-      where s.org_id = ${orgId}
-        and ${within}
-        and ${opensSpaceWith(standing, orgId, viewerId, sql`s.id`)}
-    ),
-    matched as (
+    with matched as (
       select p.id, p.pinned, p.published_at, p.created_at
         ${ordering.column ? sql`, ${ordering.column}` : sql``}
       from posts p
-      join open_space on open_space.id = p.space_id
       where p.org_id = ${orgId}
-        and (
-          p.org_user_id = ${viewerId}
-          or p.status = any(${textArray(scope.readerStatuses)})
-          or (${moderates} and p.status = any(${textArray(scope.moderatorStatuses)}))
-        )
+        and ${postVisibleWith(standing, orgId, viewerId, sql`p`)}
         ${sql.join(
           conditions.map((condition) => sql`and ${condition}`),
           sql` `,
@@ -337,7 +322,7 @@ async function readPosts(
       coalesce((
         select json_agg(json_build_object(
             'orgUserId', mn.org_user_id,
-            'name', coalesce(mentioned.display_name, ${UNNAMED_MEMBER}::text))
+            'name', coalesce(mentioned.display_name, ${UNNAMED}::text))
           order by mn.created_at, mn.org_user_id)
         from mentions mn
         join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} mentioned on true
@@ -388,7 +373,7 @@ export class DrizzlePostsQueries implements PostsQueries {
   async listPosts(
     communityId: string,
     query: PostsQuery,
-    scope: PostsScope,
+    scope: CommunityScope,
   ): Promise<Page<PostListItem>> {
     const { page, pageSize, ...filter } = query;
     const read = await readPosts(
@@ -404,7 +389,7 @@ export class DrizzlePostsQueries implements PostsQueries {
     return read.page;
   }
 
-  async getPost(postId: string, scope: PostsScope): Promise<PostDetail> {
+  async getPost(postId: string, scope: CommunityScope): Promise<PostDetail> {
     const read = await readPosts(
       this.db,
       this.ports,

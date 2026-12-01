@@ -1,7 +1,8 @@
 import type { DbExecutor } from "../client.js";
 import type {
+  ChatMemberStates,
+  ChatUnread,
   DiscussionRepository,
-  FeedQuery,
   MessageReactions,
   PostGuard,
   PostPatch,
@@ -15,13 +16,11 @@ import type {
   CommentFlag,
   CommentFlagResolution,
   DigestRun,
-  FlaggedComment,
   Logger,
   MentionItemType,
   Message,
   MessageFlag,
   MessageFlagResolution,
-  Page,
   Post,
   PostFlag,
   PostFlagResolution,
@@ -87,7 +86,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
   ): Promise<CommentFlag | null> {
     return commentQueries.findCommentFlag(this.db, orgId, commentId, orgUserId);
   }
-
 
   resolveCommentFlags(
     orgId: string,

@@ -30,9 +30,9 @@ import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.
 import type { OrgUserProfile } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
-import type { Comment, CommentAuthor, CommentFlag } from './model.js';
-import type { Page, ReactionCounts, ReactionEmoji } from './types.js';
-import type { ChatsQueryScope } from './queries/chats.js';
+import type { Comment, CommentFlag } from './model.js';
+import type { ReactionCounts, ReactionEmoji } from './types.js';
+import type { CommunityScope } from './queries/scope.js';
 
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
@@ -387,16 +387,6 @@ export type PostPatch = Partial<
   >
 >;
 
-export interface FeedQuery {
-  page: number;
-  pageSize: number;
-  topicId?: string;
-}
-
-export type PageQuery = Pick<FeedQuery, 'page' | 'pageSize'>;
-
-export const MODERATION_QUEUE_LIMIT = 100;
-
 export interface PublishedPost {
   postId: string;
   spaceId: string;
@@ -498,10 +488,10 @@ export interface ChatMemberStates {
 export interface ChatLiveReads {
   activeParticipants(orgId: string, chatId: string): Promise<string[]>;
   /** The message as `getMessage` reads it for this viewer, or null when they cannot read it. */
-  messageFor(messageId: string, viewer: ChatsQueryScope): Promise<MessageDetail | null>;
+  messageFor(messageId: string, viewer: CommunityScope): Promise<MessageDetail | null>;
   messageReactions(orgId: string, messageId: string): Promise<ReactionCounts>;
   /** The chat as `getChat` reads it for this viewer, or null when they cannot read it. */
-  chatFor(chatId: string, viewer: ChatsQueryScope): Promise<ChatDetail | null>;
+  chatFor(chatId: string, viewer: CommunityScope): Promise<ChatDetail | null>;
   memberStates(
     orgId: string,
     communityId: string,

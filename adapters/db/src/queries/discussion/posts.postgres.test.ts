@@ -10,7 +10,7 @@ import { genId } from "@headless-lms/core/shared/id";
 import { guardQueries, type GuardedQueries } from "@headless-lms/core/shared/queries";
 import type { PostsQuery } from "@headless-lms/core/types";
 import { DrizzlePostsQueries } from "./posts.js";
-import { communityFixture, fileUrls, roles, signed, type CommunityFixture } from "./testing.js";
+import { communityFixture, fileUrls, links, roles, type CommunityFixture } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -75,7 +75,7 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
       new DrizzlePostsQueries(fixture.db, {
         roles,
         fileUrls,
-        files: createPostFileUrls({ fileUrls, signed }),
+        files: createPostFileUrls({ fileUrls, links }),
         bodies: {
           parse: (body) => ({
             text: body,

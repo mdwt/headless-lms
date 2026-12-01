@@ -1,11 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { FileLinks, FileUrls } from "@headless-lms/core/assets";
-import type {
-  ChatsPage,
-  ChatsQueries,
-  ChatsQueryScope,
-  PermissionReach,
-} from "@headless-lms/core/discussion";
+import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
+import type { ChatsPage, ChatsQueries, CommunityScope } from "@headless-lms/core/discussion";
+import { UNNAMED } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -14,7 +10,6 @@ import type {
   ChatListItem,
   ChatStatus,
   ChatsQuery,
-  CommentAuthor,
   MessageDetail,
   MessageListItem,
   MessagesQuery,
@@ -28,56 +23,17 @@ import {
   unreadMessages,
   unreadToward,
 } from "../../repositories/discussion/chats.js";
-import { communityMemberWith, type CommunityStandingOf } from "../access.js";
+import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personBadge, textArray, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { toAuthor } from "./badge.js";
+import { standingOf } from "./standing.js";
 
 export interface ChatsQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
-  fileLinks: FileLinks;
-}
-
-const UNNAMED = "A member";
-
-function reaches(reach: PermissionReach, contentId: SQL): SQL {
-  if (reach.org) {
-    return sql`true`;
-  }
-  if (reach.content.length === 0) {
-    return sql`false`;
-  }
-  return sql`(${contentId} = any(${textArray(reach.content)}))`;
-}
-
-function standingOf(scope: ChatsQueryScope): CommunityStandingOf {
-  return (communityId) => ({
-    reads: reaches(scope.reads, communityId),
-    moderates: reaches(scope.moderates, communityId),
-  });
-}
-
-function toAuthor(
-  orgId: string,
-  badge: PersonBadgeRecord,
-  fileUrls: Pick<FileUrls, "publicImage">,
-): CommentAuthor {
-  const imageUrl = badge.image_asset_id
-    ? fileUrls.publicImage(orgId, badge.id, badge.image_asset_id)
-    : null;
-  return {
-    id: badge.id,
-    firstName: badge.first_name,
-    lastName: badge.last_name,
-    displayName: badge.display_name,
-    headline: badge.headline,
-    image: imageUrl,
-    imageAssetId: badge.image_asset_id,
-    imageUrl,
-    team: badge.team,
-    roleName: badge.role_name,
-  };
+  links: AssetLinks;
 }
 
 interface LastMessageRecord {
@@ -130,12 +86,12 @@ async function readChats(
   target: ChatTarget,
   filter: ChatFilter,
   request: PageRequest,
-  scope: ChatsQueryScope,
+  scope: CommunityScope,
 ): Promise<ChatsRead> {
   const { orgId, viewerId } = scope;
   const org = sql`${orgId}`;
   const viewer = sql`${viewerId}`;
-  const standing = standingOf(scope);
+  const standing = standingOf(scope.communities);
   const defaults = ports.roles.defaults;
   const community =
     "communityId" in target
@@ -342,12 +298,12 @@ async function readMessages(
   ports: ChatsQueryPorts,
   target: MessageTarget,
   request: PageRequest,
-  scope: ChatsQueryScope,
+  scope: CommunityScope,
 ): Promise<MessagesRead> {
   const { orgId, viewerId } = scope;
   const org = sql`${orgId}`;
   const viewer = sql`${viewerId}`;
-  const standing = standingOf(scope);
+  const standing = standingOf(scope.communities);
   const defaults = ports.roles.defaults;
   const moderates = standing(sql`c.community_id`).moderates;
   const participates = sql`exists (
@@ -455,7 +411,7 @@ async function readMessages(
   `);
   const keys = [...new Set(result.rows.flatMap((row) => row.attachments.map((file) => file.key)))];
   const links = new Map(
-    await Promise.all(keys.map(async (key) => [key, await ports.fileLinks.signed(key)] as const)),
+    await Promise.all(keys.map(async (key) => [key, await ports.links.sign(key)] as const)),
   );
   const [first] = result.rows;
   return {
@@ -493,7 +449,7 @@ export class DrizzleChatsQueries implements ChatsQueries {
   async listChats(
     communityId: string,
     query: ChatsQuery,
-    scope: ChatsQueryScope,
+    scope: CommunityScope,
   ): Promise<ChatsPage> {
     const { page, pageSize, ...filter } = query;
     const read = await readChats(
@@ -510,7 +466,7 @@ export class DrizzleChatsQueries implements ChatsQueries {
     return { ...read.page, unread: read.unread, requests: read.requests };
   }
 
-  async getChat(chatId: string, scope: ChatsQueryScope): Promise<ChatDetail> {
+  async getChat(chatId: string, scope: CommunityScope): Promise<ChatDetail> {
     const read = await readChats(
       this.db,
       this.ports,
@@ -529,7 +485,7 @@ export class DrizzleChatsQueries implements ChatsQueries {
   async listMessages(
     chatId: string,
     query: MessagesQuery,
-    scope: ChatsQueryScope,
+    scope: CommunityScope,
   ): Promise<Page<MessageListItem>> {
     const read = await readMessages(this.db, this.ports, { chatId }, query, scope);
     if (!read.visible) {
@@ -538,7 +494,7 @@ export class DrizzleChatsQueries implements ChatsQueries {
     return read.page;
   }
 
-  async getMessage(messageId: string, scope: ChatsQueryScope): Promise<MessageDetail> {
+  async getMessage(messageId: string, scope: CommunityScope): Promise<MessageDetail> {
     const read = await readMessages(
       this.db,
       this.ports,

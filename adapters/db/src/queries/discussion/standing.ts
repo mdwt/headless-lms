@@ -1,16 +1,22 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { CommunityScope, PermissionReach } from "@headless-lms/core/discussion";
+import type { ContentReach, PermissionReach } from "@headless-lms/core/discussion";
 import type { CommunityStandingOf } from "../access.js";
 import { textArray } from "../organizations/sql.js";
 
-export function reaches(held: PermissionReach, contentId: SQL): SQL {
-  return held.org ? sql`true` : sql`(${contentId} = any(${textArray(held.content)}))`;
+export function reaches(reach: PermissionReach, contentId: SQL): SQL {
+  if (reach.org) {
+    return sql`true`;
+  }
+  if (reach.content.length === 0) {
+    return sql`false`;
+  }
+  return sql`(${contentId} = any(${textArray(reach.content)}))`;
 }
 
-export function standingOf(scope: CommunityScope): CommunityStandingOf {
+export function standingOf(reach: ContentReach): CommunityStandingOf {
   return (communityId) => ({
-    reads: reaches(scope.reads, communityId),
-    moderates: reaches(scope.moderates, communityId),
+    reads: reaches(reach.reads, communityId),
+    moderates: reaches(reach.moderates, communityId),
   });
 }
 

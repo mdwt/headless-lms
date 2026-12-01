@@ -20,7 +20,8 @@ import type {
   CommunityAccess,
   SendMessageInput,
 } from './ports.js';
-import { chatsQueryScope, type ChatsQueries } from './queries/chats.js';
+import type { ChatsQueries } from './queries/chats.js';
+import { communityScope } from './queries/scope.js';
 import type {
   Chat,
   ChatUser,
@@ -649,25 +650,25 @@ function harness(options?: {
     },
     authors: outsideTx('authors', authors),
     profiles: profileReader(async (_orgId, orgUserIds) =>
-        Object.fromEntries(
-          orgUserIds.map((id) => [
+      Object.fromEntries(
+        orgUserIds.map((id) => [
+          id,
+          {
             id,
-            {
-              id,
-              status: 'active' as const,
-              bio: null,
-              firstName: id,
-              lastName: null,
-              email: `${id}@example.com`,
-              image: null,
-              displayName: id === member.id ? 'Sarah' : null,
-              headline: null,
-              imageAssetOrgId: id === member.id ? 'org_elsewhere' : id === other.id ? ORG : null,
-              imageAssetId:
-                id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
-            },
-          ]),
-        ),
+            status: 'active' as const,
+            bio: null,
+            firstName: id,
+            lastName: null,
+            email: `${id}@example.com`,
+            image: null,
+            displayName: id === member.id ? 'Sarah' : null,
+            headline: null,
+            imageAssetOrgId: id === member.id ? 'org_elsewhere' : id === other.id ? ORG : null,
+            imageAssetId:
+              id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
+          },
+        ]),
+      ),
     ),
     images: outsideTx('images', options?.images ?? { ownsImage: async () => true }),
     uow,
@@ -1159,13 +1160,9 @@ describe('chats', () => {
       member,
     );
     await expect(svc.lock(chat.id, member)).rejects.toThrow('You need communities:moderate');
-    await expect(svc.lock(chat.id, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
+    await expect(svc.lock(chat.id, moderator)).rejects.toThrow('You need communities:moderate');
     await svc.lock(chat.id, staff);
-    await expect(svc.unlock(chat.id, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
+    await expect(svc.unlock(chat.id, moderator)).rejects.toThrow('You need communities:moderate');
     await svc.unlock(chat.id, staff);
     await svc.lock(chat.id, staff);
     await expect(svc.send(chat.id, messageInput('Later'), member)).rejects.toThrow(
@@ -1354,9 +1351,7 @@ describe('chats', () => {
     await expect(svc.deleteMessage(sent.id, moderator)).rejects.toThrow(
       'You cannot delete this message',
     );
-    await expect(svc.lock(chat.id, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
+    await expect(svc.lock(chat.id, moderator)).rejects.toThrow('You need communities:moderate');
     await expect(svc.resolveMessageFlags(sent.id, 'dismissed', moderator)).rejects.toThrow(
       'You need communities:moderate',
     );
@@ -1793,9 +1788,9 @@ describe('chat moderation on communities:moderate', () => {
     for (const actor of [other, moderator]) {
       await expect(svc.lock(chat.id, actor)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(svc.unlock(chat.id, actor)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(
-        svc.resolveMessageFlags(sent.id, 'dismissed', actor),
-      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(svc.resolveMessageFlags(sent.id, 'dismissed', actor)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
     }
     await svc.resolveMessageFlags(sent.id, 'dismissed', emma);
     expect(flags[0]).toMatchObject({ resolution: 'dismissed', resolvedBy: emma.id });
@@ -1998,7 +1993,7 @@ describe('typing and live streams', () => {
 
   it('reads a chat and a message for the hub as the query shows them to the viewer', async () => {
     const asked: unknown[][] = [];
-    const viewer = chatsQueryScope(emma);
+    const viewer = communityScope(emma);
     const h = harness({
       views: {
         async getChat(chatId, scope) {
@@ -2017,12 +2012,13 @@ describe('typing and live streams', () => {
     expect(viewer).toEqual({
       orgId: ORG,
       viewerId: emma.id,
-      reads: { org: false, content: [] },
-      moderates: { org: false, content: [COMMUNITY] },
+      communities: {
+        reads: { org: false, content: [] },
+        moderates: { org: false, content: [COMMUNITY] },
+      },
     });
-    expect(chatsQueryScope(staff)).toMatchObject({
-      reads: { org: true, content: [] },
-      moderates: { org: true, content: [] },
+    expect(communityScope(staff)).toMatchObject({
+      communities: { reads: { org: true, content: [] }, moderates: { org: true, content: [] } },
     });
     await expect(h.svc.chatFor('cht_1', viewer)).resolves.toBeNull();
     await expect(h.svc.messageFor('msg_1', viewer)).resolves.toEqual({ id: 'msg_1' });

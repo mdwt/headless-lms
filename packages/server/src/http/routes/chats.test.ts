@@ -30,8 +30,10 @@ const ACTOR = actorWith({
 const SCOPE = {
   orgId: ORG.id,
   viewerId: ORG_USER.id,
-  reads: { org: false, content: ['cmy_2'] },
-  moderates: { org: false, content: ['cmy_1'] },
+  communities: {
+    reads: { org: false, content: ['cmy_2'] },
+    moderates: { org: false, content: ['cmy_1'] },
+  },
 };
 const AT = new Date('2026-11-05T09:00:00.000Z');
 const SARAH = {

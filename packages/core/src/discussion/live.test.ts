@@ -8,7 +8,7 @@ import type { CommentAuthor } from './model.js';
 import { discussionEvents } from './events.js';
 import { CHAT_CHANNEL, ChatHub, ChatLiveForwarder, type ChatChange } from './live.js';
 import type { ChatLiveReads, ChatMemberStates } from './ports.js';
-import { chatsQueryScope } from './queries/chats.js';
+import { communityScope } from './queries/scope.js';
 
 const ORG = 'org_1';
 const COMMUNITY = 'cmy_1';
@@ -340,7 +340,7 @@ describe('ChatHub', () => {
       {
         type: 'chat.updated',
         chatId: 'cht_3',
-        chat: await w.reads.chatFor('cht_3', chatsQueryScope(sarah)),
+        chat: await w.reads.chatFor('cht_3', communityScope(sarah)),
       },
     ]);
     expect(of(s, 'chat.updated')[0]).toMatchObject({
@@ -735,7 +735,7 @@ describe('ChatHub', () => {
     expect(of(s, 'message.created')[0]).toEqual({
       type: 'message.created',
       chatId: 'cht_1',
-      message: await w.reads.messageFor('msg_8', chatsQueryScope(sarah)),
+      message: await w.reads.messageFor('msg_8', communityScope(sarah)),
     });
     expect(of(s, 'message.created')[0]).toMatchObject({
       message: { reactions: { '👍': 1 }, viewerReaction: '👍' },

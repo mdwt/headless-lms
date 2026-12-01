@@ -42,10 +42,8 @@ export type {
   UpdatePostInput,
   PostPatch,
   PostGuard,
-  FeedQuery,
   ItemTitle,
   ItemTitles,
-  PageQuery,
   MessageReactions,
   PostService,
   PublishedPost,
@@ -87,28 +85,16 @@ export type {
   ReactionCounts,
   ReactionEmoji,
 } from './types.js';
+export { communityReach, communityScope } from './queries/scope.js';
+export type { CommunityScope, ContentReach, PermissionReach } from './queries/scope.js';
+export { MODERATOR_STATUSES, READER_STATUSES } from './post-visibility.js';
 export { commentsQueryAccess } from './queries/comments.js';
-export type { CommentsQueries, CommentsScope, PermissionReach } from './queries/comments.js';
-export type { DiscussionEvent } from './events.js';
-export type { ChatLiveEvent, ChatUnreadSummary, LiveMessage } from '../types/index.js';
-export { UNNAMED_MEMBER } from './mentions.js';
+export type { CommentsQueries, CommentsScope } from './queries/comments.js';
 export { createPostFileUrls, postsQueryAccess } from './queries/posts.js';
-export type {
-  CommunityScope,
-  PermissionReach,
-  PostBodyFile,
-  PostCoverFile,
-  PostFileUrls,
-  PostsQueries,
-  PostsScope,
-} from './queries/posts.js';
+export type { PostBodyFile, PostCoverFile, PostFileUrls, PostsQueries } from './queries/posts.js';
 export { flagsQueryAccess } from './queries/flags.js';
 export type { FlagsPage, FlagsQueries } from './queries/flags.js';
+export { chatsQueryAccess } from './queries/chats.js';
+export type { ChatsPage, ChatsQueries } from './queries/chats.js';
+export type { DiscussionEvent } from './events.js';
 export type { ChatLiveEvent, ChatUnreadSummary } from '../types/index.js';
-export { chatsQueryAccess, chatsQueryScope } from './queries/chats.js';
-export type {
-  ChatsPage,
-  ChatsQueries,
-  ChatsQueryScope,
-  PermissionReach,
-} from './queries/chats.js';
