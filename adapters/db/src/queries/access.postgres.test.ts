@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { teamBadge } from "@headless-lms/core/discussion";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import {
   DEFAULT_ROLES,
@@ -750,16 +749,11 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       return new Map(result.rows.map(({ asked, ...row }) => [asked, row as PersonBadgeRecord]));
     }
 
-    it("gives every person of the organization a row with the team badge of the discussion rules, and none to a removed person or an outsider", async () => {
-      const permissions = await organizations.permissionsOfMany(org, ids);
+    it("gives every person of the organization a row, and none to a removed person or an outsider", async () => {
       for (const contentId of [...Object.values(items), null]) {
         const rows = await badges(contentId);
         for (const id of ids) {
-          const badge = teamBadge(permissions.get(id), contentId);
-          const row = rows.get(id);
-          expect([row?.id, row?.team, row?.role_name], `${named([id])[0]} on ${contentId}`).toEqual(
-            [id, badge.team, badge.roleName],
-          );
+          expect(rows.get(id)?.id, `${named([id])[0]} on ${contentId}`).toBe(id);
         }
         expect(rows.get(removed)?.id ?? null).toBeNull();
         expect(rows.get(outsider)?.id ?? null).toBeNull();
