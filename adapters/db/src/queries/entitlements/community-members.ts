@@ -9,7 +9,7 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, communityMemberWith, opensEverySpace } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { covers, standingOf } from "../reach.js";
+import { standingOf } from "../reach.js";
 import { textArray } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
@@ -76,10 +76,12 @@ export async function listCommunityMembers(
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const community = sql`${communityId}`;
-  const sees = sql`(
-    ${covers(scope.moderates, sql`c.id`)}
-    or ${communityMemberWith(standingOf(scope, scope), org, sql`${scope.viewerId}`, sql`c.id`)}
-  )`;
+  const sees = communityMemberWith(
+    standingOf(scope, scope),
+    org,
+    sql`${scope.viewerId}`,
+    sql`c.id`,
+  );
   const conditions = conditionsOf(orgId, query);
   const result = await db.execute<CommunityMemberRecord>(sql`
     with viewer as (

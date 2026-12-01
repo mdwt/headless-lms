@@ -580,9 +580,13 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
 
   describe("holdsPermission", () => {
     it("agrees with the organizations service on who holds each permission, org-wide and on each item", async () => {
-      for (const permission of ALL_PERMISSIONS) {
-        for (const on of [undefined, ...Object.values(items)]) {
-          const held = await peopleWhere((orgId, orgUserId) =>
+      const cases = ALL_PERMISSIONS.flatMap((permission) =>
+        [undefined, ...Object.values(items)].map((on) => ({ permission, on })),
+      );
+      const compared = await Promise.all(
+        cases.map(async ({ permission, on }) => ({
+          label: `${permission} on ${on ?? "the org"}`,
+          held: await peopleWhere((orgId, orgUserId) =>
             holdsPermission(
               ROLES,
               permission,
@@ -590,10 +594,12 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
               orgUserId,
               on === undefined ? undefined : sql`${on}`,
             ),
-          );
-          const expected = (await organizations.holders(org, permission, on)).sort();
-          expect(held, `${permission} on ${on ?? "the org"}`).toEqual(expected);
-        }
+          ),
+          expected: (await organizations.holders(org, permission, on)).sort(),
+        })),
+      );
+      for (const { label, held, expected } of compared) {
+        expect(held, label).toEqual(expected);
       }
     });
 

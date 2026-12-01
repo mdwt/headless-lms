@@ -375,12 +375,14 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       }
     });
 
-    it("opens to a member, a reader and a moderator, and to nobody else", async () => {
+    it("opens to a member, a reader and a moderator who is a member, and to nobody else", async () => {
       expect(await memberNames({}, as("james"))).toHaveLength(9);
       expect(await memberNames({}, as("isla"))).toHaveLength(9);
       expect(await memberNames({}, as("oliver", { moderates: true }))).toHaveLength(9);
       expect(await memberNames({}, as("liam", { reads: true }))).toHaveLength(9);
-      expect(await memberNames({}, as("liam", { moderates: true }))).toHaveLength(9);
+      await expect(members({}, as("liam", { moderates: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
 
       for (const stranger of ["liam", "noah", "ruby"] as const) {
         await expect(members({}, as(stranger))).rejects.toBeInstanceOf(NotFoundError);
