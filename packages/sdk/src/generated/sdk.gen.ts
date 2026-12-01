@@ -248,6 +248,8 @@ import type {
   ListAutomationTriggersResponses,
   ListAvailableIntegrationsErrors,
   ListAvailableIntegrationsResponses,
+  ListBlocksErrors,
+  ListBlocksResponses,
   ListBundlesErrors,
   ListBundlesResponses,
   ListChatsErrors,
@@ -847,7 +849,7 @@ export class People {
   /**
    * The organization's people
    *
-   * Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.
+   * Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.
    */
   public static listPeople<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -875,6 +877,7 @@ export class People {
         | "-avgProgress"
         | "lastActiveAt"
         | "-lastActiveAt";
+      email?: string;
       status?: string | Array<"invited" | "active">;
       orgRole?: string | Array<string>;
       team?: boolean;
@@ -891,6 +894,7 @@ export class People {
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
+            { in: "query", key: "email" },
             { in: "query", key: "status" },
             { in: "query", key: "orgRole" },
             { in: "query", key: "team" },
@@ -8359,6 +8363,44 @@ export class Chats {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+
+  /**
+   * The people you blocked in a community
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Anyone else gets 404, as for a community that does not exist. Returns a page of the blocks you made in the community, one row per person you blocked: the person (name, profile photo and team role on the community) and when you blocked them. Blocks other people made of you are not listed. Newest block first; there is no other sort. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.
+   */
+  public static listBlocks<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      page?: number;
+      pageSize?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListBlocksResponses, ListBlocksErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListBlocksResponses,
+      ListBlocksErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/blocks",
+      ...options,
+      ...params,
     });
   }
 

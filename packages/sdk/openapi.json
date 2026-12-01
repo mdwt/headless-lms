@@ -2687,7 +2687,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
+        "description": "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -2753,6 +2753,17 @@
             "name": "sort",
             "required": false,
             "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            },
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "description": "Keeps the person whose email is exactly this address, ignoring case. An invited person matches on the email of the organization's invite."
           },
           {
             "schema": {
@@ -72786,6 +72797,313 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/blocks": {
+      "get": {
+        "operationId": "listBlocks",
+        "summary": "The people you blocked in a community",
+        "tags": [
+          "Chats"
+        ],
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Anyone else gets 404, as for a community that does not exist. Returns a page of the blocks you made in the community, one row per person you blocked: the person (name, profile photo and team role on the community) and when you blocked them. Blocks other people made of you are not listed. Newest block first; there is no other sort. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "description": "The page to return, counted from 1."
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true,
+            "description": "The community id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "person": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person you blocked, with their name, profile photo and, when they are team in the community, the name of their role there."
+                          },
+                          "createdAt": {
+                            "description": "When you blocked them.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "person",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {

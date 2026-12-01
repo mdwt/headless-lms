@@ -33,6 +33,15 @@ export const PeopleQuery = ListQuery.extend({
     .describe(
       "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.",
     ),
+  email: z
+    .string()
+    .trim()
+    .min(1)
+    .max(320)
+    .optional()
+    .describe(
+      "Keeps the person whose email is exactly this address, ignoring case. An invited person matches on the email of the organization's invite.",
+    ),
   sort: peopleSortSchema
     .optional()
     .describe(

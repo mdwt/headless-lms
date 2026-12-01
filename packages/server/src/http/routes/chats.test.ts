@@ -127,6 +127,12 @@ const port: ChatsQueries = {
   listMessages: record('listMessages', { rows: [MESSAGE], total: 1, page: 1, pageSize: 20 }),
   getMessage: record('getMessage', MESSAGE),
   getChatStates: record('getChatStates', { unread: { unread: 0, requests: 0 }, chats: [] }),
+  listBlocks: record('listBlocks', {
+    rows: [{ person: { ...SARAH, id: 'ou_james', team: false, roleName: null }, createdAt: AT }],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  }),
 };
 
 const container = {
@@ -459,6 +465,34 @@ describe('chat routes', () => {
       payload: { resolution: 'deleted' },
     });
     expect(other.statusCode).toBe(400);
+  });
+
+  it('lists the blocks the caller made in a community through the query, with the page', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/communities/cmy_1/blocks?page=2&pageSize=5',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      rows: [
+        {
+          person: { ...SARAH, id: 'ou_james', team: false, roleName: null },
+          createdAt: at,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(last('listBlocks')).toEqual(['cmy_1', { page: 2, pageSize: 5 }, SCOPE]);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/communities/missing/blocks' })).statusCode,
+    ).toBe(404);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/communities/cmy_1/blocks?sort=name' }))
+        .statusCode,
+    ).toBe(400);
   });
 
   it('blocks and unblocks a person in a community', async () => {

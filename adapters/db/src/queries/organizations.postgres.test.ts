@@ -528,6 +528,20 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       expect(shown((await list({ search: "100%" })).rows)).toEqual([]);
     });
 
+    it("keeps with email only the person whose email is that address, ignoring case", async () => {
+      expect(shown((await list({ email: emailOf("james").toUpperCase() })).rows)).toEqual([
+        "James",
+      ]);
+      expect(shown((await list({ email: emailOf("isla") })).rows)).toEqual([
+        emailOf("isla").toUpperCase(),
+      ]);
+      expect(shown((await list({ email: emailOf("jame") })).rows)).toEqual([]);
+      expect(shown((await list({ email: `x${emailOf("james")}` })).rows)).toEqual([]);
+      expect(shown((await list({ email: emailOf("james"), status: ["invited"] })).rows)).toEqual(
+        [],
+      );
+    });
+
     it("sorts by every key in both directions", async () => {
       const invited = [emailOf("isla").toUpperCase(), emailOf("noah"), emailOf("ruby")];
       const sorted = async (sort: PeopleSort) => shown((await list({ sort })).rows);

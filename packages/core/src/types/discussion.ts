@@ -1,6 +1,8 @@
 export type {
   ActivityCommentsRule,
   BlockedUser,
+  BlockListItem,
+  BlocksQuery,
   Chat,
   ChatDetail,
   ChatKind,

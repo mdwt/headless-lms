@@ -1,5 +1,7 @@
 import { communityScope, type CommunityScope, type QueryAccess } from '../../shared/queries.js';
 import type {
+  BlockListItem,
+  BlocksQuery,
   ChatDetail,
   ChatsPage,
   ChatStates,
@@ -20,6 +22,11 @@ export interface ChatsQueries {
   ): Promise<Page<MessageListItem>>;
   getMessage(messageId: string, scope: CommunityScope): Promise<MessageDetail>;
   getChatStates(communityId: string, scope: CommunityScope): Promise<ChatStates>;
+  listBlocks(
+    communityId: string,
+    query: BlocksQuery,
+    scope: CommunityScope,
+  ): Promise<Page<BlockListItem>>;
 }
 
 export const chatsQueryAccess: QueryAccess<ChatsQueries> = {
@@ -28,4 +35,5 @@ export const chatsQueryAccess: QueryAccess<ChatsQueries> = {
   listMessages: communityScope,
   getMessage: communityScope,
   getChatStates: communityScope,
+  listBlocks: communityScope,
 };

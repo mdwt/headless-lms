@@ -5,6 +5,7 @@ import { createFileUrls } from "@headless-lms/core/assets";
 import type { CommunityScope, ContentReach } from "@headless-lms/core/shared/queries";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
+  blockListItemSchema,
   chatDetailSchema,
   chatListItemSchema,
   messageDetailSchema,
@@ -822,6 +823,85 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
       for (const [messageId, scope] of refused) {
         await expect(queries.getMessage(messageId, scope)).rejects.toBeInstanceOf(NotFoundError);
       }
+    });
+  });
+
+  describe("listBlocks", () => {
+    const block = (communityId: string, blocker: string, blocked: string, at: string) =>
+      pool.query(
+        `insert into blocked_users (org_id, community_id, blocker_org_user_id, blocked_org_user_id, created_at)
+         values ($1, $2, $3, $4, $5)`,
+        [org, communityId, blocker, blocked, at],
+      );
+    const blocks = (viewerId: string, communityId = cohort, page = 1, pageSize = 20) =>
+      queries.listBlocks(communityId, { page, pageSize }, scopeOf(viewerId));
+
+    beforeAll(async () => {
+      await block(cohort, people.james, people.liam, "2026-11-01T09:00:00Z");
+      await block(cohort, people.james, people.emma, "2026-11-02T09:00:00Z");
+      await block(cohort, people.emma, people.james, "2026-11-03T09:00:00Z");
+      await block(lounge, people.james, people.oliver, "2026-11-04T09:00:00Z");
+    });
+
+    it("lists the people the caller blocked in the community, newest first, each with their badge", async () => {
+      const page = await blocks(people.james);
+
+      expect(page).toMatchObject({ total: 2, page: 1, pageSize: 20 });
+      expect(page.rows).toEqual([
+        {
+          person: {
+            id: people.emma,
+            firstName: "Emma",
+            lastName: null,
+            displayName: "Emma",
+            headline: null,
+            image: null,
+            imageAssetId: null,
+            team: false,
+            roleName: null,
+          },
+          createdAt: new Date("2026-11-02T09:00:00Z"),
+        },
+        {
+          person: expect.objectContaining({ id: people.liam, team: true, roleName: "Moderator" }),
+          createdAt: new Date("2026-11-01T09:00:00Z"),
+        },
+      ]);
+      for (const row of page.rows) {
+        expect(blockListItemSchema.parse(row)).toEqual(row);
+      }
+    });
+
+    it("leaves out blocks of the caller and blocks in another community", async () => {
+      expect((await blocks(people.emma)).rows.map((row) => row.person.id)).toEqual([people.james]);
+      expect((await blocks(people.james, lounge)).rows.map((row) => row.person.id)).toEqual([
+        people.oliver,
+      ]);
+      expect(await blocks(people.ruby)).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
+    });
+
+    it("pages in the database and keeps the total past the last page", async () => {
+      expect((await blocks(people.james, cohort, 2, 1)).rows.map((row) => row.person.id)).toEqual([
+        people.liam,
+      ]);
+      expect(await blocks(people.james, cohort, 3, 1)).toEqual({
+        rows: [],
+        total: 2,
+        page: 3,
+        pageSize: 1,
+      });
+    });
+
+    it("answers 404 to a caller who is not a member and for another organization", async () => {
+      await expect(blocks(people.noah)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(blocks(people.james, genId("community"))).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.listBlocks(
+          cohort,
+          { page: 1, pageSize: 20 },
+          { ...scopeOf(people.james), orgId: elsewhere },
+        ),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

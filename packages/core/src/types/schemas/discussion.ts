@@ -816,6 +816,24 @@ export const messagesQuerySchema = z
   .strict();
 export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 
+export const blockListItemSchema = z
+  .object({
+    person: commentAuthorSchema.describe(
+      'The person you blocked, with their name, profile photo and, when they are team in the community, the name of their role there.',
+    ),
+    createdAt: z.coerce.date().describe('When you blocked them.'),
+  })
+  .strict();
+export type BlockListItem = z.output<typeof blockListItemSchema>;
+
+export const blocksQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
+  .strict();
+export type BlocksQuery = z.infer<typeof blocksQuerySchema>;
+
 export const messageAttachmentSchema = z
   .object({
     orgId: idSchema,

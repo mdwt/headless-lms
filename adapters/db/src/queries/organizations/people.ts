@@ -127,6 +127,9 @@ function conditionsOf(ports: OrganizationsQueryPorts, orgId: string, filter: Peo
       or ${contains(sql`concat_ws(' ', p.first_name, p.last_name)`, search)}
     )`);
   }
+  if (filter.email !== undefined) {
+    conditions.push(sql`lower(p.email) = lower(${filter.email})`);
+  }
   if (filter.status) {
     conditions.push(sql`p.status = any(${textArray(filter.status)})`);
   }

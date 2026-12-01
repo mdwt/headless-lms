@@ -238,6 +238,7 @@ export const peopleQuerySchema = z
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
+    email: z.string().optional(),
     sort: peopleSortSchema.optional(),
     status: z.array(orgUserStatusSchema).optional(),
     orgRole: z.array(z.string()).optional(),

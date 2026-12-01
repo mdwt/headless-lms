@@ -7,6 +7,8 @@ import { sse } from '../sse.js';
 import {
   AddChatParticipant,
   BlockParam,
+  BlocksPage,
+  BlocksQuery,
   ChatDetail,
   ChatIdParam,
   ChatLiveEvent,
@@ -127,6 +129,23 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
       );
       return reply.code(201).send(await queries.getChat(chat.id, actor));
     },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/communities/:communityId/blocks',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'listBlocks',
+      tags,
+      summary: 'The people you blocked in a community',
+      description: `${MEMBER} Anyone else gets 404, as for a community that does not exist. Returns a page of the blocks you made in the community, one row per person you blocked: the person (name, profile photo and team role on the community) and when you blocked them. Blocks other people made of you are not listed. Newest block first; there is no other sort. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.`,
+      params: CommunityParam,
+      querystring: BlocksQuery,
+      response: { 200: BlocksPage, ...refusals(400, 403, 404) },
+    },
+    handler: async (req) =>
+      queries.listBlocks(req.params.communityId, req.query, await resolveActor(container, req)),
   });
 
   r.route({

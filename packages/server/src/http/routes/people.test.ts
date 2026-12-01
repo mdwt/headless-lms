@@ -193,7 +193,7 @@ describe('people routes', () => {
   it('takes a filter with several values repeated or separated by commas', async () => {
     await app.inject({
       method: 'GET',
-      url: `${PEOPLE}?status=active&status=invited&orgRole=member,%20admin&team=false&withoutAccessTo=crs_1&search=%20ja%20&sort=-avgProgress&page=2&pageSize=5`,
+      url: `${PEOPLE}?status=active&status=invited&orgRole=member,%20admin&team=false&withoutAccessTo=crs_1&search=%20ja%20&email=%20James%40Example.com%20&sort=-avgProgress&page=2&pageSize=5`,
     });
 
     expect(calls).toEqual([
@@ -203,6 +203,7 @@ describe('people routes', () => {
           page: 2,
           pageSize: 5,
           search: 'ja',
+          email: 'James@Example.com',
           sort: '-avgProgress',
           status: ['active', 'invited'],
           orgRole: ['member', 'admin'],
@@ -242,6 +243,7 @@ describe('people routes', () => {
     'team=maybe',
     'pageSize=500',
     'status=',
+    'email=',
   ])('answers 400 to %s', async (query) => {
     const res = await app.inject({ method: 'GET', url: `${PEOPLE}?${query}` });
 

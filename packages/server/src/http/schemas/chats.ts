@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import type {
+  BlocksQuery as DomainBlocksQuery,
   ChatsQuery as DomainChatsQuery,
   MessagesQuery as DomainMessagesQuery,
   Page,
 } from '@headless-lms/core/types';
 import {
+  blockListItemSchema,
   chatDetailSchema,
   chatListItemSchema,
   chatLiveEventSchema,
@@ -53,6 +55,16 @@ type _MessagesPageMatches = Matches<Page<z.infer<typeof messageListItemSchema>>,
 
 export const MessagesQuery = PageQuery;
 type _MessagesQueryMatches = Matches<DomainMessagesQuery, z.infer<typeof MessagesQuery>>;
+
+export const BlockListItem = blockListItemSchema;
+export type BlockListItem = z.infer<typeof BlockListItem>;
+
+export const BlocksPage = paginated(BlockListItem);
+export type BlocksPage = z.infer<typeof BlocksPage>;
+type _BlocksPageMatches = Matches<Page<z.infer<typeof blockListItemSchema>>, BlocksPage>;
+
+export const BlocksQuery = PageQuery;
+type _BlocksQueryMatches = Matches<DomainBlocksQuery, z.infer<typeof BlocksQuery>>;
 
 export const MessageFlag = messageFlagSchema;
 export const ChatLiveEvent = chatLiveEventSchema;

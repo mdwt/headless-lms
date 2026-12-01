@@ -6,6 +6,8 @@ import { UNNAMED } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
+  BlockListItem,
+  BlocksQuery,
   ChatDetail,
   ChatKind,
   ChatListItem,
@@ -31,7 +33,7 @@ import type { QueryDb } from "../db.js";
 import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
-import { toAuthor } from "./badge.js";
+import { badgeJson, toAuthor } from "./badge.js";
 
 export interface ChatsQueryPorts {
   roles: OrgRoleSet;
@@ -487,6 +489,54 @@ async function readChatStates(
   };
 }
 
+type BlockRecord = Counted & {
+  member: boolean;
+  person: PersonBadgeRecord;
+  created_at: Date | string;
+};
+
+async function readBlocks(
+  db: QueryDb,
+  ports: ChatsQueryPorts,
+  communityId: string,
+  query: BlocksQuery,
+  scope: CommunityScope,
+): Promise<Page<BlockListItem>> {
+  const { orgId, viewerId } = scope;
+  const result = await db.execute<BlockRecord>(sql`
+    with community as (
+      select co.id
+      from communities co
+      where co.org_id = ${orgId}
+        and co.id = ${communityId}
+        and ${communityMember(viewerStanding(scope), sql`co.id`)}
+    ),
+    mine as (
+      select b.blocked_org_user_id as id, b.community_id, b.created_at
+      from blocked_users b
+      join community on community.id = b.community_id
+      where b.org_id = ${orgId}
+        and b.blocker_org_user_id = ${viewerId}
+    ),
+    ${pagedSelect({
+      from: sql`mine`,
+      key: sql`m.*`,
+      orderBy: sql`m.created_at desc, m.id`,
+      request: query,
+      counted: { member: sql`exists (select 1 from community)` },
+      columns: sql`paged.created_at,
+        ${badgeJson(ports.roles.defaults, sql`${orgId}`, sql`paged.id`, sql`paged.community_id`)} as person`,
+    })}
+  `);
+  if (!result.rows[0]?.member) {
+    throw new NotFoundError("Community", communityId);
+  }
+  return toPage(result.rows, query, (row) => ({
+    person: toAuthor(orgId, row.person, ports.fileUrls),
+    createdAt: toDate(row.created_at),
+  }));
+}
+
 export class DrizzleChatsQueries implements ChatsQueries {
   constructor(
     private readonly db: QueryDb,
@@ -558,5 +608,13 @@ export class DrizzleChatsQueries implements ChatsQueries {
 
   getChatStates(communityId: string, scope: CommunityScope): Promise<ChatStates> {
     return readChatStates(this.db, communityId, scope);
+  }
+
+  listBlocks(
+    communityId: string,
+    query: BlocksQuery,
+    scope: CommunityScope,
+  ): Promise<Page<BlockListItem>> {
+    return readBlocks(this.db, this.ports, communityId, query, scope);
   }
 }

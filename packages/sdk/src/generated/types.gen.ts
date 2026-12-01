@@ -1283,6 +1283,10 @@ export type ListPeopleData = {
       | "lastActiveAt"
       | "-lastActiveAt";
     /**
+     * Keeps the person whose email is exactly this address, ignoring case. An invited person matches on the email of the organization's invite.
+     */
+    email?: string;
+    /**
      * Keeps people with one of these statuses, `active` or `invited`. Repeat the parameter or separate the values with commas.
      */
     status?: string | Array<"invited" | "active">;
@@ -31572,6 +31576,139 @@ export type StartGroupChatResponses = {
 };
 
 export type StartGroupChatResponse = StartGroupChatResponses[keyof StartGroupChatResponses];
+
+export type ListBlocksData = {
+  body?: never;
+  path: {
+    /**
+     * The community id.
+     */
+    communityId: string;
+  };
+  query?: {
+    /**
+     * The page to return, counted from 1.
+     */
+    page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
+    pageSize?: number;
+  };
+  url: "/api/communities/{communityId}/blocks";
+};
+
+export type ListBlocksErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListBlocksError = ListBlocksErrors[keyof ListBlocksErrors];
+
+export type ListBlocksResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The person you blocked, with their name, profile photo and, when they are team in the community, the name of their role there.
+       */
+      person: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * When you blocked them.
+       */
+      createdAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListBlocksResponse = ListBlocksResponses[keyof ListBlocksResponses];
 
 export type UnblockMemberData = {
   body?: never;

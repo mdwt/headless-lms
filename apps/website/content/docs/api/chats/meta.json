@@ -6,6 +6,7 @@
     "streamChatEvents",
     "startDirectChat",
     "startGroupChat",
+    "listBlocks",
     "unblockMember",
     "blockMember",
     "getChat",
