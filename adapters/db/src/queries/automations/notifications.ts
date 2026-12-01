@@ -236,7 +236,11 @@ function visibleTo(v: Viewer): SQL {
       and n.in_app
       and (
         n.community_id is null
-        or ${communityMember(v.standing, sql`n.community_id`)}
+        or n.community_id in (
+          select vn_community.id from communities vn_community
+          where vn_community.org_id = ${v.org}
+            and ${communityMember(v.standing, sql`vn_community.id`)}
+        )
       )
   )`;
 }
@@ -273,7 +277,7 @@ async function readPage(
         m.parent_type, m.parent_id, parent.title as parent_title,
         parent.body as parent_body, parent.names as parent_names,
         m.created_at, m.read_at`,
-      joins: sql`left join matched m on m.org_id = paged.org_id and m.id = paged.id
+      joins: sql`left join notifications m on m.org_id = paged.org_id and m.id = paged.id
         left join lateral ${badge} actor on true
         left join lateral ${itemOf(v, sql`'community'`, sql`m.community_id`)} community on true
         left join lateral ${itemOf(v, sql`'space'`, sql`m.space_id`)} space on true
