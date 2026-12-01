@@ -20,7 +20,6 @@ import {
   MessageIdParam,
   MessagesPage,
   MessagesQuery,
-  Reactions,
   ResolveMessageFlags,
   SendMessage,
   SetMute,
@@ -419,14 +418,15 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'setMessageReaction',
       tags,
       summary: 'Set your reaction on a message',
-      description: `${PARTICIPANT} Sets your one reaction on the message, in place of any you had. Emits \`discussion.message.reactions.changed\` when it changed, and \`discussion.message.reaction.added\` when you had none before. Returns the message's reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
+      description: `${PARTICIPANT} Sets your one reaction on the message, in place of any you had. Emits \`discussion.message.reactions.changed\` when it changed, and \`discussion.message.reaction.added\` when you had none before. Returns the message as \`getMessage\` reads it afterwards, with its reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
       params: MessageIdParam,
       body: SetReaction,
-      response: { 200: Reactions, ...refusals(400, 403, 404) },
+      response: { 200: MessageDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return chats.setReaction(req.params.messageId, req.body.emoji, actor);
+      await chats.setReaction(req.params.messageId, req.body.emoji, actor);
+      return queries.getMessage(req.params.messageId, actor);
     },
   });
 
@@ -438,13 +438,14 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'clearMessageReaction',
       tags,
       summary: 'Withdraw your reaction from a message',
-      description: `${PARTICIPANT} Deletes your reaction on the message and emits \`discussion.message.reactions.changed\`; without a reaction it changes nothing. Returns the message's reaction counts. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
+      description: `${PARTICIPANT} Deletes your reaction on the message and emits \`discussion.message.reactions.changed\`; without a reaction it changes nothing. Returns the message as \`getMessage\` reads it afterwards. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
       params: MessageIdParam,
-      response: { 200: Reactions, ...refusals(403, 404) },
+      response: { 200: MessageDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return chats.setReaction(req.params.messageId, null, actor);
+      await chats.setReaction(req.params.messageId, null, actor);
+      return queries.getMessage(req.params.messageId, actor);
     },
   });
 

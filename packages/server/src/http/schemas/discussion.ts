@@ -52,12 +52,6 @@ export const SetMute = z.discriminatedUnion('state', [Muted, Unsubscribed]);
 export const CommentView = commentViewSchema;
 export type CommentView = z.infer<typeof CommentView>;
 
-/** What a reaction write on a post or message returns, so the client never recomputes a count. */
-export const Reactions = z.object({
-  reactions: ReactionCounts,
-  viewerReaction: ReactionEmoji.optional().describe('Absent when you have no reaction'),
-});
-export type Reactions = z.infer<typeof Reactions>;
 
 /** A course's comment settings. Stored under the course, carried on the course
  *  payload as `settings.comments`. */
