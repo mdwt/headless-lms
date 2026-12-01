@@ -41,7 +41,7 @@ import {
   Roles,
 } from "@headless-lms/sdk";
 
-import { assetsQuery, toQuery } from "./shared";
+import { assetsQuery, entitlementsQuery, toQuery } from "./shared";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
@@ -99,9 +99,6 @@ import { withMentionNames } from "@/lib/format";
 function eventWhen(filter: string | undefined): "upcoming" | "past" | undefined {
   return filter === "upcoming" || filter === "past" ? filter : undefined;
 }
-
-const EXPIRING_SOON = "soon";
-const EXPIRING_SOON_DAYS = 14;
 
 const EXCERPT_LENGTH = 600;
 
@@ -414,12 +411,7 @@ const reads = {
   // entitlements
   async listEntitlements(params: ListParams): Promise<Paginated<Entitlement>> {
     return await Entitlements.listEntitlements(
-      {
-        ...toQuery(params, ["status", "source"]),
-        expiresBefore: params.filters?.expiresAt?.includes(EXPIRING_SOON)
-          ? new Date(Date.now() + EXPIRING_SOON_DAYS * 86_400_000).toISOString()
-          : undefined,
-      },
+      { ...entitlementsQuery(params, Date.now()) },
       await authHeaders(),
     );
   },

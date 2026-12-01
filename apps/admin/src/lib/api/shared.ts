@@ -48,3 +48,16 @@ export function assetsQuery(params: ListParams): AssetsQuery {
     kind: ASSET_KINDS.find((known) => known === kind),
   };
 }
+
+const EXPIRING_SOON = "soon";
+const EXPIRING_SOON_DAYS = 14;
+
+export function entitlementsQuery(params: ListParams, now: number): Record<string, unknown> {
+  const query = toQuery(params, ["status", "source"]);
+  const soon = params.filters?.expiresAt?.includes(EXPIRING_SOON) ?? false;
+  return {
+    ...query,
+    status: query.status ?? (soon ? "active" : undefined),
+    expiresBefore: soon ? new Date(now + EXPIRING_SOON_DAYS * 86_400_000).toISOString() : undefined,
+  };
+}
