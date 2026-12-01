@@ -465,6 +465,15 @@ describe('module and activity routes', () => {
       expect(res.statusCode, request.url).toBe(200);
       expect(res.json()).toEqual(TREE_SHOWN);
     }
+    for (const settings of ['Hello', 42, ['a']]) {
+      const refused = await app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_1/activities',
+        payload: { settings },
+      });
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json().message).toMatch(/^body\.settings: /);
+    }
     const read = ['listModules', 'crs_1', ALL];
     expect(calls).toEqual([
       ['createModule', 'crs_1', 'Week 1'],

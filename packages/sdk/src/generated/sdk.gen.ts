@@ -3471,7 +3471,9 @@ export class Content {
   public static createActivity<ThrowOnError extends boolean = false>(
     parameters: {
       moduleId: string;
-      settings?: JsonValueInput;
+      settings?: {
+        [key: string]: JsonValueInput;
+      } | null;
       assetIds?: Array<string>;
     },
     options?: Options<never, ThrowOnError>,

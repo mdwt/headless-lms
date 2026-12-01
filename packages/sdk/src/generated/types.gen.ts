@@ -19776,9 +19776,11 @@ export type ReorderActivitiesResponse =
 export type CreateActivityData = {
   body: {
     /**
-     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.
+     * The whole settings of the activity: a free-form JSON object holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out, or null, stores null.
      */
-    settings?: JsonValueInput;
+    settings?: {
+      [key: string]: JsonValueInput;
+    } | null;
     /**
      * The ready library files the activity uses, in order. Leaving it out records none.
      */

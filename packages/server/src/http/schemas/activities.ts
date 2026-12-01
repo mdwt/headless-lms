@@ -50,7 +50,7 @@ export type ReorderInput = z.infer<typeof ReorderInput>;
 
 export const SaveActivity = saveActivityInputSchema.extend({
   settings: saveActivityInputSchema.shape.settings.describe(
-    'The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.',
+    'The whole settings of the activity: a free-form JSON object holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out, or null, stores null.',
   ),
   assetIds: saveActivityInputSchema.shape.assetIds.describe(
     'The ready library files the activity uses, in order. Leaving it out records none.',

@@ -46466,12 +46466,12 @@
                 "type": "object",
                 "properties": {
                   "settings": {
-                    "description": "The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.",
-                    "allOf": [
-                      {
-                        "$ref": "#/components/schemas/JsonValueInput"
-                      }
-                    ]
+                    "description": "The whole settings of the activity: a free-form JSON object holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out, or null, stores null.",
+                    "nullable": true,
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValueInput"
+                    }
                   },
                   "assetIds": {
                     "description": "The ready library files the activity uses, in order. Leaving it out records none.",
