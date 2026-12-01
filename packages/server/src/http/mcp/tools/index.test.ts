@@ -147,4 +147,12 @@ describe('tool registry', () => {
       );
     }
   });
+
+  it('says in each description who may call the tool', () => {
+    const who =
+      /[a-z_]+:(read|write|delete|moderate)|caller (sees|does not see)|For a member|Needs to see/;
+    for (const tool of TOOLS) {
+      expect(tool.description, tool.name).toMatch(who);
+    }
+  });
 });

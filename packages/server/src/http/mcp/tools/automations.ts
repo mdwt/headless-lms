@@ -129,7 +129,7 @@ export const automationTools: Tool[] = [
     name: 'create_automation',
     title: 'Create workflow',
     description:
-      'Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. A sendEmail template must be one that can be sent for every trigger of the workflow; otherwise the call fails. Returns the workflow as get_automation reads it.',
+      'Create a workflow from triggers and ordered actions. Needs automations:write. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. A sendEmail template must be one that can be sent for every trigger of the workflow; otherwise the call fails. Returns the workflow as get_automation reads it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -144,7 +144,7 @@ export const automationTools: Tool[] = [
     name: 'update_automation',
     title: 'Update workflow',
     description:
-      'Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Fields left out stay as they are. A sendEmail template must be one that can be sent for every trigger the workflow ends up with; otherwise the call fails. Returns the workflow as get_automation reads it afterwards.',
+      'Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Needs automations:write. Fields left out stay as they are. A sendEmail template must be one that can be sent for every trigger the workflow ends up with; otherwise the call fails. Returns the workflow as get_automation reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -173,7 +173,7 @@ export const automationTools: Tool[] = [
   defineTool({
     name: 'delete_automation',
     title: 'Delete workflow',
-    description: 'Permanently delete a workflow.',
+    description: 'Permanently delete a workflow. Its runs stay readable. Needs automations:delete.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -185,7 +185,7 @@ export const automationTools: Tool[] = [
     name: 'update_webhook',
     title: 'Update webhook',
     description:
-      'Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.',
+      'Change a webhook URL, events or description, or turn it on and off with enabled. Needs automations:write. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -200,7 +200,7 @@ export const automationTools: Tool[] = [
     name: 'delete_webhook',
     title: 'Delete webhook',
     description:
-      'Permanently delete a webhook and its signing secret. Its delivery history is kept.',
+      'Permanently delete a webhook and its signing secret. Its delivery history is kept. Needs automations:delete.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,

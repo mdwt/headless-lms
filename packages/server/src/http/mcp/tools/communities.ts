@@ -206,7 +206,7 @@ export const communityTools: Tool[] = [
   defineTool({
     name: 'delete_space',
     title: 'Delete space',
-    description: 'Permanently delete a space with its posts, comments and members.',
+    description: 'Permanently delete a space with its posts, comments and members. Needs communities:write on the community.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -218,7 +218,7 @@ export const communityTools: Tool[] = [
     name: 'delete_community',
     title: 'Delete community',
     description:
-      'Permanently delete a community with its spaces. Links to it from other spaces are removed.',
+      'Permanently delete a community with its spaces. Links to it from other spaces are removed. Needs communities:delete on the community.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,

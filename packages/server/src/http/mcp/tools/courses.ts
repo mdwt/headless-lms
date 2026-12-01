@@ -23,7 +23,7 @@ export const courseTools: Tool[] = [
     name: 'list_courses',
     title: 'List courses',
     description:
-      'Search and page through the courses the caller can see: the ones they hold courses:read on, drafts included, and the published ones an active grant opens to them. Each course has its status, settings, cover URL, number of lessons and, when a grant to it is held by the caller, their own progress. Filter by search, status, category or granted; sort by title, slug, status, category, createdAt or updatedAt.',
+      'Search and page through the courses the caller can see: the ones they hold courses:read on, drafts included, and the published ones an active grant opens to them. Each course has its status, settings, cover URL, number of lessons and, when a grant to it is held by the caller, their own progress. Filter by search, status, category, granted, permitted (true keeps the courses the caller holds courses:read on) or progress (not_started, in_progress or completed, by their own progress); sort by title, slug, status, category, createdAt, updatedAt, progress or lastActivityAt, with - in front for descending; -createdAt by default.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
