@@ -1,7 +1,7 @@
-import type { Actor, EffectivePermissions } from '../../shared/actor.js';
-import type { QueryScope } from '../../shared/queries.js';
+import type { Actor } from '../../shared/actor.js';
+import type { PermissionReach, QueryScope } from '../../shared/queries.js';
 
-export type PermissionReach = ReturnType<EffectivePermissions['where']>;
+export type { PermissionReach };
 
 export interface ContentReach {
   reads: PermissionReach;

@@ -165,7 +165,9 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     const community = await call(sarah, 'POST', '/api/communities', { title: 'Spring cohort' });
     expect(community.statusCode).toBe(201);
     ids.community = (community.json() as { id: string }).id;
-    const published = await call(sarah, 'POST', `/api/communities/${ids.community}/publish`);
+    const published = await call(sarah, 'PATCH', `/api/communities/${ids.community}`, {
+      status: 'published',
+    });
     expect(published.statusCode).toBe(200);
     ids.james = await join(james, emails.james, 'James Park', 'moderator');
     ids.emma = await join(emma, emails.emma, 'Emma Stone', 'instructor');

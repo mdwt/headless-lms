@@ -29,7 +29,8 @@ import { personBadge, textArray, toDate, type PersonBadgeRecord } from "../organ
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
-import { communityExists, standingOf } from "./standing.js";
+import { standingOf } from "../reach.js";
+import { communityExists } from "./standing.js";
 import { subscriptionIsActive } from "./subscription.js";
 
 export interface PostsQueryPorts {

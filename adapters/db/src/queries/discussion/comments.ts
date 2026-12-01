@@ -31,7 +31,7 @@ import { personBadge, personCtes, toDate, type PersonBadgeRecord } from "../orga
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
-import { reaches, standingOf } from "./standing.js";
+import { covers, standingOf } from "../reach.js";
 
 export interface CommentsQueryPorts {
   roles: OrgRoleSet;
@@ -84,10 +84,10 @@ function lessonSide(scope: CommentsScope) {
       left join settings cs
         on cs.org_id = co.org_id and cs.namespace = ${SETTINGS_NAMESPACE} and cs.scope_id = co.id`,
     opens: sql`(
-      ${reaches(scope.courses.reads, courseId)}
+      ${covers(scope.courses.reads, courseId)}
       or ${holdsActiveGrant(sql`${scope.orgId}`, sql`${scope.viewerId}`, courseId)}
     )`,
-    moderates: reaches(scope.courses.moderates, courseId),
+    moderates: covers(scope.courses.moderates, courseId),
     enabled: sql`(${setting("enabled")} and ${rule} <> 'never')`,
     threaded: setting("threaded"),
     requireReview: setting("requireReview"),

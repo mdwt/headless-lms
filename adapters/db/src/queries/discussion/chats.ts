@@ -28,7 +28,7 @@ import type { QueryDb } from "../db.js";
 import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
-import { standingOf } from "./standing.js";
+import { standingOf } from "../reach.js";
 
 export interface ChatsQueryPorts {
   roles: OrgRoleSet;

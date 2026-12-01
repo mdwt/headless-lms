@@ -13,7 +13,8 @@ import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { seesItem } from "./catalog.js";
 import { activityIsPublished } from "../progress/sql.js";
-import { covers, type ContentQueryPorts } from "./reach.js";
+import { type ContentQueryPorts } from "./reach.js";
+import { covers } from "../reach.js";
 
 type ModuleRecord = {
   org_id: string | null;

@@ -122,7 +122,6 @@ import {
   assetsRecurringJobs,
   createAssetLinks,
   createFileUrls,
-  createAssetLinks,
   type AssetsQueries,
 } from '@headless-lms/core/assets';
 import {
@@ -702,7 +701,6 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
-  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
       new DrizzleAssetsQueries(db, { links: assetLinks }),
@@ -735,8 +733,6 @@ export async function buildContainer(
     ),
     flags: guardQueries<FlagsQueries>(
       new DrizzleFlagsQueries(db, {
-    content: guardQueries<ContentQueries>(
-      new DrizzleContentQueries(db, {
         roles: orgRoleSet(options?.roles),
         fileUrls,
         links: assetLinks,
@@ -748,6 +744,12 @@ export async function buildContainer(
       commentsQueryAccess,
     ),
     chats: guardQueries<ChatsQueries>(chatsQueries, chatsQueryAccess),
+    content: guardQueries<ContentQueries>(
+      new DrizzleContentQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        links: assetLinks,
+      }),
       contentQueryAccess,
     ),
     entitlements: guardQueries<EntitlementsQueries>(

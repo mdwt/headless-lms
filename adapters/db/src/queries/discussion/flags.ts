@@ -18,7 +18,8 @@ import { toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
-import { communityExists, standingOf } from "./standing.js";
+import { standingOf } from "../reach.js";
+import { communityExists } from "./standing.js";
 
 export interface FlagsQueryPorts {
   roles: OrgRoleSet;
