@@ -3,6 +3,7 @@
 // Server actions for workflow mutations (list page + editor).
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { Automations, Integrations } from "@headless-lms/sdk";
 
 import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
@@ -46,6 +47,15 @@ export async function deleteAutomationAction(id: string): Promise<Refusal | null
     await Automations.deleteAutomation({ automationId: id }, await authHeaders());
     revalidatePath("/automations/workflows");
   });
+}
+
+export async function deleteAutomationAndRedirectAction(id: string): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Automations.deleteAutomation({ automationId: id }, await authHeaders());
+  });
+  if (refusal) return refusal;
+  revalidatePath("/automations/workflows");
+  redirect("/automations/workflows");
 }
 
 /** Invoke a connection's listing action (feeds `x-options` pickers in the editor). */

@@ -10,7 +10,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Webhook } from "@/lib/api/types";
 
-import { deleteWebhookAction, updateWebhookAction } from "../../actions";
+import { deleteWebhookAndRedirectAction, updateWebhookAction } from "../../actions";
 
 export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
   const router = useRouter();
@@ -38,13 +38,10 @@ export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
   function onConfirmDelete() {
     startTransition(async () => {
       try {
-        const refusal = await deleteWebhookAction(webhook.id);
+        const refusal = await deleteWebhookAndRedirectAction(webhook.id);
         if (refusal) {
           toast.error("Couldn't delete webhook", { description: refusal.refused });
-          return;
         }
-        toast.success("Webhook deleted");
-        router.push("/automations/webhooks");
       } catch (e) {
         unstable_rethrow(e);
         toast.error("Couldn't delete webhook", { description: UNREACHABLE });

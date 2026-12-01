@@ -21,7 +21,11 @@ import type {
   IntegrationConnection,
 } from "@/lib/api/types";
 
-import { createAutomationAction, deleteAutomationAction, updateAutomationAction } from "../actions";
+import {
+  createAutomationAction,
+  deleteAutomationAndRedirectAction,
+  updateAutomationAction,
+} from "../actions";
 import {
   draftFromAutomation,
   draftToPayload,
@@ -199,19 +203,16 @@ export function AutomationEditor({
     if (!automation) return;
     startTransition(async () => {
       try {
-        const refusal = await deleteAutomationAction(automation.id);
+        const refusal = await deleteAutomationAndRedirectAction(automation.id);
         if (refusal) {
           toast.error("Couldn't delete workflow", { description: refusal.refused });
-          return;
         }
-        toast.success("Workflow deleted");
-        router.push("/automations/workflows");
       } catch (e) {
         unstable_rethrow(e);
         toast.error("Couldn't delete workflow", { description: UNREACHABLE });
       }
     });
-  }, [automation, router]);
+  }, [automation]);
 
   const selectedTriggers = useMemo(
     () =>

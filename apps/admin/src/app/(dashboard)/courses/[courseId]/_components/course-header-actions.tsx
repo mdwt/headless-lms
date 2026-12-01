@@ -11,7 +11,7 @@ import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Course } from "@/lib/api/types";
 
-import { deleteCourseAction } from "../../actions";
+import { deleteCourseAndRedirectAction } from "../../actions";
 import { duplicateCourseAction, setCoursePublishedAction } from "../actions";
 
 export function CourseHeaderActions({
@@ -72,13 +72,10 @@ export function CourseHeaderActions({
   function onConfirmDelete() {
     startTransition(async () => {
       try {
-        const refusal = await deleteCourseAction(courseId);
+        const refusal = await deleteCourseAndRedirectAction(courseId);
         if (refusal) {
           toast.error("Couldn't delete course", { description: refusal.refused });
-          return;
         }
-        toast.success("Course deleted");
-        router.push("/courses");
       } catch (e) {
         unstable_rethrow(e);
         toast.error("Couldn't delete course", { description: UNREACHABLE });

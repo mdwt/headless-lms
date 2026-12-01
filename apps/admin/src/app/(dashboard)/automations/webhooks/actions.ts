@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { Automations } from "@headless-lms/sdk";
 
 import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
@@ -48,6 +49,15 @@ export async function deleteWebhookAction(id: string): Promise<Refusal | null> {
     await Automations.deleteWebhook({ webhookId: id }, await authHeaders());
     revalidateWebhooks();
   });
+}
+
+export async function deleteWebhookAndRedirectAction(id: string): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Automations.deleteWebhook({ webhookId: id }, await authHeaders());
+  });
+  if (refusal) return refusal;
+  revalidateWebhooks();
+  redirect("/automations/webhooks");
 }
 
 export async function revealWebhookSecretAction(id: string): Promise<string | Refusal> {

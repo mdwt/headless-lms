@@ -3,6 +3,7 @@
 // Server actions for course mutations.
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { Content } from "@headless-lms/sdk";
 
 import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
@@ -68,4 +69,13 @@ export async function deleteCourseAction(id: string): Promise<Refusal | null> {
     await Content.deleteCourse({ courseId: id }, await authHeaders());
     revalidateCourse();
   });
+}
+
+export async function deleteCourseAndRedirectAction(id: string): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Content.deleteCourse({ courseId: id }, await authHeaders());
+  });
+  if (refusal) return refusal;
+  revalidatePath("/courses");
+  redirect("/courses");
 }
