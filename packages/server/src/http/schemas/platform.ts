@@ -29,7 +29,7 @@ export const PlatformOrganization = z.object({
   apiKey: CreatedApiKey,
 });
 
-export const PlatformOrganizationQuery = z.object({
+export const PlatformOrganizationQuery = z.strictObject({
   slug: z.string().min(1).max(50).describe('The slug the organization was created with'),
 });
 

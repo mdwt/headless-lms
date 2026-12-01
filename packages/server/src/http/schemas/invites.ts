@@ -16,7 +16,7 @@ export const CreateInvite = z.object({
 });
 export type CreateInvite = z.infer<typeof CreateInvite>;
 
-export const ResendInvite = z.object({
+export const ResendInvite = z.strictObject({
   domain: domainSchema
     .optional()
     .describe(

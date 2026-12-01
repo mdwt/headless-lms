@@ -33,7 +33,7 @@ export type AssetListItem = z.infer<typeof AssetListItem>;
 export const AssetDetail = assetDetailSchema;
 export type AssetDetail = z.infer<typeof AssetDetail>;
 
-export const AssetsQuery = z.object({
+export const AssetsQuery = z.strictObject({
   page: PageQuery.shape.page,
   pageSize: PageQuery.shape.pageSize,
   search: z

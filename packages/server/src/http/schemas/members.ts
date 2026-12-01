@@ -67,7 +67,7 @@ export const PeopleQuery = ListQuery.extend({
     .describe(
       'The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.',
     ),
-});
+}).strict();
 export type PeopleQuery = z.infer<typeof PeopleQuery>;
 type _PeopleQueryMatches = Matches<DomainPeopleQuery, PeopleQuery>;
 
