@@ -5,7 +5,7 @@ description: Adapters are what makes headless-lms incredibly extendable.
 
 Adapters are implementations of the outbound ports declared in `@headless-lms/core`. These are the
 capabilities like email delivery, email templates, object storage, push notifications, durable workflows and
-scheduled jobs, delivery to every API instance, and webhook delivery.
+scheduled jobs, delivery to every API instance, delivery of outbox events, reading post bodies, and webhook delivery.
 
 For example, system emails are sent using Resend. If you want to use a different email provider, then implement your
 own Email adapter and pass it in to the server.
@@ -20,6 +20,7 @@ import { ReactEmailTemplateRenderer } from "@headless-lms/adapter-email-template
 import { HatchetAutomationEngine } from "@headless-lms/adapter-workflow-hatchet";
 import { PushAdapter } from "@headless-lms/adapter-push";
 import { PostgresPubSub } from "@headless-lms/adapter-pubsub-postgres";
+import { MarkdownBodyParser } from "@headless-lms/adapter-body-markdown";
 
 const container = await createContainer(config, {
   adapters: {
@@ -30,6 +31,7 @@ const container = await createContainer(config, {
     push: pushConfig,
     pushSender: new PushAdapter(pushConfig),
     pubsub: (logger) => new PostgresPubSub({ connectionString: config.pubsubDatabaseUrl, logger }),
+    bodyParser: new MarkdownBodyParser(),
   },
 });
 const app = await buildServer(config, container);
@@ -55,17 +57,19 @@ Every slot is optional, with a sensible default, so you can start with nothing c
 | `pubsub`               | `PubSub`                         | [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres)    | No live chat; the chat stream answers 503                     |
 | `notificationChannels` | `NotificationChannel[]`          | None                                                                         | In-app, email (with a mailer) and push (with a provider) only |
 | `webhooks`             | `WebhookSender`                  | Built in                                                                     | `fetch`, 10 s timeout, no redirects                           |
+| `bodyParser`           | `BodyParser`                     | `@headless-lms/adapter-body-markdown`                                        | The body is its text; mentions read, no images                |
+| `eventBus`             | `EventBus`                       | Built in                                                                     | Outbox events delivered to subscribers in the same process    |
 
 A workflow adapter implements two ports: `AutomationEngine`, which runs automations and notification deliveries, and
 `Scheduler`, which runs the jobs the contexts define at a time or on a cron, such as publishing a scheduled post or
 expiring grants. One object implements both. This is a breaking change for a third-party engine adapter written
-against `AutomationEngine` alone: it must add `registerJobs`, `at`, `cancel` and `deliver`, and its `start()` must arm
+against `AutomationEngine` alone: it must add `registerJobs`, `at` and `cancel`, and its `start()` must arm
 the recurring jobs, before it fits the `workflows` slot.
 
 A deployment adds a notification channel, such as SMS or a chat app, by passing `NotificationChannel` objects in
 `notificationChannels`. Each resolves its own recipient address and sends; its key must not repeat `inApp`, `email` or
 `push`.
 
-Because each slot is just an interface, you can replace any adapter with your own implementation — implement the port from `@headless-lms/core/types` and pass it in the same way.
+Because each slot is just an interface, you can replace any adapter with your own implementation — implement the port from `@headless-lms/core/types` (`EmailSender`, `ObjectStorage`, `TemplateRenderer`, `AutomationEngine`, `WebhookSender`) or `@headless-lms/core/shared/ports` (`Scheduler`, `PushSender`, `PubSub`, `NotificationChannel`, `BodyParser`, `EventBus`) and pass it in the same way.
 
-An installation scaffolded with `npm create headless-lms` comes with one adapter wired: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot sits on its default, so a fresh project boots against nothing but Postgres. Add the adapters above as you need them — `apps/api` in the repository is the fully wired reference (Resend, MinIO, React Email, Hatchet, Postgres PubSub).
+An installation scaffolded with `npm create headless-lms` comes with one adapter wired: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot sits on its default, so a fresh project boots against nothing but Postgres. Add the adapters above as you need them — `apps/api` in the repository is the fully wired reference (Resend, MinIO, React Email, Hatchet, push, Postgres PubSub, Markdown bodies).

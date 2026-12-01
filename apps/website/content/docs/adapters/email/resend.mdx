@@ -24,7 +24,7 @@ const container = await createContainer(config, {
 });
 ```
 
-The adapter reads no environment itself — your installation parses env into a `ResendEmailConfig` and constructs it. In the reference installation, an unset `RESEND_API_KEY` means no adapter is injected and email sends fail loudly instead of silently dropping.
+The adapter reads no environment itself — your installation parses env into a `ResendEmailConfig` and constructs it. In the reference installation, an unset `RESEND_API_KEY` means no adapter is injected and email sends fail loudly instead of silently dropping. When `EMAIL_SINK_DIR` is set, the reference installation writes every email to that directory as files instead, whether `RESEND_API_KEY` is set or not.
 
 ## Environment variables
 

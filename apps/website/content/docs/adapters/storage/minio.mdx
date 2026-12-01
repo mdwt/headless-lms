@@ -7,7 +7,7 @@ description: Store course assets in MinIO or any S3-compatible store with the st
 
 ## Setup
 
-Point the adapter at your store and inject it. The bucket is created if it doesn't exist, and on startup the adapter sets a bucket policy that lets anyone read `public/*` and nothing else.
+Point the adapter at your store and inject it. Before its first call to the store, the adapter creates the bucket if it doesn't exist and sets a bucket policy that lets anyone read `public/*` and nothing else.
 
 ```ts title="main.ts"
 import { MinioStorageAdapter } from "@headless-lms/adapter-storage-minio";
@@ -27,16 +27,18 @@ These are the variables the reference installation (`apps/api`) maps to the adap
 
 | Variable                | Required | Maps to               | Notes                                                                                     |
 | ----------------------- | -------- | --------------------- | ----------------------------------------------------------------------------------------- |
-| `STORAGE_ENDPOINT`      | yes      | `endPoint`            | Host only, no scheme.                                                                     |
-| `STORAGE_PORT`          | yes      | `port`                |                                                                                           |
-| `STORAGE_USE_SSL`       | yes      | `useSSL`              | `"true"` / `"false"`.                                                                     |
-| `STORAGE_ACCESS_KEY`    | yes      | `accessKey`           |                                                                                           |
-| `STORAGE_SECRET_KEY`    | yes      | `secretKey`           |                                                                                           |
-| `STORAGE_REGION`        | yes      | `region`              |                                                                                           |
-| `STORAGE_BUCKET`        | yes      | `bucket`              | Created private if missing.                                                               |
+| `STORAGE_ENDPOINT`      | no       | `endPoint`            | Host only, no scheme. Default `localhost`.                                                |
+| `STORAGE_PORT`          | no       | `port`                | Default `8006`.                                                                           |
+| `STORAGE_USE_SSL`       | no       | `useSSL`              | `"true"` / `"false"`. Default `false`.                                                    |
+| `STORAGE_ACCESS_KEY`    | no       | `accessKey`           | Default `minioadmin`.                                                                     |
+| `STORAGE_SECRET_KEY`    | no       | `secretKey`           | Default `minioadmin`.                                                                     |
+| `STORAGE_REGION`        | no       | `region`              | Default `us-east-1`.                                                                      |
+| `STORAGE_BUCKET`        | no       | `bucket`              | Created private if missing. Default `headless-lms`.                                       |
 | `STORAGE_UPLOAD_EXPIRY` | no       | `uploadExpirySeconds` | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.   |
 | `STORAGE_PUBLIC_URL`    | no       | `publicUrl`           | Origin serving `public/*`, such as a CDN. Default `http(s)://<endpoint>:<port>/<bucket>`. |
 
+The defaults are the local docker compose setup; set every variable in production.
+
 ## Using a different store
 
-Any S3-compatible service (AWS S3, Cloudflare R2, …) works with this adapter — set the endpoint, credentials, and region accordingly. For something else entirely, implement the `ObjectStorage` port from `@headless-lms/core/types` (`presignUpload`, `presignDownload`, `stat`, `copy`, `list`, `remove` and `uploadExpirySeconds`) and pass it in the `storage` slot. The credentials need to list the bucket, because the hourly sweep lists the member uploads prefix.
+Any S3-compatible service (AWS S3, Cloudflare R2, …) works with this adapter — set the endpoint, credentials, and region accordingly. For something else entirely, implement the `ObjectStorage` port from `@headless-lms/core/types` (`presignUpload`, `presignDownload`, `stat`, `list`, `copy`, `publish`, `publicUrl`, `remove` and `uploadExpirySeconds`) and pass it in the `storage` slot. The credentials need to list the bucket, because the hourly sweep lists each organization's uploads prefix and its `public/` prefix.
