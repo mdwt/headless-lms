@@ -2245,7 +2245,7 @@ export class Content {
   /**
    * List content of every type
    *
-   * Courses, downloads, communities and events in one list, each with its id, type, title and status. A type is listed only to a caller who may read it: `courses:read`, `downloads:read`, `communities:read`, `events:read`. A caller who holds the permission on single items only gets those items. Filters: `search` keeps titles that contain the text, `type` keeps the named types, `ids` keeps the named items. Sorted by title ignoring case; `-title` reverses it. 403 when `type` names a type the caller may not read, and for a caller who may read none.
+   * Courses, downloads, communities and events in one list, each with its id, type, title and status. Courses, downloads and events are listed only to a caller who may read the type: `courses:read`, `downloads:read`, `events:read`; a caller who holds the permission on single items only gets those items. Communities are listed as `listCommunities` lists them: the communities the caller is a member of, through an active grant that opens the published community or `communities:read` on it, so every member gets the communities they belong to. Filters: `search` keeps titles that contain the text, `type` keeps the named types, `ids` keeps the named items. Sorted by title ignoring case; `-title` reverses it. 403 when `type` names a course, download or event type the caller may not read.
    */
   public static listContent<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -6999,7 +6999,7 @@ export class Automations {
   /**
    * Create a workflow
    *
-   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, an action is reserved for webhooks or no longer available, or a `sendEmail` template cannot be sent for one of the triggers.
    */
   public static createAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7159,7 +7159,7 @@ export class Automations {
   /**
    * Update a workflow
    *
-   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, an action is reserved for webhooks or no longer available, or a `sendEmail` template cannot be sent for one of the triggers the workflow ends up with. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
    */
   public static updateAutomation<ThrowOnError extends boolean = false>(
     parameters: {
