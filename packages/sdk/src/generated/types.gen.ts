@@ -283,12 +283,30 @@ export type ListRolesResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The role key. Assignments and invites refer to it.
+     */
     key: string;
+    /**
+     * The name the organization uses for the role.
+     */
     name: string;
     description: string;
+    /**
+     * The key of the deployment role it started from. A deployment role's own key unless the organization added the role.
+     */
     base: string;
+    /**
+     * Where the role can be given: on the org, or on a content item of a type.
+     */
     levels: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether its holders are shown as team.
+     */
     team: boolean;
+    /**
+     * The permissions the role holds, without the ones they imply.
+     */
     permissions: Array<
       | "organizations:read"
       | "organizations:write"
@@ -334,11 +352,20 @@ export type ListRolesResponses = {
       | "automations:write"
       | "automations:delete"
     >;
+    /**
+     * True for Owner and Member, which can be renamed and nothing else.
+     */
     system: boolean;
+    /**
+     * True for a role the organization added, false for a deployment role.
+     */
     added: boolean;
+    /**
+     * True when the organization renamed, changed or added the role.
+     */
     customized: boolean;
     /**
-     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     * How many people hold it, each counted once: as their org role, on their pending invite, or on a content item.
      */
     holders: number;
     /**
@@ -423,12 +450,30 @@ export type CreateRoleResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The role key. Assignments and invites refer to it.
+     */
     key: string;
+    /**
+     * The name the organization uses for the role.
+     */
     name: string;
     description: string;
+    /**
+     * The key of the deployment role it started from. A deployment role's own key unless the organization added the role.
+     */
     base: string;
+    /**
+     * Where the role can be given: on the org, or on a content item of a type.
+     */
     levels: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether its holders are shown as team.
+     */
     team: boolean;
+    /**
+     * The permissions the role holds, without the ones they imply.
+     */
     permissions: Array<
       | "organizations:read"
       | "organizations:write"
@@ -474,11 +519,20 @@ export type CreateRoleResponses = {
       | "automations:write"
       | "automations:delete"
     >;
+    /**
+     * True for Owner and Member, which can be renamed and nothing else.
+     */
     system: boolean;
+    /**
+     * True for a role the organization added, false for a deployment role.
+     */
     added: boolean;
+    /**
+     * True when the organization renamed, changed or added the role.
+     */
     customized: boolean;
     /**
-     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     * How many people hold it, each counted once: as their org role, on their pending invite, or on a content item.
      */
     holders: number;
     /**
@@ -632,12 +686,30 @@ export type GetRoleResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The role key. Assignments and invites refer to it.
+     */
     key: string;
+    /**
+     * The name the organization uses for the role.
+     */
     name: string;
     description: string;
+    /**
+     * The key of the deployment role it started from. A deployment role's own key unless the organization added the role.
+     */
     base: string;
+    /**
+     * Where the role can be given: on the org, or on a content item of a type.
+     */
     levels: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether its holders are shown as team.
+     */
     team: boolean;
+    /**
+     * The permissions the role holds, without the ones they imply.
+     */
     permissions: Array<
       | "organizations:read"
       | "organizations:write"
@@ -683,11 +755,20 @@ export type GetRoleResponses = {
       | "automations:write"
       | "automations:delete"
     >;
+    /**
+     * True for Owner and Member, which can be renamed and nothing else.
+     */
     system: boolean;
+    /**
+     * True for a role the organization added, false for a deployment role.
+     */
     added: boolean;
+    /**
+     * True when the organization renamed, changed or added the role.
+     */
     customized: boolean;
     /**
-     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     * How many people hold it, each counted once: as their org role, on their pending invite, or on a content item.
      */
     holders: number;
     /**
@@ -781,12 +862,30 @@ export type UpdateRoleResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The role key. Assignments and invites refer to it.
+     */
     key: string;
+    /**
+     * The name the organization uses for the role.
+     */
     name: string;
     description: string;
+    /**
+     * The key of the deployment role it started from. A deployment role's own key unless the organization added the role.
+     */
     base: string;
+    /**
+     * Where the role can be given: on the org, or on a content item of a type.
+     */
     levels: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether its holders are shown as team.
+     */
     team: boolean;
+    /**
+     * The permissions the role holds, without the ones they imply.
+     */
     permissions: Array<
       | "organizations:read"
       | "organizations:write"
@@ -832,11 +931,20 @@ export type UpdateRoleResponses = {
       | "automations:write"
       | "automations:delete"
     >;
+    /**
+     * True for Owner and Member, which can be renamed and nothing else.
+     */
     system: boolean;
+    /**
+     * True for a role the organization added, false for a deployment role.
+     */
     added: boolean;
+    /**
+     * True when the organization renamed, changed or added the role.
+     */
     customized: boolean;
     /**
-     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     * How many people hold it, each counted once: as their org role, on their pending invite, or on a content item.
      */
     holders: number;
     /**
@@ -922,12 +1030,30 @@ export type ResetRoleResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The role key. Assignments and invites refer to it.
+     */
     key: string;
+    /**
+     * The name the organization uses for the role.
+     */
     name: string;
     description: string;
+    /**
+     * The key of the deployment role it started from. A deployment role's own key unless the organization added the role.
+     */
     base: string;
+    /**
+     * Where the role can be given: on the org, or on a content item of a type.
+     */
     levels: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether its holders are shown as team.
+     */
     team: boolean;
+    /**
+     * The permissions the role holds, without the ones they imply.
+     */
     permissions: Array<
       | "organizations:read"
       | "organizations:write"
@@ -973,11 +1099,20 @@ export type ResetRoleResponses = {
       | "automations:write"
       | "automations:delete"
     >;
+    /**
+     * True for Owner and Member, which can be renamed and nothing else.
+     */
     system: boolean;
+    /**
+     * True for a role the organization added, false for a deployment role.
+     */
     added: boolean;
+    /**
+     * True when the organization renamed, changed or added the role.
+     */
     customized: boolean;
     /**
-     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     * How many people hold it, each counted once: as their org role, on their pending invite, or on a content item.
      */
     holders: number;
     /**
@@ -995,9 +1130,12 @@ export type ListPeopleData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.
+     */
     search?: string;
     /**
-     * Sort field, `-` for descending. Defaults to name. By a name or email, invited people come after everyone named.
+     * Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.
      */
     sort?:
       | "name"
@@ -1023,19 +1161,19 @@ export type ListPeopleData = {
       | "lastActiveAt"
       | "-lastActiveAt";
     /**
-     * Only people with one of these statuses. Repeat the parameter or separate with commas.
+     * Keeps people with one of these statuses, `active` or `invited`. Repeat the parameter or separate the values with commas.
      */
-    status?: string | Array<string>;
+    status?: string | Array<"invited" | "active">;
     /**
-     * Only people whose org role is one of these role keys, `member` included; for an invited person, the role on their pending invite. Repeat the parameter or separate with commas.
+     * Keeps people whose org role is one of these role keys, `member` included. For an invited person the org role is the one on their pending invite. Roles held on content items do not count. Repeat the parameter or separate the values with commas.
      */
     orgRole?: string | Array<string>;
     /**
-     * `true`: only people who hold an org role other than Member or a role on a content item, or are invited to one. `false`: everyone else.
+     * `true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.
      */
     team?: string;
     /**
-     * A content id: only people no active grant opens it to, for a grant picker.
+     * The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.
      */
     withoutAccessTo?: string;
   };
@@ -1092,54 +1230,87 @@ export type ListPeopleResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
       id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
       /**
-       * An invited person's email is the one on the organization's own invite.
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
        */
       email: string | null;
       /**
-       * The profile photo the person set; null when invited.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
+      /**
+       * `invited` until the person accepts their invite, `active` from then on.
+       */
       status: "invited" | "active";
       /**
-       * Null until the person accepts their invite.
+       * When the person joined the organization. Null for an invited person.
        */
       joinedAt: string | null;
       /**
-       * When their pending invite was made.
+       * When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.
        */
       invitedAt: string | null;
       /**
-       * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+       * Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.
        */
       orgRole: {
+        /**
+         * The role key, such as `member` or `instructor`.
+         */
         key: string;
+        /**
+         * The name the organization uses for the role.
+         */
         name: string;
       };
+      /**
+       * Whether the person holds the owner role.
+       */
       isOwner: boolean;
       /**
-       * The roles they hold on content items.
+       * The roles they hold on content items, oldest first. Empty when they hold none.
        */
       items: Array<{
+        /**
+         * The course, download, community or event the role is held on.
+         */
         contentId: string;
         contentType: "course" | "download" | "community" | "event";
+        /**
+         * The title of that content item.
+         */
         title: string;
+        /**
+         * The key of the role held there.
+         */
         roleKey: string;
+        /**
+         * The name the organization uses for that role.
+         */
         roleName: string;
       }>;
       /**
-       * The grants made to them, whatever their status.
+       * How many grants were made to them, whatever the status of each.
        */
       entitlementCount: number;
       /**
-       * 0-100, the mean over the courses they can open of the share they completed.
+       * 0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.
        */
       avgProgress: number;
       /**
-       * Their newest progress in any course.
+       * When their progress in any course last changed. Null when they have none.
        */
       lastActiveAt: string | null;
     }>;
@@ -1293,54 +1464,87 @@ export type GetPersonResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The org user id: the person in this organization.
+     */
     id: string;
+    /**
+     * Null for an invited person and when not set.
+     */
     firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
     lastName: string | null;
     /**
-     * An invited person's email is the one on the organization's own invite.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The profile photo the person set; null when invited.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * `invited` until the person accepts their invite, `active` from then on.
+     */
     status: "invited" | "active";
     /**
-     * Null until the person accepts their invite.
+     * When the person joined the organization. Null for an invited person.
      */
     joinedAt: string | null;
     /**
-     * When their pending invite was made.
+     * When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.
      */
     invitedAt: string | null;
     /**
-     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     * Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.
      */
     orgRole: {
+      /**
+       * The role key, such as `member` or `instructor`.
+       */
       key: string;
+      /**
+       * The name the organization uses for the role.
+       */
       name: string;
     };
+    /**
+     * Whether the person holds the owner role.
+     */
     isOwner: boolean;
     /**
-     * The roles they hold on content items.
+     * The roles they hold on content items, oldest first. Empty when they hold none.
      */
     items: Array<{
+      /**
+       * The course, download, community or event the role is held on.
+       */
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
+      /**
+       * The title of that content item.
+       */
       title: string;
+      /**
+       * The key of the role held there.
+       */
       roleKey: string;
+      /**
+       * The name the organization uses for that role.
+       */
       roleName: string;
     }>;
     /**
-     * The grants made to them, whatever their status.
+     * How many grants were made to them, whatever the status of each.
      */
     entitlementCount: number;
     /**
-     * 0-100, the mean over the courses they can open of the share they completed.
+     * 0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.
      */
     avgProgress: number;
     /**
-     * Their newest progress in any course.
+     * When their progress in any course last changed. Null when they have none.
      */
     lastActiveAt: string | null;
   };
@@ -1424,54 +1628,87 @@ export type SetOrgRoleResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The org user id: the person in this organization.
+     */
     id: string;
+    /**
+     * Null for an invited person and when not set.
+     */
     firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
     lastName: string | null;
     /**
-     * An invited person's email is the one on the organization's own invite.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The profile photo the person set; null when invited.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * `invited` until the person accepts their invite, `active` from then on.
+     */
     status: "invited" | "active";
     /**
-     * Null until the person accepts their invite.
+     * When the person joined the organization. Null for an invited person.
      */
     joinedAt: string | null;
     /**
-     * When their pending invite was made.
+     * When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.
      */
     invitedAt: string | null;
     /**
-     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     * Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.
      */
     orgRole: {
+      /**
+       * The role key, such as `member` or `instructor`.
+       */
       key: string;
+      /**
+       * The name the organization uses for the role.
+       */
       name: string;
     };
+    /**
+     * Whether the person holds the owner role.
+     */
     isOwner: boolean;
     /**
-     * The roles they hold on content items.
+     * The roles they hold on content items, oldest first. Empty when they hold none.
      */
     items: Array<{
+      /**
+       * The course, download, community or event the role is held on.
+       */
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
+      /**
+       * The title of that content item.
+       */
       title: string;
+      /**
+       * The key of the role held there.
+       */
       roleKey: string;
+      /**
+       * The name the organization uses for that role.
+       */
       roleName: string;
     }>;
     /**
-     * The grants made to them, whatever their status.
+     * How many grants were made to them, whatever the status of each.
      */
     entitlementCount: number;
     /**
-     * 0-100, the mean over the courses they can open of the share they completed.
+     * 0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.
      */
     avgProgress: number;
     /**
-     * Their newest progress in any course.
+     * When their progress in any course last changed. Null when they have none.
      */
     lastActiveAt: string | null;
   };
@@ -1546,54 +1783,87 @@ export type UnassignRoleResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The org user id: the person in this organization.
+     */
     id: string;
+    /**
+     * Null for an invited person and when not set.
+     */
     firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
     lastName: string | null;
     /**
-     * An invited person's email is the one on the organization's own invite.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The profile photo the person set; null when invited.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * `invited` until the person accepts their invite, `active` from then on.
+     */
     status: "invited" | "active";
     /**
-     * Null until the person accepts their invite.
+     * When the person joined the organization. Null for an invited person.
      */
     joinedAt: string | null;
     /**
-     * When their pending invite was made.
+     * When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.
      */
     invitedAt: string | null;
     /**
-     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     * Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.
      */
     orgRole: {
+      /**
+       * The role key, such as `member` or `instructor`.
+       */
       key: string;
+      /**
+       * The name the organization uses for the role.
+       */
       name: string;
     };
+    /**
+     * Whether the person holds the owner role.
+     */
     isOwner: boolean;
     /**
-     * The roles they hold on content items.
+     * The roles they hold on content items, oldest first. Empty when they hold none.
      */
     items: Array<{
+      /**
+       * The course, download, community or event the role is held on.
+       */
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
+      /**
+       * The title of that content item.
+       */
       title: string;
+      /**
+       * The key of the role held there.
+       */
       roleKey: string;
+      /**
+       * The name the organization uses for that role.
+       */
       roleName: string;
     }>;
     /**
-     * The grants made to them, whatever their status.
+     * How many grants were made to them, whatever the status of each.
      */
     entitlementCount: number;
     /**
-     * 0-100, the mean over the courses they can open of the share they completed.
+     * 0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.
      */
     avgProgress: number;
     /**
-     * Their newest progress in any course.
+     * When their progress in any course last changed. Null when they have none.
      */
     lastActiveAt: string | null;
   };
@@ -1678,54 +1948,87 @@ export type AssignRoleResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The org user id: the person in this organization.
+     */
     id: string;
+    /**
+     * Null for an invited person and when not set.
+     */
     firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
     lastName: string | null;
     /**
-     * An invited person's email is the one on the organization's own invite.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The profile photo the person set; null when invited.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * `invited` until the person accepts their invite, `active` from then on.
+     */
     status: "invited" | "active";
     /**
-     * Null until the person accepts their invite.
+     * When the person joined the organization. Null for an invited person.
      */
     joinedAt: string | null;
     /**
-     * When their pending invite was made.
+     * When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.
      */
     invitedAt: string | null;
     /**
-     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     * Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.
      */
     orgRole: {
+      /**
+       * The role key, such as `member` or `instructor`.
+       */
       key: string;
+      /**
+       * The name the organization uses for the role.
+       */
       name: string;
     };
+    /**
+     * Whether the person holds the owner role.
+     */
     isOwner: boolean;
     /**
-     * The roles they hold on content items.
+     * The roles they hold on content items, oldest first. Empty when they hold none.
      */
     items: Array<{
+      /**
+       * The course, download, community or event the role is held on.
+       */
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
+      /**
+       * The title of that content item.
+       */
       title: string;
+      /**
+       * The key of the role held there.
+       */
       roleKey: string;
+      /**
+       * The name the organization uses for that role.
+       */
       roleName: string;
     }>;
     /**
-     * The grants made to them, whatever their status.
+     * How many grants were made to them, whatever the status of each.
      */
     entitlementCount: number;
     /**
-     * 0-100, the mean over the courses they can open of the share they completed.
+     * 0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.
      */
     avgProgress: number;
     /**
-     * Their newest progress in any course.
+     * When their progress in any course last changed. Null when they have none.
      */
     lastActiveAt: string | null;
   };
@@ -1795,20 +2098,41 @@ export type ListRoleHoldersResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The person who holds the role.
+       */
       orgUserId: string;
+      /**
+       * The key of the role they hold on the content item.
+       */
       roleKey: string;
+      /**
+       * The name the organization uses for that role.
+       */
       roleName: string;
+      /**
+       * The content item the role is held on.
+       */
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
       /**
-       * An invited person's email is the one on the organization's own invite.
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
        */
       email: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       image: string | null;
       /**
-       * On a community, whether the holder can open it; null on other content.
+       * On a community, whether the holder can open it: an active grant opens the published community to them, or a role lets them read it. Null on other content.
        */
       communityMember: boolean | null;
     }>;

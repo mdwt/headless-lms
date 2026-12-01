@@ -666,7 +666,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it: as their org role, on their pending invite, or on a content item.",
+        "description": "Requires `roles:read`; 403 without it. Returns every role of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -678,16 +678,19 @@
                     "type": "object",
                     "properties": {
                       "key": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The role key. Assignments and invites refer to it."
                       },
                       "name": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The name the organization uses for the role."
                       },
                       "description": {
                         "type": "string"
                       },
                       "base": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The key of the deployment role it started from. A deployment role's own key unless the organization added the role."
                       },
                       "levels": {
                         "type": "array",
@@ -709,10 +712,12 @@
                               ]
                             }
                           ]
-                        }
+                        },
+                        "description": "Where the role can be given: on the org, or on a content item of a type."
                       },
                       "team": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Whether its holders are shown as team."
                       },
                       "permissions": {
                         "type": "array",
@@ -763,22 +768,26 @@
                             "automations:write",
                             "automations:delete"
                           ]
-                        }
+                        },
+                        "description": "The permissions the role holds, without the ones they imply."
                       },
                       "system": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "True for Owner and Member, which can be renamed and nothing else."
                       },
                       "added": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "True for a role the organization added, false for a deployment role."
                       },
                       "customized": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "True when the organization renamed, changed or added the role."
                       },
                       "holders": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
+                        "description": "How many people hold it, each counted once: as their org role, on their pending invite, or on a content item."
                       },
                       "givable": {
                         "type": "boolean",
@@ -888,7 +897,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:write`. The role starts from a deployment role (`base`) and needs every permission it holds.",
+        "description": "Requires `roles:write`; 403 without it, and 403 when the caller lacks a permission the new role holds. Adds a role to the organization, starting from the deployment role named in `base`, and emits `organization.role.created`. Returns the new role as `getRole` reads it, with its generated key and no holders. 400 when the body is invalid. 409 when `base` is not a deployment role or is Owner or Member, when the name is taken, or when a permission does not fit the levels.",
         "requestBody": {
           "required": true,
           "content": {
@@ -962,16 +971,19 @@
                   "type": "object",
                   "properties": {
                     "key": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The role key. Assignments and invites refer to it."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name the organization uses for the role."
                     },
                     "description": {
                       "type": "string"
                     },
                     "base": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The key of the deployment role it started from. A deployment role's own key unless the organization added the role."
                     },
                     "levels": {
                       "type": "array",
@@ -993,10 +1005,12 @@
                             ]
                           }
                         ]
-                      }
+                      },
+                      "description": "Where the role can be given: on the org, or on a content item of a type."
                     },
                     "team": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether its holders are shown as team."
                     },
                     "permissions": {
                       "type": "array",
@@ -1047,22 +1061,26 @@
                           "automations:write",
                           "automations:delete"
                         ]
-                      }
+                      },
+                      "description": "The permissions the role holds, without the ones they imply."
                     },
                     "system": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for Owner and Member, which can be renamed and nothing else."
                     },
                     "added": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for a role the organization added, false for a deployment role."
                     },
                     "customized": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True when the organization renamed, changed or added the role."
                     },
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
+                      "description": "How many people hold it, each counted once: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -1243,7 +1261,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:read`.",
+        "description": "Requires `roles:read`; 403 without it. Returns one role as the role list does, resolved with the organization's changes and with its `holders` count. 404 when the organization has no role with that key.",
         "parameters": [
           {
             "schema": {
@@ -1263,16 +1281,19 @@
                   "type": "object",
                   "properties": {
                     "key": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The role key. Assignments and invites refer to it."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name the organization uses for the role."
                     },
                     "description": {
                       "type": "string"
                     },
                     "base": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The key of the deployment role it started from. A deployment role's own key unless the organization added the role."
                     },
                     "levels": {
                       "type": "array",
@@ -1294,10 +1315,12 @@
                             ]
                           }
                         ]
-                      }
+                      },
+                      "description": "Where the role can be given: on the org, or on a content item of a type."
                     },
                     "team": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether its holders are shown as team."
                     },
                     "permissions": {
                       "type": "array",
@@ -1348,22 +1371,26 @@
                           "automations:write",
                           "automations:delete"
                         ]
-                      }
+                      },
+                      "description": "The permissions the role holds, without the ones they imply."
                     },
                     "system": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for Owner and Member, which can be renamed and nothing else."
                     },
                     "added": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for a role the organization added, false for a deployment role."
                     },
                     "customized": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True when the organization renamed, changed or added the role."
                     },
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
+                      "description": "How many people hold it, each counted once: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -1542,7 +1569,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:write`. A rename needs nothing else. Changing permissions, levels or the team flag needs every permission the role holds before and after the change (403 names the missing ones). Owner and Member can only be renamed (409). Names are unique in the organization (409).",
+        "description": "Requires `roles:write`; 403 without it. Renames the role or changes its description, levels, team flag or permissions, and emits `organization.role.updated`. A rename needs nothing else. Changing permissions, levels or the team flag needs every permission the role holds before and after the change (403 names the missing ones). Returns the role as `getRole` reads it afterwards. 400 when the body is invalid. 404 when the organization has no role with that key. 409 when Owner or Member is changed beyond its name, when the name is taken, when a permission does not fit the levels, or when a level the role is given on is removed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1616,16 +1643,19 @@
                   "type": "object",
                   "properties": {
                     "key": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The role key. Assignments and invites refer to it."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name the organization uses for the role."
                     },
                     "description": {
                       "type": "string"
                     },
                     "base": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The key of the deployment role it started from. A deployment role's own key unless the organization added the role."
                     },
                     "levels": {
                       "type": "array",
@@ -1647,10 +1677,12 @@
                             ]
                           }
                         ]
-                      }
+                      },
+                      "description": "Where the role can be given: on the org, or on a content item of a type."
                     },
                     "team": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether its holders are shown as team."
                     },
                     "permissions": {
                       "type": "array",
@@ -1701,22 +1733,26 @@
                           "automations:write",
                           "automations:delete"
                         ]
-                      }
+                      },
+                      "description": "The permissions the role holds, without the ones they imply."
                     },
                     "system": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for Owner and Member, which can be renamed and nothing else."
                     },
                     "added": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for a role the organization added, false for a deployment role."
                     },
                     "customized": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True when the organization renamed, changed or added the role."
                     },
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
+                      "description": "How many people hold it, each counted once: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -2120,7 +2156,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:write`. Needs every permission the role holds before and after.",
+        "description": "Requires `roles:write`; 403 without it, and 403 when the caller lacks a permission the role holds before or after. Deletes the organization's changes to a deployment role, so the deployment's version applies again, and emits `organization.role.updated`. Returns the role as `getRole` reads it afterwards. 404 when the organization has no role with that key. 409 for a role the organization added, when the deployment's name is taken by another role, or when a level the role is given on is removed.",
         "parameters": [
           {
             "schema": {
@@ -2140,16 +2176,19 @@
                   "type": "object",
                   "properties": {
                     "key": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The role key. Assignments and invites refer to it."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name the organization uses for the role."
                     },
                     "description": {
                       "type": "string"
                     },
                     "base": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The key of the deployment role it started from. A deployment role's own key unless the organization added the role."
                     },
                     "levels": {
                       "type": "array",
@@ -2171,10 +2210,12 @@
                             ]
                           }
                         ]
-                      }
+                      },
+                      "description": "Where the role can be given: on the org, or on a content item of a type."
                     },
                     "team": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether its holders are shown as team."
                     },
                     "permissions": {
                       "type": "array",
@@ -2225,22 +2266,26 @@
                           "automations:write",
                           "automations:delete"
                         ]
-                      }
+                      },
+                      "description": "The permissions the role holds, without the ones they imply."
                     },
                     "system": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for Owner and Member, which can be renamed and nothing else."
                     },
                     "added": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True for a role the organization added, false for a deployment role."
                     },
                     "customized": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True when the organization renamed, changed or added the role."
                     },
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
+                      "description": "How many people hold it, each counted once: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -2446,7 +2491,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Everyone in the organization, invited people included, each with their org role, the roles they hold on content items, how many grants they hold, their average course progress and when they were last active. An invited person shows only the email and the role on the organization's invite; their name and photo are null until they accept. Search matches names and emails, and an invited person only by that email.",
+        "description": "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -2477,7 +2522,8 @@
             },
             "in": "query",
             "name": "search",
-            "required": false
+            "required": false,
+            "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
           },
           {
             "schema": {
@@ -2510,7 +2556,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "description": "Sort field, `-` for descending. Defaults to name. By a name or email, invited people come after everyone named."
+            "description": "Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
           },
           {
             "schema": {
@@ -2524,7 +2570,10 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "maxLength": 200
+                    "enum": [
+                      "invited",
+                      "active"
+                    ]
                   }
                 }
               ]
@@ -2532,7 +2581,7 @@
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Only people with one of these statuses. Repeat the parameter or separate with commas."
+            "description": "Keeps people with one of these statuses, `active` or `invited`. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
@@ -2546,7 +2595,7 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "maxLength": 200
+                    "maxLength": 64
                   }
                 }
               ]
@@ -2554,7 +2603,7 @@
             "in": "query",
             "name": "orgRole",
             "required": false,
-            "description": "Only people whose org role is one of these role keys, `member` included; for an invited person, the role on their pending invite. Repeat the parameter or separate with commas."
+            "description": "Keeps people whose org role is one of these role keys, `member` included. For an invited person the org role is the one on their pending invite. Roles held on content items do not count. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
@@ -2563,16 +2612,17 @@
             "in": "query",
             "name": "team",
             "required": false,
-            "description": "`true`: only people who hold an org role other than Member or a role on a content item, or are invited to one. `false`: everyone else."
+            "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "in": "query",
             "name": "withoutAccessTo",
             "required": false,
-            "description": "A content id: only people no active grant opens it to, for a grant picker."
+            "description": "The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle."
           }
         ],
         "responses": {
@@ -2590,24 +2640,27 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The org user id: the person in this organization."
                           },
                           "firstName": {
                             "nullable": true,
+                            "description": "Null for an invited person and when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
+                            "description": "Null for an invited person and when not set.",
                             "type": "string"
                           },
                           "email": {
                             "nullable": true,
-                            "description": "An invited person's email is the one on the organization's own invite.",
+                            "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                             "type": "string"
                           },
                           "image": {
                             "nullable": true,
-                            "description": "The profile photo the person set; null when invited.",
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
                           "status": {
@@ -2615,17 +2668,18 @@
                             "enum": [
                               "invited",
                               "active"
-                            ]
+                            ],
+                            "description": "`invited` until the person accepts their invite, `active` from then on."
                           },
                           "joinedAt": {
                             "nullable": true,
-                            "description": "Null until the person accepts their invite.",
+                            "description": "When the person joined the organization. Null for an invited person.",
                             "type": "string",
                             "format": "date-time"
                           },
                           "invitedAt": {
                             "nullable": true,
-                            "description": "When their pending invite was made.",
+                            "description": "When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.",
                             "type": "string",
                             "format": "date-time"
                           },
@@ -2633,10 +2687,12 @@
                             "type": "object",
                             "properties": {
                               "key": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "The role key, such as `member` or `instructor`."
                               },
                               "name": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "The name the organization uses for the role."
                               }
                             },
                             "required": [
@@ -2644,10 +2700,11 @@
                               "name"
                             ],
                             "additionalProperties": false,
-                            "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                            "description": "Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite."
                           },
                           "isOwner": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "Whether the person holds the owner role."
                           },
                           "items": {
                             "type": "array",
@@ -2656,7 +2713,8 @@
                               "properties": {
                                 "contentId": {
                                   "type": "string",
-                                  "minLength": 1
+                                  "minLength": 1,
+                                  "description": "The course, download, community or event the role is held on."
                                 },
                                 "contentType": {
                                   "type": "string",
@@ -2668,13 +2726,16 @@
                                   ]
                                 },
                                 "title": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "The title of that content item."
                                 },
                                 "roleKey": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "The key of the role held there."
                                 },
                                 "roleName": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "The name the organization uses for that role."
                                 }
                               },
                               "required": [
@@ -2686,23 +2747,23 @@
                               ],
                               "additionalProperties": false
                             },
-                            "description": "The roles they hold on content items."
+                            "description": "The roles they hold on content items, oldest first. Empty when they hold none."
                           },
                           "entitlementCount": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The grants made to them, whatever their status."
+                            "description": "How many grants were made to them, whatever the status of each."
                           },
                           "avgProgress": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "0-100, the mean over the courses they can open of the share they completed."
+                            "description": "0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course."
                           },
                           "lastActiveAt": {
                             "nullable": true,
-                            "description": "Their newest progress in any course.",
+                            "description": "When their progress in any course last changed. Null when they have none.",
                             "type": "string",
                             "format": "date-time"
                           }
@@ -2883,7 +2944,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Opens for any person in the organization, whatever their roles, with their org role and every role they hold on a content item.",
+        "description": "Requires `people:read`; 403 without it. Returns one person of the organization in the shape of a row of the people list, whatever their roles: name, email, photo, status, org role, every role they hold on a content item, grant count, average progress and last activity. 404 when the organization has no person with that id.",
         "parameters": [
           {
             "schema": {
@@ -2904,24 +2965,27 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
                     },
                     "firstName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "email": {
                       "nullable": true,
-                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                       "type": "string"
                     },
                     "image": {
                       "nullable": true,
-                      "description": "The profile photo the person set; null when invited.",
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
                     "status": {
@@ -2929,17 +2993,18 @@
                       "enum": [
                         "invited",
                         "active"
-                      ]
+                      ],
+                      "description": "`invited` until the person accepts their invite, `active` from then on."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "Null until the person accepts their invite.",
+                      "description": "When the person joined the organization. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "invitedAt": {
                       "nullable": true,
-                      "description": "When their pending invite was made.",
+                      "description": "When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -2947,10 +3012,12 @@
                       "type": "object",
                       "properties": {
                         "key": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The role key, such as `member` or `instructor`."
                         },
                         "name": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The name the organization uses for the role."
                         }
                       },
                       "required": [
@@ -2958,10 +3025,11 @@
                         "name"
                       ],
                       "additionalProperties": false,
-                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                      "description": "Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite."
                     },
                     "isOwner": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the person holds the owner role."
                     },
                     "items": {
                       "type": "array",
@@ -2970,7 +3038,8 @@
                         "properties": {
                           "contentId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The course, download, community or event the role is held on."
                           },
                           "contentType": {
                             "type": "string",
@@ -2982,13 +3051,16 @@
                             ]
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of that content item."
                           },
                           "roleKey": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The key of the role held there."
                           },
                           "roleName": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The name the organization uses for that role."
                           }
                         },
                         "required": [
@@ -3000,23 +3072,23 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The roles they hold on content items."
+                      "description": "The roles they hold on content items, oldest first. Empty when they hold none."
                     },
                     "entitlementCount": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The grants made to them, whatever their status."
+                      "description": "How many grants were made to them, whatever the status of each."
                     },
                     "avgProgress": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                      "description": "0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course."
                     },
                     "lastActiveAt": {
                       "nullable": true,
-                      "description": "Their newest progress in any course.",
+                      "description": "When their progress in any course last changed. Null when they have none.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -3395,7 +3467,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`. Needs every permission the old and the new role hold. Nobody changes their own roles, and the owner's role changes only by transfer.",
+        "description": "Requires `people:write`; 403 without it. Sets the person's org role and emits `organization.role.assigned` when it changed; `member` takes any other org role away. For an invited person it changes the role on their pending invite and emits nothing. Needs every permission the old and the new role hold (403 names the missing ones). Nobody changes their own roles (403). Returns the person as `getPerson` reads them afterwards. 400 when the body is invalid. 404 when the organization has no such person or role, or an invited person has no pending invite. 409 when the role is Owner, when the person is the owner, or when the role cannot be given on the organization.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3437,24 +3509,27 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
                     },
                     "firstName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "email": {
                       "nullable": true,
-                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                       "type": "string"
                     },
                     "image": {
                       "nullable": true,
-                      "description": "The profile photo the person set; null when invited.",
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
                     "status": {
@@ -3462,17 +3537,18 @@
                       "enum": [
                         "invited",
                         "active"
-                      ]
+                      ],
+                      "description": "`invited` until the person accepts their invite, `active` from then on."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "Null until the person accepts their invite.",
+                      "description": "When the person joined the organization. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "invitedAt": {
                       "nullable": true,
-                      "description": "When their pending invite was made.",
+                      "description": "When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -3480,10 +3556,12 @@
                       "type": "object",
                       "properties": {
                         "key": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The role key, such as `member` or `instructor`."
                         },
                         "name": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The name the organization uses for the role."
                         }
                       },
                       "required": [
@@ -3491,10 +3569,11 @@
                         "name"
                       ],
                       "additionalProperties": false,
-                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                      "description": "Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite."
                     },
                     "isOwner": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the person holds the owner role."
                     },
                     "items": {
                       "type": "array",
@@ -3503,7 +3582,8 @@
                         "properties": {
                           "contentId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The course, download, community or event the role is held on."
                           },
                           "contentType": {
                             "type": "string",
@@ -3515,13 +3595,16 @@
                             ]
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of that content item."
                           },
                           "roleKey": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The key of the role held there."
                           },
                           "roleName": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The name the organization uses for that role."
                           }
                         },
                         "required": [
@@ -3533,23 +3616,23 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The roles they hold on content items."
+                      "description": "The roles they hold on content items, oldest first. Empty when they hold none."
                     },
                     "entitlementCount": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The grants made to them, whatever their status."
+                      "description": "How many grants were made to them, whatever the status of each."
                     },
                     "avgProgress": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                      "description": "0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course."
                     },
                     "lastActiveAt": {
                       "nullable": true,
-                      "description": "Their newest progress in any course.",
+                      "description": "When their progress in any course last changed. Null when they have none.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -3755,7 +3838,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`. The role must list the item's type as a level. Needs every permission the old and the new role give there.",
+        "description": "Requires `people:write`; 403 without it. Gives the person a role on one course, download, community or event, in place of any role they held there, and emits `organization.role.assigned` when it changed. Needs every permission the old and the new role give on that item (403 names the missing ones). Nobody changes their own roles (403). Returns the person as `getPerson` reads them afterwards. 400 when the body is invalid. 404 when the organization has no such person, content item or role. 409 when the role is Owner or Member, or does not list the item's type as a level.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3805,24 +3888,27 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
                     },
                     "firstName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "email": {
                       "nullable": true,
-                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                       "type": "string"
                     },
                     "image": {
                       "nullable": true,
-                      "description": "The profile photo the person set; null when invited.",
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
                     "status": {
@@ -3830,17 +3916,18 @@
                       "enum": [
                         "invited",
                         "active"
-                      ]
+                      ],
+                      "description": "`invited` until the person accepts their invite, `active` from then on."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "Null until the person accepts their invite.",
+                      "description": "When the person joined the organization. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "invitedAt": {
                       "nullable": true,
-                      "description": "When their pending invite was made.",
+                      "description": "When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -3848,10 +3935,12 @@
                       "type": "object",
                       "properties": {
                         "key": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The role key, such as `member` or `instructor`."
                         },
                         "name": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The name the organization uses for the role."
                         }
                       },
                       "required": [
@@ -3859,10 +3948,11 @@
                         "name"
                       ],
                       "additionalProperties": false,
-                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                      "description": "Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite."
                     },
                     "isOwner": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the person holds the owner role."
                     },
                     "items": {
                       "type": "array",
@@ -3871,7 +3961,8 @@
                         "properties": {
                           "contentId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The course, download, community or event the role is held on."
                           },
                           "contentType": {
                             "type": "string",
@@ -3883,13 +3974,16 @@
                             ]
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of that content item."
                           },
                           "roleKey": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The key of the role held there."
                           },
                           "roleName": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The name the organization uses for that role."
                           }
                         },
                         "required": [
@@ -3901,23 +3995,23 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The roles they hold on content items."
+                      "description": "The roles they hold on content items, oldest first. Empty when they hold none."
                     },
                     "entitlementCount": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The grants made to them, whatever their status."
+                      "description": "How many grants were made to them, whatever the status of each."
                     },
                     "avgProgress": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                      "description": "0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course."
                     },
                     "lastActiveAt": {
                       "nullable": true,
-                      "description": "Their newest progress in any course.",
+                      "description": "When their progress in any course last changed. Null when they have none.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -4121,7 +4215,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`.",
+        "description": "Requires `people:write`; 403 without it. Removes the role the person holds on one content item and emits `organization.role.unassigned`; their org role stays. Needs every permission the role gives on that item (403 names the missing ones). Nobody changes their own roles (403). Returns the person as `getPerson` reads them afterwards. 404 when the person holds no role on that item.",
         "parameters": [
           {
             "schema": {
@@ -4150,24 +4244,27 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
                     },
                     "firstName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
                     "email": {
                       "nullable": true,
-                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                       "type": "string"
                     },
                     "image": {
                       "nullable": true,
-                      "description": "The profile photo the person set; null when invited.",
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
                     "status": {
@@ -4175,17 +4272,18 @@
                       "enum": [
                         "invited",
                         "active"
-                      ]
+                      ],
+                      "description": "`invited` until the person accepts their invite, `active` from then on."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "Null until the person accepts their invite.",
+                      "description": "When the person joined the organization. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "invitedAt": {
                       "nullable": true,
-                      "description": "When their pending invite was made.",
+                      "description": "When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -4193,10 +4291,12 @@
                       "type": "object",
                       "properties": {
                         "key": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The role key, such as `member` or `instructor`."
                         },
                         "name": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The name the organization uses for the role."
                         }
                       },
                       "required": [
@@ -4204,10 +4304,11 @@
                         "name"
                       ],
                       "additionalProperties": false,
-                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                      "description": "Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite."
                     },
                     "isOwner": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the person holds the owner role."
                     },
                     "items": {
                       "type": "array",
@@ -4216,7 +4317,8 @@
                         "properties": {
                           "contentId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The course, download, community or event the role is held on."
                           },
                           "contentType": {
                             "type": "string",
@@ -4228,13 +4330,16 @@
                             ]
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of that content item."
                           },
                           "roleKey": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The key of the role held there."
                           },
                           "roleName": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The name the organization uses for that role."
                           }
                         },
                         "required": [
@@ -4246,23 +4351,23 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The roles they hold on content items."
+                      "description": "The roles they hold on content items, oldest first. Empty when they hold none."
                     },
                     "entitlementCount": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The grants made to them, whatever their status."
+                      "description": "How many grants were made to them, whatever the status of each."
                     },
                     "avgProgress": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                      "description": "0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course."
                     },
                     "lastActiveAt": {
                       "nullable": true,
-                      "description": "Their newest progress in any course.",
+                      "description": "When their progress in any course last changed. Null when they have none.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -4443,7 +4548,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Each holder comes with their name, email and photo, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite. Oldest assignment first.",
+        "description": "Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. The page is empty for an id the organization has no content item with. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -4491,17 +4596,21 @@
                         "properties": {
                           "orgUserId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The person who holds the role."
                           },
                           "roleKey": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The key of the role they hold on the content item."
                           },
                           "roleName": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The name the organization uses for that role."
                           },
                           "contentId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The content item the role is held on."
                           },
                           "contentType": {
                             "type": "string",
@@ -4514,24 +4623,27 @@
                           },
                           "firstName": {
                             "nullable": true,
+                            "description": "Null for an invited person and when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
+                            "description": "Null for an invited person and when not set.",
                             "type": "string"
                           },
                           "email": {
                             "nullable": true,
-                            "description": "An invited person's email is the one on the organization's own invite.",
+                            "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                             "type": "string"
                           },
                           "image": {
                             "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
                           "communityMember": {
                             "nullable": true,
-                            "description": "On a community, whether the holder can open it; null on other content.",
+                            "description": "On a community, whether the holder can open it: an active grant opens the published community to them, or a role lets them read it. Null on other content.",
                             "type": "boolean"
                           }
                         },
