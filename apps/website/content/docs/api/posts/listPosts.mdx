@@ -19,12 +19,13 @@ _openapi:
           space, its author and their badge, the reaction counts and the
           caller's own reaction, the number of published comments, the caller's
           follow or mute and bookmark, the people it mentions and links to its
-          cover and the files its body shows; `flags` holds its open flags for a
-          moderator and is null for anyone else. Filter with `status`,
-          `spaceId`, `topicId`, `author`, `bookmarked` and `flagged`; a filter
-          never refuses, it keeps fewer rows, except `flagged`, which requires
-          `communities:moderate` on the community. Sort with `sort`; `pinned`
-          when absent. 403 when `flagged` is sent without
+          cover and the files its body shows. A moderator reads a post's flags
+          through `listFlags`. Filter with `status`, `spaceId`, `topicId`,
+          `author`, `bookmarked` and `flagged`; a filter never refuses, it keeps
+          fewer rows, except `flagged`, which requires `communities:moderate` on
+          the community. Sort with `sort`; `pinned` when absent; the `flaggedAt`
+          sort requires `communities:moderate` on the community. 403 when
+          `flagged` or the `flaggedAt` sort is sent without
           `communities:moderate`. 404 when the community does not exist or the
           caller is not a member of it."
 ---

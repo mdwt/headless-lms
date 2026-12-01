@@ -1,5 +1,5 @@
 ---
-description: "PUT /api/posts/{postId}/reactions. Turn reactions on or off for a post. Headless LMS Posts API reference."
+description: "PUT /api/posts/{postId}/reaction-policy. Turn reactions on or off for a post. Headless LMS Posts API reference."
 title: Turn reactions on or off for a post
 full: true
 _openapi:
@@ -25,7 +25,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/posts/{postId}/reactions","method":"put"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/posts/{postId}/reaction-policy","method":"put"}]} showDescription />
     </>
   );
 }

@@ -2996,7 +2996,7 @@
     {
       "name": "list_comments",
       "title": "List comments",
-      "description": "Page through the comments you moderate: those on the activities of the courses you hold courses:moderate on and on the posts you can see in the communities you hold communities:moderate on, in every status. Each comment comes with its author and their badge, the activity and course or the post, space and community it is on, its body (also when removed), reaction counts, the people it mentions and its open flags with who raised each; a comment on an activity carries the author's email. A reply names its top-level comment in parentId. counts holds how many matching comments are pending, published, removed and flagged, whatever status and flagged are. Filter by search (text in the body), status, flagged (true: at least one open flag; false: none), courseId, communityId, activityId or orgUserId (the author). Sort by createdAt, updatedAt, status or title, with - in front for descending; newest first by default. Needs courses:moderate or communities:moderate somewhere.",
+      "description": "Page through the comments you moderate: those on the activities of the courses you hold courses:moderate on and on the posts you can see in the communities you hold communities:moderate on, in every status. Each comment comes with its author and their badge, the activity and course or the post, space and community it is on, its body and mentions (also when removed), reaction counts and its open flags with who raised each, oldest first. A reply names its top-level comment in parentId. counts holds how many matching comments are pending, published, removed and flagged, whatever status and flagged are. Filter by search (text in the body), status, flagged (true: at least one open flag; false: none), courseId, communityId, activityId or orgUserId (the author). Sort by createdAt, updatedAt, status or title, with - in front for descending; newest first by default. Needs courses:moderate or communities:moderate somewhere.",
       "group": "Comments",
       "kind": "read",
       "idempotent": true,
@@ -3067,7 +3067,7 @@
     {
       "name": "create_activity_comment",
       "title": "Comment on an activity",
-      "description": "Write a comment on an activity as yourself, or a reply when parentId names a published top-level comment on the same activity. Needs a grant that opens the course or courses:read on it, and discussion on for the activity. The comment waits for review when the course requires it and you do not hold courses:moderate there. Returns the comment as it reads afterwards.",
+      "description": "Write a comment on an activity as yourself, or a reply when parentId names a published top-level comment on the same activity. Needs courses:read on the course, or a grant that opens it while the course and the activity are published, and discussion on for the activity. The comment waits for review when the course requires it and you do not hold courses:moderate there. Returns the comment as it reads afterwards.",
       "group": "Comments",
       "kind": "write",
       "idempotent": false,
@@ -3937,8 +3937,8 @@
     },
     {
       "name": "list_flags",
-      "title": "List flags",
-      "description": "Page through the open flags of a community: one row per open flag on a post, on a comment on a post or on a chat message. Each row has who raised the flag, why and when, the flagged item with its author, and the space or chat it is in. Items come in the order they were first flagged, oldest first, with all the open flags of an item next to each other. Filter by type (post, comment or message) or by spaceId. counts gives how many posts, comments and messages carry an open flag. Needs communities:moderate on the community, as a member of it.",
+      "title": "List flagged items",
+      "description": "Page through the flagged items of a community: one row per post, comment on a post or chat message with at least one open flag. Each row has every open flag on the item, oldest first, with who raised it, why and when; flaggedAt, when the oldest was raised; the item with its author and the people it mentions; and the space or chat it is in. Items come in the order they were first flagged, oldest first. Filter by type (post, comment or message), spaceId or itemId (one item). total and counts count flagged items, not flags. Needs communities:moderate on the community, as a member of it.",
       "group": "Community moderation",
       "kind": "read",
       "idempotent": true,
@@ -3966,20 +3966,26 @@
           "name": "type",
           "type": "\"post\" | \"comment\" | \"message\"",
           "required": false,
-          "description": "Keeps the flags on one kind of item: `post`, `comment` or `message`."
+          "description": "Keeps one kind of flagged item: `post`, `comment` or `message`."
         },
         {
           "name": "spaceId",
           "type": "string",
           "required": false,
-          "description": "Keeps the flags on posts in this space and on comments on those posts. A message is in no space, so no message flag is kept."
+          "description": "Keeps the flagged posts in this space and the flagged comments on those posts. A message is in no space, so no message is kept."
+        },
+        {
+          "name": "itemId",
+          "type": "string",
+          "required": false,
+          "description": "Keeps one item: the post, comment or message with this id. An item without an open flag gives an empty page."
         }
       ]
     },
     {
       "name": "list_posts",
       "title": "List posts",
-      "description": "Page through the posts of a community in the spaces the caller can open: published posts, the caller's own posts in every status and, with communities:moderate on the community, pending and removed posts. Each post comes with its space, author, reaction counts, comment count, mentions and, for a moderator, its open flags. Filter by status (status=pending lists the posts awaiting review), spaceId, topicId, author (me or an org user id), bookmarked or flagged (flagged needs communities:moderate). Sort by pinned (default), publishedAt, createdAt, bookmarkedAt or flaggedAt, with - in front for the reverse order. For a member of the community.",
+      "description": "Page through the posts of a community in the spaces the caller can open: published posts, the caller's own posts in every status and, with communities:moderate on the community, pending and removed posts. Each post comes with its space, author, reaction counts, comment count and mentions; a moderator reads its flags through list_flags. Filter by status (status=pending lists the posts awaiting review), spaceId, topicId, author (me or an org user id), bookmarked or flagged (flagged needs communities:moderate). Sort by pinned (default), publishedAt, createdAt, bookmarkedAt or flaggedAt (needs communities:moderate), with - in front for the reverse order. For a member of the community.",
       "group": "Community moderation",
       "kind": "read",
       "idempotent": true,
@@ -4007,7 +4013,7 @@
           "name": "sort",
           "type": "\"pinned\" | \"publishedAt\" | \"-publishedAt\" | \"createdAt\" | \"-createdAt\" | \"bookmarkedAt\" | \"-bookmarkedAt\" | \"flaggedAt\" | \"-flaggedAt\"",
           "required": false,
-          "description": "`pinned` when absent: pinned posts first, then newest published first, posts never published last. `publishedAt`: oldest published first, posts never published last. `createdAt`: oldest created first. `bookmarkedAt`: when the caller bookmarked the post, oldest first, posts they did not bookmark last. `flaggedAt`: when the oldest open flag was raised, oldest first, posts without one last; for a caller who does not hold `communities:moderate` on the community no post has one. Put `-` in front of any of the last four for the reverse order."
+          "description": "`pinned` when absent: pinned posts first, then newest published first, posts never published last. `publishedAt`: oldest published first, posts never published last. `createdAt`: oldest created first. `bookmarkedAt`: when the caller bookmarked the post, oldest first, posts they did not bookmark last. `flaggedAt`: when the oldest open flag was raised, oldest first, posts without one last; requires `communities:moderate` on the community, 403 otherwise. Put `-` in front of any of the last four for the reverse order."
         },
         {
           "name": "spaceId",
@@ -4141,7 +4147,7 @@
     {
       "name": "dismiss_message_flags",
       "title": "Dismiss message flags",
-      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat; its flags list is empty.",
+      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,
