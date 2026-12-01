@@ -44,12 +44,6 @@ export interface NotificationCategories {
   listFor(orgId: string, communityId: string | null): Promise<NotificationCategory[]>;
 }
 
-export interface NotificationTexts {
-  displayNames(orgId: string, orgUserIds: string[]): Promise<Record<string, string>>;
-  spaceNames(orgId: string, spaceIds: string[]): Promise<Record<string, string>>;
-  openSpaceNames(orgId: string, orgUserId: string, communityId: string): Promise<string[]>;
-}
-
 export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessageRecipients'> {
   threadParticipants(orgId: string, item: SubjectRef): Promise<string[]>;
   mutedAmong(orgId: string, item: SubjectRef, orgUserIds: string[], at: Date): Promise<string[]>;

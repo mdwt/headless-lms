@@ -370,6 +370,19 @@ export class OrganizationServiceImpl implements OrganizationService {
     return unique.length > 0 ? this.repo.findOrgUsersByIds(orgId, unique) : [];
   }
 
+  async displayNames(orgId: string, orgUserIds: string[]): Promise<Record<string, string>> {
+    const active = (await this.getOrgUsersByIds(orgId, orgUserIds)).filter(
+      (orgUser) => orgUser.status === 'active',
+    );
+    const names = await this.people.displayNames(active.map((orgUser) => orgUser.userId));
+    return Object.fromEntries(
+      active.flatMap((orgUser) => {
+        const name = names[orgUser.userId];
+        return name === undefined ? [] : [[orgUser.id, name]];
+      }),
+    );
+  }
+
   orgIds(): Promise<string[]> {
     return this.repo.listIds();
   }

@@ -105,6 +105,11 @@ export class IdentityServiceImpl implements IdentityService {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
   }
 
+  async displayNames(userIds: string[]): Promise<Record<string, string>> {
+    const unique = [...new Set(userIds)];
+    return unique.length > 0 ? this.repo.findDisplayNames(unique) : {};
+  }
+
   async sendPasswordReset(input: {
     email: string;
     url: string;

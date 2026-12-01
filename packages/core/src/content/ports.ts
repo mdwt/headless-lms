@@ -89,7 +89,7 @@ export interface ContentAssetReader {
 export interface CommunityReader {
   lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
   lookupSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
-  getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
+  getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null>;
 }
 
 export interface CommunityDigest {

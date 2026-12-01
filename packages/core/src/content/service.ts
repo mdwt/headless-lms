@@ -1294,9 +1294,8 @@ export class ContentService
     return this.repo.listSpaces(orgId, communityId);
   }
 
-  async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {
-    this.require(actor, 'communities:read', communityId);
-    const community = await this.repo.findCommunityById(actor.orgId, communityId);
+  async getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null> {
+    const community = await this.repo.findCommunityById(orgId, communityId);
     return community?.settings.dm ?? null;
   }
 

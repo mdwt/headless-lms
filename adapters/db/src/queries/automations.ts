@@ -168,7 +168,6 @@ function runOrder(sort: AutomationRunSort | undefined): SQL {
 }
 
 export type { AutomationsQueryPorts } from "./automations/notifications.js";
-export { DrizzleNotificationTexts } from "./automations/texts.js";
 
 export class DrizzleAutomationsQueries implements AutomationsQueries {
   constructor(

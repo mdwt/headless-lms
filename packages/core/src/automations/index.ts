@@ -75,7 +75,6 @@ export type {
   ChatDebounce,
   NotificationCategories,
   NotificationReads,
-  NotificationTexts,
   RecipientRule,
   NotificationsService,
   WebhookRequest,

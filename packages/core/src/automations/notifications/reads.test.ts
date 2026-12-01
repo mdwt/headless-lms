@@ -10,6 +10,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
   return {
     content: {
       lookupSpace: reject,
+      lookupSpaces: reject,
       lookupActivity: reject,
       lookupModule: reject,
       lookupEvent: reject,
@@ -23,6 +24,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       countActiveSpaceMembers: reject,
       communityIdsOpenedFor: reject,
       grant: reject,
+      openSpacesFor: reject,
       communityMemberIds: reject,
       grantedOrgUserIds: reject,
       contentLostBy: reject,
@@ -33,6 +35,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       systemActor: (orgId: string) => ({ id: 'system', orgId }) as never,
       holders: reject,
       findRole: reject,
+      displayNames: reject,
       getOrgUsersByIds: reject,
     },
     posts: { find: reject, publishedBetween: reject },
@@ -47,7 +50,6 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
     },
     settings: { switchedOn: reject },
     bodies: { parse: (body: string) => ({ text: body, mentions: [], assetIds: [] }) },
-    texts: { displayNames: reject, spaceNames: reject, openSpaceNames: reject },
     ...over,
   };
 }
@@ -240,11 +242,12 @@ describe('notificationReads', () => {
       { postId: 'pst_3', spaceId: 'spc_2', title: 'Hey', orgUserId: 'ou_sarah', commentCount: 1 },
     ]);
     const displayNames = vi.fn(async () => ({ ou_sarah: 'Sarah' }));
-    const spaceNames = vi.fn(async () => ({ spc_1: 'Announcements' }));
+    const lookupSpaces = vi.fn(async () => [{ id: 'spc_1', name: 'Announcements' }] as never);
     const reads = notificationReads(
       deps({
         posts: { ...base.posts, publishedBetween },
-        texts: { ...base.texts, displayNames, spaceNames },
+        organizations: { ...base.organizations, displayNames },
+        content: { ...base.content, lookupSpaces },
       }),
     );
     await expect(reads.postsPublished('org_1', 'cmy_1', from, to)).resolves.toEqual([
@@ -275,8 +278,8 @@ describe('notificationReads', () => {
     ]);
     expect(publishedBetween).toHaveBeenCalledWith('org_1', 'cmy_1', from, to);
     expect(displayNames).toHaveBeenCalledTimes(1);
-    expect(displayNames).toHaveBeenCalledWith('org_1', ['ou_sarah', 'ou_gone']);
-    expect(spaceNames).toHaveBeenCalledWith('org_1', ['spc_1', 'spc_2']);
+    expect(displayNames).toHaveBeenCalledWith('org_1', ['ou_sarah', 'ou_gone', 'ou_sarah']);
+    expect(lookupSpaces).toHaveBeenCalledWith('org_1', 'cmy_1');
   });
 
   it('keeps the community mail reads', async () => {
