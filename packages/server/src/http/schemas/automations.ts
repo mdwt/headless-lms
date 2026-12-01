@@ -78,7 +78,9 @@ export type AutomationRunListItem = z.infer<typeof AutomationRunListItem>;
 export const AutomationRunDetail = automationRunDetailSchema;
 export type AutomationRunDetail = z.infer<typeof AutomationRunDetail>;
 
-export const AutomationRunsQuery = PageQuery.extend({
+export const AutomationRunsQuery = z.object({
+  page: PageQuery.shape.page,
+  pageSize: PageQuery.shape.pageSize,
   status: AutomationRunStatus.optional().describe(
     'Keeps runs with this status: `running`, `completed` or `failed`.',
   ),

@@ -197,7 +197,7 @@ export const automationRunListItemSchema = z
     trigger: z.string().describe('The event type that started the run.'),
     eventId: idSchema.describe('The id of the event that started the run.'),
     event: automationRunEventSchema.describe(
-      'The event that started the run, as a webhook delivery of it carries it.',
+      'The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.',
     ),
     status: automationRunStatusSchema.describe(
       '`running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.',
