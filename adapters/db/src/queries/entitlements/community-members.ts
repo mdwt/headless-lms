@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { CommunityPeopleScope } from "@headless-lms/core/entitlements";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   CommunityMemberListItem,
@@ -7,9 +7,8 @@ import type {
   CommunityMembersQuery,
   Page,
 } from "@headless-lms/core/types";
-import { communityMember, communityMemberWith, opensEverySpace } from "../access.js";
+import { communityMember, opensEverySpace, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { standingOf } from "../reach.js";
 import { textArray } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
@@ -70,18 +69,13 @@ export async function listCommunityMembers(
   ports: EntitlementsQueryPorts,
   communityId: string,
   query: CommunityMembersQuery,
-  scope: CommunityPeopleScope,
+  scope: CommunityScope,
 ): Promise<Page<CommunityMemberListItem>> {
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const community = sql`${communityId}`;
-  const sees = communityMemberWith(
-    standingOf(scope, scope),
-    org,
-    sql`${scope.viewerId}`,
-    sql`c.id`,
-  );
+  const sees = communityMember(viewerStanding(scope), sql`c.id`);
   const conditions = conditionsOf(orgId, query);
   const result = await db.execute<CommunityMemberRecord>(sql`
     with viewer as (
@@ -92,13 +86,13 @@ export async function listCommunityMembers(
     ),
     member as (
       select cp.*,
-        ${opensEverySpace(defaults, org, sql`ou.id`, community)} as opens_every_space
+        ${opensEverySpace(personStanding(defaults, org, sql`ou.id`), community)} as opens_every_space
       from org_users ou
       cross join viewer v
       join lateral ${communityPerson(defaults, orgId, sql`ou.id`, community)} cp on true
       where ou.org_id = ${orgId}
         and v.found
-        and ${communityMember(defaults, org, sql`ou.id`, community)}
+        and ${communityMember(personStanding(defaults, org, sql`ou.id`), community)}
     ),
     matched as (
       select m.* from member m

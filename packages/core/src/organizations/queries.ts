@@ -1,5 +1,4 @@
-import type { Actor } from '../shared/actor.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import { scopeOf, type QueryAccess, type QueryScope } from '../shared/queries.js';
 import type {
   AppListItem,
   NotificationCategoryListInUse,
@@ -34,10 +33,6 @@ export interface OrganizationsQueries {
   listApps(scope: QueryScope): Promise<AppListItem[]>;
   getOrgApp(appId: string, scope: QueryScope): Promise<AppListItem>;
   getOrgNotificationCategories(scope: QueryScope): Promise<NotificationCategoryListInUse>;
-}
-
-function scopeOf(actor: Actor): QueryScope {
-  return { orgId: actor.orgId, viewerId: actor.id };
 }
 
 export const organizationsQueryAccess: QueryAccess<OrganizationsQueries> = {

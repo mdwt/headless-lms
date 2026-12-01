@@ -7,6 +7,7 @@ import type { CommunityAnalytics, Overview } from "@headless-lms/core/types";
 import {
   communityMember,
   grantIsActive,
+  personStanding,
   grantOpens,
   grantStatus,
   holdsActiveGrant,
@@ -130,7 +131,7 @@ export class DrizzleReportingQueries implements ReportingQueries {
         (
           select count(*)::int from org_users ou
           where ou.org_id = ${orgId}
-            and ${communityMember(this.ports.roles.defaults, orgId, sql`ou.id`, community)}
+            and ${communityMember(personStanding(this.ports.roles.defaults, orgId, sql`ou.id`), community)}
         ) as member_count,
         (select count(*)::int from author) as active_members,
         (

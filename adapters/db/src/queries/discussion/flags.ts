@@ -2,12 +2,12 @@ import { sql, type SQL } from "drizzle-orm";
 import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
 import {
   UNNAMED,
-  type CommunityScope,
   type FlagsPage,
   type FlagsQueries,
 } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type {
   ChatKind,
   CommentStatus,
@@ -18,13 +18,12 @@ import type {
   MentionView,
   PostStatus,
 } from "@headless-lms/core/types";
-import { communityMemberWith } from "../access.js";
+import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted } from "../page.js";
 import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
-import { postVisibleWith } from "./post-visible.js";
-import { standingOf } from "../reach.js";
+import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
 
 export interface FlagsQueryPorts {
@@ -149,8 +148,8 @@ export class DrizzleFlagsQueries implements FlagsQueries {
     const orgId = sql`${scope.orgId}`;
     const community = sql`${communityId}`;
     const badgeOf = (orgUserId: SQL) => badgeJson(defaults, orgId, orgUserId, community);
-    const standing = standingOf(scope.communities, scope);
-    const visible = (post: SQL) => postVisibleWith(standing, orgId, sql`${scope.viewerId}`, post);
+    const standing = viewerStanding(scope);
+    const visible = (post: SQL) => postVisible(standing, post);
     const narrowed: SQL[] = [];
     if (query.type !== undefined) {
       narrowed.push(sql`i.type = ${query.type}`);
@@ -203,7 +202,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
       select counted.total, counted.counts, paged.ordinal as position,
         (
           ${communityExists(orgId, community)}
-          and ${communityMemberWith(standing, orgId, sql`${scope.viewerId}`, community)}
+          and ${communityMember(standing, community)}
         ) as found,
         paged.type, paged.item_id, paged.flagged_at,
         (

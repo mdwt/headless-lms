@@ -7,10 +7,9 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { holdsActiveGrant } from "../access.js";
+import { covers, holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../organizations/sql.js";
-import { covers } from "../reach.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 
 export function opensByGrant(scope: ReadScope, item: SQL): SQL {

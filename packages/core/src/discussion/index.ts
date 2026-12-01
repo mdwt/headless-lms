@@ -83,8 +83,6 @@ export type {
   ReactionCounts,
   ReactionEmoji,
 } from './types.js';
-export { communityReach, communityScope } from './queries/scope.js';
-export type { CommunityScope, ContentReach, PermissionReach } from './queries/scope.js';
 export { MODERATOR_STATUSES, READER_STATUSES } from './post-visibility.js';
 export { commentsQueryAccess } from './queries/comments.js';
 export type { CommentsQueries, CommentsScope } from './queries/comments.js';

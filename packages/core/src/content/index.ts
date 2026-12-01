@@ -133,10 +133,8 @@ export type {
 } from './events.js';
 export { contentQueryAccess } from './queries.js';
 export type {
-  CommunitiesScope,
   ContentListScope,
   ContentQueries,
-  PermissionReach,
   ReadScope,
   SpacesScope,
 } from './queries.js';

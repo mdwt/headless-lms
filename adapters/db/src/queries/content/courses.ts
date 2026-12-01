@@ -12,11 +12,11 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
+import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
-import { covers } from "../reach.js";
 import { courseProgressOf } from "../progress/sql.js";
 import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
 

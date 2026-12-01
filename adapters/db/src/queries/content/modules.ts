@@ -9,12 +9,12 @@ import type {
   ModuleActivity,
   ModuleListItem,
 } from "@headless-lms/core/types";
+import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { seesItem } from "./catalog.js";
 import { activityIsPublished } from "../progress/sql.js";
 import { type ContentQueryPorts } from "./reach.js";
-import { covers } from "../reach.js";
 
 type ModuleRecord = {
   org_id: string | null;

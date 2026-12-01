@@ -1,7 +1,6 @@
 import type { AssetLinks, FileUrls } from '../../assets/index.js';
-import type { QueryAccess } from '../../shared/queries.js';
+import { communityScope, type CommunityScope, type QueryAccess } from '../../shared/queries.js';
 import type { Page, PostDetail, PostListItem, PostStatus, PostsQuery } from '../../types/index.js';
-import { communityScope, type CommunityScope } from './scope.js';
 
 export interface PostsQueries {
   listPosts(

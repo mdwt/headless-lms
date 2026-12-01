@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { CommunitiesScope } from "@headless-lms/core/content";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { digestScheduleSchema, dmSettingsDefaults } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -12,12 +12,11 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { communityMember, communityMemberWith } from "../access.js";
+import { communityMember, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
-import { standingOf } from "../reach.js";
 
 type CommunityRecord = Counted & {
   org_id: string;
@@ -82,13 +81,13 @@ function conditionsOf(filter: CommunitiesFilter): SQL[] {
 async function readCommunities(
   db: QueryDb,
   ports: ContentQueryPorts,
-  scope: CommunitiesScope,
+  scope: CommunityScope,
   filter: CommunitiesFilter,
   request: PageRequest,
 ): Promise<Page<CommunityListItem>> {
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
-  const standing = standingOf(scope, scope);
+  const standing = viewerStanding(scope);
   const result = await db.execute<CommunityRecord>(sql`
     with seen as (
       select c.org_id, c.id, c.title, c.slug, c.description, c.status, c.thumbnail_asset_id,
@@ -97,8 +96,8 @@ async function readCommunities(
           || case when jsonb_typeof(st.value -> 'dm') = 'object'
             then st.value -> 'dm' else '{}'::jsonb end as dm,
         st.value -> 'digest' as digest,
-        ${communityMemberWith(standing, org, sql`${scope.viewerId}`, sql`c.id`)} as member,
-        ${standing(sql`c.id`).reads} as reads
+        ${communityMember(standing, sql`c.id`)} as member,
+        ${standing.at(sql`c.id`).reads} as reads
       from communities c
       left join settings st
         on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS} and st.scope_id = c.id
@@ -129,7 +128,7 @@ async function readCommunities(
       select count(*)::int as total
       from org_users ou
       where ou.org_id = m.org_id
-        and ${communityMember(ports.roles.defaults, org, sql`ou.id`, sql`m.id`)}
+        and ${communityMember(personStanding(ports.roles.defaults, org, sql`ou.id`), sql`m.id`)}
     ) members on true
     left join lateral (
       select count(*)::int as total
@@ -179,7 +178,7 @@ export function listCommunities(
   db: QueryDb,
   ports: ContentQueryPorts,
   query: CommunitiesQuery,
-  scope: CommunitiesScope,
+  scope: CommunityScope,
 ): Promise<Page<CommunityListItem>> {
   const { page, pageSize, ...filter } = query;
   return readCommunities(db, ports, scope, filter, { page, pageSize });
@@ -189,7 +188,7 @@ export async function getCommunity(
   db: QueryDb,
   ports: ContentQueryPorts,
   communityId: string,
-  scope: CommunitiesScope,
+  scope: CommunityScope,
 ): Promise<CommunityDetail> {
   const found = await readCommunities(
     db,

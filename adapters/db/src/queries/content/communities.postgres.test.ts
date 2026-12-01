@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { CommunitiesScope, SpacesScope } from "@headless-lms/core/content";
+import type { SpacesScope } from "@headless-lms/core/content";
+import type { ContentReach } from "@headless-lms/core/shared/queries";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   communityDetailSchema,
@@ -68,20 +69,17 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
   const reader: SpacesScope = {
     orgId: org,
     viewerId: people.sarah,
-    reads: everywhere,
-    moderates: everywhere,
+    communities: { reads: everywhere, moderates: everywhere },
     linked: { course: everywhere, download: everywhere, community: everywhere, event: everywhere },
   };
   const member = (
     viewerId: string,
-    held: Partial<Pick<CommunitiesScope, "reads" | "moderates">> = {},
+    held: Partial<ContentReach> = {},
     linked: Partial<SpacesScope["linked"]> = {},
   ): SpacesScope => ({
     orgId: org,
     viewerId,
-    reads: none,
-    moderates: none,
-    ...held,
+    communities: { reads: none, moderates: none, ...held },
     linked: { course: none, download: none, community: none, event: none, ...linked },
   });
   const moderator = (viewerId: string) =>
@@ -210,7 +208,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     );
   }
 
-  async function list(scope: CommunitiesScope, query: Partial<CommunitiesQuery> = {}) {
+  async function list(scope: SpacesScope, query: Partial<CommunitiesQuery> = {}) {
     return queries.listCommunities({ page: 1, pageSize: 20, ...query }, scope);
   }
 

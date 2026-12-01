@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { CommunityScope, ContentReach } from "@headless-lms/core/discussion";
+import type { CommunityScope, ContentReach } from "@headless-lms/core/shared/queries";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   chatDetailSchema,

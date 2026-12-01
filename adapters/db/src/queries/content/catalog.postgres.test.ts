@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls, type AssetLinks } from "@headless-lms/core/assets";
-import type { ContentListScope, PermissionReach, ReadScope } from "@headless-lms/core/content";
+import type { ContentListScope, ReadScope } from "@headless-lms/core/content";
+import type { PermissionReach } from "@headless-lms/core/shared/queries";
 import {
   activityDetailSchema,
   activityListItemSchema,

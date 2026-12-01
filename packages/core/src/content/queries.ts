@@ -1,6 +1,14 @@
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
-import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
+import {
+  communityScope,
+  reachOf,
+  scopeOf,
+  type CommunityScope,
+  type PermissionReach,
+  type QueryAccess,
+  type QueryScope,
+} from '../shared/queries.js';
 import type {
   ActivityDetail,
   ActivityListItem,
@@ -31,8 +39,6 @@ import type {
   SpaceListItem,
 } from '../types/index.js';
 
-export type { PermissionReach };
-
 export interface ReadScope extends QueryScope {
   reads: PermissionReach;
 }
@@ -41,11 +47,7 @@ export interface ContentListScope extends QueryScope {
   types: { type: ContentType; reads: PermissionReach }[];
 }
 
-export interface CommunitiesScope extends ReadScope {
-  moderates: PermissionReach;
-}
-
-export interface SpacesScope extends CommunitiesScope {
+export interface SpacesScope extends CommunityScope {
   linked: {
     course: PermissionReach;
     download: PermissionReach;
@@ -70,9 +72,9 @@ export interface ContentQueries {
   getEventCalendarEntry(eventId: string, scope: ReadScope): Promise<EventCalendarEntry>;
   listCommunities(
     query: CommunitiesQuery,
-    scope: CommunitiesScope,
+    scope: CommunityScope,
   ): Promise<Page<CommunityListItem>>;
-  getCommunity(communityId: string, scope: CommunitiesScope): Promise<CommunityDetail>;
+  getCommunity(communityId: string, scope: CommunityScope): Promise<CommunityDetail>;
   listSpaces(communityId: string, scope: SpacesScope): Promise<SpaceListItem[]>;
   getSpace(spaceId: string, scope: SpacesScope): Promise<SpaceDetail>;
   getCommunityNotificationCategories(
@@ -81,20 +83,8 @@ export interface ContentQueries {
   ): Promise<NotificationCategoryListInUse>;
 }
 
-function scopeOf(actor: Actor): QueryScope {
-  return { orgId: actor.orgId, viewerId: actor.id };
-}
-
-function reachOf(actor: Actor, permissions: readonly Permission[]): PermissionReach {
-  const wheres = permissions.map((permission) => actor.permissions.where(permission));
-  return {
-    org: wheres.some((where) => where.org),
-    content: [...new Set(wheres.flatMap((where) => where.content))],
-  };
-}
-
 function readScope(actor: Actor, permission: Permission): ReadScope {
-  return { ...scopeOf(actor), reads: reachOf(actor, [permission]) };
+  return { ...scopeOf(actor), reads: reachOf(actor, permission) };
 }
 
 const CONTENT_READERS: Record<ContentType, readonly Permission[]> = {
@@ -110,7 +100,7 @@ function contentListScope(actor: Actor, query: ListContentQuery): ContentListSco
   const asked = query.type?.length ? [...new Set(query.type)] : undefined;
   const types: ContentListScope['types'] = [];
   for (const type of asked ?? CONTENT_TYPES) {
-    const reads = reachOf(actor, CONTENT_READERS[type]);
+    const reads = reachOf(actor, ...CONTENT_READERS[type]);
     if (reads.org || reads.content.length > 0) {
       types.push({ type, reads });
     } else if (asked) {
@@ -123,22 +113,15 @@ function contentListScope(actor: Actor, query: ListContentQuery): ContentListSco
   return { ...scopeOf(actor), types };
 }
 
-function communitiesScope(actor: Actor): CommunitiesScope {
-  return {
-    ...readScope(actor, 'communities:read'),
-    moderates: reachOf(actor, ['communities:moderate']),
-  };
-}
-
 function spacesScope(actor: Actor): SpacesScope {
-  const scope = communitiesScope(actor);
+  const scope = communityScope(actor);
   return {
     ...scope,
     linked: {
-      course: reachOf(actor, ['courses:read']),
-      download: reachOf(actor, ['downloads:read']),
-      community: scope.reads,
-      event: reachOf(actor, ['events:read']),
+      course: reachOf(actor, 'courses:read'),
+      download: reachOf(actor, 'downloads:read'),
+      community: scope.communities.reads,
+      event: reachOf(actor, 'events:read'),
     },
   };
 }
@@ -163,8 +146,8 @@ export const contentQueryAccess: QueryAccess<ContentQueries> = {
   listEvents: (actor) => readScope(actor, 'events:read'),
   getEvent: (actor) => readScope(actor, 'events:read'),
   getEventCalendarEntry: (actor) => readScope(actor, 'events:read'),
-  listCommunities: communitiesScope,
-  getCommunity: communitiesScope,
+  listCommunities: communityScope,
+  getCommunity: communityScope,
   listSpaces: spacesScope,
   getSpace: spacesScope,
   getCommunityNotificationCategories: (actor, communityId) => {

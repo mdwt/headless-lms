@@ -45,8 +45,7 @@ describe('entitlementsQueryAccess', () => {
     it('refuses nobody and leaves membership to the statement', () => {
       expect(scopeOf(actorWith(who))).toEqual({
         ...base,
-        reads: { org: false, content: [] },
-        moderates: { org: false, content: [] },
+        communities: { reads: { org: false, content: [] }, moderates: { org: false, content: [] } },
       });
     });
 
@@ -60,13 +59,14 @@ describe('entitlementsQueryAccess', () => {
 
       expect(scopeOf(moderator)).toEqual({
         ...base,
-        reads: { org: false, content: ['cmy_2'] },
-        moderates: { org: false, content: ['cmy_1'] },
+        communities: {
+          reads: { org: false, content: ['cmy_2'] },
+          moderates: { org: false, content: ['cmy_1'] },
+        },
       });
       expect(scopeOf(reader)).toEqual({
         ...base,
-        reads: { org: true, content: [] },
-        moderates: { org: false, content: [] },
+        communities: { reads: { org: true, content: [] }, moderates: { org: false, content: [] } },
       });
     });
   });

@@ -28,6 +28,7 @@ import {
   openItems,
   opensEverySpace,
   opensSpace,
+  personStanding,
 } from "./access.js";
 import { holdsPermission, personBadge, type PersonBadgeRecord } from "./organizations/sql.js";
 
@@ -641,7 +642,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     it("agrees with the entitlements service on who is a member of each community", async () => {
       for (const communityId of communities) {
         const members = await peopleWhere((orgId, orgUserId) =>
-          communityMember(ROLES, orgId, orgUserId, sql`${communityId}`),
+          communityMember(personStanding(ROLES, orgId, orgUserId), sql`${communityId}`),
         );
         expect(members).toEqual(
           (await entitlements.communityMembersAmong(org, communityId, ids)).sort(),
@@ -652,10 +653,10 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
 
     it("makes a member of whoever holds an active grant while the community is published, or reads it", async () => {
       const cohort = await peopleWhere((orgId, orgUserId) =>
-        communityMember(ROLES, orgId, orgUserId, sql`${items.cohort}`),
+        communityMember(personStanding(ROLES, orgId, orgUserId), sql`${items.cohort}`),
       );
       const draft = await peopleWhere((orgId, orgUserId) =>
-        communityMember(ROLES, orgId, orgUserId, sql`${items.draft}`),
+        communityMember(personStanding(ROLES, orgId, orgUserId), sql`${items.draft}`),
       );
       const granted = await peopleWhere((orgId, orgUserId) =>
         holdsCommunityGrant(orgId, orgUserId, sql`${items.draft}`),
@@ -681,14 +682,14 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     it("agrees with the entitlements service on who opens every space", async () => {
       for (const communityId of communities) {
         const openers = await peopleWhere((orgId, orgUserId) =>
-          opensEverySpace(ROLES, orgId, orgUserId, sql`${communityId}`),
+          opensEverySpace(personStanding(ROLES, orgId, orgUserId), sql`${communityId}`),
         );
         expect(openers).toEqual((await entitlements.everySpaceOpeners(org, communityId)).sort());
       }
       expect(
         named(
           await peopleWhere((orgId, orgUserId) =>
-            opensEverySpace(ROLES, orgId, orgUserId, sql`${items.cohort}`),
+            opensEverySpace(personStanding(ROLES, orgId, orgUserId), sql`${items.cohort}`),
           ),
         ),
       ).toEqual(["james", "liam", "noah", "sarah"]);
@@ -697,7 +698,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     it("agrees with the entitlements service on who opens each space", async () => {
       for (const spaceId of Object.values(spaces)) {
         const openers = await peopleWhere((orgId, orgUserId) =>
-          opensSpace(ROLES, orgId, orgUserId, sql`${spaceId}`),
+          opensSpace(personStanding(ROLES, orgId, orgUserId), sql`${spaceId}`),
         );
         expect(openers).toEqual((await entitlements.spaceOpenersAmong(org, spaceId, ids)).sort());
       }
@@ -707,7 +708,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       const openers = async (spaceId: string) =>
         named(
           await peopleWhere((orgId, orgUserId) =>
-            opensSpace(ROLES, orgId, orgUserId, sql`${spaceId}`),
+            opensSpace(personStanding(ROLES, orgId, orgUserId), sql`${spaceId}`),
           ),
         );
 

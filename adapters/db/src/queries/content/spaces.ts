@@ -13,16 +13,16 @@ import type {
 } from "@headless-lms/core/types";
 import {
   communityMember,
-  communityMemberWith,
+  covers,
   holdsCommunityGrant,
   opensEverySpace,
-  opensEverySpaceWith,
-  opensSpaceWith,
+  opensSpace,
+  personStanding,
+  viewerStanding,
 } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { imageUrl, type ContentQueryPorts } from "./reach.js";
-import { covers, standingOf } from "../reach.js";
 
 interface TopicRecord {
   orgId: string;
@@ -103,18 +103,17 @@ async function readSpaces(
       : sql`(select one.community_id from spaces one where one.org_id = ${scope.orgId} and one.id = ${target.spaceId})`;
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
-  const viewer = sql`${scope.viewerId}`;
-  const standing = standingOf(scope, scope);
+  const standing = viewerStanding(scope);
   const defaults = ports.roles.defaults;
   const result = await db.execute<SpaceRecord>(sql`
     with community as (
       select c.org_id, c.id, c.status = 'published' as published,
-        ${standing(sql`c.id`).reads} as reads,
-        ${opensEverySpaceWith(standing, org, viewer, sql`c.id`)} as every_space
+        ${standing.at(sql`c.id`).reads} as reads,
+        ${opensEverySpace(standing, sql`c.id`)} as every_space
       from communities c
       where c.org_id = ${orgId}
         and c.id = ${communityId}
-        and ${communityMemberWith(standing, org, viewer, sql`c.id`)}
+        and ${communityMember(standing, sql`c.id`)}
     )
     select community.published as community_published,
       s.org_id, s.id, s.community_id, s.name, s.seq, s.access_rule,
@@ -151,13 +150,13 @@ async function readSpaces(
     left join space_members place
       on place.org_id = s.org_id and place.space_id = s.id and place.org_user_id = ${scope.viewerId}
     left join lateral (
-      select ${opensSpaceWith(standing, org, viewer, sql`s.id`)} as opens
+      select ${opensSpace(standing, sql`s.id`)} as opens
     ) access on true
     left join lateral (
       select count(*)::int as total
       from org_users ou
       where ou.org_id = community.org_id
-        and ${communityMember(defaults, org, sql`ou.id`, sql`community.id`)}
+        and ${communityMember(personStanding(defaults, org, sql`ou.id`), sql`community.id`)}
     ) members on true
     left join lateral (
       select count(*)::int as total
@@ -166,7 +165,7 @@ async function readSpaces(
         and seat.space_id = s.id
         and seat.status = 'active'
         and ${holdsCommunityGrant(org, sql`seat.org_user_id`, sql`s.community_id`)}
-        and not ${opensEverySpace(defaults, org, sql`seat.org_user_id`, sql`s.community_id`)}
+        and not ${opensEverySpace(personStanding(defaults, org, sql`seat.org_user_id`), sql`s.community_id`)}
     ) seated on true
     left join lateral (
       select json_agg(json_build_object(

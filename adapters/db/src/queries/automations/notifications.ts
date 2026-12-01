@@ -21,21 +21,22 @@ import type {
   Scope,
 } from "@headless-lms/core/types";
 import {
-  communityMemberWith,
+  communityMember,
+  covers,
   grantIsActive,
   holdsActiveGrant,
-  opensSpaceWith,
-  type CommunityStandingOf,
+  opensSpace,
+  viewerStanding,
+  type Standing,
 } from "../access.js";
 import { CONTENT_SETTINGS } from "../content/reach.js";
 import { notificationFilter } from "../../repositories/automations/notification-filter.js";
 import type { QueryDb } from "../db.js";
-import { postVisibleWith } from "../discussion/post-visible.js";
+import { postVisible } from "../discussion/post-visible.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { grantOpensLesson } from "../lessons.js";
 import { personBadge, toDate } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
-import { covers, standingOf } from "../reach.js";
 
 export interface AutomationsQueryPorts {
   roles: OrgRoleSet;
@@ -90,7 +91,7 @@ type CountsRecord = {
 interface Viewer {
   org: SQL;
   viewer: SQL;
-  standing: CommunityStandingOf;
+  standing: Standing;
   scope: NotificationsScope;
   ports: AutomationsQueryPorts;
 }
@@ -99,7 +100,7 @@ function viewerOf(scope: NotificationsScope, ports: AutomationsQueryPorts): View
   return {
     org: sql`${scope.orgId}`,
     viewer: sql`${scope.viewerId}`,
-    standing: standingOf(scope.communities, scope),
+    standing: viewerStanding(scope),
     scope,
     ports,
   };
@@ -111,7 +112,7 @@ function activityTitle(activity: SQL): SQL<string> {
 }
 
 function postShown(v: Viewer, post: SQL): SQL {
-  return postVisibleWith(v.standing, v.org, v.viewer, post);
+  return postVisible(v.standing, post);
 }
 
 function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
@@ -213,12 +214,12 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       select it_community.title, null
       from communities it_community
       where ${type} = 'community' and it_community.org_id = ${org} and it_community.id = ${id}
-        and ${communityMemberWith(v.standing, org, viewer, sql`it_community.id`)}
+        and ${communityMember(v.standing, sql`it_community.id`)}
       union all
       select it_space.name, null
       from spaces it_space
       where ${type} = 'space' and it_space.org_id = ${org} and it_space.id = ${id}
-        and ${opensSpaceWith(v.standing, org, viewer, sql`it_space.id`)}
+        and ${opensSpace(v.standing, sql`it_space.id`)}
       union all
       select it_post.title, null
       from posts it_post
@@ -245,7 +246,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
           or (
             it_comment.post_id is not null
             and it_comment.community_id is not null
-            and ${v.standing(sql`it_comment.community_id`).moderates}
+            and ${v.standing.at(sql`it_comment.community_id`).moderates}
           )
           or (
             it_lesson.id is not null
@@ -305,7 +306,7 @@ function visibleTo(v: Viewer): SQL {
       and n.in_app
       and (
         n.community_id is null
-        or ${communityMemberWith(v.standing, v.org, v.viewer, sql`n.community_id`)}
+        or ${communityMember(v.standing, sql`n.community_id`)}
       )
   )`;
 }
@@ -485,7 +486,7 @@ export async function getUnreadCounts(
           group by u.community_id
         ) counted on counted.community_id = c.id
         where c.org_id = ${v.org}
-          and ${communityMemberWith(v.standing, v.org, v.viewer, sql`c.id`)}
+          and ${communityMember(v.standing, sql`c.id`)}
       ), '[]'::json) as communities
   `);
   const [row] = result.rows;

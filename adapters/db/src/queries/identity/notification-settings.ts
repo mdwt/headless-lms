@@ -13,10 +13,9 @@ import type {
   NotificationSettings,
   StoredSetting,
 } from "@headless-lms/core/types";
-import { communityMemberWith, opensSpaceWith } from "../access.js";
+import { communityMember, opensSpace, viewerStanding } from "../access.js";
 import { CONTENT_SETTINGS } from "../content/reach.js";
 import type { QueryDb } from "../db.js";
-import { standingOf } from "../reach.js";
 
 const ORGANIZATIONS_SETTINGS = "organizations";
 
@@ -82,8 +81,7 @@ export async function getCommunityNotificationSettings(
   scope: CommunityNotificationSettingsScope,
 ): Promise<CommunityNotificationSettings> {
   const org = sql`${scope.orgId}`;
-  const viewer = sql`${scope.viewerId}`;
-  const standing = standingOf(scope.communities, scope);
+  const standing = viewerStanding(scope);
   const result = await db.execute<CommunitySettingsRecord>(sql`
     select st.value -> 'notificationCategories' as categories,
       st.value -> 'digest' as digest,
@@ -93,14 +91,14 @@ export async function getCommunityNotificationSettings(
         from spaces s
         where s.org_id = c.org_id
           and s.community_id = c.id
-          and ${opensSpaceWith(standing, org, viewer, sql`s.id`)}
+          and ${opensSpace(standing, sql`s.id`)}
       ), '[]'::json) as spaces
     from communities c
     left join settings st
       on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS} and st.scope_id = c.id
     where c.org_id = ${org}
       and c.id = ${communityId}
-      and ${communityMemberWith(standing, org, viewer, sql`c.id`)}
+      and ${communityMember(standing, sql`c.id`)}
   `);
   const [row] = result.rows;
   if (!row) {

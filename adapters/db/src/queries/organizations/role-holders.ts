@@ -7,7 +7,7 @@ import type {
   RoleHolderListItem,
   RoleHoldersQuery,
 } from "@headless-lms/core/types";
-import { communityMember } from "../access.js";
+import { communityMember, personStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { defaultRoleCte, personCtes, roleCte, type OrganizationsQueryPorts } from "./sql.js";
@@ -55,10 +55,7 @@ export async function listRoleHolders(
       paged.content_id, paged.content_type,
       p.first_name, p.last_name, p.email, p.image_asset_id,
       case when paged.content_type = 'community' then ${communityMember(
-        ports.roles.defaults,
-        sql`${orgId}`,
-        sql`paged.org_user_id`,
-        sql`paged.content_id`,
+        personStanding(ports.roles.defaults, sql`${orgId}`, sql`paged.org_user_id`), sql`paged.content_id`,
       )} end as community_member
     from (
       select count(*)::int as total,

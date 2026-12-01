@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { CommunityPeopleScope } from "@headless-lms/core/entitlements";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   SpaceMemberCounts,
@@ -11,9 +11,14 @@ import type {
   SpaceMembersPage,
   SpaceMembersQuery,
 } from "@headless-lms/core/types";
-import { holdsCommunityGrant, opensEverySpace, opensSpaceWith } from "../access.js";
+import {
+  holdsCommunityGrant,
+  opensEverySpace,
+  opensSpace,
+  personStanding,
+  viewerStanding,
+} from "../access.js";
 import type { QueryDb } from "../db.js";
-import { standingOf } from "../reach.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
@@ -74,14 +79,14 @@ export async function listSpaceMembers(
   ports: EntitlementsQueryPorts,
   spaceId: string,
   query: SpaceMembersQuery,
-  scope: CommunityPeopleScope,
+  scope: CommunityScope,
 ): Promise<SpaceMembersPage> {
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const sees = sql`(
-    ${standingOf(scope, scope)(sql`s.community_id`).moderates}
-    or ${opensSpaceWith(standingOf(scope, scope), org, sql`${scope.viewerId}`, sql`s.id`)}
+    ${viewerStanding(scope).at(sql`s.community_id`).moderates}
+    or ${opensSpace(viewerStanding(scope), sql`s.id`)}
   )`;
   const search = query.search?.trim();
   const result = await db.execute<SpaceMemberRecord>(sql`
@@ -101,9 +106,9 @@ export async function listSpaceMembers(
       where sm.org_id = ${orgId}
         and sm.space_id = ${spaceId}
         and v.found
-        and (${standingOf(scope, scope)(sql`sm.community_id`).moderates} or sm.status = 'active')
+        and (${viewerStanding(scope).at(sql`sm.community_id`).moderates} or sm.status = 'active')
         and ${seated(org)}
-        and not ${opensEverySpace(defaults, org, sql`sm.org_user_id`, sql`sm.community_id`)}
+        and not ${opensEverySpace(personStanding(defaults, org, sql`sm.org_user_id`), sql`sm.community_id`)}
     ),
     searched as (
       select p.* from placement p
@@ -157,17 +162,17 @@ export async function getSpaceMember(
   ports: EntitlementsQueryPorts,
   spaceId: string,
   orgUserId: string,
-  scope: CommunityPeopleScope,
+  scope: CommunityScope,
 ): Promise<SpaceMemberDetail> {
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const viewer = sql`${scope.viewerId}`;
   const sees = sql`(
-    ${standingOf(scope, scope)(sql`sm.community_id`).moderates}
+    ${viewerStanding(scope).at(sql`sm.community_id`).moderates}
     or sm.org_user_id = ${viewer}
     or (
       sm.status = 'active'
-      and ${opensSpaceWith(standingOf(scope, scope), sql`${orgId}`, viewer, sql`sm.space_id`)}
+      and ${opensSpace(viewerStanding(scope), sql`sm.space_id`)}
     )
   )`;
   const result = await db.execute<PlacementRecord>(sql`

@@ -1,7 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
+import type { CommunityScope, PermissionReach } from "@headless-lms/core/shared/queries";
 import type { GrantStatus } from "@headless-lms/core/types";
-import { holdsPermission } from "./organizations/sql.js";
+import { holdsPermission, textArray } from "./organizations/sql.js";
 
 export function grantIsActive(grant: SQL): SQL {
   return sql`(${grant}.status = 'active' and (${grant}.expires_at is null or ${grant}.expires_at > now()))`;
@@ -66,59 +67,81 @@ export function holdsCommunityGrant(orgId: SQL, orgUserId: SQL, communityId: SQL
   )`;
 }
 
+export function covers(reach: PermissionReach, contentId: SQL): SQL {
+  if (reach.org) {
+    return sql`true`;
+  }
+  return reach.content.length > 0
+    ? sql`${contentId} = any(${textArray(reach.content)})`
+    : sql`false`;
+}
+
 export interface CommunityStanding {
   reads: SQL;
   moderates: SQL;
 }
 
-export type CommunityStandingOf = (communityId: SQL) => CommunityStanding;
+export interface Standing {
+  orgId: SQL;
+  orgUserId: SQL;
+  at(communityId: SQL): CommunityStanding;
+}
 
-export function assignedStanding(
+export function viewerStanding(scope: CommunityScope): Standing {
+  const orgId = sql`${scope.orgId}`;
+  const orgUserId = sql`${scope.viewerId}`;
+  const reach = scope.communities;
+  const moderatesAnywhere = reach.moderates.org || reach.moderates.content.length > 0;
+  return {
+    orgId,
+    orgUserId,
+    at: (communityId) => {
+      const reads = covers(reach.reads, communityId);
+      return {
+        reads,
+        moderates: moderatesAnywhere
+          ? sql`(${covers(reach.moderates, communityId)} and (${reads} or ${holdsCommunityGrant(orgId, orgUserId, communityId)}))`
+          : sql`false`,
+      };
+    },
+  };
+}
+
+export function personStanding(
   defaults: readonly RoleDefinition[],
   orgId: SQL,
   orgUserId: SQL,
-): CommunityStandingOf {
-  return (communityId) => ({
-    reads: holdsPermission(defaults, "communities:read", orgId, orgUserId, communityId),
-    moderates: holdsPermission(defaults, "communities:moderate", orgId, orgUserId, communityId),
-  });
+): Standing {
+  return {
+    orgId,
+    orgUserId,
+    at: (communityId) => ({
+      reads: holdsPermission(defaults, "communities:read", orgId, orgUserId, communityId),
+      moderates: holdsPermission(defaults, "communities:moderate", orgId, orgUserId, communityId),
+    }),
+  };
 }
 
-export function communityMemberWith(
-  standing: CommunityStandingOf,
-  orgId: SQL,
-  orgUserId: SQL,
-  communityId: SQL,
-): SQL {
-  return sql`(${standing(communityId).reads} or ${holdsCommunityGrant(orgId, orgUserId, communityId)})`;
+export function communityMember(who: Standing, communityId: SQL): SQL {
+  return sql`(${who.at(communityId).reads} or ${holdsCommunityGrant(who.orgId, who.orgUserId, communityId)})`;
 }
 
-export function opensEverySpaceWith(
-  standing: CommunityStandingOf,
-  orgId: SQL,
-  orgUserId: SQL,
-  communityId: SQL,
-): SQL {
-  const { reads, moderates } = standing(communityId);
-  return sql`(${reads} or (${moderates} and ${holdsCommunityGrant(orgId, orgUserId, communityId)}))`;
+export function opensEverySpace(who: Standing, communityId: SQL): SQL {
+  const { reads, moderates } = who.at(communityId);
+  return sql`(${reads} or (${moderates} and ${holdsCommunityGrant(who.orgId, who.orgUserId, communityId)}))`;
 }
 
-export function opensSpaceWith(
-  standing: CommunityStandingOf,
-  orgId: SQL,
-  orgUserId: SQL,
-  spaceId: SQL,
-): SQL {
+export function opensSpace(who: Standing, spaceId: SQL): SQL {
   const communityId = sql`os_space.community_id`;
-  const { reads, moderates } = standing(communityId);
+  const { reads, moderates } = who.at(communityId);
   return sql`exists (
     select 1 from spaces os_space
-    where os_space.org_id = ${orgId}
+    where os_space.org_id = ${who.orgId}
       and os_space.id = ${spaceId}
       and (
         ${reads}
         or (
-          ${holdsCommunityGrant(orgId, orgUserId, communityId)}
+          ${holdsCommunityGrant(who.orgId, who.orgUserId, communityId)}
           and (
             ${moderates}
             or os_space.access_rule = 'all_members'
@@ -126,48 +149,11 @@ export function opensSpaceWith(
               select 1 from space_members os_place
               where os_place.org_id = os_space.org_id
                 and os_place.space_id = os_space.id
-                and os_place.org_user_id = ${orgUserId}
+                and os_place.org_user_id = ${who.orgUserId}
                 and os_place.status = 'active'
             )
           )
         )
       )
   )`;
-}
-
-export function communityMember(
-  defaults: readonly RoleDefinition[],
-  orgId: SQL,
-  orgUserId: SQL,
-  communityId: SQL,
-): SQL {
-  return communityMemberWith(
-    assignedStanding(defaults, orgId, orgUserId),
-    orgId,
-    orgUserId,
-    communityId,
-  );
-}
-
-export function opensEverySpace(
-  defaults: readonly RoleDefinition[],
-  orgId: SQL,
-  orgUserId: SQL,
-  communityId: SQL,
-): SQL {
-  return opensEverySpaceWith(
-    assignedStanding(defaults, orgId, orgUserId),
-    orgId,
-    orgUserId,
-    communityId,
-  );
-}
-
-export function opensSpace(
-  defaults: readonly RoleDefinition[],
-  orgId: SQL,
-  orgUserId: SQL,
-  spaceId: SQL,
-): SQL {
-  return opensSpaceWith(assignedStanding(defaults, orgId, orgUserId), orgId, orgUserId, spaceId);
 }

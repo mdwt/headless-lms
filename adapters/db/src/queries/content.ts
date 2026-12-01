@@ -1,5 +1,4 @@
 import type {
-  CommunitiesScope,
   ContentListScope,
   ContentQueries,
   ReadScope,
@@ -43,6 +42,7 @@ import { getActivity, listActivities, listModules } from "./content/modules.js";
 import type { ContentQueryPorts } from "./content/reach.js";
 import { getCommunityNotificationCategories } from "./content/notification-categories.js";
 import { getSpace, listSpaces } from "./content/spaces.js";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type { QueryDb } from "./db.js";
 
 export type { ContentQueryPorts } from "./content/reach.js";
@@ -107,12 +107,12 @@ export class DrizzleContentQueries implements ContentQueries {
 
   listCommunities(
     query: CommunitiesQuery,
-    scope: CommunitiesScope,
+    scope: CommunityScope,
   ): Promise<Page<CommunityListItem>> {
     return listCommunities(this.db, this.ports, query, scope);
   }
 
-  getCommunity(communityId: string, scope: CommunitiesScope): Promise<CommunityDetail> {
+  getCommunity(communityId: string, scope: CommunityScope): Promise<CommunityDetail> {
     return getCommunity(this.db, this.ports, communityId, scope);
   }
 

@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { CommunityPeopleScope } from "@headless-lms/core/entitlements";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   communityMemberListItemSchema,
@@ -10,6 +9,7 @@ import {
   spaceMembersPageSchema,
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { genId } from "@headless-lms/core/shared/id";
 import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
@@ -52,42 +52,43 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
 
   const nowhere = { org: false, content: [] };
   const everywhere = { org: true, content: [] };
-  const staff: CommunityPeopleScope = {
+  const staff: CommunityScope = {
     orgId: org,
     viewerId: people.sarah,
-    reads: everywhere,
-    moderates: everywhere,
+    communities: { reads: everywhere, moderates: everywhere },
   };
   const as = (
     viewer: keyof typeof people,
     held: { reads?: boolean; moderates?: boolean } = {},
-  ): CommunityPeopleScope => ({
+  ): CommunityScope => ({
     orgId: org,
     viewerId: people[viewer],
-    reads: held.reads ? { org: false, content: [cohort] } : nowhere,
-    moderates: held.moderates ? { org: false, content: [cohort] } : nowhere,
+    communities: {
+      reads: held.reads ? { org: false, content: [cohort] } : nowhere,
+      moderates: held.moderates ? { org: false, content: [cohort] } : nowhere,
+    },
   });
   const page = { page: 1, pageSize: 20 };
   const nameOf = (orgUserId: string) =>
     Object.entries(people).find(([, id]) => id === orgUserId)?.[0] ?? orgUserId;
   const members = async (
     query: Partial<CommunityMembersQuery> = {},
-    scope: CommunityPeopleScope = staff,
+    scope: CommunityScope = staff,
     communityId = cohort,
   ) => queries.listCommunityMembers(communityId, { ...page, ...query }, scope);
   const memberNames = async (
     query: Partial<CommunityMembersQuery> = {},
-    scope: CommunityPeopleScope = staff,
+    scope: CommunityScope = staff,
     communityId = cohort,
   ) => (await members(query, scope, communityId)).rows.map((row) => nameOf(row.orgUserId));
   const placed = async (
     query: Partial<SpaceMembersQuery> = {},
-    scope: CommunityPeopleScope = staff,
+    scope: CommunityScope = staff,
     spaceId = spaces.clinic,
   ) => queries.listSpaceMembers(spaceId, { ...page, ...query }, scope);
   const placedNames = async (
     query: Partial<SpaceMembersQuery> = {},
-    scope: CommunityPeopleScope = staff,
+    scope: CommunityScope = staff,
   ) => (await placed(query, scope)).rows.map((row) => nameOf(row.orgUserId));
 
   async function person(
@@ -389,21 +390,21 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       }
       const elsewhereOnly = { org: false, content: [draft] };
       await expect(
-        members({}, { ...as("liam"), reads: elsewhereOnly, moderates: elsewhereOnly }),
+        members({}, { ...as("liam"), communities: { reads: elsewhereOnly, moderates: elsewhereOnly } }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("does not find an unknown community or one of another organization", async () => {
       await expect(members({}, staff, "cmy_missing")).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        members({}, { ...staff, orgId: elsewhere, reads: nowhere, moderates: nowhere }),
+        members({}, { ...staff, orgId: elsewhere, communities: { reads: nowhere, moderates: nowhere } }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("reads one organization only", async () => {
       const there = await members(
         {},
-        { orgId: elsewhere, viewerId: outsider, reads: nowhere, moderates: nowhere },
+        { orgId: elsewhere, viewerId: outsider, communities: { reads: nowhere, moderates: nowhere } },
       );
 
       expect(there.rows.map((row) => [row.orgUserId, row.firstName])).toEqual([
@@ -531,8 +532,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
     const communityScope = {
       orgId: org,
       viewerId: people.sarah,
-      reads: everywhere,
-      moderates: everywhere,
+      communities: { reads: everywhere, moderates: everywhere },
     };
 
     it("counts the people listCommunityMembers lists, in a published and in a draft community", async () => {
@@ -584,8 +584,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       const lounge = await content.getSpace(spaces.lounge, {
         orgId: org,
         viewerId: people.sarah,
-        reads: everywhere,
-        moderates: everywhere,
+        communities: { reads: everywhere, moderates: everywhere },
         linked: {
           course: everywhere,
           download: everywhere,
@@ -783,7 +782,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
   });
 
   describe("getSpaceMember", () => {
-    const read = (who: keyof typeof people, scope: CommunityPeopleScope = staff) =>
+    const read = (who: keyof typeof people, scope: CommunityScope = staff) =>
       queries.getSpaceMember(spaces.clinic, people[who], scope);
 
     it("reads one placement as the list shows it", async () => {

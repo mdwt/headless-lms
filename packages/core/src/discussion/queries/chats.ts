@@ -1,4 +1,4 @@
-import type { QueryAccess } from '../../shared/queries.js';
+import { communityScope, type CommunityScope, type QueryAccess } from '../../shared/queries.js';
 import type {
   ChatDetail,
   ChatListItem,
@@ -9,7 +9,6 @@ import type {
   MessagesQuery,
   Page,
 } from '../../types/index.js';
-import { communityScope, type CommunityScope } from './scope.js';
 
 export type ChatsPage = Page<ChatListItem> & ChatUnreadSummary;
 

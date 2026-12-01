@@ -1,6 +1,11 @@
-import { communityScope, type CommunityScope } from '../discussion/index.js';
 import type { Actor } from '../shared/actor.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import {
+  communityScope,
+  scopeOf,
+  type CommunityScope,
+  type QueryAccess,
+  type QueryScope,
+} from '../shared/queries.js';
 import type {
   CommunityNotificationSettings,
   DeviceDetail,
@@ -28,12 +33,8 @@ export interface IdentityQueries {
   ): Promise<CommunityNotificationSettings>;
 }
 
-function ownScope(actor: Actor): QueryScope {
-  return { orgId: actor.orgId, viewerId: actor.id };
-}
-
 function orgSettingsScope(actor: Actor): NotificationSettingsScope {
-  return { ...ownScope(actor), moderator: actor.permissions.anywhere('courses:moderate') };
+  return { ...scopeOf(actor), moderator: actor.permissions.anywhere('courses:moderate') };
 }
 
 function communitySettingsScope(
@@ -47,9 +48,9 @@ function communitySettingsScope(
 }
 
 export const identityQueryAccess: QueryAccess<IdentityQueries> = {
-  listDevices: ownScope,
-  getDevice: ownScope,
-  getProfile: ownScope,
+  listDevices: scopeOf,
+  getDevice: scopeOf,
+  getProfile: scopeOf,
   getNotificationSettings: orgSettingsScope,
   getCommunityNotificationSettings: communitySettingsScope,
 };

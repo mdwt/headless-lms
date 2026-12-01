@@ -12,12 +12,11 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { grantStatus } from "../access.js";
+import { covers, grantStatus } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { personCtes, textArray, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
-import { covers } from "../reach.js";
 
 export interface EntitlementsQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;

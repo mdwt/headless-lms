@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
-import type { ChatsPage, ChatsQueries, CommunityScope } from "@headless-lms/core/discussion";
+import type { ChatsPage, ChatsQueries } from "@headless-lms/core/discussion";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { UNNAMED } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -23,12 +24,11 @@ import {
   unreadMessages,
   unreadToward,
 } from "../../sql/discussion.js";
-import { communityMemberWith } from "../access.js";
+import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { toAuthor } from "./badge.js";
-import { standingOf } from "../reach.js";
 
 export interface ChatsQueryPorts {
   roles: OrgRoleSet;
@@ -91,7 +91,7 @@ async function readChats(
   const { orgId, viewerId } = scope;
   const org = sql`${orgId}`;
   const viewer = sql`${viewerId}`;
-  const standing = standingOf(scope.communities, scope);
+  const standing = viewerStanding(scope);
   const defaults = ports.roles.defaults;
   const community =
     "communityId" in target
@@ -122,7 +122,7 @@ async function readChats(
       from communities co
       where co.org_id = ${orgId}
         and ${community}
-        and ${communityMemberWith(standing, org, viewer, sql`co.id`)}
+        and ${communityMember(standing, sql`co.id`)}
     ),
     mine as (
       select c.id, c.community_id, c.kind, c.status, c.created_by, c.locked_at, c.locked_by,
@@ -298,10 +298,9 @@ async function readMessages(
 ): Promise<MessagesRead> {
   const { orgId, viewerId } = scope;
   const org = sql`${orgId}`;
-  const viewer = sql`${viewerId}`;
-  const standing = standingOf(scope.communities, scope);
+  const standing = viewerStanding(scope);
   const defaults = ports.roles.defaults;
-  const moderates = standing(sql`c.community_id`).moderates;
+  const moderates = standing.at(sql`c.community_id`).moderates;
   const participates = sql`exists (
     select 1 from chat_users cu
     where cu.org_id = c.org_id
@@ -323,7 +322,7 @@ async function readMessages(
       from chats c
       where c.org_id = ${orgId}
         and ${chat}
-        and ${communityMemberWith(standing, org, viewer, sql`c.community_id`)}
+        and ${communityMember(standing, sql`c.community_id`)}
     ),
     matched as (
       select m.id, m.community_id, m.chat_id, m.org_user_id, m.body, m.reply_to_id,

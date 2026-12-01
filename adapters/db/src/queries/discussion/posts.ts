@@ -4,10 +4,10 @@ import {
   UNNAMED,
   type PostFileUrls,
   type PostsQueries,
-  type CommunityScope,
 } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type { BodyParser } from "@headless-lms/core/shared/ports";
 import type {
   AssetKind,
@@ -23,13 +23,12 @@ import type {
   ReactionCounts,
   SubscriptionState,
 } from "@headless-lms/core/types";
-import { communityMemberWith } from "../access.js";
+import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, textArray, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
-import { postVisibleWith } from "./post-visible.js";
-import { standingOf } from "../reach.js";
+import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
 import { subscriptionLapsed } from "../../sql/discussion.js";
 
@@ -241,14 +240,14 @@ async function readPosts(
   const defaults = ports.roles.defaults;
   const orgId = sql`${scope.orgId}`;
   const viewerId = sql`${scope.viewerId}`;
-  const standing = standingOf(scope.communities, scope);
+  const standing = viewerStanding(scope);
   const ordering = orderingOf(filter.sort, viewerId);
   const conditions = conditionsOf(filter, scope, viewerId);
   const found =
     filter.communityId !== undefined
       ? sql`(
           ${communityExists(orgId, sql`${filter.communityId}`)}
-          and ${communityMemberWith(standing, orgId, viewerId, sql`${filter.communityId}`)}
+          and ${communityMember(standing, sql`${filter.communityId}`)}
         )`
       : sql`true`;
   const result = await db.execute<PostRecord>(sql`
@@ -257,7 +256,7 @@ async function readPosts(
         ${ordering.column ? sql`, ${ordering.column}` : sql``}
       from posts p
       where p.org_id = ${orgId}
-        and ${postVisibleWith(standing, orgId, viewerId, sql`p`)}
+        and ${postVisible(standing, sql`p`)}
         ${sql.join(
           conditions.map((condition) => sql`and ${condition}`),
           sql` `,

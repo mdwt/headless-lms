@@ -1,6 +1,12 @@
 import type { Actor } from '../../shared/actor.js';
 import { ForbiddenError } from '../../shared/errors.js';
-import type { QueryAccess } from '../../shared/queries.js';
+import {
+  communityScope,
+  contentReach,
+  type CommunityScope,
+  type ContentReach,
+  type QueryAccess,
+} from '../../shared/queries.js';
 import type {
   ActivityCommentsPage,
   CommentsPage,
@@ -9,7 +15,6 @@ import type {
   ListCommentsQuery,
   Page,
 } from '../../types/index.js';
-import { communityScope, type CommunityScope, type ContentReach } from './scope.js';
 
 export interface CommentsScope extends CommunityScope {
   courses: ContentReach;
@@ -31,13 +36,9 @@ export interface CommentsQueries {
 }
 
 function scopeOf(actor: Actor): CommentsScope {
-  const { permissions } = actor;
   return {
     ...communityScope(actor),
-    courses: {
-      reads: permissions.where('courses:read'),
-      moderates: permissions.where('courses:moderate'),
-    },
+    courses: contentReach(actor, 'courses:read', 'courses:moderate'),
   };
 }
 

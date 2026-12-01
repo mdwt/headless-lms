@@ -31,8 +31,8 @@ import { grantOpensLesson } from "../lessons.js";
 import { personBadge, personCtes, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
-import { postVisibleWith } from "./post-visible.js";
-import { covers, standingOf } from "../reach.js";
+import { covers, viewerStanding } from "../access.js";
+import { postVisible } from "./post-visible.js";
 
 export interface CommentsQueryPorts {
   roles: OrgRoleSet;
@@ -97,10 +97,10 @@ function lessonSide(scope: CommentsScope) {
 }
 
 function postSide(scope: CommentsScope) {
-  const standing = standingOf(scope.communities, scope);
+  const standing = viewerStanding(scope);
   return {
-    visible: postVisibleWith(standing, sql`${scope.orgId}`, sql`${scope.viewerId}`, sql`p`),
-    moderates: standing(sql`p.community_id`).moderates,
+    visible: postVisible(standing, sql`p`),
+    moderates: standing.at(sql`p.community_id`).moderates,
     reactions: sql`coalesce(
       p.reactions_enabled,
       (sp.settings ->> 'reactions')::boolean,

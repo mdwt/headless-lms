@@ -1,6 +1,6 @@
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import { scopeOf as viewerOf, type QueryAccess, type QueryScope } from '../shared/queries.js';
 import type { AssetDetail, AssetListItem, AssetsQuery, ContentType, Page } from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 
@@ -30,7 +30,7 @@ function reachOf(actor: Actor): AssetScope['reach'] {
 }
 
 function scopeOf(actor: Actor): AssetScope {
-  return { orgId: actor.orgId, viewerId: actor.id, reach: reachOf(actor) };
+  return { ...viewerOf(actor), reach: reachOf(actor) };
 }
 
 export const assetsQueryAccess: QueryAccess<AssetsQueries> = {

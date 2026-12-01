@@ -1,5 +1,5 @@
 import type { Actor } from '../shared/actor.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import { scopeOf, type QueryAccess, type QueryScope } from '../shared/queries.js';
 import type { ConnectionDetail, ConnectionListItem } from '../types/index.js';
 
 export interface IntegrationsQueries {
@@ -9,7 +9,7 @@ export interface IntegrationsQueries {
 
 function readerScope(actor: Actor): QueryScope {
   actor.permissions.require('integrations:read');
-  return { orgId: actor.orgId, viewerId: actor.id };
+  return scopeOf(actor);
 }
 
 export const integrationsQueryAccess: QueryAccess<IntegrationsQueries> = {

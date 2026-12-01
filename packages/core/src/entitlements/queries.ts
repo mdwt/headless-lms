@@ -1,6 +1,13 @@
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
-import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
+import {
+  communityScope,
+  scopeOf,
+  type CommunityScope,
+  type PermissionReach,
+  type QueryAccess,
+  type QueryScope,
+} from '../shared/queries.js';
 import type {
   CommunityMemberListItem,
   ContentType,
@@ -45,11 +52,6 @@ export interface EnrollmentSeriesScope extends QueryScope {
   item: ItemPeople | null;
 }
 
-export interface CommunityPeopleScope extends QueryScope {
-  reads: PermissionReach;
-  moderates: PermissionReach;
-}
-
 export interface EntitlementsQueries {
   listGrants(query: EntitlementsQuery, scope: GrantsScope): Promise<Page<EntitlementListItem>>;
   getGrant(grantId: string, scope: GrantScope): Promise<EntitlementListItem>;
@@ -70,31 +72,19 @@ export interface EntitlementsQueries {
   listCommunityMembers(
     communityId: string,
     query: CommunityMembersQuery,
-    scope: CommunityPeopleScope,
+    scope: CommunityScope,
   ): Promise<Page<CommunityMemberListItem>>;
   listSpaceMembers(
     spaceId: string,
     query: SpaceMembersQuery,
-    scope: CommunityPeopleScope,
+    scope: CommunityScope,
   ): Promise<SpaceMembersPage>;
   getSpaceMember(
     spaceId: string,
     orgUserId: string,
-    scope: CommunityPeopleScope,
+    scope: CommunityScope,
   ): Promise<SpaceMemberDetail>;
   getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics>;
-}
-
-function scopeOf(actor: Actor): QueryScope {
-  return { orgId: actor.orgId, viewerId: actor.id };
-}
-
-function communityPeopleScope(actor: Actor): CommunityPeopleScope {
-  return {
-    ...scopeOf(actor),
-    reads: actor.permissions.where('communities:read'),
-    moderates: actor.permissions.where('communities:moderate'),
-  };
 }
 
 const ITEM_PEOPLE: Record<keyof ItemPeopleReach, Permission> = {
@@ -161,9 +151,9 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     }
     return { ...scopeOf(actor), item };
   },
-  listCommunityMembers: communityPeopleScope,
-  listSpaceMembers: communityPeopleScope,
-  getSpaceMember: communityPeopleScope,
+  listCommunityMembers: communityScope,
+  listSpaceMembers: communityScope,
+  getSpaceMember: communityScope,
   getEventAnalytics: (actor, eventId) => {
     actor.permissions.require('events:read', eventId);
     return scopeOf(actor);
