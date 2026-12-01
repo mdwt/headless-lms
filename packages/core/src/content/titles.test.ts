@@ -65,7 +65,7 @@ function build(grants: string[]) {
     listBundleItems: async () => [{ contentId: 'crs_1' }, { contentId: 'dwn_1' }] as never,
     findCommunity: async (id: string) =>
       (id === 'cmy_1' ? { id, title: 'Spring cohort' } : null) as never,
-    getSpace: async (id: string) =>
+    lookupSpace: async (_orgId: string, id: string) =>
       (id.startsWith('spc_')
         ? { id, name: id === 'spc_1' ? 'Practice' : 'Staff room' }
         : null) as never,

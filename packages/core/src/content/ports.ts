@@ -20,7 +20,6 @@ import type {
   DownloadView,
   Event,
   EventAsset,
-  EventFile,
   EventLead,
   EventSettings,
   EventStatus,
@@ -35,7 +34,6 @@ import type {
   AddDownloadAssetInput,
   AddEventAssetInput,
   CreateEventInput,
-  ListEventsQuery,
   UpdateEventInput,
   CreateBundleInput,
   CreateCommunityInput,
@@ -43,7 +41,6 @@ import type {
   CreateDownloadInput,
   CreateSpaceInput,
   ListBundlesQuery,
-  ListCommunitiesQuery,
   ListCoursesQuery,
   ListContentQuery,
   ContentListItem,
@@ -118,7 +115,7 @@ export interface ContentAssetReader {
 }
 
 export interface CommunityReader {
-  getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
@@ -130,56 +127,46 @@ export interface CommunityDigest {
 }
 
 export interface CommunitiesService extends CommunityReader {
-  listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityView>>;
-  getCommunity(id: string, actor: Actor): Promise<CommunityView>;
   findCommunity(id: string, actor: Actor): Promise<CommunityView | null>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
   listCommunitiesById(ids: string[], actor: Actor): Promise<Community[]>;
-  getCommunitySpace(communityId: string, spaceId: string, actor: Actor): Promise<SpaceView>;
-  createCommunity(input: CreateCommunityInput, actor: Actor): Promise<CommunityView>;
-  updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<CommunityView>;
-  publishCommunity(id: string, actor: Actor): Promise<CommunityView>;
-  unpublishCommunity(id: string, actor: Actor): Promise<CommunityView>;
+  createCommunity(input: CreateCommunityInput, actor: Actor): Promise<string>;
+  updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<void>;
   deleteCommunity(id: string, actor: Actor): Promise<void>;
-  patchCommunitySettings(
-    id: string,
-    patch: PatchCommunitySettingsInput,
-    actor: Actor,
-  ): Promise<CommunityView>;
 
-  createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<SpaceView>;
+  createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<string>;
   updateSpace(
     communityId: string,
     spaceId: string,
     patch: UpdateSpaceInput,
     actor: Actor,
-  ): Promise<SpaceView>;
+  ): Promise<void>;
   deleteSpace(communityId: string, spaceId: string, actor: Actor): Promise<void>;
-  reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<SpaceView[]>;
+  reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<void>;
   setSpaceTopics(
     communityId: string,
     spaceId: string,
     input: SetSpaceTopicsInput,
     actor: Actor,
-  ): Promise<SpaceView>;
+  ): Promise<void>;
   addSpaceLink(
     communityId: string,
     spaceId: string,
     contentId: string,
     actor: Actor,
-  ): Promise<SpaceView>;
+  ): Promise<void>;
   removeSpaceLink(
     communityId: string,
     spaceId: string,
     linkId: string,
     actor: Actor,
-  ): Promise<SpaceView>;
+  ): Promise<void>;
   reorderSpaceLinks(
     communityId: string,
     spaceId: string,
     orderedIds: string[],
     actor: Actor,
-  ): Promise<SpaceView>;
+  ): Promise<void>;
 }
 
 export interface CourseManagementService {
@@ -278,27 +265,23 @@ export interface DownloadablesService {
 }
 
 export interface EventsService {
-  listEvents(query: ListEventsQuery, actor: Actor): Promise<Page<EventView>>;
-  getEvent(id: string, actor: Actor): Promise<EventView>;
   findEvent(id: string, actor: Actor): Promise<EventView | null>;
-  findEvents(ids: string[], actor: Actor): Promise<EventView[]>;
-  createEvent(input: CreateEventInput, actor: Actor): Promise<EventView>;
-  updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<EventView>;
-  cancelEvent(id: string, actor: Actor): Promise<EventView>;
+  lookupEvent(orgId: string, eventId: string): Promise<Event | null>;
+  createEvent(input: CreateEventInput, actor: Actor): Promise<string>;
+  updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<void>;
+  cancelEvent(id: string, actor: Actor): Promise<void>;
   deleteEvent(id: string, actor: Actor): Promise<void>;
   startingSoon(orgId: string, eventId: string, lead: EventLead, now: Date): Promise<void>;
 
-  listEventAssets(eventId: string, actor: Actor): Promise<EventFile[]>;
-  eventFilesFor(eventIds: string[], actor: Actor): Promise<Record<string, EventFile[]>>;
-  addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<EventFile[]>;
-  removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<EventFile[]>;
+  addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<void>;
+  removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<void>;
   renameEventAsset(
     eventId: string,
     assetId: string,
     displayName: string | null,
     actor: Actor,
-  ): Promise<EventFile[]>;
-  reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<EventFile[]>;
+  ): Promise<void>;
+  reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<void>;
 }
 
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
@@ -418,9 +401,7 @@ export interface ContentRepository {
     assetIds: string[],
   ): Promise<DownloadAsset[]>;
 
-  listEvents(orgId: string, query: ListEventsQuery, ids?: string[]): Promise<Page<Event>>;
   findEventById(orgId: string, id: string): Promise<Event | null>;
-  findEventsByIds(orgId: string, ids: string[]): Promise<Event[]>;
   createEvent(orgId: string, input: Omit<CreateEventInput, 'settings'>): Promise<Event>;
   updateEvent(orgId: string, id: string, patch: EventPatch): Promise<Event | null>;
   patchEventSettings(
@@ -432,7 +413,6 @@ export interface ContentRepository {
   deleteEventSettings(orgId: string, id: string): Promise<void>;
 
   listEventAssets(orgId: string, eventId: string): Promise<EventAsset[]>;
-  listEventAssetsFor(orgId: string, eventIds: string[]): Promise<EventAsset[]>;
   addEventAsset(orgId: string, eventId: string, input: AddEventAssetInput): Promise<EventAsset[]>;
   removeEventAsset(orgId: string, eventId: string, assetId: string): Promise<EventAsset[]>;
   renameEventAsset(
@@ -462,11 +442,6 @@ export interface ContentRepository {
   addBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
   removeBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
 
-  listCommunities(
-    orgId: string,
-    query: ListCommunitiesQuery,
-    ids?: string[],
-  ): Promise<Page<Community>>;
   findCommunityById(orgId: string, id: string): Promise<Community | null>;
   findCommunitiesByIds(orgId: string, ids: string[]): Promise<Community[]>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
@@ -474,7 +449,7 @@ export interface ContentRepository {
   updateCommunity(
     orgId: string,
     id: string,
-    patch: UpdateCommunityInput,
+    patch: Omit<UpdateCommunityInput, 'settings'>,
   ): Promise<Community | null>;
   patchCommunitySettings(
     orgId: string,

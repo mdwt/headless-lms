@@ -44,19 +44,18 @@ import type {
   ListCourseLearnersData,
   ListCourseLearnersResponse,
   ListCommunitySpaceRosterResponse,
-  ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
   ListDownloadAssetsResponse,
   ListDownloadsResponse,
   ListEnrollmentSeriesResponse,
   ListEntitlementsResponse,
-  ListEventAssetsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
   ListPeopleResponse,
   ListRoleHoldersResponse,
   ListRolesResponse,
+  ListSpacesResponse,
   ListModulesResponse,
   RequestUploadResponse,
   UpdateCourseSettingsResponse,
@@ -81,10 +80,13 @@ export type DownloadAsset = ListDownloadAssetsResponse[number];
 
 export type EventItem = GetEventResponse;
 export type EventStatus = EventItem["status"];
-export type EventSettings = EventItem["settings"];
-export type EventLocation = EventItem["location"];
+export type EventSettings = Omit<EventItem["settings"], "notifications"> & {
+  notifications: boolean;
+};
+export type EventLocation = NonNullable<EventItem["location"]>;
 export type EventRecording = NonNullable<EventItem["recording"]>;
-export type EventFile = ListEventAssetsResponse[number];
+export type EventFile = EventItem["files"][number];
+export type EventListItem = ListEventsResponse["rows"][number];
 export type EventsPage = ListEventsResponse;
 export type EventAttendeesPage = ListEventAttendeesResponse;
 export type EventAttendee = EventAttendeesPage["rows"][number];
@@ -231,9 +233,9 @@ export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
 export type CommunityAnalytics = GetCommunityAnalyticsResponse;
 export type CommunityMember = ListCommunityMembersResponse["rows"][number];
 
-export type Space = ListCommunitySpacesResponse[number];
+export type Space = ListSpacesResponse[number];
 export type SpaceAccessRule = Space["accessRule"];
-export type SpaceSettings = Space["settings"];
+export type SpaceSettings = NonNullable<Space["settings"]>;
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EditMessage, SendMessage, StartDirectChat, StartGroupChat } from './chats.js';
-import {
-  CreateCommunity,
-  PatchCommunitySettings,
-  PatchDmSettings,
-  SetSpaceTopics,
-} from './community.js';
+import { CreateCommunity, SetSpaceTopics, UpdateCommunity } from './community.js';
 import { CreatePost, SchedulePost } from './posts.js';
 import { ProfileDetail, UpdateProfile } from './profile.js';
 import { RequestUpload } from './assets.js';
@@ -37,20 +32,21 @@ describe('request limits', () => {
     expect(CreateCommunity.safeParse({ title: 'x'.repeat(201) }).success).toBe(false);
     expect(SetSpaceTopics.parse({ topics: [{ name: '  Wins ' }] }).topics[0]!.name).toBe('Wins');
     expect(SetSpaceTopics.safeParse({ topics: [{ name: 'x'.repeat(61) }] }).success).toBe(false);
-    expect(PatchDmSettings.safeParse({ groupSize: 101 }).success).toBe(false);
-    expect(PatchDmSettings.safeParse({ groupSize: 8 }).success).toBe(true);
+    expect(UpdateCommunity.safeParse({ settings: { groupSize: 101 } }).success).toBe(false);
+    expect(UpdateCommunity.safeParse({ settings: { groupSize: 8 } }).success).toBe(true);
   });
 
   it('accepts a digest schedule in a valid IANA zone, or null, beside the direct-message settings', () => {
     const digest = { cadence: 'weekly', weekday: 4, hour: 7, timeZone: 'Europe/Madrid' };
-    expect(PatchCommunitySettings.parse({ digest, groupSize: 8 })).toEqual({
-      digest,
-      groupSize: 8,
+    expect(UpdateCommunity.parse({ settings: { digest, groupSize: 8 } })).toEqual({
+      settings: { digest, groupSize: 8 },
     });
-    expect(PatchCommunitySettings.parse({ digest: null })).toEqual({ digest: null });
-    expect(PatchCommunitySettings.parse({ digest: { ...digest, cadence: 'daily' } })).toEqual({
-      digest: { ...digest, cadence: 'daily' },
+    expect(UpdateCommunity.parse({ settings: { digest: null } })).toEqual({
+      settings: { digest: null },
     });
+    expect(
+      UpdateCommunity.parse({ settings: { digest: { ...digest, cadence: 'daily' } } }),
+    ).toEqual({ settings: { digest: { ...digest, cadence: 'daily' } } });
     for (const bad of [
       { ...digest, cadence: 'monthly' },
       { ...digest, weekday: 7 },
@@ -62,7 +58,7 @@ describe('request limits', () => {
       { cadence: 'daily', hour: 7, timeZone: 'UTC' },
       { ...digest, extra: true },
     ]) {
-      expect(PatchCommunitySettings.safeParse({ digest: bad }).success).toBe(false);
+      expect(UpdateCommunity.safeParse({ settings: { digest: bad } }).success).toBe(false);
     }
   });
 

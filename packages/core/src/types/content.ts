@@ -17,7 +17,6 @@ export type {
   DigestCadence,
   DigestSchedule,
   DmSettings,
-  ListCommunitiesQuery,
   ContentItem,
   ContentType,
   Course,
@@ -52,11 +51,6 @@ export type {
   EventAttendee,
   EventAttendeeFace,
   EventAttendeeSource,
-  MemberEvent,
-  MemberEventSummary,
-  MemberEventViewer,
-  MemberEventsQuery,
-  ListEventsQuery,
   ReorderEventAssetsInput,
   UpdateEventInput,
   ListBundlesQuery,
@@ -85,3 +79,17 @@ export type {
   UpdateCourseInput,
   UpdateDownloadInput,
 } from './schemas/content.js';
+export type {
+  EventCalendarEntry,
+  EventDetail,
+  EventListItem,
+  EventWhen,
+  EventsQuery,
+} from './schemas/content-events.js';
+export type {
+  CommunitiesQuery,
+  CommunityDetail,
+  CommunityListItem,
+  CommunitySort,
+  SpaceListItem,
+} from './schemas/content-communities.js';

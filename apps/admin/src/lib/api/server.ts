@@ -67,8 +67,8 @@ import type {
   Entitlement,
   EventAnalytics,
   EventAttendee,
-  EventFile,
   EventItem,
+  EventListItem,
   IntegrationConnection,
   ListParams,
   OrgRole,
@@ -270,7 +270,7 @@ const reads = {
   },
 
   // events
-  async listEvents(params: ListParams): Promise<Paginated<EventItem>> {
+  async listEvents(params: ListParams): Promise<Paginated<EventListItem>> {
     const sort = params.sort?.[0];
     const status = params.filters?.status?.[0];
     return await Events.listEvents(
@@ -292,9 +292,6 @@ const reads = {
   },
   async getEvent(eventId: string): Promise<EventItem> {
     return await Events.getEvent({ eventId }, await authHeaders());
-  },
-  async listEventAssets(eventId: string): Promise<EventFile[]> {
-    return await Events.listEventAssets({ eventId }, await authHeaders());
   },
   async eventAttendees(eventId: string, params: ListParams): Promise<Paginated<EventAttendee>> {
     return await Events.listEventAttendees(
@@ -383,27 +380,11 @@ const reads = {
   async getCommunity(communityId: string): Promise<Community> {
     return await Communities.getCommunity({ communityId }, await authHeaders());
   },
-  async isCommunityMember(communityId: string): Promise<boolean> {
-    try {
-      await Communities.getMemberCommunityHome({ communityId }, await authHeaders());
-      return true;
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return false;
-      throw err;
-    }
-  },
   async communitySpaces(communityId: string): Promise<Space[]> {
-    return await Communities.listCommunitySpaces({ communityId }, await authHeaders());
+    return await Communities.listSpaces({ communityId }, await authHeaders());
   },
   async getSpace(communityId: string, spaceId: string): Promise<Space> {
     return await Communities.getSpace({ communityId, spaceId }, await authHeaders());
-  },
-  async communityMemberCount(communityId: string): Promise<number> {
-    const page = await Communities.listCommunityMembers(
-      { communityId, page: 1, pageSize: 1 },
-      await authHeaders(),
-    );
-    return page.total;
   },
   async communityMembers(
     communityId: string,
