@@ -126,6 +126,7 @@ const port: ChatsQueries = {
   getChat: record('getChat', CHAT),
   listMessages: record('listMessages', { rows: [MESSAGE], total: 1, page: 1, pageSize: 20 }),
   getMessage: record('getMessage', MESSAGE),
+  getChatStates: record('getChatStates', { unread: { unread: 0, requests: 0 }, chats: [] }),
 };
 
 const container = {

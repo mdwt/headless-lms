@@ -1,6 +1,5 @@
 import type { DbExecutor } from "../client.js";
 import type {
-  ChatMemberStates,
   ChatUnread,
   DiscussionRepository,
   MessageReactions,
@@ -212,14 +211,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.activeChatParticipants(this.db, orgId, chatId);
   }
 
-  chatMemberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-    at: Date,
-  ): Promise<ChatMemberStates[]> {
-    return chatQueries.chatMemberStates(this.db, orgId, communityId, orgUserIds, at);
-  }
 
   findMessageByClientId(
     orgId: string,

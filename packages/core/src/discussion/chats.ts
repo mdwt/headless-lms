@@ -29,7 +29,6 @@ import { TYPING, publishChange, type ChatHub } from './live.js';
 import type {
   AuthorPermissionReader,
   ChatLiveReads,
-  ChatMemberStates,
   DiscussionRepository,
   ChatService,
   ChatUnread,
@@ -770,14 +769,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   async messageReactions(orgId: string, messageId: string): Promise<ReactionCounts> {
     const counts = await this.repo.messageReactionsOf(orgId, [messageId], '');
     return counts[messageId]?.reactions ?? {};
-  }
-
-  memberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-  ): Promise<ChatMemberStates[]> {
-    return this.repo.chatMemberStates(orgId, communityId, orgUserIds, new Date());
   }
 
   async chatSummary(

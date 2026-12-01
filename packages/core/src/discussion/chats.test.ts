@@ -13,7 +13,6 @@ import { actorWith } from '../organizations/index.js';
 import type { MemberImageReader } from '../assets/index.js';
 import { ChatServiceImpl } from './chats.js';
 import { discussionEvents } from './events.js';
-import { activeSubscription } from './subscriptions.js';
 import type {
   AuthorPermissionReader,
   DiscussionRepository,
@@ -210,56 +209,6 @@ function harness(options?: {
   const after = (a: Message, b: Message) =>
     a.createdAt.getTime() > b.createdAt.getTime() ||
     (a.createdAt.getTime() === b.createdAt.getTime() && a.id > b.id);
-  const unreadOf = (chatId: string, orgUserId: string) => {
-    const marker = users.find(
-      (row) => row.chatId === chatId && row.orgUserId === orgUserId,
-    )?.lastReadMessageId;
-    const read = messages.find((row) => row.id === marker);
-    return messages
-      .filter(
-        (row) =>
-          row.chatId === chatId &&
-          row.orgUserId !== orgUserId &&
-          row.deletedAt === null &&
-          (!read || row.createdAt.getTime() > read.createdAt.getTime()),
-      )
-      .sort(newest);
-  };
-  const isRequestTo = (chat: Chat, orgUserId: string) =>
-    chat.kind === 'direct' && chat.status === 'pending' && chat.createdBy !== orgUserId;
-  const activeIn = (chatId: string, orgUserId: string) =>
-    users.some((user) => user.chatId === chatId && user.orgUserId === orgUserId && !user.leftAt);
-  const statesOf = (communityId: string, orgUserId: string, at: Date) => {
-    const mine = chats.filter(
-      (chat) => chat.communityId === communityId && activeIn(chat.id, orgUserId),
-    );
-    let unread = 0;
-    let requests = 0;
-    const states = mine.map((chat) => {
-      const count = unreadOf(chat.id, orgUserId).length;
-      const subscription = activeSubscription(
-        subscriptions.rows.find(
-          (row) => row.orgUserId === orgUserId && row.itemType === 'chat' && row.itemId === chat.id,
-        ),
-        at,
-      );
-      if (isRequestTo(chat, orgUserId)) {
-        requests += 1;
-      } else if (subscription?.state !== 'muted') {
-        unread += count;
-      }
-      return {
-        chatId: chat.id,
-        unread: count,
-        lastReadMessageId:
-          users.find((user) => user.chatId === chat.id && user.orgUserId === orgUserId)
-            ?.lastReadMessageId ?? null,
-        subscription,
-      };
-    });
-    return { orgUserId, unread: { unread: unread + requests, requests }, chats: states };
-  };
-
   const repo = {
     async lockDirectPair() {},
     async findDirectChat(orgId, communityId, a, b) {
@@ -304,9 +253,6 @@ function harness(options?: {
         .filter((user) => user.orgId === orgId && user.chatId === chatId && !user.leftAt)
         .map((user) => user.orgUserId)
         .sort();
-    },
-    async chatMemberStates(_orgId, communityId, orgUserIds, at) {
-      return orgUserIds.map((orgUserId) => statesOf(communityId, orgUserId, at));
     },
     async findMessageByClientId(orgId, chatId, orgUserId, clientId) {
       if (race.missClientId) {

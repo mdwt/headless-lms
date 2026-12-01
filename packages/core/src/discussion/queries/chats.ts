@@ -2,6 +2,7 @@ import { communityScope, type CommunityScope, type QueryAccess } from '../../sha
 import type {
   ChatDetail,
   ChatListItem,
+  ChatStates,
   ChatUnreadSummary,
   ChatsQuery,
   MessageDetail,
@@ -21,6 +22,7 @@ export interface ChatsQueries {
     scope: CommunityScope,
   ): Promise<Page<MessageListItem>>;
   getMessage(messageId: string, scope: CommunityScope): Promise<MessageDetail>;
+  getChatStates(communityId: string, scope: CommunityScope): Promise<ChatStates>;
 }
 
 export const chatsQueryAccess: QueryAccess<ChatsQueries> = {
@@ -28,4 +30,5 @@ export const chatsQueryAccess: QueryAccess<ChatsQueries> = {
   getChat: communityScope,
   listMessages: communityScope,
   getMessage: communityScope,
+  getChatStates: communityScope,
 };

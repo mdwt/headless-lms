@@ -6,7 +6,7 @@ import type {
   Chat,
   ChatDetail,
   ChatLiveEvent,
-  ChatUnreadSummary,
+  ChatStates,
   ChatUser,
   CommentFlagResolution,
   CourseSettings,
@@ -203,15 +203,6 @@ export interface DiscussionRepository {
     messageId: string,
   ): Promise<boolean>;
   chatUnreadFor(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
-  /** Each member's state in the chats they are in in the community. Their
-   *  unread total counts the unread messages in their chats that are neither
-   *  muted at `at` nor pending requests to them, plus those requests. */
-  chatMemberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-    at: Date,
-  ): Promise<ChatMemberStates[]>;
   findMessageByClientId(
     orgId: string,
     chatId: string,
@@ -454,36 +445,17 @@ export interface ReactionChange {
   changed: boolean;
 }
 
-export interface ChatMemberState {
-  chatId: string;
-  unread: number;
-  lastReadMessageId: string | null;
-  subscription: SubscriptionView | null;
-}
-
-/** A member's state in each chat they are in in one community, with their
- *  unread total there. */
-export interface ChatMemberStates {
-  orgUserId: string;
-  unread: ChatUnreadSummary;
-  chats: ChatMemberState[];
-}
-
 /** What the chat hub reads for each change, as current state. */
 export interface ChatLiveReads {
   activeParticipants(orgId: string, chatId: string): Promise<string[]>;
   messageReactions(orgId: string, messageId: string): Promise<ReactionCounts>;
-  memberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-  ): Promise<ChatMemberStates[]>;
 }
 
 /** The chat queries the hub renders each change with, for the stream's actor. */
 export interface ChatLiveViews {
   getMessage(messageId: string, actor: Actor): Promise<MessageDetail>;
   getChat(chatId: string, actor: Actor): Promise<ChatDetail>;
+  getChatStates(communityId: string, actor: Actor): Promise<ChatStates>;
 }
 
 export interface ChatUnread {

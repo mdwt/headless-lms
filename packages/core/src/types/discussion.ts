@@ -9,6 +9,8 @@ export type {
   ChatLiveEvent,
   ChatStatus,
   ChatsQuery,
+  ChatState,
+  ChatStates,
   ChatUnreadSummary,
   ChatUser,
   CommentFlagResolution,

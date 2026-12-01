@@ -684,6 +684,26 @@ export const chatUnreadSummarySchema = z
   .strict();
 export type ChatUnreadSummary = z.output<typeof chatUnreadSummarySchema>;
 
+export const chatStateSchema = z
+  .object({
+    chatId: idSchema,
+    unread: z.number().int().min(0).describe("The caller's unread messages in the chat."),
+    lastReadMessageId: idSchema.nullable().describe('The last message the caller read. Null before the first.'),
+    subscription: subscriptionViewSchema
+      .nullable()
+      .describe("The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed."),
+  })
+  .strict();
+export type ChatState = z.output<typeof chatStateSchema>;
+
+export const chatStatesSchema = z
+  .object({
+    unread: chatUnreadSummarySchema,
+    chats: z.array(chatStateSchema).describe("The caller's state in each chat they are in in the community, by chat id."),
+  })
+  .strict();
+export type ChatStates = z.output<typeof chatStatesSchema>;
+
 export const chatLastMessageSchema = z
   .object({
     id: idSchema,
@@ -886,15 +906,7 @@ export const chatLiveEventSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('chat.removed'), chatId: idSchema }).strict(),
-  z
-    .object({
-      type: z.literal('chat.state'),
-      chatId: idSchema,
-      unread: z.number().int().min(0),
-      lastReadMessageId: idSchema.nullable(),
-      subscription: subscriptionViewSchema.nullable(),
-    })
-    .strict(),
+  chatStateSchema.extend({ type: z.literal('chat.state') }).strict(),
   chatUnreadSummarySchema.extend({ type: z.literal('unread') }).strict(),
   z
     .object({

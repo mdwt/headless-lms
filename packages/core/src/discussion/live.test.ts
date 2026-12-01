@@ -3,11 +3,11 @@ import type { DomainEvent, EventBus, EventDefinition, JsonValue, PubSub } from '
 import { createCapturingLogger } from '../shared/logger.js';
 import type { Actor } from '../shared/actor.js';
 import { actorWith } from '../organizations/index.js';
-import type { Chat, ChatDetail, ChatLiveEvent, MessageDetail } from '../types/index.js';
+import type { Chat, ChatDetail, ChatLiveEvent, ChatStates, MessageDetail } from '../types/index.js';
 import type { CommentAuthor } from './model.js';
 import { discussionEvents } from './events.js';
 import { CHAT_CHANNEL, ChatHub, ChatLiveForwarder, type ChatChange } from './live.js';
-import type { ChatLiveReads, ChatLiveViews, ChatMemberStates } from './ports.js';
+import type { ChatLiveReads, ChatLiveViews } from './ports.js';
 import { NotFoundError } from '../shared/errors.js';
 
 const ORG = 'org_1';
@@ -108,39 +108,38 @@ function world() {
       await guard();
       return reactions.get(messageId) ?? {};
     },
-    async memberStates(_orgId, communityId, orgUserIds): Promise<ChatMemberStates[]> {
-      counts.states += 1;
-      await guard();
-      return orgUserIds.map((orgUserId) => {
-        const mine = [...chats.values()].filter(
-          (entry) => entry.chat.communityId === communityId && entry.active.has(orgUserId),
-        );
-        let total = 0;
-        let requests = 0;
-        const states = mine.map((entry) => {
-          const count = unread.get(`${orgUserId}:${entry.chat.id}`) ?? 0;
-          const request =
-            entry.chat.kind === 'direct' &&
-            entry.chat.status === 'pending' &&
-            entry.chat.createdBy !== orgUserId;
-          if (request) {
-            requests += 1;
-          } else {
-            total += count;
-          }
-          return {
-            chatId: entry.chat.id,
-            unread: count,
-            lastReadMessageId: null,
-            subscription: null,
-          };
-        });
-        return { orgUserId, unread: { unread: total + requests, requests }, chats: states };
-      });
-    },
   };
 
   const views: ChatLiveViews = {
+    async getChatStates(communityId, actor): Promise<ChatStates> {
+      counts.states += 1;
+      await guard();
+      const orgUserId = actor.id;
+      const mine = [...chats.values()].filter(
+        (entry) => entry.chat.communityId === communityId && entry.active.has(orgUserId),
+      );
+      let total = 0;
+      let requests = 0;
+      const states = mine.map((entry) => {
+        const count = unread.get(`${orgUserId}:${entry.chat.id}`) ?? 0;
+        const request =
+          entry.chat.kind === 'direct' &&
+          entry.chat.status === 'pending' &&
+          entry.chat.createdBy !== orgUserId;
+        if (request) {
+          requests += 1;
+        } else {
+          total += count;
+        }
+        return {
+          chatId: entry.chat.id,
+          unread: count,
+          lastReadMessageId: null,
+          subscription: null,
+        };
+      });
+      return { unread: { unread: total + requests, requests }, chats: states };
+    },
     async getMessage(messageId, actor): Promise<MessageDetail> {
       counts.messages += 1;
       await guard();

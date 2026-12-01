@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { DomainEvent, EventBus, JsonValue, Logger, PubSub } from '../shared/ports.js';
 import { describeError, noopLogger } from '../shared/logger.js';
 import type { Actor } from '../shared/actor.js';
-import type { ChatLiveEvent } from '../types/index.js';
+import type { ChatLiveEvent, ChatStates } from '../types/index.js';
 import { discussionEvents } from './events.js';
 import type {
   ChatCreated,
@@ -790,22 +790,22 @@ export class ChatHub {
 
   private async flushGroup(group: DirtyGroup): Promise<void> {
     const { orgId, communityId } = group;
-    const members = [...group.members.keys()].filter(
-      (orgUserId) => this.streamsOf(orgId, communityId, orgUserId).length > 0,
+    const streams = [...group.members.keys()].flatMap((orgUserId) =>
+      this.streamsOf(orgId, communityId, orgUserId),
     );
-    if (members.length === 0) {
+    if (streams.length === 0) {
       return;
     }
-    let states: Awaited<ReturnType<ChatLiveReads['memberStates']>>;
+    let states: Map<LiveStream, ChatStates>;
     try {
-      states = await this.reads.memberStates(orgId, communityId, members);
+      states = await this.readFor(streams, (actor) => this.views.getChatStates(communityId, actor));
     } catch (error) {
       this.logger.error('chat member state read failed', {
         orgId,
         communityId,
         error: describeError(error),
       });
-      for (const orgUserId of members) {
+      for (const orgUserId of new Set(streams.map((stream) => stream.orgUserId))) {
         const chats = group.members.get(orgUserId) ?? new Set<string>();
         this.markDirty(orgId, communityId, orgUserId);
         for (const chatId of chats) {
@@ -814,10 +814,9 @@ export class ChatHub {
       }
       return;
     }
-    for (const state of states) {
-      const chats = group.members.get(state.orgUserId);
-      const streams = this.streamsOf(orgId, communityId, state.orgUserId);
-      if (!chats || streams.length === 0) {
+    for (const [stream, state] of states) {
+      const chats = group.members.get(stream.orgUserId);
+      if (!chats) {
         continue;
       }
       const events: ChatLiveEvent[] = state.chats
@@ -830,10 +829,8 @@ export class ChatHub {
           subscription: chat.subscription,
         }));
       events.push({ type: 'unread', ...state.unread });
-      for (const stream of streams) {
-        for (const event of events) {
-          stream.push(event);
-        }
+      for (const event of events) {
+        stream.push(event);
       }
     }
   }

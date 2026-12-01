@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
-  ChatMemberStates,
   ChatUnread,
   MessageReactions,
   ReactionChange,
@@ -23,16 +22,8 @@ import {
   messageFlags,
   messageReactions,
   messages,
-  subscriptions,
 } from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
-import {
-  requestTo,
-  subscriptionLapsed,
-  unreadMessages,
-  unreadToward,
-  type ChatPlaceSql,
-} from "../../sql/discussion.js";
 
 type ChatRow = typeof chats.$inferSelect;
 type ChatUserRow = typeof chatUsers.$inferSelect;
@@ -213,82 +204,6 @@ export async function activeChatParticipants(
     .where(and(eq(chatUsers.orgId, orgId), eq(chatUsers.chatId, chatId), isNull(chatUsers.leftAt)))
     .orderBy(asc(chatUsers.orgUserId));
   return rows.map((row) => row.orgUserId);
-}
-
-export async function chatMemberStates(
-  db: DbExecutor,
-  orgId: string,
-  communityId: string,
-  orgUserIds: string[],
-  at: Date,
-): Promise<ChatMemberStates[]> {
-  const ids = [...new Set(orgUserIds)];
-  if (ids.length === 0) {
-    return [];
-  }
-  const place: ChatPlaceSql = {
-    orgId: sql`${chatUsers.orgId}`,
-    chatId: sql`${chatUsers.chatId}`,
-    orgUserId: sql`${chatUsers.orgUserId}`,
-    lastReadMessageId: sql`${chatUsers.lastReadMessageId}`,
-  };
-  const request = requestTo(
-    { kind: sql`${chats.kind}`, status: sql`${chats.status}`, createdBy: sql`${chats.createdBy}` },
-    place.orgUserId,
-  );
-  const lapsed = subscriptionLapsed(
-    { state: sql`${subscriptions.state}`, mutedUntil: sql`${subscriptions.mutedUntil}` },
-    sql`${at.toISOString()}::timestamptz`,
-  );
-  const muted = sql`(${subscriptions.state} = 'muted' and not ${lapsed})`;
-  const unread = unreadMessages(place);
-  const rows = await db
-    .select({
-      orgUserId: chatUsers.orgUserId,
-      chatId: chatUsers.chatId,
-      lastReadMessageId: chatUsers.lastReadMessageId,
-      state: subscriptions.state,
-      mutedUntil: subscriptions.mutedUntil,
-      lapsed: sql<boolean>`${lapsed}`,
-      unread,
-      unreadTotal: sql<number>`cast(sum(${unreadToward(request, muted, unread)}) over (partition by ${chatUsers.orgUserId}) as int)`,
-      requests: sql<number>`cast(count(*) filter (where ${request}) over (partition by ${chatUsers.orgUserId}) as int)`,
-    })
-    .from(chatUsers)
-    .innerJoin(chats, and(eq(chats.orgId, chatUsers.orgId), eq(chats.id, chatUsers.chatId)))
-    .leftJoin(
-      subscriptions,
-      and(
-        eq(subscriptions.orgId, chatUsers.orgId),
-        eq(subscriptions.orgUserId, chatUsers.orgUserId),
-        eq(subscriptions.itemType, "chat"),
-        eq(subscriptions.itemId, chatUsers.chatId),
-      ),
-    )
-    .where(
-      and(
-        eq(chatUsers.orgId, orgId),
-        eq(chatUsers.communityId, communityId),
-        inArray(chatUsers.orgUserId, ids),
-        isNull(chatUsers.leftAt),
-      ),
-    )
-    .orderBy(asc(chatUsers.orgUserId), asc(chatUsers.chatId));
-  const byMember = new Map<string, ChatMemberStates>(
-    ids.map((id) => [id, { orgUserId: id, unread: { unread: 0, requests: 0 }, chats: [] }]),
-  );
-  for (const row of rows) {
-    const entry = byMember.get(row.orgUserId)!;
-    entry.unread = { unread: row.unreadTotal, requests: row.requests };
-    entry.chats.push({
-      chatId: row.chatId,
-      unread: row.unread,
-      lastReadMessageId: row.lastReadMessageId,
-      subscription:
-        row.state !== null && !row.lapsed ? { state: row.state, mutedUntil: row.mutedUntil } : null,
-    });
-  }
-  return [...byMember.values()];
 }
 
 export async function findMessageByClientId(

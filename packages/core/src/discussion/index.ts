@@ -48,8 +48,6 @@ export type {
   SendMessageInput,
   ChatLiveReads,
   ChatLiveViews,
-  ChatMemberState,
-  ChatMemberStates,
   ChatUnread,
   ReactionChange,
   ChatService,

@@ -9,12 +9,12 @@ import {
   chatListItemSchema,
   messageDetailSchema,
   messageListItemSchema,
+  chatStatesSchema,
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { ChatsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
-import { DrizzleDiscussionRepository } from "../../repositories/discussion.js";
 import { DrizzleChatsQueries } from "./chats.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -22,7 +22,6 @@ const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("chats queries on Postgres", () => {
   let pool: pg.Pool;
   let queries: DrizzleChatsQueries;
-  let repo: DrizzleDiscussionRepository;
   const org = genId("organization");
   const elsewhere = genId("organization");
   const people = {
@@ -182,7 +181,6 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url, max: 4 });
     const db = drizzle(pool);
-    repo = new DrizzleDiscussionRepository(db);
     queries = new DrizzleChatsQueries(db, {
       roles: orgRoleSet(),
       fileUrls,
@@ -466,10 +464,14 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
       });
       expect(page.unread).toBe(4);
       expect(page.requests).toBe(1);
-      const [states] = await repo.chatMemberStates(org, cohort, [people.james], new Date());
-      expect(states?.unread).toEqual({ unread: page.unread, requests: page.requests });
+      const states = await queries.getChatStates(cohort, scopeOf(people.james));
+      expect(chatStatesSchema.parse(states)).toEqual(states);
+      expect(states.unread).toEqual({ unread: page.unread, requests: page.requests });
+      expect(states.chats.map((state) => state.chatId)).toEqual(
+        [...states.chats.map((state) => state.chatId)].sort(),
+      );
       expect(
-        [...(states?.chats ?? [])]
+        [...states.chats]
           .sort((a, b) => a.chatId.localeCompare(b.chatId))
           .map((state) => [state.chatId, state.unread, state.subscription]),
       ).toEqual(

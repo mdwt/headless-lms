@@ -9,8 +9,9 @@ import type {
   ChatDetail,
   ChatKind,
   ChatListItem,
-  ChatStatus,
   ChatsQuery,
+  ChatStates,
+  ChatStatus,
   MessageDetail,
   MessageListItem,
   MessagesQuery,
@@ -420,6 +421,71 @@ async function readMessages(
   };
 }
 
+type ChatStateRecord = {
+  chat_id: string;
+  last_read_message_id: string | null;
+  subscription_state: SubscriptionState | null;
+  muted_until: Date | string | null;
+  lapsed: boolean;
+  unread: number;
+  unread_total: number | null;
+  requests: number | null;
+};
+
+async function readChatStates(
+  db: QueryDb,
+  communityId: string,
+  scope: CommunityScope,
+): Promise<ChatStates> {
+  const request = requestTo(
+    { kind: sql`c.kind`, status: sql`c.status`, createdBy: sql`c.created_by` },
+    sql`cu.org_user_id`,
+  );
+  const lapsed = subscriptionLapsed(
+    { state: sql`sub.state`, mutedUntil: sql`sub.muted_until` },
+    sql`now()`,
+  );
+  const muted = sql`(sub.state = 'muted' and not ${lapsed})`;
+  const unread = unreadMessages({
+    orgId: sql`cu.org_id`,
+    chatId: sql`cu.chat_id`,
+    orgUserId: sql`cu.org_user_id`,
+    lastReadMessageId: sql`cu.last_read_message_id`,
+  });
+  const result = await db.execute<ChatStateRecord>(sql`
+    select cu.chat_id, cu.last_read_message_id,
+      sub.state as subscription_state, sub.muted_until, ${lapsed} as lapsed,
+      ${unread} as unread,
+      cast(sum(${unreadToward(request, muted, unread)}) over () as int) as unread_total,
+      cast(count(*) filter (where ${request}) over () as int) as requests
+    from chat_users cu
+    join chats c on c.org_id = cu.org_id and c.id = cu.chat_id
+    left join subscriptions sub
+      on sub.org_id = cu.org_id
+      and sub.org_user_id = cu.org_user_id
+      and sub.item_type = 'chat'
+      and sub.item_id = cu.chat_id
+    where cu.org_id = ${scope.orgId}
+      and cu.community_id = ${communityId}
+      and cu.org_user_id = ${scope.viewerId}
+      and cu.left_at is null
+    order by cu.chat_id
+  `);
+  const [first] = result.rows;
+  return {
+    unread: { unread: first?.unread_total ?? 0, requests: first?.requests ?? 0 },
+    chats: result.rows.map((row) => ({
+      chatId: row.chat_id,
+      unread: row.unread,
+      lastReadMessageId: row.last_read_message_id,
+      subscription:
+        row.subscription_state !== null && !row.lapsed
+          ? { state: row.subscription_state, mutedUntil: toDate(row.muted_until) }
+          : null,
+    })),
+  };
+}
+
 export class DrizzleChatsQueries implements ChatsQueries {
   constructor(
     private readonly db: QueryDb,
@@ -487,5 +553,9 @@ export class DrizzleChatsQueries implements ChatsQueries {
       throw new NotFoundError("Message", messageId);
     }
     return message;
+  }
+
+  getChatStates(communityId: string, scope: CommunityScope): Promise<ChatStates> {
+    return readChatStates(this.db, communityId, scope);
   }
 }
