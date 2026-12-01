@@ -65,10 +65,19 @@ type _PeopleQueryMatches = Matches<DomainPeopleQuery, PeopleQuery>;
 export const PeoplePage = paginated(PersonListItem);
 export type PeoplePage = z.infer<typeof PeoplePage>;
 
-export const OrgUserIdParam = z.object({ orgUserId: z.string() });
-export const OrgUserContentParam = z.object({ orgUserId: z.string(), contentId: z.string() });
-export const ContentIdParam = z.object({ contentId: z.string() });
-export const RoleKeyParam = z.object({ key: z.string() });
+export const OrgUserIdParam = z.object({
+  orgUserId: z.string().describe('The org user id of the person.'),
+});
+export const OrgUserContentParam = z.object({
+  orgUserId: z.string().describe('The org user id of the person.'),
+  contentId: z.string().describe('The id of the content item.'),
+});
+export const ContentIdParam = z.object({
+  contentId: z.string().describe('The id of the content item.'),
+});
+export const RoleKeyParam = z.object({
+  key: z.string().describe("The role's key, such as `admin` or one the organization defined."),
+});
 
 export const RoleHolderListItem = roleHolderListItemSchema;
 export type RoleHolderListItem = z.infer<typeof RoleHolderListItem>;

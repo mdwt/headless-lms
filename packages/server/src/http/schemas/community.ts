@@ -74,10 +74,16 @@ export const SpaceLinkBody = z
   .object({ contentId: idSchema.describe('The course, download or community to link') })
   .strict();
 
-export const CommunityIdParam = z.object({ communityId: z.string() });
-export const SpaceIdParam = z.object({ spaceId: z.string() });
-export const SpaceLinkParam = SpaceIdParam.extend({ linkId: z.string() });
-export const SpaceMemberParam = SpaceIdParam.extend({ orgUserId: z.string() });
+export const CommunityIdParam = z.object({
+  communityId: z.string().describe('The community id.'),
+});
+export const SpaceIdParam = z.object({ spaceId: z.string().describe('The space id.') });
+export const SpaceLinkParam = SpaceIdParam.extend({
+  linkId: z.string().describe('The link id.'),
+});
+export const SpaceMemberParam = SpaceIdParam.extend({
+  orgUserId: z.string().describe('The org user id of the member.'),
+});
 
 export const CommunityMember = communityMemberListItemSchema;
 export const CommunityMembersQuery = PageQuery.extend({

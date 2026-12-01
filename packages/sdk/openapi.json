@@ -1461,7 +1461,8 @@
             },
             "in": "path",
             "name": "key",
-            "required": true
+            "required": true,
+            "description": "The role's key, such as `admin` or one the organization defined."
           }
         ],
         "responses": {
@@ -1823,7 +1824,8 @@
             },
             "in": "path",
             "name": "key",
-            "required": true
+            "required": true,
+            "description": "The role's key, such as `admin` or one the organization defined."
           }
         ],
         "responses": {
@@ -2156,7 +2158,8 @@
             },
             "in": "path",
             "name": "key",
-            "required": true
+            "required": true,
+            "description": "The role's key, such as `admin` or one the organization defined."
           }
         ],
         "responses": {
@@ -2356,7 +2359,8 @@
             },
             "in": "path",
             "name": "key",
-            "required": true
+            "required": true,
+            "description": "The role's key, such as `admin` or one the organization defined."
           }
         ],
         "responses": {
@@ -2694,7 +2698,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -2705,7 +2710,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -3142,7 +3148,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           }
         ],
         "responses": {
@@ -3465,7 +3472,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           }
         ],
         "responses": {
@@ -3686,7 +3694,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           }
         ],
         "responses": {
@@ -4057,7 +4066,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           },
           {
             "schema": {
@@ -4065,7 +4075,8 @@
             },
             "in": "path",
             "name": "contentId",
-            "required": true
+            "required": true,
+            "description": "The id of the content item."
           }
         ],
         "responses": {
@@ -4413,7 +4424,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           },
           {
             "schema": {
@@ -4421,7 +4433,8 @@
             },
             "in": "path",
             "name": "contentId",
-            "required": true
+            "required": true,
+            "description": "The id of the content item."
           }
         ],
         "responses": {
@@ -4749,7 +4762,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -4760,7 +4774,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -4768,7 +4783,8 @@
             },
             "in": "path",
             "name": "contentId",
-            "required": true
+            "required": true,
+            "description": "The id of the content item."
           }
         ],
         "responses": {
@@ -5434,7 +5450,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           }
         ],
         "responses": {
@@ -5634,7 +5651,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           }
         ],
         "responses": {
@@ -5810,7 +5828,8 @@
             },
             "in": "path",
             "name": "token",
-            "required": true
+            "required": true,
+            "description": "The invite token from the invitation link."
           }
         ],
         "responses": {
@@ -6123,7 +6142,8 @@
             },
             "in": "query",
             "name": "scope",
-            "required": true
+            "required": true,
+            "description": "Which category list the types are for: `org` for the organization list, `community` for a community list."
           }
         ],
         "responses": {
@@ -8098,7 +8118,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -8109,7 +8130,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -8371,7 +8393,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -8382,7 +8405,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -9181,7 +9205,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -9596,7 +9621,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -9961,7 +9987,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -10139,7 +10166,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -10150,7 +10178,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -10905,7 +10934,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -11348,7 +11378,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -11712,7 +11743,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -11887,7 +11919,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -12277,7 +12310,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -12603,7 +12637,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -12778,7 +12813,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -13014,7 +13050,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -13536,7 +13573,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -14025,7 +14063,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -14516,7 +14555,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -15049,7 +15089,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -15535,7 +15576,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -15750,7 +15792,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -16288,7 +16331,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -16484,7 +16528,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -16972,7 +17017,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           },
           {
             "schema": {
@@ -16980,7 +17026,8 @@
             },
             "in": "path",
             "name": "linkId",
-            "required": true
+            "required": true,
+            "description": "The link id."
           }
         ],
         "responses": {
@@ -17469,7 +17516,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -17960,7 +18008,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -17971,7 +18020,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -18047,7 +18097,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -18320,7 +18371,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -18331,7 +18383,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -18381,7 +18434,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -18737,7 +18791,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -19056,7 +19111,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -19355,7 +19411,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           },
           {
             "schema": {
@@ -19363,7 +19420,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the member."
           }
         ],
         "responses": {
@@ -19662,7 +19720,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           },
           {
             "schema": {
@@ -19670,7 +19729,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the member."
           }
         ],
         "responses": {
@@ -19870,7 +19930,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           },
           {
             "schema": {
@@ -19878,7 +19939,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the member."
           }
         ],
         "responses": {
@@ -20177,7 +20239,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -20476,7 +20539,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -20775,7 +20839,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -20975,7 +21040,8 @@
             },
             "in": "path",
             "name": "spaceId",
-            "required": true
+            "required": true,
+            "description": "The space id."
           }
         ],
         "responses": {
@@ -21178,7 +21244,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -21189,7 +21256,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -21868,7 +21936,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           }
         ],
         "responses": {
@@ -22223,7 +22292,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           }
         ],
         "responses": {
@@ -22564,7 +22634,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           }
         ],
         "responses": {
@@ -22764,7 +22835,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           }
         ],
         "responses": {
@@ -23132,7 +23204,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           }
         ],
         "responses": {
@@ -23497,7 +23570,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           },
           {
             "schema": {
@@ -23505,7 +23579,8 @@
             },
             "in": "path",
             "name": "assetId",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -23821,7 +23896,8 @@
             },
             "in": "path",
             "name": "downloadId",
-            "required": true
+            "required": true,
+            "description": "The download id."
           },
           {
             "schema": {
@@ -23829,7 +23905,8 @@
             },
             "in": "path",
             "name": "assetId",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -24150,7 +24227,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -24161,7 +24239,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -25394,7 +25473,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -26129,7 +26209,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -26689,7 +26770,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -26864,7 +26946,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -27042,7 +27125,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -27629,7 +27713,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -28216,7 +28301,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -28800,7 +28886,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           },
           {
             "schema": {
@@ -28808,7 +28895,8 @@
             },
             "in": "path",
             "name": "assetId",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -29343,7 +29431,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           },
           {
             "schema": {
@@ -29351,7 +29440,8 @@
             },
             "in": "path",
             "name": "assetId",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -29891,7 +29981,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -29902,7 +29993,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -29910,7 +30002,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -30162,7 +30255,8 @@
             },
             "in": "path",
             "name": "eventId",
-            "required": true
+            "required": true,
+            "description": "The event id."
           }
         ],
         "responses": {
@@ -30429,7 +30523,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -30440,7 +30535,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -30969,7 +31065,8 @@
             },
             "in": "path",
             "name": "bundleId",
-            "required": true
+            "required": true,
+            "description": "The bundle id."
           }
         ],
         "responses": {
@@ -31224,7 +31321,8 @@
             },
             "in": "path",
             "name": "bundleId",
-            "required": true
+            "required": true,
+            "description": "The bundle id."
           }
         ],
         "responses": {
@@ -31462,7 +31560,8 @@
             },
             "in": "path",
             "name": "bundleId",
-            "required": true
+            "required": true,
+            "description": "The bundle id."
           }
         ],
         "responses": {
@@ -31657,7 +31756,8 @@
             },
             "in": "path",
             "name": "bundleId",
-            "required": true
+            "required": true,
+            "description": "The bundle id."
           }
         ],
         "responses": {
@@ -31897,7 +31997,8 @@
             },
             "in": "path",
             "name": "bundleId",
-            "required": true
+            "required": true,
+            "description": "The bundle id."
           },
           {
             "schema": {
@@ -31906,7 +32007,8 @@
             },
             "in": "path",
             "name": "contentId",
-            "required": true
+            "required": true,
+            "description": "The id of the content item in the bundle."
           }
         ],
         "responses": {
@@ -32828,7 +32930,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -33117,7 +33220,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -33128,7 +33232,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -34620,7 +34725,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -35030,7 +35136,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -36519,7 +36626,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For the person who registered the device. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.",
+        "description": "For the person who registered the device; no permission is needed. 403 for a caller who is not an active member of the organization. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.",
         "parameters": [
           {
             "schema": {
@@ -36814,7 +36921,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -36825,7 +36933,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -38564,7 +38673,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -39079,7 +39189,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -43318,7 +43429,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -43597,7 +43709,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -43834,7 +43947,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -44121,7 +44235,8 @@
             },
             "in": "path",
             "name": "activityId",
-            "required": true
+            "required": true,
+            "description": "The activity id."
           }
         ],
         "responses": {
@@ -44431,7 +44546,8 @@
             },
             "in": "path",
             "name": "activityId",
-            "required": true
+            "required": true,
+            "description": "The activity id."
           }
         ],
         "responses": {
@@ -44716,7 +44832,8 @@
             },
             "in": "path",
             "name": "activityId",
-            "required": true
+            "required": true,
+            "description": "The activity id."
           }
         ],
         "responses": {
@@ -45002,7 +45119,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -45283,7 +45401,8 @@
             },
             "in": "path",
             "name": "moduleId",
-            "required": true
+            "required": true,
+            "description": "The module id."
           }
         ],
         "responses": {
@@ -45543,7 +45662,8 @@
             },
             "in": "path",
             "name": "moduleId",
-            "required": true
+            "required": true,
+            "description": "The module id."
           }
         ],
         "responses": {
@@ -45829,7 +45949,8 @@
             },
             "in": "path",
             "name": "moduleId",
-            "required": true
+            "required": true,
+            "description": "The module id."
           }
         ],
         "responses": {
@@ -46145,7 +46266,8 @@
             },
             "in": "path",
             "name": "moduleId",
-            "required": true
+            "required": true,
+            "description": "The module id."
           }
         ],
         "responses": {
@@ -46435,7 +46557,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -46446,7 +46569,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -47801,7 +47925,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -47812,7 +47937,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -49519,7 +49645,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -49530,7 +49657,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -50613,7 +50741,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -50624,7 +50753,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -52330,7 +52460,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -52596,7 +52727,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -52607,7 +52739,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -52658,7 +52791,8 @@
             },
             "in": "path",
             "name": "courseId",
-            "required": true
+            "required": true,
+            "description": "The course id."
           }
         ],
         "responses": {
@@ -52998,7 +53132,8 @@
             },
             "in": "path",
             "name": "orgUserId",
-            "required": true
+            "required": true,
+            "description": "The org user id of the person."
           }
         ],
         "responses": {
@@ -53625,7 +53760,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -53636,7 +53772,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -56423,7 +56560,7 @@
         "tags": [
           "Access"
         ],
-        "description": "Any active member of the organization. For role screens, the key-creation screen and the consent screen.",
+        "description": "For any active member of the organization; no permission is needed. 403 for a caller who is not one. For role screens, the key-creation screen and the consent screen.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -56902,7 +57039,7 @@
         "tags": [
           "Access"
         ],
-        "description": "Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when.",
+        "description": "For any active member of the organization; no permission is needed. 403 for a caller who is not one. The apps you connected to this organization, each with the scopes you granted and when.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -57032,7 +57169,7 @@
         "tags": [
           "Access"
         ],
-        "description": "Any active member of the organization. Revokes your consent and tokens for the app in this organization; its next call is refused.",
+        "description": "For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.",
         "parameters": [
           {
             "schema": {
@@ -57040,7 +57177,8 @@
             },
             "in": "path",
             "name": "clientId",
-            "required": true
+            "required": true,
+            "description": "The OAuth client id of the connected app."
           }
         ],
         "responses": {
@@ -57610,7 +57748,8 @@
             },
             "in": "path",
             "name": "apiKeyId",
-            "required": true
+            "required": true,
+            "description": "The API key id."
           }
         ],
         "responses": {
@@ -57788,7 +57927,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -57799,7 +57939,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -57904,7 +58045,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -58541,7 +58683,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -59080,7 +59223,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -59658,7 +59802,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -60190,7 +60335,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -60744,7 +60890,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -61308,7 +61455,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -61840,7 +61988,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -62372,7 +62521,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -62904,7 +63054,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -63436,7 +63587,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -63968,7 +64120,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -64500,7 +64653,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -65032,7 +65186,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -65584,7 +65739,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -66138,7 +66294,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -66643,7 +66800,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -67216,7 +67374,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -67391,7 +67550,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -67564,7 +67724,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -67761,7 +67922,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -68291,7 +68453,8 @@
             },
             "in": "path",
             "name": "postId",
-            "required": true
+            "required": true,
+            "description": "The post id."
           }
         ],
         "responses": {
@@ -68801,7 +68964,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -68812,7 +68976,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -68854,7 +69019,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -69926,7 +70092,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -69937,7 +70104,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -69964,7 +70132,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -70405,7 +70574,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -71616,7 +71786,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -72064,7 +72235,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           }
         ],
         "responses": {
@@ -72486,7 +72658,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           },
           {
             "schema": {
@@ -72668,7 +72841,8 @@
             },
             "in": "path",
             "name": "communityId",
-            "required": true
+            "required": true,
+            "description": "The community id."
           },
           {
             "schema": {
@@ -72852,7 +73026,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -73241,7 +73416,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Adds another member of the community to the group chat, or brings back one who left, and emits `discussion.chat.participant.added`. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat, when you or the person is not a member, when direct messages or group chats are off, when the community's settings do not let you message the person, or when the person and someone in the chat blocked each other. 404 when the chat does not exist. 409 when the chat is a direct chat, when the person is already in it, or when it is full.",
+        "description": "For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Adds another member of the community to the group chat, or brings back one who left, and emits `discussion.chat.participant.added`. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat, when you or the person is not a member, when direct messages or group chats are off, when the community's settings do not let you message the person, or when the person and someone in the chat blocked each other. 404 when the chat does not exist. 409 when the chat is a direct chat, when the person is already in it, or when it is full.",
         "requestBody": {
           "required": true,
           "content": {
@@ -73270,7 +73445,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -73684,7 +73860,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Takes you out of the chat, which stays for the others with its messages, and emits `discussion.chat.updated`. The chat no longer appears in your list and `getChat` answers 404 for it. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.",
+        "description": "For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Takes you out of the chat, which stays for the others with its messages, and emits `discussion.chat.updated`. The chat no longer appears in your list and `getChat` answers 404 for it. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.",
         "parameters": [
           {
             "schema": {
@@ -73692,7 +73868,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -73859,7 +74036,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For the person a message request was sent to. Opens the pending direct chat for both people and emits `discussion.chat.updated`. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.",
+        "description": "For the person a message request was sent to, while they are in the chat and a member of its community; no permission is needed. 403 for anyone else, the person who sent the request included. Opens the pending direct chat for both people and emits `discussion.chat.updated`. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.",
         "parameters": [
           {
             "schema": {
@@ -73867,7 +74044,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -74281,7 +74459,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Sends a `typing` event to the other participants' event streams that lasts 5 s; a repeat within 2 s is dropped. Nothing is stored and no domain event is emitted, and nothing is sent when this server has no live delivery. 403 when you are not in the chat, are not a member of its community, or the chat is locked. 404 when the chat does not exist.",
+        "description": "For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Sends a `typing` event to the other participants' event streams that lasts 5 s; a repeat within 2 s is dropped. Nothing is stored and no domain event is emitted, and nothing is sent when this server has no live delivery. 403 when you are not in the chat, are not a member of its community, or the chat is locked. 404 when the chat does not exist.",
         "parameters": [
           {
             "schema": {
@@ -74289,7 +74467,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -74467,7 +74646,8 @@
             },
             "in": "query",
             "name": "page",
-            "required": false
+            "required": false,
+            "description": "The page to return, counted from 1."
           },
           {
             "schema": {
@@ -74478,7 +74658,8 @@
             },
             "in": "query",
             "name": "pageSize",
-            "required": false
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
           },
           {
             "schema": {
@@ -74486,7 +74667,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -74936,7 +75118,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -75331,7 +75514,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Moves your read mark in the chat to the message and emits `discussion.chat.read`. The mark only moves forward: naming a message older than the mark changes nothing and emits nothing. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist or the message is not in it.",
+        "description": "For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Moves your read mark in the chat to the message and emits `discussion.chat.read`. The mark only moves forward: naming a message older than the mark changes nothing and emits nothing. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist or the message is not in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -75360,7 +75543,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -75527,7 +75711,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. `muted` stops the chat's messages notifying you and leaves its unread messages out of your unread total, until `mutedUntil` when one is given; a mention still notifies you. `none` clears the mute. Emits `discussion.chat.muted`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.",
+        "description": "For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. `muted` stops the chat's messages notifying you and leaves its unread messages out of your unread total, until `mutedUntil` when one is given; a mention still notifies you. `none` clears the mute. Emits `discussion.chat.muted`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -75585,7 +75769,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -75760,7 +75945,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -75935,7 +76121,8 @@
             },
             "in": "path",
             "name": "chatId",
-            "required": true
+            "required": true,
+            "description": "The chat id."
           }
         ],
         "responses": {
@@ -76131,7 +76318,8 @@
             },
             "in": "path",
             "name": "messageId",
-            "required": true
+            "required": true,
+            "description": "The message id."
           }
         ],
         "responses": {
@@ -76532,7 +76720,8 @@
             },
             "in": "path",
             "name": "messageId",
-            "required": true
+            "required": true,
+            "description": "The message id."
           }
         ],
         "responses": {
@@ -76957,7 +77146,8 @@
             },
             "in": "path",
             "name": "messageId",
-            "required": true
+            "required": true,
+            "description": "The message id."
           }
         ],
         "responses": {
@@ -77333,7 +77523,8 @@
             },
             "in": "path",
             "name": "messageId",
-            "required": true
+            "required": true,
+            "description": "The message id."
           }
         ],
         "responses": {
@@ -77733,7 +77924,8 @@
             },
             "in": "path",
             "name": "messageId",
-            "required": true
+            "required": true,
+            "description": "The message id."
           }
         ],
         "responses": {
@@ -78134,7 +78326,8 @@
             },
             "in": "path",
             "name": "messageId",
-            "required": true
+            "required": true,
+            "description": "The message id."
           }
         ],
         "responses": {
@@ -79009,7 +79202,8 @@
             },
             "in": "path",
             "name": "orgId",
-            "required": true
+            "required": true,
+            "description": "The organization id."
           }
         ],
         "responses": {

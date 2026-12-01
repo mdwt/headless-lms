@@ -63,8 +63,14 @@ export const DateTimeInput = z.iso.datetime({ offset: true }).pipe(z.coerce.date
 /** Page position only, for lists that take no search or sort. */
 export const PageQuery = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    page: z.coerce.number().int().min(1).default(1).describe('The page to return, counted from 1.'),
+    pageSize: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(20)
+      .describe('Rows per page, 1 to 100; 20 unless given.'),
   })
   .strict();
 export type PageQuery = z.infer<typeof PageQuery>;
@@ -74,11 +80,26 @@ export type PageQuery = z.infer<typeof PageQuery>;
  * values arrive as strings; defaults make the params optional for callers.
  */
 export const ListQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  search: z.string().trim().max(200).optional(),
-  /** Sort field, optionally prefixed with `-` for descending (e.g. `-updatedAt`). */
-  sort: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1).describe('The page to return, counted from 1.'),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(20)
+    .describe('Rows per page, 1 to 100; 20 unless given.'),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps the rows whose text fields contain this, ignoring case.'),
+  sort: z
+    .string()
+    .optional()
+    .describe(
+      'The field to sort by, with `-` in front for descending, such as `-updatedAt`; the route lists its keys.',
+    ),
 });
 export type ListQuery = z.infer<typeof ListQuery>;
 

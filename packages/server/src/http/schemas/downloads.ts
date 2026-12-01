@@ -113,11 +113,11 @@ export const ReorderDownloadAssets = reorderDownloadAssetsInputSchema.extend({
 });
 export type ReorderDownloadAssets = z.infer<typeof ReorderDownloadAssets>;
 
-export const DownloadIdParam = z.object({ downloadId: z.string() });
+export const DownloadIdParam = z.object({ downloadId: z.string().describe('The download id.') });
 export type DownloadIdParam = z.infer<typeof DownloadIdParam>;
 
 export const DownloadAssetParams = z.object({
-  downloadId: z.string(),
-  assetId: z.string(),
+  downloadId: z.string().describe('The download id.'),
+  assetId: z.string().describe('The asset id.'),
 });
 export type DownloadAssetParams = z.infer<typeof DownloadAssetParams>;

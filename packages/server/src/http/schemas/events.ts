@@ -137,12 +137,12 @@ export const ReorderEventAssets = reorderEventAssetsInputSchema.extend({
 });
 export type ReorderEventAssets = z.infer<typeof ReorderEventAssets>;
 
-export const EventIdParam = z.object({ eventId: z.string() });
+export const EventIdParam = z.object({ eventId: z.string().describe('The event id.') });
 export type EventIdParam = z.infer<typeof EventIdParam>;
 
 export const EventAssetParams = z.object({
-  eventId: z.string(),
-  assetId: z.string(),
+  eventId: z.string().describe('The event id.'),
+  assetId: z.string().describe('The asset id.'),
 });
 export type EventAssetParams = z.infer<typeof EventAssetParams>;
 

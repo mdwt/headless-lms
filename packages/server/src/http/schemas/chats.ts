@@ -123,10 +123,10 @@ export const ResolveMessageFlags = z
   })
   .strict();
 
-export const ChatIdParam = z.object({ chatId: z.string() });
-export const MessageIdParam = z.object({ messageId: z.string() });
-export const CommunityParam = z.object({ communityId: z.string() });
+export const ChatIdParam = z.object({ chatId: z.string().describe('The chat id.') });
+export const MessageIdParam = z.object({ messageId: z.string().describe('The message id.') });
+export const CommunityParam = z.object({ communityId: z.string().describe('The community id.') });
 export const BlockParam = z.object({
-  communityId: z.string(),
+  communityId: z.string().describe('The community id.'),
   orgUserId: z.string().describe('The person to block or unblock'),
 });

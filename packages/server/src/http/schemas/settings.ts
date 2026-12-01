@@ -11,10 +11,18 @@ export const ScopeSettings = z.object({
 });
 export type ScopeSettings = z.infer<typeof ScopeSettings>;
 
-export const SettingsScopeParam = z.object({ scopeId: z.string() });
+export const SettingsScopeParam = z.object({
+  scopeId: z
+    .string()
+    .describe('The id of the scope the settings belong to, such as an organization.'),
+});
 export const SettingsNamespaceParam = z.object({
-  scopeId: z.string(),
-  namespace: z.string(),
+  scopeId: z
+    .string()
+    .describe('The id of the scope the settings belong to, such as an organization.'),
+  namespace: z
+    .string()
+    .describe('The settings namespace, one group of related values owned by a domain.'),
 });
 
 /** Partial by definition — the server shallow-merges it into the stored value. */

@@ -682,13 +682,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -747,7 +747,7 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         }
       ]
     },
@@ -793,7 +793,7 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         },
         {
           "name": "title",
@@ -852,7 +852,7 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         }
       ]
     },
@@ -875,7 +875,7 @@
           "name": "moduleId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The module id."
         }
       ]
     },
@@ -898,7 +898,7 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         }
       ]
     },
@@ -915,7 +915,7 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         }
       ]
     },
@@ -932,7 +932,7 @@
           "name": "moduleId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The module id."
         }
       ]
     },
@@ -949,13 +949,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -1008,7 +1008,7 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         }
       ]
     },
@@ -1054,7 +1054,7 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         },
         {
           "name": "title",
@@ -1107,7 +1107,7 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         },
         {
           "name": "displayName",
@@ -1136,13 +1136,13 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         },
         {
           "name": "assetId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The asset id."
         }
       ]
     },
@@ -1165,7 +1165,7 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         }
       ]
     },
@@ -1182,13 +1182,13 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         },
         {
           "name": "assetId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The asset id."
         }
       ]
     },
@@ -1205,7 +1205,7 @@
           "name": "downloadId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The download id."
         }
       ]
     },
@@ -1222,13 +1222,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -1280,7 +1280,7 @@
           "name": "bundleId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The bundle id."
         },
         {
           "name": "name",
@@ -1309,7 +1309,7 @@
           "name": "bundleId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The bundle id."
         }
       ]
     },
@@ -1326,13 +1326,13 @@
           "name": "bundleId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The bundle id."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the content item in the bundle."
         }
       ]
     },
@@ -1349,7 +1349,7 @@
           "name": "bundleId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The bundle id."
         }
       ]
     },
@@ -1366,13 +1366,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -1419,13 +1419,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -1490,7 +1490,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         }
       ]
     },
@@ -1560,7 +1560,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         },
         {
           "name": "title",
@@ -1637,7 +1637,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         }
       ]
     },
@@ -1654,7 +1654,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         }
       ]
     },
@@ -1671,19 +1671,19 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         }
       ]
     },
@@ -1700,7 +1700,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         }
       ]
     },
@@ -1723,7 +1723,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         },
         {
           "name": "displayName",
@@ -1752,13 +1752,13 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         },
         {
           "name": "assetId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The asset id."
         }
       ]
     },
@@ -1781,7 +1781,7 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         }
       ]
     },
@@ -1798,13 +1798,13 @@
           "name": "eventId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The event id."
         },
         {
           "name": "assetId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The asset id."
         }
       ]
     },
@@ -1821,13 +1821,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -1995,7 +1995,7 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         }
       ]
     },
@@ -2012,19 +2012,19 @@
           "name": "courseId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The course id."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -2059,7 +2059,7 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         }
       ]
     },
@@ -2116,7 +2116,7 @@
           "name": "key",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The role's key, such as `admin` or one the organization defined."
         }
       ]
     },
@@ -2133,7 +2133,7 @@
           "name": "key",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The role's key, such as `admin` or one the organization defined."
         },
         {
           "name": "name",
@@ -2227,7 +2227,7 @@
           "name": "key",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The role's key, such as `admin` or one the organization defined."
         }
       ]
     },
@@ -2244,7 +2244,7 @@
           "name": "key",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The role's key, such as `admin` or one the organization defined."
         }
       ]
     },
@@ -2261,13 +2261,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -2320,7 +2320,7 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         }
       ]
     },
@@ -2337,19 +2337,19 @@
           "name": "contentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the content item."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         }
       ]
     },
@@ -2372,7 +2372,7 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         }
       ]
     },
@@ -2395,13 +2395,13 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the content item."
         }
       ]
     },
@@ -2418,13 +2418,13 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the content item."
         }
       ]
     },
@@ -2488,7 +2488,7 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         },
         {
           "name": "domain",
@@ -2511,7 +2511,7 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         }
       ]
     },
@@ -2528,7 +2528,7 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the person."
         }
       ]
     },
@@ -2680,13 +2680,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -2744,13 +2744,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -2814,13 +2814,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "status",
@@ -3052,13 +3052,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -3158,7 +3158,7 @@
           "name": "postId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The post id."
         },
         {
           "name": "parentId",
@@ -3255,13 +3255,13 @@
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -3302,7 +3302,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         }
       ]
     },
@@ -3319,7 +3319,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         }
       ]
     },
@@ -3336,7 +3336,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3376,7 +3376,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         },
         {
           "name": "title",
@@ -3429,7 +3429,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         },
         {
           "name": "description",
@@ -3470,7 +3470,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         },
         {
           "name": "name",
@@ -3541,7 +3541,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         }
       ]
     },
@@ -3564,7 +3564,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3587,7 +3587,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3610,7 +3610,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3627,13 +3627,13 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         },
         {
           "name": "linkId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The link id."
         }
       ]
     },
@@ -3650,7 +3650,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3667,7 +3667,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         }
       ]
     },
@@ -3684,7 +3684,7 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         }
       ]
     },
@@ -3701,19 +3701,19 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -3760,19 +3760,19 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "search",
@@ -3813,7 +3813,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3836,7 +3836,7 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         }
       ]
     },
@@ -3853,13 +3853,13 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         },
         {
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the member."
         }
       ]
     },
@@ -3876,13 +3876,13 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         },
         {
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the member."
         }
       ]
     },
@@ -3899,13 +3899,13 @@
           "name": "spaceId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The space id."
         },
         {
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The org user id of the member."
         }
       ]
     },
@@ -3922,19 +3922,19 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "type",
@@ -3969,19 +3969,19 @@
           "name": "communityId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The community id."
         },
         {
           "name": "page",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "The page to return, counted from 1."
         },
         {
           "name": "pageSize",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "Rows per page, 1 to 100; 20 unless given."
         },
         {
           "name": "sort",
@@ -4040,7 +4040,7 @@
           "name": "postId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The post id."
         }
       ]
     },
@@ -4057,7 +4057,7 @@
           "name": "postId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The post id."
         }
       ]
     },
@@ -4080,7 +4080,7 @@
           "name": "postId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The post id."
         }
       ]
     },
@@ -4097,7 +4097,7 @@
           "name": "postId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The post id."
         }
       ]
     },
@@ -4114,7 +4114,7 @@
           "name": "postId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The post id."
         }
       ]
     },
@@ -4137,7 +4137,7 @@
           "name": "messageId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The message id."
         }
       ]
     },
@@ -4154,7 +4154,7 @@
           "name": "chatId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The chat id."
         }
       ]
     },
@@ -4171,7 +4171,7 @@
           "name": "chatId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The chat id."
         }
       ]
     }

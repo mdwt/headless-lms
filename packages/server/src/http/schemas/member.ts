@@ -2,10 +2,13 @@
 import { z } from 'zod';
 import { progressReportItemSchema } from '@headless-lms/core/schemas';
 
-export const MemberCourseIdParam = z.object({ courseId: z.string() });
+export const MemberCourseIdParam = z.object({ courseId: z.string().describe('The course id.') });
 export type MemberCourseIdParam = z.infer<typeof MemberCourseIdParam>;
 
-export const LearnActivityAssetParams = z.object({ activityId: z.string(), assetId: z.string() });
+export const LearnActivityAssetParams = z.object({
+  activityId: z.string().describe('The activity id.'),
+  assetId: z.string().describe('The asset id.'),
+});
 export type LearnActivityAssetParams = z.infer<typeof LearnActivityAssetParams>;
 
 /** One reported fact — never a decision. `asset` names the subject within the

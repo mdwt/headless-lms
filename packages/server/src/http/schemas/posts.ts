@@ -35,7 +35,7 @@ export type PostDetail = z.infer<typeof PostDetail>;
 export const PostFlag = postFlagSchema;
 export const PostsPage = paginated(PostListItem);
 export type PostsPage = z.infer<typeof PostsPage>;
-export const PostIdParam = z.object({ postId: z.string() });
+export const PostIdParam = z.object({ postId: z.string().describe('The post id.') });
 
 export const PostsQuery = PageQuery.extend({
   sort: postsSortSchema

@@ -24,7 +24,9 @@ export const ConnectedApp = z.object({
   connectedAt: z.coerce.date(),
 });
 export const ConnectedAppList = z.array(ConnectedApp);
-export const ClientIdParam = z.object({ clientId: z.string() });
+export const ClientIdParam = z.object({
+  clientId: z.string().describe('The OAuth client id of the connected app.'),
+});
 
 export const ApiKey = z.object({
   id: z.string(),
@@ -57,4 +59,4 @@ export const CreateApiKey = z.object({
     .optional()
     .describe('Days until the key stops working. Leave out for a key that does not expire'),
 });
-export const ApiKeyIdParam = z.object({ apiKeyId: z.string() });
+export const ApiKeyIdParam = z.object({ apiKeyId: z.string().describe('The API key id.') });

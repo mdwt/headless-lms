@@ -56,11 +56,11 @@ export const AddBundleItem = z.object({
 });
 export type AddBundleItem = z.infer<typeof AddBundleItem>;
 
-export const BundleIdParam = z.object({ bundleId: z.string() });
+export const BundleIdParam = z.object({ bundleId: z.string().describe('The bundle id.') });
 export type BundleIdParam = z.infer<typeof BundleIdParam>;
 
 export const BundleItemParams = z.object({
-  bundleId: z.string(),
-  contentId: idSchema,
+  bundleId: z.string().describe('The bundle id.'),
+  contentId: idSchema.describe('The id of the content item in the bundle.'),
 });
 export type BundleItemParams = z.infer<typeof BundleItemParams>;

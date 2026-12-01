@@ -35,4 +35,4 @@ export const PlatformOrganizationQuery = z.object({
 
 export const CreatePlatformApiKey = z.object({ name: ApiKeyName });
 
-export const PlatformOrgIdParam = z.object({ orgId: z.string() });
+export const PlatformOrgIdParam = z.object({ orgId: z.string().describe('The organization id.') });

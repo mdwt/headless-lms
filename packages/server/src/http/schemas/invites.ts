@@ -25,7 +25,9 @@ export const ResendInvite = z.object({
 });
 export type ResendInvite = z.infer<typeof ResendInvite>;
 
-export const InviteTokenParam = z.object({ token: z.string().min(1) });
+export const InviteTokenParam = z.object({
+  token: z.string().min(1).describe('The invite token from the invitation link.'),
+});
 export type InviteTokenParam = z.infer<typeof InviteTokenParam>;
 
 /** Everything the invite landing page needs to render: who the invitation is

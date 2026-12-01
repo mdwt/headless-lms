@@ -70,7 +70,7 @@ export async function memberDeviceRoutes(
       tags,
       summary: 'Remove one of your devices',
       description:
-        'For the person who registered the device. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.',
+        'For the person who registered the device; no permission is needed. 403 for a caller who is not an active member of the organization. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.',
       params: DeviceIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },

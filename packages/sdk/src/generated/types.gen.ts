@@ -653,6 +653,9 @@ export type CreateRoleResponse = CreateRoleResponses[keyof CreateRoleResponses];
 export type DeleteRoleData = {
   body?: never;
   path: {
+    /**
+     * The role's key, such as `admin` or one the organization defined.
+     */
     key: string;
   };
   query?: never;
@@ -729,6 +732,9 @@ export type DeleteRoleResponses = {
 export type GetRoleData = {
   body?: never;
   path: {
+    /**
+     * The role's key, such as `admin` or one the organization defined.
+     */
     key: string;
   };
   query?: never;
@@ -897,6 +903,9 @@ export type UpdateRoleData = {
     };
   };
   path: {
+    /**
+     * The role's key, such as `admin` or one the organization defined.
+     */
     key: string;
   };
   query?: never;
@@ -1065,6 +1074,9 @@ export type UpdateRoleResponse = UpdateRoleResponses[keyof UpdateRoleResponses];
 export type ResetRoleData = {
   body?: never;
   path: {
+    /**
+     * The role's key, such as `admin` or one the organization defined.
+     */
     key: string;
   };
   query?: never;
@@ -1234,7 +1246,13 @@ export type ListPeopleData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.
@@ -1429,6 +1447,9 @@ export type ListPeopleResponse = ListPeopleResponses[keyof ListPeopleResponses];
 export type RemovePersonData = {
   body?: never;
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -1505,6 +1526,9 @@ export type RemovePersonResponses = {
 export type GetPersonData = {
   body?: never;
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -1661,6 +1685,9 @@ export type SetOrgRoleData = {
     roleKey: string;
   };
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -1823,7 +1850,13 @@ export type SetOrgRoleResponse = SetOrgRoleResponses[keyof SetOrgRoleResponses];
 export type UnassignRoleData = {
   body?: never;
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
+    /**
+     * The id of the content item.
+     */
     contentId: string;
   };
   query?: never;
@@ -1980,7 +2013,13 @@ export type AssignRoleData = {
     roleKey: string;
   };
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
+    /**
+     * The id of the content item.
+     */
     contentId: string;
   };
   query?: never;
@@ -2143,10 +2182,19 @@ export type AssignRoleResponse = AssignRoleResponses[keyof AssignRoleResponses];
 export type ListRoleHoldersData = {
   body?: never;
   path: {
+    /**
+     * The id of the content item.
+     */
     contentId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
   };
   url: "/api/organizations/content/{contentId}/roles";
@@ -2429,6 +2477,9 @@ export type CreateInviteResponse = CreateInviteResponses[keyof CreateInviteRespo
 export type ResendInviteData = {
   body?: never;
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
   };
   query?: {
@@ -2510,6 +2561,9 @@ export type ResendInviteResponses = {
 export type CancelInviteData = {
   body?: never;
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -2578,6 +2632,9 @@ export type CancelInviteResponses = {
 export type GetInviteData = {
   body?: never;
   path: {
+    /**
+     * The invite token from the invitation link.
+     */
     token: string;
   };
   query?: never;
@@ -2701,6 +2758,9 @@ export type ListNotificationTypesData = {
   body?: never;
   path?: never;
   query: {
+    /**
+     * Which category list the types are for: `org` for the organization list, `community` for a community list.
+     */
     scope: "org" | "community";
   };
   url: "/api/notification-types";
@@ -3552,7 +3612,13 @@ export type ListContentData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps items whose title contains this text, ignoring case.
@@ -3644,7 +3710,13 @@ export type ListCoursesData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps courses whose title or category contains this text, ignoring case.
@@ -3977,6 +4049,9 @@ export type CreateCourseResponse = CreateCourseResponses[keyof CreateCourseRespo
 export type DeleteCourseData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -4045,6 +4120,9 @@ export type DeleteCourseResponses = {
 export type GetCourseData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -4220,6 +4298,9 @@ export type UpdateCourseData = {
     };
   };
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -4374,7 +4455,13 @@ export type ListCommunitiesData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps communities whose title or description contains this text, ignoring case.
@@ -4648,6 +4735,9 @@ export type CreateCommunityResponse = CreateCommunityResponses[keyof CreateCommu
 export type DeleteCommunityData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -4716,6 +4806,9 @@ export type DeleteCommunityResponses = {
 export type GetCommunityData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -4882,6 +4975,9 @@ export type UpdateCommunityData = {
     };
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5012,6 +5108,9 @@ export type UpdateCommunityResponse = UpdateCommunityResponses[keyof UpdateCommu
 export type ResetCommunityNotificationCategoriesData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5081,6 +5180,9 @@ export type ResetCommunityNotificationCategoriesResponses = {
 export type GetCommunityNotificationCategoriesData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5228,6 +5330,9 @@ export type ReplaceCommunityNotificationCategoriesData = {
     }>;
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5353,6 +5458,9 @@ export type ReplaceCommunityNotificationCategoriesResponse =
 export type GetCommunityAnalyticsData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5455,6 +5563,9 @@ export type GetCommunityAnalyticsResponse =
 export type ListSpacesData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5636,6 +5747,9 @@ export type CreateSpaceData = {
     };
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5800,6 +5914,9 @@ export type ReorderSpacesData = {
     ids: Array<string>;
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -5967,6 +6084,9 @@ export type ReorderSpacesResponse = ReorderSpacesResponses[keyof ReorderSpacesRe
 export type DeleteSpaceData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -6035,6 +6155,9 @@ export type DeleteSpaceResponses = {
 export type GetSpaceData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -6225,6 +6348,9 @@ export type UpdateSpaceData = {
     iconAssetId?: string | null;
   };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -6403,6 +6529,9 @@ export type SetSpaceTopicsData = {
     }>;
   };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -6580,6 +6709,9 @@ export type SetSpaceSubscriptionData = {
         state: "none";
       };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -6654,6 +6786,9 @@ export type AddSpaceLinkData = {
     contentId: string;
   };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -6821,7 +6956,13 @@ export type AddSpaceLinkResponse = AddSpaceLinkResponses[keyof AddSpaceLinkRespo
 export type RemoveSpaceLinkData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
+    /**
+     * The link id.
+     */
     linkId: string;
   };
   query?: never;
@@ -6986,6 +7127,9 @@ export type ReorderSpaceLinksData = {
     ids: Array<string>;
   };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -7154,10 +7298,19 @@ export type ReorderSpaceLinksResponse =
 export type ListCommunityMembersData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches.
@@ -7295,10 +7448,19 @@ export type ListCommunityMembersResponse =
 export type ListSpaceMembersData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched.
@@ -7453,6 +7615,9 @@ export type AddSpaceMemberData = {
     orgUserId: string;
   };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -7590,6 +7755,9 @@ export type InviteSpaceMemberData = {
     orgUserId: string;
   };
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -7726,7 +7894,13 @@ export type InviteSpaceMemberResponse =
 export type ApproveSpaceRequestData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
+    /**
+     * The org user id of the member.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -7863,7 +8037,13 @@ export type ApproveSpaceRequestResponse =
 export type DeclineSpaceRequestData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
+    /**
+     * The org user id of the member.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -7940,7 +8120,13 @@ export type DeclineSpaceRequestResponses = {
 export type RemoveSpaceMemberData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
+    /**
+     * The org user id of the member.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -8077,6 +8263,9 @@ export type RemoveSpaceMemberResponse =
 export type RequestSpaceMembershipData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -8214,6 +8403,9 @@ export type RequestSpaceMembershipResponse =
 export type AcceptSpaceInviteData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -8350,6 +8542,9 @@ export type AcceptSpaceInviteResponse =
 export type RefuseSpaceInviteData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -8426,6 +8621,9 @@ export type RefuseSpaceInviteResponses = {
 export type LeaveSpaceData = {
   body?: never;
   path: {
+    /**
+     * The space id.
+     */
     spaceId: string;
   };
   query?: never;
@@ -8503,7 +8701,13 @@ export type ListDownloadsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps downloads whose title or category contains this text, ignoring case.
@@ -8789,6 +8993,9 @@ export type CreateDownloadResponse = CreateDownloadResponses[keyof CreateDownloa
 export type DeleteDownloadData = {
   body?: never;
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
   };
   query?: never;
@@ -8857,6 +9064,9 @@ export type DeleteDownloadResponses = {
 export type GetDownloadData = {
   body?: never;
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
   };
   query?: never;
@@ -9011,6 +9221,9 @@ export type UpdateDownloadData = {
     thumbnailAssetId?: string | null;
   };
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
   };
   query?: never;
@@ -9170,6 +9383,9 @@ export type AddDownloadAssetData = {
     displayName?: string;
   };
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
   };
   query?: never;
@@ -9325,6 +9541,9 @@ export type ReorderDownloadAssetsData = {
     assetIds: Array<string>;
   };
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
   };
   query?: never;
@@ -9477,7 +9696,13 @@ export type ReorderDownloadAssetsResponse =
 export type RemoveDownloadAssetData = {
   body?: never;
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
+    /**
+     * The asset id.
+     */
     assetId: string;
   };
   query?: never;
@@ -9626,7 +9851,13 @@ export type RenameDownloadAssetData = {
     displayName: string | null;
   };
   path: {
+    /**
+     * The download id.
+     */
     downloadId: string;
+    /**
+     * The asset id.
+     */
     assetId: string;
   };
   query?: never;
@@ -9771,7 +10002,13 @@ export type ListEventsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps events whose title contains this text, ignoring case.
@@ -10266,6 +10503,9 @@ export type CreateEventResponse = CreateEventResponses[keyof CreateEventResponse
 export type DeleteEventData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -10334,6 +10574,9 @@ export type DeleteEventResponses = {
 export type GetEventData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -10634,6 +10877,9 @@ export type UpdateEventData = {
     };
   };
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -10853,6 +11099,9 @@ export type UpdateEventResponse = UpdateEventResponses[keyof UpdateEventResponse
 export type GetEventCalendarData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -10923,6 +11172,9 @@ export type GetEventCalendarResponse = GetEventCalendarResponses[keyof GetEventC
 export type CancelEventData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -11151,6 +11403,9 @@ export type AddEventAssetData = {
     displayName?: string;
   };
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -11375,6 +11630,9 @@ export type ReorderEventAssetsData = {
     assetIds: Array<string>;
   };
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -11595,7 +11853,13 @@ export type ReorderEventAssetsResponse =
 export type RemoveEventAssetData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
+    /**
+     * The asset id.
+     */
     assetId: string;
   };
   query?: never;
@@ -11812,7 +12076,13 @@ export type RenameEventAssetData = {
     displayName: string | null;
   };
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
+    /**
+     * The asset id.
+     */
     assetId: string;
   };
   query?: never;
@@ -12024,10 +12294,19 @@ export type RenameEventAssetResponse = RenameEventAssetResponses[keyof RenameEve
 export type ListEventAttendeesData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
   };
   url: "/api/events/{eventId}/attendees";
@@ -12128,6 +12407,9 @@ export type ListEventAttendeesResponse =
 export type GetEventAnalyticsData = {
   body?: never;
   path: {
+    /**
+     * The event id.
+     */
     eventId: string;
   };
   query?: never;
@@ -12244,7 +12526,13 @@ export type ListBundlesData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps bundles whose name contains this text, ignoring case.
@@ -12433,6 +12721,9 @@ export type CreateBundleResponse = CreateBundleResponses[keyof CreateBundleRespo
 export type DeleteBundleData = {
   body?: never;
   path: {
+    /**
+     * The bundle id.
+     */
     bundleId: string;
   };
   query?: never;
@@ -12501,6 +12792,9 @@ export type DeleteBundleResponses = {
 export type GetBundleData = {
   body?: never;
   path: {
+    /**
+     * The bundle id.
+     */
     bundleId: string;
   };
   query?: never;
@@ -12593,6 +12887,9 @@ export type UpdateBundleData = {
     name?: string;
   };
   path: {
+    /**
+     * The bundle id.
+     */
     bundleId: string;
   };
   query?: never;
@@ -12688,6 +12985,9 @@ export type AddBundleItemData = {
     contentId: string;
   };
   path: {
+    /**
+     * The bundle id.
+     */
     bundleId: string;
   };
   query?: never;
@@ -12778,7 +13078,13 @@ export type AddBundleItemResponse = AddBundleItemResponses[keyof AddBundleItemRe
 export type RemoveBundleItemData = {
   body?: never;
   path: {
+    /**
+     * The bundle id.
+     */
     bundleId: string;
+    /**
+     * The id of the content item in the bundle.
+     */
     contentId: string;
   };
   query?: never;
@@ -13155,6 +13461,9 @@ export type ReportProgressResponse = ReportProgressResponses[keyof ReportProgres
 export type GetCourseProgressData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -13279,7 +13588,13 @@ export type ListMemberNotificationsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * `org`: the org list only; `community`: notifications in any community
@@ -13982,6 +14297,9 @@ export type MarkAllMemberNotificationsReadResponses = {
 export type GetMemberCommunityNotificationSettingsData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -14148,6 +14466,9 @@ export type SetMemberCommunityNotificationSettingsData = {
     }>;
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -14919,7 +15240,13 @@ export type ListCommentsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps comments whose text contains this, ignoring case.
@@ -15797,6 +16124,9 @@ export type CreateActivityCommentResponse =
 export type ListPostCommentsData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: {
@@ -16056,6 +16386,9 @@ export type CreatePostCommentData = {
     parentId?: string | null;
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -18237,6 +18570,9 @@ export type ResolveCommentFlagsResponse =
 export type ListModulesData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -18339,6 +18675,9 @@ export type CreateModuleData = {
     title: string;
   };
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -18431,6 +18770,9 @@ export type CreateModuleResponse = CreateModuleResponses[keyof CreateModuleRespo
 export type ListActivitiesData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -18540,6 +18882,9 @@ export type ListActivitiesResponse = ListActivitiesResponses[keyof ListActivitie
 export type DeleteActivityData = {
   body?: never;
   path: {
+    /**
+     * The activity id.
+     */
     activityId: string;
   };
   query?: never;
@@ -18640,6 +18985,9 @@ export type DeleteActivityResponse = DeleteActivityResponses[keyof DeleteActivit
 export type GetActivityData = {
   body?: never;
   path: {
+    /**
+     * The activity id.
+     */
     activityId: string;
   };
   query?: never;
@@ -18760,6 +19108,9 @@ export type UpdateActivityData = {
     assetIds?: Array<string>;
   };
   path: {
+    /**
+     * The activity id.
+     */
     activityId: string;
   };
   query?: never;
@@ -18873,6 +19224,9 @@ export type ReorderModulesData = {
     orderedIds: Array<string>;
   };
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -18973,6 +19327,9 @@ export type ReorderModulesResponse = ReorderModulesResponses[keyof ReorderModule
 export type DeleteModuleData = {
   body?: never;
   path: {
+    /**
+     * The module id.
+     */
     moduleId: string;
   };
   query?: never;
@@ -19075,6 +19432,9 @@ export type UpdateModuleData = {
     title: string;
   };
   path: {
+    /**
+     * The module id.
+     */
     moduleId: string;
   };
   query?: never;
@@ -19180,6 +19540,9 @@ export type ReorderActivitiesData = {
     orderedIds: Array<string>;
   };
   path: {
+    /**
+     * The module id.
+     */
     moduleId: string;
   };
   query?: never;
@@ -19298,6 +19661,9 @@ export type CreateActivityData = {
     assetIds?: Array<string>;
   };
   path: {
+    /**
+     * The module id.
+     */
     moduleId: string;
   };
   query?: never;
@@ -19407,7 +19773,13 @@ export type ListEntitlementsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite.
@@ -20009,7 +20381,13 @@ export type ListAutomationsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case.
@@ -20752,7 +21130,13 @@ export type ListAutomationRunsData = {
     automationId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps runs with this status: `running`, `completed` or `failed`.
@@ -21215,7 +21599,13 @@ export type ListWebhooksData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case.
@@ -21942,6 +22332,9 @@ export type GetOverviewResponse = GetOverviewResponses[keyof GetOverviewResponse
 export type GetCourseAnalyticsData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: never;
@@ -22057,10 +22450,19 @@ export type GetCourseAnalyticsResponse =
 export type ListCourseLearnersData = {
   body?: never;
   path: {
+    /**
+     * The course id.
+     */
     courseId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.
@@ -22225,6 +22627,9 @@ export type ListCourseLearnersResponse =
 export type GetPersonProgressData = {
   body?: never;
   path: {
+    /**
+     * The org user id of the person.
+     */
     orgUserId: string;
   };
   query?: never;
@@ -22352,7 +22757,13 @@ export type ListAssetsData = {
   body?: never;
   path?: never;
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps files whose filename contains this text, ignoring case.
@@ -24084,6 +24495,9 @@ export type ListConnectedAppsResponse =
 export type RevokeConnectedAppData = {
   body?: never;
   path: {
+    /**
+     * The OAuth client id of the connected app.
+     */
     clientId: string;
   };
   query?: never;
@@ -24317,6 +24731,9 @@ export type CreateApiKeyResponse = CreateApiKeyResponses[keyof CreateApiKeyRespo
 export type DeleteApiKeyData = {
   body?: never;
   path: {
+    /**
+     * The API key id.
+     */
     apiKeyId: string;
   };
   query?: never;
@@ -24385,10 +24802,19 @@ export type DeleteApiKeyResponses = {
 export type ListPostsData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * `pinned` when absent: pinned posts first, then newest published first, posts never published last. `publishedAt`: oldest published first, posts never published last. `createdAt`: oldest created first. `bookmarkedAt`: when the caller bookmarked the post, oldest first, posts they did not bookmark last. `flaggedAt`: when the oldest open flag was raised, oldest first, posts without one last; requires `communities:moderate` on the community, 403 otherwise. Put `-` in front of any of the last four for the reverse order.
@@ -24693,6 +25119,9 @@ export type CreatePostData = {
     scheduledAt: string | null;
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -24940,6 +25369,9 @@ export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
 export type GetPostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -25194,6 +25626,9 @@ export type UpdatePostData = {
     coverAssetId?: string | null;
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -25435,6 +25870,9 @@ export type UpdatePostResponse = UpdatePostResponses[keyof UpdatePostResponses];
 export type SubmitPostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -25681,6 +26119,9 @@ export type SchedulePostData = {
     scheduledAt: string;
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -25936,6 +26377,9 @@ export type SchedulePostResponse = SchedulePostResponses[keyof SchedulePostRespo
 export type UnschedulePostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -26177,6 +26621,9 @@ export type UnschedulePostResponse = UnschedulePostResponses[keyof UnschedulePos
 export type ApprovePostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -26418,6 +26865,9 @@ export type ApprovePostResponse = ApprovePostResponses[keyof ApprovePostResponse
 export type RemovePostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -26659,6 +27109,9 @@ export type RemovePostResponse = RemovePostResponses[keyof RemovePostResponses];
 export type RestorePostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -26900,6 +27353,9 @@ export type RestorePostResponse = RestorePostResponses[keyof RestorePostResponse
 export type PinPostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -27141,6 +27597,9 @@ export type PinPostResponse = PinPostResponses[keyof PinPostResponses];
 export type UnpinPostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -27382,6 +27841,9 @@ export type UnpinPostResponse = UnpinPostResponses[keyof UnpinPostResponses];
 export type ClosePostCommentsData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -27624,6 +28086,9 @@ export type ClosePostCommentsResponse =
 export type OpenPostCommentsData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -27870,6 +28335,9 @@ export type SetPostReactionPolicyData = {
     enabled: boolean;
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -28113,6 +28581,9 @@ export type SetPostReactionPolicyResponse =
 export type ClearPostReactionData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -28352,6 +28823,9 @@ export type SetPostReactionData = {
     emoji: string;
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -28598,6 +29072,9 @@ export type SetPostSubscriptionData = {
         state: "none";
       };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -28666,6 +29143,9 @@ export type SetPostSubscriptionResponses = {
 export type UnbookmarkPostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -28734,6 +29214,9 @@ export type UnbookmarkPostResponses = {
 export type BookmarkPostData = {
   body?: never;
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -28807,6 +29290,9 @@ export type FlagPostData = {
     reason: string;
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -29045,6 +29531,9 @@ export type ResolvePostFlagsData = {
     resolution: "dismissed";
   };
   path: {
+    /**
+     * The post id.
+     */
     postId: string;
   };
   query?: never;
@@ -29278,10 +29767,19 @@ export type ResolvePostFlagsResponse = ResolvePostFlagsResponses[keyof ResolvePo
 export type ListFlagsData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * Keeps one kind of flagged item: `post`, `comment` or `message`.
@@ -29827,10 +30325,19 @@ export type ListFlagsResponse = ListFlagsResponses[keyof ListFlagsResponses];
 export type ListChatsData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
     /**
      * `true` for only the pending message requests to you, `false` for every other chat. Omit it for all of them.
@@ -30037,6 +30544,9 @@ export type ListChatsResponse = ListChatsResponses[keyof ListChatsResponses];
 export type StreamChatEventsData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -30546,6 +31056,9 @@ export type StartDirectChatData = {
     assetIds?: Array<string>;
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -30745,6 +31258,9 @@ export type StartGroupChatData = {
     orgUserIds: Array<string>;
   };
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
   };
   query?: never;
@@ -30939,6 +31455,9 @@ export type StartGroupChatResponse = StartGroupChatResponses[keyof StartGroupCha
 export type UnblockMemberData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
     /**
      * The person to block or unblock
@@ -31011,6 +31530,9 @@ export type UnblockMemberResponses = {
 export type BlockMemberData = {
   body?: never;
   path: {
+    /**
+     * The community id.
+     */
     communityId: string;
     /**
      * The person to block or unblock
@@ -31083,6 +31605,9 @@ export type BlockMemberResponses = {
 export type GetChatData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -31274,6 +31799,9 @@ export type AddChatParticipantData = {
     orgUserId: string;
   };
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -31469,6 +31997,9 @@ export type AddChatParticipantResponse =
 export type LeaveChatData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -31537,6 +32068,9 @@ export type LeaveChatResponses = {
 export type AcceptChatData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -31731,6 +32265,9 @@ export type AcceptChatResponse = AcceptChatResponses[keyof AcceptChatResponses];
 export type SendChatTypingData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -31799,10 +32336,19 @@ export type SendChatTypingResponses = {
 export type ListMessagesData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: {
+    /**
+     * The page to return, counted from 1.
+     */
     page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
     pageSize?: number;
   };
   url: "/api/chats/{chatId}/messages";
@@ -32001,6 +32547,9 @@ export type SendChatMessageData = {
     clientId?: string;
   };
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -32194,6 +32743,9 @@ export type MarkChatReadData = {
     messageId: string;
   };
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -32272,6 +32824,9 @@ export type SetChatSubscriptionData = {
         state: "none";
       };
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -32340,6 +32895,9 @@ export type SetChatSubscriptionResponses = {
 export type LockChatData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -32408,6 +32966,9 @@ export type LockChatResponses = {
 export type UnlockChatData = {
   body?: never;
   path: {
+    /**
+     * The chat id.
+     */
     chatId: string;
   };
   query?: never;
@@ -32476,6 +33037,9 @@ export type UnlockChatResponses = {
 export type DeleteChatMessageData = {
   body?: never;
   path: {
+    /**
+     * The message id.
+     */
     messageId: string;
   };
   query?: never;
@@ -32667,6 +33231,9 @@ export type EditChatMessageData = {
     body: string;
   };
   path: {
+    /**
+     * The message id.
+     */
     messageId: string;
   };
   query?: never;
@@ -32855,6 +33422,9 @@ export type EditChatMessageResponse = EditChatMessageResponses[keyof EditChatMes
 export type ClearMessageReactionData = {
   body?: never;
   path: {
+    /**
+     * The message id.
+     */
     messageId: string;
   };
   query?: never;
@@ -33042,6 +33612,9 @@ export type SetMessageReactionData = {
     emoji: string;
   };
   path: {
+    /**
+     * The message id.
+     */
     messageId: string;
   };
   query?: never;
@@ -33228,6 +33801,9 @@ export type FlagMessageData = {
     reason: string;
   };
   path: {
+    /**
+     * The message id.
+     */
     messageId: string;
   };
   query?: never;
@@ -33413,6 +33989,9 @@ export type ResolveMessageFlagsData = {
     resolution: "dismissed";
   };
   path: {
+    /**
+     * The message id.
+     */
     messageId: string;
   };
   query?: never;
@@ -33813,6 +34392,9 @@ export type CreatePlatformApiKeyData = {
     name: string;
   };
   path: {
+    /**
+     * The organization id.
+     */
     orgId: string;
   };
   query?: never;

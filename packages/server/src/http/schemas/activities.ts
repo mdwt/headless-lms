@@ -26,13 +26,15 @@ export type ModuleList = z.infer<typeof ModuleList>;
 export const ActivityList = z.array(ActivityListItem);
 export type ActivityList = z.infer<typeof ActivityList>;
 
-export const CourseIdPathParam = z.object({ courseId: z.string() });
+export const CourseIdPathParam = z.object({ courseId: z.string().describe('The course id.') });
 export type CourseIdPathParam = z.infer<typeof CourseIdPathParam>;
 
-export const ModulePathParam = z.object({ moduleId: z.string() });
+export const ModulePathParam = z.object({ moduleId: z.string().describe('The module id.') });
 export type ModulePathParam = z.infer<typeof ModulePathParam>;
 
-export const ActivityPathParam = z.object({ activityId: z.string() });
+export const ActivityPathParam = z.object({
+  activityId: z.string().describe('The activity id.'),
+});
 export type ActivityPathParam = z.infer<typeof ActivityPathParam>;
 
 export const CreateModule = z.object({ title: z.string().min(1) });

@@ -2039,7 +2039,7 @@ export class Notifications {
   /**
    * Remove one of your devices
    *
-   * For the person who registered the device. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.
+   * For the person who registered the device; no permission is needed. 403 for a caller who is not an active member of the organization. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.
    */
   public static removeMemberDevice<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8034,7 +8034,7 @@ export class Access {
   /**
    * Every permission, with its label, description and level
    *
-   * Any active member of the organization. For role screens, the key-creation screen and the consent screen.
+   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. For role screens, the key-creation screen and the consent screen.
    */
   public static listPermissions<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8074,7 +8074,7 @@ export class Access {
   /**
    * Apps connected to this organization as you
    *
-   * Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when.
+   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. The apps you connected to this organization, each with the scopes you granted and when.
    */
   public static listConnectedApps<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8094,7 +8094,7 @@ export class Access {
   /**
    * Disconnect an app
    *
-   * Any active member of the organization. Revokes your consent and tokens for the app in this organization; its next call is refused.
+   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.
    */
   public static revokeConnectedApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8457,7 +8457,7 @@ export class Chats {
   /**
    * Add a person to a group chat you are in
    *
-   * For a person who is in the chat now and is a member of its community. Adds another member of the community to the group chat, or brings back one who left, and emits `discussion.chat.participant.added`. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat, when you or the person is not a member, when direct messages or group chats are off, when the community's settings do not let you message the person, or when the person and someone in the chat blocked each other. 404 when the chat does not exist. 409 when the chat is a direct chat, when the person is already in it, or when it is full.
+   * For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Adds another member of the community to the group chat, or brings back one who left, and emits `discussion.chat.participant.added`. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat, when you or the person is not a member, when direct messages or group chats are off, when the community's settings do not let you message the person, or when the person and someone in the chat blocked each other. 404 when the chat does not exist. 409 when the chat is a direct chat, when the person is already in it, or when it is full.
    */
   public static addChatParticipant<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8498,7 +8498,7 @@ export class Chats {
   /**
    * Leave a chat
    *
-   * For a person who is in the chat now and is a member of its community. Takes you out of the chat, which stays for the others with its messages, and emits `discussion.chat.updated`. The chat no longer appears in your list and `getChat` answers 404 for it. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.
+   * For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Takes you out of the chat, which stays for the others with its messages, and emits `discussion.chat.updated`. The chat no longer appears in your list and `getChat` answers 404 for it. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.
    */
   public static leaveChat<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8523,7 +8523,7 @@ export class Chats {
   /**
    * Accept a message request
    *
-   * For the person a message request was sent to. Opens the pending direct chat for both people and emits `discussion.chat.updated`. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.
+   * For the person a message request was sent to, while they are in the chat and a member of its community; no permission is needed. 403 for anyone else, the person who sent the request included. Opens the pending direct chat for both people and emits `discussion.chat.updated`. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.
    */
   public static acceptChat<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8548,7 +8548,7 @@ export class Chats {
   /**
    * Tell the chat you are typing
    *
-   * For a person who is in the chat now and is a member of its community. Sends a `typing` event to the other participants' event streams that lasts 5 s; a repeat within 2 s is dropped. Nothing is stored and no domain event is emitted, and nothing is sent when this server has no live delivery. 403 when you are not in the chat, are not a member of its community, or the chat is locked. 404 when the chat does not exist.
+   * For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Sends a `typing` event to the other participants' event streams that lasts 5 s; a repeat within 2 s is dropped. Nothing is stored and no domain event is emitted, and nothing is sent when this server has no live delivery. 403 when you are not in the chat, are not a member of its community, or the chat is locked. 404 when the chat does not exist.
    */
   public static sendChatTyping<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8658,7 +8658,7 @@ export class Chats {
   /**
    * Mark a chat read up to a message
    *
-   * For a person who is in the chat now and is a member of its community. Moves your read mark in the chat to the message and emits `discussion.chat.read`. The mark only moves forward: naming a message older than the mark changes nothing and emits nothing. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist or the message is not in it.
+   * For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. Moves your read mark in the chat to the message and emits `discussion.chat.read`. The mark only moves forward: naming a message older than the mark changes nothing and emits nothing. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist or the message is not in it.
    */
   public static markChatRead<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8699,7 +8699,7 @@ export class Chats {
   /**
    * Mute a chat, or clear your mute
    *
-   * For a person who is in the chat now and is a member of its community. `muted` stops the chat's messages notifying you and leaves its unread messages out of your unread total, until `mutedUntil` when one is given; a mention still notifies you. `none` clears the mute. Emits `discussion.chat.muted`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.
+   * For a person who is in the chat now and is a member of its community. No permission is needed; 403 for anyone else. `muted` stops the chat's messages notifying you and leaves its unread messages out of your unread total, until `mutedUntil` when one is given; a mention still notifies you. `none` clears the mute. Emits `discussion.chat.muted`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.
    */
   public static setChatSubscription<ThrowOnError extends boolean = false>(
     parameters: {

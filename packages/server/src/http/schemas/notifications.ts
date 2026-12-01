@@ -132,7 +132,13 @@ export const ReplaceNotificationCategories = z
   .strict();
 
 export const NotificationListScopeQuery = z
-  .object({ scope: z.enum(['org', 'community']) })
+  .object({
+    scope: z
+      .enum(['org', 'community'])
+      .describe(
+        'Which category list the types are for: `org` for the organization list, `community` for a community list.',
+      ),
+  })
   .strict();
 
 export const NotificationTypeInfo = z.object({
