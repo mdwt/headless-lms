@@ -52,12 +52,7 @@ export type {
   ItemTitles,
   PageQuery,
   PostThreadsQuery,
-  BookmarkQuery,
-  PostReactions,
   MessageReactions,
-  CommunityModerationQueue,
-  SpaceModerationQueue,
-  SpaceQueueCounts,
   PostService,
   PublishedPost,
   StartDirectInput,
@@ -99,3 +94,16 @@ export type {
 } from './types.js';
 export type { DiscussionEvent } from './events.js';
 export type { ChatLiveEvent, ChatUnreadSummary, LiveMessage } from '../types/index.js';
+export { UNNAMED_MEMBER } from './mentions.js';
+export { createPostFileUrls, postsQueryAccess } from './queries/posts.js';
+export type {
+  CommunityScope,
+  PermissionReach,
+  PostBodyFile,
+  PostCoverFile,
+  PostFileUrls,
+  PostsQueries,
+  PostsScope,
+} from './queries/posts.js';
+export { flagsQueryAccess } from './queries/flags.js';
+export type { FlagsPage, FlagsQueries } from './queries/flags.js';

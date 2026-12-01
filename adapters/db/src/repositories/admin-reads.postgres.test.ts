@@ -53,16 +53,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     return id;
   }
 
-  async function post(spaceId: string, status: "pending" | "published"): Promise<string> {
-    const id = genId("post");
-    await pool.query(
-      `insert into posts (org_id, id, community_id, space_id, org_user_id, title, body, status)
-       values ($1, $2, $3, $4, $5, 'Question', 'Body', $6)`,
-      [org, id, community, spaceId, people.emma, status],
-    );
-    return id;
-  }
-
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
@@ -269,67 +259,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         await lessonTitles(),
       );
       expect(lesson.counts).toEqual({ pending: 0, published: 0, removed: 1, reported: 0 });
-    });
-  });
-
-  describe("community moderation queue", () => {
-    beforeAll(async () => {
-      await post(spaces.general, "pending");
-      await post(spaces.advanced, "pending");
-      await post(spaces.advanced, "pending");
-      const flagged = await post(spaces.general, "published");
-      for (const reporter of [people.oliver, people.sophie]) {
-        await pool.query(
-          "insert into post_flags (org_id, id, post_id, org_user_id, reason) values ($1, $2, $3, $4, 'rude')",
-          [org, genId("postFlag"), flagged, reporter],
-        );
-      }
-      const commentId = genId("comment");
-      await pool.query(
-        `insert into comments (org_id, id, post_id, community_id, org_user_id, body)
-         values ($1, $2, $3, $4, $5, 'Off topic')`,
-        [org, commentId, flagged, community, people.emma],
-      );
-      await pool.query(
-        "insert into comment_flags (org_id, id, comment_id, org_user_id, reason) values ($1, $2, $3, $4, 'spam')",
-        [org, genId("commentReport"), commentId, people.oliver],
-      );
-    });
-
-    it("reads every space's queue at once, each flagged comment naming its space", async () => {
-      const ids = Object.values(spaces);
-      const [pending, flags, commentFlags] = await Promise.all([
-        discussion.listPendingPosts(org, ids, 100),
-        discussion.listOpenPostFlags(org, ids, 100),
-        discussion.listOpenCommentFlagsForSpaces(org, ids, 100),
-      ]);
-      expect(pending.map((row) => row.spaceId).sort()).toEqual(
-        [spaces.general, spaces.advanced, spaces.advanced].sort(),
-      );
-      expect(flags).toHaveLength(2);
-      expect(commentFlags.map((flag) => flag.comment.spaceId)).toEqual([spaces.general]);
-      const onePerSpace = await discussion.listPendingPosts(org, ids, 1);
-      expect(onePerSpace.map((row) => row.spaceId).sort()).toEqual(
-        [spaces.general, spaces.advanced].sort(),
-      );
-      const [flagsPerSpace, commentFlagsPerSpace] = await Promise.all([
-        discussion.listOpenPostFlags(org, ids, 1),
-        discussion.listOpenCommentFlagsForSpaces(org, ids, 1),
-      ]);
-      expect(flagsPerSpace).toHaveLength(1);
-      expect(commentFlagsPerSpace).toHaveLength(1);
-    });
-
-    it("counts each space's pending posts, flagged posts once each, and flagged comments", async () => {
-      const ids = Object.values(spaces);
-      const [pending, flaggedPosts, flaggedComments] = await Promise.all([
-        discussion.pendingPostCounts(org, ids),
-        discussion.flaggedPostCounts(org, ids),
-        discussion.flaggedCommentCounts(org, ids),
-      ]);
-      expect(pending).toEqual({ [spaces.general]: 1, [spaces.advanced]: 2 });
-      expect(flaggedPosts).toEqual({ [spaces.general]: 1 });
-      expect(flaggedComments).toEqual({ [spaces.general]: 1 });
     });
   });
 

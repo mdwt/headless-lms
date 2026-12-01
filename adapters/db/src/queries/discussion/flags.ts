@@ -1,0 +1,241 @@
+import { sql } from "drizzle-orm";
+import type { FileUrls, SignedFileUrls } from "@headless-lms/core/assets";
+import type { CommunityScope, FlagsPage, FlagsQueries } from "@headless-lms/core/discussion";
+import type { OrgRoleSet } from "@headless-lms/core/organizations";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type {
+  ChatKind,
+  CommentStatus,
+  FlagCounts,
+  FlagItemType,
+  FlagListItem,
+  FlagsQuery,
+  PostStatus,
+} from "@headless-lms/core/types";
+import { communityMemberWith } from "../access.js";
+import type { QueryDb } from "../db.js";
+import { toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { pageBounds, type Counted } from "../page.js";
+import { badgeJson, toAuthor } from "./badge.js";
+import { communityExists, standingOf } from "./standing.js";
+
+export interface FlagsQueryPorts {
+  roles: OrgRoleSet;
+  fileUrls: Pick<FileUrls, "publicImage">;
+  signed: SignedFileUrls;
+}
+
+interface AttachmentRecord {
+  assetId: string;
+  key: string;
+}
+
+type FlagRecord = Counted & {
+  found: boolean;
+  counts: Partial<Record<FlagItemType, number>>;
+  id: string;
+  reason: string;
+  created_at: Date | string;
+  reporter: PersonBadgeRecord;
+  item_id: string;
+  body: string;
+  item_created_at: Date | string;
+  author: PersonBadgeRecord;
+} & (
+    | {
+        type: "post";
+        title: string;
+        status: PostStatus;
+        space_id: string;
+        space_name: string;
+      }
+    | {
+        type: "comment";
+        post_id: string;
+        title: string;
+        status: CommentStatus;
+        space_id: string;
+        space_name: string;
+      }
+    | {
+        type: "message";
+        deleted_at: Date | string | null;
+        attachments: AttachmentRecord[];
+        chat_id: string;
+        chat_kind: ChatKind;
+        chat_locked_at: Date | string | null;
+        participant_count: number;
+      }
+  );
+
+async function toFlag(ports: FlagsQueryPorts, orgId: string, row: FlagRecord): Promise<FlagListItem> {
+  const flag = {
+    id: row.id,
+    reporter: toAuthor(orgId, row.reporter, ports.fileUrls),
+    reason: row.reason,
+    createdAt: toDate(row.created_at),
+  };
+  const item = {
+    id: row.item_id,
+    body: row.body,
+    author: toAuthor(orgId, row.author, ports.fileUrls),
+    createdAt: toDate(row.item_created_at),
+  };
+  switch (row.type) {
+    case "post":
+      return {
+        ...flag,
+        type: row.type,
+        item: { ...item, title: row.title, status: row.status },
+        space: { id: row.space_id, name: row.space_name },
+      };
+    case "comment":
+      return {
+        ...flag,
+        type: row.type,
+        item: { ...item, postId: row.post_id, postTitle: row.title, status: row.status },
+        space: { id: row.space_id, name: row.space_name },
+      };
+    case "message":
+      return {
+        ...flag,
+        type: row.type,
+        item: {
+          ...item,
+          deletedAt: toDate(row.deleted_at),
+          attachments: await Promise.all(
+            row.attachments.map(async ({ assetId, key }) => ({
+              assetId,
+              url: await ports.signed.signed({ key }),
+            })),
+          ),
+        },
+        chat: {
+          id: row.chat_id,
+          kind: row.chat_kind,
+          lockedAt: toDate(row.chat_locked_at),
+          participantCount: row.participant_count,
+        },
+      };
+  }
+}
+
+function toCounts(counts: Partial<Record<FlagItemType, number>> | undefined): FlagCounts {
+  return { post: counts?.post ?? 0, comment: counts?.comment ?? 0, message: counts?.message ?? 0 };
+}
+
+export class DrizzleFlagsQueries implements FlagsQueries {
+  constructor(
+    private readonly db: QueryDb,
+    private readonly ports: FlagsQueryPorts,
+  ) {}
+
+  async listFlags(
+    communityId: string,
+    query: FlagsQuery,
+    scope: CommunityScope,
+  ): Promise<FlagsPage> {
+    const defaults = this.ports.roles.defaults;
+    const orgId = sql`${scope.orgId}`;
+    const community = sql`${communityId}`;
+    const badgeOf = (orgUserId: ReturnType<typeof sql>) =>
+      badgeJson(defaults, orgId, orgUserId, community);
+    const result = await this.db.execute<FlagRecord>(sql`
+      with flag as (
+        select 'post'::text as type, pf.id, pf.org_user_id as reporter_id, pf.reason,
+          pf.created_at, pf.post_id as item_id, fp.space_id
+        from post_flags pf
+        join posts fp on fp.org_id = pf.org_id and fp.id = pf.post_id
+        where pf.org_id = ${orgId} and fp.community_id = ${community} and pf.resolved_at is null
+        union all
+        select 'comment'::text, cf.id, cf.org_user_id, cf.reason,
+          cf.created_at, cf.comment_id, cp.space_id
+        from comment_flags cf
+        join comments fc on fc.org_id = cf.org_id and fc.id = cf.comment_id
+        join posts cp on cp.org_id = fc.org_id and cp.id = fc.post_id
+        where cf.org_id = ${orgId} and cp.community_id = ${community} and cf.resolved_at is null
+        union all
+        select 'message'::text, mf.id, mf.org_user_id, mf.reason,
+          mf.created_at, mf.message_id, null::text
+        from message_flags mf
+        where mf.org_id = ${orgId} and mf.community_id = ${community} and mf.resolved_at is null
+      ),
+      scoped as (
+        select f.* from flag f
+        ${query.spaceId === undefined ? sql`` : sql`where f.space_id = ${query.spaceId}`}
+      ),
+      matched as (
+        select f.*, min(f.created_at) over (partition by f.type, f.item_id) as first_at
+        from scoped f
+        ${query.type === undefined ? sql`` : sql`where f.type = ${query.type}`}
+      ),
+      paged as (
+        select m.*,
+          (row_number() over (order by m.first_at, m.item_id, m.created_at, m.id))::int as ordinal
+        from matched m
+        order by ordinal
+        ${pageBounds(query)}
+      )
+      select counted.total, counted.counts, paged.ordinal as position,
+        (
+          ${communityExists(orgId, community)}
+          and ${communityMemberWith(standingOf(scope), orgId, sql`${scope.viewerId}`, community)}
+        ) as found,
+        paged.type, paged.id, paged.reason, paged.created_at,
+        ${badgeOf(sql`paged.reporter_id`)} as reporter,
+        paged.item_id,
+        coalesce(post.body, comment.body, message.body) as body,
+        coalesce(post.created_at, comment.created_at, message.created_at) as item_created_at,
+        ${badgeOf(sql`coalesce(post.org_user_id, comment.org_user_id, message.org_user_id)`)} as author,
+        coalesce(post.title, commented.title) as title,
+        coalesce(post.status, comment.status) as status,
+        comment.post_id,
+        s.id as space_id, s.name as space_name,
+        message.deleted_at,
+        coalesce((
+          select json_agg(json_build_object('assetId', ma.asset_id, 'key', a.key)
+            order by ma.seq, ma.asset_id)
+          from message_attachments ma
+          join assets a on a.org_id = ma.org_id and a.id = ma.asset_id and a.status = 'ready'
+          where ma.org_id = message.org_id and ma.message_id = message.id
+        ), '[]'::json) as attachments,
+        chat.id as chat_id, chat.kind as chat_kind, chat.locked_at as chat_locked_at,
+        (
+          select count(*)::int from chat_users cu
+          where cu.org_id = chat.org_id and cu.chat_id = chat.id and cu.left_at is null
+        ) as participant_count
+      from (
+        select (select count(*)::int from matched) as total,
+          coalesce((
+            select json_object_agg(t.type, t.items)
+            from (
+              select f.type, count(distinct f.item_id)::int as items from scoped f group by f.type
+            ) t
+          ), '{}'::json) as counts
+      ) counted
+      left join paged on true
+      left join posts post
+        on paged.type = 'post' and post.org_id = ${orgId} and post.id = paged.item_id
+      left join comments comment
+        on paged.type = 'comment' and comment.org_id = ${orgId} and comment.id = paged.item_id
+      left join posts commented on commented.org_id = comment.org_id and commented.id = comment.post_id
+      left join messages message
+        on paged.type = 'message' and message.org_id = ${orgId} and message.id = paged.item_id
+      left join chats chat on chat.org_id = message.org_id and chat.id = message.chat_id
+      left join spaces s on s.org_id = ${orgId} and s.id = paged.space_id
+      order by paged.ordinal
+    `);
+    const [first] = result.rows;
+    if (!first?.found) {
+      throw new NotFoundError("Community", communityId);
+    }
+    const rows = first.position !== null ? result.rows : [];
+    return {
+      rows: await Promise.all(rows.map((row) => toFlag(this.ports, scope.orgId, row))),
+      total: first.total,
+      counts: toCounts(first.counts),
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+}

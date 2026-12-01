@@ -11,7 +11,6 @@ import type {
   CourseSettings,
   DigestRun,
   FlaggedComment,
-  FlaggedCommentView,
   JsonValue,
   LiveMessage,
   MentionItemType,
@@ -23,7 +22,6 @@ import type {
   PostFlag,
   PostFlagResolution,
   PostStatus,
-  PostView,
   SubjectRef,
   Subscription,
   SubscriptionItemType,
@@ -249,26 +247,6 @@ export interface DiscussionRepository {
     from: Date,
     to: Date,
   ): Promise<PublishedPost[]>;
-  listPublishedPosts(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>>;
-  listPostsByAuthor(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: PageQuery,
-  ): Promise<Page<Post>>;
-  listBookmarkedPosts(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: BookmarkQuery,
-  ): Promise<Page<Post>>;
-  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]>;
-  pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  postReactionsOf(
-    orgId: string,
-    postIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, PostReactions>>;
   setPostReaction(
     orgId: string,
     postId: string,
@@ -277,13 +255,10 @@ export interface DiscussionRepository {
   ): Promise<boolean>;
   bookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
   unbookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
-  bookmarkedPostsAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]>;
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
   findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
-  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]>;
-  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   resolvePostFlags(
     orgId: string,
     postId: string,
@@ -522,11 +497,6 @@ export interface FeedQuery {
   topicId?: string;
 }
 
-export interface PostReactions {
-  reactions: ReactionCounts;
-  viewerReaction?: ReactionEmoji;
-}
-
 export type PageQuery = Pick<FeedQuery, 'page' | 'pageSize'>;
 
 export interface PostThreadsQuery extends PageQuery {
@@ -534,29 +504,7 @@ export interface PostThreadsQuery extends PageQuery {
   seesHeld: boolean;
 }
 
-export interface BookmarkQuery extends PageQuery {
-  visibleStatuses: PostStatus[];
-}
-
 export const MODERATION_QUEUE_LIMIT = 100;
-
-export interface SpaceModerationQueue {
-  pending: PostView[];
-  flags: PostFlag[];
-  flaggedPosts: PostView[];
-  commentFlags: FlaggedCommentView[];
-}
-
-export interface SpaceQueueCounts {
-  spaceId: string;
-  pending: number;
-  flaggedPosts: number;
-  flaggedComments: number;
-}
-
-export interface CommunityModerationQueue extends SpaceModerationQueue {
-  counts: SpaceQueueCounts[];
-}
 
 export interface PublishedPost {
   postId: string;
@@ -575,57 +523,31 @@ export interface PostService {
     from: Date,
     to: Date,
   ): Promise<PublishedPost[]>;
-  create(input: CreatePostInput, actor: Actor): Promise<PostView>;
-  update(postId: string, patch: UpdatePostInput, actor: Actor): Promise<PostView>;
-  submit(postId: string, actor: Actor): Promise<PostView>;
-  schedule(postId: string, scheduledAt: Date, actor: Actor): Promise<PostView>;
-  unschedule(postId: string, actor: Actor): Promise<PostView>;
+  create(input: CreatePostInput, actor: Actor): Promise<Post>;
+  update(postId: string, patch: UpdatePostInput, actor: Actor): Promise<Post>;
+  submit(postId: string, actor: Actor): Promise<Post>;
+  schedule(postId: string, scheduledAt: Date, actor: Actor): Promise<Post>;
+  unschedule(postId: string, actor: Actor): Promise<Post>;
   publishScheduled(orgId: string, postId: string, now: Date): Promise<void>;
-  approve(postId: string, communityId: string | null, actor: Actor): Promise<PostView>;
-  remove(postId: string, communityId: string | null, actor: Actor): Promise<PostView>;
-  restore(postId: string, communityId: string | null, actor: Actor): Promise<PostView>;
-  pin(postId: string, actor: Actor): Promise<PostView>;
-  unpin(postId: string, actor: Actor): Promise<PostView>;
-  closeComments(postId: string, actor: Actor): Promise<PostView>;
-  openComments(postId: string, actor: Actor): Promise<PostView>;
-  setReactions(postId: string, enabled: boolean, actor: Actor): Promise<PostView>;
-  setReaction(postId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<PostReactions>;
+  approve(postId: string, actor: Actor): Promise<Post>;
+  remove(postId: string, actor: Actor): Promise<Post>;
+  restore(postId: string, actor: Actor): Promise<Post>;
+  pin(postId: string, actor: Actor): Promise<Post>;
+  unpin(postId: string, actor: Actor): Promise<Post>;
+  closeComments(postId: string, actor: Actor): Promise<Post>;
+  openComments(postId: string, actor: Actor): Promise<Post>;
+  setReactions(postId: string, enabled: boolean, actor: Actor): Promise<Post>;
+  setReaction(postId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
   bookmark(postId: string, actor: Actor): Promise<void>;
   unbookmark(postId: string, actor: Actor): Promise<void>;
   flag(postId: string, reason: string, actor: Actor): Promise<PostFlag>;
   resolveFlags(
     postId: string,
     resolution: Extract<PostFlagResolution, 'dismissed'>,
-    communityId: string | null,
     actor: Actor,
   ): Promise<void>;
-  spaceFeed(
-    communityId: string,
-    spaceId: string,
-    query: FeedQuery,
-    actor: Actor,
-  ): Promise<Page<PostView>>;
-  memberFeed(
-    communityId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-    actor: Actor,
-  ): Promise<Page<PostView>>;
-  listOwn(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>>;
-  listBookmarked(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>>;
-  /** Signed URL of the post's cover, for whoever can read the post. */
-  getPost(postId: string, actor: Actor): Promise<PostView>;
   visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }>;
   find(orgId: string, postId: string): Promise<Post | null>;
-  moderationQueue(
-    communityId: string,
-    spaceId: string,
-    actor: Actor,
-  ): Promise<SpaceModerationQueue>;
-  communityModerationQueue(
-    communityId: string,
-    actor: Actor,
-    limit?: number,
-  ): Promise<CommunityModerationQueue>;
 }
 
 export interface PostGuard {

@@ -1,6 +1,5 @@
 import type { DbExecutor } from "../client.js";
 import type {
-  BookmarkQuery,
   ChatInboxRow,
   ChatListQuery,
   ChatMemberStates,
@@ -11,10 +10,8 @@ import type {
   DiscussionRepository,
   FeedQuery,
   MessageReactions,
-  PageQuery,
   PostGuard,
   PostPatch,
-  PostReactions,
   PostThreadsQuery,
   PublishedPost,
   ReactionChange,
@@ -185,44 +182,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.publishedPostsBetween(this.db, orgId, communityId, from, to);
   }
 
-  listPublishedPosts(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>> {
-    return postQueries.listPublishedPosts(this.db, orgId, spaceIds, query);
-  }
-
-  listPostsByAuthor(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: PageQuery,
-  ): Promise<Page<Post>> {
-    return postQueries.listPostsByAuthor(this.db, orgId, orgUserId, spaceIds, query);
-  }
-
-  listBookmarkedPosts(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: BookmarkQuery,
-  ): Promise<Page<Post>> {
-    return postQueries.listBookmarkedPosts(this.db, orgId, orgUserId, spaceIds, query);
-  }
-
-  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]> {
-    return postQueries.listPendingPosts(this.db, orgId, spaceIds, limit);
-  }
-
-  pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
-    return postQueries.pendingPostCounts(this.db, orgId, spaceIds);
-  }
-
-  postReactionsOf(
-    orgId: string,
-    postIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, PostReactions>> {
-    return postQueries.postReactionsOf(this.db, orgId, postIds, viewerId);
-  }
-
   setPostReaction(
     orgId: string,
     postId: string,
@@ -240,10 +199,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.unbookmarkPost(this.db, orgId, postId, orgUserId);
   }
 
-  bookmarkedPostsAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]> {
-    return postQueries.bookmarkedPostsAmong(this.db, orgId, postIds, orgUserId);
-  }
-
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]> {
     return postQueries.topicsInUse(this.db, orgId, spaceId, topicIds);
   }
@@ -258,14 +213,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
 
   findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null> {
     return postQueries.findPostFlag(this.db, orgId, postId, orgUserId);
-  }
-
-  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]> {
-    return postQueries.listOpenPostFlags(this.db, orgId, spaceIds, limit);
-  }
-
-  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
-    return postQueries.flaggedPostCounts(this.db, orgId, spaceIds);
   }
 
   resolvePostFlags(

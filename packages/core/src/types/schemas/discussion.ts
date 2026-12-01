@@ -235,28 +235,154 @@ export type Post = z.output<typeof postSchema>;
 
 export const postAssetSchema = z
   .object({
-    url: z.string(),
+    url: z
+      .string()
+      .describe(
+        'A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.',
+      ),
     kind: assetKindSchema,
-    filename: z.string(),
-    size: z.number().int().min(0),
+    filename: z.string().describe('The name the file was uploaded under.'),
+    size: z.number().int().min(0).describe('The size of the file in bytes.'),
   })
   .strict();
 export type PostAsset = z.output<typeof postAssetSchema>;
 
-export const postViewSchema = postSchema
-  .extend({
-    coverUrl: z.string().nullable(),
-    assets: z.record(idSchema, postAssetSchema),
-    author: commentAuthorSchema,
-    reactions: reactionCountsSchema,
-    viewerReaction: reactionEmojiSchema.nullable(),
-    commentCount: z.number().int().min(0),
-    subscription: subscriptionViewSchema.nullable(),
-    bookmarked: z.boolean(),
-    mentions: z.array(mentionViewSchema),
+export const postSpaceRefSchema = z
+  .object({
+    id: idSchema,
+    name: z.string(),
   })
   .strict();
-export type PostView = z.output<typeof postViewSchema>;
+export type PostSpaceRef = z.output<typeof postSpaceRefSchema>;
+
+export const postFlagSummarySchema = z
+  .object({
+    id: idSchema.describe('The flag id.'),
+    reporter: commentAuthorSchema.describe(
+      'The person who raised the flag, with the badge of their role on the community.',
+    ),
+    reason: z.string().describe('What the reporter wrote. Empty when they gave no reason.'),
+    createdAt: z.coerce.date().describe('When the flag was raised.'),
+  })
+  .strict();
+export type PostFlagSummary = z.output<typeof postFlagSummarySchema>;
+
+export const postListItemSchema = z
+  .object({
+    orgId: idSchema,
+    id: idSchema,
+    communityId: idSchema,
+    spaceId: idSchema,
+    space: postSpaceRefSchema.describe('The space the post is in.'),
+    orgUserId: idSchema.describe('The org user id of the author.'),
+    author: commentAuthorSchema.describe(
+      'The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.',
+    ),
+    topicId: idSchema
+      .nullable()
+      .describe("One of the space's topics. Null when the post is under no topic."),
+    title: z.string(),
+    body: z
+      .string()
+      .describe(
+        "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.",
+      ),
+    extra: jsonValueSchema.describe('Free-form JSON the author stored with the post.'),
+    coverAssetId: idSchema.nullable().describe('The cover image. Null when the post has none.'),
+    coverUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.',
+      ),
+    status: postStatusSchema.describe(
+      '`draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.',
+    ),
+    scheduledAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When a scheduled post is submitted. Null in every other status.'),
+    publishedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When the post was last published. Null until it is published.'),
+    removedBy: idSchema
+      .nullable()
+      .describe('The org user id of whoever removed the post. Null unless it is removed.'),
+    pinned: z.boolean().describe('Pinned posts lead the `pinned` sort.'),
+    commentsClosed: z
+      .boolean()
+      .nullable()
+      .describe(
+        "`true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.",
+      ),
+    reactionsEnabled: z
+      .boolean()
+      .nullable()
+      .describe(
+        "`true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.",
+      ),
+    assets: z
+      .record(idSchema, postAssetSchema)
+      .describe(
+        'The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.',
+      ),
+    reactions: reactionCountsSchema.describe('How many people reacted with each emoji.'),
+    viewerReaction: reactionEmojiSchema
+      .nullable()
+      .describe("The caller's own reaction. Null when they have not reacted."),
+    commentCount: z.number().int().min(0).describe('How many published comments the post has.'),
+    subscription: subscriptionViewSchema
+      .nullable()
+      .describe(
+        "The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.",
+      ),
+    bookmarked: z.boolean().describe('Whether the caller bookmarked the post.'),
+    mentions: z
+      .array(mentionViewSchema)
+      .describe('The people the title and body mention, each with the name to show for them.'),
+    flags: z
+      .array(postFlagSummarySchema)
+      .nullable()
+      .describe(
+        'The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.',
+      ),
+    createdAt: z.coerce.date(),
+    updatedAt: z.coerce.date(),
+  })
+  .strict();
+export type PostListItem = z.output<typeof postListItemSchema>;
+
+export const postDetailSchema = postListItemSchema;
+export type PostDetail = z.output<typeof postDetailSchema>;
+
+export const postsSortSchema = z.enum([
+  'pinned',
+  'publishedAt',
+  '-publishedAt',
+  'createdAt',
+  '-createdAt',
+  'bookmarkedAt',
+  '-bookmarkedAt',
+  'flaggedAt',
+  '-flaggedAt',
+]);
+export type PostsSort = z.infer<typeof postsSortSchema>;
+
+export const postsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    sort: postsSortSchema.optional(),
+    spaceId: idSchema.optional(),
+    topicId: idSchema.optional(),
+    author: z.string().optional(),
+    bookmarked: z.boolean().optional(),
+    status: z.array(postStatusSchema).optional(),
+    flagged: z.boolean().optional(),
+  })
+  .strict();
+export type PostsQuery = z.infer<typeof postsQuerySchema>;
 
 export const flaggedCommentSchema = commentReportSchema
   .extend({
@@ -273,13 +399,6 @@ export const flaggedCommentSchema = commentReportSchema
   })
   .strict();
 export type FlaggedComment = z.output<typeof flaggedCommentSchema>;
-
-export const flaggedCommentViewSchema = commentReportSchema
-  .extend({
-    comment: flaggedCommentSchema.shape.comment.extend({ author: commentAuthorSchema }).strict(),
-  })
-  .strict();
-export type FlaggedCommentView = z.output<typeof flaggedCommentViewSchema>;
 
 export const postReactionSchema = z
   .object({
@@ -538,3 +657,125 @@ export const chatLiveEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('closed'), reason: z.enum(['shutdown']) }).strict(),
 ]);
 export type ChatLiveEvent = z.output<typeof chatLiveEventSchema>;
+
+export const flagItemTypeSchema = z.enum(['post', 'comment', 'message']);
+export type FlagItemType = z.infer<typeof flagItemTypeSchema>;
+
+const flagFields = {
+  id: idSchema.describe('The flag id.'),
+  reporter: commentAuthorSchema.describe(
+    'The person who raised the flag, with the badge of their role on the community.',
+  ),
+  reason: z.string().describe('What the reporter wrote. Empty when they gave no reason.'),
+  createdAt: z.coerce.date().describe('When the flag was raised.'),
+};
+
+const flaggedItemAuthor = commentAuthorSchema.describe(
+  'The person who wrote the flagged item, with the badge of their role on the community.',
+);
+
+export const postFlagListItemSchema = z
+  .object({
+    ...flagFields,
+    type: z.literal('post'),
+    item: z
+      .object({
+        id: idSchema.describe('The post id; the post commands take it.'),
+        title: z.string(),
+        body: z.string(),
+        status: postStatusSchema,
+        author: flaggedItemAuthor,
+        createdAt: z.coerce.date(),
+      })
+      .strict()
+      .describe('The flagged post.'),
+    space: postSpaceRefSchema.describe('The space the post is in.'),
+  })
+  .strict();
+
+export const commentFlagListItemSchema = z
+  .object({
+    ...flagFields,
+    type: z.literal('comment'),
+    item: z
+      .object({
+        id: idSchema.describe('The comment id; the comment commands take it.'),
+        postId: idSchema.describe('The post the comment is on.'),
+        postTitle: z.string(),
+        body: z.string().describe('The text of the comment, also when the comment is removed.'),
+        status: commentStatusSchema,
+        author: flaggedItemAuthor,
+        createdAt: z.coerce.date(),
+      })
+      .strict()
+      .describe('The flagged comment on a post.'),
+    space: postSpaceRefSchema.describe('The space of the post the comment is on.'),
+  })
+  .strict();
+
+export const messageFlagListItemSchema = z
+  .object({
+    ...flagFields,
+    type: z.literal('message'),
+    item: z
+      .object({
+        id: idSchema.describe('The message id; the message commands take it.'),
+        body: z.string().describe('The text of the message, also when the message is deleted.'),
+        deletedAt: z.coerce
+          .date()
+          .nullable()
+          .describe('When the sender deleted the message. Null while it stands.'),
+        attachments: z
+          .array(messageFileSchema)
+          .describe(
+            'The files attached to the message, in the order they were attached, each with a signed link that expires. A file that is not ready is left out.',
+          ),
+        author: flaggedItemAuthor,
+        createdAt: z.coerce.date(),
+      })
+      .strict()
+      .describe('The flagged chat message.'),
+    chat: z
+      .object({
+        id: idSchema.describe('The chat id; the lock and unlock commands take it.'),
+        kind: chatKindSchema.describe('`direct`: between two people. `group`: several people.'),
+        lockedAt: z.coerce
+          .date()
+          .nullable()
+          .describe('When a moderator locked the chat. Null while it is not locked.'),
+        participantCount: z
+          .number()
+          .int()
+          .min(0)
+          .describe('How many people are in the chat now; people who left do not count.'),
+      })
+      .strict()
+      .describe('The chat the message is in.'),
+  })
+  .strict();
+
+export const flagListItemSchema = z.discriminatedUnion('type', [
+  postFlagListItemSchema,
+  commentFlagListItemSchema,
+  messageFlagListItemSchema,
+]);
+export type FlagListItem = z.output<typeof flagListItemSchema>;
+
+export const flagCountsSchema = z
+  .object({
+    post: z.number().int().min(0).describe('Posts with at least one open flag.'),
+    comment: z.number().int().min(0).describe('Comments with at least one open flag.'),
+    message: z.number().int().min(0).describe('Messages with at least one open flag.'),
+  })
+  .strict();
+export type FlagCounts = z.output<typeof flagCountsSchema>;
+
+export const flagsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    type: flagItemTypeSchema.optional(),
+    spaceId: idSchema.optional(),
+  })
+  .strict();
+export type FlagsQuery = z.infer<typeof flagsQuerySchema>;
