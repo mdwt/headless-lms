@@ -112,40 +112,15 @@ export interface EntitlementsService extends CommunityAccessReader {
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
   /** `communities:read` on the community, or a member of it holding `communities:moderate` on it. */
   opensEverySpace(actor: Actor, communityId: string): Promise<boolean>;
-  requestJoin(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  invite(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  addSpaceMember(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  accept(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  approve(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  decline(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  refuse(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  leave(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  remove(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
+  requestJoin(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  invite(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  addSpaceMember(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  accept(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  approve(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  decline(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  refuse(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  leave(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  remove(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
   expireDueGrants(now: Date): Promise<void>;
   communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]>;
   communityModeratorIds(orgId: string, communityId: string): Promise<string[]>;

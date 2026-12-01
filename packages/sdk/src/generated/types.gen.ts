@@ -333,7 +333,7 @@ export type ListRolesData = {
   path?: never;
   query?: {
     /**
-     * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.
+     * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token.
      */
     grantable?: boolean;
   };
@@ -1241,13 +1241,11 @@ export type ListPeopleData = {
      */
     search?: string;
     /**
-     * Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.
+     * Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.
      */
     sort?:
       | "name"
       | "-name"
-      | "firstName"
-      | "-firstName"
       | "lastName"
       | "-lastName"
       | "email"
@@ -1275,7 +1273,7 @@ export type ListPeopleData = {
      */
     orgRole?: string | Array<string>;
     /**
-     * `true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.
+     * `true` keeps people whose org role, or a role they hold on any content item, is marked as team (the role's `team` flag); for an invited person the org role is the one on their pending invite. `false` keeps everyone else.
      */
     team?: boolean;
     /**
@@ -7309,10 +7307,9 @@ export type ListCommunityMembersResponses = {
 export type ListCommunityMembersResponse =
   ListCommunityMembersResponses[keyof ListCommunityMembersResponses];
 
-export type ListCommunitySpaceMembersData = {
+export type ListSpaceMembersData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: {
@@ -7331,10 +7328,10 @@ export type ListCommunitySpaceMembersData = {
      */
     status?: "requested" | "invited" | "active" | "revoked";
   };
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members";
+  url: "/api/spaces/{spaceId}/members";
 };
 
-export type ListCommunitySpaceMembersErrors = {
+export type ListSpaceMembersErrors = {
   /**
    * Default Response
    */
@@ -7384,10 +7381,9 @@ export type ListCommunitySpaceMembersErrors = {
   };
 };
 
-export type ListCommunitySpaceMembersError =
-  ListCommunitySpaceMembersErrors[keyof ListCommunitySpaceMembersErrors];
+export type ListSpaceMembersError = ListSpaceMembersErrors[keyof ListSpaceMembersErrors];
 
-export type ListCommunitySpaceMembersResponses = {
+export type ListSpaceMembersResponses = {
   /**
    * Default Response
    */
@@ -7469,22 +7465,20 @@ export type ListCommunitySpaceMembersResponses = {
   };
 };
 
-export type ListCommunitySpaceMembersResponse =
-  ListCommunitySpaceMembersResponses[keyof ListCommunitySpaceMembersResponses];
+export type ListSpaceMembersResponse = ListSpaceMembersResponses[keyof ListSpaceMembersResponses];
 
-export type AddCommunitySpaceMemberData = {
+export type AddSpaceMemberData = {
   body: {
     orgUserId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members";
+  url: "/api/spaces/{spaceId}/members";
 };
 
-export type AddCommunitySpaceMemberErrors = {
+export type AddSpaceMemberErrors = {
   /**
    * Default Response
    */
@@ -7542,10 +7536,9 @@ export type AddCommunitySpaceMemberErrors = {
   };
 };
 
-export type AddCommunitySpaceMemberError =
-  AddCommunitySpaceMemberErrors[keyof AddCommunitySpaceMemberErrors];
+export type AddSpaceMemberError = AddSpaceMemberErrors[keyof AddSpaceMemberErrors];
 
-export type AddCommunitySpaceMemberResponses = {
+export type AddSpaceMemberResponses = {
   /**
    * Default Response
    */
@@ -7613,22 +7606,20 @@ export type AddCommunitySpaceMemberResponses = {
   };
 };
 
-export type AddCommunitySpaceMemberResponse =
-  AddCommunitySpaceMemberResponses[keyof AddCommunitySpaceMemberResponses];
+export type AddSpaceMemberResponse = AddSpaceMemberResponses[keyof AddSpaceMemberResponses];
 
-export type InviteCommunitySpaceMemberData = {
+export type InviteSpaceMemberData = {
   body: {
     orgUserId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/invites";
+  url: "/api/spaces/{spaceId}/invites";
 };
 
-export type InviteCommunitySpaceMemberErrors = {
+export type InviteSpaceMemberErrors = {
   /**
    * Default Response
    */
@@ -7686,10 +7677,9 @@ export type InviteCommunitySpaceMemberErrors = {
   };
 };
 
-export type InviteCommunitySpaceMemberError =
-  InviteCommunitySpaceMemberErrors[keyof InviteCommunitySpaceMemberErrors];
+export type InviteSpaceMemberError = InviteSpaceMemberErrors[keyof InviteSpaceMemberErrors];
 
-export type InviteCommunitySpaceMemberResponses = {
+export type InviteSpaceMemberResponses = {
   /**
    * Default Response
    */
@@ -7757,21 +7747,20 @@ export type InviteCommunitySpaceMemberResponses = {
   };
 };
 
-export type InviteCommunitySpaceMemberResponse =
-  InviteCommunitySpaceMemberResponses[keyof InviteCommunitySpaceMemberResponses];
+export type InviteSpaceMemberResponse =
+  InviteSpaceMemberResponses[keyof InviteSpaceMemberResponses];
 
-export type ApproveCommunitySpaceRequestData = {
+export type ApproveSpaceRequestData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/approve";
 };
 
-export type ApproveCommunitySpaceRequestErrors = {
+export type ApproveSpaceRequestErrors = {
   /**
    * Default Response
    */
@@ -7829,10 +7818,9 @@ export type ApproveCommunitySpaceRequestErrors = {
   };
 };
 
-export type ApproveCommunitySpaceRequestError =
-  ApproveCommunitySpaceRequestErrors[keyof ApproveCommunitySpaceRequestErrors];
+export type ApproveSpaceRequestError = ApproveSpaceRequestErrors[keyof ApproveSpaceRequestErrors];
 
-export type ApproveCommunitySpaceRequestResponses = {
+export type ApproveSpaceRequestResponses = {
   /**
    * Default Response
    */
@@ -7900,21 +7888,20 @@ export type ApproveCommunitySpaceRequestResponses = {
   };
 };
 
-export type ApproveCommunitySpaceRequestResponse =
-  ApproveCommunitySpaceRequestResponses[keyof ApproveCommunitySpaceRequestResponses];
+export type ApproveSpaceRequestResponse =
+  ApproveSpaceRequestResponses[keyof ApproveSpaceRequestResponses];
 
-export type DeclineCommunitySpaceRequestData = {
+export type DeclineSpaceRequestData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/decline";
 };
 
-export type DeclineCommunitySpaceRequestErrors = {
+export type DeclineSpaceRequestErrors = {
   /**
    * Default Response
    */
@@ -7972,28 +7959,26 @@ export type DeclineCommunitySpaceRequestErrors = {
   };
 };
 
-export type DeclineCommunitySpaceRequestError =
-  DeclineCommunitySpaceRequestErrors[keyof DeclineCommunitySpaceRequestErrors];
+export type DeclineSpaceRequestError = DeclineSpaceRequestErrors[keyof DeclineSpaceRequestErrors];
 
-export type DeclineCommunitySpaceRequestResponses = {
+export type DeclineSpaceRequestResponses = {
   /**
    * Default Response
    */
   204: unknown;
 };
 
-export type RemoveCommunitySpaceMemberData = {
+export type RemoveSpaceMemberData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/remove";
 };
 
-export type RemoveCommunitySpaceMemberErrors = {
+export type RemoveSpaceMemberErrors = {
   /**
    * Default Response
    */
@@ -8051,10 +8036,9 @@ export type RemoveCommunitySpaceMemberErrors = {
   };
 };
 
-export type RemoveCommunitySpaceMemberError =
-  RemoveCommunitySpaceMemberErrors[keyof RemoveCommunitySpaceMemberErrors];
+export type RemoveSpaceMemberError = RemoveSpaceMemberErrors[keyof RemoveSpaceMemberErrors];
 
-export type RemoveCommunitySpaceMemberResponses = {
+export type RemoveSpaceMemberResponses = {
   /**
    * Default Response
    */
@@ -8122,17 +8106,16 @@ export type RemoveCommunitySpaceMemberResponses = {
   };
 };
 
-export type RemoveCommunitySpaceMemberResponse =
-  RemoveCommunitySpaceMemberResponses[keyof RemoveCommunitySpaceMemberResponses];
+export type RemoveSpaceMemberResponse =
+  RemoveSpaceMemberResponses[keyof RemoveSpaceMemberResponses];
 
 export type RequestSpaceMembershipData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/requests";
+  url: "/api/spaces/{spaceId}/requests";
 };
 
 export type RequestSpaceMembershipErrors = {
@@ -8270,11 +8253,10 @@ export type RequestSpaceMembershipResponse =
 export type AcceptSpaceInviteData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/accept";
+  url: "/api/spaces/{spaceId}/accept";
 };
 
 export type AcceptSpaceInviteErrors = {
@@ -8411,11 +8393,10 @@ export type AcceptSpaceInviteResponse =
 export type RefuseSpaceInviteData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/refuse";
+  url: "/api/spaces/{spaceId}/refuse";
 };
 
 export type RefuseSpaceInviteErrors = {
@@ -8488,11 +8469,10 @@ export type RefuseSpaceInviteResponses = {
 export type LeaveSpaceData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/departure";
+  url: "/api/spaces/{spaceId}/departure";
 };
 
 export type LeaveSpaceErrors = {

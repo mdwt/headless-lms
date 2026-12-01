@@ -2071,7 +2071,7 @@
     {
       "name": "list_roles",
       "title": "List roles",
-      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; api_keys:write is then enough.",
+      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; that needs api_keys:write and is refused to API keys and app tokens.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2081,7 +2081,7 @@
           "name": "grantable",
           "type": "boolean",
           "required": false,
-          "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
+          "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token."
         }
       ]
     },
@@ -2233,7 +2233,7 @@
     {
       "name": "list_people",
       "title": "List people",
-      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by status, by orgRole (role keys, member included), by team (true: holds an org role other than Member or a role on an item; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, firstName, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
+      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by status, by orgRole (role keys, member included), by team (true: their org role or a role they hold on an item has the team flag set; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2259,9 +2259,9 @@
         },
         {
           "name": "sort",
-          "type": "\"name\" | \"-name\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\" | \"invitedAt\" | \"-invitedAt\" | \"entitlementCount\" | \"-entitlementCount\" | \"avgProgress\" | \"-avgProgress\" | \"lastActiveAt\" | \"-lastActiveAt\"",
+          "type": "\"name\" | \"-name\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\" | \"invitedAt\" | \"-invitedAt\" | \"entitlementCount\" | \"-entitlementCount\" | \"avgProgress\" | \"-avgProgress\" | \"lastActiveAt\" | \"-lastActiveAt\"",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
         },
         {
           "name": "status",
@@ -2279,7 +2279,7 @@
           "name": "team",
           "type": "boolean",
           "required": false,
-          "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
+          "description": "`true` keeps people whose org role, or a role they hold on any content item, is marked as team (the role's `team` flag); for an invited person the org role is the one on their pending invite. `false` keeps everyone else."
         },
         {
           "name": "withoutAccessTo",
@@ -3747,12 +3747,6 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3806,12 +3800,6 @@
           "description": null
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3835,12 +3823,6 @@
           "description": null
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3857,12 +3839,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3887,12 +3863,6 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3915,12 +3885,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",

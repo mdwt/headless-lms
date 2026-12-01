@@ -72,7 +72,6 @@ function toSpaceMember(
 export async function listSpaceMembers(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
-  communityId: string,
   spaceId: string,
   query: SpaceMembersQuery,
   scope: CommunityPeopleScope,
@@ -92,7 +91,6 @@ export async function listSpaceMembers(
         select 1 from spaces s
         where s.org_id = ${orgId}
           and s.id = ${spaceId}
-          and s.community_id = ${communityId}
           and ${sees}
       ) as found
     ),
@@ -103,7 +101,6 @@ export async function listSpaceMembers(
       join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`, scope.people)} cp on true
       where sm.org_id = ${orgId}
         and sm.space_id = ${spaceId}
-        and sm.community_id = ${communityId}
         and v.found
         and (${standingOf(scope, scope)(sql`sm.community_id`).moderates} or sm.status = 'active')
         and ${seated(org)}
@@ -159,7 +156,6 @@ export async function listSpaceMembers(
 export async function getSpaceMember(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
-  communityId: string,
   spaceId: string,
   orgUserId: string,
   scope: CommunityPeopleScope,
@@ -184,7 +180,6 @@ export async function getSpaceMember(
     join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`, scope.people)} cp on true
     where sm.org_id = ${orgId}
       and sm.space_id = ${spaceId}
-      and sm.community_id = ${communityId}
       and sm.org_user_id = ${orgUserId}
       and ${seated(sql`${orgId}`)}
       and ${sees}

@@ -802,7 +802,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:read`; 403 without it. With `grantable=true`, `api_keys:write` is enough instead: the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
+        "description": "Requires `roles:read`; 403 without it. With `grantable=true`, requires `api_keys:write` instead and a signed-in person (403 for an API key or app token, the same refusal as `createApiKey`): the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
         "parameters": [
           {
             "schema": {
@@ -811,7 +811,7 @@
             "in": "query",
             "name": "grantable",
             "required": false,
-            "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
+            "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token."
           }
         ],
         "responses": {
@@ -2148,7 +2148,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:delete`. Refused while anyone holds it (409, with the count).",
+        "description": "Requires `roles:delete`; 403 without it. Deletes a role the organization added and emits `organization.role.deleted`. 409 for a deployment role, which can be reset but not deleted, while the role is on an API key, and while anyone holds it as their org role, on a pending invite or on a content item (with the count). 404 when the organization has no role with this key.",
         "parameters": [
           {
             "schema": {
@@ -2723,8 +2723,6 @@
               "enum": [
                 "name",
                 "-name",
-                "firstName",
-                "-firstName",
                 "lastName",
                 "-lastName",
                 "email",
@@ -2748,7 +2746,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "description": "Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
+            "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
           },
           {
             "schema": {
@@ -2804,7 +2802,7 @@
             "in": "query",
             "name": "team",
             "required": false,
-            "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
+            "description": "`true` keeps people whose org role, or a role they hold on any content item, is marked as team (the role's `team` flag); for an invited person the org role is the one on their pending invite. `false` keeps everyone else."
           },
           {
             "schema": {
@@ -3459,7 +3457,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409).",
+        "description": "Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409). 403 also when the caller is the person, or lacks a permission the person holds. 404 when the organization has no such person.",
         "parameters": [
           {
             "schema": {
@@ -5011,7 +5009,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).",
+        "description": "Requires `people:write`; 403 without it. 400 when the body is not valid, such as an email that is not an address or an empty name. 404 when the role does not exist. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5394,7 +5392,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).",
+        "description": "Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither). 403 when the caller lacks a permission of the invite's role. 404 when the organization has no such person or the person has no pending invite.",
         "parameters": [
           {
             "schema": {
@@ -5603,7 +5601,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`. Someone still invited who holds no access and no item role is removed with it.",
+        "description": "Requires `people:write`; 403 without it, or when the caller lacks a permission of the invite's role. Cancels the pending invite and emits `organization.invite.canceled`. Someone still invited who holds no access and no item role is removed with it, emitting `organization.user.deleted`. 404 when the organization has no such person or the person has no pending invite.",
         "parameters": [
           {
             "schema": {
@@ -7236,7 +7234,7 @@
         "tags": [
           "Apps"
         ],
-        "description": "Requires `organizations:read`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about.",
+        "description": "Requires `organizations:read`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about. Returns every app, not paged: apps that serve courses first, then by id.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -7888,7 +7886,7 @@
         "tags": [
           "Apps"
         ],
-        "description": "Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app.",
+        "description": "Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app. 403 without the permission. 404 when the organization has no app with this id.",
         "parameters": [
           {
             "schema": {
@@ -18332,14 +18330,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members": {
+    "/api/spaces/{spaceId}/members": {
       "get": {
-        "operationId": "listCommunitySpaceMembers",
+        "operationId": "listSpaceMembers",
         "summary": "List the members, requests and invitations of a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
+        "description": "For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -18404,14 +18402,6 @@
             "name": "status",
             "required": false,
             "description": "Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only."
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
           },
           {
             "schema": {
@@ -18748,12 +18738,12 @@
         }
       },
       "post": {
-        "operationId": "addCommunitySpaceMember",
+        "operationId": "addSpaceMember",
         "summary": "Add a person to a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18775,14 +18765,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19079,14 +19061,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/invites": {
+    "/api/spaces/{spaceId}/invites": {
       "post": {
-        "operationId": "inviteCommunitySpaceMember",
+        "operationId": "inviteSpaceMember",
         "summary": "Invite a person into a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is not `by_invite` or the person already has a place in it.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is not `by_invite` or the person already has a place in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -19108,14 +19090,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19412,23 +19386,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve": {
+    "/api/spaces/{spaceId}/members/{orgUserId}/approve": {
       "post": {
-        "operationId": "approveCommunitySpaceRequest",
+        "operationId": "approveSpaceRequest",
         "summary": "Approve a person's request to join a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the community has no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19733,23 +19699,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline": {
+    "/api/spaces/{spaceId}/members/{orgUserId}/decline": {
       "post": {
-        "operationId": "declineCommunitySpaceRequest",
+        "operationId": "declineSpaceRequest",
         "summary": "Decline a person's request to join a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the community has no such space or the person has no open request. 409 when the person is already a member.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space or the person has no open request. 409 when the person is already a member.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19949,23 +19907,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove": {
+    "/api/spaces/{spaceId}/members/{orgUserId}/remove": {
       "post": {
-        "operationId": "removeCommunitySpaceMember",
+        "operationId": "removeSpaceMember",
         "summary": "Remove a person from a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the community has no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -20270,23 +20220,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/requests": {
+    "/api/spaces/{spaceId}/requests": {
       "post": {
         "operationId": "requestSpaceMembership",
         "summary": "Ask to join a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when there is no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -20583,23 +20525,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/accept": {
+    "/api/spaces/{spaceId}/accept": {
       "post": {
         "operationId": "acceptSpaceInvite",
         "summary": "Accept your invitation to a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -20896,23 +20830,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/refuse": {
+    "/api/spaces/{spaceId}/refuse": {
       "post": {
         "operationId": "refuseSpaceInvite",
         "summary": "Refuse your invitation to a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -21104,23 +21030,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/departure": {
+    "/api/spaces/{spaceId}/departure": {
       "post": {
         "operationId": "leaveSpace",
         "summary": "Leave a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"

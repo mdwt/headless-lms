@@ -2,8 +2,8 @@ import {
   CommunityIdParam,
   CommunityMembersPage,
   CommunityMembersQuery,
-  CommunitySpaceParam,
   OrgUserBody,
+  SpaceIdParam,
   SpaceMember,
   SpaceMemberParam,
   SpaceMembersPage,
@@ -33,10 +33,10 @@ export const communityMemberTools: Tool[] = [
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: SpaceMembersQuery.extend(CommunitySpaceParam.shape),
+    input: SpaceMembersQuery.extend(SpaceIdParam.shape),
     output: SpaceMembersPage,
-    call: ({ communityId, spaceId, ...query }, { container, caller }) =>
-      container.queries.entitlements.listSpaceMembers(communityId, spaceId, query, caller.actor),
+    call: ({ spaceId, ...query }, { container, caller }) =>
+      container.queries.entitlements.listSpaceMembers(spaceId, query, caller.actor),
   }),
   defineTool({
     name: 'add_space_member',
@@ -46,16 +46,11 @@ export const communityMemberTools: Tool[] = [
     kind: 'write',
     idempotent: false,
     openWorld: false,
-    input: OrgUserBody.extend(CommunitySpaceParam.shape),
+    input: OrgUserBody.extend(SpaceIdParam.shape),
     output: SpaceMember,
-    call: async ({ communityId, spaceId, orgUserId }, { container, caller }) => {
-      await container.entitlements.addSpaceMember(communityId, spaceId, orgUserId, caller.actor);
-      return container.queries.entitlements.getSpaceMember(
-        communityId,
-        spaceId,
-        orgUserId,
-        caller.actor,
-      );
+    call: async ({ spaceId, orgUserId }, { container, caller }) => {
+      await container.entitlements.addSpaceMember(spaceId, orgUserId, caller.actor);
+      return container.queries.entitlements.getSpaceMember(spaceId, orgUserId, caller.actor);
     },
   }),
   defineTool({
@@ -66,16 +61,11 @@ export const communityMemberTools: Tool[] = [
     kind: 'write',
     idempotent: false,
     openWorld: true,
-    input: OrgUserBody.extend(CommunitySpaceParam.shape),
+    input: OrgUserBody.extend(SpaceIdParam.shape),
     output: SpaceMember,
-    call: async ({ communityId, spaceId, orgUserId }, { container, caller }) => {
-      await container.entitlements.invite(communityId, spaceId, orgUserId, caller.actor);
-      return container.queries.entitlements.getSpaceMember(
-        communityId,
-        spaceId,
-        orgUserId,
-        caller.actor,
-      );
+    call: async ({ spaceId, orgUserId }, { container, caller }) => {
+      await container.entitlements.invite(spaceId, orgUserId, caller.actor);
+      return container.queries.entitlements.getSpaceMember(spaceId, orgUserId, caller.actor);
     },
   }),
   defineTool({
@@ -88,14 +78,9 @@ export const communityMemberTools: Tool[] = [
     openWorld: false,
     input: SpaceMemberParam,
     output: SpaceMember,
-    call: async ({ communityId, spaceId, orgUserId }, { container, caller }) => {
-      await container.entitlements.approve(communityId, spaceId, orgUserId, caller.actor);
-      return container.queries.entitlements.getSpaceMember(
-        communityId,
-        spaceId,
-        orgUserId,
-        caller.actor,
-      );
+    call: async ({ spaceId, orgUserId }, { container, caller }) => {
+      await container.entitlements.approve(spaceId, orgUserId, caller.actor);
+      return container.queries.entitlements.getSpaceMember(spaceId, orgUserId, caller.actor);
     },
   }),
   defineTool({
@@ -107,8 +92,8 @@ export const communityMemberTools: Tool[] = [
     idempotent: true,
     openWorld: false,
     input: SpaceMemberParam,
-    call: async ({ communityId, spaceId, orgUserId }, { container, caller }) => {
-      await container.entitlements.decline(communityId, spaceId, orgUserId, caller.actor);
+    call: async ({ spaceId, orgUserId }, { container, caller }) => {
+      await container.entitlements.decline(spaceId, orgUserId, caller.actor);
     },
   }),
   defineTool({
@@ -121,14 +106,9 @@ export const communityMemberTools: Tool[] = [
     openWorld: false,
     input: SpaceMemberParam,
     output: SpaceMember,
-    call: async ({ communityId, spaceId, orgUserId }, { container, caller }) => {
-      await container.entitlements.remove(communityId, spaceId, orgUserId, caller.actor);
-      return container.queries.entitlements.getSpaceMember(
-        communityId,
-        spaceId,
-        orgUserId,
-        caller.actor,
-      );
+    call: async ({ spaceId, orgUserId }, { container, caller }) => {
+      await container.entitlements.remove(spaceId, orgUserId, caller.actor);
+      return container.queries.entitlements.getSpaceMember(spaceId, orgUserId, caller.actor);
     },
   }),
 ];

@@ -638,19 +638,20 @@ describe('community access', () => {
 });
 
 describe('space members', () => {
-  it('rejects a space that belongs to another community', async () => {
-    const { svc, repo } = build();
-    await expect(svc.requestJoin('cmy_other', 'spc_1', student)).rejects.toBeInstanceOf(
-      NotFoundError,
+  it('rejects a space that does not exist', async () => {
+    const { svc, repo } = build(
+      fakeRepo(),
+      fakeContent({ lookupSpace: vi.fn().mockResolvedValue(null) }),
     );
-    await expect(svc.leave('cmy_other', 'spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.leave('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
     expect(repo.insertSpaceMember).not.toHaveBeenCalled();
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
   });
 
   it('records a join request from a community member', async () => {
     const { svc, appended } = build();
-    const row = await svc.requestJoin('cmy_1', 'spc_1', student);
+    const row = await svc.requestJoin('spc_1', student);
     expect(row).toMatchObject({ status: 'requested', source: 'request', orgUserId: 'ou_member' });
     expect(appended).toEqual([
       expect.objectContaining({
@@ -663,12 +664,12 @@ describe('space members', () => {
 
   it('refuses a request from staff, a moderator, or someone without a grant', async () => {
     const { svc } = build(fakeRepo({ hasCommunityAccess: vi.fn().mockResolvedValue(false) }));
-    await expect(svc.requestJoin('cmy_1', 'spc_1', owner)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', owner)).rejects.toBeInstanceOf(ForbiddenError);
     const granted = build();
-    await expect(granted.svc.requestJoin('cmy_1', 'spc_1', moderator)).rejects.toBeInstanceOf(
+    await expect(granted.svc.requestJoin('spc_1', moderator)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('refuses a request for an all-members space or a by-invite space', async () => {
@@ -678,7 +679,7 @@ describe('space members', () => {
         lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
       }),
     );
-    await expect(all.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toThrow(
+    await expect(all.svc.requestJoin('spc_1', student)).rejects.toThrow(
       'An all-members space has no space members',
     );
     const hidden = build(
@@ -687,16 +688,14 @@ describe('space members', () => {
         lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
       }),
     );
-    await expect(hidden.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(hidden.svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
     const invited = build(
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }) }),
       fakeContent({
         lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
       }),
     );
-    await expect(invited.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toThrow(
+    await expect(invited.svc.requestJoin('spc_1', student)).rejects.toThrow(
       'This space is by invitation',
     );
   });
@@ -708,11 +707,11 @@ describe('space members', () => {
       fakeContent({ lookupSpace: vi.fn().mockResolvedValue(null) }),
     );
     const paths = (service: typeof svc) => [
-      service.requestJoin('cmy_1', 'spc_1', student),
-      service.accept('cmy_1', 'spc_1', student),
-      service.refuse('cmy_1', 'spc_1', student),
-      service.leave('cmy_1', 'spc_1', student),
-      service.invite('cmy_1', 'spc_1', 'ou_other', student),
+      service.requestJoin('spc_1', student),
+      service.accept('spc_1', student),
+      service.refuse('spc_1', student),
+      service.leave('spc_1', student),
+      service.invite('spc_1', 'ou_other', student),
     ];
     const messages = async (service: typeof svc) =>
       Promise.all(
@@ -731,11 +730,9 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'requested' }),
     });
     const { svc } = build(repo, inviteContent());
-    await expect(svc.invite('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await expect(svc.invite('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(ConflictError);
     const open = build(fakeRepo(), inviteContent());
-    const row = await open.svc.invite('cmy_1', 'spc_1', 'ou_member', moderator);
+    const row = await open.svc.invite('spc_1', 'ou_member', moderator);
     expect(row).toMatchObject({ status: 'invited', source: 'invite' });
   });
 
@@ -744,14 +741,12 @@ describe('space members', () => {
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }) }),
       inviteContent(),
     );
-    await expect(svc.invite('cmy_1', 'spc_1', 'ou_other', student)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    await expect(svc.invite('spc_1', 'ou_other', student)).rejects.toBeInstanceOf(ForbiddenError);
     const outsider = build(
       fakeRepo({ hasCommunityAccess: vi.fn().mockResolvedValue(false) }),
       inviteContent(),
     );
-    await expect(outsider.svc.invite('cmy_1', 'spc_1', 'ou_other', owner)).rejects.toBeInstanceOf(
+    await expect(outsider.svc.invite('spc_1', 'ou_other', owner)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
   });
@@ -763,7 +758,7 @@ describe('space members', () => {
         .mockResolvedValue({ ...MEMBER, status: 'invited', source: 'invite' }),
     });
     const { svc, appended } = build(repo, inviteContent());
-    const row = await svc.accept('cmy_1', 'spc_1', student);
+    const row = await svc.accept('spc_1', student);
     expect(repo.lockCapacity).toHaveBeenCalledWith('org-1', 'spc_1');
     expect(row.status).toBe('active');
     expect(appended[0]).toMatchObject({
@@ -783,7 +778,7 @@ describe('space members', () => {
         lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite', capacity: 2 }),
       }),
     );
-    await expect(svc.accept('cmy_1', 'spc_1', student)).rejects.toThrow('This space is full');
+    await expect(svc.accept('spc_1', student)).rejects.toThrow('This space is full');
     expect(repo.countActiveSpaceMembers).toHaveBeenCalledWith(
       'org-1',
       'spc_1',
@@ -798,13 +793,13 @@ describe('space members', () => {
     const requested = { ...MEMBER, status: 'requested' as const };
     const repo = fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue(requested) });
     const approved = build(repo);
-    const row = await approved.svc.approve('cmy_1', 'spc_1', 'ou_member', owner);
+    const row = await approved.svc.approve('spc_1', 'ou_member', owner);
     expect(row.status).toBe('active');
     expect(approved.appended[0]).toMatchObject({
       metadata: { previousStatus: 'requested' },
     });
     const declined = build(repo);
-    const gone = await declined.svc.decline('cmy_1', 'spc_1', 'ou_member', moderator);
+    const gone = await declined.svc.decline('spc_1', 'ou_member', moderator);
     expect(gone.status).toBe('requested');
     expect(repo.deleteSpaceMember).toHaveBeenCalledWith('org-1', 'spm_1');
     expect(declined.appended[0]).toMatchObject({
@@ -818,7 +813,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }),
     });
     const refusal = build(invited, inviteContent());
-    await refusal.svc.refuse('cmy_1', 'spc_1', student);
+    await refusal.svc.refuse('spc_1', student);
     expect(refusal.appended[0]).toMatchObject({
       type: 'entitlement.space_member.deleted',
       metadata: { previousStatus: 'invited' },
@@ -827,7 +822,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const left = build(active);
-    await left.svc.leave('cmy_1', 'spc_1', student);
+    await left.svc.leave('spc_1', student);
     expect(left.appended[0]).toMatchObject({ metadata: { previousStatus: 'active' } });
   });
 
@@ -836,7 +831,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const { svc, appended } = build(repo);
-    const row = await svc.remove('cmy_1', 'spc_1', 'ou_member', owner);
+    const row = await svc.remove('spc_1', 'ou_member', owner);
     expect(row.status).toBe('revoked');
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
     expect(appended[0]).toMatchObject({
@@ -852,7 +847,7 @@ describe('space members', () => {
     });
     const allMembers = { ...SPACE, accessRule: 'all_members' as const, capacity: null };
     const before = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(allMembers) }));
-    await expect(before.svc.remove('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
+    await expect(before.svc.remove('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
       ConflictError,
     );
     expect(repo.lockCapacity).not.toHaveBeenCalled();
@@ -865,7 +860,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const { svc } = build(repo);
-    await svc.remove('cmy_1', 'spc_1', 'ou_member', owner);
+    await svc.remove('spc_1', 'ou_member', owner);
     const lock = vi.mocked(repo.lockCapacity).mock.invocationCallOrder[0]!;
     const row = vi.mocked(repo.lockSpaceMember).mock.invocationCallOrder.at(-1)!;
     expect(repo.lockCapacity).toHaveBeenCalledWith('org-1', 'spc_1');
@@ -874,7 +869,7 @@ describe('space members', () => {
 
   it('adds a person directly when the space has room', async () => {
     const { svc, appended } = build();
-    const row = await svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', owner);
+    const row = await svc.addSpaceMember('spc_1', 'ou_member', owner);
     expect(row).toMatchObject({ status: 'active', source: 'manual' });
     expect(appended[0]).toMatchObject({ type: 'entitlement.space_member.created' });
   });
@@ -907,7 +902,7 @@ describe('space members', () => {
         },
       },
     });
-    await svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', owner);
+    await svc.addSpaceMember('spc_1', 'ou_member', owner);
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((read) => !read)).toBe(true);
     const lock = vi.mocked(repo.lockCapacity).mock.invocationCallOrder[0]!;
@@ -1208,24 +1203,20 @@ describe('space member transitions', () => {
 
   it('reads the row under lock inside the transaction when approving', async () => {
     const { svc, lockedInTx } = tracked({ ...MEMBER, status: 'requested' });
-    await svc.approve('cmy_1', 'spc_1', 'ou_member', owner);
+    await svc.approve('spc_1', 'ou_member', owner);
     expect(lockedInTx).toEqual([true]);
   });
 
   it('refuses a second approval and emits nothing', async () => {
     const { svc, repo, appended } = tracked({ ...MEMBER, status: 'active' });
-    await expect(svc.approve('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await expect(svc.approve('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(ConflictError);
     expect(repo.updateSpaceMemberStatus).not.toHaveBeenCalled();
     expect(appended).toEqual([]);
   });
 
   it('refuses a decline once the request was approved', async () => {
     const { svc, repo, appended, lockedInTx } = tracked({ ...MEMBER, status: 'active' });
-    await expect(svc.decline('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await expect(svc.decline('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(ConflictError);
     expect(lockedInTx).toEqual([true]);
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
     expect(appended).toEqual([]);
@@ -1233,9 +1224,7 @@ describe('space member transitions', () => {
 
   it('refuses a removal of a row that is gone', async () => {
     const { svc, appended } = tracked(null);
-    await expect(svc.remove('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(svc.remove('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(NotFoundError);
     expect(appended).toEqual([]);
   });
 
@@ -1245,7 +1234,7 @@ describe('space member transitions', () => {
       hasCommunityAccess: vi.fn(async (_orgId, orgUserId: string) => orgUserId !== 'ou_member'),
     });
     const { svc, appended } = build(repo);
-    await expect(svc.approve('cmy_1', 'spc_1', 'ou_member', moderator)).rejects.toThrow(
+    await expect(svc.approve('spc_1', 'ou_member', moderator)).rejects.toThrow(
       'That person is not a member of this community',
     );
     expect(appended).toEqual([]);
@@ -1258,10 +1247,10 @@ describe('access rule of the space', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }),
     });
     const { svc, appended } = build(repo);
-    await expect(svc.invite('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toThrow(
+    await expect(svc.invite('spc_1', 'ou_member', owner)).rejects.toThrow(
       'This space is by request',
     );
-    await expect(svc.accept('cmy_1', 'spc_1', student)).rejects.toThrow('This space is by request');
+    await expect(svc.accept('spc_1', student)).rejects.toThrow('This space is by request');
     expect(appended).toEqual([]);
   });
 
@@ -1270,7 +1259,7 @@ describe('access rule of the space', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'requested' }),
     });
     const { svc, appended } = build(repo, inviteContent());
-    await expect(svc.approve('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toThrow(
+    await expect(svc.approve('spc_1', 'ou_member', owner)).rejects.toThrow(
       'This space is by invitation',
     );
     expect(appended).toEqual([]);
@@ -1281,7 +1270,7 @@ describe('access rule of the space', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }),
     });
     const { svc } = build(repo, inviteContent());
-    await svc.accept('cmy_1', 'spc_1', student);
+    await svc.accept('spc_1', student);
     const lock = vi.mocked(repo.lockCapacity).mock.invocationCallOrder[0]!;
     const row = vi.mocked(repo.lockSpaceMember).mock.invocationCallOrder.at(-1)!;
     expect(lock).toBeLessThan(row);
@@ -1334,11 +1323,11 @@ describe('permission checks', () => {
     );
     const calls: Record<string, () => Promise<unknown>> = {
       revoke: () => svc.revoke({ orgUserId: 's1', contentId: 'c1' }, nobody),
-      invite: () => svc.invite('cmy_1', 'spc_1', 'ou_member', nobody),
-      addSpaceMember: () => svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', nobody),
-      approve: () => svc.approve('cmy_1', 'spc_1', 'ou_member', nobody),
-      decline: () => svc.decline('cmy_1', 'spc_1', 'ou_member', nobody),
-      remove: () => svc.remove('cmy_1', 'spc_1', 'ou_member', nobody),
+      invite: () => svc.invite('spc_1', 'ou_member', nobody),
+      addSpaceMember: () => svc.addSpaceMember('spc_1', 'ou_member', nobody),
+      approve: () => svc.approve('spc_1', 'ou_member', nobody),
+      decline: () => svc.decline('spc_1', 'ou_member', nobody),
+      remove: () => svc.remove('spc_1', 'ou_member', nobody),
     };
     for (const [name, call] of Object.entries(calls)) {
       await expect(call(), name).rejects.toBeInstanceOf(ForbiddenError);
@@ -1387,15 +1376,15 @@ describe('permission checks', () => {
       content: { cmy_2: ['communities:moderate'] },
     });
     const open = build(fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue(null) }));
-    await expect(
-      open.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', student),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      open.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', elsewhere),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      open.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', moderator),
-    ).resolves.toMatchObject({ status: 'active' });
+    await expect(open.svc.addSpaceMember('spc_1', 'ou_member', student)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(open.svc.addSpaceMember('spc_1', 'ou_member', elsewhere)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(open.svc.addSpaceMember('spc_1', 'ou_member', moderator)).resolves.toMatchObject({
+      status: 'active',
+    });
     const outside = build(
       fakeRepo({
         findSpaceMember: vi.fn().mockResolvedValue(null),
@@ -1403,7 +1392,7 @@ describe('permission checks', () => {
       }),
     );
     await expect(
-      outside.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', moderator),
+      outside.svc.addSpaceMember('spc_1', 'ou_member', moderator),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
@@ -1431,17 +1420,11 @@ describe('opening every space', () => {
     const reader = actorWith({ orgId: 'org-1', content: { cmy_1: ['communities:read'] } });
     const { svc, append } = build();
     const invited = build(fakeRepo(), inviteContent());
-    await expect(svc.requestJoin('cmy_1', 'spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(svc.requestJoin('cmy_1', 'spc_1', moderator)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(invited.svc.accept('cmy_1', 'spc_1', reader)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(invited.svc.refuse('cmy_1', 'spc_1', moderator)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(svc.leave('cmy_1', 'spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', moderator)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(invited.svc.accept('spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(invited.svc.refuse('spc_1', moderator)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.leave('spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -1450,12 +1433,12 @@ describe('opening every space', () => {
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue(null) }),
       inviteContent(),
     );
-    await expect(invited.svc.invite('cmy_1', 'spc_1', 'ou_mod', owner)).rejects.toThrow(
+    await expect(invited.svc.invite('spc_1', 'ou_mod', owner)).rejects.toThrow(
       'That person opens every space in this community and holds no place in them',
     );
-    await expect(
-      invited.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_owner', moderator),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(invited.svc.addSpaceMember('spc_1', 'ou_owner', moderator)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it('ignores the place rows of someone who opens every space', async () => {
@@ -1626,7 +1609,7 @@ describe('holders passed to the repository', () => {
 describe('a learner with a grant', () => {
   it('requests a place in a space, reading the space in the organization of the actor', async () => {
     const { svc, content } = build();
-    const row = await svc.requestJoin('cmy_1', 'spc_1', student);
+    const row = await svc.requestJoin('spc_1', student);
     expect(row).toMatchObject({ orgUserId: 'ou_member', status: 'requested' });
     expect(content.lookupSpace).toHaveBeenCalledWith('org-1', 'spc_1');
   });

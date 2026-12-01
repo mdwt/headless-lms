@@ -58,13 +58,11 @@ export interface EntitlementsQueries {
     scope: CommunityPeopleScope,
   ): Promise<Page<CommunityMemberListItem>>;
   listSpaceMembers(
-    communityId: string,
     spaceId: string,
     query: SpaceMembersQuery,
     scope: CommunityPeopleScope,
   ): Promise<SpaceMembersPage>;
   getSpaceMember(
-    communityId: string,
     spaceId: string,
     orgUserId: string,
     scope: CommunityPeopleScope,

@@ -69,7 +69,7 @@ function SpaceMembersInner({
     return new Promise<boolean>((resolve) => {
       startTransition(async () => {
         try {
-          await moveSpaceMemberAction(communityId, space.id, member.orgUserId, to);
+          await moveSpaceMemberAction(space.id, member.orgUserId, to);
           toast.success(done);
           resolve(true);
         } catch (err) {

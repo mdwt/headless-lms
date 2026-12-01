@@ -160,31 +160,25 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
   });
 
   it('answers each space membership command with the placement as the member list reads it', async () => {
-    const added = await call('POST', `/api/communities/${community}/spaces/${space}/members`, {
+    const added = await call('POST', `/api/spaces/${space}/members`, {
       orgUserId: james,
     });
     expect(added.statusCode).toBe(201);
     const placement = SpaceMember.parse(added.json());
     expect(placement).toMatchObject({ orgUserId: james, status: 'active', source: 'manual' });
 
-    const listed = await call('GET', `/api/communities/${community}/spaces/${space}/members`);
+    const listed = await call('GET', `/api/spaces/${space}/members`);
     const page = SpaceMembersPage.parse(listed.json());
     expect(page.rows).toEqual([placement]);
     expect(page.counts).toEqual({ requested: 0, invited: 0, active: 1, revoked: 0 });
 
-    const removed = await call(
-      'POST',
-      `/api/communities/${community}/spaces/${space}/members/${james}/remove`,
-    );
+    const removed = await call('POST', `/api/spaces/${space}/members/${james}/remove`);
     expect(removed.statusCode).toBe(200);
     expect(SpaceMember.parse(removed.json())).toMatchObject({
       id: placement.id,
       status: 'revoked',
     });
-    const revoked = await call(
-      'GET',
-      `/api/communities/${community}/spaces/${space}/members?status=revoked`,
-    );
+    const revoked = await call('GET', `/api/spaces/${space}/members?status=revoked`);
     expect(SpaceMembersPage.parse(revoked.json()).rows.map((row) => row.id)).toEqual([
       placement.id,
     ]);

@@ -37,12 +37,12 @@ export default async function SpaceMembersTab({
   const waiting: SpaceMemberStatus = space.accessRule === "by_invite" ? "invited" : "requested";
   const query = typeof search.q === "string" ? search.q : "";
   const [pending, members] = await Promise.all([
-    serverApi.spaceMembers(communityId, spaceId, {
+    serverApi.spaceMembers(spaceId, {
       status: waiting,
       page: rosterPageOf(search, waiting),
       pageSize: ROSTER_PAGE_SIZE,
     }),
-    serverApi.spaceMembers(communityId, spaceId, {
+    serverApi.spaceMembers(spaceId, {
       status: "active",
       page: rosterPageOf(search, "active"),
       pageSize: ROSTER_PAGE_SIZE,

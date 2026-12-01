@@ -564,9 +564,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return { targets, excluding };
   }
 
-  async requestJoin(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
+  async requestJoin(spaceId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     this.assertRule(space.accessRule, 'by_request');
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
@@ -581,14 +581,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return created;
   }
 
-  async invite(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async invite(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertRule(space.accessRule, 'by_invite');
     await this.assertHolds(actor, orgUserId, space.communityId);
@@ -603,14 +598,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return created;
   }
 
-  async addSpaceMember(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async addSpaceMember(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertHasMembers(space.accessRule);
     await this.assertHolds(actor, orgUserId, space.communityId);
@@ -642,9 +632,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return created;
   }
 
-  async accept(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
+  async accept(spaceId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     this.assertRule(space.accessRule, 'by_invite');
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
@@ -654,14 +644,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async approve(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async approve(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertRule(space.accessRule, 'by_request');
     await this.assertHolds(actor, orgUserId, space.communityId);
@@ -677,13 +662,8 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async decline(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+  async decline(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     return this.deleteMember(
       actor.orgId,
@@ -695,8 +675,8 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async refuse(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+  async refuse(spaceId: string, actor: Actor): Promise<SpaceMember> {
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
     return this.deleteMember(actor.orgId, actor, spaceId, actor.id, 'invited', () =>
@@ -704,8 +684,8 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async leave(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+  async leave(spaceId: string, actor: Actor): Promise<SpaceMember> {
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
     return this.deleteMember(actor.orgId, actor, spaceId, actor.id, 'active', () =>
@@ -713,14 +693,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async remove(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async remove(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertHasMembers(space.accessRule);
     const { updated, previousStatus } = await this.uow.run(async ({ entitlements, outbox }) => {
@@ -912,12 +887,11 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     };
   }
 
-  private async requireSpaceIn(orgId: string, communityId: string, spaceId: string) {
+  private async requireSpace(orgId: string, spaceId: string) {
     const space = await this.content.lookupSpace(orgId, spaceId);
-    if (!space || space.communityId !== communityId) {
+    if (!space) {
       this.logger.warn('space members rejected — space not found', {
         orgId,
-        communityId,
         spaceId,
       });
       throw new NotFoundError('Space', spaceId);
@@ -925,13 +899,13 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return space;
   }
 
-  private async requireVisibleSpaceIn(actor: Actor, communityId: string, spaceId: string) {
+  private async requireVisibleSpace(actor: Actor, spaceId: string) {
     const orgId = actor.orgId;
-    const space = await this.requireSpaceIn(orgId, communityId, spaceId);
+    const space = await this.requireSpace(orgId, spaceId);
     if (seesSpace(false, space.accessRule, undefined)) {
       return space;
     }
-    if (await this.opensEverySpace(actor, communityId)) {
+    if (await this.opensEverySpace(actor, space.communityId)) {
       return space;
     }
     const row = await this.repo.findSpaceMember(orgId, spaceId, actor.id);

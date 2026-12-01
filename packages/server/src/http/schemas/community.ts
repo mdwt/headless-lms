@@ -70,7 +70,8 @@ export const SpaceLinkBody = z
 export const CommunityIdParam = z.object({ communityId: z.string() });
 export const CommunitySpaceParam = z.object({ communityId: z.string(), spaceId: z.string() });
 export const SpaceLinkParam = CommunitySpaceParam.extend({ linkId: z.string() });
-export const SpaceMemberParam = CommunitySpaceParam.extend({ orgUserId: z.string() });
+export const SpaceIdParam = z.object({ spaceId: z.string() });
+export const SpaceMemberParam = SpaceIdParam.extend({ orgUserId: z.string() });
 
 export const CommunityMember = communityMemberListItemSchema;
 export const CommunityMembersQuery = PageQuery.extend({

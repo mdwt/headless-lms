@@ -21,20 +21,20 @@ import type {
   AddBundleItemResponses,
   AddChatParticipantErrors,
   AddChatParticipantResponses,
-  AddCommunitySpaceMemberErrors,
-  AddCommunitySpaceMemberResponses,
   AddDownloadAssetErrors,
   AddDownloadAssetResponses,
   AddEventAssetErrors,
   AddEventAssetResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
+  AddSpaceMemberErrors,
+  AddSpaceMemberResponses,
   ApproveCommentErrors,
   ApproveCommentResponses,
-  ApproveCommunitySpaceRequestErrors,
-  ApproveCommunitySpaceRequestResponses,
   ApprovePostErrors,
   ApprovePostResponses,
+  ApproveSpaceRequestErrors,
+  ApproveSpaceRequestResponses,
   AssignRoleErrors,
   AssignRoleResponses,
   BlockMemberErrors,
@@ -99,8 +99,8 @@ import type {
   CreateSpaceResponses,
   CreateWebhookErrors,
   CreateWebhookResponses,
-  DeclineCommunitySpaceRequestErrors,
-  DeclineCommunitySpaceRequestResponses,
+  DeclineSpaceRequestErrors,
+  DeclineSpaceRequestResponses,
   DeleteActivityErrors,
   DeleteActivityResponses,
   DeleteApiKeyErrors,
@@ -217,8 +217,8 @@ import type {
   GetWebhookSecretResponses,
   GrantEntitlementErrors,
   GrantEntitlementResponses,
-  InviteCommunitySpaceMemberErrors,
-  InviteCommunitySpaceMemberResponses,
+  InviteSpaceMemberErrors,
+  InviteSpaceMemberResponses,
   InvokeConnectionActionErrors,
   InvokeConnectionActionResponses,
   JsonValueInput,
@@ -256,8 +256,6 @@ import type {
   ListCommunitiesResponses,
   ListCommunityMembersErrors,
   ListCommunityMembersResponses,
-  ListCommunitySpaceMembersErrors,
-  ListCommunitySpaceMembersResponses,
   ListConnectedAppsErrors,
   ListConnectedAppsResponses,
   ListConnectionsErrors,
@@ -304,6 +302,8 @@ import type {
   ListRoleHoldersResponses,
   ListRolesErrors,
   ListRolesResponses,
+  ListSpaceMembersErrors,
+  ListSpaceMembersResponses,
   ListSpacesErrors,
   ListSpacesResponses,
   ListWebhooksErrors,
@@ -330,8 +330,6 @@ import type {
   RemoveBundleItemResponses,
   RemoveCommentErrors,
   RemoveCommentResponses,
-  RemoveCommunitySpaceMemberErrors,
-  RemoveCommunitySpaceMemberResponses,
   RemoveDownloadAssetErrors,
   RemoveDownloadAssetResponses,
   RemoveEventAssetErrors,
@@ -344,6 +342,8 @@ import type {
   RemovePostResponses,
   RemoveSpaceLinkErrors,
   RemoveSpaceLinkResponses,
+  RemoveSpaceMemberErrors,
+  RemoveSpaceMemberResponses,
   RenameDownloadAssetErrors,
   RenameDownloadAssetResponses,
   RenameEventAssetErrors,
@@ -646,7 +646,7 @@ export class Roles {
   /**
    * The organization's roles
    *
-   * Requires `roles:read`; 403 without it. With `grantable=true`, `api_keys:write` is enough instead: the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.
+   * Requires `roles:read`; 403 without it. With `grantable=true`, requires `api_keys:write` instead and a signed-in person (403 for an API key or app token, the same refusal as `createApiKey`): the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.
    */
   public static listRoles<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -722,7 +722,7 @@ export class Roles {
   /**
    * Delete a role the organization added
    *
-   * Requires `roles:delete`. Refused while anyone holds it (409, with the count).
+   * Requires `roles:delete`; 403 without it. Deletes a role the organization added and emits `organization.role.deleted`. 409 for a deployment role, which can be reset but not deleted, while the role is on an API key, and while anyone holds it as their org role, on a pending invite or on a content item (with the count). 404 when the organization has no role with this key.
    */
   public static deleteRole<ThrowOnError extends boolean = false>(
     parameters: {
@@ -855,8 +855,6 @@ export class People {
       sort?:
         | "name"
         | "-name"
-        | "firstName"
-        | "-firstName"
         | "lastName"
         | "-lastName"
         | "email"
@@ -915,7 +913,7 @@ export class People {
   /**
    * Remove a person from the organization
    *
-   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409).
+   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409). 403 also when the caller is the person, or lacks a permission the person holds. 404 when the organization has no such person.
    */
   public static removePerson<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1123,7 +1121,7 @@ export class People {
   /**
    * Invite a person with an org role
    *
-   * Requires `people:write`. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
+   * Requires `people:write`; 403 without it. 400 when the body is not valid, such as an email that is not an address or an empty name. 404 when the role does not exist. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
    */
   public static createInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1172,7 +1170,7 @@ export class People {
   /**
    * Resend a person's pending invite
    *
-   * Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
+   * Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither). 403 when the caller lacks a permission of the invite's role. 404 when the organization has no such person or the person has no pending invite.
    */
   public static resendInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1208,7 +1206,7 @@ export class People {
   /**
    * Cancel a person's pending invite
    *
-   * Requires `people:write`. Someone still invited who holds no access and no item role is removed with it.
+   * Requires `people:write`; 403 without it, or when the caller lacks a permission of the invite's role. Cancels the pending invite and emits `organization.invite.canceled`. Someone still invited who holds no access and no item role is removed with it, emitting `organization.user.deleted`. 404 when the organization has no such person or the person has no pending invite.
    */
   public static cancelInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2101,7 +2099,7 @@ export class Apps {
   /**
    * The organization's apps
    *
-   * Requires `organizations:read`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about.
+   * Requires `organizations:read`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about. Returns every app, not paged: apps that serve courses first, then by id.
    */
   public static listApps<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -2165,7 +2163,7 @@ export class Apps {
   /**
    * Delete an app
    *
-   * Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app.
+   * Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app. 403 without the permission. 404 when the organization has no app with this id.
    */
   public static deleteApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4336,11 +4334,10 @@ export class Communities {
   /**
    * List the members, requests and invitations of a space
    *
-   * For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
+   * For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
    */
-  public static listCommunitySpaceMembers<ThrowOnError extends boolean = false>(
+  public static listSpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       page?: number;
       pageSize?: number;
@@ -4349,18 +4346,12 @@ export class Communities {
       status?: "requested" | "invited" | "active" | "revoked";
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ListCommunitySpaceMembersResponses,
-    ListCommunitySpaceMembersErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<ListSpaceMembersResponses, ListSpaceMembersErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
@@ -4372,13 +4363,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).get<
-      ListCommunitySpaceMembersResponses,
-      ListCommunitySpaceMembersErrors,
+      ListSpaceMembersResponses,
+      ListSpaceMembersErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members",
+      url: "/api/spaces/{spaceId}/members",
       ...options,
       ...params,
     });
@@ -4387,27 +4378,20 @@ export class Communities {
   /**
    * Add a person to a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.
    */
-  public static addCommunitySpaceMember<ThrowOnError extends boolean = false>(
+  public static addSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    AddCommunitySpaceMemberResponses,
-    AddCommunitySpaceMemberErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<AddSpaceMemberResponses, AddSpaceMemberErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "orgUserId" },
           ],
@@ -4415,13 +4399,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      AddCommunitySpaceMemberResponses,
-      AddCommunitySpaceMemberErrors,
+      AddSpaceMemberResponses,
+      AddSpaceMemberErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members",
+      url: "/api/spaces/{spaceId}/members",
       ...options,
       ...params,
       headers: {
@@ -4435,27 +4419,20 @@ export class Communities {
   /**
    * Invite a person into a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is not `by_invite` or the person already has a place in it.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is not `by_invite` or the person already has a place in it.
    */
-  public static inviteCommunitySpaceMember<ThrowOnError extends boolean = false>(
+  public static inviteSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    InviteCommunitySpaceMemberResponses,
-    InviteCommunitySpaceMemberErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<InviteSpaceMemberResponses, InviteSpaceMemberErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "orgUserId" },
           ],
@@ -4463,13 +4440,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      InviteCommunitySpaceMemberResponses,
-      InviteCommunitySpaceMemberErrors,
+      InviteSpaceMemberResponses,
+      InviteSpaceMemberErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/invites",
+      url: "/api/spaces/{spaceId}/invites",
       ...options,
       ...params,
       headers: {
@@ -4483,27 +4460,20 @@ export class Communities {
   /**
    * Approve a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the community has no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
    */
-  public static approveCommunitySpaceRequest<ThrowOnError extends boolean = false>(
+  public static approveSpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ApproveCommunitySpaceRequestResponses,
-    ApproveCommunitySpaceRequestErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<ApproveSpaceRequestResponses, ApproveSpaceRequestErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4511,13 +4481,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      ApproveCommunitySpaceRequestResponses,
-      ApproveCommunitySpaceRequestErrors,
+      ApproveSpaceRequestResponses,
+      ApproveSpaceRequestErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/approve",
       ...options,
       ...params,
     });
@@ -4526,27 +4496,20 @@ export class Communities {
   /**
    * Decline a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the community has no such space or the person has no open request. 409 when the person is already a member.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space or the person has no open request. 409 when the person is already a member.
    */
-  public static declineCommunitySpaceRequest<ThrowOnError extends boolean = false>(
+  public static declineSpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    DeclineCommunitySpaceRequestResponses,
-    DeclineCommunitySpaceRequestErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<DeclineSpaceRequestResponses, DeclineSpaceRequestErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4554,13 +4517,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      DeclineCommunitySpaceRequestResponses,
-      DeclineCommunitySpaceRequestErrors,
+      DeclineSpaceRequestResponses,
+      DeclineSpaceRequestErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/decline",
       ...options,
       ...params,
     });
@@ -4569,27 +4532,20 @@ export class Communities {
   /**
    * Remove a person from a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the community has no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
    */
-  public static removeCommunitySpaceMember<ThrowOnError extends boolean = false>(
+  public static removeSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RemoveCommunitySpaceMemberResponses,
-    RemoveCommunitySpaceMemberErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<RemoveSpaceMemberResponses, RemoveSpaceMemberErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4597,13 +4553,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      RemoveCommunitySpaceMemberResponses,
-      RemoveCommunitySpaceMemberErrors,
+      RemoveSpaceMemberResponses,
+      RemoveSpaceMemberErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/remove",
       ...options,
       ...params,
     });
@@ -4612,11 +4568,10 @@ export class Communities {
   /**
    * Ask to join a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.
+   * For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when there is no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.
    */
   public static requestSpaceMembership<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -4626,17 +4581,7 @@ export class Communities {
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       RequestSpaceMembershipResponses,
       RequestSpaceMembershipErrors,
@@ -4644,7 +4589,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/requests",
+      url: "/api/spaces/{spaceId}/requests",
       ...options,
       ...params,
     });
@@ -4653,26 +4598,15 @@ export class Communities {
   /**
    * Accept your invitation to a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.
+   * For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.
    */
   public static acceptSpaceInvite<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<AcceptSpaceInviteResponses, AcceptSpaceInviteErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       AcceptSpaceInviteResponses,
       AcceptSpaceInviteErrors,
@@ -4680,7 +4614,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/accept",
+      url: "/api/spaces/{spaceId}/accept",
       ...options,
       ...params,
     });
@@ -4689,26 +4623,15 @@ export class Communities {
   /**
    * Refuse your invitation to a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.
+   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.
    */
   public static refuseSpaceInvite<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RefuseSpaceInviteResponses, RefuseSpaceInviteErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       RefuseSpaceInviteResponses,
       RefuseSpaceInviteErrors,
@@ -4716,7 +4639,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/refuse",
+      url: "/api/spaces/{spaceId}/refuse",
       ...options,
       ...params,
     });
@@ -4725,26 +4648,15 @@ export class Communities {
   /**
    * Leave a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.
+   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.
    */
   public static leaveSpace<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<LeaveSpaceResponses, LeaveSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       LeaveSpaceResponses,
       LeaveSpaceErrors,
@@ -4752,7 +4664,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/departure",
+      url: "/api/spaces/{spaceId}/departure",
       ...options,
       ...params,
     });
