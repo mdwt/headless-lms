@@ -137,7 +137,6 @@ function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
     eventFaces: async () => ({}),
     directEventGrants: async () => [],
     events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
@@ -303,7 +302,6 @@ function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): Memb
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
     eventFaces: async () => ({}),
     directEventGrants: async () => [],
     events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),

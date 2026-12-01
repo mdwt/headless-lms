@@ -58,11 +58,11 @@ export function entitlementColumns(
     },
     {
       id: "contentTitle",
-      accessorFn: (row) => row.content.title,
+      accessorFn: (row) => row.target.title,
       header: ({ column }) => <ColumnHeader column={column} title="Content" />,
       cell: ({ row }) => (
         <span className="block max-w-[18rem] truncate text-ink-2">
-          {row.original.content.title}
+          {row.original.target.title}
         </span>
       ),
     },

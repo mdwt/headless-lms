@@ -2,6 +2,8 @@
 export { EntitlementsServiceImpl } from './service.js';
 export { entitlementEvents } from './events.js';
 export { opensSpace, seesSpace } from './rules.js';
+export { entitlementsQueryAccess } from './queries.js';
+export type { EntitlementsQueries, GrantsScope } from './queries.js';
 export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from './jobs.js';
 export type {
   AccessFacts,
@@ -12,12 +14,10 @@ export type {
   EntitlementsService,
   EntitlementsRepository,
   GrantKey,
-  GrantsQuery,
   GrantTarget,
   InsertSpaceMemberInput,
   OpenableSpace,
   InsertGrantInput,
-  PeopleReader,
   PermissionHolders,
   RevokeGrantInput,
   SpaceAccessRule,
@@ -27,7 +27,6 @@ export type {
 export type {
   Entitlement,
   EntitlementStatus,
-  EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
   Page,

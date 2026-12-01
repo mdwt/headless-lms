@@ -18,7 +18,7 @@ describe('orgRoleSet', () => {
   const roles = orgRoleSet();
 
   it("lists the deployment's roles in their order", () => {
-    expect(roles.defaults).toEqual(DEFAULT_ROLES.map(({ key, name }) => ({ key, name })));
+    expect(roles.defaults).toEqual(DEFAULT_ROLES);
   });
 
   it('marks every role givable except the owner', () => {
@@ -59,25 +59,5 @@ describe('orgRoleSet', () => {
   it('has no detail for a key the role set does not hold', () => {
     expect(roles.detail('role_missing', undefined, 0)).toBeNull();
     expect(roles.detail('role_x', stored({ key: 'role_x', base: 'retired' }), 0)).toBeNull();
-  });
-
-  it('says whether assignments hold a permission on an item', () => {
-    const onCohort = {
-      roleKey: 'moderator',
-      contentId: 'cmy_1',
-      contentType: 'community' as const,
-    };
-    const admin = { roleKey: 'admin', contentId: null, contentType: null };
-    const reads = stored({
-      key: 'moderator',
-      base: 'moderator',
-      permissions: { 'communities:read': true },
-    });
-
-    expect(roles.holds('communities:moderate', 'cmy_1', [onCohort], [])).toBe(true);
-    expect(roles.holds('communities:read', 'cmy_1', [onCohort], [])).toBe(false);
-    expect(roles.holds('communities:read', 'cmy_1', [onCohort], [reads])).toBe(true);
-    expect(roles.holds('communities:read', 'cmy_2', [onCohort], [reads])).toBe(false);
-    expect(roles.holds('communities:read', 'cmy_2', [admin, onCohort], [])).toBe(true);
   });
 });

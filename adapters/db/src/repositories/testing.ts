@@ -1,6 +1,10 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { IdentityServiceImpl } from "@headless-lms/core/identity";
-import { OrgApps, OrganizationServiceImpl } from "@headless-lms/core/organizations";
+import {
+  OrgApps,
+  OrganizationServiceImpl,
+  type RoleDefinition,
+} from "@headless-lms/core/organizations";
 import { createFileUrls } from "@headless-lms/core/assets";
 import {
   AdminReportServiceImpl,
@@ -16,7 +20,10 @@ import { DrizzleOutboxAppender } from "./outbox.js";
 
 export const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
 
-export function organizationsOn(db: NodePgDatabase): OrganizationServiceImpl {
+export function organizationsOn(
+  db: NodePgDatabase,
+  defaultRoles?: readonly RoleDefinition[],
+): OrganizationServiceImpl {
   const identity = new IdentityServiceImpl({
     repo: new DrizzleIdentityRepository(db),
     mailer: { send: async () => {} } as unknown as Mailer,
@@ -49,6 +56,7 @@ export function organizationsOn(db: NodePgDatabase): OrganizationServiceImpl {
     orgAdmin: unused,
     sessions: unused,
     grants: () => ({ holdsAnyGrant: async () => false }),
+    ...(defaultRoles && { defaultRoles }),
   });
 }
 
@@ -63,7 +71,6 @@ export function adminReportsOn(
     people: organizations,
     spaces,
     events: { findEvent: async () => null },
-    fileUrls,
   });
   return { admin, organizations };
 }

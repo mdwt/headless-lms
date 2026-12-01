@@ -101,7 +101,6 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     return new EntitlementsServiceImpl({
       repo: grants,
       content: reader ?? contentReader(content),
-      people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
       permissions: {
         holders: async (orgId, permission) =>
           orgId === org && permission === "communities:read" ? [people.reader] : [],

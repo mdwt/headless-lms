@@ -3,7 +3,6 @@ import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   DirectoryQuery,
-  EventAttendeeRow,
   EventReader,
   MemberReportRepository,
 } from "@headless-lms/core/reporting/member";
@@ -19,12 +18,7 @@ import { translateDbErrors } from "./pg-errors.js";
 import { namedPeople, namedPerson, namedPosition } from "./people-order.js";
 import { oneOf } from "./grant-covers.js";
 import { communityMember, communityPublished } from "./reporting-access.js";
-import {
-  directEventGrantIds,
-  eventAttendeePage,
-  eventFacesFor,
-  memberEventIds,
-} from "./event-reports.js";
+import { directEventGrantIds, eventFacesFor, memberEventIds } from "./event-reports.js";
 
 export class DrizzleMemberRepository implements MemberReportRepository {
   constructor(
@@ -59,14 +53,6 @@ export class DrizzleMemberRepository implements MemberReportRepository {
         .where(where),
     ]);
     return { rows: rows.map((row) => row.id), total, page: query.page, pageSize: query.pageSize };
-  }
-
-  eventAttendees(
-    orgId: string,
-    eventId: string,
-    page: { page: number; pageSize: number },
-  ): Promise<Page<EventAttendeeRow>> {
-    return eventAttendeePage(this.db, orgId, eventId, page);
   }
 
   eventFaces(

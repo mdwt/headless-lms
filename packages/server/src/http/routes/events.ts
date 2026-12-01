@@ -3,18 +3,16 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   AddEventAsset,
-  AddEventAttendee,
   CreateEvent,
   Event,
   EventAnalytics,
   EventAttendeesPage,
+  EventAttendeesQuery,
   EventAssetParams,
-  EventAttendeeParams,
   EventFile,
   EventIdParam,
   EventsPage,
   EventsQuery,
-  PageQuery,
   RenameEventAsset,
   ReorderEventAssets,
   UpdateEvent,
@@ -237,58 +235,6 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
   });
 
   r.route({
-    method: 'POST',
-    url: '/api/events/:eventId/attendees',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'addEventAttendee',
-      tags: ['Events'],
-      summary: 'Add an attendee to an event',
-      description:
-        'Requires `access:write`, or `events:write` on the event or the org. Grants the event to the person, with source `manual`. Adding someone who already attends changes nothing. 404 when the event or the person does not exist; 409 `not_published`, `ended` or `full`.',
-      params: EventIdParam,
-      body: AddEventAttendee,
-      response: { 204: z.void(), ...refusals(400, 403, 404, 409) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      await container.entitlements.grant(
-        {
-          orgUserId: req.body.orgUserId,
-          contentId: req.params.eventId,
-          contentType: 'event',
-          expiresAt: null,
-        },
-        actor,
-      );
-      return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'DELETE',
-    url: '/api/events/:eventId/attendees/:orgUserId',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'removeEventAttendee',
-      tags: ['Events'],
-      summary: 'Remove an attendee from an event',
-      description:
-        "Requires `access:write`, or `events:write` on the event or the org. Revokes the person's direct grant to the event. 404 when they have no direct active grant; someone who attends only through a bundle has none.",
-      params: EventAttendeeParams,
-      response: { 204: z.void(), ...refusals(403, 404) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      await container.entitlements.revoke(
-        { orgUserId: req.params.orgUserId, contentId: req.params.eventId, contentType: 'event' },
-        actor,
-      );
-      return reply.code(204).send();
-    },
-  });
-
-  r.route({
     method: 'GET',
     url: '/api/events/:eventId/attendees',
     preHandler: app.requireOrgSession,
@@ -296,15 +242,18 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listEventAttendees',
       tags: ['Events'],
       summary: "List an event's attendees",
-      description: `Requires \`events:read\`. On the event or the org. The people attending, directly or through a bundle, by grant date. \`source\` is \`bundle\` for someone who attends only through a bundle.`,
+      description:
+        "Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name and photo, `source` and `grantedAt`. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.",
       params: EventIdParam,
-      querystring: PageQuery,
+      querystring: EventAttendeesQuery,
       response: { 200: EventAttendeesPage, ...refusals(400, 403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.admin.eventAttendees(req.params.eventId, req.query, actor);
-    },
+    handler: async (req) =>
+      container.queries.entitlements.listEventAttendees(
+        req.params.eventId,
+        req.query,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({

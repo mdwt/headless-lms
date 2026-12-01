@@ -12,12 +12,7 @@ import type {
   SubscriptionView,
 } from '../../types/index.js';
 
-export type {
-  EventAttendee,
-  MemberEvent,
-  MemberEventSummary,
-  MemberEventsQuery,
-} from '../../types/index.js';
+export type { MemberEvent, MemberEventSummary, MemberEventsQuery } from '../../types/index.js';
 
 export type {
   ActivityView,
@@ -65,7 +60,7 @@ export interface CommunityViewer {
   canCreateEvents: boolean;
 }
 
-export type { EventAttendeeRow, EventReader } from '../events/index.js';
+export type { EventReader } from '../events/index.js';
 
 export interface CommunityHomeLink {
   id: string;

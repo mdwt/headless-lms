@@ -1,11 +1,9 @@
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { entitlements } from "../schema/entitlements.js";
 
-export function grantUnexpired(
-  expiresAt: SQLWrapper = entitlements.expiresAt,
-  at: SQL = sql`now()`,
-): SQL {
-  return sql`(${expiresAt} is null or ${expiresAt} > ${at})`;
+export interface GrantColumns {
+  status: SQLWrapper;
+  expiresAt: SQLWrapper;
 }
 
 export function grantExpired(
@@ -15,8 +13,8 @@ export function grantExpired(
   return sql`(${expiresAt} is not null and ${expiresAt} <= ${at})`;
 }
 
-export function grantIsActive(row: typeof entitlements = entitlements, at?: SQL): SQL {
-  return sql`(${row.status} = 'active' and ${grantUnexpired(row.expiresAt, at)})`;
+export function grantIsActive(grant: GrantColumns = entitlements, at?: SQL): SQL {
+  return sql`(${grant.status} = 'active' and not ${grantExpired(grant.expiresAt, at)})`;
 }
 
 export function oneOf(column: SQL, ids: readonly string[]): SQL {

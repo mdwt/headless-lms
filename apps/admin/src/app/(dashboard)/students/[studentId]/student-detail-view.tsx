@@ -207,7 +207,7 @@ export function StudentDetailView({
           revokeTarget ? (
             <>
               <span className="font-medium text-ink">{fullName(student)}</span> will immediately
-              lose access to {revokeTarget.content.title}. You can reinstate it later.
+              lose access to {revokeTarget.target.title}. You can reinstate it later.
             </>
           ) : (
             ""
@@ -328,7 +328,7 @@ function EntitlementRow({
     <li className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="truncate font-medium text-ink">{e.content.title}</span>
+          <span className="truncate font-medium text-ink">{e.target.title}</span>
           <EntitlementStatusBadge status={e.status} />
         </div>
         <p className="text-xs text-ink-3">
