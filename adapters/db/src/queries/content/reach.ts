@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { FileUrls, SignedFileUrls } from "@headless-lms/core/assets";
+import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
 import type { CommunitiesScope, PermissionReach } from "@headless-lms/core/content";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type { CommunityStandingOf } from "../access.js";
@@ -8,7 +8,7 @@ import { textArray } from "../organizations/sql.js";
 export interface ContentQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
-  signedFiles: SignedFileUrls;
+  links: AssetLinks;
 }
 
 export function covers(reach: PermissionReach, contentId: SQL): SQL {

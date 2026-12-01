@@ -1,4 +1,4 @@
-import type { User, UserProfile, UserProfileView } from './model.js';
+import type { User, UserProfile } from './model.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type {
   DeviceView,
@@ -98,9 +98,8 @@ export interface IdentityService extends UserProvisioner, UserResolver, UserEdit
   getUsersByIds(ids: string[]): Promise<UserDetails[]>;
   listUserIds(query: UserIdsQuery): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  profileOf(actor: MemberActor): Promise<UserProfileView>;
   displayName(userId: string | null): Promise<string>;
-  updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<UserProfileView>;
+  updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void>;
 }
 
 // Outbound port (persistence contract the repository fulfils).
@@ -204,7 +203,6 @@ export interface DeviceRegistration {
 
 export interface DevicesService {
   register(input: DeviceRegistration, actor: MemberActor): Promise<PushDevice>;
-  list(actor: MemberActor): Promise<DeviceView[]>;
   remove(deviceId: string, actor: MemberActor): Promise<void>;
   activeDevices(orgId: string, userId: string, since: Date): Promise<PushDevice[]>;
   withActiveDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;

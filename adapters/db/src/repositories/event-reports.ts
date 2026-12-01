@@ -1,7 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { EventAnalytics, EventAttendeeSource, Page } from "@headless-lms/core/types";
-import type { EventAttendeeRow } from "@headless-lms/core/reporting/events";
+import type { EventAnalytics, EventAttendeeSource } from "@headless-lms/core/types";
 import { oneOf } from "./grant-covers.js";
 
 function attendance(orgId: string, eventIds: string[]): SQL {
@@ -22,59 +21,6 @@ const SOURCE = sql`case
   when a.direct_source is not null then 'manual'
   else 'bundle'
 end`;
-
-export async function eventAttendeePage(
-  db: NodePgDatabase,
-  orgId: string,
-  eventId: string,
-  page: { page: number; pageSize: number },
-): Promise<Page<EventAttendeeRow>> {
-  const result = await db.execute(sql`
-    with a as (${attendance(orgId, [eventId])})
-    select a.org_user_id,
-      ${SOURCE} as source,
-      coalesce(a.direct_at, a.any_at) as granted_at,
-      count(*) over () as total
-    from a
-    join org_users ou on ou.org_id = ${orgId} and ou.id = a.org_user_id
-    order by coalesce(a.direct_at, a.any_at), a.org_user_id
-    limit ${page.pageSize}
-    offset ${(page.page - 1) * page.pageSize}
-  `);
-  const rows = result.rows as {
-    org_user_id: string;
-    source: EventAttendeeSource;
-    granted_at: Date | string;
-    total: string | number;
-  }[];
-  const total =
-    rows.length > 0 || page.page === 1
-      ? Number(rows[0]?.total ?? 0)
-      : await eventAttendeeCount(db, orgId, eventId);
-  return {
-    rows: rows.map((row) => ({
-      orgUserId: row.org_user_id,
-      source: row.source,
-      grantedAt: new Date(row.granted_at),
-    })),
-    total,
-    page: page.page,
-    pageSize: page.pageSize,
-  };
-}
-
-async function eventAttendeeCount(
-  db: NodePgDatabase,
-  orgId: string,
-  eventId: string,
-): Promise<number> {
-  const result = await db.execute(sql`
-    select count(distinct ca.org_user_id) as total
-    from content_access ca
-    where ca.org_id = ${orgId} and ca.content_id = ${eventId}
-  `);
-  return Number((result.rows[0] as { total: string | number } | undefined)?.total ?? 0);
-}
 
 export async function eventAnalyticsFigures(
   db: NodePgDatabase,

@@ -29,3 +29,4 @@ export * from './posts.js';
 export * from './chats.js';
 export * from './profile.js';
 export * from './notifications.js';
+export * from './devices.js';

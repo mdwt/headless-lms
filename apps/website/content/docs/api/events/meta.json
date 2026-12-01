@@ -7,17 +7,16 @@
     "getEvent",
     "updateEvent",
     "deleteEvent",
-    "getEventCalendar",
     "cancelEvent",
+    "listEventAssets",
     "addEventAsset",
     "reorderEventAssets",
     "renameEventAsset",
     "removeEventAsset",
     "listEventAttendees",
-    "addEventAttendee",
-    "removeEventAttendee",
     "getEventAnalytics",
-    "registerForEvent",
-    "cancelEventRegistration"
+    "listMemberEvents",
+    "getMemberEvent",
+    "getEventCalendar"
   ]
 }

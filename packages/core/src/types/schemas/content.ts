@@ -823,13 +823,26 @@ export type EventAttendeeSource = z.infer<typeof eventAttendeeSourceSchema>;
 
 export const eventAttendeeSchema = z
   .object({
-    orgUserId: idSchema,
-    name: z.string(),
-    avatarUrl: z.string().nullable(),
+    orgUserId: idSchema.describe('The person who attends.'),
+    name: z
+      .string()
+      .describe(
+        'The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.',
+      ),
+    avatarUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
     source: eventAttendeeSourceSchema.describe(
-      '`self`: registered themselves. `manual`: added by staff or an API client. `bundle`: attends only through a bundle',
+      'How they got their place. From their grant to the event itself: `self` registered themselves, `automation` a workflow granted it, `manual` anything else. `bundle`: they attend only through a grant to a bundle that holds the event.',
     ),
-    grantedAt: z.coerce.date(),
+    grantedAt: z.coerce
+      .date()
+      .describe(
+        'When their grant to the event was made; for `bundle`, when the earliest bundle grant that opens it was made.',
+      ),
   })
   .strict();
 export type EventAttendee = z.output<typeof eventAttendeeSchema>;

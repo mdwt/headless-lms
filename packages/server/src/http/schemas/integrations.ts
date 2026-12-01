@@ -3,7 +3,11 @@
 // connect/reconnect, stored encrypted server-side, and never appear in any
 // response — responses carry configuration and state only.
 import { z } from 'zod';
-import { connectionSchema, jsonRecordSchema } from '@headless-lms/core/schemas';
+import {
+  connectionDetailSchema,
+  connectionListItemSchema,
+  jsonRecordSchema,
+} from '@headless-lms/core/schemas';
 
 /** An action an integration can be invoked with; schemas are JSON Schema. */
 export const IntegrationActionInfo = z.object({
@@ -27,33 +31,48 @@ export type AvailableIntegration = z.infer<typeof AvailableIntegration>;
 export const AvailableIntegrationsList = z.array(AvailableIntegration);
 export type AvailableIntegrationsList = z.infer<typeof AvailableIntegrationsList>;
 
-/** The connection row minus credentialRef — not even the reference leaks. */
-export const Connection = connectionSchema.omit({ credentialRef: true });
-export type Connection = z.infer<typeof Connection>;
+export const ConnectionListItem = connectionListItemSchema;
+export type ConnectionListItem = z.infer<typeof ConnectionListItem>;
 
-export const ConnectionsList = z.array(Connection);
+export const ConnectionDetail = connectionDetailSchema;
+export type ConnectionDetail = z.infer<typeof ConnectionDetail>;
+
+export const ConnectionsList = z.array(ConnectionListItem);
 export type ConnectionsList = z.infer<typeof ConnectionsList>;
 
-export const ConnectionIdParam = z.object({ id: z.string() });
+export const ConnectionIdParam = z.object({ id: z.string().describe('The connection id.') });
 export type ConnectionIdParam = z.infer<typeof ConnectionIdParam>;
 
 export const ConnectRequest = z.object({
-  integrationId: z.string().min(1),
-  /** The connection's secrets (API keys, tokens, …). Write-only, never returned;
-   *  stored as one encrypted JSON document. */
-  secrets: jsonRecordSchema,
-  config: jsonRecordSchema.optional(),
+  integrationId: z
+    .string()
+    .min(1)
+    .describe('The `id` of one of the available integrations, such as `slack`.'),
+  secrets: jsonRecordSchema.describe(
+    'Free-form JSON: the secrets of the connection, such as API keys and tokens, in the shape the secrets schema of the integration declares. Stored encrypted and never returned.',
+  ),
+  config: jsonRecordSchema
+    .optional()
+    .describe(
+      'Free-form JSON: the configuration, in the shape the config schema of the integration declares. Empty when absent.',
+    ),
 });
 export type ConnectRequest = z.infer<typeof ConnectRequest>;
 
 export const ReconnectRequest = z.object({
-  secrets: jsonRecordSchema,
+  secrets: jsonRecordSchema.describe(
+    'Free-form JSON: the new secrets, in the shape the secrets schema of the integration declares. They replace the stored ones as a whole.',
+  ),
 });
 export type ReconnectRequest = z.infer<typeof ReconnectRequest>;
 
 export const ConfigureRequest = z.object({
-  config: jsonRecordSchema.optional(),
-  active: z.boolean().optional(),
+  config: jsonRecordSchema
+    .optional()
+    .describe(
+      'Free-form JSON: the new configuration, in the shape the config schema of the integration declares. It replaces the stored one as a whole.',
+    ),
+  active: z.boolean().optional().describe('An inactive connection runs no action.'),
 });
 export type ConfigureRequest = z.infer<typeof ConfigureRequest>;
 

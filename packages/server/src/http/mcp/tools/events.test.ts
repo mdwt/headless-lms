@@ -130,25 +130,24 @@ const cases: ToolCase[] = [
     returns: undefined,
   },
   {
-    tool: 'add_event_attendee',
-    args: { eventId: 'evn_1', orgUserId: 'ou_emma' },
-    service: 'entitlements.grant',
-    expected: [
-      { orgUserId: 'ou_emma', contentId: 'evn_1', contentType: 'event', expiresAt: null },
-      OWNER,
-    ],
-  },
-  {
-    tool: 'remove_event_attendee',
-    args: { eventId: 'evn_1', orgUserId: 'ou_emma' },
-    service: 'entitlements.revoke',
-    expected: [{ orgUserId: 'ou_emma', contentId: 'evn_1', contentType: 'event' }, OWNER],
-  },
-  {
     tool: 'list_event_attendees',
     args: { eventId: 'evn_1', page: 2 },
-    service: 'reporting.admin.eventAttendees',
+    service: 'queries.entitlements.listEventAttendees',
     expected: ['evn_1', { page: 2, pageSize: 20 }, OWNER],
+    returns: {
+      rows: [
+        {
+          orgUserId: 'ou_emma',
+          name: 'Emma Stone',
+          avatarUrl: null,
+          source: 'bundle',
+          grantedAt: new Date('2026-05-01T09:00:00.000Z'),
+        },
+      ],
+      total: 21,
+      page: 2,
+      pageSize: 20,
+    },
   },
   {
     tool: 'get_event_analytics',
@@ -201,8 +200,6 @@ describe('event tools', () => {
       ['delete_event', 'destructive', true, false],
       ['list_event_attendees', 'read', true, false],
       ['get_event_analytics', 'read', true, false],
-      ['add_event_attendee', 'write', true, false],
-      ['remove_event_attendee', 'destructive', false, false],
       ['add_event_file', 'write', false, false],
       ['rename_event_file', 'write', true, false],
       ['reorder_event_files', 'write', true, false],

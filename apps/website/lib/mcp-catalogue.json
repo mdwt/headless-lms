@@ -1378,7 +1378,7 @@
     {
       "name": "list_media",
       "title": "List media",
-      "description": "Search and page through uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Uploading is done in the admin app.",
+      "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1400,38 +1400,38 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps files whose filename contains this text, ignoring case."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"filename\" | \"-filename\" | \"size\" | \"-size\" | \"createdAt\" | \"-createdAt\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered."
         },
         {
           "name": "kind",
           "type": "\"image\" | \"video\" | \"audio\" | \"document\"",
           "required": false,
-          "description": "The media class, derived by the server from the content type."
+          "description": "Keeps files of this media class: `image`, `video`, `audio` or `document`."
         },
         {
           "name": "source",
           "type": "\"library\" | \"member\"",
           "required": false,
-          "description": "Defaults to `library`."
+          "description": "`library` lists the organization's media, `member` lists people's own uploads. `library` when absent."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": false,
-          "description": "Only the files uploaded for this content item."
+          "description": "The id of a course, download, community or event. Keeps the files uploaded for that item."
         }
       ]
     },
     {
       "name": "list_events",
       "title": "List events",
-      "description": "Search and page through the events the caller sees: every event they hold events:read on, drafts and canceled ones included, the published and canceled events they attend, and published public events. Each row has the times, location, settings, attendee count, places left, the first 10 attendees and whether the caller attends. Filter by status, by a from and to date-time range the event overlaps, by when (upcoming or past) and by attending. Sort by startsAt (default) or title, with - in front for descending.",
+      "description": "Search and page through events: live sessions at a set time, drafts and canceled ones included. Filter by status, or by a from and to date-time range the event overlaps.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1453,50 +1453,38 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps events whose title contains this text, ignoring case."
+          "description": null
         },
         {
           "name": "sort",
           "type": "\"startsAt\" | \"-startsAt\" | \"title\" | \"-title\"",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `startsAt` when absent. `startsAt`: the start time, earliest first. `title`: the title."
+          "description": "Default `startsAt`"
         },
         {
           "name": "status",
           "type": "\"draft\" | \"published\" | \"canceled\"",
           "required": false,
-          "description": "Keeps events with this status. A draft is only ever returned to a caller who holds `events:read` on it."
+          "description": null
         },
         {
           "name": "from",
           "type": "date-time",
           "required": false,
-          "description": "Keeps events that end after this time."
+          "description": "Events that end after this time"
         },
         {
           "name": "to",
           "type": "date-time",
           "required": false,
-          "description": "Keeps events that start before this time."
-        },
-        {
-          "name": "when",
-          "type": "\"upcoming\" | \"past\"",
-          "required": false,
-          "description": "`upcoming` keeps events that have not ended yet, `past` those that have. Both when absent."
-        },
-        {
-          "name": "attending",
-          "type": "string",
-          "required": false,
-          "description": "`true` keeps the events an active grant opens to the caller, `false` the ones none does."
+          "description": "Events that start before this time"
         }
       ]
     },
     {
       "name": "get_event",
       "title": "Get event",
-      "description": "One event with its times, time zone, location, recording, settings (event type, capacity, notifications, replay), attendee count, places left, the first 10 attendees, whether the caller attends, and its attached files in order with download links. The location and files are withheld from a caller who neither attends nor holds events:read on it. Fails when the event does not exist or the caller does not see it.",
+      "description": "One event with its times, time zone, location, recording and settings: event type, capacity, notifications and replay.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1513,7 +1501,7 @@
     {
       "name": "create_event",
       "title": "Create event",
-      "description": "Create a draft event. Needs events:write on the org. startsAt and endsAt are date-times, timeZone an IANA name. Publish it with update_event. Returns the event as get_event reads it afterwards.",
+      "description": "Create a draft event. startsAt and endsAt are date-times, timeZone an IANA name. Publish it with update_event.",
       "group": "Events",
       "kind": "write",
       "idempotent": false,
@@ -1566,7 +1554,7 @@
     {
       "name": "update_event",
       "title": "Update event",
-      "description": "Change an event title, description, times, location, cover image, recording or settings, or publish and unpublish it with status. Needs events:write on the event. Fields left out stay as they are. A canceled event cannot change. Returns the event as get_event reads it afterwards.",
+      "description": "Change an event title, description, times, location, cover image, recording or settings, or publish and unpublish it with status. Fields left out stay as they are. A canceled event cannot change.",
       "group": "Events",
       "kind": "write",
       "idempotent": true,
@@ -1643,7 +1631,7 @@
     {
       "name": "cancel_event",
       "title": "Cancel event",
-      "description": "Cancel an event and tell its attendees. Needs events:write on the event. Canceling is final. Returns the event as get_event reads it afterwards.",
+      "description": "Cancel an event and tell its attendees. Canceling is final.",
       "group": "Events",
       "kind": "destructive",
       "idempotent": false,
@@ -1660,7 +1648,7 @@
     {
       "name": "delete_event",
       "title": "Delete event",
-      "description": "Permanently delete an event. Needs events:delete on the event. The uploaded files are kept.",
+      "description": "Permanently delete an event. The uploaded files are kept.",
       "group": "Events",
       "kind": "destructive",
       "idempotent": true,
@@ -1677,7 +1665,7 @@
     {
       "name": "list_event_attendees",
       "title": "List event attendees",
-      "description": "The people attending an event, directly or through a bundle, by grant date, each with how they got their place: self, manual, automation or bundle.",
+      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1721,45 +1709,16 @@
       ]
     },
     {
-      "name": "add_event_attendee",
-      "title": "Add event attendee",
-      "description": "Grant an event to a person (orgUserId) so they attend it. The event must be published, not ended and not full. Adding someone who already attends changes nothing.",
+      "name": "list_event_files",
+      "title": "List event files",
+      "description": "The files attached to an event, in order, with their display names.",
       "group": "Events",
-      "kind": "write",
+      "kind": "read",
       "idempotent": true,
       "openWorld": false,
       "fields": [
         {
-          "name": "orgUserId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "eventId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "remove_event_attendee",
-      "title": "Remove event attendee",
-      "description": "Revoke a person's direct grant to an event. Someone who attends only through a bundle keeps attending.",
-      "group": "Events",
-      "kind": "destructive",
-      "idempotent": false,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "eventId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "orgUserId",
           "type": "string",
           "required": true,
           "description": null
@@ -1769,7 +1728,7 @@
     {
       "name": "add_event_file",
       "title": "Add file to event",
-      "description": "Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_media. The files of an event are on get_event. Returns the event as get_event reads it afterwards.",
+      "description": "Attach an uploaded file to the end of an event. Find file ids with list_media.",
       "group": "Events",
       "kind": "write",
       "idempotent": false,
@@ -1779,7 +1738,7 @@
           "name": "assetId",
           "type": "string",
           "required": true,
-          "description": "A ready file of the media library."
+          "description": null
         },
         {
           "name": "eventId",
@@ -1791,14 +1750,14 @@
           "name": "displayName",
           "type": "string",
           "required": false,
-          "description": "The name the file shows under in the event. The filename when left out."
+          "description": null
         }
       ]
     },
     {
       "name": "rename_event_file",
       "title": "Rename event file",
-      "description": "Set the name a file shows under in an event. Needs events:write on the event. null shows the file name. Returns the event as get_event reads it afterwards.",
+      "description": "Set the name a file shows under in an event. null shows the file name.",
       "group": "Events",
       "kind": "write",
       "idempotent": true,
@@ -1808,7 +1767,7 @@
           "name": "displayName",
           "type": "string | null",
           "required": true,
-          "description": "The name the file shows under in the event. Null shows the filename."
+          "description": null
         },
         {
           "name": "eventId",
@@ -1827,7 +1786,7 @@
     {
       "name": "reorder_event_files",
       "title": "Reorder event files",
-      "description": "Set the file order of an event. Needs events:write on the event. Pass the assetId of every file attached to the event in the new order. Returns the event as get_event reads it afterwards.",
+      "description": "Set the file order of an event. Pass every file id attached to the event in the new order.",
       "group": "Events",
       "kind": "write",
       "idempotent": true,
@@ -1837,7 +1796,7 @@
           "name": "assetIds",
           "type": "string[]",
           "required": true,
-          "description": "The `assetId` of every file attached to the event, once each, in the new order."
+          "description": null
         },
         {
           "name": "eventId",
@@ -1850,7 +1809,7 @@
     {
       "name": "remove_event_file",
       "title": "Remove file from event",
-      "description": "Take a file off an event. Needs events:write on the event. The uploaded file itself is kept. Returns the event as get_event reads it afterwards.",
+      "description": "Take a file off an event. The uploaded file itself is kept.",
       "group": "Events",
       "kind": "destructive",
       "idempotent": true,
@@ -1873,7 +1832,7 @@
     {
       "name": "list_access",
       "title": "List access",
-      "description": "Who has access to what. Filter by student (orgUserId), content, type or status.",
+      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read, or progress:read on the course named in contentId; holder names need people:read or that progress:read.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -1895,50 +1854,56 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"contentTitle\" | \"-contentTitle\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included."
         },
         {
           "name": "status",
           "type": "\"active\" | \"expired\" | \"revoked\"",
           "required": false,
-          "description": null
+          "description": "Keeps grants with this status as it reads now: `active`, `expired` or `revoked`."
         },
         {
           "name": "source",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps grants with exactly this source, such as `manual`, `self` or `automation`."
         },
         {
           "name": "orgUserId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps the grants made to this person."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps the grants made to this content item. Grants to a bundle that holds it are not included."
+        },
+        {
+          "name": "bundleId",
+          "type": "string",
+          "required": false,
+          "description": "Keeps the grants made to this bundle."
         },
         {
           "name": "type",
           "type": "\"course\" | \"download\" | \"community\" | \"event\"",
           "required": false,
-          "description": null
+          "description": "Keeps the grants made to a content item of this type. Grants to a bundle are not included."
         }
       ]
     },
     {
       "name": "grant_access",
       "title": "Grant access",
-      "description": "Give a student access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry.",
+      "description": "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant.",
       "group": "Students, access and analytics",
       "kind": "write",
       "idempotent": false,
@@ -1948,32 +1913,32 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The person the grant is made to. The caller's own id registers them for an event."
         },
         {
           "name": "expiresAt",
           "type": "date-time | null",
           "required": true,
-          "description": "When access ends; null never expires"
+          "description": "When access ends; null never expires. Not used when a person registers themselves for an event."
         },
         {
           "name": "contentId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The course, download, community or event to grant. Leave out to grant a bundle."
         },
         {
           "name": "bundleId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The bundle to grant. Leave out to grant a content item."
         }
       ]
     },
     {
       "name": "revoke_access",
       "title": "Revoke access",
-      "description": "Revoke a student's direct grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Access through a bundle stays. grant_access makes it active again.",
+      "description": "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant.",
       "group": "Students, access and analytics",
       "kind": "destructive",
       "idempotent": false,
@@ -1983,19 +1948,19 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The person whose grant is revoked."
         },
         {
           "name": "contentId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The content item the grant is to. Leave out for a grant to a bundle."
         },
         {
           "name": "bundleId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The bundle the grant is to. Leave out for a grant to a content item."
         }
       ]
     },
@@ -2012,7 +1977,7 @@
     {
       "name": "get_enrollment_trend",
       "title": "Get enrollment trend",
-      "description": "Daily enrollments across the organization for the last days (default 30, at most 365).",
+      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs progress:read on it. A grant made active again counts on that day.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2022,7 +1987,13 @@
           "name": "days",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "How many days the series covers, ending today in UTC. 30 when absent."
+        },
+        {
+          "name": "contentId",
+          "type": "string",
+          "required": false,
+          "description": "A course, download, community or event. Counts only the grants that open it: grants to it, and grants to a bundle that holds it now."
         }
       ]
     },
@@ -2046,7 +2017,7 @@
     {
       "name": "list_course_learners",
       "title": "List course learners",
-      "description": "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email.",
+      "description": "Page through a course's learners: everyone a grant opens the course to, directly or through a bundle, active or not. Each learner comes with their name, email and photo, the status, source and dates of their grant, and their progress: published activities, completed activities, percentage, last activity and completion date. counts has the learners per grant status among those the search matches. Search by name or email, filter by status, sort by name, grantedAt, lastActivityAt or progress with - in front for descending. Needs progress:read on the course.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2074,42 +2045,19 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
         },
         {
           "name": "status",
           "type": "\"active\" | \"expired\" | \"revoked\"",
           "required": false,
-          "description": "Only learners whose grant has this status."
+          "description": "Keeps learners whose grant has this status: `active`, `expired` or `revoked`."
         },
         {
           "name": "sort",
           "type": "\"name\" | \"-name\" | \"grantedAt\" | \"-grantedAt\" | \"lastActivityAt\" | \"-lastActivityAt\" | \"progress\" | \"-progress\"",
           "required": false,
-          "description": "Sort field, `-` for descending. Defaults to name. Learners without activity sort last."
-        }
-      ]
-    },
-    {
-      "name": "get_course_enrollment_trend",
-      "title": "Get course enrollment trend",
-      "description": "Daily enrollments in one course for the last days (default 30, at most 365).",
-      "group": "Students, access and analytics",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "courseId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "days",
-          "type": "integer",
-          "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name, then email, people without a name last. `grantedAt`: when their grant was made. `lastActivityAt`: when their progress last changed, learners without activity last. `progress`: completed activities."
         }
       ]
     },
@@ -2729,25 +2677,28 @@
     },
     {
       "name": "list_automations",
-      "title": "List workflows and webhooks",
-      "description": "Workflows and webhooks with their triggers, ordered actions and enabled state. Filter by kind (workflow or webhook).",
+      "title": "List workflows",
+      "description": "Every workflow of the organization, newest first, each with its triggers, ordered actions, filter and enabled state. Webhooks are not in this list; use list_webhooks. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": [
-        {
-          "name": "kind",
-          "type": "\"workflow\" | \"webhook\"",
-          "required": false,
-          "description": null
-        }
-      ]
+      "fields": []
     },
     {
-      "name": "list_automation_runs",
-      "title": "List workflow and webhook runs",
-      "description": "Runs of one workflow or webhook, newest first, with the trigger event as a webhook would receive it and each action result.",
+      "name": "list_webhooks",
+      "title": "List webhooks",
+      "description": "Every webhook of the organization, newest first, each with its URL, subscribed events, description and enabled state. Signing secrets are not included. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": []
+    },
+    {
+      "name": "get_webhook",
+      "title": "Get webhook",
+      "description": "One webhook by its id, in the shape of a list_webhooks row. The signing secret is not included. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
@@ -2757,7 +2708,24 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
+        }
+      ]
+    },
+    {
+      "name": "list_automation_runs",
+      "title": "List workflow runs and webhook deliveries",
+      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "The id of the workflow or webhook."
         },
         {
           "name": "page",
@@ -2772,29 +2740,23 @@
           "description": null
         },
         {
-          "name": "search",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "sort",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
           "name": "status",
           "type": "\"running\" | \"completed\" | \"failed\"",
           "required": false,
-          "description": null
+          "description": "Keeps runs with this status: `running`, `completed` or `failed`."
+        },
+        {
+          "name": "sort",
+          "type": "\"startedAt\" | \"-startedAt\" | \"finishedAt\" | \"-finishedAt\" | \"status\" | \"-status\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `-startedAt` when absent. `startedAt`: when the run started. `finishedAt`: when it finished, running runs last. `status`: the status in alphabetical order, latest start first within one status."
         }
       ]
     },
     {
       "name": "create_automation",
       "title": "Create workflow",
-      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values.",
+      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Returns the workflow as get_automation reads it.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
@@ -2810,13 +2772,13 @@
           "name": "triggers",
           "type": "string[]",
           "required": true,
-          "description": null
+          "description": "What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped."
         },
         {
           "name": "actions",
           "type": "object[]",
           "required": true,
-          "description": null
+          "description": "The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares."
         },
         {
           "name": "description",
@@ -2828,14 +2790,14 @@
           "name": "filter",
           "type": "object | null",
           "required": false,
-          "description": null
+          "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers."
         }
       ]
     },
     {
       "name": "update_automation",
       "title": "Update workflow",
-      "description": "Change a workflow name, description, triggers or actions, or turn it on and off with enabled. Fields left out stay as they are.",
+      "description": "Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Fields left out stay as they are. Returns the workflow as get_automation reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": true,
@@ -2845,7 +2807,7 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         },
         {
           "name": "name",
@@ -2863,32 +2825,32 @@
           "name": "triggers",
           "type": "string[]",
           "required": false,
-          "description": null
+          "description": "What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped."
         },
         {
           "name": "actions",
           "type": "object[]",
           "required": false,
-          "description": null
+          "description": "The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares."
         },
         {
           "name": "filter",
           "type": "object | null",
           "required": false,
-          "description": null
+          "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers."
         },
         {
           "name": "enabled",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "A disabled workflow starts no runs."
         }
       ]
     },
     {
       "name": "rerun_automation_run",
       "title": "Re-run workflow or webhook run",
-      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run.",
+      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Returns the run as a list_automation_runs row reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
@@ -2898,13 +2860,13 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook the run belongs to."
         },
         {
           "name": "runId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the run."
         }
       ]
     },
@@ -2921,14 +2883,14 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         }
       ]
     },
     {
       "name": "update_webhook",
       "title": "Update webhook",
-      "description": "Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are.",
+      "description": "Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": true,
@@ -2938,19 +2900,19 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         },
         {
           "name": "url",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "The http or https address each subscribed event is POSTed to. It must be a public address."
         },
         {
           "name": "events",
           "type": "string[]",
           "required": false,
-          "description": null
+          "description": "The event types to deliver, from the trigger list. Duplicates are dropped."
         },
         {
           "name": "description",
@@ -2962,7 +2924,7 @@
           "name": "enabled",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "A disabled webhook receives no deliveries."
         }
       ]
     },
@@ -2979,7 +2941,7 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         }
       ]
     },
@@ -3125,7 +3087,7 @@
     {
       "name": "list_communities",
       "title": "List communities",
-      "description": "Search and page through the communities the caller sees: every community they hold communities:read or communities:moderate on, drafts included, and the published communities a grant opens to them. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
+      "description": "Search and page through the communities, drafts included, each with its status and direct-message settings. Filter by status, search by title.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3147,35 +3109,18 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps communities whose title or description contains this text, ignoring case."
+          "description": null
         },
         {
           "name": "sort",
-          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "type": "string",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `title`, `slug` and `status` sort by that text, `createdAt` and `updatedAt` by that time."
+          "description": null
         },
         {
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it."
-        }
-      ]
-    },
-    {
-      "name": "get_community",
-      "title": "Get community",
-      "description": "One community with its status, direct-message and digest settings, member count, space count and whether the caller is a member. Fails when the community does not exist or the caller does not see it.",
-      "group": "Communities",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
           "description": null
         }
       ]
@@ -3183,7 +3128,7 @@
     {
       "name": "list_spaces",
       "title": "List spaces",
-      "description": "The spaces of a community the caller sees, in order, each with its access rule, capacity, post settings, topics, links, member count, and for the caller their standing, whether the space is locked or full, and their mute. A space the caller cannot open is locked and comes without its description, settings, topics and links. A by-invite space is left out unless the caller opens every space or holds a place in it.",
+      "description": "The spaces of a community, in order, each with its access rule, topics and links.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3191,29 +3136,6 @@
       "fields": [
         {
           "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "get_space",
-      "title": "Get space",
-      "description": "One space of a community with its access rule, capacity, post settings, topics, links, member count, and for the caller their standing, whether it is locked or full, and their mute. Fails when the space is not in the community or the caller does not see it.",
-      "group": "Communities",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "spaceId",
           "type": "string",
           "required": true,
           "description": null
@@ -3223,7 +3145,7 @@
     {
       "name": "create_community",
       "title": "Create community",
-      "description": "Create a draft community with the default direct-message settings and no spaces. Needs communities:write on the org. Add spaces with create_space and publish it with update_community. Returns the community as get_community reads it afterwards.",
+      "description": "Create a draft community with the default direct-message settings and no spaces. Add spaces with create_space and publish it with update_community.",
       "group": "Communities",
       "kind": "write",
       "idempotent": false,
@@ -3233,20 +3155,20 @@
           "name": "title",
           "type": "string",
           "required": true,
-          "description": "The slug is derived from it"
+          "description": null
         },
         {
           "name": "description",
           "type": "string",
           "required": false,
-          "description": "Empty when left out"
+          "description": null
         }
       ]
     },
     {
       "name": "update_community",
       "title": "Update community",
-      "description": "Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_media; null clears it. Fields and settings left out stay as they are. Returns the community as get_community reads it afterwards.",
+      "description": "Change a community title, description or cover image, or publish and unpublish it with status. The cover must be a ready image from list_media; null clears it. Fields left out stay as they are.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3274,26 +3196,79 @@
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": "`published` publishes the community, `draft` unpublishes it"
+          "description": null
         },
         {
           "name": "thumbnailAssetId",
           "type": "string | null",
           "required": false,
-          "description": "The cover image; null clears it"
+          "description": null
+        }
+      ]
+    },
+    {
+      "name": "update_community_messaging",
+      "title": "Update community messaging",
+      "description": "Change the direct-message settings of a community: who may message whom from now on. Settings left out stay as they are.",
+      "group": "Communities",
+      "kind": "write",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "communityId",
+          "type": "string",
+          "required": true,
+          "description": null
         },
         {
-          "name": "settings",
-          "type": "object",
+          "name": "enabled",
+          "type": "boolean",
           "required": false,
-          "description": "The direct-message settings and the digest schedule. Fields left out keep their value"
+          "description": null
+        },
+        {
+          "name": "memberToMember",
+          "type": "boolean",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "memberToTeam",
+          "type": "boolean",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "teamToAnyone",
+          "type": "boolean",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "firstMessageIsRequest",
+          "type": "boolean",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "groupChats",
+          "type": "boolean",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "groupSize",
+          "type": "integer",
+          "required": false,
+          "description": "The most people a group chat may hold, its creator included"
         }
       ]
     },
     {
       "name": "create_space",
       "title": "Create space",
-      "description": "Add a space at the end of a community. Needs communities:write on the community. Its access rule decides who can open it: all members, by request or by invite. A space open to all members cannot have a capacity. Returns the space as get_space reads it afterwards.",
+      "description": "Add a space at the end of a community. Its access rule decides who can open it: all members, by request or by invite. A space open to all members cannot have a capacity.",
       "group": "Communities",
       "kind": "write",
       "idempotent": false,
@@ -3315,32 +3290,32 @@
           "name": "description",
           "type": "string",
           "required": false,
-          "description": "Empty when left out"
+          "description": null
         },
         {
           "name": "accessRule",
           "type": "\"all_members\" | \"by_request\" | \"by_invite\"",
           "required": false,
-          "description": "`all_members` when left out"
+          "description": null
         },
         {
           "name": "capacity",
           "type": "integer | null",
           "required": false,
-          "description": "The most active members the space takes; null for no limit. An `all_members` space takes none"
+          "description": null
         },
         {
           "name": "settings",
           "type": "object",
           "required": false,
-          "description": "A setting left out takes its default: comments on, reactions on, no review"
+          "description": null
         }
       ]
     },
     {
       "name": "update_space",
       "title": "Update space",
-      "description": "Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_media; null clears it. Fields left out stay as they are. Returns the space as get_space reads it afterwards.",
+      "description": "Change a space name, description, access rule, capacity, settings, cover, background or icon. settings merges into the current settings. Each image must be a ready image from list_media; null clears it. Fields left out stay as they are.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3374,44 +3349,44 @@
           "name": "accessRule",
           "type": "\"all_members\" | \"by_request\" | \"by_invite\"",
           "required": false,
-          "description": "`all_members`: every member of the community opens the space. `by_request`: a member asks and a moderator approves. `by_invite`: a moderator invites or adds the member"
+          "description": null
         },
         {
           "name": "capacity",
           "type": "integer | null",
           "required": false,
-          "description": "The most active members the space takes; null for no limit. An `all_members` space takes none"
+          "description": null
         },
         {
           "name": "settings",
           "type": "object",
           "required": false,
-          "description": "Settings left out keep their value"
+          "description": null
         },
         {
           "name": "coverAssetId",
           "type": "string | null",
           "required": false,
-          "description": "A ready library image; null clears it"
+          "description": null
         },
         {
           "name": "backgroundAssetId",
           "type": "string | null",
           "required": false,
-          "description": "A ready library image; null clears it"
+          "description": null
         },
         {
           "name": "iconAssetId",
           "type": "string | null",
           "required": false,
-          "description": "A ready library image; null clears it"
+          "description": null
         }
       ]
     },
     {
       "name": "reorder_spaces",
       "title": "Reorder spaces",
-      "description": "Set the space order of a community. Needs communities:write on the community. Pass every space id of the community in the new order. Returns the spaces as list_spaces reads them afterwards.",
+      "description": "Set the space order of a community. Pass every space id of the community in the new order.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3434,7 +3409,7 @@
     {
       "name": "set_space_topics",
       "title": "Set space topics",
-      "description": "Replace the topics of a space. Needs communities:write on the community. An entry with an id keeps and renames that topic, one without adds a topic, and a topic left out is deleted. A topic that posts use cannot be deleted. Returns the space as get_space reads it afterwards.",
+      "description": "Replace the topics of a space. An entry with an id keeps and renames that topic, one without adds a topic, and a topic left out is deleted. A topic that posts use cannot be deleted.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3463,7 +3438,7 @@
     {
       "name": "add_space_link",
       "title": "Add space link",
-      "description": "Link a course, download or community into a space, after its other links. Needs communities:write on the community. Returns the space as get_space reads it afterwards.",
+      "description": "Link a course, download or community into a space, after its other links. Returns the space.",
       "group": "Communities",
       "kind": "write",
       "idempotent": false,
@@ -3492,7 +3467,7 @@
     {
       "name": "reorder_space_links",
       "title": "Reorder space links",
-      "description": "Set the link order of a space. Needs communities:write on the community. Pass every link id of the space in the new order. Returns the space as get_space reads it afterwards.",
+      "description": "Set the link order of a space. Pass every link id of the space in the new order.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3521,7 +3496,7 @@
     {
       "name": "remove_space_link",
       "title": "Remove space link",
-      "description": "Take a link out of a space. Needs communities:write on the community. The linked content itself is kept. Returns the space as get_space reads it afterwards.",
+      "description": "Take a link out of a space. The linked content itself is kept. Returns the space.",
       "group": "Communities",
       "kind": "destructive",
       "idempotent": true,

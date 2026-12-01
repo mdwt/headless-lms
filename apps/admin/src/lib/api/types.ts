@@ -21,7 +21,6 @@ import type {
   GetEventAnalyticsResponse,
   GetEventResponse,
   GetCourseAnalyticsResponse,
-  GetEnrollmentSeriesResponse,
   GetOverviewResponse,
   GetStudentAnalyticsResponse,
   GetWebhookResponse,
@@ -49,6 +48,7 @@ import type {
   ListCoursesResponse,
   ListDownloadAssetsResponse,
   ListDownloadsResponse,
+  ListEnrollmentSeriesResponse,
   ListEntitlementsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
@@ -157,18 +157,12 @@ export interface SaveActivityInput {
 /** An entitlement as the API stores and returns it from a grant or a revoke. */
 export type EntitlementRecord = GrantEntitlementResponse;
 
-export type EntitlementGrant = ListEntitlementsResponse["rows"][number];
-/** active|expired|revoked — `expired` is derived client-side from `expiresAt`. */
-export type EntitlementStatus = EntitlementGrant["status"] | "expired";
+/** A grant as the grant list serves it: its status now, its holder and what it opens. */
+export type Entitlement = ListEntitlementsResponse["rows"][number];
+export type EntitlementStatus = Entitlement["status"];
 
 /** The type of a single grantable, bundleable content item. */
 export type ContentType = "course" | "download" | "community" | "event";
-
-/** A grant row with its derived status and the id of what it opens. */
-export type Entitlement = Omit<EntitlementGrant, "status"> & {
-  status: EntitlementStatus;
-  content: { id: string; type: ContentType | "bundle"; title: string };
-};
 
 export type Person = ListPeopleResponse["rows"][number];
 export type PersonStatus = Person["status"];
@@ -177,7 +171,7 @@ export type OrgRole = ListRolesResponse[number];
 export type RoleHolder = ListRoleHoldersResponse["rows"][number];
 
 export type OverviewStats = GetOverviewResponse;
-export type EnrollmentSeries = GetEnrollmentSeriesResponse;
+export type EnrollmentSeries = ListEnrollmentSeriesResponse;
 export type EnrollmentPoint = EnrollmentSeries[number];
 export type CourseAnalytics = GetCourseAnalyticsResponse;
 export type CourseActivityEngagement = CourseAnalytics["activities"][number];
@@ -199,7 +193,6 @@ export type IntegrationStatus = "connected" | "inactive" | "not_connected";
 // --- automations ------------------------------------------------------------
 
 export type Automation = GetAutomationResponse;
-export type AutomationKind = Automation["kind"];
 export type AutomationAction = Automation["actions"][number];
 export type AutomationRunsPage = ListAutomationRunsResponse;
 export type AutomationRun = AutomationRunsPage["rows"][number];

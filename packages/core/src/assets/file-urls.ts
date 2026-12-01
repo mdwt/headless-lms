@@ -1,4 +1,5 @@
-import { PUBLIC_PREFIX, type ObjectStorage } from '../types/index.js';
+import type { ObjectStorage } from '../shared/ports.js';
+import { PUBLIC_PREFIX } from '../types/index.js';
 
 /** Public storage URLs for public images: a profile photo, or the thumbnail or cover of a
  *  published item. Every other file a response refers to carries a signed link from
@@ -21,16 +22,16 @@ export function createFileUrls(publicUrl: (key: string) => string): FileUrls {
   };
 }
 
-export interface SignedFileUrls {
-  signedFile(key: string, saveAs?: string): Promise<string>;
+export interface AssetLinks {
+  sign(key: string, saveAs?: string): Promise<string>;
 }
 
-export function createSignedFileUrls(
+export function createAssetLinks(
   storage: Pick<ObjectStorage, 'presignDownload'>,
   expiresInSeconds: number,
-): SignedFileUrls {
+): AssetLinks {
   return {
-    signedFile: (key, saveAs) =>
+    sign: (key, saveAs) =>
       storage.presignDownload({
         key,
         expiresInSeconds,

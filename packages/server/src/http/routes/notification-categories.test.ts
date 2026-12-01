@@ -161,7 +161,6 @@ describe('notification discovery routes', () => {
       '/api/notification-types?scope=org',
       '/api/notification-channels',
       '/api/notification-categories',
-      '/api/notification-categories/defaults?scope=org',
       '/api/communities/cmy_1/notification-categories',
     ]) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(403);
@@ -170,12 +169,11 @@ describe('notification discovery routes', () => {
 });
 
 describe('a community editor', () => {
-  it('loads the community types, channels and defaults, and edits only their community', async () => {
+  it('loads the community types and channels, and edits only their community', async () => {
     actor = actorWith({ id: orgUser.id, orgId: ORG.id, content: { cmy_1: ['communities:write'] } });
     for (const url of [
       '/api/notification-types?scope=community',
       '/api/notification-channels',
-      '/api/notification-categories/defaults?scope=community',
       '/api/communities/cmy_1/notification-categories',
     ]) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(200);
@@ -183,7 +181,6 @@ describe('a community editor', () => {
     for (const url of [
       '/api/notification-types?scope=org',
       '/api/notification-categories',
-      '/api/notification-categories/defaults?scope=org',
       '/api/communities/cmy_2/notification-categories',
     ]) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(403);
@@ -247,21 +244,6 @@ describe('org notification category routes', () => {
       payload: { categories: [{ ...mentions, key: 'Not a key' }] },
     });
     expect(res.statusCode).toBe(400);
-  });
-
-  it('serves the default list of either scope', async () => {
-    const org = await app.inject({
-      method: 'GET',
-      url: '/api/notification-categories/defaults?scope=org',
-    });
-    expect((org.json() as { categories: { key: string }[] }).categories[0]?.key).toBe('about_you');
-    const community = await app.inject({
-      method: 'GET',
-      url: '/api/notification-categories/defaults?scope=community',
-    });
-    expect(
-      (community.json() as { categories: { key: string }[] }).categories.map((c) => c.key),
-    ).toContain('new_posts');
   });
 });
 

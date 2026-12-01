@@ -127,25 +127,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     await pool?.end();
   });
 
-  it("lists each attendee once by grant date, a direct grant before the bundle", async () => {
-    const page = await admin.eventAttendees(org, upcoming, { page: 1, pageSize: 20 });
-    expect(page.total).toBe(5);
-    expect(
-      page.rows.map((row) => [row.orgUserId, row.source, row.grantedAt.toISOString()]),
-    ).toEqual([
-      [people.lucy, "bundle", "2026-04-20T09:00:00.000Z"],
-      [people.james, "self", "2026-05-01T09:00:00.000Z"],
-      [people.emma, "manual", "2026-05-02T09:00:00.000Z"],
-      [people.tom, "automation", "2026-05-02T10:00:00.000Z"],
-      [people.olivia, "manual", "2026-05-03T09:00:00.000Z"],
-    ]);
-    const second = await admin.eventAttendees(org, upcoming, { page: 2, pageSize: 2 });
-    expect(second.rows.map((row) => row.orgUserId)).toEqual([people.emma, people.tom]);
-    expect(second.total).toBe(5);
-    const beyond = await admin.eventAttendees(org, upcoming, { page: 9, pageSize: 2 });
-    expect(beyond).toMatchObject({ rows: [], total: 5 });
-  });
-
   it("counts the attendees by source, the revoked grants and the direct grants before the start", async () => {
     const event = await content.findEventById(org, upcoming);
     await expect(admin.eventAnalytics(org, upcoming, event!.startsAt)).resolves.toEqual({

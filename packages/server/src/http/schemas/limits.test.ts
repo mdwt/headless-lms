@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { EditMessage, SendMessage, StartDirectChat, StartGroupChat } from './chats.js';
 import { CreateCommunity, SetSpaceTopics, UpdateCommunity } from './community.js';
 import { CreatePost, SchedulePost } from './posts.js';
-import { UpdateProfile, UserProfile } from './profile.js';
-import { RequestMemberUpload } from './assets.js';
+import { ProfileDetail, UpdateProfile } from './profile.js';
+import { RequestUpload } from './assets.js';
 
 const AT = new Date('2026-10-29T12:00:00Z');
 
@@ -95,25 +95,23 @@ describe('request limits', () => {
 
   it('caps upload filenames', () => {
     const upload = { contentType: 'image/png' };
-    expect(RequestMemberUpload.safeParse({ ...upload, filename: 'a.png' }).success).toBe(true);
-    expect(RequestMemberUpload.safeParse({ ...upload, filename: 'x'.repeat(256) }).success).toBe(
-      false,
-    );
+    expect(RequestUpload.safeParse({ ...upload, filename: 'a.png' }).success).toBe(true);
+    expect(RequestUpload.safeParse({ ...upload, filename: 'x'.repeat(256) }).success).toBe(false);
   });
 
   it('keeps the org of a profile photo out of the profile', () => {
-    const profile = UserProfile.parse({
+    const profile = {
       userId: 'usr_1',
       displayName: null,
       headline: null,
       bio: null,
-      imageAssetOrgId: 'org_1',
       imageAssetId: null,
       imageUrl: null,
       extra: {},
       createdAt: AT,
       updatedAt: AT,
-    });
-    expect(profile).not.toHaveProperty('imageAssetOrgId');
+    };
+    expect(ProfileDetail.parse(profile)).toEqual(profile);
+    expect(ProfileDetail.safeParse({ ...profile, imageAssetOrgId: 'org_1' }).success).toBe(false);
   });
 });

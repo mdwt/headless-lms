@@ -219,7 +219,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     queries = new DrizzleContentQueries(drizzle(pool), {
       roles: orgRoleSet(),
       fileUrls,
-      signedFiles: { signedFile: async (key) => signed(key) },
+      links: { sign: async (key) => signed(key) },
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);

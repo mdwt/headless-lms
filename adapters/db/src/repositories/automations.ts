@@ -4,13 +4,12 @@
 // column of their own in the domain type (mirrors the `Entitlement` shape) —
 // `AutomationRun` is the one exception, since it's the run's own `orgId`
 // field the service reads back off `handle`'s event.
-import { and, arrayContains, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, desc, eq, sql } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Automation,
   AutomationKind,
   AutomationRun,
-  AutomationRunsQuery,
   AutomationsRepository,
   ListedNotification,
   NewAutomation,
@@ -18,7 +17,6 @@ import type {
   NewDelivery,
   NewNotification,
   NotificationPage,
-  Page,
   UnreadCounts,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
@@ -161,19 +159,6 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return row ? toAutomation(row) : null;
   }
 
-  async listByOrg(orgId: string, kind?: AutomationKind): Promise<Automation[]> {
-    const conditions: SQL[] = [eq(automations.orgId, orgId)];
-    if (kind) {
-      conditions.push(eq(automations.kind, kind));
-    }
-    const rows = await this.db
-      .select(automationSelection)
-      .from(automations)
-      .where(and(...conditions))
-      .orderBy(desc(automations.createdAt));
-    return rows.map(toAutomation);
-  }
-
   async listByTrigger(orgId: string, trigger: string): Promise<Automation[]> {
     const rows = await this.db
       .select(automationSelection)
@@ -235,14 +220,6 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     },
   ): Promise<AutomationRun | null> {
     return runQueries.recordRunOutcome(this.db, orgId, id, outcome);
-  }
-
-  listRuns(
-    orgId: string,
-    automationId: string,
-    query: AutomationRunsQuery,
-  ): Promise<Page<AutomationRun>> {
-    return runQueries.listRuns(this.db, orgId, automationId, query);
   }
 
   recentRecipients(

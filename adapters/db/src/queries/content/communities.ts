@@ -152,7 +152,7 @@ async function toListItem(
     : row.status === "published"
       ? ports.fileUrls.publicImage(row.org_id, row.id, row.thumbnail_asset_id)
       : row.thumbnail_key
-        ? await ports.signedFiles.signedFile(row.thumbnail_key)
+        ? await ports.links.sign(row.thumbnail_key)
         : null;
   return {
     orgId: row.org_id,

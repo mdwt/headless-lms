@@ -48,6 +48,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
   let db: NodePgDatabase;
   let organizations: OrganizationServiceImpl;
   let entitlements: EntitlementsServiceImpl;
+  let grants: DrizzleEntitlementsRepository;
   const org = genId("organization");
   const elsewhere = genId("organization");
   const run = genId("user").slice(-8).toLowerCase();
@@ -233,9 +234,8 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     const result = await db.execute<{ id: string }>(sql`
       select ou.id from org_users ou
       where ou.org_id = ${org} and ${condition(sql`ou.org_id`, sql`ou.id`)}
-      order by ou.id
     `);
-    return result.rows.map((row) => row.id);
+    return result.rows.map((row) => row.id).sort();
   }
 
   const named = (found: string[]) =>
@@ -264,10 +264,10 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     pool = new pg.Pool({ connectionString: url });
     db = drizzle(pool);
     organizations = organizationsOn(db, ROLES);
+    grants = new DrizzleEntitlementsRepository(db);
     entitlements = new EntitlementsServiceImpl({
-      repo: new DrizzleEntitlementsRepository(db),
+      repo: grants,
       content: contentReader(new DrizzleContentRepository(db)),
-      people: organizations,
       permissions: organizations,
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new DrizzleEntitlementsRepository(tx),
@@ -436,9 +436,8 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       const result = await db.execute<{ content_id: string }>(sql`
         select distinct oi.content_id from ${openItems(sql`${org}`)} oi
         where oi.org_user_id = ${orgUserId}
-        order by oi.content_id
       `);
-      return result.rows.map((row) => row.content_id);
+      return result.rows.map((row) => row.content_id).sort();
     }
 
     it("opens an item through an active grant to it or to a bundle that holds it now", async () => {
@@ -455,18 +454,19 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       const result = await db.execute<{ content_id: string; direct: boolean; source: string }>(sql`
         select oi.content_id, oi.direct, oi.source from ${openItems(sql`${org}`)} oi
         where oi.org_user_id = ${people.kai}
-        order by oi.content_id, oi.direct
       `);
 
-      expect(result.rows).toEqual(
+      const byItem = (a: { content_id: string; direct: boolean }, b: typeof a) =>
+        (a.content_id < b.content_id ? -1 : a.content_id > b.content_id ? 1 : 0) ||
+        Number(a.direct) - Number(b.direct);
+
+      expect([...result.rows].sort(byItem)).toEqual(
         [
           { content_id: items.cohort, direct: false, source: "manual" },
           { content_id: items.cohort, direct: true, source: "manual" },
           { content_id: items.course, direct: false, source: "manual" },
           { content_id: items.draft, direct: false, source: "manual" },
-        ].sort(
-          (a, b) => a.content_id.localeCompare(b.content_id) || Number(a.direct) - Number(b.direct),
-        ),
+        ].sort(byItem),
       );
     });
 
@@ -480,7 +480,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
         const holders = await peopleWhere((orgId, orgUserId) =>
           holdsActiveGrant(orgId, orgUserId, sql`${contentId}`),
         );
-        expect(holders).toEqual(await entitlements.grantedOrgUserIds(org, contentId));
+        expect(holders).toEqual((await entitlements.grantedOrgUserIds(org, contentId)).sort());
         for (const orgUserId of ids) {
           expect(holders.includes(orgUserId)).toBe(
             await entitlements.hasAccess(org, orgUserId, contentId),
@@ -501,7 +501,9 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
         [org, bundles.membership, items.download],
       );
       expect(named(await holders())).toEqual(["kai", "oliver"]);
-      expect(await holders()).toEqual(await entitlements.grantedOrgUserIds(org, items.download));
+      expect(await holders()).toEqual(
+        (await entitlements.grantedOrgUserIds(org, items.download)).sort(),
+      );
       await pool.query(
         "delete from bundle_items where org_id = $1 and bundle_id = $2 and content_id = $3",
         [org, bundles.membership, items.download],
@@ -542,6 +544,37 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
         ]),
       );
       expect(seen).toHaveLength(7);
+    });
+    it("agrees with the active check the entitlements commands use, grant by grant", async () => {
+      const result = await db.execute<{
+        org_user_id: string;
+        content_id: string | null;
+        bundle_id: string | null;
+        active: boolean;
+      }>(sql`
+        select e.org_user_id, e.content_id, e.bundle_id, ${grantIsActive(sql`e`)} as active
+        from entitlements e
+        where e.org_id = ${org}
+      `);
+
+      expect(result.rows.filter((row) => row.active).length).toBeGreaterThan(0);
+      expect(result.rows.filter((row) => !row.active).length).toBe(3);
+      for (const row of result.rows) {
+        const held = await grants.lockActiveGrant(org, {
+          orgUserId: row.org_user_id,
+          contentId: row.content_id,
+          bundleId: row.bundle_id,
+        });
+        expect(held !== null).toBe(row.active);
+      }
+      for (const orgUserId of ids) {
+        const active = result.rows.filter((row) => row.org_user_id === orgUserId && row.active);
+        const targets = await grants.listGrantTargets(org, orgUserId);
+        expect(targets.map((target) => target.contentId ?? target.bundleId).sort()).toEqual(
+          active.map((row) => row.content_id ?? row.bundle_id).sort(),
+        );
+        await expect(grants.holdsAnyGrant(org, orgUserId)).resolves.toBe(active.length > 0);
+      }
     });
   });
 
@@ -621,7 +654,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
         expect(members).toEqual(
           (await entitlements.communityMembersAmong(org, communityId, ids)).sort(),
         );
-        expect(members).toEqual(await entitlements.communityMemberIds(org, communityId));
+        expect(members).toEqual((await entitlements.communityMemberIds(org, communityId)).sort());
       }
     });
 

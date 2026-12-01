@@ -121,4 +121,4 @@ Resending sends the same delivery again: to the webhook's current URL, signed wi
 | `GET /api/automations/{id}/runs`                    | List deliveries, filterable by `status`            |
 | `POST /api/automations/{id}/runs/{runId}/rerun`     | Resend a delivery                                  |
 
-Webhooks also appear in [`GET /api/automations`](/docs/api/automations/listAutomations) with `kind: "webhook"`; pass `?kind=workflow` or `?kind=webhook` to list one kind. A webhook changes only through the webhook endpoints: `PATCH` and `DELETE /api/automations/{id}` answer `409` for a webhook.
+A webhook is read and changed only through the webhook endpoints. [`GET /api/automations`](/docs/api/automations/listAutomations) lists workflows only, `GET /api/automations/{id}` answers `404` for a webhook, and `PATCH` and `DELETE /api/automations/{id}` answer `409` for one.

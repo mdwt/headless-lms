@@ -167,7 +167,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
     queries = new DrizzleContentQueries(drizzle(pool), {
       roles: orgRoleSet(),
       fileUrls,
-      signedFiles: { signedFile: async (key, saveAs) => signed(key, saveAs) },
+      links: { sign: async (key, saveAs) => signed(key, saveAs) },
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);

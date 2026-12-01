@@ -235,7 +235,7 @@ async function toListItem(ports: ContentQueryPorts, row: EventRecord): Promise<E
     : row.status !== "draft"
       ? ports.fileUrls.publicImage(row.org_id, row.id, row.thumbnail_asset_id)
       : row.thumbnail_key
-        ? await ports.signedFiles.signedFile(row.thumbnail_key)
+        ? await ports.links.sign(row.thumbnail_key)
         : null;
   return {
     orgId: row.org_id,
@@ -285,7 +285,7 @@ async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<Event
     filename: file.filename,
     contentType: file.contentType,
     size: file.size,
-    url: await ports.signedFiles.signedFile(file.key, file.displayName ?? file.filename),
+    url: await ports.links.sign(file.key, file.displayName ?? file.filename),
   };
 }
 

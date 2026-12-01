@@ -226,7 +226,7 @@ async function toListItem(ports: ContentQueryPorts, row: FoundSpace): Promise<Sp
     if (row.community_published) {
       return ports.fileUrls.publicImage(row.org_id, row.id, assetId);
     }
-    return key ? ports.signedFiles.signedFile(key) : null;
+    return key ? ports.links.sign(key) : null;
   };
   const [coverUrl, backgroundUrl, iconUrl] = await Promise.all([
     url(row.cover_asset_id, row.cover_key),

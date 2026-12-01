@@ -5,7 +5,6 @@ import type { Container } from '../../app/container.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { eventsRoutes } from './events.js';
-import { memberEventsRoutes } from './member/events.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { actorWith } from '@headless-lms/core/organizations';
 import { eventDetailSchema } from '@headless-lms/core/schemas';
@@ -118,7 +117,6 @@ beforeAll(async () => {
   app.setErrorHandler(errorHandler);
   registerAuth(app, container);
   await eventsRoutes(app, container);
-  await memberEventsRoutes(app, container);
   await app.ready();
 });
 
