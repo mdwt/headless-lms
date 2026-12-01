@@ -129,11 +129,15 @@ function MembersTableInner({
     const member = removeTarget;
     startTransition(async () => {
       try {
-        await removePersonAction(member.id);
+        const refusal = await removePersonAction(member.id);
+        if (refusal) {
+          toast.error("Couldn't remove member", { description: refusal.refused });
+          return;
+        }
         toast.success("Member removed");
         setRemoveTarget(null);
-      } catch (e) {
-        toast.error("Couldn't remove member", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't remove member", { description: UNREACHABLE });
       }
     });
   }, [removeTarget]);

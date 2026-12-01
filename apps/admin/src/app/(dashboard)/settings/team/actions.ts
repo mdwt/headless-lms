@@ -96,9 +96,11 @@ export async function cancelInviteAction(orgUserId: string): Promise<void> {
   revalidatePeople();
 }
 
-export async function removePersonAction(orgUserId: string): Promise<void> {
-  await People.removePerson({ orgUserId }, await authHeaders());
-  revalidatePeople();
+export async function removePersonAction(orgUserId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.removePerson({ orgUserId }, await authHeaders());
+    revalidatePeople();
+  });
 }
 
 export async function transferOwnershipAction(input: {

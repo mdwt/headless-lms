@@ -137,11 +137,15 @@ export function StudentDetailView({
   const onDelete = () =>
     startDelete(async () => {
       try {
-        await removePersonAction(student.id);
+        const refusal = await removePersonAction(student.id);
+        if (refusal) {
+          toast.error("Couldn't remove student", { description: refusal.refused });
+          return;
+        }
         toast.success("Removed from org");
         router.push("/students");
-      } catch (err) {
-        toast.error("Couldn't remove student", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });
 

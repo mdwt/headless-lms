@@ -64,11 +64,15 @@ function StudentsTableInner({
     const student = toDelete;
     startTransition(async () => {
       try {
-        await removePersonAction(student.id);
+        const refusal = await removePersonAction(student.id);
+        if (refusal) {
+          toast.error("Couldn't remove student", { description: refusal.refused });
+          return;
+        }
         toast.success("Removed from org");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't remove student", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
