@@ -14,6 +14,7 @@ import type { UploadedEditorFile } from "@headless-lms/editor";
 
 import { confirmAssetAction, requestUploadAction } from "@/app/(dashboard)/media/actions";
 import { putToStorage } from "@/app/(dashboard)/media/upload-to-storage";
+import { isRefusal } from "@/lib/api/refusal";
 
 export async function uploadEditorFile(
   courseId: string,
@@ -25,9 +26,11 @@ export async function uploadEditorFile(
     contentType: file.type || "application/octet-stream",
     contentId: courseId,
   });
+  if (isRefusal(ticket)) throw new Error(ticket.refused);
 
   await putToStorage(ticket.uploadUrl, ticket.headers, file, opts.onProgress);
   const asset = await confirmAssetAction(ticket.asset.id);
+  if (isRefusal(asset)) throw new Error(asset.refused);
   if (!asset.url) {
     throw new Error(`${file.name} has not finished uploading`);
   }

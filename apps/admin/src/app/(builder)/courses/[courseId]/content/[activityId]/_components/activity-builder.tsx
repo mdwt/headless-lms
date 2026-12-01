@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -247,8 +248,8 @@ export function ActivityBuilder({
       toast.success("Saved");
       router.refresh();
       return true;
-    } catch (err) {
-      toast.error("Couldn't save activity", { description: (err as Error).message });
+    } catch {
+      toast.error("Couldn't save activity", { description: UNREACHABLE });
       return false;
     } finally {
       setSaving(false);
@@ -290,11 +291,16 @@ export function ActivityBuilder({
   async function deleteActivity() {
     setDeleting(true);
     try {
-      await deleteActivityAction(activity.id);
+      const modules = await deleteActivityAction(activity.id);
+      if (isRefusal(modules)) {
+        toast.error("Couldn't delete activity", { description: modules.refused });
+        setDeleting(false);
+        return;
+      }
       toast.success("Activity deleted");
       router.push(base);
-    } catch (err) {
-      toast.error("Couldn't delete activity", { description: (err as Error).message });
+    } catch {
+      toast.error("Couldn't delete activity", { description: UNREACHABLE });
       setDeleting(false);
     }
   }

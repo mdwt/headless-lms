@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { EventListItem, ListParams } from "@/lib/api/types";
 
@@ -60,10 +61,14 @@ function EventsTableInner({
       startTransition(async () => {
         applyOptimistic({ id: event.id, status: next });
         try {
-          await setEventPublishedAction(event.id, next);
+          const refusal = await setEventPublishedAction(event.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Event published" : "Moved to draft");
-        } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+        } catch {
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -75,11 +80,15 @@ function EventsTableInner({
     const event = toDelete;
     startTransition(async () => {
       try {
-        await deleteEventAction(event.id);
+        const refusal = await deleteEventAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't delete event", { description: refusal.refused });
+          return;
+        }
         toast.success("Event deleted");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't delete event", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't delete event", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);

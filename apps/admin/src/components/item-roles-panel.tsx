@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ContentType, ListParams, OrgRole } from "@/lib/api/types";
 
 import {
@@ -152,12 +153,16 @@ function ItemRolesPanelInner({
   function onRemove(row: ItemRoleRow) {
     startTransition(async () => {
       try {
-        await unassignRoleAction(row.orgUserId, contentId);
+        const refusal = await unassignRoleAction(row.orgUserId, contentId);
+        if (refusal) {
+          toast.error("Couldn't remove role", { description: refusal.refused });
+          return;
+        }
         toast.success("Role removed", { description: row.name });
         setRemoving(null);
         router.refresh();
-      } catch (e) {
-        toast.error("Couldn't remove role", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't remove role", { description: UNREACHABLE });
       }
     });
   }
@@ -262,20 +267,25 @@ function GiveRoleDialog({
     if (open) reset({ orgUserId: "", roleKey: roles[0]?.key ?? "" });
   }, [open, reset, roles]);
 
-  const people = useRemoteOptions(
-    async (search) =>
-      (await searchPeopleAction(search)).map((p) => ({
-        value: p.id,
-        label: p.name,
-        description: p.email ?? undefined,
-      })),
-    open,
-  );
+  const people = useRemoteOptions(async (search) => {
+    const found = await searchPeopleAction(search);
+    return isRefusal(found)
+      ? found
+      : found.map((p) => ({
+          value: p.id,
+          label: p.name,
+          description: p.email ?? undefined,
+        }));
+  }, open);
 
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
-        await assignRoleAction({ ...values, contentId });
+        const refusal = await assignRoleAction({ ...values, contentId });
+        if (refusal) {
+          toast.error("Couldn't give role", { description: refusal.refused });
+          return;
+        }
         const name = people.optionFor(values.orgUserId)?.label;
         const description = community
           ? "A community role applies while they're a member of the community."
@@ -283,8 +293,8 @@ function GiveRoleDialog({
         toast.success("Role given", { description });
         onOpenChange(false);
         router.refresh();
-      } catch (e) {
-        toast.error("Couldn't give role", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't give role", { description: UNREACHABLE });
       }
     });
   });

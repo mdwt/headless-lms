@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 import { inviteMemberAction } from "../actions";
 
@@ -67,11 +68,15 @@ export function InviteDialog({
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
-        await inviteMemberAction(values);
+        const refusal = await inviteMemberAction(values);
+        if (refusal) {
+          toast.error("Couldn't send invite", { description: refusal.refused });
+          return;
+        }
         toast.success("Invitation sent", { description: values.email });
         onOpenChange(false);
-      } catch (e) {
-        toast.error("Couldn't send invite", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't send invite", { description: UNREACHABLE });
       }
     });
   });

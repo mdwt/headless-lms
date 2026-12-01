@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Download, ListParams } from "@/lib/api/types";
 
@@ -80,10 +81,14 @@ function DownloadsTableInner({
       startTransition(async () => {
         applyOptimistic({ id: download.id, status: next });
         try {
-          await setDownloadPublishedAction(download.id, next);
+          const refusal = await setDownloadPublishedAction(download.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Download published" : "Moved to draft");
-        } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+        } catch {
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -95,11 +100,15 @@ function DownloadsTableInner({
     const download = toDelete;
     startTransition(async () => {
       try {
-        await deleteDownloadAction(download.id);
+        const refusal = await deleteDownloadAction(download.id);
+        if (refusal) {
+          toast.error("Couldn't delete download", { description: refusal.refused });
+          return;
+        }
         toast.success("Download deleted");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't delete download", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't delete download", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);

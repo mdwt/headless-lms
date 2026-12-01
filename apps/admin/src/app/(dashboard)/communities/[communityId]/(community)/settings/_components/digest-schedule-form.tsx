@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { DigestSchedule } from "@/lib/api/types";
 
 import { patchDigestScheduleAction } from "../../../../actions";
@@ -104,10 +105,14 @@ export function DigestScheduleForm({
               }
             : null,
         );
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save the digest schedule", { description: saved.refused });
+          return;
+        }
         reset(valuesOf(saved));
         toast.success(saved ? "Digest schedule saved" : "Digest turned off");
-      } catch (err) {
-        toast.error("Couldn't save the digest schedule", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't save the digest schedule", { description: UNREACHABLE });
       }
     });
   }

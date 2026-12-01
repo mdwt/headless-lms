@@ -8,7 +8,7 @@ import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, fullName, relativeTime } from "@/lib/format";
-import type { Refusal } from "@/lib/api/refusal";
+import { isRefusal, type Refusal, UNREACHABLE } from "@/lib/api/refusal";
 import type {
   CommunityModeration,
   MessageQueueEntry,
@@ -297,7 +297,7 @@ function QueueSection<T>({
 }: {
   title: string;
   first: QueuePage<T>;
-  load: (page: number) => Promise<QueuePage<T>>;
+  load: (page: number) => Promise<QueuePage<T> | Refusal>;
   render: (item: T) => ReactNode;
 }) {
   const [server, setServer] = useState(first);
@@ -315,13 +315,17 @@ function QueueSection<T>({
     startLoading(async () => {
       try {
         const next = await load(pages.page + 1);
+        if (isRefusal(next)) {
+          toast.error("Couldn't load more", { description: next.refused });
+          return;
+        }
         setPages((current) => ({
           items: [...current.items, ...next.items],
           total: next.total,
           page: next.page,
         }));
-      } catch (err) {
-        toast.error("Couldn't load more", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't load more", { description: UNREACHABLE });
       }
     });
   }
@@ -376,11 +380,7 @@ function QueueItem({
           : "flex gap-3 rounded-card border border-line bg-surface p-4"
       }
     >
-      <NameAvatar
-        name={name}
-        image={person?.image ?? null}
-        className="size-9"
-      />
+      <NameAvatar name={name} image={person?.image ?? null} className="size-9" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-3">
           <span className="font-semibold text-ink">{name}</span>
@@ -431,8 +431,8 @@ function ItemActions({ actions }: { actions: ItemAction[] }) {
           return;
         }
         toast.success(action.done);
-      } catch (err) {
-        toast.error("Couldn't complete", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't complete", { description: UNREACHABLE });
       }
     });
   }

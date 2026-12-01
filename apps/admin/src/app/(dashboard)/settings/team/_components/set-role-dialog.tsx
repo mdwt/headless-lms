@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 import { setOrgRoleAction } from "../actions";
 
@@ -55,13 +56,17 @@ export function SetRoleDialog({
     const next = roles.find((r) => r.key === values.roleKey);
     startTransition(async () => {
       try {
-        await setOrgRoleAction(person.id, values.roleKey);
+        const refusal = await setOrgRoleAction(person.id, values.roleKey);
+        if (refusal) {
+          toast.error("Couldn't change org role", { description: refusal.refused });
+          return;
+        }
         toast.success("Org role updated", {
           description: `${person.name} is now ${next?.name ?? "updated"}`,
         });
         onOpenChange(false);
-      } catch (e) {
-        toast.error("Couldn't change org role", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't change org role", { description: UNREACHABLE });
       }
     });
   });

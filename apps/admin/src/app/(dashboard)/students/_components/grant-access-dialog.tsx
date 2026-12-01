@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import {
   grantEntitlementAction,
@@ -77,16 +78,17 @@ export function GrantAccessDialog({
 
   const expiryMode = useWatch({ control, name: "expiryMode" });
 
-  const targets = useRemoteOptions(
-    async (search) =>
-      (await searchGrantTargetsAction(search)).map((c) => ({
-        value: grantTargetValue(c),
-        label: c.title,
-        description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
-        group: GROUP_LABEL[c.type],
-      })),
-    open,
-  );
+  const targets = useRemoteOptions(async (search) => {
+    const found = await searchGrantTargetsAction(search);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: grantTargetValue(c),
+          label: c.title,
+          description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
+          group: GROUP_LABEL[c.type],
+        }));
+  }, open);
 
   const onSubmit = handleSubmit((values) => {
     const input = {
@@ -106,8 +108,8 @@ export function GrantAccessDialog({
         }
         toast.success("Access granted");
         onOpenChange(false);
-      } catch (err) {
-        toast.error("Couldn't grant access", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't grant access", { description: UNREACHABLE });
       }
     });
   });

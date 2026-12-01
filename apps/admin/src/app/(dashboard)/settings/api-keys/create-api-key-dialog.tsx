@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 
 import { createApiKeyAction } from "./actions";
@@ -73,15 +74,19 @@ export function CreateApiKeyDialog({
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
-        const { key } = await createApiKeyAction({
+        const created = await createApiKeyAction({
           name: values.name,
           role: values.role,
           ...(values.expiry !== NEVER && { expiresInDays: Number(values.expiry) }),
         });
-        setCreatedKey(key);
+        if (isRefusal(created)) {
+          toast.error("Couldn't create the key", { description: created.refused });
+          return;
+        }
+        setCreatedKey(created.key);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't create the key", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't create the key", { description: UNREACHABLE });
       }
     });
   });

@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 
 import { updateSpaceAction } from "../../../../../actions";
@@ -61,13 +62,17 @@ export function SpaceAccessForm({ space }: { space: Space }) {
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateSpaceAction(space.id, {
+        const saved = await updateSpaceAction(space.id, {
           accessRule: values.accessRule,
           capacity: values.accessRule === "all_members" ? null : parseCapacity(values.capacity),
         });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

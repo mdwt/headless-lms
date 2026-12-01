@@ -83,12 +83,16 @@ function MembersTableInner({
       startTransition(async () => {
         applyOptimistic({ id: member.id, orgRole: { key: next.key, name: next.name } });
         try {
-          await setOrgRoleAction(member.id, roleKey);
+          const refusal = await setOrgRoleAction(member.id, roleKey);
+          if (refusal) {
+            toast.error("Couldn't change org role", { description: refusal.refused });
+            return;
+          }
           toast.success("Org role updated", {
             description: `${fullName(member)} is now ${next.name}`,
           });
-        } catch (e) {
-          toast.error("Couldn't change org role", { description: (e as Error).message });
+        } catch {
+          toast.error("Couldn't change org role", { description: UNREACHABLE });
         }
       });
     },
@@ -115,11 +119,15 @@ function MembersTableInner({
     const member = cancelTarget;
     startTransition(async () => {
       try {
-        await cancelInviteAction(member.id);
+        const refusal = await cancelInviteAction(member.id);
+        if (refusal) {
+          toast.error("Couldn't cancel invite", { description: refusal.refused });
+          return;
+        }
         toast.success("Invitation cancelled", { description: member.email });
         setCancelTarget(null);
-      } catch (e) {
-        toast.error("Couldn't cancel invite", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't cancel invite", { description: UNREACHABLE });
       }
     });
   }, [cancelTarget]);

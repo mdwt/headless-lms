@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { SettingRow, SettingsSection } from "@/components/forms/settings-section";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { DmSettings } from "@/lib/api/types";
 
 import { patchDmSettingsAction } from "../../../../actions";
@@ -64,11 +65,18 @@ export function DirectMessageSettings({
     setValue({ ...value, ...patch });
     startTransition(async () => {
       try {
-        setValue(await patchDmSettingsAction(communityId, patch));
-      } catch (err) {
+        const saved = await patchDmSettingsAction(communityId, patch);
+        if (isRefusal(saved)) {
+          setValue(previous);
+          setGroupSize(String(previous.groupSize));
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
+        setValue(saved);
+      } catch {
         setValue(previous);
         setGroupSize(String(previous.groupSize));
-        toast.error("Couldn't save", { description: (err as Error).message });
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

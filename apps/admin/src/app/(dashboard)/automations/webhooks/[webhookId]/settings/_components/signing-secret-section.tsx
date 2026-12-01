@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isRefusal, type Refusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import { revealWebhookSecretAction, rotateWebhookSecretAction } from "../../../actions";
 
@@ -19,10 +20,10 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
   const [confirmingRotate, setConfirmingRotate] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  async function loadSecret(): Promise<string> {
+  async function loadSecret(): Promise<string | Refusal> {
     if (secret) return secret;
     const revealed = await revealWebhookSecretAction(webhookId);
-    setSecret(revealed);
+    if (!isRefusal(revealed)) setSecret(revealed);
     return revealed;
   }
 
@@ -33,10 +34,14 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
     }
     startTransition(async () => {
       try {
-        await loadSecret();
+        const revealed = await loadSecret();
+        if (isRefusal(revealed)) {
+          toast.error("Couldn't reveal the secret", { description: revealed.refused });
+          return;
+        }
         setVisible(true);
-      } catch (err) {
-        toast.error("Couldn't reveal the secret", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't reveal the secret", { description: UNREACHABLE });
       }
     });
   }
@@ -44,7 +49,12 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
   function onCopy() {
     startTransition(async () => {
       try {
-        await navigator.clipboard.writeText(await loadSecret());
+        const revealed = await loadSecret();
+        if (isRefusal(revealed)) {
+          toast.error("Couldn't copy the secret", { description: revealed.refused });
+          return;
+        }
+        await navigator.clipboard.writeText(revealed);
         toast.success("Signing secret copied");
       } catch (err) {
         toast.error("Couldn't copy the secret", { description: (err as Error).message });
@@ -55,12 +65,17 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
   function onConfirmRotate() {
     startTransition(async () => {
       try {
-        setSecret(await rotateWebhookSecretAction(webhookId));
+        const rotated = await rotateWebhookSecretAction(webhookId);
+        if (isRefusal(rotated)) {
+          toast.error("Couldn't rotate the secret", { description: rotated.refused });
+          return;
+        }
+        setSecret(rotated);
         setVisible(true);
         setConfirmingRotate(false);
         toast.success("Signing secret rotated");
-      } catch (err) {
-        toast.error("Couldn't rotate the secret", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't rotate the secret", { description: UNREACHABLE });
       }
     });
   }

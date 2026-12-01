@@ -12,16 +12,19 @@
 import { revalidatePath } from "next/cache";
 import { Organizations } from "@headless-lms/sdk";
 
+import { refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type { Organization } from "@/lib/api/types";
 
 export async function createOrganizationAction(input: {
   name: string;
   slug: string;
-}): Promise<Organization> {
-  const org = await Organizations.createOrganization(input, { ...(await authHeaders()) });
-  // The active-org selection now lives on the session server-side; bust the
-  // layout so the next resolve renders the dashboard for the new org.
-  revalidatePath("/", "layout");
-  return org;
+}): Promise<Organization | Refusal> {
+  return refusableValue(async () => {
+    const org = await Organizations.createOrganization(input, { ...(await authHeaders()) });
+    // The active-org selection now lives on the session server-side; bust the
+    // layout so the next resolve renders the dashboard for the new org.
+    revalidatePath("/", "layout");
+    return org;
+  });
 }

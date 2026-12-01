@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/forms/field";
 import { SettingsSection } from "@/components/forms/settings-section";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import { updateOrganizationAction } from "./actions";
 
@@ -45,14 +46,16 @@ export function GeneralView({
   async function onSubmit(values: Values) {
     try {
       const org = await updateOrganizationAction(values);
+      if (isRefusal(org)) {
+        toast.error("Couldn't update organization", { description: org.refused });
+        return;
+      }
       toast.success("Organization updated");
       // Reset the form's baseline to the saved values (clears the dirty state).
       reset({ name: org.name, slug: org.slug });
       router.refresh();
-    } catch (e) {
-      toast.error("Couldn't update organization", {
-        description: e instanceof Error ? e.message : undefined,
-      });
+    } catch {
+      toast.error("Couldn't update organization", { description: UNREACHABLE });
     }
   }
 

@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isRefusal, type Refusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ContentType, SpaceLinkRow } from "@/lib/api/types";
 
 import {
@@ -61,12 +62,17 @@ export function LinksEditor({
     setLinks(next);
     startTransition(async () => {
       try {
-        await reorderSpaceLinksAction(
+        const refusal = await reorderSpaceLinksAction(
           spaceId,
           next.map((l) => l.id),
         );
-      } catch (err) {
-        toast.error("Couldn't reorder links", { description: (err as Error).message });
+        if (refusal) {
+          toast.error("Couldn't reorder links", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
+      } catch {
+        toast.error("Couldn't reorder links", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -75,10 +81,14 @@ export function LinksEditor({
   function remove(link: SpaceLinkRow) {
     startTransition(async () => {
       try {
-        await removeSpaceLinkAction(spaceId, link.id);
+        const refusal = await removeSpaceLinkAction(spaceId, link.id);
+        if (refusal) {
+          toast.error("Couldn't remove link", { description: refusal.refused });
+          return;
+        }
         toast.success("Link removed");
-      } catch (err) {
-        toast.error("Couldn't remove link", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't remove link", { description: UNREACHABLE });
       }
     });
   }
@@ -145,30 +155,35 @@ function AddLinkDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   linked: Set<string>;
-  onAdd: (contentId: string) => Promise<void>;
+  onAdd: (contentId: string) => Promise<Refusal | null>;
 }) {
   const [contentId, setContentId] = useState("");
   const [isPending, startTransition] = useTransition();
-  const content = useRemoteOptions(
-    async (search) =>
-      (await searchLinkableContentAction(search)).map((c) => ({
-        value: c.id,
-        label: c.title,
-        group: TYPE[c.type].group,
-      })),
-    open,
-  );
+  const content = useRemoteOptions(async (search) => {
+    const found = await searchLinkableContentAction(search);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: c.id,
+          label: c.title,
+          group: TYPE[c.type].group,
+        }));
+  }, open);
   const options = content.options.filter((o) => !linked.has(o.value));
 
   function submit() {
     startTransition(async () => {
       try {
-        await onAdd(contentId);
+        const refusal = await onAdd(contentId);
+        if (refusal) {
+          toast.error("Couldn't add link", { description: refusal.refused });
+          return;
+        }
         toast.success("Link added");
         setContentId("");
         onOpenChange(false);
-      } catch (err) {
-        toast.error("Couldn't add link", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't add link", { description: UNREACHABLE });
       }
     });
   }

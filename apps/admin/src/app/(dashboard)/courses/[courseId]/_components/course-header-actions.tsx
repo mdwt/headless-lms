@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Course } from "@/lib/api/types";
 
@@ -36,10 +37,15 @@ export function CourseHeaderActions({
     const next: Course["status"] = status === "published" ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setCoursePublishedAction(courseId, next);
+        const saved = await setCoursePublishedAction(courseId, next);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't update status", { description: saved.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Course published" : "Moved to draft");
-      } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -49,10 +55,14 @@ export function CourseHeaderActions({
     startTransition(async () => {
       try {
         const copy = await duplicateCourseAction(courseId);
+        if (isRefusal(copy)) {
+          toast.error("Couldn't duplicate course", { description: copy.refused });
+          return;
+        }
         toast.success("Course duplicated");
         router.push(`/courses/${copy.id}/content`);
-      } catch (e) {
-        toast.error("Couldn't duplicate course", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't duplicate course", { description: UNREACHABLE });
       }
     });
   }
@@ -60,11 +70,15 @@ export function CourseHeaderActions({
   function onConfirmDelete() {
     startTransition(async () => {
       try {
-        await deleteCourseAction(courseId);
+        const refusal = await deleteCourseAction(courseId);
+        if (refusal) {
+          toast.error("Couldn't delete course", { description: refusal.refused });
+          return;
+        }
         toast.success("Course deleted");
         router.push("/courses");
-      } catch (e) {
-        toast.error("Couldn't delete course", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't delete course", { description: UNREACHABLE });
       }
     });
   }

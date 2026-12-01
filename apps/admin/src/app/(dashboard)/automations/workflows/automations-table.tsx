@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Automation, AutomationTriggerInfo, ListParams } from "@/lib/api/types";
 
@@ -60,10 +61,14 @@ function AutomationsTableInner({
       startTransition(async () => {
         applyOptimistic({ id: a.id, enabled });
         try {
-          await updateAutomationAction(a.id, { enabled });
+          const saved = await updateAutomationAction(a.id, { enabled });
+          if (isRefusal(saved)) {
+            toast.error("Couldn't update workflow", { description: saved.refused });
+            return;
+          }
           toast.success(enabled ? "Workflow enabled" : "Workflow disabled");
-        } catch (err) {
-          toast.error("Couldn't update workflow", { description: (err as Error).message });
+        } catch {
+          toast.error("Couldn't update workflow", { description: UNREACHABLE });
         }
       });
     },
@@ -82,11 +87,15 @@ function AutomationsTableInner({
     const target = deleteTarget;
     startTransition(async () => {
       try {
-        await deleteAutomationAction(target.id);
+        const refusal = await deleteAutomationAction(target.id);
+        if (refusal) {
+          toast.error("Couldn't delete workflow", { description: refusal.refused });
+          return;
+        }
         toast.success("Workflow deleted");
         setDeleteTarget(null);
-      } catch (err) {
-        toast.error("Couldn't delete workflow", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't delete workflow", { description: UNREACHABLE });
       }
     });
   }, [deleteTarget]);

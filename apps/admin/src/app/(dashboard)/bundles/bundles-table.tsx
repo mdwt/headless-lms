@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { BundleRow, ListParams } from "@/lib/api/types";
 
@@ -67,11 +68,15 @@ function BundlesTableInner({
     const bundle = toDelete;
     startTransition(async () => {
       try {
-        await deleteBundleAction(bundle.id);
+        const refusal = await deleteBundleAction(bundle.id);
+        if (refusal) {
+          toast.error("Couldn't delete bundle", { description: refusal.refused });
+          return;
+        }
         toast.success("Bundle deleted");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't delete bundle", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't delete bundle", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);

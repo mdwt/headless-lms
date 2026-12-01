@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import { createCommunityAction } from "../actions";
 
@@ -53,11 +54,15 @@ export function CommunityFormDialog({
           title: values.title,
           description: values.description ?? "",
         });
+        if (isRefusal(community)) {
+          toast.error("Couldn't create community", { description: community.refused });
+          return;
+        }
         toast.success("Community created");
         onOpenChange(false);
         router.push(`/communities/${community.id}/spaces`);
-      } catch (e) {
-        toast.error("Couldn't create community", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't create community", { description: UNREACHABLE });
       }
     });
   });

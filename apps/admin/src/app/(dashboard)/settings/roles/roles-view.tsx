@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
 import { groupPermissions, type PermissionDefinition } from "@/lib/permissions";
@@ -164,12 +165,16 @@ function RenameRoleDialog({
     if (!role) return;
     startTransition(async () => {
       try {
-        await renameRoleAction({ key: role.key, ...values });
+        const refusal = await renameRoleAction({ key: role.key, ...values });
+        if (refusal) {
+          toast.error("Couldn't rename role", { description: refusal.refused });
+          return;
+        }
         toast.success("Role renamed", { description: values.name });
         onOpenChange(false);
         router.refresh();
-      } catch (e) {
-        toast.error("Couldn't rename role", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't rename role", { description: UNREACHABLE });
       }
     });
   });

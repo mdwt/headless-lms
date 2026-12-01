@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal } from "@/lib/api/refusal";
 
 /**
  * Renders form fields from a flat JSON Schema object — the shape integrations
@@ -184,6 +185,7 @@ interface RemoteOptionsResult {
   key: string;
   ok: boolean;
   options: { value: string; label: string }[];
+  refused?: string;
 }
 
 function RemoteOptionsSelect({
@@ -213,6 +215,10 @@ function RemoteOptionsSelect({
     load(action)
       .then((output) => {
         if (!alive) return;
+        if (isRefusal(output)) {
+          setResult({ key, ok: false, options: [], refused: output.refused });
+          return;
+        }
         const rows = isRecord(output) ? output[items] : undefined;
         const options = Array.isArray(rows)
           ? rows
@@ -237,7 +243,7 @@ function RemoteOptionsSelect({
   if (!load || current?.ok === false) {
     return (
       <div className="text-sm text-ink-3">
-        {remote?.unavailable ?? "These options can't be loaded right now."}
+        {current?.refused ?? remote?.unavailable ?? "These options can't be loaded right now."}
       </div>
     );
   }

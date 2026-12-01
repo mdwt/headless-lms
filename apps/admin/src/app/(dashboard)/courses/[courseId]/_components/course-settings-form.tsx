@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { SettingRow, SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Course } from "@/lib/api/types";
 
 import { updateCourseSettingsAction } from "../actions";
@@ -37,12 +38,16 @@ export function CourseSettingsForm({ course }: { course: Course }) {
   async function onValid(values: FormValues) {
     try {
       const updated = await updateCourseSettingsAction(course.id, values);
+      if (isRefusal(updated)) {
+        toast.error("Couldn't save settings", { description: updated.refused });
+        return;
+      }
       toast.success("Settings saved");
       // Re-baseline against what the server stored (clears the dirty state).
       reset({ transcriptDownloads: updated.transcriptDownloads });
       router.refresh();
-    } catch (err) {
-      toast.error("Couldn't save settings", { description: (err as Error).message });
+    } catch {
+      toast.error("Couldn't save settings", { description: UNREACHABLE });
     }
   }
 

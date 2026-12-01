@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Refusal } from "@/lib/api/refusal";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { bulkApproveCommentsAction, bulkRemoveCommentsAction } from "../actions";
 
 interface SelectionState {
@@ -78,8 +79,8 @@ export function SelectionBar({ ids }: { ids: string[] }) {
         }
         clear();
         toast.success(label);
-      } catch (err) {
-        toast.error("Could not complete", { description: (err as Error).message });
+      } catch {
+        toast.error("Could not complete", { description: UNREACHABLE });
       }
     });
   }

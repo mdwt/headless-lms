@@ -12,6 +12,7 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Course } from "@/lib/api/types";
 
 import { updateCourseDetailsAction } from "../../actions";
@@ -52,11 +53,15 @@ export function BasicsForm({ course, categories }: { course: Course; categories:
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateCourseDetailsAction(course.id, values);
+        const saved = await updateCourseDetailsAction(course.id, values);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't Save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't Save", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't Save", { description: UNREACHABLE });
       }
     });
   }

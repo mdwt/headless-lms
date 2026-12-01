@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Entitlement, ListParams } from "@/lib/api/types";
 
 import { entitlementColumns } from "./entitlements-columns";
@@ -72,8 +73,8 @@ function EntitlementsTableInner({
             return;
           }
           toast.success("Access reinstated");
-        } catch (err) {
-          toast.error("Couldn't update access", { description: (err as Error).message });
+        } catch {
+          toast.error("Couldn't update access", { description: UNREACHABLE });
         }
       });
     },
@@ -86,15 +87,19 @@ function EntitlementsTableInner({
     startTransition(async () => {
       applyOptimistic({ id: target.id, status: "revoked" });
       try {
-        await revokeEntitlementAction({
+        const revoked = await revokeEntitlementAction({
           orgUserId: target.orgUserId,
           contentId: target.contentId,
           bundleId: target.bundleId,
         });
+        if (isRefusal(revoked)) {
+          toast.error("Couldn't update access", { description: revoked.refused });
+          return;
+        }
         toast.success("Access revoked");
         setRevokeTarget(null);
-      } catch (err) {
-        toast.error("Couldn't update access", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
   }, [revokeTarget, applyOptimistic]);

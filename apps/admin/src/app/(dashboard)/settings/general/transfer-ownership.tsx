@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 
 import { searchOwnershipCandidatesAction, transferOwnershipAction } from "../team/actions";
@@ -53,15 +54,16 @@ export function TransferOwnership({
   });
 
   const [picking, setPicking] = useState(false);
-  const candidates = useRemoteOptions(
-    async (search) =>
-      (await searchOwnershipCandidatesAction(search, ownerEmail)).map((c) => ({
-        value: c.id,
-        label: c.name,
-        description: c.email ?? undefined,
-      })),
-    picking,
-  );
+  const candidates = useRemoteOptions(async (search) => {
+    const found = await searchOwnershipCandidatesAction(search, ownerEmail);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: c.id,
+          label: c.name,
+          description: c.email ?? undefined,
+        }));
+  }, picking);
 
   const newOwner = confirming ? candidates.optionFor(confirming.newOwnerOrgUserId) : undefined;
   const nextRole = roles.find((r) => r.key === confirming?.previousOwnerRoleKey);
@@ -71,12 +73,16 @@ export function TransferOwnership({
     const values = confirming;
     startTransition(async () => {
       try {
-        await transferOwnershipAction(values);
+        const refusal = await transferOwnershipAction(values);
+        if (refusal) {
+          toast.error("Couldn't transfer ownership", { description: refusal.refused });
+          return;
+        }
         toast.success("Ownership transferred", { description: newOwner?.label });
         setConfirming(null);
         router.refresh();
-      } catch (e) {
-        toast.error("Couldn't transfer ownership", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't transfer ownership", { description: UNREACHABLE });
       }
     });
   }

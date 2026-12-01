@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { EventStatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { EventItem } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
@@ -59,10 +60,15 @@ export function EventHeader({
     const next = event.status === "published" ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setEventPublishedAction(event.id, next);
+        const refusal = await setEventPublishedAction(event.id, next);
+        if (refusal) {
+          toast.error("Couldn't update status", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Event published" : "Moved to draft");
-      } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -71,11 +77,16 @@ export function EventHeader({
   function onCancel() {
     startTransition(async () => {
       try {
-        await cancelEventAction(event.id);
+        const refusal = await cancelEventAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't cancel event", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success("Event canceled");
         setConfirming(null);
-      } catch (e) {
-        toast.error("Couldn't cancel event", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't cancel event", { description: UNREACHABLE });
         router.refresh();
       }
     });

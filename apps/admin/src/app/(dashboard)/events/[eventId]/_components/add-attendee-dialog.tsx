@@ -11,6 +11,7 @@ import { Field } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import { searchPeopleAction } from "../../../settings/team/actions";
 import { addEventAttendeeAction } from "../../actions";
@@ -44,15 +45,16 @@ function AddAttendeeDialog({
     if (open) reset({ orgUserId: "" });
   }, [open, reset]);
 
-  const people = useRemoteOptions(
-    async (search) =>
-      (await searchPeopleAction(search, eventId)).map((p) => ({
-        value: p.id,
-        label: p.name,
-        description: p.email ?? undefined,
-      })),
-    open,
-  );
+  const people = useRemoteOptions(async (search) => {
+    const found = await searchPeopleAction(search, eventId);
+    return isRefusal(found)
+      ? found
+      : found.map((p) => ({
+          value: p.id,
+          label: p.name,
+          description: p.email ?? undefined,
+        }));
+  }, open);
 
   const onSubmit = handleSubmit((values) => {
     const person = people.optionFor(values.orgUserId);
@@ -65,8 +67,8 @@ function AddAttendeeDialog({
         }
         toast.success(`${person?.label ?? "They"} added`);
         onOpenChange(false);
-      } catch (e) {
-        toast.error("Couldn't add attendee", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't add attendee", { description: UNREACHABLE });
       }
     });
   });

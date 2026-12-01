@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { SettingRow, SettingsSection } from "@/components/forms/settings-section";
 import { Switch } from "@/components/ui/switch";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { SpaceSettings } from "@/lib/api/types";
 
 import { updateSpaceAction } from "../../../../../actions";
@@ -31,10 +32,15 @@ export function PostRules({ spaceId, settings }: { spaceId: string; settings: Sp
         const space = await updateSpaceAction(spaceId, {
           settings: { [key]: checked },
         });
+        if (isRefusal(space)) {
+          toast.error("Couldn't save", { description: space.refused });
+          setValue(previous);
+          return;
+        }
         setValue(space.settings);
-      } catch (err) {
+      } catch {
         setValue(previous);
-        toast.error("Couldn't save", { description: (err as Error).message });
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

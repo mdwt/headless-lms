@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Download } from "@/lib/api/types";
 
 import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
@@ -61,11 +62,15 @@ export function DownloadDetailsForm({ download }: { download: Download }) {
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateDownloadAction(download.id, values);
+        const saved = await updateDownloadAction(download.id, values);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't Save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't Save", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't Save", { description: UNREACHABLE });
       }
     });
   }
@@ -135,11 +140,17 @@ function ThumbnailField({
         contentType: file.type || "application/octet-stream",
         contentId: downloadId,
       });
+      if (isRefusal(ticket)) throw new Error(ticket.refused);
       await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
       const asset = await confirmAssetAction(ticket.asset.id);
+      if (isRefusal(asset)) throw new Error(asset.refused);
       // Thumbnail-only patch: omit every other field so a concurrent edit to
       // the title/category/description elsewhere isn't clobbered.
-      await updateDownloadAction(downloadId, { thumbnailAssetId: ticket.asset.id });
+      const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: ticket.asset.id });
+      if (isRefusal(saved)) {
+        toast.error("Couldn't update thumbnail", { description: saved.refused });
+        return;
+      }
       setUploadedUrl(asset.url);
       toast.success("Thumbnail updated");
       router.refresh();

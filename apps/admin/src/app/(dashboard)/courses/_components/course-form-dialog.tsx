@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { createCourseAction, updateCourseAction } from "../actions";
 import { CategoryInput } from "./category-input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Course } from "@/lib/api/types";
 
 const schema = z.object({
@@ -76,13 +77,21 @@ export function CourseFormDialog({
     };
     startTransition(async () => {
       try {
-        if (isEdit && course) await updateCourseAction(course.id, input);
-        else await createCourseAction(input);
+        const saved =
+          isEdit && course
+            ? await updateCourseAction(course.id, input)
+            : await createCourseAction(input);
+        if (isRefusal(saved)) {
+          toast.error(isEdit ? "Couldn't Save" : "Couldn't create course", {
+            description: saved.refused,
+          });
+          return;
+        }
         toast.success(isEdit ? "Changes saved" : "Course created");
         onOpenChange(false);
-      } catch (e) {
+      } catch {
         toast.error(isEdit ? "Couldn't Save" : "Couldn't create course", {
-          description: (e as Error).message,
+          description: UNREACHABLE,
         });
       }
     });

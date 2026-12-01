@@ -10,6 +10,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Switch } from "@/components/ui/switch";
 import { SchemaFields, schemaDefaults } from "@/components/forms/schema-fields";
+import { UNREACHABLE } from "@/lib/api/refusal";
 
 import { configureConnectionAction } from "../actions";
 import type { IntegrationRow } from "../integrations-view";
@@ -54,14 +55,18 @@ export function ConfigureDialog({
     if (!connection) return;
     startTransition(async () => {
       try {
-        await configureConnectionAction(connection.id, {
+        const refusal = await configureConnectionAction(connection.id, {
           config: values.config as Record<string, JsonValueInput> | undefined,
           active: values.active,
         });
+        if (refusal) {
+          toast.error(`Couldn't update ${name}`, { description: refusal.refused });
+          return;
+        }
         toast.success(`${name} updated`);
         onOpenChange(false);
-      } catch (err) {
-        toast.error(`Couldn't update ${name}`, { description: (err as Error).message });
+      } catch {
+        toast.error(`Couldn't update ${name}`, { description: UNREACHABLE });
       }
     });
   });

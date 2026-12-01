@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Entitlements, Events } from "@headless-lms/sdk";
 
-import { refusable, type Refusal } from "@/lib/api/refusal";
+import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type {
   EventFile,
@@ -42,34 +42,47 @@ export interface EventPatch {
   settings?: Partial<EventSettings>;
 }
 
-export async function createEventAction(input: EventInput): Promise<EventItem> {
-  const event = await Events.createEvent(input, await authHeaders());
-  revalidatePath("/events");
-  return event;
+export async function createEventAction(input: EventInput): Promise<EventItem | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.createEvent(input, await authHeaders());
+    revalidatePath("/events");
+    return event;
+  });
 }
 
-export async function updateEventAction(eventId: string, patch: EventPatch): Promise<EventItem> {
-  const event = await Events.updateEvent({ eventId, ...patch }, await authHeaders());
-  revalidateEvent();
-  return event;
+export async function updateEventAction(
+  eventId: string,
+  patch: EventPatch,
+): Promise<EventItem | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.updateEvent({ eventId, ...patch }, await authHeaders());
+    revalidateEvent();
+    return event;
+  });
 }
 
 export async function setEventPublishedAction(
   eventId: string,
   status: "draft" | "published",
-): Promise<void> {
-  await Events.updateEvent({ eventId, status }, await authHeaders());
-  revalidateEvent();
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Events.updateEvent({ eventId, status }, await authHeaders());
+    revalidateEvent();
+  });
 }
 
-export async function cancelEventAction(eventId: string): Promise<void> {
-  await Events.cancelEvent({ eventId }, await authHeaders());
-  revalidateEvent();
+export async function cancelEventAction(eventId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Events.cancelEvent({ eventId }, await authHeaders());
+    revalidateEvent();
+  });
 }
 
-export async function deleteEventAction(eventId: string): Promise<void> {
-  await Events.deleteEvent({ eventId }, await authHeaders());
-  revalidatePath("/events");
+export async function deleteEventAction(eventId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Events.deleteEvent({ eventId }, await authHeaders());
+    revalidatePath("/events");
+  });
 }
 
 export async function deleteEventAndRedirectAction(eventId: string): Promise<void> {
@@ -92,48 +105,64 @@ export async function addEventAttendeeAction(
   return refusal;
 }
 
-export async function removeEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
-  await Entitlements.revokeEntitlement({ orgUserId, contentId: eventId }, await authHeaders());
-  revalidateEvent();
+export async function removeEventAttendeeAction(
+  eventId: string,
+  orgUserId: string,
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Entitlements.revokeEntitlement({ orgUserId, contentId: eventId }, await authHeaders());
+    revalidateEvent();
+  });
 }
 
 export async function addEventAssetAction(
   eventId: string,
   assetId: string,
   displayName?: string,
-): Promise<EventFile[]> {
-  const event = await Events.addEventAsset({ eventId, assetId, displayName }, await authHeaders());
-  revalidateEvent();
-  return event.files;
+): Promise<EventFile[] | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.addEventAsset(
+      { eventId, assetId, displayName },
+      await authHeaders(),
+    );
+    revalidateEvent();
+    return event.files;
+  });
 }
 
 export async function renameEventAssetAction(
   eventId: string,
   assetId: string,
   displayName: string | null,
-): Promise<EventFile[]> {
-  const event = await Events.renameEventAsset(
-    { eventId, assetId, displayName },
-    await authHeaders(),
-  );
-  revalidateEvent();
-  return event.files;
+): Promise<EventFile[] | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.renameEventAsset(
+      { eventId, assetId, displayName },
+      await authHeaders(),
+    );
+    revalidateEvent();
+    return event.files;
+  });
 }
 
 export async function removeEventAssetAction(
   eventId: string,
   assetId: string,
-): Promise<EventFile[]> {
-  const event = await Events.removeEventAsset({ eventId, assetId }, await authHeaders());
-  revalidateEvent();
-  return event.files;
+): Promise<EventFile[] | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.removeEventAsset({ eventId, assetId }, await authHeaders());
+    revalidateEvent();
+    return event.files;
+  });
 }
 
 export async function reorderEventAssetsAction(
   eventId: string,
   assetIds: string[],
-): Promise<EventFile[]> {
-  const event = await Events.reorderEventAssets({ eventId, assetIds }, await authHeaders());
-  revalidateEvent();
-  return event.files;
+): Promise<EventFile[] | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.reorderEventAssets({ eventId, assetIds }, await authHeaders());
+    revalidateEvent();
+    return event.files;
+  });
 }

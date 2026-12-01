@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingRow, SettingsSection, SettingsSurface } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { ConnectedApp } from "@/lib/api/types";
 import { API_URL } from "@/lib/auth/client";
 import { formatDate } from "@/lib/format";
@@ -24,12 +25,16 @@ export function ConnectedAppsView({ apps }: { apps: ConnectedApp[] }) {
     const clientId = target.clientId;
     startTransition(async () => {
       try {
-        await revokeConnectedAppAction(clientId);
+        const refusal = await revokeConnectedAppAction(clientId);
+        if (refusal) {
+          toast.error("Couldn't disconnect", { description: refusal.refused });
+          return;
+        }
         toast.success("Disconnected");
         setTarget(null);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't disconnect", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't disconnect", { description: UNREACHABLE });
       }
     });
   }

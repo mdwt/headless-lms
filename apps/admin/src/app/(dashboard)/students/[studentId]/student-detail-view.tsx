@@ -42,7 +42,7 @@ import {
   resendInviteAction,
 } from "../../settings/team/actions";
 import { inviteState } from "@/lib/invite-state";
-import { UNREACHABLE } from "@/lib/api/refusal";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 /**
  * Student detail client view (option 2). The student and their entitlements
@@ -77,11 +77,15 @@ export function StudentDetailView({
       if (inviteState(student) === "not_invited") {
         if (!student.email) return;
         try {
-          await inviteMemberAction({ email: student.email });
+          const refusal = await inviteMemberAction({ email: student.email });
+          if (refusal) {
+            toast.error("Couldn't send the invite", { description: refusal.refused });
+            return;
+          }
           toast.success("Invite sent", { description: student.email });
           router.refresh();
-        } catch (err) {
-          toast.error("Couldn't send the invite", { description: (err as Error).message });
+        } catch {
+          toast.error("Couldn't send the invite", { description: UNREACHABLE });
         }
         return;
       }
@@ -113,8 +117,8 @@ export function StudentDetailView({
         }
         toast.success("Access reinstated");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't update access", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
 
@@ -123,16 +127,20 @@ export function StudentDetailView({
     const target = revokeTarget;
     startAccessUpdate(async () => {
       try {
-        await revokeEntitlementAction({
+        const revoked = await revokeEntitlementAction({
           orgUserId: target.orgUserId,
           contentId: target.contentId,
           bundleId: target.bundleId,
         });
+        if (isRefusal(revoked)) {
+          toast.error("Couldn't update access", { description: revoked.refused });
+          return;
+        }
         toast.success("Access revoked");
         setRevokeTarget(null);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't update access", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
   };

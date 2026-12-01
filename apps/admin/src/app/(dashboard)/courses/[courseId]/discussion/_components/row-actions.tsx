@@ -5,6 +5,7 @@ import { Check, CornerUpLeft, MoreHorizontal, RotateCcw, Trash2, X } from "lucid
 import { toast } from "sonner";
 
 import type { Refusal } from "@/lib/api/refusal";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { CommentStatus } from "@/lib/api/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,8 +54,8 @@ export function RowActions({
         }
         done?.();
         toast.success(label);
-      } catch (err) {
-        toast.error("Could not complete", { description: (err as Error).message });
+      } catch {
+        toast.error("Could not complete", { description: UNREACHABLE });
       }
     });
   }

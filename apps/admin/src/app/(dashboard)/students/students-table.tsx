@@ -97,10 +97,14 @@ function StudentsTableInner({
     const email = student.email;
     startTransition(async () => {
       try {
-        await inviteMemberAction({ email });
+        const refusal = await inviteMemberAction({ email });
+        if (refusal) {
+          toast.error("Couldn't send invite", { description: refusal.refused });
+          return;
+        }
         toast.success("Invitation sent", { description: email });
-      } catch (e) {
-        toast.error("Couldn't send invite", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't send invite", { description: UNREACHABLE });
       }
     });
   }, []);

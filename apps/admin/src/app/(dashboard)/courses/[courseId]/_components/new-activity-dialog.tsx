@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ActivitySettings } from "@/lib/api/types";
 
 import { createActivityAction } from "../actions";
@@ -62,9 +63,13 @@ export function NewActivityDialog({
 
     startTransition(async () => {
       try {
-        await createActivityAction(moduleId, settings);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+        const modules = await createActivityAction(moduleId, settings);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          return;
+        }
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
         return;
       }
       toast.success("Activity added");

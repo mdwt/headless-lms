@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { formatBytes } from "@/lib/format";
 import type { DownloadAsset } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -252,9 +253,14 @@ export function DownloadAssetsPanel({
           downloadId,
           next.map((a) => a.assetId),
         );
+        if (isRefusal(updated)) {
+          toast.error("Something went wrong", { description: updated.refused });
+          router.refresh();
+          return;
+        }
         setAssets(updated);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }
     });
@@ -268,9 +274,15 @@ export function DownloadAssetsPanel({
         contentType: file.type || "application/octet-stream",
         contentId: downloadId,
       });
+      if (isRefusal(ticket)) throw new Error(ticket.refused);
       await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      await confirmAssetAction(ticket.asset.id);
+      const confirmed = await confirmAssetAction(ticket.asset.id);
+      if (isRefusal(confirmed)) throw new Error(confirmed.refused);
       const updated = await addDownloadAssetAction(downloadId, ticket.asset.id);
+      if (isRefusal(updated)) {
+        toast.error("Couldn't add file", { description: updated.refused });
+        return;
+      }
       setAssets(updated);
       toast.success("File added");
     } catch (e) {
@@ -288,11 +300,15 @@ export function DownloadAssetsPanel({
     startTransition(async () => {
       try {
         const updated = await renameDownloadAssetAction(downloadId, assetId, displayName);
+        if (isRefusal(updated)) {
+          toast.error("Couldn't rename file", { description: updated.refused });
+          return;
+        }
         setAssets(updated);
         toast.success("File renamed");
         setRenaming(null);
-      } catch (err) {
-        toast.error("Couldn't rename file", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't rename file", { description: UNREACHABLE });
       }
     });
   }
@@ -303,11 +319,15 @@ export function DownloadAssetsPanel({
     startTransition(async () => {
       try {
         const updated = await removeDownloadAssetAction(downloadId, assetId);
+        if (isRefusal(updated)) {
+          toast.error("Couldn't remove file", { description: updated.refused });
+          return;
+        }
         setAssets(updated);
         toast.success("File removed");
         setRemoving(null);
-      } catch (err) {
-        toast.error("Couldn't remove file", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't remove file", { description: UNREACHABLE });
       }
     });
   }

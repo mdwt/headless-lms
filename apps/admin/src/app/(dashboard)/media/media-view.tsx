@@ -13,6 +13,7 @@ import { CheckCircle2, Loader2, Search, Upload, UploadCloud, X } from "lucide-re
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Asset, AssetKind, ListParams } from "@/lib/api/types";
 import { useDataTable } from "@/components/data-table/use-data-table";
@@ -106,10 +107,20 @@ function MediaViewInner({
             filename: file.name,
             contentType: file.type || "application/octet-stream",
           });
+          if (isRefusal(ticket)) {
+            patchUpload(id, { status: "error" });
+            toast.error("Upload failed", { description: ticket.refused });
+            return;
+          }
           await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file, (f) =>
             patchUpload(id, { progress: f }),
           );
-          await confirmAssetAction(ticket.asset.id);
+          const confirmed = await confirmAssetAction(ticket.asset.id);
+          if (isRefusal(confirmed)) {
+            patchUpload(id, { status: "error" });
+            toast.error("Upload failed", { description: confirmed.refused });
+            return;
+          }
           patchUpload(id, { progress: 1, status: "done" });
           toast.success("Uploaded", { description: file.name });
           window.setTimeout(() => setUploads((l) => l.filter((u) => u.id !== id)), 2500);
@@ -134,11 +145,15 @@ function MediaViewInner({
     const asset = toDelete;
     startDelete(async () => {
       try {
-        await deleteAssetAction(asset.id);
+        const refusal = await deleteAssetAction(asset.id);
+        if (refusal) {
+          toast.error("Couldn't delete file", { description: refusal.refused });
+          return;
+        }
         toast.success("File deleted");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't delete file", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't delete file", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);

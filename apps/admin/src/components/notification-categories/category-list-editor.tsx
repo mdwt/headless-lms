@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type {
   NotificationCategory,
   NotificationCategoryList,
@@ -100,8 +101,8 @@ export function CategoryListEditor({
   types: NotificationTypeInfo[];
   channels: string[];
   spaces: CategorySpace[] | null;
-  save: (categories: NotificationCategory[]) => Promise<ListRefusal | null>;
-  reset: () => Promise<void>;
+  save: (categories: NotificationCategory[]) => Promise<ListRefusal | Refusal | null>;
+  reset: () => Promise<Refusal | null>;
 }) {
   const router = useRouter();
   const [drafts, setDrafts] = useState(() => draftsOf(list.categories));
@@ -131,6 +132,10 @@ export function CategoryListEditor({
     startTransition(async () => {
       try {
         const refusal = await save(categories);
+        if (isRefusal(refusal)) {
+          toast.error("Couldn't save the categories", { description: refusal.refused });
+          return;
+        }
         if (refusal) {
           setProblems(refusal.problems);
           toast.error("Couldn't save the categories", {
@@ -140,8 +145,8 @@ export function CategoryListEditor({
         }
         toast.success("Categories saved");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't save the categories", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't save the categories", { description: UNREACHABLE });
       }
     });
   }
@@ -149,12 +154,16 @@ export function CategoryListEditor({
   function onReset() {
     startTransition(async () => {
       try {
-        await reset();
+        const refusal = await reset();
+        if (refusal) {
+          toast.error("Couldn't restore the defaults", { description: refusal.refused });
+          return;
+        }
         setConfirmingReset(false);
         toast.success("Default categories restored");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't restore the defaults", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't restore the defaults", { description: UNREACHABLE });
       }
     });
   }

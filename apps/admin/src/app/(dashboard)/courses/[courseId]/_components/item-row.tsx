@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ActivityNode } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -54,8 +55,8 @@ export function ItemRow({
           return;
         }
         toast.success(next ? "Activity published" : "Moved to draft");
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
   }
@@ -63,11 +64,15 @@ export function ItemRow({
   function confirmDelete() {
     startTransition(async () => {
       try {
-        await deleteActivityAction(item.id);
+        const modules = await deleteActivityAction(item.id);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          return;
+        }
         toast.success("Activity deleted");
         setConfirmOpen(false);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
   }

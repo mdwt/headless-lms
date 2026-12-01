@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { AutomationRun, AutomationTriggerInfo, ListParams } from "@/lib/api/types";
 
 import { resendDeliveryAction } from "../../../actions";
@@ -33,11 +34,15 @@ function DeliveriesTableInner({
     (run: AutomationRun) => {
       startTransition(async () => {
         try {
-          await resendDeliveryAction(webhookId, run.id);
+          const resent = await resendDeliveryAction(webhookId, run.id);
+          if (isRefusal(resent)) {
+            toast.error("Couldn't resend", { description: resent.refused });
+            return;
+          }
           toast.success("Delivery resent");
           router.refresh();
-        } catch (err) {
-          toast.error("Couldn't resend", { description: (err as Error).message });
+        } catch {
+          toast.error("Couldn't resend", { description: UNREACHABLE });
         }
       });
     },

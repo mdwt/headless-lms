@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ActivityNode, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -100,9 +101,14 @@ function SortableModule({
     const orderedIds = next.map((i) => i.id);
     startTransition(async () => {
       try {
-        await reorderActivitiesAction(module.id, orderedIds);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+        const modules = await reorderActivitiesAction(module.id, orderedIds);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          router.refresh();
+          return;
+        }
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }
     });
@@ -117,10 +123,15 @@ function SortableModule({
     }
     startTransition(async () => {
       try {
-        await updateModuleAction(module.id, next);
+        const modules = await updateModuleAction(module.id, next);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          setTitleDraft(module.title);
+          return;
+        }
         toast.success("Module renamed");
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
         setTitleDraft(module.title);
       }
     });
@@ -271,11 +282,15 @@ function SortableModule({
             onConfirm={() => {
               startTransition(async () => {
                 try {
-                  await deleteModuleAction(module.id);
+                  const modules = await deleteModuleAction(module.id);
+                  if (isRefusal(modules)) {
+                    toast.error("Something went wrong", { description: modules.refused });
+                    return;
+                  }
                   toast.success("Module deleted");
                   setConfirmOpen(false);
-                } catch (err) {
-                  toast.error("Something went wrong", { description: (err as Error).message });
+                } catch {
+                  toast.error("Something went wrong", { description: UNREACHABLE });
                 }
               });
             }}
@@ -300,12 +315,16 @@ export function ModuleComposer({ courseId }: { courseId: string }) {
     if (!next) return;
     startTransition(async () => {
       try {
-        await createModuleAction(courseId, next);
+        const modules = await createModuleAction(courseId, next);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          return;
+        }
         toast.success("Module added");
         setTitle("");
         setOpen(false);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
   }
@@ -389,9 +408,14 @@ export function ModuleList({
     const orderedIds = next.map((m) => m.id);
     startTransition(async () => {
       try {
-        await reorderModulesAction(courseId, orderedIds);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+        const modules = await reorderModulesAction(courseId, orderedIds);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          router.refresh();
+          return;
+        }
+      } catch {
+        toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }
     });

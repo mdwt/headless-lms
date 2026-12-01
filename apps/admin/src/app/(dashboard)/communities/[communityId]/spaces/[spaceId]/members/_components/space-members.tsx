@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { formatNumber, personLines, relativeTime } from "@/lib/format";
 import type { Space, SpaceMember, SpaceMemberStatus, SpaceMembersPage } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -77,8 +78,8 @@ function SpaceMembersInner({
           }
           toast.success(done);
           resolve(true);
-        } catch (err) {
-          toast.error("Couldn't complete", { description: (err as Error).message });
+        } catch {
+          toast.error("Couldn't complete", { description: UNREACHABLE });
           resolve(false);
         }
       });
@@ -377,15 +378,16 @@ function PlaceDialog({
 }) {
   const [orgUserId, setOrgUserId] = useState("");
   const invite = mode === "invite";
-  const candidates = useRemoteOptions(
-    async (search) =>
-      (await searchSpaceCandidatesAction(communityId, spaceId, search)).map((c) => ({
-        value: c.id,
-        label: c.name,
-        description: c.email ?? undefined,
-      })),
-    mode !== null,
-  );
+  const candidates = useRemoteOptions(async (search) => {
+    const found = await searchSpaceCandidatesAction(communityId, spaceId, search);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: c.id,
+          label: c.name,
+          description: c.email ?? undefined,
+        }));
+  }, mode !== null);
 
   return (
     <Dialog

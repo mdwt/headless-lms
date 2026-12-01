@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import { formatNumber, relativeTime } from "@/lib/format";
 import type { Community } from "@/lib/api/types";
@@ -43,10 +44,15 @@ export function CommunityHeader({
     const next: Community["status"] = published ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setCommunityPublishedAction(id, next);
+        const refusal = await setCommunityPublishedAction(id, next);
+        if (refusal) {
+          toast.error("Couldn't update status", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Community published" : "Moved to draft");
-      } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });

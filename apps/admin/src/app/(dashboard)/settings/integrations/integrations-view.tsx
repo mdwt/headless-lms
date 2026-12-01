@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { IntegrationStatusBadge } from "@/components/status-badge";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { AvailableIntegration, IntegrationConnection } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
 
@@ -51,11 +52,15 @@ export function IntegrationsView({ rows }: { rows: IntegrationRow[] }) {
     const id = row.connection.id;
     startTransition(async () => {
       try {
-        await disconnectIntegrationAction(id);
+        const refusal = await disconnectIntegrationAction(id);
+        if (refusal) {
+          toast.error("Couldn't disconnect", { description: refusal.refused });
+          return;
+        }
         toast.success(`${displayName(row.integration.id)} disconnected`);
         setDisconnectTarget(null);
-      } catch (e) {
-        toast.error("Couldn't disconnect", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't disconnect", { description: UNREACHABLE });
       }
     });
   }, [disconnectTarget]);

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Course, ListParams } from "@/lib/api/types";
 
@@ -82,10 +83,14 @@ function CoursesTableInner({
       startTransition(async () => {
         applyOptimistic({ id: course.id, status: next });
         try {
-          await setCoursePublishedAction(course.id, next);
+          const refusal = await setCoursePublishedAction(course.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Course published" : "Moved to draft");
-        } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+        } catch {
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -97,11 +102,15 @@ function CoursesTableInner({
     const course = toDelete;
     startTransition(async () => {
       try {
-        await deleteCourseAction(course.id);
+        const refusal = await deleteCourseAction(course.id);
+        if (refusal) {
+          toast.error("Couldn't delete course", { description: refusal.refused });
+          return;
+        }
         toast.success("Course deleted");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't delete course", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't delete course", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);

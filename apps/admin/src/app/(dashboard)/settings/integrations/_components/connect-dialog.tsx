@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { SchemaFields, schemaDefaults } from "@/components/forms/schema-fields";
+import { UNREACHABLE } from "@/lib/api/refusal";
 
 import { connectIntegrationAction } from "../actions";
 import type { IntegrationRow } from "../integrations-view";
@@ -51,15 +52,19 @@ export function ConnectDialog({
     if (!integration) return;
     startTransition(async () => {
       try {
-        await connectIntegrationAction({
+        const refusal = await connectIntegrationAction({
           integrationId: integration.id,
           secrets: values.secrets as Record<string, JsonValueInput>,
           config: values.config as Record<string, JsonValueInput> | undefined,
         });
+        if (refusal) {
+          toast.error(`Couldn't connect ${name}`, { description: refusal.refused });
+          return;
+        }
         toast.success(`${name} connected`);
         onOpenChange(false);
-      } catch (err) {
-        toast.error(`Couldn't connect ${name}`, { description: (err as Error).message });
+      } catch {
+        toast.error(`Couldn't connect ${name}`, { description: UNREACHABLE });
       }
     });
   });

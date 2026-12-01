@@ -11,6 +11,7 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 
 import { updateSpaceAction } from "../../../../../actions";
@@ -41,13 +42,17 @@ export function SpaceBasicsForm({ space }: { space: Space }) {
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateSpaceAction(space.id, {
+        const saved = await updateSpaceAction(space.id, {
           name: values.name,
           description: values.description ?? "",
         });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

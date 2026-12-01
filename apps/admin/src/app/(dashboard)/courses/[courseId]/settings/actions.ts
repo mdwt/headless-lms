@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { Content } from "@headless-lms/sdk";
 
-import { refusable, type Refusal } from "@/lib/api/refusal";
+import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type { CommentSettings, CourseSettings } from "@/lib/api/types";
 
@@ -28,14 +28,16 @@ export async function setCourseThumbnailAction(
 export async function setCommentsSettingsAction(
   courseId: string,
   comments: CommentSettings,
-): Promise<CourseSettings> {
-  const course = await Content.updateCourse(
-    { courseId, settings: { comments } },
-    await authHeaders(),
-  );
-  revalidatePath("/courses/[courseId]/settings", "page");
-  // Turning comments off (or requiring review) changes what the moderation
-  // queue holds, so the Comments tab is stale too.
-  revalidatePath("/courses/[courseId]/discussion", "page");
-  return course.settings;
+): Promise<CourseSettings | Refusal> {
+  return refusableValue(async () => {
+    const course = await Content.updateCourse(
+      { courseId, settings: { comments } },
+      await authHeaders(),
+    );
+    revalidatePath("/courses/[courseId]/settings", "page");
+    // Turning comments off (or requiring review) changes what the moderation
+    // queue holds, so the Comments tab is stale too.
+    revalidatePath("/courses/[courseId]/discussion", "page");
+    return course.settings;
+  });
 }

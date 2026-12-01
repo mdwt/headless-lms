@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { Content } from "@headless-lms/sdk";
 
+import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type { Course } from "@/lib/api/types";
 
@@ -20,43 +21,51 @@ export interface CourseInput {
   description?: string;
 }
 
-export async function createCourseAction(input: CourseInput): Promise<Course> {
-  const course = await Content.createCourse(
-    { title: input.title, description: input.description, category: input.category },
-    await authHeaders(),
-  );
-  revalidateCourse();
-  return course;
+export async function createCourseAction(input: CourseInput): Promise<Course | Refusal> {
+  return refusableValue(async () => {
+    const course = await Content.createCourse(
+      { title: input.title, description: input.description, category: input.category },
+      await authHeaders(),
+    );
+    revalidateCourse();
+    return course;
+  });
 }
 
 export async function updateCourseAction(
   id: string,
   patch: CourseInput & { status?: Course["status"] },
-): Promise<Course> {
-  const course = await Content.updateCourse(
-    {
-      courseId: id,
-      title: patch.title,
-      description: patch.description,
-      category: patch.category,
-      status: patch.status,
-    },
-    await authHeaders(),
-  );
-  revalidateCourse();
-  return course;
+): Promise<Course | Refusal> {
+  return refusableValue(async () => {
+    const course = await Content.updateCourse(
+      {
+        courseId: id,
+        title: patch.title,
+        description: patch.description,
+        category: patch.category,
+        status: patch.status,
+      },
+      await authHeaders(),
+    );
+    revalidateCourse();
+    return course;
+  });
 }
 
 /** Publish/unpublish — a targeted status write for the row action + optimism. */
 export async function setCoursePublishedAction(
   id: string,
   status: Course["status"],
-): Promise<void> {
-  await Content.updateCourse({ courseId: id, status }, await authHeaders());
-  revalidateCourse();
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Content.updateCourse({ courseId: id, status }, await authHeaders());
+    revalidateCourse();
+  });
 }
 
-export async function deleteCourseAction(id: string): Promise<void> {
-  await Content.deleteCourse({ courseId: id }, await authHeaders());
-  revalidateCourse();
+export async function deleteCourseAction(id: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Content.deleteCourse({ courseId: id }, await authHeaders());
+    revalidateCourse();
+  });
 }

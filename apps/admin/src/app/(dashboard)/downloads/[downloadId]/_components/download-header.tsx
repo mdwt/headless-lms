@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { CourseStatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Download, DownloadDetail } from "@/lib/api/types";
 import { formatBytes, formatNumber, relativeTime } from "@/lib/format";
@@ -30,10 +31,15 @@ export function DownloadHeader({ download }: { download: DownloadDetail }) {
     const next: Download["status"] = download.status === "published" ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setDownloadPublishedAction(download.id, next);
+        const refusal = await setDownloadPublishedAction(download.id, next);
+        if (refusal) {
+          toast.error("Couldn't update status", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Download published" : "Moved to draft");
-      } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });

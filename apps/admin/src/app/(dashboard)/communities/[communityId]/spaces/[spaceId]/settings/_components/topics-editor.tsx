@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { SpaceTopic } from "@/lib/api/types";
 
 import { setSpaceTopicsAction } from "../../../../../actions";
@@ -53,13 +54,17 @@ export function TopicsEditor({ spaceId, topics }: { spaceId: string; topics: Spa
   function save() {
     startTransition(async () => {
       try {
-        await setSpaceTopicsAction(
+        const refusal = await setSpaceTopicsAction(
           spaceId,
           drafts.map((d) => (d.id ? { id: d.id, name: d.name.trim() } : { name: d.name.trim() })),
         );
+        if (refusal) {
+          toast.error("Couldn't save topics", { description: refusal.refused });
+          return;
+        }
         toast.success("Topics saved");
-      } catch (err) {
-        toast.error("Couldn't save topics", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't save topics", { description: UNREACHABLE });
       }
     });
   }

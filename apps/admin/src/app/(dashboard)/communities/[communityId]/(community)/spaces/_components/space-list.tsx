@@ -26,6 +26,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -68,12 +69,17 @@ export function SpaceList({
     setSpaces(next);
     startTransition(async () => {
       try {
-        await reorderSpacesAction(
+        const saved = await reorderSpacesAction(
           communityId,
           next.map((s) => s.id),
         );
-      } catch (err) {
-        toast.error("Couldn't reorder spaces", { description: (err as Error).message });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't reorder spaces", { description: saved.refused });
+          router.refresh();
+          return;
+        }
+      } catch {
+        toast.error("Couldn't reorder spaces", { description: UNREACHABLE });
         router.refresh();
       }
     });

@@ -28,6 +28,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { EventItem } from "@/lib/api/types";
 
 import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
@@ -67,11 +68,15 @@ function useSave(eventId: string, success: string) {
   function save(patch: EventPatch) {
     startTransition(async () => {
       try {
-        await updateEventAction(eventId, patch);
+        const saved = await updateEventAction(eventId, patch);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success(success);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch {
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }
@@ -192,9 +197,15 @@ function CoverField({
         contentType: file.type || "application/octet-stream",
         contentId: eventId,
       });
+      if (isRefusal(ticket)) throw new Error(ticket.refused);
       await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
       const asset = await confirmAssetAction(ticket.asset.id);
-      await updateEventAction(eventId, { thumbnailAssetId: ticket.asset.id });
+      if (isRefusal(asset)) throw new Error(asset.refused);
+      const saved = await updateEventAction(eventId, { thumbnailAssetId: ticket.asset.id });
+      if (isRefusal(saved)) {
+        toast.error("Couldn't update cover", { description: saved.refused });
+        return;
+      }
       setUploadedUrl(asset.url);
       toast.success("Cover updated");
       router.refresh();

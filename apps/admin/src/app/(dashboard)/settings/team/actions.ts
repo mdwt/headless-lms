@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { Organizations, People } from "@headless-lms/sdk";
 
-import { refusable, type Refusal } from "@/lib/api/refusal";
+import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import { personLines } from "@/lib/format";
 
@@ -20,38 +20,42 @@ export interface PickerPerson {
 export async function searchPeopleAction(
   search: string,
   withoutAccessTo?: string,
-): Promise<PickerPerson[]> {
-  const page = await People.listPeople(
-    {
-      page: 1,
-      pageSize: PICKER_SIZE,
-      search: search || undefined,
-      sort: "name",
-      ...(withoutAccessTo ? { withoutAccessTo } : {}),
-    },
-    await authHeaders(),
-  );
-  return page.rows.map((person) => ({ id: person.id, ...personLines(person) }));
+): Promise<PickerPerson[] | Refusal> {
+  return refusableValue(async () => {
+    const page = await People.listPeople(
+      {
+        page: 1,
+        pageSize: PICKER_SIZE,
+        search: search || undefined,
+        sort: "name",
+        ...(withoutAccessTo ? { withoutAccessTo } : {}),
+      },
+      await authHeaders(),
+    );
+    return page.rows.map((person) => ({ id: person.id, ...personLines(person) }));
+  });
 }
 
 export async function searchOwnershipCandidatesAction(
   search: string,
   excludeEmail: string,
-): Promise<PickerPerson[]> {
-  const page = await People.listPeople(
-    {
-      page: 1,
-      pageSize: PICKER_SIZE,
-      search: search || undefined,
-      sort: "name",
-      status: "active",
-      team: true,
-    },
-    await authHeaders(),
-  );
-  return page.rows
-    .filter((m) => !m.isOwner && m.email?.toLowerCase() !== excludeEmail.toLowerCase())
-    .map((m) => ({ id: m.id, ...personLines(m, "Team member") }));
+): Promise<PickerPerson[] | Refusal> {
+  return refusableValue(async () => {
+    const page = await People.listPeople(
+      {
+        page: 1,
+        pageSize: PICKER_SIZE,
+        search: search || undefined,
+        sort: "name",
+        status: "active",
+        team: true,
+      },
+      await authHeaders(),
+    );
+    return page.rows
+      .filter((m) => !m.isOwner && m.email?.toLowerCase() !== excludeEmail.toLowerCase())
+      .map((m) => ({ id: m.id, ...personLines(m, "Team member") }));
+  });
 }
 
 function revalidatePeople() {
@@ -62,28 +66,42 @@ function revalidatePeople() {
 export async function inviteMemberAction(input: {
   email: string;
   roleKey?: string;
-}): Promise<void> {
-  await People.createInvite(input, await authHeaders());
-  revalidatePeople();
+}): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.createInvite(input, await authHeaders());
+    revalidatePeople();
+  });
 }
 
-export async function setOrgRoleAction(orgUserId: string, roleKey: string): Promise<void> {
-  await People.setOrgRole({ orgUserId, roleKey }, await authHeaders());
-  revalidatePeople();
+export async function setOrgRoleAction(
+  orgUserId: string,
+  roleKey: string,
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.setOrgRole({ orgUserId, roleKey }, await authHeaders());
+    revalidatePeople();
+  });
 }
 
 export async function assignRoleAction(input: {
   orgUserId: string;
   contentId: string;
   roleKey: string;
-}): Promise<void> {
-  await People.assignRole(input, await authHeaders());
-  revalidatePeople();
+}): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.assignRole(input, await authHeaders());
+    revalidatePeople();
+  });
 }
 
-export async function unassignRoleAction(orgUserId: string, contentId: string): Promise<void> {
-  await People.unassignRole({ orgUserId, contentId }, await authHeaders());
-  revalidatePeople();
+export async function unassignRoleAction(
+  orgUserId: string,
+  contentId: string,
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.unassignRole({ orgUserId, contentId }, await authHeaders());
+    revalidatePeople();
+  });
 }
 
 export async function resendInviteAction(orgUserId: string): Promise<Refusal | null> {
@@ -94,9 +112,11 @@ export async function resendInviteAction(orgUserId: string): Promise<Refusal | n
   });
 }
 
-export async function cancelInviteAction(orgUserId: string): Promise<void> {
-  await People.cancelInvite({ orgUserId }, await authHeaders());
-  revalidatePeople();
+export async function cancelInviteAction(orgUserId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.cancelInvite({ orgUserId }, await authHeaders());
+    revalidatePeople();
+  });
 }
 
 export async function removePersonAction(orgUserId: string): Promise<Refusal | null> {
@@ -109,8 +129,10 @@ export async function removePersonAction(orgUserId: string): Promise<Refusal | n
 export async function transferOwnershipAction(input: {
   newOwnerOrgUserId: string;
   previousOwnerRoleKey: string;
-}): Promise<void> {
-  await Organizations.transferOwnership(input, await authHeaders());
-  revalidatePeople();
-  revalidatePath("/settings", "layout");
+}): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Organizations.transferOwnership(input, await authHeaders());
+    revalidatePeople();
+    revalidatePath("/settings", "layout");
+  });
 }

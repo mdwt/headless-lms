@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { createOrganizationAction } from "@/lib/auth/actions";
 import { authClient } from "@/lib/auth/client";
 import { uniqueOrgSlug } from "@/lib/slug";
@@ -28,11 +29,16 @@ export function CreateOrgForm() {
   async function onSubmit(values: Values) {
     try {
       // The API makes the new org the session's active org server-side.
-      await createOrganizationAction({ name: values.name, slug: uniqueOrgSlug(values.name) });
-    } catch (e) {
-      toast.error("Couldn't create organization", {
-        description: e instanceof Error ? e.message : undefined,
+      const org = await createOrganizationAction({
+        name: values.name,
+        slug: uniqueOrgSlug(values.name),
       });
+      if (isRefusal(org)) {
+        toast.error("Couldn't create organization", { description: org.refused });
+        return;
+      }
+    } catch {
+      toast.error("Couldn't create organization", { description: UNREACHABLE });
       return;
     }
     // The Server Action doesn't relay better-auth's refreshed cookie to the
