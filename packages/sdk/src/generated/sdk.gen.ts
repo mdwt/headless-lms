@@ -31,12 +31,12 @@ import type {
   AddEventAttendeeResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
+  ApproveCommentErrors,
+  ApproveCommentResponses,
   ApproveCommunityPostErrors,
   ApproveCommunityPostResponses,
   ApproveCommunitySpaceRequestErrors,
   ApproveCommunitySpaceRequestResponses,
-  ApproveMemberCommentErrors,
-  ApproveMemberCommentResponses,
   AssignRoleErrors,
   AssignRoleResponses,
   BlockMemberErrors,
@@ -63,6 +63,8 @@ import type {
   ConfirmAssetResponses,
   ConnectIntegrationErrors,
   ConnectIntegrationResponses,
+  CreateActivityCommentErrors,
+  CreateActivityCommentResponses,
   CreateActivityErrors,
   CreateActivityResponses,
   CreateApiKeyErrors,
@@ -117,8 +119,6 @@ import type {
   DeleteBundleResponses,
   DeleteChatMessageErrors,
   DeleteChatMessageResponses,
-  DeleteCommentErrors,
-  DeleteCommentResponses,
   DeleteCommunityErrors,
   DeleteCommunityResponses,
   DeleteCourseErrors,
@@ -139,14 +139,14 @@ import type {
   DeleteWebhookResponses,
   DisconnectIntegrationErrors,
   DisconnectIntegrationResponses,
-  DismissCommentReportsErrors,
-  DismissCommentReportsResponses,
   EditChatMessageErrors,
   EditChatMessageResponses,
   EditCommentErrors,
   EditCommentResponses,
   FinalizeMemberUploadErrors,
   FinalizeMemberUploadResponses,
+  FlagCommentErrors,
+  FlagCommentResponses,
   FlagMessageErrors,
   FlagMessageResponses,
   FlagPostErrors,
@@ -380,18 +380,12 @@ import type {
   MarkChatReadResponses,
   MarkMemberNotificationReadErrors,
   MarkMemberNotificationReadResponses,
-  ModerateRemoveCommentErrors,
-  ModerateRemoveCommentResponses,
   OpenPostCommentsErrors,
   OpenPostCommentsResponses,
   PatchCommunitySettingsErrors,
   PatchCommunitySettingsResponses,
   PinPostErrors,
   PinPostResponses,
-  PostCommentErrors,
-  PostCommentResponses,
-  PublishCommentErrors,
-  PublishCommentResponses,
   PublishCommunityErrors,
   PublishCommunityResponses,
   ReconnectIntegrationErrors,
@@ -404,8 +398,8 @@ import type {
   RegisterMemberDeviceResponses,
   RemoveBundleItemErrors,
   RemoveBundleItemResponses,
-  RemoveCommunityCommentErrors,
-  RemoveCommunityCommentResponses,
+  RemoveCommentErrors,
+  RemoveCommentResponses,
   RemoveCommunityPostErrors,
   RemoveCommunityPostResponses,
   RemoveCommunitySpaceMemberErrors,
@@ -442,10 +436,6 @@ import type {
   ReplaceCommunityNotificationCategoriesResponses,
   ReplaceOrgNotificationCategoriesErrors,
   ReplaceOrgNotificationCategoriesResponses,
-  ReplyToCommentErrors,
-  ReplyToCommentResponses,
-  ReportCommentErrors,
-  ReportCommentResponses,
   ReportProgressErrors,
   ReportProgressResponses,
   RequestMemberUploadErrors,
@@ -466,18 +456,14 @@ import type {
   ResetRoleResponses,
   ResolveCommentFlagsErrors,
   ResolveCommentFlagsResponses,
-  ResolveCommunityCommentFlagsErrors,
-  ResolveCommunityCommentFlagsResponses,
   ResolveCommunityMessageFlagsErrors,
   ResolveCommunityMessageFlagsResponses,
   ResolveCommunityPostFlagsErrors,
   ResolveCommunityPostFlagsResponses,
-  RestoreCommunityCommentErrors,
-  RestoreCommunityCommentResponses,
+  RestoreCommentErrors,
+  RestoreCommentResponses,
   RestoreCommunityPostErrors,
   RestoreCommunityPostResponses,
-  RestoreMemberCommentErrors,
-  RestoreMemberCommentResponses,
   RevokeConnectedAppErrors,
   RevokeConnectedAppResponses,
   RevokeEntitlementErrors,
@@ -5350,136 +5336,6 @@ export class Communities {
   }
 
   /**
-   * Remove a comment on a post
-   *
-   * The author can remove their own comment; anyone else needs `communities:moderate` on the community. Hides the comment; removing someone else's comment resolves its open flags as `removed`. Removing a removed comment returns it unchanged.
-   */
-  public static removeCommunityComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RemoveCommunityCommentResponses,
-    RemoveCommunityCommentErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "commentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RemoveCommunityCommentResponses,
-      RemoveCommunityCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/comments/{commentId}/remove",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Restore a removed comment on a post
-   *
-   * Requires one of `courses:moderate`, `communities:moderate`. Publishes the comment again. Restoring a comment that is not removed returns it unchanged.
-   */
-  public static restoreCommunityComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RestoreCommunityCommentResponses,
-    RestoreCommunityCommentErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "commentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RestoreCommunityCommentResponses,
-      RestoreCommunityCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/comments/{commentId}/restore",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Dismiss the open flags on a comment
-   *
-   * Requires one of `courses:moderate`, `communities:moderate`. Closes every open flag on the comment and leaves it up.
-   */
-  public static resolveCommunityCommentFlags<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      commentId: string;
-      resolution: "dismissed";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ResolveCommunityCommentFlagsResponses,
-    ResolveCommunityCommentFlagsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "commentId" },
-            { in: "body", key: "resolution" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ResolveCommunityCommentFlagsResponses,
-      ResolveCommunityCommentFlagsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/comments/{commentId}/flags/resolve",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Dismiss the open flags on a message
    *
    * Requires `communities:moderate`. Closes every open flag on the message and leaves it up.
@@ -7521,9 +7377,9 @@ export class Posts {
   }
 
   /**
-   * Read a post's comments
+   * List a post's comments
    *
-   * For anyone who can read the post. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments.
+   * For anyone who can see the post: they can open its space, and the post is published, or theirs, or they hold `communities:moderate` on the community and it is pending or removed. 404 when the organization has no such post or you cannot see it. Returns a page of comment threads. Rows come in thread order: top-level comments oldest first, each followed by its replies oldest first; a reply names its top-level comment in `parentId`. `page` and `pageSize` count top-level comments, as does `total`. Each row joins the author with their badge on the community, the post with its space and community, the reaction counts with your own reaction, and the people it mentions. A comment awaiting review is listed for its author and for holders of `communities:moderate` on the community only. A removed top-level comment is listed without its body while it has a reply you can see, and not at all otherwise; a removed reply is not listed. 400 when a query parameter is invalid. 403 when you have not accepted your invitation to the organization.
    */
   public static listPostComments<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7552,7 +7408,7 @@ export class Posts {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/member/posts/{postId}/comments",
+      url: "/api/posts/{postId}/comments",
       ...options,
       ...params,
     });
@@ -7561,7 +7417,7 @@ export class Posts {
   /**
    * Comment on a post
    *
-   * For anyone who can read the post, while its comments are open (403 otherwise). Replies nest one level. 409 when the post is not published.
+   * For anyone who can see the post. Creates a published top-level comment, or a reply when `parentId` is given, and emits `discussion.comment.created`. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 403 when comments are closed on the post, or when `parentId` names a reply or a comment that is not published. 404 when the organization has no such post, you cannot see it, or `parentId` names no comment on it. 409 when the post is not published.
    */
   public static createPostComment<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7590,7 +7446,7 @@ export class Posts {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/member/posts/{postId}/comments",
+      url: "/api/posts/{postId}/comments",
       ...options,
       ...params,
       headers: {
@@ -8467,552 +8323,6 @@ export class Progress {
   }
 }
 
-export class Discussion {
-  /**
-   * Read an activity's comments
-   *
-   * For anyone who can open the course: through a grant, or with `courses:read` on it. Returns the activity's resolved comment settings with the comments; removed comments keep their place without their body.
-   */
-  public static listActivityComments<ThrowOnError extends boolean = false>(
-    parameters: {
-      activityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ListActivityCommentsResponses,
-    ListActivityCommentsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "activityId" }] }]);
-    return (options?.client ?? client).get<
-      ListActivityCommentsResponses,
-      ListActivityCommentsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/activities/{activityId}/comments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Post a comment or reply on an activity
-   *
-   * For anyone who can open the course, while discussion is on for the activity (403 otherwise). Lands pending when the course requires review and you do not hold `courses:moderate` on it. Replies nest one level and need threading on.
-   */
-  public static postComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      activityId: string;
-      body: string;
-      parentId?: string | null;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<PostCommentResponses, PostCommentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "activityId" },
-            { in: "body", key: "body" },
-            { in: "body", key: "parentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      PostCommentResponses,
-      PostCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/activities/{activityId}/comments",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Delete your comment, or one you moderate
-   *
-   * The author can delete their own comment; anyone else needs `communities:moderate` on the community for a post comment, or `courses:moderate` on the course for a lesson comment. The comment is marked removed and keeps its place in the thread. Deleting a removed comment returns it unchanged.
-   */
-  public static deleteComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteCommentResponses,
-      DeleteCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Revise your own comment
-   *
-   * Author only; not even a moderator may revise it. Discussion must be open where the comment is, and a removed comment cannot be revised.
-   */
-  public static editComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-      body: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<EditCommentResponses, EditCommentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "commentId" },
-            { in: "body", key: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      EditCommentResponses,
-      EditCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Withdraw your reaction from a comment
-   *
-   * For anyone who can read the comment. Returns the new counts.
-   */
-  public static clearCommentReaction<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ClearCommentReactionResponses,
-    ClearCommentReactionErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
-    return (options?.client ?? client).delete<
-      ClearCommentReactionResponses,
-      ClearCommentReactionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}/reaction",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Set your reaction on a comment
-   *
-   * For anyone who can read the comment, while reactions are on where it is (403 otherwise). Replaces any reaction you already had and returns the new counts.
-   */
-  public static setCommentReaction<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-      emoji: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SetCommentReactionResponses, SetCommentReactionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "commentId" },
-            { in: "body", key: "emoji" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetCommentReactionResponses,
-      SetCommentReactionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}/reaction",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Flag a comment for the moderators
-   *
-   * For anyone who can read the comment. Flagging it again while your flag is open returns that flag.
-   */
-  public static reportComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-      reason?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ReportCommentResponses, ReportCommentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "commentId" },
-            { in: "body", key: "reason" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ReportCommentResponses,
-      ReportCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}/reports",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Dismiss the open flags on a comment in a space you moderate
-   *
-   * Needs `courses:moderate` on the course for an activity comment, or `communities:moderate` on the community for a post comment. Closes every open flag and leaves the comment up.
-   */
-  public static resolveCommentFlags<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-      resolution: "dismissed";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ResolveCommentFlagsResponses, ResolveCommentFlagsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "commentId" },
-            { in: "body", key: "resolution" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ResolveCommentFlagsResponses,
-      ResolveCommentFlagsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}/flags/resolve",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Restore a removed comment where you moderate
-   *
-   * Needs `courses:moderate` on the course for an activity comment, or `communities:moderate` on the community for a post comment. Publishes the comment again; a comment that is not removed is returned unchanged.
-   */
-  public static restoreMemberComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RestoreMemberCommentResponses,
-    RestoreMemberCommentErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
-    return (options?.client ?? client).post<
-      RestoreMemberCommentResponses,
-      RestoreMemberCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}/restore",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Publish a comment awaiting review where you moderate
-   *
-   * Needs `courses:moderate` on the course for an activity comment, or `communities:moderate` on the community for a post comment. 403 when the comment is not awaiting review.
-   */
-  public static approveMemberComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ApproveMemberCommentResponses,
-    ApproveMemberCommentErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
-    return (options?.client ?? client).post<
-      ApproveMemberCommentResponses,
-      ApproveMemberCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/comments/{commentId}/approve",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List course comments for moderation
-   *
-   * Requires `courses:moderate`. Comments on the activities of the courses you moderate, filtered by course, activity, author, status or open reports; each row carries the author's email and the open reports.
-   */
-  public static listComments<ThrowOnError extends boolean = false>(
-    parameters?: {
-      page?: number;
-      pageSize?: number;
-      search?: string;
-      sort?: string;
-      status?: "pending" | "published" | "removed";
-      reported?: string;
-      courseId?: string;
-      activityId?: string;
-      orgUserId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListCommentsResponses, ListCommentsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "sort" },
-            { in: "query", key: "status" },
-            { in: "query", key: "reported" },
-            { in: "query", key: "courseId" },
-            { in: "query", key: "activityId" },
-            { in: "query", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListCommentsResponses,
-      ListCommentsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/comments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Remove a course comment
-   *
-   * Needs `courses:moderate` on the course, unless it is your own comment. Hides the comment and resolves its open reports as `removed`. Removing a removed comment returns it unchanged.
-   */
-  public static moderateRemoveComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ModerateRemoveCommentResponses,
-    ModerateRemoveCommentErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
-    return (options?.client ?? client).delete<
-      ModerateRemoveCommentResponses,
-      ModerateRemoveCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/comments/{commentId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Publish a course comment
-   *
-   * Needs `courses:moderate` on the course. Approves a pending comment or restores a removed one; a published comment is returned unchanged.
-   */
-  public static publishComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-      status: "published";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<PublishCommentResponses, PublishCommentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "commentId" },
-            { in: "body", key: "status" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      PublishCommentResponses,
-      PublishCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/comments/{commentId}",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Dismiss every open report on a course comment
-   *
-   * Needs `courses:moderate` on the course. The comment stays up.
-   */
-  public static dismissCommentReports<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    DismissCommentReportsResponses,
-    DismissCommentReportsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
-    return (options?.client ?? client).delete<
-      DismissCommentReportsResponses,
-      DismissCommentReportsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/comments/{commentId}/reports",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Reply to a course comment from the moderation queue
-   *
-   * Requires `courses:moderate`. Needed on the comment's course. Replies nest one level: answering a reply attaches to its root comment.
-   */
-  public static replyToComment<ThrowOnError extends boolean = false>(
-    parameters: {
-      commentId: string;
-      body: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ReplyToCommentResponses, ReplyToCommentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "commentId" },
-            { in: "body", key: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ReplyToCommentResponses,
-      ReplyToCommentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/comments/{commentId}/replies",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-}
-
 export class Assets {
   /**
    * Register a file you are about to upload and get a presigned upload URL
@@ -9269,6 +8579,428 @@ export class Assets {
         ...params,
       },
     );
+  }
+}
+
+export class Discussion {
+  /**
+   * List the comments you moderate
+   *
+   * Requires `courses:moderate` or `communities:moderate`, on the organization or on at least one course or community; 403 without either. Returns a page of the comments on the activities of the courses you hold `courses:moderate` on and on the posts you can see in the communities you hold `communities:moderate` on, in every status. Each row joins the author with their badge, the activity and course or the post, space and community the comment is on, the reaction counts with your own reaction, the people it mentions and its open flags with who raised each. A removed comment keeps its body here, and a comment on an activity carries the author's email. The filters `search`, `status`, `flagged`, `courseId`, `communityId`, `activityId` and `orgUserId` are combined and apply before paging. `sort` lists the sort keys; the default is `-createdAt`, newest first. `counts` holds the totals per status and with an open flag. 400 when a query parameter is invalid.
+   */
+  public static listComments<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt"
+        | "status"
+        | "-status"
+        | "title"
+        | "-title";
+      status?: "pending" | "published" | "removed";
+      flagged?: string;
+      courseId?: string;
+      communityId?: string;
+      activityId?: string;
+      orgUserId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListCommentsResponses, ListCommentsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "status" },
+            { in: "query", key: "flagged" },
+            { in: "query", key: "courseId" },
+            { in: "query", key: "communityId" },
+            { in: "query", key: "activityId" },
+            { in: "query", key: "orgUserId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListCommentsResponses,
+      ListCommentsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * List an activity's comments
+   *
+   * For anyone who can open the activity's course: through an active grant, or with `courses:read` on it. 404 when the organization has no such activity or you cannot open its course. Returns a page of comment threads with `config`, the activity's resolved comment settings. Rows come in thread order: top-level comments oldest first, each followed by its replies oldest first; a reply names its top-level comment in `parentId`. `page` and `pageSize` count top-level comments, as does `total`. Each row joins the author with their badge on the course, the activity and course, the reaction counts with your own reaction, and the people it mentions. A comment awaiting review is listed for its author and for holders of `courses:moderate` on the course only. A removed top-level comment is listed without its body while it has a reply you can see, and not at all otherwise; a removed reply is not listed. The page is empty while `config.enabled` is false. 400 when a query parameter is invalid. 403 when you have not accepted your invitation to the organization.
+   */
+  public static listActivityComments<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+      page?: number;
+      pageSize?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListActivityCommentsResponses,
+    ListActivityCommentsErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "activityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListActivityCommentsResponses,
+      ListActivityCommentsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/activities/{activityId}/comments",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Comment on an activity
+   *
+   * For anyone who can open the activity's course: through an active grant, or with `courses:read` on it. Creates a top-level comment, or a reply when `parentId` is given, and emits `discussion.comment.created`. The comment is created `pending` when the course requires review and you do not hold `courses:moderate` on it, and `published` otherwise. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 403 when you cannot open the course, when discussion is off for the activity, when replies are off for the course, or when `parentId` names a reply or a comment that is not published. 404 when the organization has no such activity, or `parentId` names no comment on it.
+   */
+  public static createActivityComment<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+      body: string;
+      parentId?: string | null;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    CreateActivityCommentResponses,
+    CreateActivityCommentErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "activityId" },
+            { in: "body", key: "body" },
+            { in: "body", key: "parentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      CreateActivityCommentResponses,
+      CreateActivityCommentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/activities/{activityId}/comments",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Edit your own comment
+   *
+   * Author only; a moderator cannot edit someone else's comment. Replaces the body, records the people it now mentions and emits `discussion.comment.updated`. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static editComment<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+      body: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<EditCommentResponses, EditCommentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "commentId" },
+            { in: "body", key: "body" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).patch<
+      EditCommentResponses,
+      EditCommentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Remove a comment
+   *
+   * For the author, and for a holder of `courses:moderate` on the course of a comment on an activity or `communities:moderate` on the community of a comment on a post; 403 for anyone else. Sets the status to `removed`, records who removed it and emits `discussion.comment.removed`. When someone other than the author removes it, its open flags are resolved as `removed`. Removing a removed comment changes nothing. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static removeComment<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RemoveCommentResponses, RemoveCommentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
+    return (options?.client ?? client).post<
+      RemoveCommentResponses,
+      RemoveCommentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/remove",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Restore a removed comment
+   *
+   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a removed comment back to `published`, clears who removed it and emits `discussion.comment.restored`. Restoring a comment that is not removed changes nothing. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static restoreComment<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RestoreCommentResponses, RestoreCommentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
+    return (options?.client ?? client).post<
+      RestoreCommentResponses,
+      RestoreCommentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/restore",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Publish a comment awaiting review
+   *
+   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 403 also when the comment is not awaiting review. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static approveComment<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ApproveCommentResponses, ApproveCommentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
+    return (options?.client ?? client).post<
+      ApproveCommentResponses,
+      ApproveCommentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/approve",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Withdraw your reaction from a comment
+   *
+   * For anyone who can read the comment. Deletes your reaction, also while reactions are off; nothing changes when you had none. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 403 when discussion is off for the activity, or when the comment is removed. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static clearCommentReaction<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ClearCommentReactionResponses,
+    ClearCommentReactionErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "commentId" }] }]);
+    return (options?.client ?? client).delete<
+      ClearCommentReactionResponses,
+      ClearCommentReactionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/reaction",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Set your reaction on a comment
+   *
+   * For anyone who can read the comment. Sets your reaction, in place of any you had, and emits `discussion.comment.reaction.added` when you had none. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 403 when reactions are off for the course or post, when discussion is off for the activity, or when the comment is removed. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static setCommentReaction<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+      emoji: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SetCommentReactionResponses, SetCommentReactionErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "commentId" },
+            { in: "body", key: "emoji" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetCommentReactionResponses,
+      SetCommentReactionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/reaction",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Flag a comment for the moderators
+   *
+   * For anyone who can read the comment. Records your flag with its reason and emits `discussion.comment.reported`; the comment's status does not change. A person has one flag per comment: flagging it again changes nothing and emits nothing. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags; `flags` is null unless you moderate it. 400 when the body is invalid. 403 when discussion is off for the activity. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static flagComment<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+      reason?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<FlagCommentResponses, FlagCommentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "commentId" },
+            { in: "body", key: "reason" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      FlagCommentResponses,
+      FlagCommentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/flags",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Dismiss the open flags on a comment
+   *
+   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Closes every open flag on the comment with the given resolution and leaves the comment's status as it is. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   */
+  public static resolveCommentFlags<ThrowOnError extends boolean = false>(
+    parameters: {
+      commentId: string;
+      resolution: "dismissed";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ResolveCommentFlagsResponses, ResolveCommentFlagsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "commentId" },
+            { in: "body", key: "resolution" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      ResolveCommentFlagsResponses,
+      ResolveCommentFlagsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/comments/{commentId}/flags/resolve",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
   }
 }
 

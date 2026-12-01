@@ -8461,311 +8461,6 @@ export type ResolveCommunityPostFlagsResponses = {
   204: unknown;
 };
 
-export type RemoveCommunityCommentData = {
-  body?: never;
-  path: {
-    communityId: string;
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/comments/{commentId}/remove";
-};
-
-export type RemoveCommunityCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RemoveCommunityCommentError =
-  RemoveCommunityCommentErrors[keyof RemoveCommunityCommentErrors];
-
-export type RemoveCommunityCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RemoveCommunityCommentResponse =
-  RemoveCommunityCommentResponses[keyof RemoveCommunityCommentResponses];
-
-export type RestoreCommunityCommentData = {
-  body?: never;
-  path: {
-    communityId: string;
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/comments/{commentId}/restore";
-};
-
-export type RestoreCommunityCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RestoreCommunityCommentError =
-  RestoreCommunityCommentErrors[keyof RestoreCommunityCommentErrors];
-
-export type RestoreCommunityCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RestoreCommunityCommentResponse =
-  RestoreCommunityCommentResponses[keyof RestoreCommunityCommentResponses];
-
-export type ResolveCommunityCommentFlagsData = {
-  body: {
-    /**
-     * `dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead.
-     */
-    resolution: "dismissed";
-  };
-  path: {
-    communityId: string;
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/comments/{commentId}/flags/resolve";
-};
-
-export type ResolveCommunityCommentFlagsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ResolveCommunityCommentFlagsError =
-  ResolveCommunityCommentFlagsErrors[keyof ResolveCommunityCommentFlagsErrors];
-
-export type ResolveCommunityCommentFlagsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
 export type ResolveCommunityMessageFlagsData = {
   body: {
     /**
@@ -15965,253 +15660,6 @@ export type FlagPostResponses = {
 
 export type FlagPostResponse = FlagPostResponses[keyof FlagPostResponses];
 
-export type ListPostCommentsData = {
-  body?: never;
-  path: {
-    postId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-  };
-  url: "/api/member/posts/{postId}/comments";
-};
-
-export type ListPostCommentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListPostCommentsError = ListPostCommentsErrors[keyof ListPostCommentsErrors];
-
-export type ListPostCommentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      id: string;
-      activityId: string | null;
-      postId: string | null;
-      communityId: string | null;
-      parentId: string | null;
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      body: string | null;
-      status: "pending" | "published" | "removed";
-      removedBy: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      } | null;
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction?: string;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListPostCommentsResponse = ListPostCommentsResponses[keyof ListPostCommentsResponses];
-
-export type CreatePostCommentData = {
-  body: {
-    body: string;
-    /**
-     * The comment this replies to. Replies nest one level, under a root comment
-     */
-    parentId?: string | null;
-  };
-  path: {
-    postId: string;
-  };
-  query?: never;
-  url: "/api/member/posts/{postId}/comments";
-};
-
-export type CreatePostCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type CreatePostCommentError = CreatePostCommentErrors[keyof CreatePostCommentErrors];
-
-export type CreatePostCommentResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type CreatePostCommentResponse =
-  CreatePostCommentResponses[keyof CreatePostCommentResponses];
-
 export type ListMemberChatsData = {
   body?: never;
   path: {
@@ -18920,987 +18368,6 @@ export type GetMemberCourseProgressResponses = {
 export type GetMemberCourseProgressResponse =
   GetMemberCourseProgressResponses[keyof GetMemberCourseProgressResponses];
 
-export type ListActivityCommentsData = {
-  body?: never;
-  path: {
-    activityId: string;
-  };
-  query?: never;
-  url: "/api/member/activities/{activityId}/comments";
-};
-
-export type ListActivityCommentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListActivityCommentsError =
-  ListActivityCommentsErrors[keyof ListActivityCommentsErrors];
-
-export type ListActivityCommentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    config: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-    comments: Array<{
-      id: string;
-      activityId: string | null;
-      postId: string | null;
-      communityId: string | null;
-      parentId: string | null;
-      author: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      };
-      body: string | null;
-      status: "pending" | "published" | "removed";
-      removedBy: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        displayName: string | null;
-        headline: string | null;
-        image: string | null;
-        imageAssetId: string | null;
-        imageUrl: string | null;
-        team: boolean;
-        roleName: string | null;
-      } | null;
-      reactions: {
-        [key: string]: number;
-      };
-      viewerReaction?: string;
-      mentions: Array<{
-        orgUserId: string;
-        name: string;
-      }>;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-  };
-};
-
-export type ListActivityCommentsResponse =
-  ListActivityCommentsResponses[keyof ListActivityCommentsResponses];
-
-export type PostCommentData = {
-  body: {
-    body: string;
-    /**
-     * The comment this replies to. Replies nest one level, under a root comment
-     */
-    parentId?: string | null;
-  };
-  path: {
-    activityId: string;
-  };
-  query?: never;
-  url: "/api/member/activities/{activityId}/comments";
-};
-
-export type PostCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PostCommentError = PostCommentErrors[keyof PostCommentErrors];
-
-export type PostCommentResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type PostCommentResponse = PostCommentResponses[keyof PostCommentResponses];
-
-export type DeleteCommentData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}";
-};
-
-export type DeleteCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type DeleteCommentError = DeleteCommentErrors[keyof DeleteCommentErrors];
-
-export type DeleteCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type DeleteCommentResponse = DeleteCommentResponses[keyof DeleteCommentResponses];
-
-export type EditCommentData = {
-  body: {
-    body: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}";
-};
-
-export type EditCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type EditCommentError = EditCommentErrors[keyof EditCommentErrors];
-
-export type EditCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type EditCommentResponse = EditCommentResponses[keyof EditCommentResponses];
-
-export type ClearCommentReactionData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/reaction";
-};
-
-export type ClearCommentReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ClearCommentReactionError =
-  ClearCommentReactionErrors[keyof ClearCommentReactionErrors];
-
-export type ClearCommentReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type ClearCommentReactionResponse =
-  ClearCommentReactionResponses[keyof ClearCommentReactionResponses];
-
-export type SetCommentReactionData = {
-  body: {
-    /**
-     * Replaces any reaction you already had
-     */
-    emoji: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/reaction";
-};
-
-export type SetCommentReactionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetCommentReactionError = SetCommentReactionErrors[keyof SetCommentReactionErrors];
-
-export type SetCommentReactionResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    reactions: {
-      [key: string]: number;
-    };
-    /**
-     * Absent when you have no reaction
-     */
-    viewerReaction?: string;
-  };
-};
-
-export type SetCommentReactionResponse =
-  SetCommentReactionResponses[keyof SetCommentReactionResponses];
-
-export type ReportCommentData = {
-  body: {
-    reason?: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/reports";
-};
-
-export type ReportCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ReportCommentError = ReportCommentErrors[keyof ReportCommentErrors];
-
-export type ReportCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    commentId: string;
-    orgUserId: string;
-    reason: string;
-    resolvedAt: string | null;
-    createdAt: string;
-  };
-};
-
-export type ReportCommentResponse = ReportCommentResponses[keyof ReportCommentResponses];
-
-export type ResolveCommentFlagsData = {
-  body: {
-    /**
-     * `dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead.
-     */
-    resolution: "dismissed";
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/flags/resolve";
-};
-
-export type ResolveCommentFlagsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ResolveCommentFlagsError = ResolveCommentFlagsErrors[keyof ResolveCommentFlagsErrors];
-
-export type ResolveCommentFlagsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type RestoreMemberCommentData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/restore";
-};
-
-export type RestoreMemberCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RestoreMemberCommentError =
-  RestoreMemberCommentErrors[keyof RestoreMemberCommentErrors];
-
-export type RestoreMemberCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    author: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    };
-    body: string | null;
-    status: "pending" | "published" | "removed";
-    removedBy: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      displayName: string | null;
-      headline: string | null;
-      image: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      team: boolean;
-      roleName: string | null;
-    } | null;
-    reactions: {
-      [key: string]: number;
-    };
-    viewerReaction?: string;
-    mentions: Array<{
-      orgUserId: string;
-      name: string;
-    }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RestoreMemberCommentResponse =
-  RestoreMemberCommentResponses[keyof RestoreMemberCommentResponses];
-
-export type ApproveMemberCommentData = {
-  body?: never;
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/member/comments/{commentId}/approve";
-};
-
-export type ApproveMemberCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ApproveMemberCommentError =
-  ApproveMemberCommentErrors[keyof ApproveMemberCommentErrors];
-
-export type ApproveMemberCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    orgId: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    orgUserId: string;
-    body: string;
-    status: "pending" | "published" | "removed";
-    removedBy: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type ApproveMemberCommentResponse =
-  ApproveMemberCommentResponses[keyof ApproveMemberCommentResponses];
-
 export type RequestMemberUploadData = {
   body: {
     filename: string;
@@ -22211,12 +20678,45 @@ export type ListCommentsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps comments whose text contains this, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `createdAt`: when the comment was written. `updatedAt`: when it last changed. `status`: `pending`, then `published`, then `removed`. `title`: the title of the activity or post the comment is on, ignoring case. Comments that tie are ordered by id.
+     */
+    sort?:
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt"
+      | "status"
+      | "-status"
+      | "title"
+      | "-title";
+    /**
+     * Keeps comments in this status.
+     */
     status?: "pending" | "published" | "removed";
-    reported?: string;
+    /**
+     * `true` keeps comments with at least one open flag, `false` keeps comments with none.
+     */
+    flagged?: string;
+    /**
+     * Keeps comments on the activities of this course.
+     */
     courseId?: string;
+    /**
+     * Keeps comments on the posts of this community.
+     */
+    communityId?: string;
+    /**
+     * Keeps comments on this activity.
+     */
     activityId?: string;
+    /**
+     * Keeps comments written by this person.
+     */
     orgUserId?: string;
   };
   url: "/api/comments";
@@ -22272,13 +20772,59 @@ export type ListCommentsResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The comment id.
+       */
       id: string;
+      /**
+       * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+       */
       parentId: string | null;
-      activityId: string;
-      activityTitle: string;
-      courseId: string;
-      body: string;
-      status: "pending" | "published" | "removed";
+      /**
+       * The activity the comment is on, with its course. Null for a comment on a post.
+       */
+      activity: {
+        /**
+         * The activity id.
+         */
+        id: string;
+        /**
+         * The activity's title. Empty when it has none.
+         */
+        title: string;
+        /**
+         * The course the activity is in.
+         */
+        courseId: string;
+        /**
+         * That course's title.
+         */
+        courseTitle: string;
+      } | null;
+      /**
+       * The post the comment is on, with its space and community. Null for a comment on an activity.
+       */
+      post: {
+        /**
+         * The post id.
+         */
+        id: string;
+        /**
+         * The post's title.
+         */
+        title: string;
+        /**
+         * The space the post is in.
+         */
+        spaceId: string;
+        /**
+         * The community that space belongs to.
+         */
+        communityId: string;
+      } | null;
+      /**
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       */
       author: {
         id: string;
         firstName: string | null;
@@ -22291,9 +20837,61 @@ export type ListCommentsResponses = {
         team: boolean;
         roleName: string | null;
       };
+      /**
+       * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+       */
       authorEmail: string | null;
-      removedBy: string | null;
-      reports: Array<{
+      /**
+       * The text. Null for a removed comment, unless the caller moderates where the comment is.
+       */
+      body: string | null;
+      /**
+       * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+       */
+      status: "pending" | "published" | "removed";
+      /**
+       * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+       */
+      removedBy: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      } | null;
+      /**
+       * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+       */
+      viewerReaction: string | null;
+      /**
+       * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag.
+         */
         reporter: {
           id: string;
           firstName: string | null;
@@ -22306,39 +20904,75 @@ export type ListCommentsResponses = {
           team: boolean;
           roleName: string | null;
         };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
         reason: string;
+        /**
+         * When the flag was raised.
+         */
         createdAt: string;
-      }>;
+      }> | null;
+      /**
+       * When it was written.
+       */
       createdAt: string;
+      /**
+       * When it last changed.
+       */
       updatedAt: string;
     }>;
     total: number;
     page: number;
     pageSize: number;
     /**
-     * Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are.
+     * How many comments are in each status, and how many carry an open flag, among those the other filters and the search keep, whatever `status` and `flagged` are.
      */
     counts: {
+      /**
+       * Comments awaiting review.
+       */
       pending: number;
+      /**
+       * Published comments.
+       */
       published: number;
+      /**
+       * Removed comments.
+       */
       removed: number;
-      reported: number;
+      /**
+       * Comments with at least one open flag.
+       */
+      flagged: number;
     };
   };
 };
 
 export type ListCommentsResponse = ListCommentsResponses[keyof ListCommentsResponses];
 
-export type ModerateRemoveCommentData = {
+export type ListActivityCommentsData = {
   body?: never;
   path: {
-    commentId: string;
+    /**
+     * The activity id.
+     */
+    activityId: string;
   };
-  query?: never;
-  url: "/api/comments/{commentId}";
+  query?: {
+    /**
+     * Which page of top-level comments, from 1.
+     */
+    page?: number;
+    /**
+     * How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.
+     */
+    pageSize?: number;
+  };
+  url: "/api/activities/{activityId}/comments";
 };
 
-export type ModerateRemoveCommentErrors = {
+export type ListActivityCommentsErrors = {
   /**
    * Default Response
    */
@@ -22388,19 +21022,327 @@ export type ModerateRemoveCommentErrors = {
   };
 };
 
-export type ModerateRemoveCommentError =
-  ModerateRemoveCommentErrors[keyof ModerateRemoveCommentErrors];
+export type ListActivityCommentsError =
+  ListActivityCommentsErrors[keyof ListActivityCommentsErrors];
 
-export type ModerateRemoveCommentResponses = {
+export type ListActivityCommentsResponses = {
   /**
    * Default Response
    */
   200: {
+    rows: Array<{
+      /**
+       * The comment id.
+       */
+      id: string;
+      /**
+       * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+       */
+      parentId: string | null;
+      /**
+       * The activity the comment is on, with its course. Null for a comment on a post.
+       */
+      activity: {
+        /**
+         * The activity id.
+         */
+        id: string;
+        /**
+         * The activity's title. Empty when it has none.
+         */
+        title: string;
+        /**
+         * The course the activity is in.
+         */
+        courseId: string;
+        /**
+         * That course's title.
+         */
+        courseTitle: string;
+      } | null;
+      /**
+       * The post the comment is on, with its space and community. Null for a comment on an activity.
+       */
+      post: {
+        /**
+         * The post id.
+         */
+        id: string;
+        /**
+         * The post's title.
+         */
+        title: string;
+        /**
+         * The space the post is in.
+         */
+        spaceId: string;
+        /**
+         * The community that space belongs to.
+         */
+        communityId: string;
+      } | null;
+      /**
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       */
+      author: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+       */
+      authorEmail: string | null;
+      /**
+       * The text. Null for a removed comment, unless the caller moderates where the comment is.
+       */
+      body: string | null;
+      /**
+       * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+       */
+      status: "pending" | "published" | "removed";
+      /**
+       * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+       */
+      removedBy: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      } | null;
+      /**
+       * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+       */
+      viewerReaction: string | null;
+      /**
+       * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag.
+         */
+        reporter: {
+          id: string;
+          firstName: string | null;
+          lastName: string | null;
+          displayName: string | null;
+          headline: string | null;
+          image: string | null;
+          imageAssetId: string | null;
+          imageUrl: string | null;
+          team: boolean;
+          roleName: string | null;
+        };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
+        reason: string;
+        /**
+         * When the flag was raised.
+         */
+        createdAt: string;
+      }> | null;
+      /**
+       * When it was written.
+       */
+      createdAt: string;
+      /**
+       * When it last changed.
+       */
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+    /**
+     * The activity's resolved comment settings. Returned with every page, an empty one included.
+     */
+    config: {
+      /**
+       * Whether discussion is on for this activity: on for the course and not switched off on the activity. When false the activity serves no comments and accepts none.
+       */
+      enabled: boolean;
+      /**
+       * Whether a top-level comment accepts replies.
+       */
+      threaded: boolean;
+      /**
+       * Whether a new comment waits for a moderator before it is published. A comment by a holder of `courses:moderate` on the course is published at once.
+       */
+      requireReview: boolean;
+      /**
+       * Whether comments accept and show reactions.
+       */
+      reactions: boolean;
+    };
+  };
+};
+
+export type ListActivityCommentsResponse =
+  ListActivityCommentsResponses[keyof ListActivityCommentsResponses];
+
+export type CreateActivityCommentData = {
+  body: {
+    /**
+     * The text. Mention a person as `<@orgUserId>`.
+     */
+    body: string;
+    /**
+     * The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment.
+     */
+    parentId?: string | null;
+  };
+  path: {
+    /**
+     * The activity id.
+     */
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/activities/{activityId}/comments";
+};
+
+export type CreateActivityCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type CreateActivityCommentError =
+  CreateActivityCommentErrors[keyof CreateActivityCommentErrors];
+
+export type CreateActivityCommentResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    /**
+     * The comment id.
+     */
     id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
     parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
     author: {
       id: string;
       firstName: string | null;
@@ -22413,8 +21355,21 @@ export type ModerateRemoveCommentResponses = {
       team: boolean;
       roleName: string | null;
     };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
     body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
     status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
     removedBy: {
       id: string;
       firstName: string | null;
@@ -22427,117 +21382,88 @@ export type ModerateRemoveCommentResponses = {
       team: boolean;
       roleName: string | null;
     } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
     reactions: {
       [key: string]: number;
     };
-    viewerReaction?: string;
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
     mentions: Array<{
       orgUserId: string;
       name: string;
     }>;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type ModerateRemoveCommentResponse =
-  ModerateRemoveCommentResponses[keyof ModerateRemoveCommentResponses];
-
-export type PublishCommentData = {
-  body: {
-    status: "published";
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/comments/{commentId}";
-};
-
-export type PublishCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
       /**
-       * Where in the request, such as `body.topics[1].name`
+       * The flag id.
        */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PublishCommentError = PublishCommentErrors[keyof PublishCommentErrors];
-
-export type PublishCommentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    orgId: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
-    parentId: string | null;
-    orgUserId: string;
-    body: string;
-    status: "pending" | "published" | "removed";
-    removedBy: string | null;
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
     createdAt: string;
+    /**
+     * When it last changed.
+     */
     updatedAt: string;
   };
 };
 
-export type PublishCommentResponse = PublishCommentResponses[keyof PublishCommentResponses];
+export type CreateActivityCommentResponse =
+  CreateActivityCommentResponses[keyof CreateActivityCommentResponses];
 
-export type DismissCommentReportsData = {
+export type ListPostCommentsData = {
   body?: never;
   path: {
-    commentId: string;
+    postId: string;
   };
-  query?: never;
-  url: "/api/comments/{commentId}/reports";
+  query?: {
+    /**
+     * Which page of top-level comments, from 1.
+     */
+    page?: number;
+    /**
+     * How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.
+     */
+    pageSize?: number;
+  };
+  url: "/api/posts/{postId}/comments";
 };
 
-export type DismissCommentReportsErrors = {
+export type ListPostCommentsErrors = {
   /**
    * Default Response
    */
@@ -22587,89 +21513,308 @@ export type DismissCommentReportsErrors = {
   };
 };
 
-export type DismissCommentReportsError =
-  DismissCommentReportsErrors[keyof DismissCommentReportsErrors];
+export type ListPostCommentsError = ListPostCommentsErrors[keyof ListPostCommentsErrors];
 
-export type DismissCommentReportsResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type ReplyToCommentData = {
-  body: {
-    body: string;
-  };
-  path: {
-    commentId: string;
-  };
-  query?: never;
-  url: "/api/comments/{commentId}/replies";
-};
-
-export type ReplyToCommentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ReplyToCommentError = ReplyToCommentErrors[keyof ReplyToCommentErrors];
-
-export type ReplyToCommentResponses = {
+export type ListPostCommentsResponses = {
   /**
    * Default Response
    */
   200: {
+    rows: Array<{
+      /**
+       * The comment id.
+       */
+      id: string;
+      /**
+       * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+       */
+      parentId: string | null;
+      /**
+       * The activity the comment is on, with its course. Null for a comment on a post.
+       */
+      activity: {
+        /**
+         * The activity id.
+         */
+        id: string;
+        /**
+         * The activity's title. Empty when it has none.
+         */
+        title: string;
+        /**
+         * The course the activity is in.
+         */
+        courseId: string;
+        /**
+         * That course's title.
+         */
+        courseTitle: string;
+      } | null;
+      /**
+       * The post the comment is on, with its space and community. Null for a comment on an activity.
+       */
+      post: {
+        /**
+         * The post id.
+         */
+        id: string;
+        /**
+         * The post's title.
+         */
+        title: string;
+        /**
+         * The space the post is in.
+         */
+        spaceId: string;
+        /**
+         * The community that space belongs to.
+         */
+        communityId: string;
+      } | null;
+      /**
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       */
+      author: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+       */
+      authorEmail: string | null;
+      /**
+       * The text. Null for a removed comment, unless the caller moderates where the comment is.
+       */
+      body: string | null;
+      /**
+       * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+       */
+      status: "pending" | "published" | "removed";
+      /**
+       * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+       */
+      removedBy: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      } | null;
+      /**
+       * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+       */
+      reactions: {
+        [key: string]: number;
+      };
+      /**
+       * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+       */
+      viewerReaction: string | null;
+      /**
+       * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+       */
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+      /**
+       * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag.
+         */
+        reporter: {
+          id: string;
+          firstName: string | null;
+          lastName: string | null;
+          displayName: string | null;
+          headline: string | null;
+          image: string | null;
+          imageAssetId: string | null;
+          imageUrl: string | null;
+          team: boolean;
+          roleName: string | null;
+        };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
+        reason: string;
+        /**
+         * When the flag was raised.
+         */
+        createdAt: string;
+      }> | null;
+      /**
+       * When it was written.
+       */
+      createdAt: string;
+      /**
+       * When it last changed.
+       */
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListPostCommentsResponse = ListPostCommentsResponses[keyof ListPostCommentsResponses];
+
+export type CreatePostCommentData = {
+  body: {
+    /**
+     * The text. Mention a person as `<@orgUserId>`.
+     */
+    body: string;
+    /**
+     * The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment.
+     */
+    parentId?: string | null;
+  };
+  path: {
+    postId: string;
+  };
+  query?: never;
+  url: "/api/posts/{postId}/comments";
+};
+
+export type CreatePostCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type CreatePostCommentError = CreatePostCommentErrors[keyof CreatePostCommentErrors];
+
+export type CreatePostCommentResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    /**
+     * The comment id.
+     */
     id: string;
-    activityId: string | null;
-    postId: string | null;
-    communityId: string | null;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
     parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
     author: {
       id: string;
       firstName: string | null;
@@ -22682,8 +21827,21 @@ export type ReplyToCommentResponses = {
       team: boolean;
       roleName: string | null;
     };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
     body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
     status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
     removedBy: {
       id: string;
       firstName: string | null;
@@ -22696,20 +21854,1876 @@ export type ReplyToCommentResponses = {
       team: boolean;
       roleName: string | null;
     } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
     reactions: {
       [key: string]: number;
     };
-    viewerReaction?: string;
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
     mentions: Array<{
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
     createdAt: string;
+    /**
+     * When it last changed.
+     */
     updatedAt: string;
   };
 };
 
-export type ReplyToCommentResponse = ReplyToCommentResponses[keyof ReplyToCommentResponses];
+export type CreatePostCommentResponse =
+  CreatePostCommentResponses[keyof CreatePostCommentResponses];
+
+export type EditCommentData = {
+  body: {
+    /**
+     * The new text, in place of the old. Mention a person as `<@orgUserId>`.
+     */
+    body: string;
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}";
+};
+
+export type EditCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type EditCommentError = EditCommentErrors[keyof EditCommentErrors];
+
+export type EditCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type EditCommentResponse = EditCommentResponses[keyof EditCommentResponses];
+
+export type RemoveCommentData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/remove";
+};
+
+export type RemoveCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RemoveCommentError = RemoveCommentErrors[keyof RemoveCommentErrors];
+
+export type RemoveCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type RemoveCommentResponse = RemoveCommentResponses[keyof RemoveCommentResponses];
+
+export type RestoreCommentData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/restore";
+};
+
+export type RestoreCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RestoreCommentError = RestoreCommentErrors[keyof RestoreCommentErrors];
+
+export type RestoreCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type RestoreCommentResponse = RestoreCommentResponses[keyof RestoreCommentResponses];
+
+export type ApproveCommentData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/approve";
+};
+
+export type ApproveCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ApproveCommentError = ApproveCommentErrors[keyof ApproveCommentErrors];
+
+export type ApproveCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type ApproveCommentResponse = ApproveCommentResponses[keyof ApproveCommentResponses];
+
+export type ClearCommentReactionData = {
+  body?: never;
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/reaction";
+};
+
+export type ClearCommentReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ClearCommentReactionError =
+  ClearCommentReactionErrors[keyof ClearCommentReactionErrors];
+
+export type ClearCommentReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type ClearCommentReactionResponse =
+  ClearCommentReactionResponses[keyof ClearCommentReactionResponses];
+
+export type SetCommentReactionData = {
+  body: {
+    /**
+     * Replaces any reaction you already had
+     */
+    emoji: string;
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/reaction";
+};
+
+export type SetCommentReactionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetCommentReactionError = SetCommentReactionErrors[keyof SetCommentReactionErrors];
+
+export type SetCommentReactionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type SetCommentReactionResponse =
+  SetCommentReactionResponses[keyof SetCommentReactionResponses];
+
+export type FlagCommentData = {
+  body: {
+    /**
+     * Why the comment needs a moderator. Empty when absent.
+     */
+    reason?: string;
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/flags";
+};
+
+export type FlagCommentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type FlagCommentError = FlagCommentErrors[keyof FlagCommentErrors];
+
+export type FlagCommentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type FlagCommentResponse = FlagCommentResponses[keyof FlagCommentResponses];
+
+export type ResolveCommentFlagsData = {
+  body: {
+    /**
+     * `dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead.
+     */
+    resolution: "dismissed";
+  };
+  path: {
+    /**
+     * The comment id.
+     */
+    commentId: string;
+  };
+  query?: never;
+  url: "/api/comments/{commentId}/flags/resolve";
+};
+
+export type ResolveCommentFlagsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ResolveCommentFlagsError = ResolveCommentFlagsErrors[keyof ResolveCommentFlagsErrors];
+
+export type ResolveCommentFlagsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comment id.
+     */
+    id: string;
+    /**
+     * The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.
+     */
+    parentId: string | null;
+    /**
+     * The activity the comment is on, with its course. Null for a comment on a post.
+     */
+    activity: {
+      /**
+       * The activity id.
+       */
+      id: string;
+      /**
+       * The activity's title. Empty when it has none.
+       */
+      title: string;
+      /**
+       * The course the activity is in.
+       */
+      courseId: string;
+      /**
+       * That course's title.
+       */
+      courseTitle: string;
+    } | null;
+    /**
+     * The post the comment is on, with its space and community. Null for a comment on an activity.
+     */
+    post: {
+      /**
+       * The post id.
+       */
+      id: string;
+      /**
+       * The post's title.
+       */
+      title: string;
+      /**
+       * The space the post is in.
+       */
+      spaceId: string;
+      /**
+       * The community that space belongs to.
+       */
+      communityId: string;
+    } | null;
+    /**
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     */
+    author: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    };
+    /**
+     * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
+     */
+    authorEmail: string | null;
+    /**
+     * The text. Null for a removed comment, unless the caller moderates where the comment is.
+     */
+    body: string | null;
+    /**
+     * `pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.
+     */
+    status: "pending" | "published" | "removed";
+    /**
+     * Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.
+     */
+    removedBy: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      displayName: string | null;
+      headline: string | null;
+      image: string | null;
+      imageAssetId: string | null;
+      imageUrl: string | null;
+      team: boolean;
+      roleName: string | null;
+    } | null;
+    /**
+     * How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.
+     */
+    viewerReaction: string | null;
+    /**
+     * The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag.
+       */
+      reporter: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    /**
+     * When it was written.
+     */
+    createdAt: string;
+    /**
+     * When it last changed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type ResolveCommentFlagsResponse =
+  ResolveCommentFlagsResponses[keyof ResolveCommentFlagsResponses];
 
 export type ListModulesData = {
   body?: never;
