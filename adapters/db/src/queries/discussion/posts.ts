@@ -31,7 +31,7 @@ import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
 import { standingOf } from "../reach.js";
 import { communityExists } from "./standing.js";
-import { subscriptionIsActive } from "./subscription.js";
+import { subscriptionLapsed } from "../../sql/discussion.js";
 
 export interface PostsQueryPorts {
   roles: OrgRoleSet;
@@ -336,7 +336,10 @@ async function readPosts(
       and sub.org_user_id = ${viewerId}
       and sub.item_type = 'post'
       and sub.item_id = p.id
-      and ${subscriptionIsActive(sql`sub`)}
+      and not ${subscriptionLapsed(
+        { state: sql`sub.state`, mutedUntil: sql`sub.muted_until` },
+        sql`now()`,
+      )}
     order by paged.ordinal
   `);
   const [first] = result.rows;

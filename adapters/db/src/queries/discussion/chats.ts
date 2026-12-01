@@ -22,7 +22,7 @@ import {
   subscriptionLapsed,
   unreadMessages,
   unreadToward,
-} from "../../repositories/discussion/chats.js";
+} from "../../sql/discussion.js";
 import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
