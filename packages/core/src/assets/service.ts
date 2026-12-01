@@ -272,7 +272,7 @@ export class AssetsServiceImpl implements AssetsService {
   async libraryAssetsFor(
     orgId: string,
     assetIds: string[],
-  ): Promise<{ id: string; contentId: string | null }[]> {
+  ): Promise<{ id: string; contentId: string | null; kind: AssetKind }[]> {
     if (assetIds.length === 0) {
       return [];
     }
@@ -280,11 +280,12 @@ export class AssetsServiceImpl implements AssetsService {
     const library = new Map(
       rows
         .filter((a) => a.source === 'library' && a.status === 'ready')
-        .map((a) => [a.id, a.contentId]),
+        .map((a) => [a.id, { contentId: a.contentId, kind: a.kind }]),
     );
-    return assetIds.flatMap((id) =>
-      library.has(id) ? [{ id, contentId: library.get(id) ?? null }] : [],
-    );
+    return assetIds.flatMap((id) => {
+      const found = library.get(id);
+      return found ? [{ id, contentId: found.contentId ?? null, kind: found.kind }] : [];
+    });
   }
 
   async readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>> {

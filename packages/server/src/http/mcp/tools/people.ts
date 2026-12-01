@@ -22,7 +22,7 @@ export const peopleTools: Tool[] = [
     name: 'list_access',
     title: 'List access',
     description:
-      "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
+      "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status, source or expiresBefore (grants that end at or before that date-time). Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -35,7 +35,7 @@ export const peopleTools: Tool[] = [
     name: 'grant_access',
     title: 'Grant access',
     description:
-      "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant as list_access reads it: its status, holder and target.",
+      "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Needs access:write. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant as list_access reads it: its status, holder and target.",
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -50,7 +50,7 @@ export const peopleTools: Tool[] = [
     name: 'revoke_access',
     title: 'Revoke access',
     description:
-      "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant as list_access reads it.",
+      "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Needs access:write. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant as list_access reads it.",
     kind: 'destructive',
     idempotent: false,
     openWorld: false,

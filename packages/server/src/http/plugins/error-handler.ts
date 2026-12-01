@@ -1,4 +1,4 @@
-import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ActionInvocationError } from '@headless-lms/core/integrations';
 import { isResponseSerializationError } from 'fastify-type-provider-zod';
 import { classifyError } from '../errors.js';
@@ -62,6 +62,15 @@ export function errorHandler(error: unknown, request: FastifyRequest, reply: Fas
   });
 }
 
+export function frameworkErrorHandler(
+  error: unknown,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  reply.header('x-request-id', request.id);
+  return errorHandler(error, request, reply);
+}
+
 export function notFoundHandler(request: FastifyRequest, reply: FastifyReply) {
   request.log.info(
     { status: 404, error: 'not_found' },
@@ -70,34 +79,4 @@ export function notFoundHandler(request: FastifyRequest, reply: FastifyReply) {
   return reply
     .status(404)
     .send({ error: 'not_found', message: `No route for ${request.method} ${request.url}` });
-}
-
-const URL_REFUSALS: Record<string, { error: string; message: string }> = {
-  FST_ERR_BAD_URL: {
-    error: 'invalid_url',
-    message: 'The URL has a malformed percent-encoded character',
-  },
-  FST_ERR_MAX_PARAM_LENGTH: {
-    error: 'invalid_url',
-    message: 'A path parameter is longer than 100 characters',
-  },
-};
-
-export function frameworkErrorHandler(
-  error: FastifyError,
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
-  reply.header('x-request-id', request.id);
-  const refusal = URL_REFUSALS[error.code];
-  if (refusal) {
-    request.log.info({ status: 400, ...refusal }, `${request.method} unmatched route refused`);
-    return reply.status(400).send(refusal);
-  }
-  request.log.error({ err: error }, `unhandled error in ${request.method} unmatched route`);
-  return reply.status(500).send({
-    error: 'internal_error',
-    message: 'Something went wrong on our side. Quote the request id when reporting it.',
-    requestId: request.id,
-  });
 }

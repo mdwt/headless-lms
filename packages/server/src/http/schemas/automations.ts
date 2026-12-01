@@ -44,7 +44,7 @@ export type AutomationTrigger = z.infer<typeof AutomationTrigger>;
 export const AutomationListItem = automationListItemSchema;
 export type AutomationListItem = z.infer<typeof AutomationListItem>;
 
-export const AutomationsQuery = z.object({
+export const AutomationsQuery = z.strictObject({
   page: PageQuery.shape.page,
   pageSize: PageQuery.shape.pageSize,
   search: z
@@ -117,7 +117,7 @@ export type AutomationRunListItem = z.infer<typeof AutomationRunListItem>;
 export const AutomationRunDetail = automationRunDetailSchema;
 export type AutomationRunDetail = z.infer<typeof AutomationRunDetail>;
 
-export const AutomationRunsQuery = z.object({
+export const AutomationRunsQuery = z.strictObject({
   page: PageQuery.shape.page,
   pageSize: PageQuery.shape.pageSize,
   status: AutomationRunStatus.optional().describe(
@@ -138,7 +138,7 @@ export type AutomationRunsPage = z.infer<typeof AutomationRunsPage>;
 export const WebhookListItem = webhookListItemSchema;
 export type WebhookListItem = z.infer<typeof WebhookListItem>;
 
-export const WebhooksQuery = z.object({
+export const WebhooksQuery = z.strictObject({
   page: PageQuery.shape.page,
   pageSize: PageQuery.shape.pageSize,
   search: z

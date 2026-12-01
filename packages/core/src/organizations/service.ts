@@ -226,14 +226,18 @@ export class OrganizationServiceImpl implements OrganizationService {
     this.inviteUrls = params.inviteUrls;
   }
 
-  createOrganization(
+  async createOrganization(
     input: { name: string; slug?: string | undefined },
     headers: AuthHeaders,
   ): Promise<AuthOrganization> {
-    return this.orgAdmin().createOrganization(headers, {
+    const created = await this.orgAdmin().createOrganization(headers, {
       name: input.name,
       slug: input.slug ?? generatedSlug(input.name),
     });
+    const stored = await this.repo.findById(created.id);
+    return stored
+      ? { id: stored.id, name: stored.name, slug: stored.slug, createdAt: stored.createdAt }
+      : created;
   }
 
   async provisionOrganization(input: CreateOrganizationInput): Promise<Organization> {
@@ -714,6 +718,9 @@ export class OrganizationServiceImpl implements OrganizationService {
     actor.permissions.require('roles:write');
     const orgId = actor.orgId;
     if (!this.catalog.has(key)) {
+      if (!(await this.repo.storedRoles(orgId)).some((row) => row.key === key)) {
+        throw new NotFoundError('Role', key);
+      }
       throw new OrganizationRuleError('Only a deployment role can be reset');
     }
     const invitees = await this.inviteesWithRole(orgId, key);

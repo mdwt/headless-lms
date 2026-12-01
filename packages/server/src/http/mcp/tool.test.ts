@@ -153,4 +153,83 @@ describe('runTool', () => {
       expect.objectContaining({ tool: 'probe' }),
     );
   });
+
+  it('logs each call with the tool, the caller and how long it took', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    await runTool(
+      tool(() => ({ a: 1 })),
+      { id: 'x' },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool called',
+      expect.objectContaining({
+        tool: 'probe',
+        orgId: 'org_1',
+        actorId: expect.any(String),
+        durationMs: expect.any(Number),
+      }),
+    );
+  });
+
+  it('logs refused input with the fields that failed', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    await runTool(
+      tool(() => ({ a: 1 })),
+      { id: 7 },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool input refused',
+      expect.objectContaining({
+        tool: 'probe',
+        orgId: 'org_1',
+        issues: [expect.objectContaining({ path: 'id', code: 'invalid_type' })],
+      }),
+    );
+  });
+
+  it('logs a result that was not found', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    await runTool(
+      tool(() => null),
+      { id: 'x' },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool refused',
+      expect.objectContaining({ tool: 'probe', status: 404 }),
+    );
+  });
+
+  it('logs the ids a refused call named, and no other argument', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    const named = defineTool({
+      name: 'probe',
+      title: 'Probe',
+      description: 'Probe',
+      kind: 'write',
+      idempotent: false,
+      openWorld: false,
+      input: z.object({ courseId: z.string(), key: z.string(), body: z.string() }),
+      call: () => Promise.reject(new NotFoundError('Course', 'crs_1')),
+    });
+    await runTool(
+      named,
+      { courseId: 'crs_1', key: 'admin', body: 'private text' },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool refused',
+      expect.objectContaining({
+        tool: 'probe',
+        status: 404,
+        ids: { courseId: 'crs_1', key: 'admin' },
+      }),
+    );
+  });
 });

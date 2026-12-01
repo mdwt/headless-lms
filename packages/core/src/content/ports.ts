@@ -24,6 +24,7 @@ import type {
   Space,
   SpaceAggregate,
 } from './model.js';
+import type { AssetKind } from '../types/index.js';
 import type {
   AddDownloadAssetInput,
   AddEventAssetInput,
@@ -81,6 +82,7 @@ export interface PostTopicReader {
 export interface LibraryAssetRef {
   id: string;
   contentId: string | null;
+  kind: AssetKind;
 }
 
 export interface ContentAssetReader {

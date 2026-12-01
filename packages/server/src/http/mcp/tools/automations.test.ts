@@ -52,6 +52,18 @@ const RUN = {
   createdAt: NOW,
   updatedAt: NOW,
 };
+const TRIGGER = {
+  type: 'entitlement.created',
+  label: 'Access granted',
+  category: 'Access',
+  description: 'A person was given access.',
+};
+const ACTION = {
+  type: 'sendEmail',
+  description: 'Send an email.',
+  inputSchema: { type: 'object' },
+  source: 'system',
+};
 const getAutomation = {
   service: 'queries.automations.getAutomation',
   expected: ['aut_1', OWNER],
@@ -69,12 +81,15 @@ const cases: ToolCase[] = [
     args: {},
     service: 'automations.availableTriggers',
     expected: [OWNER],
+    returns: { triggers: [TRIGGER] },
   },
   {
     tool: 'list_automation_actions',
     args: {},
     service: 'automations.availableActions',
     expected: [OWNER],
+    returns: [ACTION],
+    shown: { actions: [ACTION] },
   },
   {
     tool: 'list_automations',

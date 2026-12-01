@@ -141,10 +141,10 @@ export async function integrationsRoutes(
       operationId: 'invokeConnectionAction',
       tags,
       summary: "Invoke one of a connection's actions",
-      description: `Requires \`integrations:write\`; 403 without it. Runs the action, such as a listing that feeds a picker, with \`input\` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as \`output\`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.`,
+      description: `Requires \`integrations:write\`; 403 without it. Runs the action, such as a listing that feeds a picker, with \`input\` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as \`output\`. 400 when the input does not fit the action's input schema, naming the fields; 404 when the connection or action does not exist; 409 when the connection is inactive; 502 \`action_failed\` when the integration's service fails or answers unexpectedly.`,
       params: ConnectionActionParams,
       body: InvokeActionRequest,
-      response: { 200: ActionInvocationResult, ...refusals(400, 403, 404, 409) },
+      response: { 200: ActionInvocationResult, ...refusals(400, 403, 404, 409, 502) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

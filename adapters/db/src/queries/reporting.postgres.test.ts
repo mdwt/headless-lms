@@ -109,7 +109,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
     orgId: string,
     communityId: string,
     spaceId: string,
-    orgUserId: string,
+    orgUserId: string | null,
     age: string,
     status = "published",
   ): Promise<string> {
@@ -122,7 +122,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
     return id;
   }
 
-  async function comment(postId: string, orgUserId: string, age: string): Promise<string> {
+  async function comment(postId: string, orgUserId: string | null, age: string): Promise<string> {
     const id = genId("comment");
     await pool.query(
       `insert into comments (org_id, id, post_id, community_id, org_user_id, body, created_at)
@@ -136,7 +136,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
     orgId: string,
     communityId: string,
     chatId: string,
-    orgUserId: string,
+    orgUserId: string | null,
     age: string,
     deleted = false,
   ): Promise<string> {
@@ -354,33 +354,19 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
       }
     });
 
-    it("does not count the posts, comments and messages whose author was removed from the organization", async () => {
-      const orphan = genId("post");
-      await pool.query(
-        `insert into posts (org_id, id, community_id, space_id, org_user_id, title, body, status, created_at)
-         values ($1, $2, $3, $4, null, 'Kiln day', 'Saturday', 'published', now() - interval '1 day')`,
-        [org, orphan, items.circle, spaces.general],
-      );
-      await pool.query(
-        `insert into comments (org_id, id, post_id, community_id, org_user_id, body, created_at)
-         values ($1, $2, $3, $4, null, 'Nice glaze', now() - interval '1 day')`,
-        [org, genId("comment"), orphan, items.circle],
-      );
-      const left = genId("message");
-      await pool.query(
-        `insert into messages (org_id, id, community_id, chat_id, org_user_id, body, created_at)
-         values ($1, $2, $3, $4, null, 'hi', now() - interval '1 day')`,
-        [org, left, items.circle, chats.circle],
-      );
+    it("does not count content whose author was removed as an active member", async () => {
+      const orphan = await post(org, items.circle, spaces.general, null, "1 day");
+      const reply = await comment(orphan, null, "1 day");
+      const sent = await message(org, items.circle, chats.circle, null, "1 day");
       try {
         expect(await queries.getCommunityAnalytics(items.circle, scope)).toMatchObject({
           activeMembers: 4,
           messagesSent: 4,
         });
       } finally {
-        await pool.query("delete from messages where id = $1", [left]);
-        await pool.query("delete from comments where post_id = $1", [orphan]);
-        await pool.query("delete from posts where id = $1", [orphan]);
+        await pool.query("delete from messages where org_id = $1 and id = $2", [org, sent]);
+        await pool.query("delete from comments where org_id = $1 and id = $2", [org, reply]);
+        await pool.query("delete from posts where org_id = $1 and id = $2", [org, orphan]);
       }
     });
 

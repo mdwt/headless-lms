@@ -60,7 +60,7 @@ export const EntitlementsQuery = ListQuery.extend({
   expiresBefore: DateTimeInput.optional().describe(
     'Keeps the grants that end at or before this time. Grants that never expire are left out.',
   ),
-});
+}).strict();
 export type EntitlementsQuery = z.infer<typeof EntitlementsQuery>;
 type _EntitlementsQueryMatches = Matches<DomainEntitlementsQuery, EntitlementsQuery>;
 
@@ -76,7 +76,7 @@ export type EnrollmentPoint = z.infer<typeof EnrollmentPoint>;
 export const EnrollmentSeries = z.array(EnrollmentPoint);
 export type EnrollmentSeries = z.infer<typeof EnrollmentSeries>;
 
-export const EnrollmentSeriesQuery = z.object({
+export const EnrollmentSeriesQuery = z.strictObject({
   days: z.coerce
     .number()
     .int()

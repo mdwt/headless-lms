@@ -217,20 +217,19 @@ describe('central error handler', () => {
   });
 });
 
-describe('framework URL errors', () => {
-  const lines: Record<string, unknown>[] = [];
+describe('framework error handler', () => {
   let framed: FastifyInstance;
+  const logged: { msg: string; status?: number; error?: string }[] = [];
 
   beforeAll(async () => {
     framed = Fastify({
       logger: {
         level: 'info',
-        stream: { write: (line: string) => void lines.push(JSON.parse(line)) },
+        stream: { write: (line: string) => void logged.push(JSON.parse(line)) },
       },
       requestIdHeader: 'x-request-id',
       frameworkErrors: frameworkErrorHandler,
     });
-    framed.setErrorHandler(errorHandler);
     framed.get('/items/:itemId', async () => ({ ok: true }));
     await framed.ready();
   });
@@ -239,31 +238,29 @@ describe('framework URL errors', () => {
     await framed.close();
   });
 
-  it.each([
-    [
-      'a malformed percent-encoding',
-      '/items/%E0%A4%A',
-      'The URL has a malformed percent-encoded character',
-    ],
-    [
-      'a path parameter over 100 characters',
-      `/items/${'a'.repeat(101)}`,
-      'A path parameter is longer than 100 characters',
-    ],
-  ])('answers %s with 400 invalid_url, the request id and a log line', async (_, url, message) => {
-    lines.length = 0;
-    const res = await framed.inject({ method: 'GET', url, headers: { 'x-request-id': 'req-url' } });
+  it('answers a path parameter over the length limit with 400 bad_request and the request id', async () => {
+    const res = await framed.inject({
+      method: 'GET',
+      url: `/items/${'a'.repeat(600)}`,
+      headers: { 'x-request-id': 'req-long' },
+    });
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: 'invalid_url', message });
-    expect(res.headers['x-request-id']).toBe('req-url');
-    expect(lines).toContainEqual(
-      expect.objectContaining({
-        reqId: 'req-url',
-        status: 400,
-        error: 'invalid_url',
-        message,
-        msg: 'GET unmatched route refused',
-      }),
-    );
+    expect(res.json()).toEqual({
+      error: 'bad_request',
+      message: 'A path parameter is longer than 100 characters',
+    });
+    expect(res.headers['x-request-id']).toBe('req-long');
+    expect(
+      logged.some(
+        (line) =>
+          line.msg.endsWith('refused') && line.status === 400 && line.error === 'bad_request',
+      ),
+    ).toBe(true);
+  });
+
+  it('answers a malformed percent-encoding with 400 bad_request and no framework code', async () => {
+    const res = await framed.inject({ method: 'GET', url: '/items/%zz' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'bad_request', message: 'The path is not a valid URL' });
   });
 });

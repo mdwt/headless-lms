@@ -67,7 +67,7 @@ export const PeopleQuery = ListQuery.extend({
     .describe(
       'The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.',
     ),
-});
+}).strict();
 export type PeopleQuery = z.infer<typeof PeopleQuery>;
 type _PeopleQueryMatches = Matches<DomainPeopleQuery, PeopleQuery>;
 
@@ -96,7 +96,11 @@ type _RoleHoldersQueryMatches = Matches<DomainRoleHoldersQuery, z.infer<typeof R
 export const RoleHoldersPage = paginated(RoleHolderListItem);
 export type RoleHoldersPage = z.infer<typeof RoleHoldersPage>;
 
-export const SetRole = z.object({ roleKey: roleKeySchema });
+export const SetRole = z.object({
+  roleKey: roleKeySchema.describe(
+    'The key of the role to give, such as `member`, `instructor` or a role the organization added.',
+  ),
+});
 
 export const RoleDetail = roleDetailSchema;
 export type RoleDetail = z.infer<typeof RoleDetail>;
@@ -112,25 +116,38 @@ export const RolesQuery = z
   .strict();
 type _RolesQueryMatches = Matches<DomainRolesQuery, z.infer<typeof RolesQuery>>;
 
-const PermissionChoices = z.partialRecord(permissionSchema, z.boolean());
+const PermissionChoices = z
+  .partialRecord(permissionSchema, z.boolean())
+  .describe(
+    "Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held.",
+  );
+const RoleLevels = z
+  .array(levelSchema)
+  .min(1)
+  .describe(
+    'Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`).',
+  );
+const RoleTeam = z.boolean().describe("Whether the role's holders are shown as team.");
 
 export const UpdateRole = z
   .object({
     name: z.string().trim().min(1).max(60).optional(),
     description: z.string().trim().max(240).optional(),
-    levels: z.array(levelSchema).min(1).optional(),
-    team: z.boolean().optional(),
+    levels: RoleLevels.optional(),
+    team: RoleTeam.optional(),
     permissions: PermissionChoices.optional(),
   })
   .strict();
 
 export const CreateRole = z
   .object({
-    base: roleKeySchema,
+    base: roleKeySchema.describe(
+      'The key of the deployment role the new role starts from, such as `moderator`; not `owner` or `member`.',
+    ),
     name: z.string().trim().min(1).max(60),
     description: z.string().trim().max(240).optional(),
-    levels: z.array(levelSchema).min(1).optional(),
-    team: z.boolean().optional(),
+    levels: RoleLevels.optional(),
+    team: RoleTeam.optional(),
     permissions: PermissionChoices.optional(),
   })
   .strict();

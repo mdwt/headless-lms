@@ -22,7 +22,7 @@ export const eventTools: Tool[] = [
     name: 'list_events',
     title: 'List events',
     description:
-      'Search and page through the events the caller sees: every event they hold events:read on, drafts and canceled ones included, the published and canceled events they attend, and published public events. Each row has the times, location, settings, attendee count, places left, the first 10 attendees and whether the caller attends. Filter by status, by a from and to date-time range the event overlaps, by when (upcoming or past) and by attending. Sort by startsAt (default) or title, with - in front for descending.',
+      'Search and page through the events the caller sees: every event they hold events:read on, drafts and canceled ones included, the published and canceled events they attend, and published public events. Each row has the times, location, settings, attendee count, places left, the first 10 attendees and whether the caller attends. Search the title; filter by status, by a from and to date-time range the event overlaps, by when (upcoming or past), by attending and by permitted (true keeps the events the caller holds events:read on). Sort by startsAt (default) or title, with - in front for descending.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
