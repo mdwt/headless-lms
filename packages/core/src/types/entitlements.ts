@@ -6,6 +6,7 @@ export type {
   EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
+  GrantStatus,
   SpaceMember,
   SpaceMemberSource,
   SpaceMemberStatus,

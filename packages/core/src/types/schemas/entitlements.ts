@@ -5,6 +5,13 @@ import { idSchema } from './shared.js';
 export const entitlementStatusSchema = z.enum(['active', 'revoked']);
 export type EntitlementStatus = z.infer<typeof entitlementStatusSchema>;
 
+export const grantStatusSchema = z
+  .enum(['active', 'expired', 'revoked'])
+  .describe(
+    'The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither.',
+  );
+export type GrantStatus = z.infer<typeof grantStatusSchema>;
+
 export const entitlementSchema = z
   .object({
     orgId: idSchema,
