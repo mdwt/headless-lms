@@ -70,7 +70,7 @@ export async function communityModerationRoutes(
       tags,
       summary: 'Add a person to a space',
       description:
-        'Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.',
+        'Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space, or it is a `by_invite` space the caller cannot open. 409 when the space is open to all members, the person already has a place in it, or the space is full.',
       params: SpaceIdParam,
       body: OrgUserBody,
       response: { 201: SpaceMember, ...refusals(400, 403, 404, 409) },
@@ -91,7 +91,7 @@ export async function communityModerationRoutes(
       tags,
       summary: 'Invite a person into a space',
       description:
-        'Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is not `by_invite` or the person already has a place in it.',
+        'Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space, or it is a `by_invite` space the caller cannot open. 409 when the space is not `by_invite` or the person already has a place in it.',
       params: SpaceIdParam,
       body: OrgUserBody,
       response: { 201: SpaceMember, ...refusals(400, 403, 404, 409) },
@@ -112,7 +112,7 @@ export async function communityModerationRoutes(
       tags,
       summary: "Approve a person's request to join a space",
       description:
-        "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
+        "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space, it is a `by_invite` space the caller cannot open, or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
       params: SpaceMemberParam,
       response: { 200: SpaceMember, ...refusals(403, 404, 409) },
     },
@@ -132,7 +132,7 @@ export async function communityModerationRoutes(
       tags,
       summary: "Decline a person's request to join a space",
       description:
-        "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space or the person has no open request. 409 when the person is already a member.",
+        "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space, it is a `by_invite` space the caller cannot open, or the person has no open request. 409 when the person is already a member.",
       params: SpaceMemberParam,
       response: { 204: z.void(), ...refusals(403, 404, 409) },
     },
@@ -151,7 +151,7 @@ export async function communityModerationRoutes(
       tags,
       summary: 'Remove a person from a space',
       description:
-        "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
+        "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space, it is a `by_invite` space the caller cannot open, or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
       params: SpaceMemberParam,
       response: { 200: SpaceMember, ...refusals(403, 404, 409) },
     },

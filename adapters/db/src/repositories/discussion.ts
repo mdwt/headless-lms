@@ -3,6 +3,8 @@ import type {
   ChatUnread,
   DiscussionRepository,
   MessageReactions,
+  ChatGuard,
+  MessageGuard,
   PostGuard,
   PostPatch,
   PublishedPost,
@@ -28,7 +30,7 @@ import type {
   SubscriptionItemType,
 } from "@headless-lms/core/types";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { translateDbErrors } from "./pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 import * as commentQueries from "./discussion/comments.js";
 import * as postQueries from "./discussion/posts.js";
 import * as chatQueries from "./discussion/chats.js";
@@ -61,8 +63,9 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Comment, "body" | "status" | "removedBy" | "updatedAt">>,
+    status?: Comment["status"],
   ): Promise<Comment | null> {
-    return commentQueries.updateComment(this.db, orgId, id, patch);
+    return commentQueries.updateComment(this.db, orgId, id, patch, status);
   }
 
   setCommentReaction(
@@ -199,8 +202,9 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Chat, "status" | "lockedAt" | "lockedBy">>,
+    guard?: ChatGuard,
   ): Promise<Chat | null> {
-    return chatQueries.updateChat(this.db, orgId, id, patch);
+    return chatQueries.updateChat(this.db, orgId, id, patch, guard);
   }
 
   findChat(orgId: string, id: string): Promise<Chat | null> {
@@ -229,7 +233,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.joinChat(this.db, orgId, user);
   }
 
-  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void> {
+  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<boolean> {
     return chatQueries.markLeftChat(this.db, orgId, chatId, orgUserId, leftAt);
   }
 
@@ -254,8 +258,9 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Message, "body" | "editedAt" | "deletedAt">>,
+    guard?: MessageGuard,
   ): Promise<Message | null> {
-    return chatQueries.updateMessage(this.db, orgId, id, patch);
+    return chatQueries.updateMessage(this.db, orgId, id, patch, guard);
   }
 
   findMessage(orgId: string, id: string): Promise<Message | null> {

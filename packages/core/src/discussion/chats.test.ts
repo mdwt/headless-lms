@@ -226,9 +226,13 @@ function harness(options?: {
       chats.push({ ...chat });
       return { ...chat };
     },
-    async updateChat(orgId, id, patch) {
+    async updateChat(orgId, id, patch, guard = {}) {
       const chat = chats.find((row) => row.orgId === orgId && row.id === id);
-      if (!chat) {
+      if (
+        !chat ||
+        (guard.status !== undefined && chat.status !== guard.status) ||
+        (guard.locked !== undefined && Boolean(chat.lockedAt) !== guard.locked)
+      ) {
         return null;
       }
       Object.assign(chat, patch, { updatedAt: new Date() });
@@ -282,9 +286,11 @@ function harness(options?: {
       const user = users.find(
         (row) => row.orgId === orgId && row.chatId === chatId && row.orgUserId === orgUserId,
       );
-      if (user) {
-        user.leftAt = leftAt;
+      if (!user || user.leftAt !== null) {
+        return false;
       }
+      user.leftAt = leftAt;
+      return true;
     },
     async setChatRead(orgId, chatId, orgUserId, messageId) {
       const user = users.find(
@@ -335,9 +341,13 @@ function harness(options?: {
       messages.push({ ...message });
       return { ...message };
     },
-    async updateMessage(orgId, id, patch) {
+    async updateMessage(orgId, id, patch, guard = {}) {
       const message = messages.find((row) => row.orgId === orgId && row.id === id);
-      if (!message) {
+      if (
+        !message ||
+        (guard.deleted !== undefined && Boolean(message.deletedAt) !== guard.deleted) ||
+        (guard.bodyOtherThan !== undefined && message.body === guard.bodyOtherThan)
+      ) {
         return null;
       }
       Object.assign(message, patch, { updatedAt: new Date() });
@@ -1120,6 +1130,62 @@ describe('chats', () => {
     await expect(svc.resolveMessageFlags(messageId, 'dismissed', moderator)).rejects.toThrow(
       'You need communities:moderate',
     );
+  });
+
+  it('locks, unlocks, edits, deletes and leaves once when the same command runs twice at the same time', async () => {
+    const { svc, calls } = harness();
+    const chat = await svc.startGroup(
+      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
+      member,
+    );
+    const sent = await svc.send(chat.id, messageInput('Look'), other);
+    const before = calls.length;
+    await Promise.all([svc.lock(chat.id, staff), svc.lock(chat.id, staff)]);
+    await Promise.all([svc.unlock(chat.id, staff), svc.unlock(chat.id, staff)]);
+    const edits = await Promise.all([
+      svc.editMessage(sent.id, 'Look here', other),
+      svc.editMessage(sent.id, 'Look here', other),
+    ]);
+    expect(edits.map((message) => message.body)).toEqual(['Look here', 'Look here']);
+    const deletes = await Promise.allSettled([
+      svc.deleteMessage(sent.id, other),
+      svc.deleteMessage(sent.id, staff),
+    ]);
+    expect(deletes.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const leaves = await Promise.allSettled([svc.leave(chat.id, third), svc.leave(chat.id, third)]);
+    expect(leaves.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual([
+      'discussion.chat.updated',
+      'discussion.chat.updated',
+      'discussion.message.updated',
+      'discussion.message.deleted',
+      'discussion.chat.updated',
+    ]);
+  });
+
+  it('accepts a message request once when the recipient accepts it twice at the same time', async () => {
+    const { svc, calls } = harness({ settings: { firstMessageIsRequest: true } });
+    const chat = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: 'Hello', assetIds: [] },
+      member,
+    );
+    const before = calls.length;
+    const accepts = await Promise.allSettled([
+      svc.accept(chat.id, other),
+      svc.accept(chat.id, other),
+    ]);
+    expect(accepts.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.chat.updated']);
   });
 
   it('returns the stored message from send, edit and delete', async () => {

@@ -482,15 +482,15 @@ export class DiscussionServiceImpl implements DiscussionService {
       return;
     }
 
-    await this.uow.run(async (scope) => {
-      const updated = await scope.discussion.updateComment(orgId, commentId, {
-        status: 'removed',
-        removedBy: actor.id,
-      });
+    const done = await this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        { status: 'removed', removedBy: actor.id },
+        comment.status,
+      );
       if (!updated) {
-        // getComment() proved it existed; a null here means it vanished mid-operation.
-        // Roll back rather than emit an event for a transition that didn't happen.
-        throw new NotFoundError('Comment', commentId);
+        return false;
       }
       const resolvedAt = new Date();
       const resolved =
@@ -526,7 +526,11 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
       this.logger.info('comment removed', { orgId, commentId, actorId: actor.id });
+      return true;
     });
+    if (!done) {
+      await this.mustExist(orgId, commentId);
+    }
   }
 
   async restore(commentId: string, actor: Actor): Promise<void> {
@@ -537,15 +541,15 @@ export class DiscussionServiceImpl implements DiscussionService {
       return;
     }
     const orgId = actor.orgId;
-    await this.uow.run(async (scope) => {
-      const updated = await scope.discussion.updateComment(orgId, commentId, {
-        status: 'published',
-        removedBy: null,
-      });
+    const done = await this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        { status: 'published', removedBy: null },
+        'removed',
+      );
       if (!updated) {
-        // getComment() proved it existed; a null here means it vanished mid-operation.
-        // Roll back rather than emit an event for a transition that didn't happen.
-        throw new NotFoundError('Comment', commentId);
+        return false;
       }
       await scope.outbox.append([
         discussionEvents.commentRestored.make({
@@ -555,7 +559,17 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
       this.logger.info('comment restored', { orgId, commentId, actorId: actor.id });
+      return true;
     });
+    if (!done) {
+      await this.mustExist(orgId, commentId);
+    }
+  }
+
+  private async mustExist(orgId: string, commentId: string): Promise<void> {
+    if (!(await this.getComment(orgId, commentId))) {
+      throw new NotFoundError('Comment', commentId);
+    }
   }
 
   /** Load a comment together with where it sits and the comments config that
@@ -632,14 +646,15 @@ export class DiscussionServiceImpl implements DiscussionService {
       comment,
       await this.repo.mentionsOfItem(orgId, 'comment', commentId),
     );
-    await this.uow.run(async (scope) => {
-      const updated = await scope.discussion.updateComment(orgId, commentId, {
-        status: 'published',
-      });
+    const done = await this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        { status: 'published' },
+        'pending',
+      );
       if (!updated) {
-        // getComment() proved it existed; a null here means it vanished mid-operation.
-        // Roll back rather than emit an event for a transition that didn't happen.
-        throw new NotFoundError('Comment', commentId);
+        return false;
       }
       await scope.outbox.append([
         discussionEvents.commentPublished.make({
@@ -649,7 +664,12 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
       this.logger.info('comment published', { orgId, commentId, actorId: actor.id });
+      return true;
     });
+    if (!done) {
+      await this.mustExist(orgId, commentId);
+      throw new ForbiddenError('Only a comment awaiting review can be approved');
+    }
   }
 
   async resolveFlags(

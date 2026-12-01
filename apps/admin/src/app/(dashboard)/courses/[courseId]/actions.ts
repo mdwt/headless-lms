@@ -70,7 +70,7 @@ export async function createActivityAction(
   settings: ActivitySettings,
 ): Promise<ModuleTree[]> {
   const modules = await Content.createActivity(
-    { moduleId, settings: settings as JsonValueInput },
+    { moduleId, settings: settings as Record<string, JsonValueInput> },
     await authHeaders(),
   );
   revalidateBuilder();
@@ -164,10 +164,13 @@ export async function duplicateCourseAction(courseId: string): Promise<Course> {
 
     for (const activity of activities.filter((a) => a.moduleId === mod.id)) {
       const assetIds = activity.files.map((file) => file.assetId);
-      await Content.createActivity(
-        { moduleId: newModule.id, settings: activity.settings, assetIds },
-        headers,
-      );
+      const settings =
+        activity.settings &&
+        typeof activity.settings === "object" &&
+        !Array.isArray(activity.settings)
+          ? activity.settings
+          : null;
+      await Content.createActivity({ moduleId: newModule.id, settings, assetIds }, headers);
     }
   }
 

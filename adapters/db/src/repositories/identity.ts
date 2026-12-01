@@ -21,7 +21,7 @@ import type {
 } from "@headless-lms/core/types";
 import { userProfiles, users } from "../schema/identity.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { translateDbErrors } from "./pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 import { assetsInUse } from "./identity/users.js";
 import { applySettings, findSettings, findSwitchedOn } from "./identity/settings.js";
 import {

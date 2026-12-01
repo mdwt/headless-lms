@@ -8,7 +8,14 @@ import {
   UnknownIntegrationError,
   type Connection,
 } from './model.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  InvalidInputError,
+  NotFoundError,
+} from '../shared/errors.js';
+import { z } from 'zod';
+import { zodAction } from './zod.js';
 import type { ConnectionsRepository, Integration, IntegrationsUnitOfWork } from './ports.js';
 import type { CredentialStore, NewDomainEvent } from '../shared/ports.js';
 import { actorWith } from '../organizations/index.js';
@@ -327,6 +334,38 @@ describe('IntegrationsService', () => {
     await expect(svc.invoke('con_2', 'postMessageToChannel', {}, ADMIN)).rejects.toBeInstanceOf(
       ActionInvocationError,
     );
+    invoke.mockRestore();
+  });
+});
+
+describe('action input', () => {
+  it('answers input the action refuses as invalid input, not as a failed call', async () => {
+    const run = vi.fn(async () => ({ channels: [] }));
+    const listChannels = zodAction({
+      id: 'listChannels',
+      description: 'List channels',
+      input: z.object({ limit: z.number().int() }),
+      output: z.object({ channels: z.array(z.string()) }),
+      run,
+    });
+    const invoke = vi.spyOn(slack.actions[0]!, 'invoke').mockImplementation(listChannels.invoke);
+    const { svc } = build(
+      fakeRepo({
+        findById: vi.fn().mockResolvedValue({
+          orgId: 'org-1',
+          id: 'con_2',
+          integrationId: 'slack',
+          active: true,
+          config: { defaultChannel: '#general' },
+          credentialRef: 'crd_2',
+        }),
+      }),
+      fakeCredentials({ reveal: vi.fn().mockResolvedValue({ botToken: 't' }) }),
+    );
+    const refused = svc.invoke('con_2', 'postMessageToChannel', { limit: 'x' }, ADMIN);
+    await expect(refused).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(refused).rejects.toThrow(/limit/);
+    expect(run).not.toHaveBeenCalled();
     invoke.mockRestore();
   });
 });

@@ -217,6 +217,7 @@ export class ContentService
     requested: (string | null | undefined)[],
     attached: () => Promise<(string | null)[]>,
     user: string,
+    images = false,
   ): Promise<void> {
     const ids = [...new Set(requested.filter((id): id is string => typeof id === 'string'))];
     if (ids.length === 0) {
@@ -224,21 +225,33 @@ export class ContentService
     }
     const held = new Set(await attached());
     const added = ids.filter((id) => !held.has(id));
-    if (added.length === 0) {
+    const checked = images ? ids : added;
+    if (checked.length === 0) {
       return;
     }
     const orgId = actor.orgId;
     const found = new Map(
-      (await this.libraryAssets.libraryAssetsFor(orgId, added)).map((asset) => [asset.id, asset]),
+      (await this.libraryAssets.libraryAssetsFor(orgId, checked)).map((asset) => [asset.id, asset]),
     );
-    const missing = added.filter((id) => !found.has(id));
+    const missing = checked.filter((id) => !found.has(id));
     if (missing.length > 0) {
       this.logger.warn('library assets refused', { orgId, contentId: itemId, assetIds: missing });
       throw new ConflictError(
         `${user} can only use ready files from the media library. Not available: ${missing.join(', ')}`,
       );
     }
-    if (actor.permissions.has('media:read')) {
+    const notImages = images ? ids.filter((id) => found.get(id)?.kind !== 'image') : [];
+    if (notImages.length > 0) {
+      this.logger.warn('library assets refused — not images', {
+        orgId,
+        contentId: itemId,
+        assetIds: notImages,
+      });
+      throw new ConflictError(
+        `${user} can only use an image from the media library here. Not an image: ${notImages.join(', ')}`,
+      );
+    }
+    if (added.length === 0 || actor.permissions.has('media:read')) {
       return;
     }
     const foreign = added.filter((id) => found.get(id)?.contentId !== itemId);
@@ -347,6 +360,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.courseAssetIds(orgId, id),
       'A course',
+      true,
     );
     const { settings, ...fields } = patch;
     const course = await this.uow.run(async ({ content, outbox }) => {
@@ -463,6 +477,10 @@ export class ContentService
     this.require(actor, 'courses:write', courseId);
     const orgId = actor.orgId;
     const created = await this.uow.run(async ({ content, outbox }) => {
+      if (!(await content.findCourseById(orgId, courseId))) {
+        this.logger.warn('module create rejected — course not found', { orgId, courseId });
+        throw new NotFoundError('Course', courseId);
+      }
       const all = await content.createModule(orgId, courseId, title);
       // The list is ordered by seq and the new module is appended at max(seq)+1.
       const module = all.at(-1);
@@ -534,6 +552,25 @@ export class ContentService
     const { courseId } = await this.writableModule(moduleId, actor);
     const orgId = actor.orgId;
     const module = await this.uow.run(async ({ content, outbox }) => {
+      const currentIds = new Set(
+        (await content.listActivities(orgId, { courseIds: [courseId] }, []))
+          .filter((activity) => activity.moduleId === moduleId)
+          .map((activity) => activity.id),
+      );
+      const requestedIds = new Set(orderedIds);
+      if (
+        requestedIds.size !== orderedIds.length ||
+        requestedIds.size !== currentIds.size ||
+        !orderedIds.every((id) => currentIds.has(id))
+      ) {
+        this.logger.warn('activity reorder rejected — id set mismatch', {
+          orgId,
+          moduleId,
+          orderedIds,
+          currentIds: [...currentIds],
+        });
+        throw new ConflictError("Ordered activity ids do not match the module's activities");
+      }
       const reordered = await content.reorderActivities(orgId, courseId, moduleId, orderedIds);
       const found = reordered.find((m) => m.id === moduleId);
       if (!found) {
@@ -663,6 +700,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.downloadAssetIds(orgId, id),
       'A download',
+      true,
     );
     const download = await this.uow.run(async ({ content, outbox }) => {
       const updated = await content.updateDownload(orgId, id, patch);
@@ -833,6 +871,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.eventAssetIds(orgId, id),
       'An event',
+      true,
     );
     const { settings, ...fields } = patch;
     const { previous, event } = await this.uow.run(async ({ content, outbox }) => {
@@ -1291,6 +1330,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       async () => [(await this.repo.findCommunityById(orgId, id))?.thumbnailAssetId ?? null],
       'A community',
+      true,
     );
     const { settings, ...fields } = patch;
     const community = await this.uow.run(async ({ content, outbox }) => {
@@ -1424,6 +1464,7 @@ export class ContentService
         return current ? spaceImageIds(current) : [];
       },
       'A space',
+      true,
     );
     const space = await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);

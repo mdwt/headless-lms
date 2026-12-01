@@ -215,6 +215,9 @@ describe.skipIf(!url)('apps and domains, end to end on Postgres', () => {
     expect((created.json() as { slug: string }).slug).toMatch(
       new RegExp(`^oliver-s-studio-${tag}-[a-z0-9]{6}$`),
     );
+    expect(await sessionOrg(oliver)).toBe((created.json() as { id: string }).id);
+    const current = await call('GET', '/api/organizations/current', { as: oliver, origin: ADMIN });
+    expect(current.json()).toEqual(created.json());
   });
 
   it('lets the organization create an app, move it to another domain and create a community app', async () => {

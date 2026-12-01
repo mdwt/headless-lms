@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ConflictError } from "@headless-lms/core/shared/errors";
 import { DrizzleUnitOfWork } from "./unit-of-work.js";
-import { DbQueryError } from "./repositories/pg-errors.js";
+import { DbQueryError } from "./sql/pg-errors.js";
 import { DrizzleOutboxAppender } from "./repositories/outbox.js";
 import type { Tx } from "./client.js";
 

@@ -5,7 +5,7 @@ import { assets } from "../schema/assets.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { DbExecutor } from "../client.js";
 import { ConflictError } from "@headless-lms/core/shared/errors";
-import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 
 type Row = typeof assets.$inferSelect;
 

@@ -117,6 +117,16 @@ describe('the OpenAPI contract', () => {
     expect(missing.map((op) => op.operationId)).toEqual([]);
   });
 
+  it('declares every status its description names', () => {
+    const undeclared = operations.flatMap((op) =>
+      [...(op.description ?? '').matchAll(/(?<![\w.\-/])([45]\d\d)(?![\w.\-/])/g)]
+        .map((match) => match[1]!)
+        .filter((status) => !op.responses[status])
+        .map((status) => `${op.operationId} ${status}`),
+    );
+    expect([...new Set(undeclared)]).toEqual([]);
+  });
+
   it('describes date inputs as date-times', () => {
     const createPost = operations.find((op) => op.operationId === 'createPost')!;
     const body = createPost.requestBody!.content['application/json']!.schema as JsonSchema;
@@ -156,6 +166,45 @@ describe('the OpenAPI contract', () => {
     ]) {
       expect(ids).toContain(kept);
     }
+  });
+
+  it('names in the community reads only the fields they return', () => {
+    for (const id of ['getCommunity', 'listCommunities']) {
+      const op = operations.find((one) => one.operationId === id)!;
+      const fields = new Set<string>();
+      const collect = (schema: JsonSchema | undefined): void => {
+        if (!schema) {
+          return;
+        }
+        for (const [name, field] of Object.entries(schema.properties ?? {})) {
+          fields.add(name);
+          collect(field);
+        }
+        collect(schema.items);
+      };
+      collect(op.responses['200']!.content!['application/json']!.schema);
+      const named = [...(op.description ?? '').matchAll(/`([a-z][a-zA-Z]+)`/g)].map((m) => m[1]!);
+      const params = ['search', 'status', 'permitted', 'sort'];
+      expect(named.filter((name) => !fields.has(name) && !params.includes(name))).toEqual([]);
+    }
+  });
+
+  it('bounds every progress percentage of a course to 0 to 100', () => {
+    const response = (id: string) =>
+      operations.find((op) => op.operationId === id)!.responses['200']!.content![
+        'application/json'
+      ]!.schema;
+    for (const progress of [
+      response('listCourseLearners').properties!.rows!.items!.properties!.progress!,
+      response('getCourseProgress').properties!.progress!,
+    ]) {
+      expect(progress).toMatchObject({ minimum: 0, maximum: 100 });
+    }
+  });
+
+  it('declares the event calendar file as text/calendar', () => {
+    const op = operations.find((one) => one.operationId === 'getEventCalendar')!;
+    expect(Object.keys(op.responses['200']!.content!)).toEqual(['text/calendar']);
   });
 
   it('lists null among the values of a nullable enum', () => {

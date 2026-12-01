@@ -87,10 +87,10 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       operationId: 'createModule',
       tags,
       summary: 'Add a module',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Adds an empty module after the last one and emits \`content.course.module.created\`. ${TREE}`,
+      description: `Requires \`courses:write\` on the course (403 otherwise). Adds an empty module after the last one and emits \`content.course.module.created\`. ${TREE} 404 when the course does not exist.`,
       params: CourseIdPathParam,
       body: CreateModule,
-      response: { 200: ModuleList, ...refusals(403) },
+      response: { 200: ModuleList, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

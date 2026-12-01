@@ -21,6 +21,7 @@ import {
   getMemberNotificationSettings,
 } from "./identity/notification-settings.js";
 import { toDate } from "../sql/values.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface IdentityQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;
@@ -127,3 +128,5 @@ export class DrizzleIdentityQueries implements IdentityQueries {
     }));
   }
 }
+
+translateDbErrors(DrizzleIdentityQueries);

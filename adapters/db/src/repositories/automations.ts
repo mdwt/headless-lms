@@ -26,7 +26,7 @@ import type {
 import { automations } from "../schema/automations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { translateDbErrors } from "./pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 import * as notificationQueries from "./automations/notifications.js";
 import * as runQueries from "./automations/runs.js";
 

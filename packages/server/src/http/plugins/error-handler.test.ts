@@ -16,7 +16,7 @@ import {
 import { AutomationKindMismatchError, ReservedActionError } from '@headless-lms/core/automations';
 import { validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { errorHandler, notFoundHandler } from './error-handler.js';
+import { errorHandler, frameworkErrorHandler, notFoundHandler } from './error-handler.js';
 
 let app: FastifyInstance;
 
@@ -214,5 +214,53 @@ describe('central error handler', () => {
     const res = await app.inject({ method: 'GET', url: '/nowhere' });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: 'not_found', message: 'No route for GET /nowhere' });
+  });
+});
+
+describe('framework error handler', () => {
+  let framed: FastifyInstance;
+  const logged: { msg: string; status?: number; error?: string }[] = [];
+
+  beforeAll(async () => {
+    framed = Fastify({
+      logger: {
+        level: 'info',
+        stream: { write: (line: string) => void logged.push(JSON.parse(line)) },
+      },
+      requestIdHeader: 'x-request-id',
+      frameworkErrors: frameworkErrorHandler,
+    });
+    framed.get('/items/:itemId', async () => ({ ok: true }));
+    await framed.ready();
+  });
+
+  afterAll(async () => {
+    await framed.close();
+  });
+
+  it('answers a path parameter over the length limit with 400 bad_request and the request id', async () => {
+    const res = await framed.inject({
+      method: 'GET',
+      url: `/items/${'a'.repeat(600)}`,
+      headers: { 'x-request-id': 'req-long' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: 'bad_request',
+      message: 'A path parameter is longer than 100 characters',
+    });
+    expect(res.headers['x-request-id']).toBe('req-long');
+    expect(
+      logged.some(
+        (line) =>
+          line.msg.endsWith('refused') && line.status === 400 && line.error === 'bad_request',
+      ),
+    ).toBe(true);
+  });
+
+  it('answers a malformed percent-encoding with 400 bad_request and no framework code', async () => {
+    const res = await framed.inject({ method: 'GET', url: '/items/%zz' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'bad_request', message: 'The path is not a valid URL' });
   });
 });

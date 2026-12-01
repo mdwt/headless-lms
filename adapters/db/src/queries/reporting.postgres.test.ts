@@ -7,6 +7,7 @@ import { orgRoleSet } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
+import { DbQueryError } from "../sql/pg-errors.js";
 import { DrizzleReportingQueries } from "./reporting.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -108,7 +109,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
     orgId: string,
     communityId: string,
     spaceId: string,
-    orgUserId: string,
+    orgUserId: string | null,
     age: string,
     status = "published",
   ): Promise<string> {
@@ -121,7 +122,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
     return id;
   }
 
-  async function comment(postId: string, orgUserId: string, age: string): Promise<string> {
+  async function comment(postId: string, orgUserId: string | null, age: string): Promise<string> {
     const id = genId("comment");
     await pool.query(
       `insert into comments (org_id, id, post_id, community_id, org_user_id, body, created_at)
@@ -135,7 +136,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
     orgId: string,
     communityId: string,
     chatId: string,
-    orgUserId: string,
+    orgUserId: string | null,
     age: string,
     deleted = false,
   ): Promise<string> {
@@ -353,6 +354,22 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
       }
     });
 
+    it("does not count content whose author was removed as an active member", async () => {
+      const orphan = await post(org, items.circle, spaces.general, null, "1 day");
+      const reply = await comment(orphan, null, "1 day");
+      const sent = await message(org, items.circle, chats.circle, null, "1 day");
+      try {
+        expect(await queries.getCommunityAnalytics(items.circle, scope)).toMatchObject({
+          activeMembers: 4,
+          messagesSent: 4,
+        });
+      } finally {
+        await pool.query("delete from messages where org_id = $1 and id = $2", [org, sent]);
+        await pool.query("delete from comments where org_id = $1 and id = $2", [org, reply]);
+        await pool.query("delete from posts where org_id = $1 and id = $2", [org, orphan]);
+      }
+    });
+
     it("answers a community with no activity with zeros", async () => {
       expect(await queries.getCommunityAnalytics(items.other, scope)).toEqual({
         communityId: items.other,
@@ -372,6 +389,15 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
           NotFoundError,
         );
       }
+    });
+
+    it("fails with a DbQueryError that leaves out the bind parameters", async () => {
+      const error = await queries
+        .getCommunityAnalytics("cmy_private\u0000value", scope)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(DbQueryError);
+      expect((error as DbQueryError).message).not.toContain("private");
+      expect((error as DbQueryError).message).not.toContain(org);
     });
 
     it("reads one organization only", async () => {

@@ -33,6 +33,11 @@ export class NotificationsServiceImpl implements NotificationsService {
         }),
       ]);
     });
+    this.logger.info('notification marked read', {
+      orgId: actor.orgId,
+      userId: actor.userId,
+      notificationId,
+    });
   }
 
   async markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }> {
@@ -49,7 +54,7 @@ export class NotificationsServiceImpl implements NotificationsService {
       }
       return count;
     });
-    this.logger.debug('notifications marked read', {
+    this.logger.info('notifications marked read', {
       orgId: actor.orgId,
       userId: actor.userId,
       marked,

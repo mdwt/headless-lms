@@ -546,7 +546,7 @@ export class Organizations {
   /**
    * Create an organization and make it active
    *
-   * For any signed-in person, including one with no organization yet. The caller becomes its owner. The organization starts with no app; create one with `POST /api/apps`. 400 when the slug is in use.
+   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
    */
   public static createOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1262,7 +1262,7 @@ export class People {
   /**
    * Accept an invite with the signed-in account
    *
-   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
+   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
    */
   public static acceptInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3157,7 +3157,7 @@ export class Content {
   /**
    * Add a module
    *
-   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them.
+   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course does not exist.
    */
   public static createModule<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3471,7 +3471,9 @@ export class Content {
   public static createActivity<ThrowOnError extends boolean = false>(
     parameters: {
       moduleId: string;
-      settings?: JsonValueInput;
+      settings?: {
+        [key: string]: JsonValueInput;
+      } | null;
       assetIds?: Array<string>;
     },
     options?: Options<never, ThrowOnError>,
@@ -3634,7 +3636,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount` and `spaceCount`. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3662,7 +3664,7 @@ export class Communities {
   /**
    * Update a community
    *
-   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library file.
+   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library image.
    */
   public static updateCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3942,7 +3944,7 @@ export class Communities {
   /**
    * Update a space
    *
-   * Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library file.
+   * Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library image.
    */
   public static updateSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4319,7 +4321,7 @@ export class Communities {
   /**
    * Add a person to a space
    *
-   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space, or it is a `by_invite` space the caller cannot open. 409 when the space is open to all members, the person already has a place in it, or the space is full.
    */
   public static addSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4360,7 +4362,7 @@ export class Communities {
   /**
    * Invite a person into a space
    *
-   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is not `by_invite` or the person already has a place in it.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space, or it is a `by_invite` space the caller cannot open. 409 when the space is not `by_invite` or the person already has a place in it.
    */
   public static inviteSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4401,7 +4403,7 @@ export class Communities {
   /**
    * Approve a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space, it is a `by_invite` space the caller cannot open, or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
    */
   public static approveSpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4437,7 +4439,7 @@ export class Communities {
   /**
    * Decline a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space or the person has no open request. 409 when the person is already a member.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space, it is a `by_invite` space the caller cannot open, or the person has no open request. 409 when the person is already a member.
    */
   public static declineSpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4473,7 +4475,7 @@ export class Communities {
   /**
    * Remove a person from a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space, it is a `by_invite` space the caller cannot open, or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
    */
   public static removeSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4858,7 +4860,7 @@ export class Events {
   /**
    * Update an event
    *
-   * Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library file.
+   * Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library image.
    */
   public static updateEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7986,7 +7988,7 @@ export class Integrations {
   /**
    * Invoke one of a connection's actions
    *
-   * Requires `integrations:write`; 403 without it. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as `output`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.
+   * Requires `integrations:write`; 403 without it. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as `output`. 400 when the input does not fit the action's input schema, naming the fields; 404 when the connection or action does not exist; 409 when the connection is inactive; 502 `action_failed` when the integration's service fails or answers unexpectedly.
    */
   public static invokeConnectionAction<ThrowOnError extends boolean = false>(
     parameters: {

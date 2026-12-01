@@ -1,7 +1,9 @@
-import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
+  ChatGuard,
   ChatUnread,
+  MessageGuard,
   MessageReactions,
   ReactionChange,
 } from "@headless-lms/core/discussion";
@@ -175,11 +177,23 @@ export async function updateChat(
   orgId: string,
   id: string,
   patch: Partial<Pick<Chat, "status" | "lockedAt" | "lockedBy">>,
+  guard: ChatGuard = {},
 ): Promise<Chat | null> {
   const [row] = await db
     .update(chats)
     .set({ ...patch, updatedAt: new Date() })
-    .where(and(eq(chats.orgId, orgId), eq(chats.id, id)))
+    .where(
+      and(
+        eq(chats.orgId, orgId),
+        eq(chats.id, id),
+        guard.status === undefined ? undefined : eq(chats.status, guard.status),
+        guard.locked === undefined
+          ? undefined
+          : guard.locked
+            ? isNotNull(chats.lockedAt)
+            : isNull(chats.lockedAt),
+      ),
+    )
     .returning();
   return row ? toChat(row) : null;
 }
@@ -268,8 +282,8 @@ export async function markLeftChat(
   chatId: string,
   orgUserId: string,
   leftAt: Date,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const left = await db
     .update(chatUsers)
     .set({ leftAt, updatedAt: new Date() })
     .where(
@@ -277,9 +291,15 @@ export async function markLeftChat(
         eq(chatUsers.orgId, orgId),
         eq(chatUsers.chatId, chatId),
         eq(chatUsers.orgUserId, orgUserId),
+        isNull(chatUsers.leftAt),
       ),
-    );
+    )
+    .returning({ orgUserId: chatUsers.orgUserId });
+  if (left.length === 0) {
+    return false;
+  }
   await touch(db, orgId, chatId);
+  return true;
 }
 
 export async function setChatRead(
@@ -393,11 +413,23 @@ export async function updateMessage(
   orgId: string,
   id: string,
   patch: Partial<Pick<Message, "body" | "editedAt" | "deletedAt">>,
+  guard: MessageGuard = {},
 ): Promise<Message | null> {
   const [row] = await db
     .update(messages)
     .set({ ...patch, updatedAt: new Date() })
-    .where(and(eq(messages.orgId, orgId), eq(messages.id, id)))
+    .where(
+      and(
+        eq(messages.orgId, orgId),
+        eq(messages.id, id),
+        guard.deleted === undefined
+          ? undefined
+          : guard.deleted
+            ? isNotNull(messages.deletedAt)
+            : isNull(messages.deletedAt),
+        guard.bodyOtherThan === undefined ? undefined : ne(messages.body, guard.bodyOtherThan),
+      ),
+    )
     .returning();
   if (!row) {
     return null;

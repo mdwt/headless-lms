@@ -28,7 +28,7 @@ import {
 import { grantExpired, grantIsActive } from "../sql/grants.js";
 import { textArray } from "../sql/values.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 
 function at(date: Date): SQL {

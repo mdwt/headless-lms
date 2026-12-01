@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../shared/errors.js';
+import { createCapturingLogger } from '../../shared/logger.js';
 import type { NewDomainEvent } from '../../shared/ports.js';
 import { NotificationsServiceImpl } from './service.js';
 import { actorWith } from '../../organizations/index.js';
@@ -38,10 +39,26 @@ function build(repo: Repo, failAppend = false) {
       return result;
     },
   };
-  return { svc: new NotificationsServiceImpl({ uow }), appended };
+  return { svc: new NotificationsServiceImpl({ uow }), appended, uow };
 }
 
 describe('NotificationsService', () => {
+  it('logs each read mark at info', async () => {
+    const { logger, entries } = createCapturingLogger();
+    const repo = fakeRepo({ markAllRead: vi.fn(async () => 3) });
+    const svc = new NotificationsServiceImpl({ uow: build(repo).uow, logger });
+    await svc.markRead('ntf_1', ACTOR);
+    await svc.markAllRead({}, ACTOR);
+    expect(entries.map((entry) => [entry.level, entry.msg, entry.meta])).toEqual([
+      [
+        'info',
+        'notification marked read',
+        { orgId: 'org_1', userId: 'usr_1', notificationId: 'ntf_1' },
+      ],
+      ['info', 'notifications marked read', { orgId: 'org_1', userId: 'usr_1', marked: 3 }],
+    ]);
+  });
+
   it('marks only the acting member’s notifications, never another member’s', async () => {
     const repo = fakeRepo({
       markRead: vi.fn(async (_orgId, userId, id) => userId === 'usr_james' && id === 'ntf_james'),

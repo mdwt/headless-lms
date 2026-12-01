@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createRootLogger } from "./index.js";
+import { requestLogContext } from "./request-context.js";
 
 /** Collect pino's JSON output lines synchronously. */
 function collector() {
@@ -40,6 +41,20 @@ describe("createRootLogger / PinoLogger", () => {
     const { logger } = createRootLogger("debug", out.stream);
     logger.child({ name: "content" }).debug("x");
     expect(out.lines()[0]?.name).toBe("content");
+  });
+
+  it("writes a request field once when a child logger is bound to it too", () => {
+    const chunks: string[] = [];
+    const { instance } = createRootLogger("info", {
+      write: (chunk: string) => void chunks.push(chunk),
+    });
+    requestLogContext.run({ reqId: "req-1", orgId: "org_1" }, () => {
+      instance.child({ reqId: "req-1" }).info("refused");
+      instance.info("plain");
+    });
+    expect(chunks[0]?.match(/"reqId"/g)).toHaveLength(1);
+    expect(JSON.parse(chunks[0]!)).toMatchObject({ reqId: "req-1", orgId: "org_1" });
+    expect(JSON.parse(chunks[1]!)).toMatchObject({ reqId: "req-1", orgId: "org_1" });
   });
 
   it("serializes Error under the err key", () => {

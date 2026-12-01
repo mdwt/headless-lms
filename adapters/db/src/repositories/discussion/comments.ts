@@ -93,6 +93,7 @@ export async function updateComment(
   orgId: string,
   id: string,
   patch: Partial<Pick<Comment, "body" | "status" | "removedBy" | "updatedAt">>,
+  status?: Comment["status"],
 ): Promise<Comment | null> {
   const [row] = await db
     .update(comments)
@@ -101,7 +102,13 @@ export async function updateComment(
       ...("status" in patch ? { status: patch.status } : {}),
       ...("removedBy" in patch ? { removedBy: patch.removedBy ?? null } : {}),
     })
-    .where(and(eq(comments.orgId, orgId), eq(comments.id, id)))
+    .where(
+      and(
+        eq(comments.orgId, orgId),
+        eq(comments.id, id),
+        status === undefined ? undefined : eq(comments.status, status),
+      ),
+    )
     .returning();
   return row ? toComment(row) : null;
 }

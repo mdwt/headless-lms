@@ -14,6 +14,7 @@ import {
   openItems,
 } from "./access.js";
 import type { QueryDb } from "./db.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface ReportingQueryPorts {
   roles: OrgRoleSet;
@@ -133,7 +134,7 @@ export class DrizzleReportingQueries implements ReportingQueries {
           where ou.org_id = ${orgId}
             and ${communityMember(peopleStanding(this.ports.roles.defaults, orgId, sql`ou.id`), community)}
         ) as member_count,
-        (select count(*)::int from author) as active_members,
+        (select count(author.org_user_id)::int from author) as active_members,
         (
           select count(*)::int from messages m
           where m.org_id = ${orgId} and m.community_id = ${community}
@@ -163,3 +164,5 @@ export class DrizzleReportingQueries implements ReportingQueries {
     };
   }
 }
+
+translateDbErrors(DrizzleReportingQueries);

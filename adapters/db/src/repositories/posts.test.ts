@@ -55,6 +55,30 @@ describe("DrizzleDiscussionRepository.updateIf", () => {
   });
 });
 
+describe("DrizzleDiscussionRepository.updatePostIf flags", () => {
+  it("matches the pin, comment and reaction settings the guard names, null included", async () => {
+    const statements: { text: string; params: unknown[] }[] = [];
+    const client = {
+      async query(config: string | { text: string }, params: unknown[] = []) {
+        statements.push({ text: typeof config === "string" ? config : config.text, params });
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const repo = new DrizzleDiscussionRepository(drizzle({ client: client as never }));
+    await expect(
+      repo.updatePostIf(
+        "org1",
+        "pst_1",
+        { status: "published", pinned: false, commentsClosed: null, reactionsEnabled: true },
+        { pinned: true },
+      ),
+    ).resolves.toBeNull();
+    expect(statements[0]?.text).toMatch(
+      /"posts"\."status" = \$\d+ and "posts"\."pinned" = \$\d+ and "posts"\."comments_closed" is null and "posts"\."reactions_enabled" = \$\d+\)/,
+    );
+  });
+});
+
 describe("DrizzleDiscussionRepository.publishedBetween", () => {
   it("lists the community's posts published after from and up to to, with their comment counts", async () => {
     const statements: { text: string; params: unknown[] }[] = [];

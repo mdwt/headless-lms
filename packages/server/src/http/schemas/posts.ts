@@ -166,7 +166,7 @@ export const SetPostReactions = z
   .strict();
 export const FlagReason = z
   .object({
-    reason: z.string().trim().min(1).max(1_000).describe('Why the post needs a moderator.'),
+    reason: z.string().trim().min(1).max(1_000).describe('Why it needs a moderator.'),
   })
   .strict();
 export const ResolvePostFlags = z

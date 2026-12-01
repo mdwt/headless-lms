@@ -153,6 +153,7 @@ export async function listTools(ctx: ToolContext, tools: readonly Tool[] = TOOLS
     name: string;
     annotations?: Record<string, unknown>;
     inputSchema: { type?: string; properties?: Record<string, unknown> };
+    outputSchema?: { type?: string; properties?: Record<string, unknown> };
   }>;
 }
 

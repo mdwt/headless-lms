@@ -264,7 +264,7 @@ const REPOSITORY_SCHEMA = [
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
 ];
 
-const REPOSITORY_HELPERS = ["deep-merge.ts", "inserted-row.ts", "pg-errors.ts"];
+const REPOSITORY_HELPERS = ["deep-merge.ts", "inserted-row.ts"];
 
 function repositoryFiles(dir = "") {
   return fs

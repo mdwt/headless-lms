@@ -5,6 +5,7 @@ import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { ConnectionDetail, ConnectionListItem } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
 import { toDate } from "../sql/values.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 type ConnectionRecord = {
   org_id: string;
@@ -50,3 +51,5 @@ export class DrizzleIntegrationsQueries implements IntegrationsQueries {
     }));
   }
 }
+
+translateDbErrors(DrizzleIntegrationsQueries);

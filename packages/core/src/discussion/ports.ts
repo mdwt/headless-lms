@@ -124,6 +124,7 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
+    status?: Comment['status'],
   ): Promise<Comment | null>;
   setCommentReaction(
     orgId: string,
@@ -188,12 +189,13 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Chat, 'status' | 'lockedAt' | 'lockedBy'>>,
+    guard?: ChatGuard,
   ): Promise<Chat | null>;
   findChat(orgId: string, id: string): Promise<Chat | null>;
   chatParticipants(orgId: string, chatId: string): Promise<ChatUser[]>;
   activeChatParticipants(orgId: string, chatId: string): Promise<string[]>;
   joinChat(orgId: string, user: ChatUser): Promise<void>;
-  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void>;
+  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<boolean>;
   /** Moves the read mark to the message only when it is newer (by created
    *  time, then id) than the current one. True when it moved. */
   setChatRead(
@@ -214,6 +216,7 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>,
+    guard?: MessageGuard,
   ): Promise<Message | null>;
   findMessage(orgId: string, id: string): Promise<Message | null>;
   latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
@@ -407,10 +410,23 @@ export interface PostService {
   find(orgId: string, postId: string): Promise<Post | null>;
 }
 
+export interface ChatGuard {
+  status?: Chat['status'];
+  locked?: boolean;
+}
+
+export interface MessageGuard {
+  deleted?: boolean;
+  bodyOtherThan?: string;
+}
+
 export interface PostGuard {
   status: PostStatus;
   scheduledAt?: Date;
   dueBy?: Date;
+  pinned?: boolean;
+  commentsClosed?: boolean | null;
+  reactionsEnabled?: boolean | null;
 }
 
 export interface DigestScheduleReader {

@@ -27,6 +27,7 @@ import { getOrganization } from "./organizations/organization.js";
 import { getPerson, listPeople } from "./organizations/people.js";
 import { listRoleHolders } from "./organizations/role-holders.js";
 import { getRole, listRoles } from "./organizations/roles.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 export interface OrganizationsQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
@@ -79,3 +80,5 @@ export class DrizzleOrganizationsQueries implements OrganizationsQueries {
     return getOrgNotificationCategories(this.db, this.ports.categoryLists, scope);
   }
 }
+
+translateDbErrors(DrizzleOrganizationsQueries);

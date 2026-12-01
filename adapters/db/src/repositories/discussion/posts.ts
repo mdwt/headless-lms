@@ -124,6 +124,17 @@ export async function updatePostIf(
         eq(posts.status, guard.status),
         guard.scheduledAt === undefined ? undefined : eq(posts.scheduledAt, guard.scheduledAt),
         guard.dueBy === undefined ? undefined : lte(posts.scheduledAt, guard.dueBy),
+        guard.pinned === undefined ? undefined : eq(posts.pinned, guard.pinned),
+        guard.commentsClosed === undefined
+          ? undefined
+          : guard.commentsClosed === null
+            ? isNull(posts.commentsClosed)
+            : eq(posts.commentsClosed, guard.commentsClosed),
+        guard.reactionsEnabled === undefined
+          ? undefined
+          : guard.reactionsEnabled === null
+            ? isNull(posts.reactionsEnabled)
+            : eq(posts.reactionsEnabled, guard.reactionsEnabled),
       ),
     )
     .returning();
