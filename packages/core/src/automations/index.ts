@@ -28,11 +28,7 @@ export {
 export { RECIPIENT_RULES } from './notifications/rules/index.js';
 export { NOTIFICATION_TYPES } from './notifications/types.js';
 export { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './notifications/defaults.js';
-export {
-  MENTION_PATTERN,
-  UNNAMED_MENTION,
-  notificationExcerpt,
-} from './notifications/excerpt.js';
+export { MENTION_PATTERN, UNNAMED_MENTION, notificationExcerpt } from './notifications/excerpt.js';
 export type { CommunityMailReads, GrantWriter } from './community-mail.js';
 export { automationEvents } from './events.js';
 export {

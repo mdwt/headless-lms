@@ -74,8 +74,7 @@ type NotificationRecord = ItemColumns<"subject"> &
   };
 
 type PagedRecord = Counted & { unread: number } & (
-    | NotificationRecord
-    | { [K in keyof NotificationRecord]: null }
+    NotificationRecord | { [K in keyof NotificationRecord]: null }
   );
 
 type CountsRecord = {

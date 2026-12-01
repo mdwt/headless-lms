@@ -3,7 +3,13 @@ import { digestScheduleSchema } from './content.js';
 import { notificationCategoryKeySchema, notificationChannelKeySchema } from './notifications.js';
 import { idSchema } from './shared.js';
 
-export const channelSourceSchema = z.enum(['locked', 'space', 'community', 'spaceDefault', 'default']);
+export const channelSourceSchema = z.enum([
+  'locked',
+  'space',
+  'community',
+  'spaceDefault',
+  'default',
+]);
 
 export const notificationSettingChannelSchema = z
   .object({
@@ -19,7 +25,9 @@ export const notificationSettingChannelSchema = z
     source: channelSourceSchema.describe(
       'Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default',
     ),
-    locked: z.boolean().describe('True when the category fixes the channel and no one can change it'),
+    locked: z
+      .boolean()
+      .describe('True when the category fixes the channel and no one can change it'),
   })
   .strict();
 export type NotificationSettingChannel = z.infer<typeof notificationSettingChannelSchema>;

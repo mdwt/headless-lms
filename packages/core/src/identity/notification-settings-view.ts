@@ -6,7 +6,11 @@ import type {
 } from '../types/index.js';
 import type { ChannelRegistry, NotificationTypeRegistry } from '../shared/ports.js';
 import { resolveChannels } from '../shared/notification-settings.js';
-import { channelOrder, offeringConfigured, storedCategoryList } from '../shared/notification-categories.js';
+import {
+  channelOrder,
+  offeringConfigured,
+  storedCategoryList,
+} from '../shared/notification-categories.js';
 
 export interface NotificationSettingsCatalog {
   types: Pick<NotificationTypeRegistry, 'defaults'>;

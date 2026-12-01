@@ -13,8 +13,7 @@ import {
 const CHANNELS =
   'Each category carries the channels it offers on this deployment (in-app first, then email, push and any other), each with `enabled`, `source` (`locked`, `space`, `community`, `spaceDefault` or `default`), `locked`, and `default`, what the channel would be without your own setting at that level.';
 
-const APPLIES =
-  'A category whose only reason is moderating is left out unless you moderate';
+const APPLIES = 'A category whose only reason is moderating is left out unless you moderate';
 
 export async function memberNotificationSettingsRoutes(
   app: FastifyInstance,

@@ -81,7 +81,12 @@ describe('notificationSettingsCategories', () => {
       inputOf({
         settings: [
           setting({}),
-          setting({ category: 'new_posts', spaceId: 'spc_practice', channel: 'push', enabled: true }),
+          setting({
+            category: 'new_posts',
+            spaceId: 'spc_practice',
+            channel: 'push',
+            enabled: true,
+          }),
           setting({ category: 'new_posts', channel: 'inApp', enabled: true }),
         ],
       }),
@@ -118,7 +123,13 @@ describe('notificationSettingsCategories', () => {
             spaceId: 'spc_announcements',
             name: 'Announcements',
             channels: [
-              { channel: 'inApp', enabled: true, source: 'community', locked: false, default: true },
+              {
+                channel: 'inApp',
+                enabled: true,
+                source: 'community',
+                locked: false,
+                default: true,
+              },
               {
                 channel: 'push',
                 enabled: true,
@@ -132,7 +143,13 @@ describe('notificationSettingsCategories', () => {
             spaceId: 'spc_practice',
             name: 'Practice',
             channels: [
-              { channel: 'inApp', enabled: true, source: 'community', locked: false, default: true },
+              {
+                channel: 'inApp',
+                enabled: true,
+                source: 'community',
+                locked: false,
+                default: true,
+              },
               { channel: 'push', enabled: true, source: 'space', locked: false, default: false },
             ],
           },
@@ -153,7 +170,12 @@ describe('notificationSettingsCategories', () => {
             channel: 'push',
             enabled: false,
           }),
-          setting({ category: 'new_posts', spaceId: 'spc_practice', channel: 'push', enabled: true }),
+          setting({
+            category: 'new_posts',
+            spaceId: 'spc_practice',
+            channel: 'push',
+            enabled: true,
+          }),
         ],
       }),
     );
@@ -239,7 +261,8 @@ describe('notificationSettingsCategories', () => {
   it('leaves the review category out for a member who moderates nothing', () => {
     const defaults: NotificationSettingsCatalog = {
       types: {
-        defaults: (scope) => (scope === 'org' ? DEFAULT_ORG_CATEGORIES : DEFAULT_COMMUNITY_CATEGORIES),
+        defaults: (scope) =>
+          scope === 'org' ? DEFAULT_ORG_CATEGORIES : DEFAULT_COMMUNITY_CATEGORIES,
       },
       channels: { list: () => ['inApp', 'email', 'push'] },
     };

@@ -34,7 +34,11 @@ describe('identityQueryAccess', () => {
 
   it('applies the moderator reason in the org list to whoever moderates a course', () => {
     const james = actorWith({ id: 'ou_james', orgId: 'org_acme' });
-    const emma = actorWith({ id: 'ou_emma', orgId: 'org_acme', content: { crs_1: ['courses:moderate'] } });
+    const emma = actorWith({
+      id: 'ou_emma',
+      orgId: 'org_acme',
+      content: { crs_1: ['courses:moderate'] },
+    });
 
     expect(identityQueryAccess.getNotificationSettings(james)).toEqual({
       orgId: 'org_acme',

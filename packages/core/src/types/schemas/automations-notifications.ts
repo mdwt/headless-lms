@@ -57,7 +57,9 @@ export const notificationListItemSchema = z
   .object({
     id: idSchema,
     type: notificationTypeKeySchema.describe('The notification type, such as `post.replied`'),
-    scope: notificationScopeSchema.describe('Where it happened: the org, a community, a space or a chat'),
+    scope: notificationScopeSchema.describe(
+      'Where it happened: the org, a community, a space or a chat',
+    ),
     reasons: z
       .array(reasonSchema)
       .describe('Every reason the person was told, such as being the post author and following it'),
@@ -77,7 +79,9 @@ export const notificationListItemSchema = z
     space: z
       .object({ id: idSchema, name: z.string() })
       .nullable()
-      .describe('The space it happened in. Null outside a space and when you can no longer open it'),
+      .describe(
+        'The space it happened in. Null outside a space and when you can no longer open it',
+      ),
     actor: notificationActorSchema
       .nullable()
       .describe('Who acted. Null when no one did, or the person was deleted'),
