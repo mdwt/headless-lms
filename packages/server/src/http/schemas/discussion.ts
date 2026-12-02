@@ -14,7 +14,14 @@ import {
   idSchema,
 } from '@headless-lms/core/schemas';
 import { z } from 'zod';
-import { DateTimeInput, ListQuery, queryBoolean, type Matches, paginated } from './shared.js';
+import {
+  DateTimeInput,
+  ListQuery,
+  queryBoolean,
+  queryNumber,
+  type Matches,
+  paginated,
+} from './shared.js';
 
 export const CommentStatus = commentStatusSchema;
 export type CommentStatus = z.infer<typeof CommentStatus>;
@@ -94,21 +101,12 @@ type _CommentsConfigMatchesDomain = Matches<DomainCommentSettings, CommentsConfi
 
 export const CommentThreadsQuery = z
   .object({
-    page: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .default(1)
-      .describe('Which page of top-level comments, from 1.'),
-    pageSize: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(100)
-      .default(20)
-      .describe(
-        'How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.',
-      ),
+    page: queryNumber(z.number().int().min(1).default(1)).describe(
+      'Which page of top-level comments, from 1.',
+    ),
+    pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+      'How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.',
+    ),
   })
   .strict();
 export type CommentThreadsQuery = z.infer<typeof CommentThreadsQuery>;

@@ -15,7 +15,14 @@ import {
   grantStatusSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { DateTimeInput, ListQuery, manyOf, paginated, type Matches } from './shared.js';
+import {
+  DateTimeInput,
+  ListQuery,
+  manyOf,
+  paginated,
+  queryNumber,
+  type Matches,
+} from './shared.js';
 
 export const GrantStatus = grantStatusSchema;
 export type GrantStatus = z.infer<typeof GrantStatus>;
@@ -80,13 +87,9 @@ export const EnrollmentSeries = z.array(EnrollmentPoint);
 export type EnrollmentSeries = z.infer<typeof EnrollmentSeries>;
 
 export const EnrollmentSeriesQuery = z.strictObject({
-  days: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(365)
-    .default(30)
-    .describe('How many days the series covers, ending today in UTC. 30 when absent.'),
+  days: queryNumber(z.number().int().min(1).max(365).default(30)).describe(
+    'How many days the series covers, ending today in UTC. 30 when absent.',
+  ),
   contentId: idSchema
     .optional()
     .describe(

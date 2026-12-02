@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  callTool,
   listTools,
   runCase,
   toolContext,
@@ -212,5 +213,39 @@ describe('student, access and analytics tools', () => {
     expect(JSON.stringify(grant?.inputSchema.properties?.expiresAt)).toContain(
       '"format":"date-time"',
     );
+  });
+
+  it('refuses a boolean for a number without calling', async () => {
+    for (const [tool, args] of [
+      ['get_enrollment_trend', { days: true }],
+      ['list_course_learners', { courseId: 'crs_1', page: true }],
+      ['list_course_learners', { courseId: 'crs_1', pageSize: true }],
+    ] as const) {
+      const calls: unknown[][] = [];
+      const record = async (...args: unknown[]) => {
+        calls.push(args);
+        return SERIES;
+      };
+      const ctx = toolContext(
+        fakeContainer({
+          queries: {
+            entitlements: { listEnrollmentSeries: record, listCourseLearners: record },
+          },
+        }),
+      );
+      const result = await callTool(tool, args, ctx, peopleTools);
+      expect(result.isError, `${tool} ${JSON.stringify(args)}`).toBe(true);
+      expect(result.content[0]?.text).toMatch(/^Invalid input/);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it('lists the number inputs as numbers', async () => {
+    const tools = await listTools(toolContext(fakeContainer()), peopleTools);
+    const trend = tools.find((tool) => tool.name === 'get_enrollment_trend');
+    const learners = tools.find((tool) => tool.name === 'list_course_learners');
+    expect(trend?.inputSchema.properties?.days).toMatchObject({ type: 'integer' });
+    expect(learners?.inputSchema.properties?.page).toMatchObject({ type: 'integer' });
+    expect(learners?.inputSchema.properties?.pageSize).toMatchObject({ type: 'integer' });
   });
 });

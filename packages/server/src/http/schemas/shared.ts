@@ -68,34 +68,37 @@ export function refusals<S extends RefusalStatus>(...statuses: S[]): RefusalBodi
 /** An RFC 3339 date-time in a request, such as `2026-10-29T12:00:00Z`, read as a Date. */
 export const DateTimeInput = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
 
+export function queryNumber<T extends z.ZodType<number, number | undefined>>(schema: T) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' && value.trim().length > 0 ? Number(value) : value),
+    schema,
+  );
+}
+
 /** Page position only, for lists that take no search or sort. */
 export const PageQuery = z
   .object({
-    page: z.coerce.number().int().min(1).default(1).describe('The page to return, counted from 1.'),
-    pageSize: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(100)
-      .default(20)
-      .describe('Rows per page, 1 to 100; 20 unless given.'),
+    page: queryNumber(z.number().int().min(1).default(1)).describe(
+      'The page to return, counted from 1.',
+    ),
+    pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+      'Rows per page, 1 to 100; 20 unless given.',
+    ),
   })
   .strict();
 export type PageQuery = z.infer<typeof PageQuery>;
 
 /**
- * Common list query for page-based collections. `z.coerce` because query-string
+ * Common list query for page-based collections. `queryNumber` because query-string
  * values arrive as strings; defaults make the params optional for callers.
  */
 export const ListQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1).describe('The page to return, counted from 1.'),
-  pageSize: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .default(20)
-    .describe('Rows per page, 1 to 100; 20 unless given.'),
+  page: queryNumber(z.number().int().min(1).default(1)).describe(
+    'The page to return, counted from 1.',
+  ),
+  pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+    'Rows per page, 1 to 100; 20 unless given.',
+  ),
   search: z
     .string()
     .trim()

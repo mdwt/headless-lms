@@ -274,6 +274,15 @@ describe('grant list route', () => {
     expect(calls).toEqual([]);
   });
 
+  it('refuses a page or a page size that is not a number', async () => {
+    for (const query of ['page=true', 'pageSize=true', 'page=', 'pageSize=five']) {
+      const res = await app.inject({ method: 'GET', url: `/api/entitlements?${query}` });
+      expect(res.statusCode, query).toBe(400);
+      expect(res.json().message, query).toMatch(/^querystring\.page(Size)?: must be a number$/);
+    }
+    expect(calls).toEqual([]);
+  });
+
   it("opens one course's grants to a caller who holds progress:read on it, and nothing else", async () => {
     actor = INSTRUCTOR;
     const own = await app.inject({ method: 'GET', url: '/api/entitlements?contentId=crs_1' });
@@ -330,7 +339,7 @@ describe('enrollment series route', () => {
   });
 
   it('refuses a window outside 1 to 365 days', async () => {
-    for (const days of ['0', '366', 'week']) {
+    for (const days of ['0', '366', 'week', 'true', '']) {
       const res = await app.inject({ method: 'GET', url: `/api/entitlements/series?days=${days}` });
       expect(res.statusCode, days).toBe(400);
     }
