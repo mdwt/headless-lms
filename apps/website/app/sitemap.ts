@@ -45,7 +45,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
-      url: absoluteUrl("/changelog"),
+      url: absoluteUrl("/docs/changelog"),
       lastModified: changelogUpdated,
       changeFrequency: "weekly",
       priority: 0.7,

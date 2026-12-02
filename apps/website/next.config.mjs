@@ -12,7 +12,6 @@ const nextConfig = {
     return [
       { source: "/docs/:slug*.md", destination: "/md/docs/:slug*" },
       { source: "/blog/:slug.md", destination: "/md/blog/:slug" },
-      { source: "/changelog.md", destination: "/md/changelog" },
     ];
   },
   async redirects() {

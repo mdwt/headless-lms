@@ -11,7 +11,7 @@ function pages() {
     ...docsEntries(),
     ...blogEntries(),
     {
-      url: "/changelog",
+      url: "/docs/changelog",
       title: "Changelog",
       description: `New features, improvements, and fixes in ${siteConfig.name}.`,
       body: changelog.map(toMarkdown).join("\n---\n\n"),
