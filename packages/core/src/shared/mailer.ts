@@ -83,7 +83,12 @@ export function emailAddress(from: string): string {
 }
 
 export function emailFrom(configured: string, fromName?: string): string {
-  const name = fromName?.trim();
+  const name = fromName
+    ?.replaceAll('\r\n', ' ')
+    .replaceAll('\n', ' ')
+    .replaceAll('\r', ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!name) {
     return configured;
   }

@@ -97,6 +97,16 @@ describe('emailFrom', () => {
       '"Say \\"hi\\"" <noreply@example.com>',
     );
   });
+
+  it('flattens a display name that contains a line break', () => {
+    expect(emailFrom('LMS <noreply@example.com>', 'Acme\nAcademy')).toBe(
+      'Acme Academy <noreply@example.com>',
+    );
+    expect(emailFrom('LMS <noreply@example.com>', 'Acme\r\nAcademy')).toBe(
+      'Acme Academy <noreply@example.com>',
+    );
+    expect(emailFrom('LMS <noreply@example.com>', '\n')).toBe('LMS <noreply@example.com>');
+  });
 });
 
 describe('Mailer', () => {
