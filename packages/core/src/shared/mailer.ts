@@ -73,6 +73,32 @@ export function isEmailRenderError(err: unknown): err is EmailRenderError {
   return err instanceof Error && err.name === 'EmailRenderError';
 }
 
+/** The address in a configured sender (`Name <addr>` or a bare address). */
+export function emailAddress(from: string): string {
+  const open = from.lastIndexOf('<');
+  const close = from.lastIndexOf('>');
+  if (open >= 0 && close > open) {
+    return from.slice(open + 1, close).trim();
+  }
+  return from.trim();
+}
+
+/**
+ * Builds a From value: the installation's address with `fromName` as the
+ * display name, or the configured sender unchanged when no name is given.
+ */
+export function emailFrom(configured: string, fromName?: string): string {
+  const name = fromName?.trim();
+  if (!name) {
+    return configured;
+  }
+  const address = emailAddress(configured);
+  const quoted = /["()<>[\]:;@\\,.]/.test(name)
+    ? `"${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+    : name;
+  return `${quoted} <${address}>`;
+}
+
 export class Mailer {
   constructor(
     private readonly templates: TemplateRenderer,
@@ -96,7 +122,13 @@ export class Mailer {
     } catch (err) {
       throw new EmailRenderError(id, err);
     }
-    await this.email.send({ to, subject: content.subject, text: content.text, html: content.html });
+    await this.email.send({
+      to,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
+      ...(ctx.organization ? { fromName: ctx.organization.name } : {}),
+    });
   }
 
   private async context(

@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { EmailRenderError, isEmailRenderError, Mailer, type MailerSources } from './mailer.js';
+import {
+  emailAddress,
+  emailFrom,
+  EmailRenderError,
+  isEmailRenderError,
+  Mailer,
+  type MailerSources,
+} from './mailer.js';
 import type {
   EmailContent,
   EmailMessage,
@@ -73,6 +80,25 @@ function sources(apps = APPS) {
   return { asked, identityAsked, mailerSources };
 }
 
+describe('emailFrom', () => {
+  it('keeps the configured sender when no display name is given', () => {
+    expect(emailFrom('LMS <noreply@example.com>')).toBe('LMS <noreply@example.com>');
+    expect(emailFrom('noreply@example.com', '  ')).toBe('noreply@example.com');
+  });
+
+  it('names the installation address with the given display name', () => {
+    expect(emailAddress('LMS <noreply@example.com>')).toBe('noreply@example.com');
+    expect(emailFrom('LMS <noreply@example.com>', 'Acme')).toBe('Acme <noreply@example.com>');
+    expect(emailFrom('noreply@example.com', 'Acme')).toBe('Acme <noreply@example.com>');
+    expect(emailFrom('LMS <noreply@example.com>', 'Acme, Inc.')).toBe(
+      '"Acme, Inc." <noreply@example.com>',
+    );
+    expect(emailFrom('LMS <noreply@example.com>', 'Say "hi"')).toBe(
+      '"Say \\"hi\\"" <noreply@example.com>',
+    );
+  });
+});
+
 describe('Mailer', () => {
   it('renders the template and sends the result', async () => {
     const { rendered, sent, templates, email } = fakes();
@@ -113,7 +139,7 @@ describe('Mailer', () => {
   });
 
   it('gives a template the organization, its apps and the org user as the organization sees them', async () => {
-    const { rendered, templates, email } = fakes();
+    const { rendered, sent, templates, email } = fakes();
     const { asked, identityAsked, mailerSources } = sources();
     const mailer = new Mailer(templates, email, BRANDING, mailerSources);
 
@@ -141,6 +167,8 @@ describe('Mailer', () => {
       },
     });
     expect(rendered[1]?.ctx).toEqual(CTX);
+    expect(sent[0]?.fromName).toBe('Acme');
+    expect(sent[1]?.fromName).toBeUndefined();
   });
 
   it('names no invited org user, even when identity knows the address', async () => {
@@ -230,11 +258,12 @@ describe('Mailer', () => {
   });
 
   it('gives a template no organization when the organization is gone', async () => {
-    const { rendered, templates, email } = fakes();
+    const { rendered, sent, templates, email } = fakes();
     const mailer = new Mailer(templates, email, BRANDING, sources().mailerSources);
 
     await mailer.send('s@e.com', 'courseCompleted', { courseTitle: 'Spanish' }, 'org_gone');
 
     expect(rendered[0]?.ctx).toEqual(CTX);
+    expect(sent[0]?.fromName).toBeUndefined();
   });
 });
