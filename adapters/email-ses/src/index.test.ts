@@ -76,6 +76,24 @@ describe("SesEmailAdapter", () => {
     expect(commands[0]?.input.ConfigurationSetName).toBe("transactional");
   });
 
+  it("sends under fromName at the configured address when the message names one", async () => {
+    const { commands, client } = fakeClient();
+    const adapter = new SesEmailAdapter(
+      { region: "eu-west-1", from: "LMS <noreply@example.com>" },
+      undefined,
+      client,
+    );
+
+    await adapter.send({
+      to: "s@e.com",
+      subject: "Hi",
+      text: "plain",
+      fromName: "Acme",
+    });
+
+    expect(commands[0]?.input.FromEmailAddress).toBe("Acme <noreply@example.com>");
+  });
+
   it("rejects permanently on a client fault that is not throttling", async () => {
     const fault = (name: string, status: number, extra: Record<string, unknown> = {}) =>
       Object.assign(new Error(`${name} happened`), {

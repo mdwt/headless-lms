@@ -15,6 +15,7 @@ export interface EmailMessage {
   text: string;
   /** Optional rendered HTML body; transports fall back to text when absent. */
   html?: string;
+  fromName?: string;
 }
 
 export interface EmailSender {

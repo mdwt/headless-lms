@@ -106,4 +106,22 @@ describe("ResendEmailAdapter", () => {
 
     expect("html" in JSON.parse(String(calls[0]?.init.body))).toBe(false);
   });
+
+  it("sends under fromName at the configured address when the message names one", async () => {
+    const { calls, fetchFn } = fakeFetch(200, { id: "email_123" });
+    const adapter = new ResendEmailAdapter(
+      { apiKey: "re_test_key", from: "LMS <noreply@example.com>" },
+      undefined,
+      fetchFn,
+    );
+
+    await adapter.send({
+      to: "s@e.com",
+      subject: "Hi",
+      text: "plain",
+      fromName: "Acme",
+    });
+
+    expect(JSON.parse(String(calls[0]?.init.body)).from).toBe("Acme <noreply@example.com>");
+  });
 });

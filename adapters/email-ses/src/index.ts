@@ -1,7 +1,7 @@
 // AWS SES implementation of the EmailSender port.
 import { SendEmailCommand, SESv2Client } from "@aws-sdk/client-sesv2";
 import type { EmailSender, EmailMessage, Logger } from "@headless-lms/core/types";
-import { EmailRejectedError } from "@headless-lms/core/shared/mailer";
+import { EmailRejectedError, emailFrom } from "@headless-lms/core/shared/mailer";
 
 export interface SesEmailConfig {
   region: string;
@@ -74,7 +74,7 @@ export class SesEmailAdapter implements EmailSender {
 
   async send(message: EmailMessage): Promise<void> {
     const command = new SendEmailCommand({
-      FromEmailAddress: this.config.from,
+      FromEmailAddress: emailFrom(this.config.from, message.fromName),
       Destination: { ToAddresses: [message.to] },
       ...(this.config.configurationSetName
         ? { ConfigurationSetName: this.config.configurationSetName }

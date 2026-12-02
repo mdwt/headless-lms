@@ -51,7 +51,7 @@ Every template receives a `TemplateContext` with its params. It is read when the
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `brandName`    | The installation's brand name.                                                                                                                                     |
 | `baseUrl`      | The admin app's origin.                                                                                                                                            |
-| `organization` | The organization the email is about: `id`, `name`, `slug` and `metadata`. `null` for an email sent outside an organization.                                        |
+| `organization` | The organization the email is about: `id`, `name`, `slug` and `metadata`. `null` for an email sent outside an organization. When set, the From line uses its name at the installation's sender address. |
 | `courseApp`    | The organization's [app](/docs/self-hosting#apps-and-domains) that serves courses: `id`, `name`, `slug` and `domain`. `null` when it has none.                     |
 | `communityApp` | The organization's app that serves the community, with the same fields. The same app as `courseApp` when one app serves both. `null` when it has none.             |
 | `requestedApp` | The app a password reset, password changed or sign-in link email was asked for on. `null` for every other email.                                                   |
