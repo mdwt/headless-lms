@@ -1,0 +1,41 @@
+---
+title: 0.14.0
+description: One URL and one shape per resource, paged lists that filter and sort on the server, MCP tools with output schemas, and a breaking SDK upgrade.
+date: 2026-12-02
+---
+
+### API
+
+- Every operation has one URL, keyed by its own resource. A lesson is at `/api/activities/{activityId}` and a space at `/api/spaces/{spaceId}`.
+- Courses, modules, activities, downloads, bundles, events, communities and spaces each have one shape, served to staff and members by the same routes
+- A list returns the items the caller can see. A detail answers 404 for an item the caller cannot see.
+- List filters take several values. Repeat the parameter or separate the values with commas.
+- Workflows and webhooks are two paged lists, `GET /api/automations` and `GET /api/automations/webhooks`
+- Every POST, PUT, PATCH and DELETE operation declares its 413 and 415 refusals
+
+### People and access
+
+- Course learners filter by status and sort by name, grant date, last activity and progress. The page carries a count per status.
+- Community and space member lists carry each person's email, and search matches name and email
+- Grants list what each one opens, with its type and title
+- Removing a person keeps their posts, comments and messages with no author
+- Deleting an organization deletes all of its data
+
+### MCP server
+
+- Every tool that returns a resource declares its output schema in `tools/list`
+- Each tool's description names the permission it needs
+- Every tool call is logged with the tool, the organization, the caller and its duration
+
+### Integrations
+
+- An integration checks its secrets when it is connected. A refused secret answers 400 with the reason and nothing is stored.
+
+### Breaking
+
+- 94 operations are removed and 182 changed. The `@headless-lms/sdk` and `@headless-lms/server` changelogs name the replacement for each one.
+- Member routes that repeated a main route are removed. `listCourses` with `granted=true` replaces `listMemberCourses`.
+- Path parameters are named after their resource, such as `courseId` in place of `id`
+- The `author` of a post, comment or message can be null
+- Covers and space images take only a library image
+- Migrations `0027` to `0029` rename `organizations.owner_id` to `created_by`, drop the `content_access` view and add cascading foreign keys.
