@@ -3268,9 +3268,21 @@ export type GetOrgNotificationCategoriesResponses = {
    */
   200: {
     categories: Array<{
+      /**
+       * The name members see their settings under, such as `mentions`. Unique within the list.
+       */
       key: string;
+      /**
+       * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+       */
       covers: Array<{
+        /**
+         * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+         */
         type: string;
+        /**
+         * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+         */
         reasons: Array<
           | "subject"
           | "post_author"
@@ -3287,13 +3299,28 @@ export type GetOrgNotificationCategoriesResponses = {
           | "moderator"
         >;
       }>;
+      /**
+       * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+       */
       channels: {
         [key: string]: {
+          /**
+           * Whether the channel is on for a person who has not changed it.
+           */
           default: boolean;
+          /**
+           * When true, people cannot change it and `default` always applies.
+           */
           locked: boolean;
         };
       };
+      /**
+       * Community lists only. When true, members can set the category for each space separately. Absent means false.
+       */
       perSpace?: boolean;
+      /**
+       * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+       */
       spaceDefaults?: {
         [key: string]: {
           [key: string]: boolean;
@@ -3316,9 +3343,21 @@ export type ReplaceOrgNotificationCategoriesData = {
      * The whole ordered list; a notification is filed under the first category that matches
      */
     categories: Array<{
+      /**
+       * The name members see their settings under, such as `mentions`. Unique within the list.
+       */
       key: string;
+      /**
+       * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+       */
       covers: Array<{
+        /**
+         * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+         */
         type: string;
+        /**
+         * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+         */
         reasons: Array<
           | "subject"
           | "post_author"
@@ -3335,13 +3374,28 @@ export type ReplaceOrgNotificationCategoriesData = {
           | "moderator"
         >;
       }>;
+      /**
+       * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+       */
       channels: {
         [key: string]: {
+          /**
+           * Whether the channel is on for a person who has not changed it.
+           */
           default: boolean;
+          /**
+           * When true, people cannot change it and `default` always applies.
+           */
           locked: boolean;
         };
       };
+      /**
+       * Community lists only. When true, members can set the category for each space separately. Absent means false.
+       */
       perSpace?: boolean;
+      /**
+       * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+       */
       spaceDefaults?: {
         [key: string]: {
           [key: string]: boolean;
@@ -3436,9 +3490,21 @@ export type ReplaceOrgNotificationCategoriesResponses = {
    */
   200: {
     categories: Array<{
+      /**
+       * The name members see their settings under, such as `mentions`. Unique within the list.
+       */
       key: string;
+      /**
+       * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+       */
       covers: Array<{
+        /**
+         * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+         */
         type: string;
+        /**
+         * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+         */
         reasons: Array<
           | "subject"
           | "post_author"
@@ -3455,13 +3521,28 @@ export type ReplaceOrgNotificationCategoriesResponses = {
           | "moderator"
         >;
       }>;
+      /**
+       * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+       */
       channels: {
         [key: string]: {
+          /**
+           * Whether the channel is on for a person who has not changed it.
+           */
           default: boolean;
+          /**
+           * When true, people cannot change it and `default` always applies.
+           */
           locked: boolean;
         };
       };
+      /**
+       * Community lists only. When true, members can set the category for each space separately. Absent means false.
+       */
       perSpace?: boolean;
+      /**
+       * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+       */
       spaceDefaults?: {
         [key: string]: {
           [key: string]: boolean;
@@ -5717,9 +5798,21 @@ export type GetCommunityNotificationCategoriesResponses = {
    */
   200: {
     categories: Array<{
+      /**
+       * The name members see their settings under, such as `mentions`. Unique within the list.
+       */
       key: string;
+      /**
+       * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+       */
       covers: Array<{
+        /**
+         * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+         */
         type: string;
+        /**
+         * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+         */
         reasons: Array<
           | "subject"
           | "post_author"
@@ -5736,13 +5829,28 @@ export type GetCommunityNotificationCategoriesResponses = {
           | "moderator"
         >;
       }>;
+      /**
+       * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+       */
       channels: {
         [key: string]: {
+          /**
+           * Whether the channel is on for a person who has not changed it.
+           */
           default: boolean;
+          /**
+           * When true, people cannot change it and `default` always applies.
+           */
           locked: boolean;
         };
       };
+      /**
+       * Community lists only. When true, members can set the category for each space separately. Absent means false.
+       */
       perSpace?: boolean;
+      /**
+       * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+       */
       spaceDefaults?: {
         [key: string]: {
           [key: string]: boolean;
@@ -5765,9 +5873,21 @@ export type ReplaceCommunityNotificationCategoriesData = {
      * The whole ordered list; a notification is filed under the first category that matches
      */
     categories: Array<{
+      /**
+       * The name members see their settings under, such as `mentions`. Unique within the list.
+       */
       key: string;
+      /**
+       * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+       */
       covers: Array<{
+        /**
+         * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+         */
         type: string;
+        /**
+         * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+         */
         reasons: Array<
           | "subject"
           | "post_author"
@@ -5784,13 +5904,28 @@ export type ReplaceCommunityNotificationCategoriesData = {
           | "moderator"
         >;
       }>;
+      /**
+       * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+       */
       channels: {
         [key: string]: {
+          /**
+           * Whether the channel is on for a person who has not changed it.
+           */
           default: boolean;
+          /**
+           * When true, people cannot change it and `default` always applies.
+           */
           locked: boolean;
         };
       };
+      /**
+       * Community lists only. When true, members can set the category for each space separately. Absent means false.
+       */
       perSpace?: boolean;
+      /**
+       * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+       */
       spaceDefaults?: {
         [key: string]: {
           [key: string]: boolean;
@@ -5898,9 +6033,21 @@ export type ReplaceCommunityNotificationCategoriesResponses = {
    */
   200: {
     categories: Array<{
+      /**
+       * The name members see their settings under, such as `mentions`. Unique within the list.
+       */
       key: string;
+      /**
+       * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+       */
       covers: Array<{
+        /**
+         * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+         */
         type: string;
+        /**
+         * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+         */
         reasons: Array<
           | "subject"
           | "post_author"
@@ -5917,13 +6064,28 @@ export type ReplaceCommunityNotificationCategoriesResponses = {
           | "moderator"
         >;
       }>;
+      /**
+       * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+       */
       channels: {
         [key: string]: {
+          /**
+           * Whether the channel is on for a person who has not changed it.
+           */
           default: boolean;
+          /**
+           * When true, people cannot change it and `default` always applies.
+           */
           locked: boolean;
         };
       };
+      /**
+       * Community lists only. When true, members can set the category for each space separately. Absent means false.
+       */
       perSpace?: boolean;
+      /**
+       * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+       */
       spaceDefaults?: {
         [key: string]: {
           [key: string]: boolean;

@@ -14,8 +14,9 @@ _openapi:
       - content: Requires `communities:write`. On the community. Stores the whole list
           for this community and returns it as
           `getCommunityNotificationCategories` does; other communities keep
-          theirs. 422 when a key repeats, a type cannot be in a community list,
-          a reason is not allowed for its type, a channel is not configured,
+          theirs. 422 when a key repeats, a type is not a notification type or
+          cannot be in a community list, a reason is not allowed for its type, a
+          category offers no channel or a channel that is not configured,
           `perSpace` is set on a type that cannot occur in a space,
           `spaceDefaults` appears without `perSpace` or names a channel the
           category does not offer, or earlier categories already cover

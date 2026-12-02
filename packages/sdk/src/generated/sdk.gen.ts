@@ -1404,9 +1404,21 @@ export class Notifications {
   public static replaceOrgNotificationCategories<ThrowOnError extends boolean = false>(
     parameters: {
       categories: Array<{
+        /**
+         * The name members see their settings under, such as `mentions`. Unique within the list.
+         */
         key: string;
+        /**
+         * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+         */
         covers: Array<{
+          /**
+           * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+           */
           type: string;
+          /**
+           * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+           */
           reasons: Array<
             | "subject"
             | "post_author"
@@ -1423,13 +1435,28 @@ export class Notifications {
             | "moderator"
           >;
         }>;
+        /**
+         * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+         */
         channels: {
           [key: string]: {
+            /**
+             * Whether the channel is on for a person who has not changed it.
+             */
             default: boolean;
+            /**
+             * When true, people cannot change it and `default` always applies.
+             */
             locked: boolean;
           };
         };
+        /**
+         * Community lists only. When true, members can set the category for each space separately. Absent means false.
+         */
         perSpace?: boolean;
+        /**
+         * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+         */
         spaceDefaults?: {
           [key: string]: {
             [key: string]: boolean;
@@ -1466,7 +1493,7 @@ export class Notifications {
   /**
    * Go back to the default notification categories for a community
    *
-   * Requires `communities:write`. On the community. Removes the stored list; the default applies again.
+   * Requires `communities:write`. On the community. Removes the stored list; the default applies again. Also 204 when no list is stored.
    */
   public static resetCommunityNotificationCategories<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1532,15 +1559,27 @@ export class Notifications {
   /**
    * Replace a community's notification categories
    *
-   * Requires `communities:write`. On the community. Stores the whole list for this community and returns it as `getCommunityNotificationCategories` does; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.
+   * Requires `communities:write`. On the community. Stores the whole list for this community and returns it as `getCommunityNotificationCategories` does; other communities keep theirs. 422 when a key repeats, a type is not a notification type or cannot be in a community list, a reason is not allowed for its type, a category offers no channel or a channel that is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.
    */
   public static replaceCommunityNotificationCategories<ThrowOnError extends boolean = false>(
     parameters: {
       communityId: string;
       categories: Array<{
+        /**
+         * The name members see their settings under, such as `mentions`. Unique within the list.
+         */
         key: string;
+        /**
+         * The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one.
+         */
         covers: Array<{
+          /**
+           * A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows.
+           */
           type: string;
+          /**
+           * Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows.
+           */
           reasons: Array<
             | "subject"
             | "post_author"
@@ -1557,13 +1596,28 @@ export class Notifications {
             | "moderator"
           >;
         }>;
+        /**
+         * The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category.
+         */
         channels: {
           [key: string]: {
+            /**
+             * Whether the channel is on for a person who has not changed it.
+             */
             default: boolean;
+            /**
+             * When true, people cannot change it and `default` always applies.
+             */
             locked: boolean;
           };
         };
+        /**
+         * Community lists only. When true, members can set the category for each space separately. Absent means false.
+         */
         perSpace?: boolean;
+        /**
+         * Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.
+         */
         spaceDefaults?: {
           [key: string]: {
             [key: string]: boolean;

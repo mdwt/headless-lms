@@ -7261,7 +7261,8 @@
                         "properties": {
                           "key": {
                             "type": "string",
-                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                            "description": "The name members see their settings under, such as `mentions`. Unique within the list."
                           },
                           "covers": {
                             "minItems": 1,
@@ -7272,7 +7273,8 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
-                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                                  "description": "A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows."
                                 },
                                 "reasons": {
                                   "minItems": 1,
@@ -7295,7 +7297,8 @@
                                       "event_member",
                                       "moderator"
                                     ]
-                                  }
+                                  },
+                                  "description": "Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows."
                                 }
                               },
                               "required": [
@@ -7303,7 +7306,8 @@
                                 "reasons"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one."
                           },
                           "channels": {
                             "type": "object",
@@ -7311,10 +7315,12 @@
                               "type": "object",
                               "properties": {
                                 "default": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "Whether the channel is on for a person who has not changed it."
                                 },
                                 "locked": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "When true, people cannot change it and `default` always applies."
                                 }
                               },
                               "required": [
@@ -7322,12 +7328,15 @@
                                 "locked"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category."
                           },
                           "perSpace": {
+                            "description": "Community lists only. When true, members can set the category for each space separately. Absent means false.",
                             "type": "boolean"
                           },
                           "spaceDefaults": {
+                            "description": "Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.",
                             "type": "object",
                             "additionalProperties": {
                               "type": "object",
@@ -7462,7 +7471,8 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                          "description": "The name members see their settings under, such as `mentions`. Unique within the list."
                         },
                         "covers": {
                           "minItems": 1,
@@ -7473,7 +7483,8 @@
                             "properties": {
                               "type": {
                                 "type": "string",
-                                "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+                                "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                                "description": "A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows."
                               },
                               "reasons": {
                                 "minItems": 1,
@@ -7496,7 +7507,8 @@
                                     "event_member",
                                     "moderator"
                                   ]
-                                }
+                                },
+                                "description": "Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows."
                               }
                             },
                             "required": [
@@ -7504,7 +7516,8 @@
                               "reasons"
                             ],
                             "additionalProperties": false
-                          }
+                          },
+                          "description": "The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one."
                         },
                         "channels": {
                           "type": "object",
@@ -7512,10 +7525,12 @@
                             "type": "object",
                             "properties": {
                               "default": {
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "Whether the channel is on for a person who has not changed it."
                               },
                               "locked": {
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "When true, people cannot change it and `default` always applies."
                               }
                             },
                             "required": [
@@ -7523,12 +7538,15 @@
                               "locked"
                             ],
                             "additionalProperties": false
-                          }
+                          },
+                          "description": "The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category."
                         },
                         "perSpace": {
+                          "description": "Community lists only. When true, members can set the category for each space separately. Absent means false.",
                           "type": "boolean"
                         },
                         "spaceDefaults": {
+                          "description": "Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.",
                           "type": "object",
                           "additionalProperties": {
                             "type": "object",
@@ -7571,7 +7589,8 @@
                         "properties": {
                           "key": {
                             "type": "string",
-                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                            "description": "The name members see their settings under, such as `mentions`. Unique within the list."
                           },
                           "covers": {
                             "minItems": 1,
@@ -7582,7 +7601,8 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
-                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                                  "description": "A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows."
                                 },
                                 "reasons": {
                                   "minItems": 1,
@@ -7605,7 +7625,8 @@
                                       "event_member",
                                       "moderator"
                                     ]
-                                  }
+                                  },
+                                  "description": "Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows."
                                 }
                               },
                               "required": [
@@ -7613,7 +7634,8 @@
                                 "reasons"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one."
                           },
                           "channels": {
                             "type": "object",
@@ -7621,10 +7643,12 @@
                               "type": "object",
                               "properties": {
                                 "default": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "Whether the channel is on for a person who has not changed it."
                                 },
                                 "locked": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "When true, people cannot change it and `default` always applies."
                                 }
                               },
                               "required": [
@@ -7632,12 +7656,15 @@
                                 "locked"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category."
                           },
                           "perSpace": {
+                            "description": "Community lists only. When true, members can set the category for each space separately. Absent means false.",
                             "type": "boolean"
                           },
                           "spaceDefaults": {
+                            "description": "Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.",
                             "type": "object",
                             "additionalProperties": {
                               "type": "object",
@@ -13341,7 +13368,8 @@
                         "properties": {
                           "key": {
                             "type": "string",
-                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                            "description": "The name members see their settings under, such as `mentions`. Unique within the list."
                           },
                           "covers": {
                             "minItems": 1,
@@ -13352,7 +13380,8 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
-                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                                  "description": "A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows."
                                 },
                                 "reasons": {
                                   "minItems": 1,
@@ -13375,7 +13404,8 @@
                                       "event_member",
                                       "moderator"
                                     ]
-                                  }
+                                  },
+                                  "description": "Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows."
                                 }
                               },
                               "required": [
@@ -13383,7 +13413,8 @@
                                 "reasons"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one."
                           },
                           "channels": {
                             "type": "object",
@@ -13391,10 +13422,12 @@
                               "type": "object",
                               "properties": {
                                 "default": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "Whether the channel is on for a person who has not changed it."
                                 },
                                 "locked": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "When true, people cannot change it and `default` always applies."
                                 }
                               },
                               "required": [
@@ -13402,12 +13435,15 @@
                                 "locked"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category."
                           },
                           "perSpace": {
+                            "description": "Community lists only. When true, members can set the category for each space separately. Absent means false.",
                             "type": "boolean"
                           },
                           "spaceDefaults": {
+                            "description": "Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.",
                             "type": "object",
                             "additionalProperties": {
                               "type": "object",
@@ -13596,7 +13632,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "Requires `communities:write`. On the community. Stores the whole list for this community and returns it as `getCommunityNotificationCategories` does; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.",
+        "description": "Requires `communities:write`. On the community. Stores the whole list for this community and returns it as `getCommunityNotificationCategories` does; other communities keep theirs. 422 when a key repeats, a type is not a notification type or cannot be in a community list, a reason is not allowed for its type, a category offers no channel or a channel that is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13612,7 +13648,8 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                          "description": "The name members see their settings under, such as `mentions`. Unique within the list."
                         },
                         "covers": {
                           "minItems": 1,
@@ -13623,7 +13660,8 @@
                             "properties": {
                               "type": {
                                 "type": "string",
-                                "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+                                "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                                "description": "A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows."
                               },
                               "reasons": {
                                 "minItems": 1,
@@ -13646,7 +13684,8 @@
                                     "event_member",
                                     "moderator"
                                   ]
-                                }
+                                },
+                                "description": "Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows."
                               }
                             },
                             "required": [
@@ -13654,7 +13693,8 @@
                               "reasons"
                             ],
                             "additionalProperties": false
-                          }
+                          },
+                          "description": "The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one."
                         },
                         "channels": {
                           "type": "object",
@@ -13662,10 +13702,12 @@
                             "type": "object",
                             "properties": {
                               "default": {
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "Whether the channel is on for a person who has not changed it."
                               },
                               "locked": {
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "When true, people cannot change it and `default` always applies."
                               }
                             },
                             "required": [
@@ -13673,12 +13715,15 @@
                               "locked"
                             ],
                             "additionalProperties": false
-                          }
+                          },
+                          "description": "The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category."
                         },
                         "perSpace": {
+                          "description": "Community lists only. When true, members can set the category for each space separately. Absent means false.",
                           "type": "boolean"
                         },
                         "spaceDefaults": {
+                          "description": "Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.",
                           "type": "object",
                           "additionalProperties": {
                             "type": "object",
@@ -13732,7 +13777,8 @@
                         "properties": {
                           "key": {
                             "type": "string",
-                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                            "description": "The name members see their settings under, such as `mentions`. Unique within the list."
                           },
                           "covers": {
                             "minItems": 1,
@@ -13743,7 +13789,8 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
-                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                                  "description": "A notification type, such as `comment.created`; `listNotificationTypes` lists them and the reasons each allows."
                                 },
                                 "reasons": {
                                   "minItems": 1,
@@ -13766,7 +13813,8 @@
                                       "event_member",
                                       "moderator"
                                     ]
-                                  }
+                                  },
+                                  "description": "Why the person is told, such as `post_author` or `mentioned`. Only the reasons the type allows."
                                 }
                               },
                               "required": [
@@ -13774,7 +13822,8 @@
                                 "reasons"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The type and reason pairs filed under this category. A pair already covered by an earlier category stays with that one."
                           },
                           "channels": {
                             "type": "object",
@@ -13782,10 +13831,12 @@
                               "type": "object",
                               "properties": {
                                 "default": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "Whether the channel is on for a person who has not changed it."
                                 },
                                 "locked": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "When true, people cannot change it and `default` always applies."
                                 }
                               },
                               "required": [
@@ -13793,12 +13844,15 @@
                                 "locked"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The channels the category is delivered on, keyed by channel, such as `email` or `inApp`; `listNotificationChannels` lists the configured ones. A channel left out is never used for this category."
                           },
                           "perSpace": {
+                            "description": "Community lists only. When true, members can set the category for each space separately. Absent means false.",
                             "type": "boolean"
                           },
                           "spaceDefaults": {
+                            "description": "Needs `perSpace`. The default per channel for a space, keyed by space id and then by channel; it replaces the channel `default` in that space for a person with no setting of their own for the category.",
                             "type": "object",
                             "additionalProperties": {
                               "type": "object",
@@ -14084,7 +14138,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "Requires `communities:write`. On the community. Removes the stored list; the default applies again.",
+        "description": "Requires `communities:write`. On the community. Removes the stored list; the default applies again. Also 204 when no list is stored.",
         "parameters": [
           {
             "schema": {
