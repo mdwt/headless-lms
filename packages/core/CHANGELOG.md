@@ -1,5 +1,13 @@
 # @headless-lms/core
 
+## 0.15.0
+
+### Minor Changes
+
+- [#147](https://github.com/mdwt/headless-lms/pull/147) [`7a4af5c`](https://github.com/mdwt/headless-lms/commit/7a4af5c8f7d59376d692a12f38916d333be24075) Thanks [@mdwt](https://github.com/mdwt)! - An email sent for an organization goes out under that organization's name, at the installation's sender address. An email sent outside an organization keeps the configured sender.
+
+  `EmailMessage` takes an optional `fromName`. The mailer sets it to the organization name when the send is for an organization. `emailFrom` and `emailAddress` in `@headless-lms/core/shared/mailer` build the From value from the configured sender and that name; the Resend and SES adapters use them.
+
 ## 0.14.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @headless-lms/adapter-workflow-hatchet
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`7a4af5c`](https://github.com/mdwt/headless-lms/commit/7a4af5c8f7d59376d692a12f38916d333be24075)]:
+  - @headless-lms/core@0.15.0
+  - @headless-lms/adapter-defaults@0.5.10
+
 ## 0.3.0
 
 ### Minor Changes
