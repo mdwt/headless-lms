@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
-import type { Comment, Post } from "@headless-lms/core/types";
+import type { Comment, CommentFlag, Post } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { DrizzleContentRepository } from "./content.js";
@@ -82,7 +82,7 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Clay Works', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Clay Works', $1, $2)",
       [org, owner],
     );
     for (const orgUserId of [sarah, james]) {
@@ -160,9 +160,6 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
     await expect(repo.commenterIds(org, { postId: draft.id })).resolves.toEqual([sarah]);
     await expect(repo.mentionsOfItem(org, "comment", reply.id)).resolves.toEqual([james]);
     await expect(repo.followerIds(org, draft.id)).resolves.toEqual([james]);
-    await expect(repo.publishedCommentCounts(org, [draft.id])).resolves.toEqual({
-      [draft.id]: 1,
-    });
     const runs = await repo.listDigestRuns();
     expect(runs.find((run) => run.orgId === org && run.communityId === community)).toMatchObject({
       lastDueAt: reply.createdAt,
@@ -185,61 +182,50 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
     await expect(repo.mentionsOfItem(org, "comment", reply.id)).resolves.toEqual([]);
   });
 
-  describe("lesson comment list", () => {
-    let titles: Record<string, string>;
+  it("projects only the asked settings of the asked courses' activities", async () => {
+    const outline = await content.listActivities(org, { courseIds: [course] }, ["title"]);
+    expect(outline.map((activity) => [activity.id, activity.courseId, activity.settings])).toEqual([
+      [lessons.shaping, course, { title: "Shaping" }],
+      [lessons.centering, course, { title: "Centering" }],
+    ]);
+    const byId = await content.listActivities(org, { ids: [glazing] }, ["title"]);
+    expect(byId.map((activity) => activity.courseId)).toEqual([otherCourse]);
+  });
 
-    beforeAll(async () => {
-      await repo.insertComment(org, comment({ activityId: lessons.shaping, body: "Wet clay?" }));
-      await repo.insertComment(
-        org,
-        comment({ activityId: lessons.centering, body: "Centering tips", status: "pending" }),
-      );
-      await repo.insertComment(org, comment({ activityId: glazing, body: "Which glaze?" }));
-      const outline = await content.listActivities(org, { courseIds: [course] }, ["title"]);
-      titles = Object.fromEntries(
-        outline.map((activity) => [activity.id, (activity.settings as { title: string }).title]),
-      );
+  it("keeps one flag per person on a comment and finds it by comment and person", async () => {
+    const question = comment({ activityId: lessons.shaping, body: "Wet clay?" });
+    await repo.insertComment(org, question);
+    const flag = (orgUserId: string, reason: string): CommentFlag => {
+      const at = tick();
+      return {
+        id: genId("commentReport"),
+        orgId: org,
+        commentId: question.id,
+        orgUserId,
+        reason,
+        resolvedAt: null,
+        resolution: null,
+        resolvedBy: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+    };
+    const first = flag(james, "Off topic");
+
+    await expect(repo.insertCommentFlag(org, first)).resolves.toMatchObject({ id: first.id });
+    await expect(repo.insertCommentFlag(org, flag(james, "Again"))).resolves.toBeNull();
+    await expect(repo.findCommentFlag(org, question.id, sarah)).resolves.toBeNull();
+    await repo.resolveCommentFlags(org, question.id, {
+      resolvedAt: tick(),
+      resolvedBy: sarah,
+      resolution: "dismissed",
     });
-
-    it("projects only the asked settings of the asked courses' activities", async () => {
-      const outline = await content.listActivities(org, { courseIds: [course] }, ["title"]);
-      expect(
-        outline.map((activity) => [activity.id, activity.courseId, activity.settings]),
-      ).toEqual([
-        [lessons.shaping, course, { title: "Shaping" }],
-        [lessons.centering, course, { title: "Centering" }],
-      ]);
-      const byId = await content.listActivities(org, { ids: [glazing] }, ["title"]);
-      expect(byId.map((activity) => activity.courseId)).toEqual([otherCourse]);
-    });
-
-    it("lists only the comments on the activities it is given", async () => {
-      const page = await repo.listComments(org, { page: 1, pageSize: 20 }, titles);
-      expect(page.rows.map((row) => row.body)).toEqual(["Centering tips", "Wet clay?"]);
-      expect(page.total).toBe(2);
-      expect(page.counts).toEqual({ pending: 1, published: 1, removed: 0, reported: 0 });
-    });
-
-    it("sorts by the titles it is given", async () => {
-      const ascending = await repo.listComments(
-        org,
-        { page: 1, pageSize: 20, sort: "activityTitle" },
-        titles,
-      );
-      expect(ascending.rows.map((row) => row.activityId)).toEqual([
-        lessons.centering,
-        lessons.shaping,
-      ]);
-      const descending = await repo.listComments(
-        org,
-        { page: 1, pageSize: 20, sort: "-activityTitle" },
-        { ...titles, [glazing]: "Glazing" },
-      );
-      expect(descending.rows.map((row) => row.activityId)).toEqual([
-        lessons.shaping,
-        glazing,
-        lessons.centering,
-      ]);
+    await expect(repo.insertCommentFlag(org, flag(james, "Once more"))).resolves.toBeNull();
+    await expect(repo.findCommentFlag(org, question.id, james)).resolves.toMatchObject({
+      id: first.id,
+      reason: "Off topic",
+      resolution: "dismissed",
+      resolvedBy: sarah,
     });
   });
 });

@@ -18,9 +18,9 @@ An editor default-exports an `EditorModule`:
 | `slots`            | The host slots the editor fills: `toolbar`, `blocks`.                                         |
 | `meta`             | `{ type, version }` of the content format. Content in any other format is refused, not shown. |
 
-A config stores the asset id of each media node, never a URL. The URL comes from `assetUrls`, the map the API returns on each activity, keyed by asset id.
+A config stores the asset id of each media node, never a URL. The URL comes from `assetUrls`, a map from asset id to URL that the host builds from the `files` the API returns on each activity.
 
-`assetIds` is how the API knows which files a lesson may serve. A lesson's `assetUrls` holds only the files its last save listed, and the file URL answers `404` for anything else, so an editor whose `assetIds` misses a media node publishes a lesson with broken media.
+`assetIds` is how the API knows which files a lesson may serve. A lesson's `files` holds only the files its last save listed, and the API returns no URL for any other file, so an editor whose `assetIds` misses a media node publishes a lesson with broken media.
 
 ### Editor props
 
@@ -47,29 +47,28 @@ Store the `id` returned by `uploadFile` and `pickAsset` on the media node. It is
 Send the content and `assetIds(config)` together:
 
 ```ts
-import { Content } from "@headless-lms/sdk";
+import { Content, type JsonValueInput } from "@headless-lms/sdk";
 import editor from "./editor.config";
 
 await Content.updateActivity({
-  courseId,
-  moduleId,
   activityId,
   settings: {
-    ...settings,
-    content: { type: editor.meta.type, version: editor.meta.version, config },
+    content: { type: editor.meta.type, version: editor.meta.version, config } as JsonValueInput,
   },
   assetIds: editor.assetIds(config),
 });
 ```
 
-A save without `assetIds` keeps the lesson's current list, so send it whenever the content changes. Every id must be a ready file in the organization's media library; anything else is refused with a `409` naming the ids.
+The API replaces only the settings keys sent, so the save leaves the activity's other settings as they are. A save without `assetIds` keeps the lesson's current list, so send it whenever the content changes. Every id must be a ready file in the organization's media library; anything else is refused with a `409` naming the ids. A file the course does not already use must have been uploaded for the course, or the caller needs `media:read`; otherwise the save is refused with a `403`.
 
 ### Rendering
 
-Pass the activity's `assetUrls` to the `Renderer`, for learners and for previews in the admin app alike:
+Build `assetUrls` from the activity's `files`, read with [`getActivity`](/docs/api/content/getActivity), and pass it to the `Renderer`, for learners and for previews in the admin app alike:
 
 ```tsx
-<Renderer config={activity.settings.content.config} assetUrls={activity.assetUrls} />
+const assetUrls = Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
+
+<Renderer config={content.config} assetUrls={assetUrls} />;
 ```
 
-Each URL is stable and checks access on every request. See [Building a frontend](/docs/building-a-frontend#files) for the rules and the cookie setup.
+Each URL is a signed storage URL that expires; read the activity again for fresh ones. See [Building a frontend](/docs/building-a-frontend#files) for who gets each URL.

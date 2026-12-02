@@ -1,10 +1,10 @@
 import { Flag } from "lucide-react";
 
-import type { CommentListItem } from "@/lib/api/types";
+import type { CommentFlag, CommentListItem } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { fullName, relativeTime } from "@/lib/format";
+import { authorName, fullName, relativeTime, withMentionNames } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<
@@ -27,22 +27,25 @@ export function CommentBody({
 }) {
   const removed = comment.status === "removed";
   const status = STATUS[comment.status];
+  const flags = comment.flags;
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn("text-sm font-semibold", removed ? "text-ink-3" : "text-ink")}>
-          {fullName(comment.author)}
+          {authorName(comment.author)}
         </span>
-        <span className="truncate text-xs text-ink-3">{comment.authorEmail}</span>
+        {comment.authorEmail ? (
+          <span className="truncate text-xs text-ink-3">{comment.authorEmail}</span>
+        ) : null}
         <span className="text-ink-faint">·</span>
         <span className="text-xs text-ink-3">{relativeTime(comment.createdAt)}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant="outline">{comment.activityTitle}</Badge>
+        {comment.activity && <Badge variant="outline">{comment.activity.title}</Badge>}
         <Badge variant={status.variant}>{status.label}</Badge>
-        {comment.reports.length > 0 && <ReportsBadge reports={comment.reports} />}
+        {flags.length > 0 && <FlagsBadge flags={flags} />}
       </div>
 
       <p
@@ -51,7 +54,7 @@ export function CommentBody({
           removed ? "text-ink-3 line-through decoration-ink-faint" : "text-ink",
         )}
       >
-        {comment.body}
+        {withMentionNames(comment.body, comment.mentions)}
       </p>
 
       {replies.map((reply) => (
@@ -61,18 +64,18 @@ export function CommentBody({
   );
 }
 
-function ReportsBadge({ reports }: { reports: CommentListItem["reports"] }) {
+function FlagsBadge({ flags }: { flags: CommentFlag[] }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Badge variant="danger">
           <Flag />
-          {reports.length} {reports.length === 1 ? "report" : "reports"}
+          {flags.length} {flags.length === 1 ? "report" : "reports"}
         </Badge>
       </TooltipTrigger>
       <TooltipContent>
-        {reports
-          .map((r) => `${fullName(r.reporter)}${r.reason ? ` — ${r.reason}` : ""}`)
+        {flags
+          .map((flag) => `${fullName(flag.reporter)}${flag.reason ? ` — ${flag.reason}` : ""}`)
           .join(" · ")}
       </TooltipContent>
     </Tooltip>
@@ -82,17 +85,21 @@ function ReportsBadge({ reports }: { reports: CommentListItem["reports"] }) {
 function Reply({ reply }: { reply: CommentListItem }) {
   return (
     <div className="flex gap-2.5 rounded-card bg-muted/50s p-3">
-      <NameAvatar name={fullName(reply.author)} image={reply.author.image} className="size-6" />
+      <NameAvatar
+        name={authorName(reply.author)}
+        image={reply.author?.image ?? null}
+        className="size-6"
+      />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-ink">{fullName(reply.author)}</span>
-          {reply.author.team && reply.author.roleName ? (
+          <span className="text-xs font-semibold text-ink">{authorName(reply.author)}</span>
+          {reply.author?.team && reply.author.roleName ? (
             <Badge variant="brand">{reply.author.roleName}</Badge>
           ) : null}
           <span className="text-xs text-ink-3">{relativeTime(reply.createdAt)}</span>
         </div>
         <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">
-          {reply.body}
+          {withMentionNames(reply.body, reply.mentions)}
         </p>
       </div>
     </div>

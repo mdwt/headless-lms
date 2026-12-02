@@ -1,5 +1,8 @@
 // automations context — public surface. Re-export only what other contexts may use.
 export { AutomationsServiceImpl } from './service.js';
+export { automationsQueryAccess } from './queries.js';
+export type { AutomationsQueries, NotificationsScope, RunsScope } from './queries.js';
+export { publicRunEvent } from './run-event.js';
 export { cronMatches } from './schedule.js';
 export { NotificationsServiceImpl } from './notifications/service.js';
 export {
@@ -23,9 +26,28 @@ export {
   notificationJobs,
 } from './notifications/debounce.js';
 export { RECIPIENT_RULES } from './notifications/rules/index.js';
+export {
+  EMAIL,
+  buildChannelRegistry,
+  buildNotificationRegistries,
+  buildNotificationTypeRegistry,
+  configuredPushSender,
+  emailChannel,
+  emailParams,
+  emailTemplateFor,
+  pushChannel,
+  renderPushText,
+} from './notifications/channels.js';
+export type { ActiveDevices } from './notifications/channels.js';
+export { communityMailReads, mailerLookups, notificationReads } from './notifications/reads.js';
+export type {
+  CommunityMailDeps,
+  MailerLookupsDeps,
+  NotificationReadsDeps,
+} from './notifications/reads.js';
 export { NOTIFICATION_TYPES } from './notifications/types.js';
 export { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './notifications/defaults.js';
-export { applicableCategories } from './notifications/applicable.js';
+export { MENTION_PATTERN, notificationExcerpt } from './notifications/excerpt.js';
 export type { CommunityMailReads, GrantWriter } from './community-mail.js';
 export { automationEvents } from './events.js';
 export {
@@ -43,20 +65,18 @@ export type {
   AutomationDispatch,
   AutomationExecutor,
   AutomationEngine,
+  CreatedWebhookSecret,
   DeliveryDispatch,
   DeliveryExecutor,
   NewAutomation,
   NewAutomationRun,
   NewDelivery,
   NewNotification,
-  ListedNotification,
   ChatDebounce,
   NotificationCategories,
-  NotificationPage,
   NotificationReads,
   RecipientRule,
   NotificationsService,
-  UnreadCounts,
   WebhookRequest,
   WebhookResponse,
   WebhookSender,
@@ -69,16 +89,11 @@ export type {
   AutomationRunStatus,
   AutomationActionResult,
   AutomationRun,
-  Webhook,
-  CreatedWebhook,
   WebhookSecret,
-  Page,
 } from './model.js';
 export type {
   CreateAutomationInput,
   UpdateAutomationInput,
-  AutomationsQuery,
-  AutomationRunsQuery,
   AvailableAction,
   AvailableActions,
   AvailableTriggers,

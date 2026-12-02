@@ -1,20 +1,13 @@
 import type { IdentityRepository, IdentityService, IdentityUnitOfWork } from './ports.js';
-import type { User, UserProfile, UserProfileView } from './model.js';
-import type {
-  MemberActor,
-  RequestedOn,
-  SessionAdmin,
-  UpdateProfileInput,
-  UserDetails,
-  UserIdsQuery,
-} from './ports.js';
+import type { User } from './model.js';
+import type { MemberActor, RequestedOn, SessionAdmin, UpdateProfileInput } from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import { genId } from '../shared/id.js';
 import { ConflictError, NotFoundError } from '../shared/errors.js';
 import type { Mailer } from '../shared/mailer.js';
-import type { AssetFiles, FileUrls, MemberImageReader } from '../assets/index.js';
+import type { AssetFiles, MemberImageReader } from '../assets/index.js';
 import { identityEvents } from './events.js';
 
 export const UNNAMED_MEMBER = 'A member';
@@ -29,7 +22,6 @@ export class IdentityServiceImpl implements IdentityService {
   private readonly uow: IdentityUnitOfWork;
   private readonly mailer: Pick<Mailer, 'send'>;
   private readonly images: MemberImageReader & Pick<AssetFiles, 'syncPublicImages'>;
-  private readonly fileUrls: FileUrls;
   private readonly sessions: () => Pick<SessionAdmin, 'confirmEmail'>;
 
   constructor(input: {
@@ -38,7 +30,6 @@ export class IdentityServiceImpl implements IdentityService {
     mailer: Mailer;
     uow: IdentityUnitOfWork;
     images: MemberImageReader & Pick<AssetFiles, 'syncPublicImages'>;
-    fileUrls: FileUrls;
     sessions: () => Pick<SessionAdmin, 'confirmEmail'>;
   }) {
     this.repo = input.repo;
@@ -46,7 +37,6 @@ export class IdentityServiceImpl implements IdentityService {
     this.logger = input.logger ?? noopLogger;
     this.uow = input.uow;
     this.images = input.images;
-    this.fileUrls = input.fileUrls;
     this.sessions = input.sessions;
   }
 
@@ -111,31 +101,13 @@ export class IdentityServiceImpl implements IdentityService {
     return this.repo.findUserById(id);
   }
 
-  async getUsersByIds(ids: string[]): Promise<UserDetails[]> {
-    const unique = [...new Set(ids)];
-    return unique.length > 0 ? this.repo.findUsersByIds(unique) : [];
-  }
-
-  async getUsersByEmails(emails: string[]): Promise<User[]> {
-    const unique = [...new Set(emails.map((email) => email.toLowerCase()))];
-    return unique.length > 0 ? this.repo.findUsersByEmails(unique) : [];
-  }
-
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
   }
 
-  async listUserIds(query: UserIdsQuery): Promise<string[]> {
-    const ids = [...new Set(query.ids)];
-    if (ids.length === 0) {
-      return [];
-    }
-    const search = query.search?.trim();
-    return this.repo.findUserIds({
-      ids,
-      ...(search && { search }),
-      ...(query.sort && { sort: query.sort }),
-    });
+  async displayNames(userIds: string[]): Promise<Record<string, string>> {
+    const unique = [...new Set(userIds)];
+    return unique.length > 0 ? this.repo.findDisplayNames(unique) : {};
   }
 
   async sendPasswordReset(input: {
@@ -173,52 +145,7 @@ export class IdentityServiceImpl implements IdentityService {
     );
   }
 
-  async profileOf(actor: MemberActor): Promise<UserProfileView> {
-    const userId = actor.userId;
-    const stored = await this.repo.findProfile(userId);
-    if (stored) {
-      return this.view(actor.orgId, actor.id, stored);
-    }
-    const never = new Date(0);
-    return {
-      userId,
-      displayName: null,
-      headline: null,
-      bio: null,
-      imageAssetOrgId: null,
-      imageAssetId: null,
-      imageUrl: null,
-      extra: {},
-      createdAt: never,
-      updatedAt: never,
-    };
-  }
-
-  private view(orgId: string, orgUserId: string, profile: UserProfile): UserProfileView {
-    const imageAssetId = profile.imageAssetOrgId === orgId ? profile.imageAssetId : null;
-    return {
-      ...profile,
-      imageUrl: imageAssetId ? this.fileUrls.publicImage(orgId, orgUserId, imageAssetId) : null,
-    };
-  }
-
-  async displayName(userId: string | null): Promise<string> {
-    if (userId === null) {
-      return UNNAMED_MEMBER;
-    }
-    const [profile, user] = await Promise.all([
-      this.repo.findProfile(userId),
-      this.repo.findUserById(userId),
-    ]);
-    const named = profile?.displayName?.trim();
-    if (named) {
-      return named;
-    }
-    const composed = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
-    return composed || UNNAMED_MEMBER;
-  }
-
-  async updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<UserProfileView> {
+  async updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void> {
     const orgId = actor.orgId;
     const userId = actor.userId;
     const orgUserId = actor.id;
@@ -239,7 +166,17 @@ export class IdentityServiceImpl implements IdentityService {
     }
     const imageAssetOrgId =
       patch.imageAssetId === undefined ? undefined : patch.imageAssetId === null ? null : orgId;
-    const profile = await this.repo.upsertProfile(userId, { ...patch, imageAssetOrgId });
+    const profile = await this.uow.run(async ({ identity, outbox }) => {
+      const stored = await identity.upsertProfile(userId, { ...patch, imageAssetOrgId });
+      await outbox.append([
+        identityEvents.profileUpdated.make({
+          orgId,
+          data: stored,
+          metadata: { actorId: orgUserId },
+        }),
+      ]);
+      return stored;
+    });
     this.logger.info('profile updated', { userId });
     if (patch.imageAssetId !== undefined) {
       await this.images.syncPublicImages(
@@ -248,6 +185,5 @@ export class IdentityServiceImpl implements IdentityService {
         profile.imageAssetOrgId === orgId && profile.imageAssetId ? [profile.imageAssetId] : [],
       );
     }
-    return this.view(orgId, orgUserId, profile);
   }
 }

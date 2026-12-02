@@ -19,7 +19,9 @@ export const CreatePlatformOrganization = z.object({
 });
 
 export const PlatformOrganizationDetails = Organization.extend({
-  metadata: z.record(z.string(), z.string()),
+  metadata: z
+    .record(z.string(), z.string())
+    .describe('The key-value pairs stored with the organization when it was created'),
 });
 
 export const PlatformOrganization = z.object({
@@ -27,10 +29,10 @@ export const PlatformOrganization = z.object({
   apiKey: CreatedApiKey,
 });
 
-export const PlatformOrganizationQuery = z.object({
+export const PlatformOrganizationQuery = z.strictObject({
   slug: z.string().min(1).max(50).describe('The slug the organization was created with'),
 });
 
 export const CreatePlatformApiKey = z.object({ name: ApiKeyName });
 
-export const PlatformOrgIdParam = z.object({ orgId: z.string() });
+export const PlatformOrgIdParam = z.object({ orgId: z.string().describe('The organization id.') });

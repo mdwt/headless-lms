@@ -1,23 +1,27 @@
-// Discussion resource schemas. Comments attach to an activity; settings are
-// per course, with a per-activity override carried on the activity's own
-// settings blob rather than a resource of its own.
-//
-// The author is the org user's profile minus its email — learners read each
-// other's comments and the list must not be a directory of the cohort's
-// addresses. The staff-facing comment list carries `authorEmail` separately.
-import type { CommentSettings as DomainCommentSettings } from '@headless-lms/core/types';
+import type {
+  CommentSettings as DomainCommentSettings,
+  ListCommentsQuery as DomainListCommentsQuery,
+} from '@headless-lms/core/types';
 import {
   commentAuthorSchema,
-  commentListItemSchema,
-  commentReportSummarySchema,
-  commentSchema,
+  commentCountsSchema,
   commentFlagResolutionSchema,
+  commentModerationItemSchema,
+  commentsSortSchema,
   commentStatusSchema,
-  commentViewSchema,
+  commentDetailSchema,
+  commentListItemSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
 import { z } from 'zod';
-import { DateTimeInput, ListQuery, type Matches, paginated } from './shared.js';
+import {
+  DateTimeInput,
+  ListQuery,
+  queryBoolean,
+  queryNumber,
+  type Matches,
+  paginated,
+} from './shared.js';
 
 export const CommentStatus = commentStatusSchema;
 export type CommentStatus = z.infer<typeof CommentStatus>;
@@ -54,15 +58,14 @@ const Unsubscribed = z
 export const SetPostSubscription = z.discriminatedUnion('state', [Following, Muted, Unsubscribed]);
 export const SetMute = z.discriminatedUnion('state', [Muted, Unsubscribed]);
 
-export const CommentView = commentViewSchema;
-export type CommentView = z.infer<typeof CommentView>;
+export const CommentListItem = commentListItemSchema;
+export type CommentListItem = z.infer<typeof CommentListItem>;
 
-/** What a reaction write on a post, message or comment returns, so the client never recomputes a count. */
-export const Reactions = z.object({
-  reactions: ReactionCounts,
-  viewerReaction: ReactionEmoji.optional().describe('Absent when you have no reaction'),
-});
-export type Reactions = z.infer<typeof Reactions>;
+export const CommentDetail = commentDetailSchema;
+export type CommentDetail = z.infer<typeof CommentDetail>;
+
+export const CommentModerationItem = commentModerationItemSchema;
+export type CommentModerationItem = z.infer<typeof CommentModerationItem>;
 
 /** A course's comment settings. Stored under the course, carried on the course
  *  payload as `settings.comments`. */
@@ -78,36 +81,66 @@ type _CommentSettingsMatchesDomain = Matches<DomainCommentSettings, CommentSetti
 
 /** The course settings with the activity's override applied: `enabled` is the
  *  resolved answer for this activity, not the course switch. */
-export const CommentsConfig = CommentSettings;
-export type CommentsConfig = z.infer<typeof CommentsConfig>;
-
-export const ActivityComments = z.object({
-  config: CommentsConfig,
-  comments: z.array(CommentView),
+export const CommentsConfig = z.object({
+  enabled: z
+    .boolean()
+    .describe(
+      'Whether discussion is on for this activity: on for the course and not switched off on the activity. When false the activity serves no comments and accepts none.',
+    ),
+  threaded: z.boolean().describe('Whether a top-level comment accepts replies.'),
+  requireReview: z
+    .boolean()
+    .describe(
+      'Whether a new comment waits for a moderator before it is published. A comment by a holder of `courses:moderate` on the course is published at once.',
+    ),
+  reactions: z.boolean().describe('Whether comments accept and show reactions.'),
 });
-export type ActivityComments = z.infer<typeof ActivityComments>;
+export type CommentsConfig = z.infer<typeof CommentsConfig>;
+type _CommentsConfigMatchesDomain = Matches<DomainCommentSettings, CommentsConfig> &
+  Matches<CommentsConfig, DomainCommentSettings>;
 
-export const PostComment = z
+export const CommentThreadsQuery = z
   .object({
-    body: z.string().min(1).max(10_000),
+    page: queryNumber(z.number().int().min(1).default(1)).describe(
+      'Which page of top-level comments, from 1.',
+    ),
+    pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+      'How many top-level comments a page holds, 100 at most. Their replies come with them and do not count.',
+    ),
+  })
+  .strict();
+export type CommentThreadsQuery = z.infer<typeof CommentThreadsQuery>;
+
+export const ActivityCommentsPage = paginated(CommentListItem).extend({
+  config: CommentsConfig.describe(
+    "The activity's resolved comment settings. Returned with every page, an empty one included.",
+  ),
+});
+export type ActivityCommentsPage = z.infer<typeof ActivityCommentsPage>;
+
+export const CreateComment = z
+  .object({
+    body: z.string().min(1).max(10_000).describe('The text. Mention a person as `<@orgUserId>`.'),
     parentId: idSchema
       .nullable()
       .default(null)
-      .describe('The comment this replies to. Replies nest one level, under a root comment'),
+      .describe(
+        'The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment.',
+      ),
   })
   .strict();
-export type PostComment = z.infer<typeof PostComment>;
+export type CreateComment = z.infer<typeof CreateComment>;
 
-export const EditComment = z.object({ body: z.string().min(1).max(10_000) }).strict();
+export const EditComment = z
+  .object({
+    body: z
+      .string()
+      .min(1)
+      .max(10_000)
+      .describe('The new text, in place of the old. Mention a person as `<@orgUserId>`.'),
+  })
+  .strict();
 export type EditComment = z.infer<typeof EditComment>;
-
-/** The moderator's PATCH writes status and nothing else: publishing covers approving
- *  a pending comment and restoring a removed one. Revising the text is the
- *  author's own edit, under /api/member. */
-export const PatchComment = z.object({
-  status: z.literal('published'),
-});
-export type PatchComment = z.infer<typeof PatchComment>;
 
 /** Replaces whatever the reader had. Clearing is DELETE, which carries no body. */
 export const SetReaction = z
@@ -126,67 +159,54 @@ export const ResolveCommentFlags = z
   .strict();
 export type ResolveCommentFlags = z.infer<typeof ResolveCommentFlags>;
 
-/** A moderator's reply, posted from the queue against the comment it answers. */
-export const ReplyToComment = z.object({
-  body: z.string().min(1).max(10_000),
-});
-export type ReplyToComment = z.infer<typeof ReplyToComment>;
-
-export const ReportComment = z.object({ reason: z.string().max(1_000).default('') }).strict();
-export type ReportComment = z.infer<typeof ReportComment>;
-
-export const Comment = commentSchema;
-export type Comment = z.infer<typeof Comment>;
-
-export const CommentReport = z.object({
-  id: z.string(),
-  commentId: z.string(),
-  orgUserId: z.string(),
-  reason: z.string(),
-  resolvedAt: z.date().nullable(),
-  createdAt: z.date(),
-});
-export type CommentReport = z.infer<typeof CommentReport>;
-
-/** An unresolved report on a listed comment. Resolved ones are history and are
- *  never served here. */
-export const CommentReportSummary = commentReportSummarySchema;
-export type CommentReportSummary = z.infer<typeof CommentReportSummary>;
-
-/** One row of the moderation comment list: the comment plus the context a
- *  moderation decision needs, so the list needs no follow-up request. */
-export const CommentListItem = commentListItemSchema;
-export type CommentListItem = z.infer<typeof CommentListItem>;
+export const FlagComment = z
+  .object({
+    reason: z
+      .string()
+      .max(1_000)
+      .default('')
+      .describe('Why the comment needs a moderator. Empty when absent.'),
+  })
+  .strict();
+export type FlagComment = z.infer<typeof FlagComment>;
 
 export const CommentsQuery = ListQuery.extend({
-  status: CommentStatus.optional(),
-  /** true = only comments carrying an unresolved report, false = only those
-   *  carrying none. `z.stringbool` because query values arrive as strings and
-   *  `z.coerce.boolean()` would read "false" as true. */
-  reported: z.stringbool().optional(),
-  courseId: z.string().optional(),
-  activityId: z.string().optional(),
-  /** Scope to one author (org_users.id). */
-  orgUserId: z.string().optional(),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps comments whose text contains this, ignoring case.'),
+  sort: commentsSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `-createdAt` when absent. `createdAt`: when the comment was written. `updatedAt`: when it last changed. `status`: `pending`, then `published`, then `removed`. `title`: the title of the activity or post the comment is on, ignoring case. Comments that tie are ordered by id.',
+    ),
+  status: CommentStatus.optional().describe('Keeps comments in this status.'),
+  flagged: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps comments with at least one open flag, `false` keeps comments with none.',
+    ),
+  courseId: idSchema.optional().describe('Keeps comments on the activities of this course.'),
+  communityId: idSchema.optional().describe('Keeps comments on the posts of this community.'),
+  activityId: idSchema.optional().describe('Keeps comments on this activity.'),
+  orgUserId: idSchema.optional().describe('Keeps comments written by this person.'),
 });
 export type CommentsQuery = z.infer<typeof CommentsQuery>;
+type _CommentsQueryMatches = Matches<DomainListCommentsQuery, CommentsQuery>;
 
-export const CommentsPage = paginated(CommentListItem).extend({
-  counts: z
-    .object({
-      pending: z.number().int(),
-      published: z.number().int(),
-      removed: z.number().int(),
-      reported: z.number().int(),
-    })
-    .describe(
-      'Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are.',
-    ),
+export const CommentsPage = paginated(CommentModerationItem).extend({
+  counts: commentCountsSchema.describe(
+    'How many comments are in each status, and how many carry an open flag, among those the other filters and the search keep, whatever `status` and `flagged` are.',
+  ),
 });
 export type CommentsPage = z.infer<typeof CommentsPage>;
 
-export const DiscussionActivityParam = z.object({ activityId: z.string() });
+export const DiscussionActivityParam = z.object({
+  activityId: z.string().describe('The activity id.'),
+});
 export type DiscussionActivityParam = z.infer<typeof DiscussionActivityParam>;
 
-export const CommentIdParam = z.object({ commentId: z.string() });
+export const CommentIdParam = z.object({ commentId: z.string().describe('The comment id.') });
 export type CommentIdParam = z.infer<typeof CommentIdParam>;

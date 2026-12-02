@@ -1,36 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
+  activityAssetUrls,
   activityPublished,
-  buildModuleTree,
   contentTypeOf,
-  entitlementStatusOf,
   grantTargetOf,
   grantTargetValue,
 } from "./compose";
-import type { ActivityNode, EntitlementGrant, Module } from "./types";
-
-const NOW = new Date("2026-06-01T00:00:00.000Z");
-
-function grant(over: Partial<EntitlementGrant>): EntitlementGrant {
-  return { status: "active", expiresAt: null, ...over } as EntitlementGrant;
-}
-
-describe("entitlementStatusOf", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("reads a grant as expired at its expiry and active strictly before", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-    expect(entitlementStatusOf(grant({ expiresAt: NOW.toISOString() }))).toBe("expired");
-    expect(
-      entitlementStatusOf(grant({ expiresAt: new Date(NOW.getTime() + 1).toISOString() })),
-    ).toBe("active");
-    expect(entitlementStatusOf(grant({ status: "revoked", expiresAt: null }))).toBe("revoked");
-  });
-});
+import type { Activity } from "./types";
 
 describe("contentTypeOf", () => {
   it("reads a content id's type off its prefix", () => {
@@ -64,18 +41,17 @@ describe("grantTargetValue and grantTargetOf", () => {
   });
 });
 
-describe("buildModuleTree", () => {
-  it("places each outline activity under its module, in the order given", () => {
-    const modules = [{ id: "m1" }, { id: "m2" }] as Module[];
-    const activities = [
-      { id: "a1", moduleId: "m1" },
-      { id: "a2", moduleId: "m2" },
-      { id: "a3", moduleId: "m1" },
-    ] as ActivityNode[];
-    const tree = buildModuleTree(modules, activities);
-    expect(tree.map((m) => [m.id, m.activities.map((a) => a.id)])).toEqual([
-      ["m1", ["a1", "a3"]],
-      ["m2", ["a2"]],
-    ]);
+describe("activityAssetUrls", () => {
+  it("keys the link of each file an activity uses by its asset id", () => {
+    const files = [
+      { assetId: "ast_video", url: "https://files.test/video" },
+      { assetId: "ast_slides", url: "https://files.test/slides" },
+    ] as Activity["files"];
+
+    expect(activityAssetUrls({ files })).toEqual({
+      ast_video: "https://files.test/video",
+      ast_slides: "https://files.test/slides",
+    });
+    expect(activityAssetUrls({ files: [] })).toEqual({});
   });
 });

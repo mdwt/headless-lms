@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { IdentityServiceImpl } from './service.js';
 import { ConflictError, NotFoundError } from '../shared/errors.js';
 import type { MemberImageReader } from '../assets/index.js';
-import { createFileUrls } from '../assets/index.js';
 import type { IdentityRepository, IdentityUnitOfWork } from './ports.js';
 import type { User } from './model.js';
 import type { NewDomainEvent } from '../shared/ports.js';
@@ -36,10 +35,8 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
     findUserById: vi.fn().mockResolvedValue(null),
     findUserByExternalId: vi.fn().mockResolvedValue(null),
     findUserByEmail: vi.fn().mockResolvedValue(null),
-    findUsersByIds: vi.fn().mockResolvedValue([]),
-    findUsersByEmails: vi.fn().mockResolvedValue([]),
     assetsInUse: vi.fn().mockResolvedValue([]),
-    findUserIds: vi.fn().mockResolvedValue([]),
+    findDisplayNames: vi.fn().mockResolvedValue({}),
     findProfile: vi.fn().mockResolvedValue(null),
     upsertProfile: vi.fn().mockImplementation((userId, patch) =>
       Promise.resolve({
@@ -66,21 +63,30 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
   };
 }
 
-const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-
-function build(repo = fakeRepo(), reader: MemberImageReader = { ownsImage: async () => true }) {
+function build(
+  repo = fakeRepo(),
+  reader: MemberImageReader = { ownsImage: async () => true },
+  tx: { repo?: IdentityRepository; failAppend?: boolean } = {},
+) {
   const images = { ...reader, syncPublicImages: vi.fn(async () => {}) };
   const appended: NewDomainEvent[] = [];
   const uow: IdentityUnitOfWork = {
-    run: (fn) =>
-      fn({
-        identity: repo,
+    run: async (fn) => {
+      const pending: NewDomainEvent[] = [];
+      const result = await fn({
+        identity: tx.repo ?? repo,
         outbox: {
           append: async (events) => {
-            appended.push(...events);
+            if (tx.failAppend) {
+              throw new Error('outbox failed');
+            }
+            pending.push(...events);
           },
         },
-      }),
+      });
+      appended.push(...pending);
+      return result;
+    },
   };
   const mailer = { send: vi.fn() } as unknown as Mailer;
   const sessions = { confirmEmail: vi.fn(async () => {}) };
@@ -89,7 +95,6 @@ function build(repo = fakeRepo(), reader: MemberImageReader = { ownsImage: async
     uow,
     mailer,
     images,
-    fileUrls,
     sessions: () => sessions,
   });
   return { service, repo, appended, mailer, images, sessions };
@@ -214,25 +219,6 @@ describe('linkOrCreateUser', () => {
   });
 });
 
-describe('displayName', () => {
-  it('names a person by their profile, then their account name', async () => {
-    const named = fakeRepo({
-      findUserById: vi.fn().mockResolvedValue(PROVISIONED),
-      findProfile: vi.fn().mockResolvedValue({ displayName: ' Sarah ' }),
-    });
-    expect(await build(named).service.displayName('usr_invited')).toBe('Sarah');
-
-    const unnamed = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
-    expect(await build(unnamed).service.displayName('usr_invited')).toBe('Ada Lovelace');
-  });
-
-  it('names an unknown person a member without reading anything', async () => {
-    const repo = fakeRepo();
-    expect(await build(repo).service.displayName(null)).toBe('A member');
-    expect(repo.findUserById).not.toHaveBeenCalled();
-  });
-});
-
 describe('updateProfile', () => {
   const photo = { imageAssetId: 'ast_1' };
 
@@ -240,10 +226,8 @@ describe('updateProfile', () => {
     const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
     const { service } = build(repo);
 
-    const profile = await service.updateProfile(photo, memberOf('usr_invited', 'ou_1', 'org-1'));
+    await service.updateProfile(photo, memberOf('usr_invited', 'ou_1', 'org-1'));
 
-    expect(profile.imageAssetId).toBe('ast_1');
-    expect(profile.imageUrl).toBe(fileUrls.publicImage('org-1', 'ou_1', 'ast_1'));
     expect(repo.upsertProfile).toHaveBeenCalledWith('usr_invited', {
       ...photo,
       imageAssetOrgId: 'org-1',
@@ -288,14 +272,12 @@ describe('updateProfile', () => {
     const ownsImage = vi.fn(async () => false);
     const { service } = build(repo, { ownsImage });
 
-    const profile = await service.updateProfile(
+    await service.updateProfile(
       {
         imageAssetId: null,
       },
       memberOf('usr_invited', 'ou_1', 'org-1'),
     );
-
-    expect(profile.imageUrl).toBeNull();
 
     expect(ownsImage).not.toHaveBeenCalled();
     expect(repo.upsertProfile).toHaveBeenCalledWith('usr_invited', {
@@ -305,49 +287,49 @@ describe('updateProfile', () => {
   });
 });
 
-describe('profileOf', () => {
-  const stored = {
-    userId: 'usr_invited',
-    displayName: 'Sarah',
-    headline: null,
-    bio: null,
-    imageAssetOrgId: 'org-1',
-    imageAssetId: 'ast_1',
-    extra: {},
-    createdAt: new Date('2026-01-01'),
-    updatedAt: new Date('2026-01-01'),
-  };
+describe('updateProfile events', () => {
+  it('stores the profile in the unit of work and emits identity.profile.updated', async () => {
+    const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
+    const scoped = fakeRepo();
+    const { service, appended } = build(repo, undefined, { repo: scoped });
 
-  it('signs the photo inside the org it belongs to', async () => {
-    const repo = fakeRepo({ findProfile: vi.fn().mockResolvedValue(stored) });
+    await service.updateProfile({ headline: 'Hi' }, memberOf('usr_invited', 'ou_1', 'org-1'));
 
-    const profile = await build(repo).service.profileOf(memberOf('usr_invited', 'ou_1', 'org-1'));
+    expect(repo.upsertProfile).not.toHaveBeenCalled();
+    expect(scoped.upsertProfile).toHaveBeenCalledWith('usr_invited', { headline: 'Hi' });
+    expect(appended).toEqual([
+      expect.objectContaining({
+        type: 'identity.profile.updated',
+        orgId: 'org-1',
+        data: expect.objectContaining({ userId: 'usr_invited', headline: 'Hi' }),
+        metadata: { actorId: 'ou_1' },
+      }),
+    ]);
+  });
 
-    expect(profile).toEqual({
-      ...stored,
-      imageUrl: fileUrls.publicImage('org-1', 'ou_1', 'ast_1'),
+  it('fails the change and publishes no photo when the event cannot be saved', async () => {
+    const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
+    const scoped = fakeRepo();
+    const { service, appended, images } = build(repo, undefined, {
+      repo: scoped,
+      failAppend: true,
     });
+
+    await expect(
+      service.updateProfile({ imageAssetId: 'ast_1' }, memberOf('usr_invited', 'ou_1', 'org-1')),
+    ).rejects.toThrow('outbox failed');
+
+    expect(repo.upsertProfile).not.toHaveBeenCalled();
+    expect(appended).toEqual([]);
+    expect(images.syncPublicImages).not.toHaveBeenCalled();
   });
+});
 
-  it('serves no photo URL in another org', async () => {
-    const repo = fakeRepo({ findProfile: vi.fn().mockResolvedValue(stored) });
-
-    const profile = await build(repo).service.profileOf(memberOf('usr_invited', 'ou_1', 'org-2'));
-
-    expect(profile.imageAssetId).toBe('ast_1');
-    expect(profile.imageUrl).toBeNull();
-  });
-
-  it('serves an empty profile without a photo URL when none is stored', async () => {
-    const profile = await build().service.profileOf(memberOf('usr_invited', 'ou_1', 'org-1'));
-
-    expect(profile).toMatchObject({ userId: 'usr_invited', imageAssetId: null, imageUrl: null });
-  });
-
-  it('stores a saved photo under the org of the request and signs it there', async () => {
+describe('updateProfile in another organization', () => {
+  it('stores a saved photo under the org of the request', async () => {
     const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
 
-    const profile = await build(repo).service.updateProfile(
+    await build(repo).service.updateProfile(
       { imageAssetId: 'ast_1' },
       memberOf('usr_invited', 'ou_1', 'org-2'),
     );
@@ -356,7 +338,6 @@ describe('profileOf', () => {
       imageAssetId: 'ast_1',
       imageAssetOrgId: 'org-2',
     });
-    expect(profile.imageUrl).toBe(fileUrls.publicImage('org-2', 'ou_1', 'ast_1'));
   });
 });
 
@@ -370,40 +351,5 @@ describe('profile photos in use', () => {
     expect(repo.assetsInUse).toHaveBeenCalledWith('org_1', ['ast_photo', 'ast_other']);
     await expect(service.assetsInUse('org_1', [])).resolves.toEqual([]);
     expect(repo.assetsInUse).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('people by id', () => {
-  it('reads each person once and asks nothing for no ids', async () => {
-    const { service, repo } = build();
-    await service.getUsersByIds(['usr_a', 'usr_b', 'usr_a']);
-    expect(repo.findUsersByIds).toHaveBeenCalledWith(['usr_a', 'usr_b']);
-    await expect(service.getUsersByIds([])).resolves.toEqual([]);
-    expect(repo.findUsersByIds).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads people by email once each in lower case and asks nothing for no emails', async () => {
-    const { service, repo } = build();
-    await service.getUsersByEmails(['Ada@Example.com', 'ada@example.com', 'bo@example.com']);
-    expect(repo.findUsersByEmails).toHaveBeenCalledWith(['ada@example.com', 'bo@example.com']);
-    await expect(service.getUsersByEmails([])).resolves.toEqual([]);
-    expect(repo.findUsersByEmails).toHaveBeenCalledTimes(1);
-  });
-
-  it('searches and sorts the given people, trimming the search and dropping a blank one', async () => {
-    const { service, repo } = build();
-    vi.mocked(repo.findUserIds).mockResolvedValue(['usr_b', 'usr_a']);
-    await expect(
-      service.listUserIds({ ids: ['usr_a', 'usr_b', 'usr_a'], search: '  ada ', sort: 'lastName' }),
-    ).resolves.toEqual(['usr_b', 'usr_a']);
-    expect(repo.findUserIds).toHaveBeenCalledWith({
-      ids: ['usr_a', 'usr_b'],
-      search: 'ada',
-      sort: 'lastName',
-    });
-    await service.listUserIds({ ids: ['usr_a'], search: '   ' });
-    expect(repo.findUserIds).toHaveBeenLastCalledWith({ ids: ['usr_a'] });
-    await expect(service.listUserIds({ ids: [] })).resolves.toEqual([]);
-    expect(repo.findUserIds).toHaveBeenCalledTimes(2);
   });
 });

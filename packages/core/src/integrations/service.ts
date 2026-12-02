@@ -12,6 +12,7 @@
 // outbox relay — not this service — publishes to the EventBus.
 import { genId } from '../shared/id.js';
 import {
+  ActionInputError,
   ActionInvocationError,
   AlreadyConnectedError,
   InvalidConfigError,
@@ -28,13 +29,13 @@ import type {
 } from './ports.js';
 import type { CredentialStore, Logger } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
-import { ConflictError, NotFoundError } from '../shared/errors.js';
+import { ConflictError, InvalidInputError, NotFoundError } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import { integrationEvents } from './events.js';
 
 export type IntegrationsServiceParams = {
   registry: IntegrationsRegistry;
-  /** Read-only access (find/list) — runs outside any transaction. */
+  /** Read-only lookups — run outside any transaction. */
   repo: ConnectionsRepository;
   /** Atomic write scope: tx-bound connections repo + credential store + outbox. */
   uow: IntegrationsUnitOfWork;
@@ -89,6 +90,20 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     }
   }
 
+  private async verifySecrets(
+    integrationId: string,
+    secrets: Record<string, unknown>,
+  ): Promise<void> {
+    const integration = this.registry.get(integrationId);
+    const result = (await integration?.verifySecrets?.(secrets)) ?? { ok: true };
+    if (!result.ok) {
+      this.logger.warn('integration secrets refused', { integrationId, errors: result.errors });
+      throw new InvalidInputError(
+        `The ${integrationId} credentials were refused: ${result.errors.join('; ')}`,
+      );
+    }
+  }
+
   async connect(input: ConnectInput, actor: Actor): Promise<Connection> {
     actor.permissions.require('integrations:write');
     const orgId = actor.orgId;
@@ -102,6 +117,7 @@ export class IntegrationsServiceImpl implements IntegrationsService {
       });
       throw new AlreadyConnectedError(input.integrationId);
     }
+    await this.verifySecrets(input.integrationId, input.secrets);
     const connection = await this.uow.run(async ({ connections, credentials, outbox }) => {
       const credentialRef = await credentials.store(orgId, input.secrets);
       const at = new Date();
@@ -138,6 +154,7 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     if (!connection) {
       throw new NotFoundError('Connection', id);
     }
+    await this.verifySecrets(connection.integrationId, secrets);
     const updated = await this.uow.run(async ({ connections, credentials, outbox }) => {
       await credentials.update(orgId, connection.credentialRef, secrets);
       const result = await connections.update(orgId, id, { updatedAt: new Date() });
@@ -213,20 +230,6 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     }
   }
 
-  async list(actor: Actor): Promise<Connection[]> {
-    actor.permissions.require('integrations:read');
-    return this.repo.list(actor.orgId);
-  }
-
-  async get(id: string, actor: Actor): Promise<Connection> {
-    actor.permissions.require('integrations:read');
-    const connection = await this.repo.findById(actor.orgId, id);
-    if (!connection) {
-      throw new NotFoundError('Connection', id);
-    }
-    return connection;
-  }
-
   getByIntegration(orgId: string, integrationId: string): Promise<Connection | null> {
     return this.repo.findByIntegration(orgId, integrationId);
   }
@@ -261,6 +264,9 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     try {
       return await action.invoke({ secrets, config: connection.config }, input);
     } catch (err) {
+      if (err instanceof ActionInputError) {
+        throw new InvalidInputError(`The action input is invalid: ${err.message}`);
+      }
       this.logger.warn('integration action failed', {
         orgId,
         connectionId,

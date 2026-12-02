@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import {
   chatSchema,
-  commentReportSchema,
+  commentFlagResolutionSchema,
+  commentFlagSchema,
   commentSchema,
   idSchema,
+  messageFlagResolutionSchema,
   messageFlagSchema,
   messageSchema,
+  postFlagResolutionSchema,
   postFlagSchema,
   postSchema,
   reactionEmojiSchema,
@@ -41,7 +44,7 @@ const publicComment = commentSchema
   })
   .strip();
 
-const reportedComment = commentReportSchema.extend({ communityId: idSchema.nullable() });
+const reportedComment = commentFlagSchema.extend({ communityId: idSchema.nullable() });
 const publicCommentReport = reportedComment
   .pick({
     id: true,
@@ -149,6 +152,48 @@ const digestDueSchema = z
   .strict();
 const publicMessageFlag = messageFlagSchema.omit({ reason: true }).strip();
 
+const postFlagsResolvedSchema = z
+  .object({
+    postId: idSchema,
+    spaceId: idSchema,
+    communityId: idSchema,
+    resolution: postFlagResolutionSchema,
+    resolvedBy: idSchema,
+    resolvedAt: z.coerce.date(),
+  })
+  .strict();
+
+const messageFlagsResolvedSchema = z
+  .object({
+    messageId: idSchema,
+    chatId: idSchema,
+    communityId: idSchema,
+    resolution: messageFlagResolutionSchema,
+    resolvedBy: idSchema,
+    resolvedAt: z.coerce.date(),
+  })
+  .strict();
+
+const commentFlagsResolvedSchema = z
+  .object({
+    commentId: idSchema,
+    activityId: idSchema.nullable(),
+    postId: idSchema.nullable(),
+    communityId: idSchema.nullable(),
+    resolution: commentFlagResolutionSchema,
+    resolvedBy: idSchema,
+    resolvedAt: z.coerce.date(),
+  })
+  .strict();
+
+const memberBlockSchema = z
+  .object({
+    communityId: idSchema,
+    orgUserId: idSchema,
+    blockedOrgUserId: idSchema,
+  })
+  .strict();
+
 export const discussionEvents = {
   commentCreated: defineEvent({
     type: 'discussion.comment.created',
@@ -176,6 +221,12 @@ export const discussionEvents = {
   }),
   commentRemoved: defineEvent({
     type: 'discussion.comment.removed',
+    version: 1,
+    data: commentSchema,
+    publicData: publicComment,
+  }),
+  commentRestored: defineEvent({
+    type: 'discussion.comment.restored',
     version: 1,
     data: commentSchema,
     publicData: publicComment,
@@ -285,6 +336,34 @@ export const discussionEvents = {
     data: messageFlagSchema,
     publicData: publicMessageFlag,
   }),
+  postFlagsResolved: defineEvent({
+    type: 'discussion.post.flags.resolved',
+    version: 1,
+    data: postFlagsResolvedSchema,
+    publicData: postFlagsResolvedSchema,
+  }),
+  commentFlagsResolved: defineEvent({
+    type: 'discussion.comment.flags.resolved',
+    version: 1,
+    data: commentFlagsResolvedSchema,
+    publicData: commentFlagsResolvedSchema,
+  }),
+  messageFlagsResolved: defineEvent({
+    type: 'discussion.message.flags.resolved',
+    version: 1,
+    data: messageFlagsResolvedSchema,
+    publicData: messageFlagsResolvedSchema,
+  }),
+  memberBlocked: defineEvent({
+    type: 'discussion.member.blocked',
+    version: 1,
+    data: memberBlockSchema,
+  }),
+  memberUnblocked: defineEvent({
+    type: 'discussion.member.unblocked',
+    version: 1,
+    data: memberBlockSchema,
+  }),
   digestDue: defineEvent({
     type: 'discussion.digest.due',
     version: 2,
@@ -293,11 +372,14 @@ export const discussionEvents = {
   }),
 };
 
+export type PostFlagsResolved = EventOf<typeof discussionEvents.postFlagsResolved>;
+export type CommentFlagsResolved = EventOf<typeof discussionEvents.commentFlagsResolved>;
 export type CommentCreated = EventOf<typeof discussionEvents.commentCreated>;
 export type CommentPublished = EventOf<typeof discussionEvents.commentPublished>;
 export type CommentUpdated = EventOf<typeof discussionEvents.commentUpdated>;
 export type CommentReactionAdded = EventOf<typeof discussionEvents.commentReactionAdded>;
 export type CommentRemoved = EventOf<typeof discussionEvents.commentRemoved>;
+export type CommentRestored = EventOf<typeof discussionEvents.commentRestored>;
 export type CommentReported = EventOf<typeof discussionEvents.commentReported>;
 export type DiscussionEvent = EventOfValues<typeof discussionEvents>;
 export type PostCreated = EventOf<typeof discussionEvents.postCreated>;
@@ -317,5 +399,8 @@ export type MessageReactionAdded = EventOf<typeof discussionEvents.messageReacti
 export type MessageReactionsChanged = EventOf<typeof discussionEvents.messageReactionsChanged>;
 export type MessageDeleted = EventOf<typeof discussionEvents.messageDeleted>;
 export type MessageReported = EventOf<typeof discussionEvents.messageReported>;
+export type MessageFlagsResolved = EventOf<typeof discussionEvents.messageFlagsResolved>;
+export type MemberBlocked = EventOf<typeof discussionEvents.memberBlocked>;
+export type MemberUnblocked = EventOf<typeof discussionEvents.memberUnblocked>;
 export type DigestDue = EventOf<typeof discussionEvents.digestDue>;
 export type NewDiscussionEvent = NewDomainEvent<DiscussionEvent>;

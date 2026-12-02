@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingRow, SettingsSection, SettingsSurface } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { ApiKeyRole, ApiKeySummary } from "@/lib/api/types";
+import { UNREACHABLE } from "@/lib/api/refusal";
+import type { ApiKeySummary, OrgRole } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
 
 import { deleteApiKeyAction } from "./actions";
@@ -27,7 +28,7 @@ export function ApiKeysView({
   canRevoke,
 }: {
   keys: ApiKeySummary[];
-  roles: ApiKeyRole[];
+  roles: OrgRole[];
   canCreate: boolean;
   canRevoke: boolean;
 }) {
@@ -41,12 +42,17 @@ export function ApiKeysView({
     const id = target.id;
     startTransition(async () => {
       try {
-        await deleteApiKeyAction(id);
+        const refusal = await deleteApiKeyAction(id);
+        if (refusal) {
+          toast.error("Couldn't delete the key", { description: refusal.refused });
+          return;
+        }
         toast.success("API key deleted");
         setTarget(null);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't delete the key", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't delete the key", { description: UNREACHABLE });
       }
     });
   }

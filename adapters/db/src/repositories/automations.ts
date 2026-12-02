@@ -4,22 +4,17 @@
 // column of their own in the domain type (mirrors the `Entitlement` shape) —
 // `AutomationRun` is the one exception, since it's the run's own `orgId`
 // field the service reads back off `handle`'s event.
-import { and, arrayContains, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, desc, eq, sql } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Automation,
   AutomationKind,
   AutomationRun,
-  AutomationRunsQuery,
   AutomationsRepository,
-  ListedNotification,
   NewAutomation,
   NewAutomationRun,
   NewDelivery,
   NewNotification,
-  NotificationPage,
-  Page,
-  UnreadCounts,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
 import type {
@@ -31,7 +26,7 @@ import type {
 import { automations } from "../schema/automations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { translateDbErrors } from "./pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 import * as notificationQueries from "./automations/notifications.js";
 import * as runQueries from "./automations/runs.js";
 
@@ -161,19 +156,6 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return row ? toAutomation(row) : null;
   }
 
-  async listByOrg(orgId: string, kind?: AutomationKind): Promise<Automation[]> {
-    const conditions: SQL[] = [eq(automations.orgId, orgId)];
-    if (kind) {
-      conditions.push(eq(automations.kind, kind));
-    }
-    const rows = await this.db
-      .select(automationSelection)
-      .from(automations)
-      .where(and(...conditions))
-      .orderBy(desc(automations.createdAt));
-    return rows.map(toAutomation);
-  }
-
   async listByTrigger(orgId: string, trigger: string): Promise<Automation[]> {
     const rows = await this.db
       .select(automationSelection)
@@ -237,14 +219,6 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return runQueries.recordRunOutcome(this.db, orgId, id, outcome);
   }
 
-  listRuns(
-    orgId: string,
-    automationId: string,
-    query: AutomationRunsQuery,
-  ): Promise<Page<AutomationRun>> {
-    return runQueries.listRuns(this.db, orgId, automationId, query);
-  }
-
   recentRecipients(
     orgId: string,
     automationId: string,
@@ -283,27 +257,6 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
 
   markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void> {
     return notificationQueries.markDeliveryFailed(this.db, orgId, deliveryId, error);
-  }
-
-  listNotifications(
-    orgId: string,
-    userId: string,
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-  ): Promise<NotificationPage> {
-    return notificationQueries.listNotifications(this.db, orgId, userId, filter, page);
-  }
-
-  findNotification(
-    orgId: string,
-    userId: string,
-    notificationId: string,
-  ): Promise<ListedNotification | null> {
-    return notificationQueries.findNotification(this.db, orgId, userId, notificationId);
-  }
-
-  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts> {
-    return notificationQueries.unreadCounts(this.db, orgId, userId, communityIds);
   }
 
   markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean> {

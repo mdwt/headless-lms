@@ -33,10 +33,7 @@ function fakeReads(activity = true, event: Event | null = null): NotificationRea
     postsPublished: async () => [],
     unreadInChat: async () => ({ count: 0, latest: null }),
     userIdsOf: async (_o, ids) => Object.fromEntries(ids.map((id) => [id, `usr_${id.slice(3)}`])),
-    memberCommunityTitles: async () => [
-      { id: 'cmy_1', title: 'Spring cohort' },
-      { id: 'cmy_2', title: 'Summer cohort' },
-    ],
+    memberCommunityIds: async () => ['cmy_1', 'cmy_2'],
   };
 }
 

@@ -183,13 +183,8 @@ export interface NotificationCategoryService {
     scopeId: string,
     actor: Actor,
   ): Promise<{ categories: NotificationCategory[]; source: 'default' | 'stored' }>;
-  replace(
-    scopeId: string,
-    categories: NotificationCategory[],
-    actor: Actor,
-  ): Promise<{ categories: NotificationCategory[]; source: 'stored' }>;
+  replace(scopeId: string, categories: NotificationCategory[], actor: Actor): Promise<void>;
   reset(scopeId: string, actor: Actor): Promise<void>;
-  defaults(actor: Actor): NotificationCategory[];
 }
 
 export interface ParsedBody {

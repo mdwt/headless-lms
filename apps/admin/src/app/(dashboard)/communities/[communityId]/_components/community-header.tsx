@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Bell, ChevronLeft, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import { formatNumber, relativeTime } from "@/lib/format";
 import type { Community } from "@/lib/api/types";
@@ -28,7 +29,7 @@ export function CommunityHeader({
   stats,
 }: {
   community: Community;
-  stats: { spaceCount: number; memberCount: number | null };
+  stats: { spaceCount: number; memberCount: number };
 }) {
   const { id, title } = community;
   const permissions = usePermissions();
@@ -43,10 +44,16 @@ export function CommunityHeader({
     const next: Community["status"] = published ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setCommunityPublishedAction(id, next);
+        const refusal = await setCommunityPublishedAction(id, next);
+        if (refusal) {
+          toast.error("Couldn't update status", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Community published" : "Moved to draft");
       } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -55,9 +62,14 @@ export function CommunityHeader({
   function onDelete() {
     startTransition(async () => {
       try {
-        await deleteCommunityAndRedirectAction(id);
+        const refusal = await deleteCommunityAndRedirectAction(id);
+        if (refusal) {
+          toast.error("Couldn't delete community", { description: refusal.refused });
+          setConfirmingDelete(false);
+        }
       } catch (e) {
-        toast.error("Couldn't delete community", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete community", { description: UNREACHABLE });
         setConfirmingDelete(false);
       }
     });
@@ -82,14 +94,10 @@ export function CommunityHeader({
             <span className="tabular-nums">
               {formatNumber(stats.spaceCount)} {stats.spaceCount === 1 ? "space" : "spaces"}
             </span>
-            {stats.memberCount !== null ? (
-              <>
-                <Dot />
-                <span className="tabular-nums">
-                  {formatNumber(stats.memberCount)} {stats.memberCount === 1 ? "member" : "members"}
-                </span>
-              </>
-            ) : null}
+            <Dot />
+            <span className="tabular-nums">
+              {formatNumber(stats.memberCount)} {stats.memberCount === 1 ? "member" : "members"}
+            </span>
             <Dot />
             <span>Updated {relativeTime(community.updatedAt)}</span>
           </div>
@@ -141,7 +149,8 @@ export function CommunityHeader({
         description={
           <>
             This permanently deletes <span className="font-medium text-ink">{title}</span>, its
-            spaces, and everything members posted in them. This can&apos;t be undone.
+            spaces, and everything members posted in them. Everyone with access to it, directly or
+            through a bundle, loses it. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete community"

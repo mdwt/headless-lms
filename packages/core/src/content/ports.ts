@@ -1,54 +1,40 @@
 import type {
   Activity,
   ActivityAsset,
-  ActivityView,
   Bundle,
   BundleItem,
-  BundleListItem,
   Community,
   CommunityStatus,
-  CommunityView,
   ContentType,
   Course,
   CourseSettings,
-  CourseView,
+  CourseStatus,
   DigestSchedule,
   DmSettings,
   Download,
   DownloadAsset,
-  DownloadFile,
-  DownloadView,
   Event,
   EventAsset,
-  EventFile,
   EventLead,
   EventSettings,
   EventStatus,
-  EventView,
   Module,
   SaveActivityInput,
+  UpdateActivityInput,
   Space,
-  SpaceDetail,
-  SpaceView,
+  SpaceAggregate,
 } from './model.js';
+import type { AssetKind } from '../types/index.js';
 import type {
   AddDownloadAssetInput,
   AddEventAssetInput,
   CreateEventInput,
-  ListEventsQuery,
   UpdateEventInput,
   CreateBundleInput,
   CreateCommunityInput,
   CreateCourseInput,
   CreateDownloadInput,
   CreateSpaceInput,
-  ListBundlesQuery,
-  ListCommunitiesQuery,
-  ListCoursesQuery,
-  ListContentQuery,
-  ContentListItem,
-  ListDownloadsQuery,
-  Page,
   PatchCommunitySettingsInput,
   SetSpaceTopicsInput,
   UpdateBundleInput,
@@ -59,7 +45,7 @@ import type {
 } from './types.js';
 import type { Actor } from '../shared/actor.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
-import type { SubjectRef } from '../types/index.js';
+import type { JsonValue } from '../types/index.js';
 
 export interface ContentService
   extends
@@ -93,24 +79,10 @@ export interface PostTopicReader {
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
 }
 
-export interface ItemTitle {
-  title: string;
-  excerpt?: string;
-}
-
-export interface ItemTitles {
-  titlesFor(refs: SubjectRef[], actor: Actor): Promise<Record<string, ItemTitle>>;
-}
-
-export interface ItemTitleAccess {
-  hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
-  isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
-}
-
 export interface LibraryAssetRef {
   id: string;
   contentId: string | null;
+  kind: AssetKind;
 }
 
 export interface ContentAssetReader {
@@ -118,9 +90,9 @@ export interface ContentAssetReader {
 }
 
 export interface CommunityReader {
-  getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
-  listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
-  getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
+  lookupSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]>;
+  getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null>;
 }
 
 export interface CommunityDigest {
@@ -130,183 +102,99 @@ export interface CommunityDigest {
 }
 
 export interface CommunitiesService extends CommunityReader {
-  listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityView>>;
-  getCommunity(id: string, actor: Actor): Promise<CommunityView>;
-  findCommunity(id: string, actor: Actor): Promise<CommunityView | null>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
-  listCommunitiesById(ids: string[], actor: Actor): Promise<Community[]>;
-  getCommunitySpace(communityId: string, spaceId: string, actor: Actor): Promise<SpaceView>;
-  createCommunity(input: CreateCommunityInput, actor: Actor): Promise<CommunityView>;
-  updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<CommunityView>;
-  publishCommunity(id: string, actor: Actor): Promise<CommunityView>;
-  unpublishCommunity(id: string, actor: Actor): Promise<CommunityView>;
+  createCommunity(input: CreateCommunityInput, actor: Actor): Promise<string>;
+  updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<void>;
   deleteCommunity(id: string, actor: Actor): Promise<void>;
-  patchCommunitySettings(
-    id: string,
-    patch: PatchCommunitySettingsInput,
-    actor: Actor,
-  ): Promise<CommunityView>;
 
-  createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<SpaceView>;
-  updateSpace(
-    communityId: string,
-    spaceId: string,
-    patch: UpdateSpaceInput,
-    actor: Actor,
-  ): Promise<SpaceView>;
-  deleteSpace(communityId: string, spaceId: string, actor: Actor): Promise<void>;
-  reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<SpaceView[]>;
-  setSpaceTopics(
-    communityId: string,
-    spaceId: string,
-    input: SetSpaceTopicsInput,
-    actor: Actor,
-  ): Promise<SpaceView>;
-  addSpaceLink(
-    communityId: string,
-    spaceId: string,
-    contentId: string,
-    actor: Actor,
-  ): Promise<SpaceView>;
-  removeSpaceLink(
-    communityId: string,
-    spaceId: string,
-    linkId: string,
-    actor: Actor,
-  ): Promise<SpaceView>;
-  reorderSpaceLinks(
-    communityId: string,
-    spaceId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<SpaceView>;
+  createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<string>;
+  updateSpace(spaceId: string, patch: UpdateSpaceInput, actor: Actor): Promise<void>;
+  deleteSpace(spaceId: string, actor: Actor): Promise<void>;
+  reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<void>;
+  setSpaceTopics(spaceId: string, input: SetSpaceTopicsInput, actor: Actor): Promise<void>;
+  addSpaceLink(spaceId: string, contentId: string, actor: Actor): Promise<void>;
+  removeSpaceLink(spaceId: string, linkId: string, actor: Actor): Promise<void>;
+  reorderSpaceLinks(spaceId: string, orderedIds: string[], actor: Actor): Promise<void>;
+}
+
+export interface ActivityCourseStructure {
+  courseId: string;
+  courseStatus: CourseStatus;
+  completion: JsonValue | null;
+  modules: { id: string; activityIds: string[] }[];
 }
 
 export interface CourseManagementService {
-  listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>>;
-  listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>>;
-  getCourse(id: string, actor: Actor): Promise<CourseView>;
-  findCourse(id: string, actor: Actor): Promise<CourseView | null>;
-  createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView>;
+  createCourse(input: CreateCourseInput, actor: Actor): Promise<Course>;
   /** @throws NotFoundError when no course with this id exists in the org. */
-  updateCourse(id: string, patch: UpdateCourseInput, actor: Actor): Promise<CourseView>;
-  /** @throws NotFoundError when no course with this id exists in the org. */
-  patchCourseSettings(
-    id: string,
-    value: Partial<CourseSettings>,
-    actor: Actor,
-  ): Promise<CourseSettings>;
+  updateCourse(id: string, patch: UpdateCourseInput, actor: Actor): Promise<Course>;
   /** @throws NotFoundError when no course with this id exists in the org. */
   deleteCourse(id: string, actor: Actor): Promise<void>;
 
-  listCourseModules(courseId: string, actor: Actor): Promise<Module[]>;
-  listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]>;
-  listCourseActivityViews(courseId: string, actor: Actor): Promise<ActivityView[]>;
-  getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView>;
-  listCourseActivityOutline(
-    courseId: string,
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]>;
-  listActivityOutline(
-    filter: { courseIds?: string[]; ids?: string[] },
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]>;
-  listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]>;
-  getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
-  getModule(moduleId: string, actor: Actor): Promise<Module | null>;
-  reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<Module[]>;
-  createModule(courseId: string, title: string, actor: Actor): Promise<Module[]>;
-  /** @throws NotFoundError when no such module exists in this course. */
-  updateModule(courseId: string, moduleId: string, title: string, actor: Actor): Promise<Module[]>;
-  /** @throws NotFoundError when no such module exists in this course. */
-  deleteModule(courseId: string, moduleId: string, actor: Actor): Promise<Module[]>;
-  /** @throws NotFoundError when no such module exists in this course. */
-  reorderActivities(
-    courseId: string,
-    moduleId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<Module[]>;
-  /** @throws NotFoundError when the module — or, on update, the activity — does not exist. */
-  saveActivity(
-    courseId: string,
-    moduleId: string,
-    input: SaveActivityInput,
-    activityId: string | null,
-    actor: Actor,
-  ): Promise<Module[]>;
-  /** @throws NotFoundError when no such activity exists in this module. */
-  deleteActivity(
-    courseId: string,
-    moduleId: string,
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
+  lessonPublished(orgId: string, activityId: string): Promise<boolean>;
+  findActivityCourseStructure(
     activityId: string,
     actor: Actor,
-  ): Promise<Module[]>;
+  ): Promise<ActivityCourseStructure | null>;
+  lookupModule(orgId: string, moduleId: string): Promise<Module | null>;
+  reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<void>;
+  createModule(courseId: string, title: string, actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  updateModule(moduleId: string, title: string, actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  deleteModule(moduleId: string, actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  reorderActivities(moduleId: string, orderedIds: string[], actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  createActivity(moduleId: string, input: SaveActivityInput, actor: Actor): Promise<Activity>;
+  /** @throws NotFoundError when no activity with this id exists in the org. */
+  updateActivity(activityId: string, input: UpdateActivityInput, actor: Actor): Promise<Activity>;
+  /** @throws NotFoundError when no activity with this id exists in the org. */
+  deleteActivity(activityId: string, actor: Actor): Promise<Activity>;
 }
 
 export interface DownloadablesService {
-  listDownloads(query: ListDownloadsQuery, actor: Actor): Promise<Page<DownloadView>>;
-  getDownload(id: string, actor: Actor): Promise<DownloadView>;
-  findDownload(id: string, actor: Actor): Promise<DownloadView | null>;
-  createDownload(input: CreateDownloadInput, actor: Actor): Promise<DownloadView>;
+  createDownload(input: CreateDownloadInput, actor: Actor): Promise<Download>;
   /** @throws NotFoundError when no download with this id exists in the org. */
-  updateDownload(id: string, patch: UpdateDownloadInput, actor: Actor): Promise<DownloadView>;
+  updateDownload(id: string, patch: UpdateDownloadInput, actor: Actor): Promise<Download>;
   /** @throws NotFoundError when no download with this id exists in the org. */
   removeDownload(id: string, actor: Actor): Promise<void>;
 
-  listDownloadAssets(downloadId: string, actor: Actor): Promise<DownloadFile[]>;
-  addDownloadAsset(
-    downloadId: string,
-    input: AddDownloadAssetInput,
-    actor: Actor,
-  ): Promise<DownloadFile[]>;
-  removeDownloadAsset(downloadId: string, assetId: string, actor: Actor): Promise<DownloadFile[]>;
+  addDownloadAsset(downloadId: string, input: AddDownloadAssetInput, actor: Actor): Promise<void>;
+  removeDownloadAsset(downloadId: string, assetId: string, actor: Actor): Promise<void>;
   renameDownloadAsset(
     downloadId: string,
     assetId: string,
     displayName: string | null,
     actor: Actor,
-  ): Promise<DownloadFile[]>;
+  ): Promise<void>;
   /** @throws ConflictError when assetIds is not exactly the download's current asset set. */
-  reorderDownloadAssets(
-    downloadId: string,
-    assetIds: string[],
-    actor: Actor,
-  ): Promise<DownloadFile[]>;
+  reorderDownloadAssets(downloadId: string, assetIds: string[], actor: Actor): Promise<void>;
 }
 
 export interface EventsService {
-  listEvents(query: ListEventsQuery, actor: Actor): Promise<Page<EventView>>;
-  getEvent(id: string, actor: Actor): Promise<EventView>;
-  findEvent(id: string, actor: Actor): Promise<EventView | null>;
-  findEvents(ids: string[], actor: Actor): Promise<EventView[]>;
-  createEvent(input: CreateEventInput, actor: Actor): Promise<EventView>;
-  updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<EventView>;
-  cancelEvent(id: string, actor: Actor): Promise<EventView>;
+  lookupEvent(orgId: string, eventId: string): Promise<Event | null>;
+  createEvent(input: CreateEventInput, actor: Actor): Promise<string>;
+  updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<void>;
+  cancelEvent(id: string, actor: Actor): Promise<void>;
   deleteEvent(id: string, actor: Actor): Promise<void>;
   startingSoon(orgId: string, eventId: string, lead: EventLead, now: Date): Promise<void>;
 
-  listEventAssets(eventId: string, actor: Actor): Promise<EventFile[]>;
-  eventFilesFor(eventIds: string[], actor: Actor): Promise<Record<string, EventFile[]>>;
-  addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<EventFile[]>;
-  removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<EventFile[]>;
+  addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<void>;
+  removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<void>;
   renameEventAsset(
     eventId: string,
     assetId: string,
     displayName: string | null,
     actor: Actor,
-  ): Promise<EventFile[]>;
-  reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<EventFile[]>;
+  ): Promise<void>;
+  reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<void>;
 }
 
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
 
 export interface BundlesService {
-  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>>;
-  getBundle(id: string, actor: Actor): Promise<Bundle>;
-  findBundle(id: string, actor: Actor): Promise<Bundle | null>;
   /** Bundle and its initial items are created together, or not at all.
    *  @throws NotFoundError when an initial content id does not exist in the org. */
   createBundle(input: CreateBundleInput, actor: Actor): Promise<Bundle>;
@@ -315,11 +203,10 @@ export interface BundlesService {
   /** @throws NotFoundError when no bundle with this id exists in the org. */
   deleteBundle(id: string, actor: Actor): Promise<void>;
 
-  listBundleItems(bundleId: string, actor: Actor): Promise<BundleItem[]>;
   /** @throws NotFoundError when the bundle — or the content — does not exist in the org. */
-  addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]>;
+  addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<void>;
   /** @throws NotFoundError when no bundle with this id exists in the org. */
-  removeBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]>;
+  removeBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<void>;
 }
 
 export interface ContentRepository {
@@ -335,12 +222,6 @@ export interface ContentRepository {
     scopeId: string,
     patch: Record<string, unknown>,
   ): Promise<Record<string, unknown>>;
-  listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>>;
-  listContent(
-    orgId: string,
-    query: ListContentQuery,
-    scopes: { type: ContentType; ids?: string[] }[],
-  ): Promise<Page<ContentListItem>>;
   findCourseById(orgId: string, id: string): Promise<Course | null>;
   createCourse(orgId: string, input: CreateCourseInput, slug: string): Promise<Course>;
   updateCourse(orgId: string, id: string, patch: UpdateCourseInput): Promise<Course | null>;
@@ -352,21 +233,12 @@ export interface ContentRepository {
   deleteCourse(orgId: string, id: string): Promise<boolean>;
 
   listCourseModules(orgId: string, courseId: string): Promise<Module[]>;
-  listActivitiesForCourse(
-    orgId: string,
-    courseId: string,
-    settingsKeys?: string[],
-  ): Promise<Activity[]>;
   listActivities(
     orgId: string,
     filter: { courseIds?: string[]; ids?: string[] },
     settingsKeys: string[],
   ): Promise<Activity[]>;
-  listActivityAssetsForCourse(
-    orgId: string,
-    courseId: string,
-    activityId?: string,
-  ): Promise<ActivityAsset[]>;
+  listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]>;
   findActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(orgId: string, courseId: string, orderedIds: string[]): Promise<Module[]>;
@@ -393,7 +265,6 @@ export interface ContentRepository {
     activityId: string,
   ): Promise<Module[]>;
 
-  listDownloads(orgId: string, query: ListDownloadsQuery, ids?: string[]): Promise<Page<Download>>;
   getDownload(orgId: string, id: string): Promise<Download | null>;
   createDownload(orgId: string, input: CreateDownloadInput, slug: string): Promise<Download>;
   updateDownload(orgId: string, id: string, patch: UpdateDownloadInput): Promise<Download | null>;
@@ -418,9 +289,7 @@ export interface ContentRepository {
     assetIds: string[],
   ): Promise<DownloadAsset[]>;
 
-  listEvents(orgId: string, query: ListEventsQuery, ids?: string[]): Promise<Page<Event>>;
   findEventById(orgId: string, id: string): Promise<Event | null>;
-  findEventsByIds(orgId: string, ids: string[]): Promise<Event[]>;
   createEvent(orgId: string, input: Omit<CreateEventInput, 'settings'>): Promise<Event>;
   updateEvent(orgId: string, id: string, patch: EventPatch): Promise<Event | null>;
   patchEventSettings(
@@ -432,7 +301,6 @@ export interface ContentRepository {
   deleteEventSettings(orgId: string, id: string): Promise<void>;
 
   listEventAssets(orgId: string, eventId: string): Promise<EventAsset[]>;
-  listEventAssetsFor(orgId: string, eventIds: string[]): Promise<EventAsset[]>;
   addEventAsset(orgId: string, eventId: string, input: AddEventAssetInput): Promise<EventAsset[]>;
   removeEventAsset(orgId: string, eventId: string, assetId: string): Promise<EventAsset[]>;
   renameEventAsset(
@@ -443,7 +311,6 @@ export interface ContentRepository {
   ): Promise<EventAsset[]>;
   reorderEventAssets(orgId: string, eventId: string, assetIds: string[]): Promise<EventAsset[]>;
 
-  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>>;
   findBundleById(orgId: string, id: string): Promise<Bundle | null>;
   createBundle(orgId: string, input: CreateBundleInput): Promise<Bundle>;
   updateBundle(orgId: string, id: string, patch: UpdateBundleInput): Promise<Bundle | null>;
@@ -462,19 +329,13 @@ export interface ContentRepository {
   addBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
   removeBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
 
-  listCommunities(
-    orgId: string,
-    query: ListCommunitiesQuery,
-    ids?: string[],
-  ): Promise<Page<Community>>;
   findCommunityById(orgId: string, id: string): Promise<Community | null>;
-  findCommunitiesByIds(orgId: string, ids: string[]): Promise<Community[]>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
   createCommunity(orgId: string, input: CreateCommunityInput, slug: string): Promise<Community>;
   updateCommunity(
     orgId: string,
     id: string,
-    patch: UpdateCommunityInput,
+    patch: Omit<UpdateCommunityInput, 'settings'>,
   ): Promise<Community | null>;
   patchCommunitySettings(
     orgId: string,
@@ -484,22 +345,30 @@ export interface ContentRepository {
   deleteCommunity(orgId: string, id: string): Promise<boolean>;
   deleteCommunitySettings(orgId: string, id: string): Promise<void>;
 
-  listSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
-  findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
+  listSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]>;
+  findSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
   lockSpace(orgId: string, spaceId: string): Promise<Space | null>;
-  createSpace(orgId: string, communityId: string, input: CreateSpaceInput): Promise<SpaceDetail>;
+  createSpace(orgId: string, communityId: string, input: CreateSpaceInput): Promise<SpaceAggregate>;
   updateSpace(
     orgId: string,
     communityId: string,
     spaceId: string,
     patch: UpdateSpaceInput,
-  ): Promise<SpaceDetail | null>;
+  ): Promise<SpaceAggregate | null>;
   deleteSpace(orgId: string, communityId: string, spaceId: string): Promise<boolean>;
-  reorderSpaces(orgId: string, communityId: string, orderedIds: string[]): Promise<SpaceDetail[]>;
-  setSpaceTopics(orgId: string, spaceId: string, input: SetSpaceTopicsInput): Promise<SpaceDetail>;
-  addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail>;
-  removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceDetail>;
-  reorderSpaceLinks(orgId: string, spaceId: string, orderedIds: string[]): Promise<SpaceDetail>;
+  reorderSpaces(
+    orgId: string,
+    communityId: string,
+    orderedIds: string[],
+  ): Promise<SpaceAggregate[]>;
+  setSpaceTopics(
+    orgId: string,
+    spaceId: string,
+    input: SetSpaceTopicsInput,
+  ): Promise<SpaceAggregate>;
+  addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceAggregate>;
+  removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceAggregate>;
+  reorderSpaceLinks(orgId: string, spaceId: string, orderedIds: string[]): Promise<SpaceAggregate>;
   spacesLinkingContent(orgId: string, contentId: string): Promise<string[]>;
 }
 

@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { RowActions } from "@/components/data-table/row-actions";
 import { useDataTable } from "@/components/data-table/use-data-table";
-import { EntitlementStatusBadge } from "@/components/status-badge";
+import { EntitlementStatusBadge, ItemRoleBadges, RoleBadge } from "@/components/status-badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,15 +29,20 @@ import type {
   Entitlement,
   ListParams,
   Paginated,
-  Student,
-  StudentAnalytics,
-  StudentCourseProgress,
+  Person,
+  PersonCourseProgress,
+  PersonProgress,
 } from "@/lib/api/types";
 
 import { GrantAccessDialog } from "../_components/grant-access-dialog";
 import { grantEntitlementAction, revokeEntitlementAction } from "../../entitlements/actions";
-import { removePersonAction, resendInviteAction } from "../../settings/team/actions";
-import { UNREACHABLE } from "@/lib/api/refusal";
+import {
+  inviteMemberAction,
+  removePersonAction,
+  resendInviteAction,
+} from "../../settings/team/actions";
+import { inviteState } from "@/lib/invite-state";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 /**
  * Student detail client view (option 2). The student and their entitlements
@@ -49,12 +54,12 @@ export function StudentDetailView({
   student,
   entitlements,
   params,
-  analytics,
+  progress,
 }: {
-  student: Student;
+  student: Person;
   entitlements: Paginated<Entitlement>;
   params: ListParams;
-  analytics: StudentAnalytics;
+  progress: PersonProgress;
 }) {
   const permissions = usePermissions();
   const canSeeAccess = permissions.has("access:read");
@@ -67,8 +72,24 @@ export function StudentDetailView({
   const [resending, startResend] = useTransition();
   const [updatingAccess, startAccessUpdate] = useTransition();
 
-  const onResendInvite = () =>
+  const onInvite = () =>
     startResend(async () => {
+      if (inviteState(student) === "not_invited") {
+        if (!student.email) return;
+        try {
+          const refusal = await inviteMemberAction({ email: student.email });
+          if (refusal) {
+            toast.error("Couldn't send the invite", { description: refusal.refused });
+            return;
+          }
+          toast.success("Invite sent", { description: student.email });
+          router.refresh();
+        } catch (e) {
+          unstable_rethrow(e);
+          toast.error("Couldn't send the invite", { description: UNREACHABLE });
+        }
+        return;
+      }
       try {
         const refusal = await resendInviteAction(student.id);
         if (refusal) {
@@ -77,7 +98,8 @@ export function StudentDetailView({
         }
         toast.success("Invite sent", { description: student.email });
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't send the invite", { description: UNREACHABLE });
       }
     });
@@ -85,16 +107,21 @@ export function StudentDetailView({
   const onReinstate = (e: Entitlement) =>
     startAccessUpdate(async () => {
       try {
-        await grantEntitlementAction({
+        const refusal = await grantEntitlementAction({
           orgUserId: e.orgUserId,
           contentId: e.contentId,
           bundleId: e.bundleId,
           expiresAt: e.expiresAt,
         });
+        if (refusal) {
+          toast.error("Couldn't update access", { description: refusal.refused });
+          return;
+        }
         toast.success("Access reinstated");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't update access", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
 
@@ -103,16 +130,21 @@ export function StudentDetailView({
     const target = revokeTarget;
     startAccessUpdate(async () => {
       try {
-        await revokeEntitlementAction({
+        const revoked = await revokeEntitlementAction({
           orgUserId: target.orgUserId,
           contentId: target.contentId,
           bundleId: target.bundleId,
         });
+        if (isRefusal(revoked)) {
+          toast.error("Couldn't update access", { description: revoked.refused });
+          return;
+        }
         toast.success("Access revoked");
         setRevokeTarget(null);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't update access", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
   };
@@ -121,11 +153,16 @@ export function StudentDetailView({
   const onDelete = () =>
     startDelete(async () => {
       try {
-        await removePersonAction(student.id);
+        const refusal = await removePersonAction(student.id);
+        if (refusal) {
+          toast.error("Couldn't remove student", { description: refusal.refused });
+          return;
+        }
         toast.success("Removed from org");
         router.push("/students");
-      } catch (err) {
-        toast.error("Couldn't remove student", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });
 
@@ -143,7 +180,7 @@ export function StudentDetailView({
       <StudentHeader
         student={student}
         resending={resending}
-        onResendInvite={permissions.has("people:write") ? onResendInvite : undefined}
+        onInvite={permissions.has("people:write") ? onInvite : undefined}
         onDelete={permissions.has("people:delete") ? () => setConfirmDelete(true) : undefined}
       />
 
@@ -193,7 +230,7 @@ export function StudentDetailView({
         </TabsContent>
 
         <TabsContent value="analytics" className="flex flex-col gap-8">
-          <StudentAnalyticsPanel analytics={analytics} />
+          <PersonProgressPanel progress={progress} />
         </TabsContent>
       </Tabs>
 
@@ -207,7 +244,7 @@ export function StudentDetailView({
           revokeTarget ? (
             <>
               <span className="font-medium text-ink">{fullName(student)}</span> will immediately
-              lose access to {revokeTarget.content.title}. You can reinstate it later.
+              lose access to {revokeTarget.target.title}. You can reinstate it later.
             </>
           ) : (
             ""
@@ -241,17 +278,19 @@ export function StudentDetailView({
 function StudentHeader({
   student,
   resending,
-  onResendInvite,
+  onInvite,
   onDelete,
 }: {
-  student: Student;
+  student: Person;
   resending: boolean;
-  onResendInvite?: () => void;
+  onInvite?: () => void;
   onDelete?: () => void;
 }) {
   // A student exists from the moment an admin adds them, so the page has to say
   // whether they have actually arrived.
-  const pending = student.status === "invited";
+  const state = inviteState(student);
+  const pending = state !== "active";
+  const since = student.joinedAt ?? student.invitedAt;
   const stats: { label: string; value: string }[] = [
     { label: "Entitlements", value: String(student.entitlementCount) },
     { label: "Avg. progress", value: `${Math.round(student.avgProgress)}%` },
@@ -270,19 +309,26 @@ function StudentHeader({
               <h1 className="truncate text-xl font-semibold tracking-tight text-ink text-balance">
                 {person.name}
               </h1>
-              {pending && <Badge variant="warning">Invite pending</Badge>}
+              {state === "invited" && <Badge variant="warning">Invite pending</Badge>}
+              {state === "not_invited" && <Badge variant="neutral">Not invited</Badge>}
             </div>
             {person.email ? <p className="truncate text-sm text-ink-3">{person.email}</p> : null}
-            <p className="text-xs text-ink-4">
-              {pending ? "Added" : "Joined"} {formatDate(student.joinedAt)}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-label="Roles">
+              <RoleBadge name={student.orgRole.name} isOwner={student.isOwner} />
+              {student.items.length > 0 ? <ItemRoleBadges items={student.items} /> : null}
+            </div>
+            {since ? (
+              <p className="text-xs text-ink-4">
+                {pending ? "Added" : "Joined"} {formatDate(since)}
+              </p>
+            ) : null}
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {pending && onResendInvite ? (
-            <Button variant="secondary" size="sm" onClick={onResendInvite} disabled={resending}>
-              Resend invite
+          {pending && onInvite && (state === "invited" || student.email) ? (
+            <Button variant="secondary" size="sm" onClick={onInvite} disabled={resending}>
+              {state === "invited" ? "Resend invite" : "Send invite"}
             </Button>
           ) : null}
           {onDelete ? (
@@ -328,7 +374,7 @@ function EntitlementRow({
     <li className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="truncate font-medium text-ink">{e.content.title}</span>
+          <span className="truncate font-medium text-ink">{e.target.title}</span>
           <EntitlementStatusBadge status={e.status} />
         </div>
         <p className="text-xs text-ink-3">
@@ -403,7 +449,7 @@ function ProgressCell({ progress }: { progress: number }) {
   );
 }
 
-function CourseProgressRow({ course }: { course: StudentCourseProgress }) {
+function CourseProgressRow({ course }: { course: PersonCourseProgress }) {
   return (
     <tr>
       <td className="py-2.5 pr-4">
@@ -430,12 +476,12 @@ function CourseProgressRow({ course }: { course: StudentCourseProgress }) {
  * over a per-course progress table, computed against the courses the student
  * currently holds an active entitlement to.
  */
-function StudentAnalyticsPanel({ analytics }: { analytics: StudentAnalytics }) {
+function PersonProgressPanel({ progress }: { progress: PersonProgress }) {
   const stats: { label: string; value: string }[] = [
-    { label: "Courses", value: String(analytics.enrolled) },
-    { label: "Started", value: String(analytics.started) },
-    { label: "Completed", value: String(analytics.completed) },
-    { label: "Avg. progress", value: `${analytics.avgProgress}%` },
+    { label: "Courses", value: String(progress.enrolled) },
+    { label: "Started", value: String(progress.started) },
+    { label: "Completed", value: String(progress.completed) },
+    { label: "Avg. progress", value: `${progress.avgProgress}%` },
   ];
 
   return (
@@ -453,7 +499,7 @@ function StudentAnalyticsPanel({ analytics }: { analytics: StudentAnalytics }) {
         </dl>
       </div>
 
-      {analytics.courses.length === 0 ? (
+      {progress.courses.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line px-6 py-10 text-center">
           <h3 className="text-sm font-medium text-ink">No course access</h3>
           <p className="text-sm text-ink-3">
@@ -480,7 +526,7 @@ function StudentAnalyticsPanel({ analytics }: { analytics: StudentAnalytics }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {analytics.courses.map((c) => (
+                {progress.courses.map((c) => (
                   <CourseProgressRow key={c.courseId} course={c} />
                 ))}
               </tbody>

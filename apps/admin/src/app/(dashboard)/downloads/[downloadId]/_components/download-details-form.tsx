@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,11 +13,10 @@ import { SettingsSection, SettingsSurface } from "@/components/forms/settings-se
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Download } from "@/lib/api/types";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { uploadToLibrary } from "../../../media/upload-to-storage";
 import { updateDownloadAction } from "../../actions";
 
 const schema = z.object({
@@ -61,11 +60,16 @@ export function DownloadDetailsForm({ download }: { download: Download }) {
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateDownloadAction(download.id, values);
+        const saved = await updateDownloadAction(download.id, values);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't Save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't Save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't Save", { description: UNREACHABLE });
       }
     });
   }
@@ -130,23 +134,24 @@ function ThumbnailField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
-        contentId: downloadId,
-      });
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      const asset = await confirmAssetAction(ticket.asset.id);
+      const asset = await uploadToLibrary(file, { contentId: downloadId });
+      if (isRefusal(asset)) {
+        toast.error("Couldn't update thumbnail", { description: asset.refused });
+        return;
+      }
       // Thumbnail-only patch: omit every other field so a concurrent edit to
       // the title/category/description elsewhere isn't clobbered.
-      await updateDownloadAction(downloadId, { thumbnailAssetId: ticket.asset.id });
+      const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: asset.id });
+      if (isRefusal(saved)) {
+        toast.error("Couldn't update thumbnail", { description: saved.refused });
+        return;
+      }
       setUploadedUrl(asset.url);
       toast.success("Thumbnail updated");
       router.refresh();
     } catch (e) {
-      toast.error("Couldn't update thumbnail", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
-      });
+      unstable_rethrow(e);
+      toast.error("Couldn't update thumbnail", { description: UNREACHABLE });
     } finally {
       setUploading(false);
     }

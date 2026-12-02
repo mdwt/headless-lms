@@ -1,0 +1,415 @@
+import { createRequire } from "node:module";
+import { describe, it } from "vitest";
+import { RuleTester } from "eslint";
+
+const require = createRequire(import.meta.url);
+const plugin = require("./index.cjs");
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+
+const tester = new RuleTester({
+  parser: require.resolve("@typescript-eslint/parser"),
+  parserOptions: { ecmaVersion: 2022, sourceType: "module" },
+});
+
+const tables = {
+  entitlements: "entitlements",
+  courses: "content",
+  org_users: "organizations",
+  ba_session: "better-auth",
+  credentials: "credentials",
+};
+
+tester.run("sql-tables in a repository", plugin.rules["sql-tables"], {
+  valid: [
+    {
+      code: "const q = sql`select e.id from entitlements e where e.org_id = ${orgId}`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+    {
+      code: "const q = sql`select 1 from unnest(${ids}) with ordinality as named(id, position)`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+    {
+      code: "const message = `courses from entitlements`;",
+      options: [{ tables, allow: [] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "const q = sql`select e.id from entitlements e join courses c on c.id = e.content_id`;",
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign", data: { table: "courses", module: "content", reason: "" } }],
+    },
+    {
+      code: "const q = sql<string>`update org_users set status = 'active' where id = ${id}`;",
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign" }],
+    },
+    {
+      code: 'const q = sql.raw("insert into courses (id) values (1)");',
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign" }],
+    },
+  ],
+});
+
+tester.run("sql-tables in a query", plugin.rules["sql-tables"], {
+  valid: [
+    {
+      code: "const q = sql`select e.id, c.title from entitlements e join courses c on c.id = e.content_id join org_users u on u.id = e.org_user_id`;",
+      options: [{ tables, allow: ["entitlements", "content", "organizations"] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "const q = sql`select s.ip_address from org_users u join ba_session s on s.user_id = u.id`;",
+      options: [{ tables, allow: ["entitlements", "content", "organizations"] }],
+      errors: [
+        { messageId: "foreign", data: { table: "ba_session", module: "better-auth", reason: "" } },
+      ],
+    },
+    {
+      code: 'const q = sql`select value from "credentials" where org_id = ${orgId}`;',
+      options: [{ tables, allow: ["entitlements", "content", "organizations"] }],
+      errors: [{ messageId: "foreign" }],
+    },
+  ],
+});
+
+tester.run("no-writes", plugin.rules["no-writes"], {
+  valid: [
+    "const rows = await db.select({ id: orgUsers.id }).from(orgUsers).where(eq(orgUsers.orgId, orgId));",
+    "const rows = await db.execute(sql`select updated_at, deleted_at from notifications where org_id = ${orgId}`);",
+    "const rows = await db.execute(sql`with latest as (select max(created_at) from posts) select * from latest`);",
+  ],
+  invalid: [
+    {
+      code: "await db.update(notifications).set({ readAt: now }).where(eq(notifications.orgId, orgId));",
+      errors: [{ messageId: "method", data: { method: "update" } }],
+    },
+    {
+      code: "await this.db.insert(notifications).values(row);",
+      errors: [{ messageId: "method", data: { method: "insert" } }],
+    },
+    {
+      code: "await tx.delete(notifications).where(eq(notifications.id, id));",
+      errors: [{ messageId: "method", data: { method: "delete" } }],
+    },
+    {
+      code: "await db.execute(sql`UPDATE notifications SET read_at = now() WHERE org_id = ${orgId}`);",
+      errors: [{ messageId: "sql", data: { statement: "UPDATE notifications SET" } }],
+    },
+    {
+      code: "await db.execute(sql`with gone as (delete from notifications where org_id = ${orgId} returning id) select count(*) from gone`);",
+      errors: [{ messageId: "sql" }],
+    },
+    {
+      code: "await db.execute(sql`insert into notifications (id) values (${id})`);",
+      errors: [{ messageId: "sql" }],
+    },
+    {
+      code: "await db.execute(sql`update ${schema.orgUsers} set status = 'active' where id = ${id}`);",
+      errors: [{ messageId: "sql", data: { statement: "update ${…} set" } }],
+    },
+    {
+      code: "await db.execute(sql`select id from notifications where id = ${id} for update`);",
+      errors: [{ messageId: "sql", data: { statement: "for update" } }],
+    },
+    {
+      code: "await db.execute(sql`select nextval('notifications_seq')`);",
+      errors: [{ messageId: "sql" }],
+    },
+    {
+      code: "await db.execute(sql`select set_config('app.org', ${orgId}, true)`);",
+      errors: [{ messageId: "sql" }],
+    },
+  ],
+});
+
+tester.run("no-paged-repository", plugin.rules["no-paged-repository"], {
+  valid: [
+    "interface OrganizationsRepository { findById(orgId: string, id: string): Promise<OrgUser | null>; save(user: OrgUser): Promise<void>; }",
+    "interface OrganizationsQueries { listMembers(orgId: string, query: MemberQuery): Promise<Page<MemberListItem>>; }",
+  ],
+  invalid: [
+    {
+      code: "interface OrganizationsRepository { listMembers(orgId: string, query: MemberQuery): Promise<Page<Member>>; }",
+      errors: [{ messageId: "paged", data: { name: "OrganizationsRepository.listMembers" } }],
+    },
+    {
+      code: "interface DiscussionRepository { listComments: (orgId: string) => Promise<CommentsPage>; }",
+      errors: [{ messageId: "paged", data: { name: "DiscussionRepository.listComments" } }],
+    },
+  ],
+});
+
+tester.run("sql-tables with qualified names and table lists", plugin.rules["sql-tables"], {
+  valid: [
+    {
+      code: "const q = sql`select x.id from unnest(${ids}) as x(id), entitlements e where e.id = x.id`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+    {
+      code: "const q = sql`select extract(epoch from e.granted_at) from entitlements e`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+    {
+      code: "const q = sql`select e.id from public.entitlements e where e.org_id = ${orgId}`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "const q = sql`select u.id from public.ba_session u`;",
+      options: [{ tables, allow: ["entitlements", "organizations"] }],
+      errors: [
+        { messageId: "foreign", data: { table: "ba_session", module: "better-auth", reason: "" } },
+      ],
+    },
+    {
+      code: 'const q = sql`select u.id from "public"."ba_session" u`;',
+      options: [{ tables, allow: ["entitlements", "organizations"] }],
+      errors: [{ messageId: "foreign" }],
+    },
+    {
+      code: "const q = sql`select u.id from org_users u, ba_session s where s.user_id = u.id`;",
+      options: [{ tables, allow: ["organizations"] }],
+      errors: [
+        { messageId: "foreign", data: { table: "ba_session", module: "better-auth", reason: "" } },
+      ],
+    },
+    {
+      code: "const q = sql`select e.id from entitlements as e, courses where courses.id = e.content_id`;",
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign", data: { table: "courses", module: "content", reason: "" } }],
+    },
+    {
+      code: "const q = sql`select 1 from entitlements e, org_users u, public.credentials c`;",
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign" }, { messageId: "foreign" }],
+    },
+  ],
+});
+
+tester.run("no-writes on database receivers only", plugin.rules["no-writes"], {
+  valid: [
+    "const seen = new Set(ids); seen.delete(id);",
+    "const byId = new Map(); byId.delete(key); cache.update(row);",
+    "this.pending.delete(id);",
+    {
+      code: "await db.delete(rows);",
+      options: [{ receivers: ["queryDb"] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "await this.db.delete(notifications).where(eq(notifications.id, id));",
+      errors: [{ messageId: "method", data: { method: "delete" } }],
+    },
+    {
+      code: "await db.transaction(async (t) => t).insert(notifications);",
+      errors: [{ messageId: "method", data: { method: "insert" } }],
+    },
+    {
+      code: "await queryDb.update(notifications).set({ readAt: now });",
+      options: [{ receivers: ["queryDb"] }],
+      errors: [{ messageId: "method", data: { method: "update" } }],
+    },
+  ],
+});
+
+const route = (method: string, url: string, handler: string, response = "{ 200: Thing }") =>
+  `export async function routes(app, container) {
+  const r = app.withTypeProvider();
+  const queries = container.queries.things;
+  const things = container.things;
+  r.route({ method: '${method}', url: '${url}', schema: { response: ${response} }, handler: ${handler} });
+}`;
+
+const tool = (kind: string, call: string, output = "Thing") =>
+  `export const tools = [defineTool({ name: 'a_tool', kind: '${kind}', output: ${output}, call: ${call} })];`;
+
+tester.run("get-calls-one-query", plugin.rules["get-calls-one-query"], {
+  valid: [
+    route(
+      "GET",
+      "/api/things",
+      "async (req) => queries.listThings(req.query, await resolveActor(container, req))",
+    ),
+    route(
+      "GET",
+      "/api/things/:id",
+      "async (req) => container.queries.things.getThing(req.params.id, await resolveActor(container, req))",
+    ),
+    {
+      code: route("GET", "/api/catalog", "async () => things.catalog()"),
+      options: [{ exceptions: [{ method: "GET", url: "/api/catalog", reason: "a code catalog" }] }],
+    },
+    route("POST", "/api/things", "async (req) => things.create(req.body)"),
+    tool(
+      "read",
+      "(input, { container, caller }) => container.queries.things.listThings(input, caller.actor)",
+    ),
+    tool(
+      "read",
+      "async (_input, { container, caller }) => ({ rows: await container.queries.things.listThings({}, caller.actor) })",
+    ),
+    {
+      code: tool("read", "(_input, { container }) => container.things.catalog()"),
+      options: [{ exceptions: [{ tool: "a_tool", reason: "a code catalog" }] }],
+    },
+  ],
+  invalid: [
+    {
+      code: route("GET", "/api/things", "async () => things.list()"),
+      errors: [
+        { messageId: "none", data: { endpoint: "GET /api/things" } },
+        { messageId: "service", data: { endpoint: "GET /api/things", name: "things.list" } },
+      ],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => { const actor = await resolveActor(container, req); const [a, b] = await Promise.all([queries.getThing(req.params.id, actor), queries.listParts(req.params.id, actor)]); return { ...a, parts: b }; }",
+      ),
+      errors: [{ messageId: "many", data: { endpoint: "GET /api/things/:id", count: "2" } }],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => { const actor = await resolveActor(container, req); const owner = await container.organizations.getById(actor.orgId); return queries.getThing(req.params.id, actor, owner); }",
+      ),
+      errors: [
+        {
+          messageId: "service",
+          data: { endpoint: "GET /api/things/:id", name: "organizations.getById" },
+        },
+      ],
+    },
+    {
+      code: route("GET", "/api/catalog", "async () => things.catalog()"),
+      options: [{ exceptions: [{ method: "GET", url: "/api/other", reason: "a code catalog" }] }],
+      errors: [{ messageId: "none" }, { messageId: "service" }],
+    },
+    {
+      code: tool("read", "(_input, { container, caller }) => container.things.list(caller.actor)"),
+      errors: [
+        { messageId: "none", data: { endpoint: "tool a_tool" } },
+        { messageId: "service", data: { endpoint: "tool a_tool", name: "things.list" } },
+      ],
+    },
+    {
+      code:
+        "async function enrich(container, actor) { return container.things.owner(actor); }\n" +
+        route(
+          "GET",
+          "/api/things",
+          "async (req) => { const actor = await resolveActor(container, req); return { ...(await queries.listThings(req.query, actor)), owner: await enrich(container, actor) }; }",
+        ),
+      errors: [
+        { messageId: "service", data: { endpoint: "GET /api/things", name: "things.owner" } },
+      ],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => container.queries[req.params.context].getThing(req.params.id, await resolveActor(container, req))",
+      ),
+      errors: [{ messageId: "none" }, { messageId: "opaque" }],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => queries.getThing(req.params.id, await resolveActor(container, req)).then(container.things.touch)",
+      ),
+      errors: [{ messageId: "service", data: { endpoint: "GET /api/things/:id", name: "things.touch" } }],
+    },
+  ],
+});
+
+tester.run("command-not-query", plugin.rules["command-not-query"], {
+  valid: [
+    route(
+      "POST",
+      "/api/things",
+      "async (req, reply) => { const actor = await resolveActor(container, req); const id = await things.create(req.body, actor); return reply.code(201).send(await queries.getThing(id, actor)); }",
+      "{ 201: Thing }",
+    ),
+    route(
+      "DELETE",
+      "/api/things/:id",
+      "async (req, reply) => { await things.remove(req.params.id, await resolveActor(container, req)); return reply.code(204).send(); }",
+      "{ 204: z.void(), ...refusals(403, 404) }",
+    ),
+    {
+      code: route("POST", "/api/keys", "async (req) => things.createKey(req.body)"),
+      options: [
+        { exceptions: [{ method: "POST", url: "/api/keys", reason: "returns a secret once" }] },
+      ],
+    },
+    route("GET", "/api/things", "async () => things.list()"),
+    tool(
+      "write",
+      "async (input, { container, caller }) => { await container.things.update(input, caller.actor); return container.queries.things.getThing(input.id, caller.actor); }",
+    ),
+    tool(
+      "destructive",
+      "({ id }, { container, caller }) => container.things.remove(id, caller.actor)",
+      "undefined",
+    ),
+  ],
+  invalid: [
+    {
+      code: route(
+        "PATCH",
+        "/api/things/:id",
+        "async (req) => { const actor = await resolveActor(container, req); const before = await queries.getThing(req.params.id, actor); await things.update(before, actor); return queries.getThing(req.params.id, actor); }",
+      ),
+      errors: [
+        {
+          messageId: "queryFirst",
+          data: { endpoint: "PATCH /api/things/:id", name: "queries.things.getThing" },
+        },
+        { messageId: "manyQueries", data: { endpoint: "PATCH /api/things/:id", count: "2" } },
+      ],
+    },
+    {
+      code: route(
+        "POST",
+        "/api/things",
+        "async (req) => { const actor = await resolveActor(container, req); const id = await things.create(req.body, actor); await container.entitlements.grant({ id }, actor); return queries.getThing(id, actor); }",
+      ),
+      errors: [
+        {
+          messageId: "manyCommands",
+          data: { endpoint: "POST /api/things", name: "entitlements.grant" },
+        },
+      ],
+    },
+    {
+      code: route("POST", "/api/things", "async (req) => queries.getThing(req.body.id, req.actor)"),
+      errors: [{ messageId: "none", data: { endpoint: "POST /api/things" } }],
+    },
+    {
+      code: route(
+        "PATCH",
+        "/api/things/:id",
+        "async (req) => things.update(req.params.id, req.body)",
+      ),
+      errors: [{ messageId: "noReadBack", data: { endpoint: "PATCH /api/things/:id" } }],
+    },
+    {
+      code: tool(
+        "write",
+        "(input, { container, caller }) => container.things.create(input, caller.actor)",
+      ),
+      errors: [{ messageId: "noReadBack", data: { endpoint: "tool a_tool" } }],
+    },
+  ],
+});

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { requirePermission } from "@/lib/auth/server-permissions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 
 import { DownloadHeader } from "./_components/download-header";
@@ -16,15 +17,12 @@ export default async function DownloadLayout({
 }) {
   const { downloadId } = await params;
 
-  const { permissions } = await requirePermission("downloads:read", downloadId);
-  const [download, stats] = await Promise.all([
-    serverApi.getDownload(downloadId),
-    serverApi.downloadStats(downloadId, permissions.has("access:read")),
-  ]);
+  await requirePermission("downloads:read", downloadId);
+  const download = await found(serverApi.getDownload(downloadId));
 
   return (
     <div className="flex flex-col gap-8">
-      <DownloadHeader download={download} stats={stats} />
+      <DownloadHeader download={download} />
       {children}
     </div>
   );

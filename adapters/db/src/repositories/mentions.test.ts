@@ -41,28 +41,3 @@ describe("DrizzleDiscussionRepository.sync", () => {
     );
   });
 });
-
-describe("DrizzleDiscussionRepository reads", () => {
-  it("groups a page of items' mentions, first mention first", async () => {
-    const { repo, statements } = capture([
-      [
-        ["msg_1", "ou_1"],
-        ["msg_1", "ou_2"],
-        ["msg_2", "ou_3"],
-      ],
-    ]);
-    await expect(repo.mentionsForItems("org_1", "message", ["msg_1", "msg_2"])).resolves.toEqual({
-      msg_1: ["ou_1", "ou_2"],
-      msg_2: ["ou_3"],
-    });
-    expect(statements[0]?.text).toMatch(
-      /order by "mentions"\."item_id" asc, "mentions"\."created_at" asc, "mentions"\."org_user_id" asc$/,
-    );
-  });
-
-  it("skips the query for no items", async () => {
-    const { repo, statements } = capture();
-    await expect(repo.mentionsForItems("org_1", "post", [])).resolves.toEqual({});
-    expect(statements).toHaveLength(0);
-  });
-});

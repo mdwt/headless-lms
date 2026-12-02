@@ -2,9 +2,11 @@ import type { NotificationCategory, SettingsScope, StoredSetting } from '../type
 import type { ChannelRegistry, Logger } from '../shared/ports.js';
 import { NotFoundError, ValidationError, type ValidationProblem } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
+import { identityEvents } from './events.js';
 import type {
   CommunityAccessReader,
   IdentityRepository,
+  IdentityUnitOfWork,
   MemberActor,
   NotificationCategoryReader,
   NotificationSettingsService,
@@ -13,10 +15,7 @@ import type {
   SettingKey,
 } from './ports.js';
 
-type NotificationSettingsRepository = Pick<
-  IdentityRepository,
-  'findSettings' | 'applySettings' | 'findSwitchedOn'
->;
+type NotificationSettingsRepository = Pick<IdentityRepository, 'findSettings' | 'findSwitchedOn'>;
 
 function communityOf(scope: SettingsScope): string | null {
   return scope === 'org' ? null : scope.communityId;
@@ -28,6 +27,7 @@ function keyOf(key: SettingKey): string {
 
 export type NotificationSettingsServiceParams = {
   repo: NotificationSettingsRepository;
+  uow: IdentityUnitOfWork;
   categories: NotificationCategoryReader;
   access: CommunityAccessReader;
   orgUsers: OrgUserReader;
@@ -37,6 +37,7 @@ export type NotificationSettingsServiceParams = {
 
 export class NotificationSettingsServiceImpl implements NotificationSettingsService {
   private readonly repo: NotificationSettingsRepository;
+  private readonly uow: IdentityUnitOfWork;
   private readonly categories: NotificationCategoryReader;
   private readonly access: CommunityAccessReader;
   private readonly orgUsers: OrgUserReader;
@@ -45,6 +46,7 @@ export class NotificationSettingsServiceImpl implements NotificationSettingsServ
 
   constructor(params: NotificationSettingsServiceParams) {
     this.repo = params.repo;
+    this.uow = params.uow;
     this.categories = params.categories;
     this.access = params.access;
     this.orgUsers = params.orgUsers;
@@ -136,13 +138,31 @@ export class NotificationSettingsServiceImpl implements NotificationSettingsServ
       throw new ValidationError(problems);
     }
     const entries = [...byKey.values()];
-    await this.repo.applySettings(
-      orgId,
-      actor.userId,
-      entries.flatMap(({ key, enabled }) => (enabled === null ? [] : [{ ...key, enabled }])),
-      entries.flatMap(({ key, enabled }) => (enabled === null ? [key] : [])),
-      new Date(),
-    );
+    await this.uow.run(async ({ identity, outbox }) => {
+      await identity.applySettings(
+        orgId,
+        actor.userId,
+        entries.flatMap(({ key, enabled }) => (enabled === null ? [] : [{ ...key, enabled }])),
+        entries.flatMap(({ key, enabled }) => (enabled === null ? [key] : [])),
+        new Date(),
+      );
+      await outbox.append([
+        identityEvents.notificationSettingsUpdated.make({
+          orgId,
+          data: {
+            userId: actor.userId,
+            communityId,
+            changes: entries.map(({ key, enabled }) => ({
+              category: key.category,
+              channel: key.channel,
+              spaceId: key.spaceId,
+              enabled,
+            })),
+          },
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+    });
     this.logger.info('notification settings changed', {
       orgId,
       userId: actor.userId,

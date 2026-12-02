@@ -8,37 +8,22 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetSource, ContentType, Permission } from '../types/index.js';
-import type {
-  Asset,
-  AssetKind,
-  AssetView,
-  AssetsQuery,
-  Page,
-  RequestUploadInput,
-  UploadTicket,
-} from './model.js';
+import type { AssetSource } from '../types/index.js';
+import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
+import type { Asset, AssetKind, RequestUploadInput } from './model.js';
 import type {
   AssetUsageReader,
   AssetsRepository,
   AssetsService,
   AssetsUnitOfWork,
   ContentTypeReader,
-  FileLinkRequest,
   MemberUpload,
-  MemberUploadInput,
+  PendingUpload,
   ReadyFile,
 } from './ports.js';
 import { publicImageKey, publicImagePrefix } from './file-urls.js';
 import { noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
-
-const WRITE_PERMISSION: Record<ContentType, Permission> = {
-  course: 'courses:write',
-  download: 'downloads:write',
-  community: 'communities:write',
-  event: 'events:write',
-};
 
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
 
@@ -100,7 +85,6 @@ export type AssetsServiceParams = {
   memberImageMaxBytes: number;
   memberFileMaxBytes: number;
   /** Lifetime of a file link, seconds, from when the read signs it. */
-  downloadLinkExpirySeconds: number;
   logger?: Logger;
 };
 
@@ -112,7 +96,6 @@ export class AssetsServiceImpl implements AssetsService {
   private readonly usage: () => AssetUsageReader[];
   private readonly memberImageMaxBytes: number;
   private readonly memberFileMaxBytes: number;
-  private readonly downloadLinkExpirySeconds: number;
   private readonly logger: Logger;
 
   constructor(params: AssetsServiceParams) {
@@ -126,14 +109,6 @@ export class AssetsServiceImpl implements AssetsService {
         `invalid memberFileMaxBytes "${params.memberFileMaxBytes}" (expected a positive integer)`,
       );
     }
-    if (
-      !Number.isSafeInteger(params.downloadLinkExpirySeconds) ||
-      params.downloadLinkExpirySeconds <= 0
-    ) {
-      throw new Error(
-        `invalid downloadLinkExpirySeconds "${params.downloadLinkExpirySeconds}" (expected a positive integer)`,
-      );
-    }
     this.storage = params.storage;
     this.repo = params.repo;
     this.uow = params.uow;
@@ -141,12 +116,23 @@ export class AssetsServiceImpl implements AssetsService {
     this.usage = params.usage;
     this.memberImageMaxBytes = params.memberImageMaxBytes;
     this.memberFileMaxBytes = params.memberFileMaxBytes;
-    this.downloadLinkExpirySeconds = params.downloadLinkExpirySeconds;
     this.logger = params.logger ?? noopLogger;
   }
 
-  async requestUpload(input: RequestUploadInput, actor: Actor): Promise<UploadTicket> {
+  async requestUpload(input: RequestUploadInput, actor: Actor): Promise<PendingUpload> {
     const orgId = actor.orgId;
+    if (input.source === 'member') {
+      if (input.contentId !== undefined) {
+        throw new InvalidInputError('A member upload is not for a content item');
+      }
+      return this.createUpload(orgId, {
+        filename: input.filename,
+        contentType: input.contentType,
+        source: 'member',
+        uploadedBy: actor.id,
+        contentId: null,
+      });
+    }
     if (input.contentId === undefined) {
       actor.permissions.require('media:write');
     } else {
@@ -156,14 +142,14 @@ export class AssetsServiceImpl implements AssetsService {
       }
       if (
         !actor.permissions.has('media:write') &&
-        !actor.permissions.has(WRITE_PERMISSION[type], input.contentId)
+        !actor.permissions.has(ITEM_WRITE_PERMISSION[type], input.contentId)
       ) {
         this.logger.warn('asset upload refused', {
           orgId,
           orgUserId: actor.id,
           contentId: input.contentId,
         });
-        throw new ForbiddenError(`You need media:write or ${WRITE_PERMISSION[type]}`);
+        throw new ForbiddenError(`You need media:write or ${ITEM_WRITE_PERMISSION[type]}`);
       }
     }
     return this.createUpload(orgId, {
@@ -172,16 +158,6 @@ export class AssetsServiceImpl implements AssetsService {
       source: 'library',
       uploadedBy: actor.id,
       contentId: input.contentId ?? null,
-    });
-  }
-
-  async requestMemberUpload(input: MemberUploadInput, actor: Actor): Promise<UploadTicket> {
-    return this.createUpload(actor.orgId, {
-      filename: input.filename,
-      contentType: input.contentType,
-      source: 'member',
-      uploadedBy: actor.id,
-      contentId: null,
     });
   }
 
@@ -194,7 +170,7 @@ export class AssetsServiceImpl implements AssetsService {
       uploadedBy: string;
       contentId: string | null;
     },
-  ): Promise<UploadTicket> {
+  ): Promise<PendingUpload> {
     const id = genId('asset');
     const kind =
       input.source === 'member' ? memberKindOf(input.contentType) : kindOf(input.contentType);
@@ -229,7 +205,7 @@ export class AssetsServiceImpl implements AssetsService {
       contentId: input.contentId,
     });
     return {
-      asset: { ...asset, url: null, downloadUrl: null },
+      asset,
       uploadUrl: presigned.url,
       method: 'PUT',
       expiresInSeconds: presigned.expiresInSeconds,
@@ -237,39 +213,26 @@ export class AssetsServiceImpl implements AssetsService {
     };
   }
 
-  async confirm(id: string, actor: Actor): Promise<AssetView> {
+  async confirm(id: string, actor: Actor): Promise<Asset> {
     const orgId = actor.orgId;
     const asset = await this.repo.findById(orgId, id);
     if (!asset) {
       throw new NotFoundError('Asset', id);
     }
-    await this.requireReach(asset, actor);
-    if (asset.source === 'member') {
-      throw new ForbiddenError('Only the uploader can finalize a member upload');
-    }
-    const confirmed = await this.finalize(orgId, asset);
-    if (!confirmed) {
-      throw new NotFoundError('Asset', id);
-    }
-    return this.view(confirmed);
-  }
-
-  async confirmOwn(id: string, actor: Actor): Promise<AssetView> {
-    const orgId = actor.orgId;
-    const asset = await this.repo.findById(orgId, id);
-    if (!asset || asset.source !== 'member' || asset.uploadedBy !== actor.id) {
+    if (asset.source !== 'member') {
+      await this.requireReach(asset, actor);
+    } else if (asset.uploadedBy !== actor.id) {
       this.logger.debug('upload confirm refused', { orgId, assetId: id, orgUserId: actor.id });
+      if (actor.permissions.has('media:read')) {
+        throw new ForbiddenError('Only the uploader can finalize a member upload');
+      }
       throw new NotFoundError('Asset', id);
     }
     const confirmed = await this.finalize(orgId, asset);
     if (!confirmed) {
       throw new NotFoundError('Asset', id);
     }
-    if (confirmed.status !== 'ready') {
-      return { ...confirmed, url: null, downloadUrl: null };
-    }
-    const links = await this.signReady([confirmed], () => undefined);
-    return { ...confirmed, url: links[confirmed.id] ?? null, downloadUrl: null };
+    return confirmed;
   }
 
   async ownsUpload(orgId: string, assetId: string, orgUserId: string): Promise<boolean> {
@@ -309,7 +272,7 @@ export class AssetsServiceImpl implements AssetsService {
   async libraryAssetsFor(
     orgId: string,
     assetIds: string[],
-  ): Promise<{ id: string; contentId: string | null }[]> {
+  ): Promise<{ id: string; contentId: string | null; kind: AssetKind }[]> {
     if (assetIds.length === 0) {
       return [];
     }
@@ -317,32 +280,12 @@ export class AssetsServiceImpl implements AssetsService {
     const library = new Map(
       rows
         .filter((a) => a.source === 'library' && a.status === 'ready')
-        .map((a) => [a.id, a.contentId]),
+        .map((a) => [a.id, { contentId: a.contentId, kind: a.kind }]),
     );
-    return assetIds.flatMap((id) =>
-      library.has(id) ? [{ id, contentId: library.get(id) ?? null }] : [],
-    );
-  }
-
-  async list(query: AssetsQuery, actor: Actor): Promise<Page<AssetView>> {
-    const orgId = actor.orgId;
-    if (!actor.permissions.has('media:read')) {
-      if (query.contentId === undefined || (query.source ?? 'library') !== 'library') {
-        throw new ForbiddenError('You need media:read');
-      }
-      await this.requireItemWrite(orgId, query.contentId, actor);
-    }
-    const page = await this.repo.list(orgId, { ...query, source: query.source ?? 'library' });
-    return { ...page, rows: await this.views(page.rows) };
-  }
-
-  async get(id: string, actor: Actor): Promise<AssetView> {
-    const asset = await this.repo.findById(actor.orgId, id);
-    if (!asset) {
-      throw new NotFoundError('Asset', id);
-    }
-    await this.requireReach(asset, actor);
-    return this.view(asset);
+    return assetIds.flatMap((id) => {
+      const found = library.get(id);
+      return found ? [{ id, contentId: found.contentId ?? null, kind: found.kind }] : [];
+    });
   }
 
   async readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>> {
@@ -353,33 +296,6 @@ export class AssetsServiceImpl implements AssetsService {
         { filename: asset.filename, contentType: asset.contentType, size: asset.size },
       ]),
     );
-  }
-
-  async fileLinks(
-    orgId: string,
-    files: readonly FileLinkRequest[],
-  ): Promise<Record<string, string>> {
-    const saveAs = new Map(files.map((file) => [file.assetId, file.saveAs]));
-    const ready = await this.readyAmong(orgId, [...saveAs.keys()]);
-    return this.signReady(ready, (asset) => saveAs.get(asset.id));
-  }
-
-  private async signReady(
-    assets: readonly Asset[],
-    saveAs: (asset: Asset) => string | undefined,
-  ): Promise<Record<string, string>> {
-    const links = await Promise.all(
-      assets.map(async (asset) => {
-        const filename = saveAs(asset);
-        const url = await this.storage.presignDownload({
-          key: asset.key,
-          expiresInSeconds: this.downloadLinkExpirySeconds,
-          ...(filename === undefined ? {} : { downloadFilename: filename }),
-        });
-        return [asset.id, url] as const;
-      }),
-    );
-    return Object.fromEntries(links);
   }
 
   async syncPublicImages(
@@ -427,24 +343,19 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   async remove(id: string, actor: Actor): Promise<void> {
-    actor.permissions.require('media:delete');
-    await this.removeAsset(actor.orgId, id, actor.id);
-  }
-
-  async removeOwn(id: string, actor: Actor): Promise<void> {
-    const asset = await this.repo.findById(actor.orgId, id);
-    if (!asset || asset.source !== 'member' || asset.uploadedBy !== actor.id) {
-      throw new NotFoundError('Asset', id);
-    }
-    await this.removeAsset(actor.orgId, id, actor.id);
-  }
-
-  private async removeAsset(orgId: string, id: string, actorId: string): Promise<void> {
+    const orgId = actor.orgId;
     const asset = await this.repo.findById(orgId, id);
+    const own = asset !== null && asset.source === 'member' && asset.uploadedBy === actor.id;
+    if (!own) {
+      actor.permissions.require('media:delete');
+    }
+    if (asset && (await this.inUse(orgId, asset.id))) {
+      throw new ConflictError('This file is still in use');
+    }
     if (!asset || !(await this.discard(orgId, asset))) {
       throw new NotFoundError('Asset', id);
     }
-    this.logger.info('asset removed', { orgId, assetId: id, actorId });
+    this.logger.info('asset removed', { orgId, assetId: id, actorId: actor.id });
   }
 
   private async requireReach(asset: Asset, actor: Actor): Promise<void> {
@@ -464,10 +375,10 @@ export class AssetsServiceImpl implements AssetsService {
 
   private async requireItemWrite(orgId: string, contentId: string, actor: Actor): Promise<void> {
     const type = await this.content().contentTypeOf(orgId, contentId);
-    if (!type || !actor.permissions.has(WRITE_PERMISSION[type], contentId)) {
+    if (!type || !actor.permissions.has(ITEM_WRITE_PERMISSION[type], contentId)) {
       this.logger.warn('asset refused', { orgId, contentId, orgUserId: actor.id });
       throw new ForbiddenError(
-        type ? `You need media:read or ${WRITE_PERMISSION[type]}` : 'You need media:read',
+        type ? `You need media:read or ${ITEM_WRITE_PERMISSION[type]}` : 'You need media:read',
       );
     }
   }
@@ -512,6 +423,13 @@ export class AssetsServiceImpl implements AssetsService {
       });
     }
     return removed + stray + orphans.length;
+  }
+
+  private async inUse(orgId: string, assetId: string): Promise<boolean> {
+    const used = await Promise.all(
+      this.usage().map((reader) => reader.assetsInUse(orgId, [assetId])),
+    );
+    return used.some((ids) => ids.includes(assetId));
   }
 
   private async unreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]> {
@@ -637,24 +555,6 @@ export class AssetsServiceImpl implements AssetsService {
     }
     const rows = await this.repo.findByIds(orgId, ids);
     return rows.filter((asset) => asset.orgId === orgId && asset.status === 'ready');
-  }
-
-  private async view(asset: Asset): Promise<AssetView> {
-    const [view] = await this.views([asset]);
-    return view!;
-  }
-
-  private async views(assets: readonly Asset[]): Promise<AssetView[]> {
-    const served = assets.filter((asset) => asset.source === 'library' && asset.status === 'ready');
-    const [urls, downloadUrls] = await Promise.all([
-      this.signReady(served, () => undefined),
-      this.signReady(served, (asset) => asset.filename),
-    ]);
-    return assets.map((asset) => ({
-      ...asset,
-      url: urls[asset.id] ?? null,
-      downloadUrl: downloadUrls[asset.id] ?? null,
-    }));
   }
 
   private async discard(orgId: string, asset: Asset): Promise<boolean> {

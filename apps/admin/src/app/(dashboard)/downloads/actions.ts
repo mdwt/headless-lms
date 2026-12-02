@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Content } from "@headless-lms/sdk";
 
+import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type { Download, DownloadAsset } from "@/lib/api/types";
 
@@ -35,46 +36,54 @@ export interface DownloadPatch {
   thumbnailAssetId?: string | null;
 }
 
-export async function createDownloadAction(input: DownloadInput): Promise<Download> {
-  const download = await Content.createDownload(
-    { title: input.title, description: input.description, category: input.category },
-    await authHeaders(),
-  );
-  revalidateDownload();
-  return download;
+export async function createDownloadAction(input: DownloadInput): Promise<Download | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.createDownload(
+      { title: input.title, description: input.description, category: input.category },
+      await authHeaders(),
+    );
+    revalidateDownload();
+    return download;
+  });
 }
 
 export async function updateDownloadAction(
   downloadId: string,
   patch: DownloadPatch,
-): Promise<Download> {
-  const download = await Content.updateDownload(
-    {
-      downloadId,
-      title: patch.title,
-      description: patch.description,
-      category: patch.category,
-      status: patch.status,
-      thumbnailAssetId: patch.thumbnailAssetId,
-    },
-    await authHeaders(),
-  );
-  revalidateDownload();
-  return download;
+): Promise<Download | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.updateDownload(
+      {
+        downloadId,
+        title: patch.title,
+        description: patch.description,
+        category: patch.category,
+        status: patch.status,
+        thumbnailAssetId: patch.thumbnailAssetId,
+      },
+      await authHeaders(),
+    );
+    revalidateDownload();
+    return download;
+  });
 }
 
 /** Publish/unpublish — a targeted status write for the row action + optimism. */
 export async function setDownloadPublishedAction(
   downloadId: string,
   status: Download["status"],
-): Promise<void> {
-  await Content.updateDownload({ downloadId, status }, await authHeaders());
-  revalidateDownload();
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Content.updateDownload({ downloadId, status }, await authHeaders());
+    revalidateDownload();
+  });
 }
 
-export async function deleteDownloadAction(downloadId: string): Promise<void> {
-  await Content.deleteDownload({ downloadId }, await authHeaders());
-  revalidateDownload();
+export async function deleteDownloadAction(downloadId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Content.deleteDownload({ downloadId }, await authHeaders());
+    revalidateDownload();
+  });
 }
 
 /**
@@ -84,8 +93,11 @@ export async function deleteDownloadAction(downloadId: string): Promise<void> {
  * into the error boundary. `redirect()` short-circuits that re-render
  * entirely, so the client never re-renders the dead route.
  */
-export async function deleteDownloadAndRedirectAction(downloadId: string): Promise<void> {
-  await Content.deleteDownload({ downloadId }, await authHeaders());
+export async function deleteDownloadAndRedirectAction(downloadId: string): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Content.deleteDownload({ downloadId }, await authHeaders());
+  });
+  if (refusal) return refusal;
   revalidatePath("/downloads");
   redirect("/downloads");
 }
@@ -94,42 +106,56 @@ export async function addDownloadAssetAction(
   downloadId: string,
   assetId: string,
   displayName?: string,
-): Promise<DownloadAsset[]> {
-  const files = await Content.addDownloadAsset(
-    { downloadId, assetId, displayName },
-    await authHeaders(),
-  );
-  revalidateDownload();
-  return files;
+): Promise<DownloadAsset[] | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.addDownloadAsset(
+      { downloadId, assetId, displayName },
+      await authHeaders(),
+    );
+    revalidateDownload();
+    return download.files;
+  });
 }
 
 export async function renameDownloadAssetAction(
   downloadId: string,
   assetId: string,
   displayName: string | null,
-): Promise<DownloadAsset[]> {
-  const files = await Content.renameDownloadAsset(
-    { downloadId, assetId, displayName },
-    await authHeaders(),
-  );
-  revalidateDownload();
-  return files;
+): Promise<DownloadAsset[] | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.renameDownloadAsset(
+      { downloadId, assetId, displayName },
+      await authHeaders(),
+    );
+    revalidateDownload();
+    return download.files;
+  });
 }
 
 export async function removeDownloadAssetAction(
   downloadId: string,
   assetId: string,
-): Promise<DownloadAsset[]> {
-  const files = await Content.removeDownloadAsset({ downloadId, assetId }, await authHeaders());
-  revalidateDownload();
-  return files;
+): Promise<DownloadAsset[] | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.removeDownloadAsset(
+      { downloadId, assetId },
+      await authHeaders(),
+    );
+    revalidateDownload();
+    return download.files;
+  });
 }
 
 export async function reorderDownloadAssetsAction(
   downloadId: string,
   assetIds: string[],
-): Promise<DownloadAsset[]> {
-  const files = await Content.reorderDownloadAssets({ downloadId, assetIds }, await authHeaders());
-  revalidateDownload();
-  return files;
+): Promise<DownloadAsset[] | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.reorderDownloadAssets(
+      { downloadId, assetIds },
+      await authHeaders(),
+    );
+    revalidateDownload();
+    return download.files;
+  });
 }

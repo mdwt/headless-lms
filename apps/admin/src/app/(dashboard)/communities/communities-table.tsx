@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Community, ListParams } from "@/lib/api/types";
 
@@ -57,10 +58,15 @@ function CommunitiesTableInner({
       startTransition(async () => {
         applyOptimistic({ id: community.id, status: next });
         try {
-          await setCommunityPublishedAction(community.id, next);
+          const refusal = await setCommunityPublishedAction(community.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Community published" : "Moved to draft");
         } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+          unstable_rethrow(e);
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -72,11 +78,16 @@ function CommunitiesTableInner({
     const community = toDelete;
     startTransition(async () => {
       try {
-        await deleteCommunityAction(community.id);
+        const refusal = await deleteCommunityAction(community.id);
+        if (refusal) {
+          toast.error("Couldn't delete community", { description: refusal.refused });
+          return;
+        }
         toast.success("Community deleted");
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't delete community", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete community", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
@@ -131,7 +142,9 @@ function CommunitiesTableInner({
         emptyDescription={
           canCreate
             ? "Create a community, then add the spaces members post in."
-            : "There are no communities yet."
+            : permissions.anywhere("communities:read")
+              ? "There are no communities yet."
+              : "You moderate a community while you're a member of it. Once you have access, it shows up here."
         }
         emptyAction={
           canCreate ? (
@@ -155,7 +168,8 @@ function CommunitiesTableInner({
             <>
               This permanently deletes{" "}
               <span className="font-medium text-ink">{toDelete.title}</span>, its spaces, and
-              everything members posted in them. This can&apos;t be undone.
+              everything members posted in them. Everyone with access to it, directly or through a
+              bundle, loses it. This can&apos;t be undone.
             </>
           ) : null
         }

@@ -6,8 +6,7 @@ import { Plus } from "lucide-react";
 
 import { ModuleComposer } from "@/app/(dashboard)/courses/[courseId]/_components/module-list";
 import { NewActivityDialog } from "@/app/(dashboard)/courses/[courseId]/_components/new-activity-dialog";
-import { activityPublished } from "@/lib/api/compose";
-import type { ActivitySettings, ModuleTree } from "@/lib/api/types";
+import type { ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 export function CurriculumPanel({
@@ -42,7 +41,6 @@ export function CurriculumPanel({
           </h3>
           <ul role="list" className="flex flex-col gap-0.5">
             {module.activities.map((activity) => {
-              const settings = (activity.settings ?? {}) as ActivitySettings;
               const current = activity.id === activityId;
               return (
                 <li key={activity.id}>
@@ -56,9 +54,9 @@ export function CurriculumPanel({
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">
-                      {settings.title?.trim() || "Untitled activity"}
+                      {activity.title ?? "Untitled activity"}
                     </span>
-                    {activityPublished(settings) ? null : (
+                    {activity.published ? null : (
                       <span className="shrink-0 text-xs text-ink-4">Draft</span>
                     )}
                   </Link>
@@ -86,7 +84,6 @@ export function CurriculumPanel({
         onOpenChange={(open) => {
           if (!open) setAddingTo(null);
         }}
-        courseId={courseId}
         moduleId={addingTo ?? ""}
       />
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { BundleRow } from "@/lib/api/types";
 
 import { createBundleAction, updateBundleAction } from "../actions";
@@ -53,7 +55,10 @@ export function BundleFormDialog({
   // identical data, and depending on it would wipe in-progress edits.
   useEffect(() => {
     if (!open) return;
-    reset({ name: bundle?.name ?? "", contentIds: bundle?.contentIds ?? [] });
+    reset({
+      name: bundle?.name ?? "",
+      contentIds: bundle?.items.map((item) => item.contentId) ?? [],
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, bundle?.id]);
 
@@ -61,22 +66,33 @@ export function BundleFormDialog({
     const name = values.name.trim();
     startTransition(async () => {
       try {
+        let refused: string | undefined;
         if (isEdit && bundle) {
-          const before = new Set(bundle.contentIds);
+          const held = bundle.items.map((item) => item.contentId);
+          const before = new Set(held);
           const after = new Set(values.contentIds);
-          await updateBundleAction(bundle.id, {
+          const refusal = await updateBundleAction(bundle.id, {
             name: name !== bundle.name ? name : undefined,
             addContentIds: values.contentIds.filter((id) => !before.has(id)),
-            removeContentIds: bundle.contentIds.filter((id) => !after.has(id)),
+            removeContentIds: held.filter((id) => !after.has(id)),
           });
+          refused = refusal?.refused;
         } else {
-          await createBundleAction({ name, contentIds: values.contentIds });
+          const created = await createBundleAction({ name, contentIds: values.contentIds });
+          refused = isRefusal(created) ? created.refused : undefined;
+        }
+        if (refused) {
+          toast.error(isEdit ? "Couldn't save" : "Couldn't create bundle", {
+            description: refused,
+          });
+          return;
         }
         toast.success(isEdit ? "Changes saved" : "Bundle created");
         onOpenChange(false);
       } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't save" : "Couldn't create bundle", {
-          description: (e as Error).message,
+          description: UNREACHABLE,
         });
       }
     });

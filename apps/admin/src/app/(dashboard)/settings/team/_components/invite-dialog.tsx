@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 import { inviteMemberAction } from "../actions";
 
@@ -32,12 +34,21 @@ export function InviteDialog({
   open,
   onOpenChange,
   roles,
+  email = "",
+  roleKey,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roles: OrgRole[];
+  email?: string;
+  roleKey?: string;
 }) {
-  const initialRole = (roles.find((r) => r.permissions.length > 0) ?? roles[0])?.key ?? "";
+  const initialRole =
+    (
+      roles.find((r) => r.key === roleKey) ??
+      roles.find((r) => r.permissions.length > 0) ??
+      roles[0]
+    )?.key ?? "";
   const [pending, startTransition] = useTransition();
   const {
     register,
@@ -47,22 +58,27 @@ export function InviteDialog({
     formState: { errors },
   } = useForm<InviteValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", roleKey: initialRole },
+    defaultValues: { email, roleKey: initialRole },
   });
 
   // Reset the form each time the sheet is (re)opened.
   useEffect(() => {
-    if (open) reset({ email: "", roleKey: initialRole });
-  }, [open, reset, initialRole]);
+    if (open) reset({ email, roleKey: initialRole });
+  }, [open, reset, initialRole, email]);
 
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
-        await inviteMemberAction(values);
+        const refusal = await inviteMemberAction(values);
+        if (refusal) {
+          toast.error("Couldn't send invite", { description: refusal.refused });
+          return;
+        }
         toast.success("Invitation sent", { description: values.email });
         onOpenChange(false);
       } catch (e) {
-        toast.error("Couldn't send invite", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't send invite", { description: UNREACHABLE });
       }
     });
   });

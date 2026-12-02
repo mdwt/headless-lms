@@ -1,109 +1,119 @@
 import { z } from 'zod';
 import {
-  AssignmentList,
   ContentIdParam,
   CreateInvite,
   CreateRole,
-  Invite,
-  MembersPage,
-  MembersQuery,
-  OrgRoleList,
-  OrgRoleView,
   OrgUserContentParam,
   OrgUserIdParam,
   Organization,
+  PeoplePage,
+  PeopleQuery,
+  PersonDetail,
   ResendInvite,
+  RoleDetail,
+  RoleHoldersPage,
+  RoleHoldersQuery,
   RoleKeyParam,
+  RoleList,
+  RolesQuery,
   SetRole,
   UpdateOrganization,
   UpdateRole,
 } from '../../schemas/index.js';
-import { defineTool, noInput, type Tool } from '../tool.js';
+import { defineTool, type Tool } from '../tool.js';
 
 export const organizationTools: Tool[] = [
   defineTool({
     name: 'update_organization',
     title: 'Update organization',
-    description: "Change the organization's name or slug.",
+    description:
+      "Set the organization's name and slug; send both, the current value for the one that stays. Needs organizations:write. A slug another organization has is refused. Returns the organization afterwards: its id, name, slug and when it was created.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateOrganization,
     output: Organization,
     call: async (input, { container, caller }) => {
-      const org = await container.organizations.updateOrganization(input, caller.actor);
-      return {
-        id: org.id,
-        name: org.name,
-        slug: org.slug,
-        createdAt: org.createdAt.toISOString(),
-      };
+      await container.organizations.updateOrganization(input, caller.actor);
+      return container.queries.organizations.getOrganization(caller.actor);
     },
   }),
   defineTool({
     name: 'list_roles',
     title: 'List roles',
     description:
-      "The organization's roles with their levels, permissions and how many people hold each.",
+      "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; that needs api_keys:write and is refused to API keys and app tokens.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: noInput,
-    output: z.object({ roles: OrgRoleList }),
-    call: async (_input, { container, caller }) => ({
-      roles: await container.organizations.listRoles(caller.actor),
+    input: RolesQuery,
+    output: z.object({ roles: RoleList }),
+    call: async (input, { container, caller }) => ({
+      roles: await container.queries.organizations.listRoles(input, caller.actor),
     }),
   }),
   defineTool({
     name: 'get_role',
     title: 'Get role',
-    description: 'One role with its levels and permissions.',
+    description:
+      'One role by its key, with its levels, team flag, permissions and how many people hold it. Needs roles:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: RoleKeyParam,
-    output: OrgRoleView,
-    call: ({ key }, { container, caller }) => container.organizations.getRole(key, caller.actor),
+    output: RoleDetail,
+    call: ({ key }, { container, caller }) =>
+      container.queries.organizations.getRole(key, caller.actor),
   }),
   defineTool({
     name: 'update_role',
     title: 'Update role',
     description:
-      'Rename a role, or change its permissions, levels or team flag. Changes need every permission the role holds before and after.',
+      'Rename a role, or change its description, permissions, levels or team flag. Needs roles:write; changing permissions, levels or the team flag also needs every permission the role holds before and after. Returns the role as get_role reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateRole.extend(RoleKeyParam.shape),
-    output: OrgRoleView,
-    call: ({ key, ...input }, { container, caller }) =>
-      container.organizations.updateRole(key, input, caller.actor),
+    output: RoleDetail,
+    call: async ({ key, ...input }, { container, caller }) => {
+      await container.organizations.updateRole(key, input, caller.actor);
+      return container.queries.organizations.getRole(key, caller.actor);
+    },
   }),
   defineTool({
     name: 'create_role',
     title: 'Create role',
-    description: 'Add a role to the organization, starting from a deployment role (base).',
+    description:
+      'Add a role to the organization, starting from a deployment role (base). Needs roles:write and every permission the new role holds. Returns the new role with its generated key.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: CreateRole,
-    output: OrgRoleView,
-    call: (input, { container, caller }) => container.organizations.createRole(input, caller.actor),
+    output: RoleDetail,
+    call: async (input, { container, caller }) => {
+      const key = await container.organizations.createRole(input, caller.actor);
+      return container.queries.organizations.getRole(key, caller.actor);
+    },
   }),
   defineTool({
     name: 'reset_role',
     title: 'Reset role',
-    description: "Reset a deployment role to the deployment's version.",
+    description:
+      "Reset a deployment role to the deployment's version, dropping the organization's changes to it. Needs roles:write and every permission the role holds before and after. Returns the role as get_role reads it afterwards.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
     input: RoleKeyParam,
-    output: OrgRoleView,
-    call: ({ key }, { container, caller }) => container.organizations.resetRole(key, caller.actor),
+    output: RoleDetail,
+    call: async ({ key }, { container, caller }) => {
+      await container.organizations.resetRole(key, caller.actor);
+      return container.queries.organizations.getRole(key, caller.actor);
+    },
   }),
   defineTool({
     name: 'delete_role',
     title: 'Delete role',
-    description: 'Delete a role the organization added. Refused while anyone holds it.',
+    description: 'Delete a role the organization added. Needs roles:delete. Refused while anyone holds it or an API key carries it.',
     kind: 'destructive',
     idempotent: false,
     openWorld: false,
@@ -111,110 +121,108 @@ export const organizationTools: Tool[] = [
     call: ({ key }, { container, caller }) => container.organizations.deleteRole(key, caller.actor),
   }),
   defineTool({
-    name: 'list_team',
-    title: 'List team',
+    name: 'list_people',
+    title: 'List people',
     description:
-      'Everyone with an org role other than Member or a role on a content item, invited people included.',
+      "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by email (an exact address, ignoring case), by status, by orgRole (role keys, member included), by team (true: their org role or a role they hold on an item has the team flag set; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: MembersQuery,
-    output: MembersPage,
-    call: (input, { container, caller }) => container.organizations.listTeam(input, caller.actor),
+    input: PeopleQuery,
+    output: PeoplePage,
+    call: (input, { container, caller }) =>
+      container.queries.organizations.listPeople(input, caller.actor),
   }),
   defineTool({
-    name: 'list_person_roles',
-    title: "List a person's roles",
-    description: "A person's org role and every role they hold on a content item.",
+    name: 'get_person',
+    title: 'Get person',
+    description:
+      'One person of the organization by their org user id, in the shape of a list_people row: name, email, status, org role, every role they hold on a content item, grant count, average progress and last activity. Needs people:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: OrgUserIdParam,
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ orgUserId }, { container, caller }) => ({
-      roles: await container.organizations.listAssignments(orgUserId, caller.actor),
-    }),
+    output: PersonDetail,
+    call: ({ orgUserId }, { container, caller }) =>
+      container.queries.organizations.getPerson(orgUserId, caller.actor),
   }),
   defineTool({
-    name: 'list_roles_on_content',
-    title: 'List roles on content',
-    description: 'The people with a role on one course, download, community or event.',
+    name: 'list_role_holders',
+    title: 'List role holders',
+    description:
+      'Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read. Fails when the organization has no such content item.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: ContentIdParam,
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ contentId }, { container, caller }) => ({
-      roles: await container.organizations.listAssignmentsOn(contentId, caller.actor),
-    }),
+    input: RoleHoldersQuery.extend(ContentIdParam.shape),
+    output: RoleHoldersPage,
+    call: ({ contentId, ...query }, { container, caller }) =>
+      container.queries.organizations.listRoleHolders(contentId, query, caller.actor),
   }),
   defineTool({
     name: 'set_org_role',
     title: 'Set org role',
-    description: "Set a person's org role. Needs every permission the old and the new role hold.",
+    description:
+      "Set a person's org role; for an invited person, the role on their pending invite. Needs people:write and every permission the old and the new role hold. Nobody changes their own roles. Returns the person as get_person reads them afterwards.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: SetRole.extend(OrgUserIdParam.shape),
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ orgUserId, roleKey }, { container, caller }) => ({
-      roles: await container.organizations.setOrgRole(orgUserId, roleKey, caller.actor),
-    }),
+    output: PersonDetail,
+    call: async ({ orgUserId, roleKey }, { container, caller }) => {
+      await container.organizations.setOrgRole(orgUserId, roleKey, caller.actor);
+      return container.queries.organizations.getPerson(orgUserId, caller.actor);
+    },
   }),
   defineTool({
     name: 'assign_role',
     title: 'Give a role on content',
     description:
-      "Give a person a role on one course, download, community or event. The role must list the item's type.",
+      "Give a person a role on one course, download, community or event, in place of any role they held there. Needs people:write and every permission the old and the new role give on that item. The role must list the item's type. Returns the person as get_person reads them afterwards.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: SetRole.extend(OrgUserContentParam.shape),
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ orgUserId, contentId, roleKey }, { container, caller }) => ({
-      roles: await container.organizations.assignRole(orgUserId, contentId, roleKey, caller.actor),
-    }),
+    output: PersonDetail,
+    call: async ({ orgUserId, contentId, roleKey }, { container, caller }) => {
+      await container.organizations.assignRole(orgUserId, contentId, roleKey, caller.actor);
+      return container.queries.organizations.getPerson(orgUserId, caller.actor);
+    },
   }),
   defineTool({
     name: 'unassign_role',
     title: 'Remove a role on content',
-    description: "Remove a person's role on one course, download, community or event.",
+    description:
+      "Remove a person's role on one course, download, community or event. Needs people:write and every permission the role gives on that item. Their org role stays. Returns the person as get_person reads them afterwards.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
     input: OrgUserContentParam,
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ orgUserId, contentId }, { container, caller }) => ({
-      roles: await container.organizations.unassignRole(orgUserId, contentId, caller.actor),
-    }),
+    output: PersonDetail,
+    call: async ({ orgUserId, contentId }, { container, caller }) => {
+      await container.organizations.unassignRole(orgUserId, contentId, caller.actor);
+      return container.queries.organizations.getPerson(orgUserId, caller.actor);
+    },
   }),
   defineTool({
     name: 'invite_person',
     title: 'Invite person',
     description:
-      'Invite someone by email with an org role (default member). They exist as an invited person at once.',
+      'Invite someone by email with an org role (default member). Needs people:write and every permission the role holds. They exist as an invited person at once, and are returned as get_person reads them.',
     kind: 'write',
     idempotent: false,
     openWorld: true,
     input: CreateInvite,
-    output: Invite,
+    output: PersonDetail,
     call: async (input, { container, caller }) => {
       const invite = await container.organizations.createInvite(input, caller.actor, caller.userId);
-      return {
-        id: invite.id,
-        orgUserId: invite.orgUserId,
-        email: invite.email,
-        roleKey: invite.roleKey,
-        status: invite.status,
-        expiresAt: invite.expiresAt,
-        createdAt: invite.createdAt,
-      };
+      return container.queries.organizations.getPerson(invite.orgUserId, caller.actor);
     },
   }),
   defineTool({
     name: 'resend_invite',
     title: 'Resend invite',
-    description: "Send a person's pending invite email again, with a new link.",
+    description: "Send a person's pending invite email again, with a new link and a new expiry. Needs people:write and every permission the invite's role holds.",
     kind: 'write',
     idempotent: false,
     openWorld: true,
@@ -225,7 +233,7 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'cancel_invite',
     title: 'Cancel invite',
-    description: "Cancel a person's pending invite.",
+    description: "Cancel a person's pending invite. Someone still invited who holds no access and no item role is removed with it. Needs people:write and every permission the invite's role holds.",
     kind: 'destructive',
     idempotent: false,
     openWorld: false,
@@ -237,7 +245,7 @@ export const organizationTools: Tool[] = [
     name: 'remove_person',
     title: 'Remove person',
     description:
-      'Remove a person from the organization, with their API keys and connected apps here. Needs every permission they hold.',
+      'Remove a person from the organization, with their API keys and connected apps here. Needs people:delete and every permission they hold. The owner and the caller cannot be removed.',
     kind: 'destructive',
     idempotent: false,
     openWorld: false,

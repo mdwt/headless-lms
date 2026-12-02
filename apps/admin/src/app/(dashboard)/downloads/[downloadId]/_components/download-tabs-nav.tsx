@@ -14,17 +14,33 @@ import { cn } from "@/lib/utils";
 // expects. Styled to match the shadcn Tabs (underlined active tab) but backed
 // by real navigation, so tabs are deep-linkable and each server-renders its
 // own data.
-const TABS: { segment: string; label: string; icon: LucideIcon; needs: Permission[] }[] = [
+const TABS: {
+  segment: string;
+  label: string;
+  icon: LucideIcon;
+  needs: Permission[];
+  alsoNeeds?: Permission;
+}[] = [
   { segment: "assets", label: "Files", icon: FileText, needs: ["downloads:read"] },
   { segment: "details", label: "Details", icon: Settings2, needs: ["downloads:write"] },
-  { segment: "access", label: "Access", icon: KeyRound, needs: ["access:read"] },
+  {
+    segment: "access",
+    label: "Access",
+    icon: KeyRound,
+    needs: ["access:read"],
+    alsoNeeds: "people:read",
+  },
   { segment: "people", label: "People", icon: UserCog, needs: ["people:read"] },
 ];
 
 export function DownloadTabsNav({ downloadId }: { downloadId: string }) {
   const pathname = usePathname();
   const permissions = usePermissions();
-  const tabs = TABS.filter((tab) => permissions.hasAny(tab.needs, downloadId));
+  const tabs = TABS.filter(
+    (tab) =>
+      permissions.hasAny(tab.needs, downloadId) &&
+      (tab.alsoNeeds === undefined || permissions.has(tab.alsoNeeds, downloadId)),
+  );
   const base = `/downloads/${downloadId}`;
 
   return (

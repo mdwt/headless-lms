@@ -28,7 +28,7 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Sourdough School', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Sourdough School', $1, $2)",
       [org, owner],
     );
     await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
@@ -70,7 +70,10 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
   });
 
   it("keeps only the settings keys asked for, in course order", async () => {
-    const outline = await content.listActivitiesForCourse(org, course, ["title", "published"]);
+    const outline = await content.listActivities(org, { courseIds: [course] }, [
+      "title",
+      "published",
+    ]);
     expect(outline.map((activity) => [activity.id, activity.settings])).toEqual([
       [lessons[0], { title: "Feeding", published: true }],
       [lessons[1], { title: "Shaping" }],
@@ -78,10 +81,5 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
       [lessons[3], {}],
       [lessons[4], {}],
     ]);
-  });
-
-  it("keeps every setting without a key list", async () => {
-    const full = await content.listActivitiesForCourse(org, course);
-    expect(full[0]?.settings).toMatchObject({ content: { blocks: ["a".repeat(5000)] } });
   });
 });

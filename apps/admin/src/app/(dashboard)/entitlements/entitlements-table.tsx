@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Entitlement, ListParams } from "@/lib/api/types";
 
 import { entitlementColumns } from "./entitlements-columns";
@@ -61,15 +62,20 @@ function EntitlementsTableInner({
       startTransition(async () => {
         applyOptimistic({ id: e.id, status: "active" });
         try {
-          await grantEntitlementAction({
+          const refusal = await grantEntitlementAction({
             orgUserId: e.orgUserId,
             contentId: e.contentId,
             bundleId: e.bundleId,
             expiresAt: e.expiresAt,
           });
+          if (refusal) {
+            toast.error("Couldn't update access", { description: refusal.refused });
+            return;
+          }
           toast.success("Access reinstated");
-        } catch (err) {
-          toast.error("Couldn't update access", { description: (err as Error).message });
+        } catch (e) {
+          unstable_rethrow(e);
+          toast.error("Couldn't update access", { description: UNREACHABLE });
         }
       });
     },
@@ -82,15 +88,20 @@ function EntitlementsTableInner({
     startTransition(async () => {
       applyOptimistic({ id: target.id, status: "revoked" });
       try {
-        await revokeEntitlementAction({
+        const revoked = await revokeEntitlementAction({
           orgUserId: target.orgUserId,
           contentId: target.contentId,
           bundleId: target.bundleId,
         });
+        if (isRefusal(revoked)) {
+          toast.error("Couldn't update access", { description: revoked.refused });
+          return;
+        }
         toast.success("Access revoked");
         setRevokeTarget(null);
-      } catch (err) {
-        toast.error("Couldn't update access", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
   }, [revokeTarget, applyOptimistic]);
@@ -135,6 +146,11 @@ function EntitlementsTableInner({
               { label: "Automation", value: "automation" },
             ],
           },
+          {
+            columnId: "expiresAt",
+            title: "Expiry",
+            options: [{ label: "Within 14 days", value: "soon" }],
+          },
         ]}
         toolbarActions={
           canGrant ? (
@@ -162,7 +178,7 @@ function EntitlementsTableInner({
         title="Revoke access?"
         description={
           revokeTarget
-            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.content.title}. You can reinstate it later.`
+            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.target.title}. You can reinstate it later.`
             : ""
         }
         confirmLabel="Revoke access"

@@ -3,7 +3,7 @@ title: Building a frontend
 description: Read a signed-in member's courses, downloads and community, and show their files.
 ---
 
-The student app in `apps/student` is one frontend over the member API. Any other frontend uses the same routes, under `/api/member`.
+The student app in `apps/student` is one frontend over the API, and any other frontend uses the same routes. A member reads courses, downloads, communities and events at the same URLs as the admin app, and each read returns what that member may see. The routes under `/api/member` hold only the member's own profile, devices, push configuration, notifications, notification settings and progress.
 
 ## Domains and the organization
 
@@ -40,8 +40,8 @@ curl https://<your-api-host>/api/app \
 - The organization comes from the session. The API sets it when the session is created, from the domain the person signed in on. A frontend never sends an organization id.
 - A person who is not in the organization of your domain is refused: sign-in answers `401` with the code `FAILED_TO_CREATE_SESSION`.
 - A sign-in from a domain that is no app's answers `403` with the code `INVALID_ORIGIN`.
-- A person with an open invite to the organization gets a session with no organization. [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) sets it; read the session again afterwards.
-- Every `/api/member` route answers `401` without a session, and with a session for another organization. Sign the person out and ask them to sign in again.
+- A person with an open invite to the organization gets a session with no organization. [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) sets it. The session cookie keeps a cached copy of the session for up to five minutes, so read the session once with `GET /api/auth/get-session?disableCookieCache=true` afterwards to refresh it.
+- The routes a member reads, such as `/api/courses`, `/api/communities` and everything under `/api/member`, answer `401` without a session, and with a session for another organization. Sign the person out and ask them to sign in again.
 
 ### Password reset and sign-in links
 
@@ -60,14 +60,13 @@ Name a page on your own domain as the return address, and the email's link opens
 
 The API decides what a member can open. A member can open a course, a download or a community when they hold an active grant to it, or to a bundle that contains it. Grants to bundles are resolved on the server; a frontend never sees the difference.
 
-Member routes return only what the member can open and answer `404` for everything else, never `403`, so a response never confirms that something exists. List with [`GET /api/member/courses`](/docs/api/content/listMemberCourses) and [`GET /api/member/downloads`](/docs/api/content/listMemberDownloads), and treat `404` as "not available to this member".
+A read returns only what the caller can see. A course, download, community or event the member cannot see is left out of lists and answers `404` when read on its own, never `403`, so a response never confirms that it exists; treat it as "not available to this member". List what a grant opens to the member with [`GET /api/courses?granted=true`](/docs/api/content/listCourses) and [`GET /api/downloads?granted=true`](/docs/api/content/listDownloads).
 
 ## Showing actions
 
 The server checks every action against the person's permissions. A frontend reads those permissions to show only the actions the person can take, such as moderating a post or opening a draft course:
 
-- [`GET /api/member/viewer`](/docs/api/organizations/getMemberViewer) returns the member's org role, the permissions they hold anywhere, and those they hold on the whole organization.
-- [`GET /api/access/permissions`](/docs/api/access/getMyPermissions) adds the permissions they hold on each content item. On one item, a person holds their organization permissions plus that item's.
+- [`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the member's org user id and org role, whether they own the organization, the permissions they hold on the whole organization, and those a role on a content item gives them on that item. On one item, a person holds their organization permissions plus that item's.
 
 Decide from permissions, never from a role's key or name. An organization can rename its roles and change what they hold.
 
@@ -75,25 +74,25 @@ Decide from permissions, never from a role's key or name. An organization can re
 
 Responses carry every file's URL in its file fields, so a frontend puts them straight into `src` or `href` and never asks for a file by asset id. There are two kinds of URL:
 
-- **Public images.** A profile photo, and the thumbnail or cover of a published course, download, community, event (published or canceled) or post, is a public storage URL (`STORAGE_PUBLIC_URL`, the CDN or bucket origin). It needs no cookie, is cached for good, and changes when the image changes. Allow that origin wherever your frontend restricts image hosts, such as Next.js `images.remotePatterns`.
+- **Public images.** A profile photo, the thumbnail of a published course, download, community or event (published or canceled), the cover of a published post, and the cover, background and icon of a space in a published community, is a public storage URL (`STORAGE_PUBLIC_URL`, the CDN or bucket origin). It needs no cookie, is cached for good, and changes when the image changes. Allow that origin wherever your frontend restricts image hosts, such as Next.js `images.remotePatterns`.
 - **Signed storage URLs** for everything else. The read that returns the file has already checked access, so the URL goes straight to storage (or the CDN in front of it) and needs no cookie. It expires; read the item again for a fresh one.
 
-| File                                   | Field                                                                                                                 | Who gets the URL                                                                                                                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thumbnail or cover of a published item | `thumbnailUrl`, `coverUrl`                                                                                            | Anyone: a public image                                                                                                                                                            |
-| Profile photo                          | `imageUrl` on authors, senders, directory entries, notifications and your own profile; `avatarUrl` on event attendees | Anyone: a public image, shown only inside the photo's organization                                                                                                                |
-| Thumbnail of an unpublished item       | `thumbnailUrl`                                                                                                        | A holder of the item's read permission                                                                                                                                            |
-| File in a lesson                       | `assetUrls[assetId]` on each activity                                                                                 | The member can open the course, the course and lesson are published, and the lesson lists the file; with `courses:read` on the course, published or not, when the lesson lists it |
-| File in a download                     | `url` on each file of [`GET /api/member/downloads/{downloadId}`](/docs/api/content/getMemberDownload)                 | The member can open the download, it is published, and it lists the file; with `downloads:read`, published or not. Saved under its display name                                   |
-| Cover of a post that is not published  | `coverUrl`                                                                                                            | Whoever can read the post                                                                                                                                                         |
-| Message attachment                     | `url` on each of `attachments`                                                                                        | The chat's participants while the message stands; holders of `communities:moderate` while it is flagged                                                                           |
-| Your own upload                        | `url` on a finalized upload                                                                                           | Only the person who uploaded it                                                                                                                                                   |
+| File                                   | Field                                                                                                                                                                                                                                                   | Who gets the URL                                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thumbnail or cover of a published item | `thumbnailUrl`, `coverUrl`, and a space's `backgroundUrl` and `iconUrl`                                                                                                                                                                                 | Anyone: a public image                                                                                                                                                            |
+| Profile photo                          | `imageUrl` on your own profile and on the actor of a notification; `image` on people, authors of posts and comments, message senders, chat participants, community and space members, grant holders and course learners; `avatarUrl` on event attendees | Anyone: a public image, shown only inside the photo's organization                                                                                                                |
+| Thumbnail of an unpublished item       | `thumbnailUrl`                                                                                                                                                                                                                                          | A holder of the item's read permission                                                                                                                                            |
+| File in a lesson                       | `url` on each of `files` on each activity                                                                                                                                                                                                               | The member can open the course, the course and lesson are published, and the lesson lists the file; with `courses:read` on the course, published or not, when the lesson lists it |
+| File in a download                     | `url` on each of `files` of [`GET /api/downloads/{downloadId}`](/docs/api/content/getDownload)                                                                                                                                                          | The member can open the download, it is published, and it lists the file; with `downloads:read`, published or not. Saved under its display name                                   |
+| Cover of a post that is not published  | `coverUrl`                                                                                                                                                                                                                                              | Whoever can read the post                                                                                                                                                         |
+| Message attachment                     | `url` on each of `attachments`                                                                                                                                                                                                                          | The chat's participants while the message stands; a holder of `communities:moderate` on the community who reads the message, also after it is deleted                             |
+| Your own upload                        | `url` on a confirmed upload                                                                                                                                                                                                                             | Only the person who uploaded it                                                                                                                                                   |
 
 Nobody else gets the URL.
 
 ```tsx
-<img src={course.thumbnailUrl} alt="" />
-<video src={activity.assetUrls[videoAssetId]} controls />
+{course.thumbnailUrl && <img src={course.thumbnailUrl} alt="" />}
+<video src={activity.files[0].url} controls />
 <a href={file.url} download>
   {file.displayName ?? file.filename}
 </a>
@@ -105,14 +104,14 @@ A public image URL never expires. A signed URL is signed when the read is made a
 
 ## Lesson content
 
-A lesson's content is in its activity's `settings.content`, as `{ type, version, config }`. `config` is in the editor's own format: render it with the editor's `Renderer`, passing the activity's `assetUrls`. See [Custom editor](/docs/editor).
+A lesson's content is in its activity's `settings.content`, as `{ type, version, config }`. `config` is in the editor's own format: render it with the editor's `Renderer`, passing as `assetUrls` a map from the `assetId` of each of the activity's `files` to its `url`. See [Custom editor](/docs/editor).
 
 ## Live chat
 
-A member's chats update over one server-sent event stream per tab: [`GET /api/member/communities/{communityId}/chats/events`](/docs/api/chats/streamMemberChatEvents). The browser opens it with the session cookie, from an origin the API allows. The SDK exposes it as `Chats.streamMemberChatEvents`, which yields each event with its `type`:
+A member's chats update over one server-sent event stream per tab: [`GET /api/communities/{communityId}/chats/events`](/docs/api/chats/streamChatEvents). The browser opens it with the session cookie, from an origin the API allows. The SDK exposes it as `Chats.streamChatEvents`, which yields each event with its `type`:
 
 ```ts
-const { stream } = await Chats.streamMemberChatEvents(
+const { stream } = await Chats.streamChatEvents(
   { communityId },
   { client, credentials: "include", sseMaxRetryAttempts: 0, signal },
 );
@@ -126,29 +125,29 @@ The stream never replays what a member missed. A client loads state whenever the
 ### Load state on `ready` and `resync`
 
 1. Open the stream.
-2. On `ready`, start buffering events, and load the first page of the inbox ([`listMemberChats`](/docs/api/chats/listMemberChats) with `requests=false`), the pending requests (`requests=true`) and the latest page of the open chat ([`listChatMessages`](/docs/api/chats/listChatMessages)). The `unread` event after `ready` sets the badge.
+2. On `ready`, start buffering events, and load the first page of the inbox ([`listChats`](/docs/api/chats/listChats) with `requests=false`), the pending requests (`requests=true`) and the latest page of the open chat ([`listMessages`](/docs/api/chats/listMessages)). The `unread` event after `ready` sets the badge.
 3. When the loads settle, replace the inbox rows and the requests with them, drop every loaded thread but the open one, merge the open chat's page by message id, and then apply the buffered events in order.
 4. While connected, apply events as they arrive.
 5. On `resync`, wait a random 0–3 s and repeat steps 2 and 3.
 
 ### Events
 
-| Event               | Data                                                        | Apply                                                                                                                                           |
-| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ready`             | `heartbeatMs`                                               | Load state                                                                                                                                      |
-| `message.created`   | `chatId`, `message`                                         | Insert by id; set the row's last message and move it up. Fetch the row with [`getMemberChat`](/docs/api/chats/getMemberChat) when there is none |
-| `message.updated`   | `chatId`, `message`                                         | Replace the message's fields by id                                                                                                              |
-| `message.deleted`   | `chatId`, `messageId`, `deletedAt`                          | Mark it deleted and drop its body and images                                                                                                    |
-| `message.reactions` | `chatId`, `messageId`, `reactions`, `orgUserId`, `reaction` | Replace the counts; set the viewer's own reaction when `orgUserId` is the viewer                                                                |
-| `chat.updated`      | `chatId`, `chat`, `participants`                            | Replace the row's chat and participants, or fetch the row when there is none                                                                    |
-| `chat.removed`      | `chatId`                                                    | Drop the row                                                                                                                                    |
-| `chat.state`        | `chatId`, `unread`, `lastReadMessageId`, `subscription`     | Set the row's unread count, read mark and mute                                                                                                  |
-| `unread`            | `unread`, `requests`                                        | Set the badge                                                                                                                                   |
-| `typing`            | `chatId`, `orgUserId`, `until`                              | Show that the participant is typing until `until`                                                                                               |
-| `resync`            |                                                             | Load state                                                                                                                                      |
-| `closed`            | `reason`: `shutdown`                                        | The stream has ended                                                                                                                            |
+| Event               | Data                                                        | Apply                                                                                                                               |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`             | `heartbeatMs`                                               | Load state                                                                                                                          |
+| `message.created`   | `chatId`, `message`                                         | Insert by id; set the row's last message and move it up. Fetch the row with [`getChat`](/docs/api/chats/getChat) when there is none |
+| `message.updated`   | `chatId`, `message`                                         | Replace the message by id                                                                                                           |
+| `message.deleted`   | `chatId`, `messageId`, `deletedAt`                          | Mark it deleted and drop its body and images                                                                                        |
+| `message.reactions` | `chatId`, `messageId`, `reactions`, `orgUserId`, `reaction` | Replace the counts; set the viewer's own reaction when `orgUserId` is the viewer                                                    |
+| `chat.updated`      | `chatId`, `chat`                                            | Replace the row with `chat`, or insert it when there is none                                                                        |
+| `chat.removed`      | `chatId`                                                    | Drop the row                                                                                                                        |
+| `chat.state`        | `chatId`, `unread`, `lastReadMessageId`, `subscription`     | Set the row's unread count, read mark and mute                                                                                      |
+| `unread`            | `unread`, `requests`                                        | Set the badge                                                                                                                       |
+| `typing`            | `chatId`, `orgUserId`, `until`                              | Show that the participant is typing until `until`                                                                                   |
+| `resync`            |                                                             | Load state                                                                                                                          |
+| `closed`            | `reason`: `shutdown`                                        | The stream has ended                                                                                                                |
 
-A message in an event has no `viewerReaction`; keep the one already stored. Unread counts come from `chat.state` and `unread`; a client never counts them itself. When a mute lapses, read the total again with [`getMemberChatUnread`](/docs/api/chats/getMemberChatUnread).
+The `chat` of `chat.updated` is the chat as [`getChat`](/docs/api/chats/getChat) returns it to the viewer, and the `message` of `message.created` and `message.updated` is the message as [`listMessages`](/docs/api/chats/listMessages) returns it to the viewer, their own `viewerReaction` included. Unread counts come from `chat.state` and `unread`; a client never counts them itself. When a mute lapses, read the totals again from the `unread` and `requests` of a [`listChats`](/docs/api/chats/listChats) page.
 
 ### Sending
 
@@ -159,5 +158,5 @@ Give each send a new `clientId` (a UUID) and show the message as pending. Replac
 - On a dropped connection or `closed` with `shutdown`, reconnect after a random 0–5 s; the new stream starts with `ready`. While connects keep failing, back off exponentially with full jitter, from 1 s up to 30 s.
 - A `401` when connecting means the session ended: send the member to sign in. A `403` means they can no longer open the community.
 - With the SDK's own retries off, a refused connect ends the stream without its status. Pass the client a `fetch` that records each response's status, and read it when a stream ends before `ready`.
-- When connects keep failing, poll `getMemberChatUnread`, the inbox's first page and the open chat's latest page every 15 s while the tab is visible, one request at a time, and stop once a stream reaches `ready`.
+- When connects keep failing, poll the inbox's first page, which carries the unread totals, and the open chat's latest page every 15 s while the tab is visible, one request at a time, and stop once a stream reaches `ready`.
 - Close the stream when the tab has been hidden for a while, and reopen it when the tab is visible again.

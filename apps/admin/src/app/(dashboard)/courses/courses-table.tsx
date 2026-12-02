@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -9,24 +9,13 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Course, ListParams } from "@/lib/api/types";
 
 import { coursesColumns } from "./courses-columns";
 import { CourseFormDialog } from "./_components/course-form-dialog";
 import { setCoursePublishedAction, deleteCourseAction } from "./actions";
-
-/** The eight fixed course categories, shared with the create/edit form sheet. */
-const CATEGORY_OPTIONS = [
-  "Design",
-  "Engineering",
-  "Product",
-  "Marketing",
-  "Data",
-  "Leadership",
-  "Finance",
-  "Operations",
-].map((c) => ({ label: c, value: c }));
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
  *  the same `parseListParams`, so key order is stable). */
@@ -39,10 +28,12 @@ function CoursesTableInner({
   rows,
   total,
   params,
+  categories,
 }: {
   rows: Course[];
   total: number;
   params: ListParams;
+  categories: string[];
 }) {
   const router = useRouter();
   const permissions = usePermissions();
@@ -92,10 +83,15 @@ function CoursesTableInner({
       startTransition(async () => {
         applyOptimistic({ id: course.id, status: next });
         try {
-          await setCoursePublishedAction(course.id, next);
+          const refusal = await setCoursePublishedAction(course.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Course published" : "Moved to draft");
         } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+          unstable_rethrow(e);
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -107,11 +103,16 @@ function CoursesTableInner({
     const course = toDelete;
     startTransition(async () => {
       try {
-        await deleteCourseAction(course.id);
+        const refusal = await deleteCourseAction(course.id);
+        if (refusal) {
+          toast.error("Couldn't delete course", { description: refusal.refused });
+          return;
+        }
         toast.success("Course deleted");
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't delete course", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete course", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
@@ -168,7 +169,7 @@ function CoursesTableInner({
           {
             columnId: "category",
             title: "Category",
-            options: CATEGORY_OPTIONS,
+            options: categories.map((c) => ({ label: c, value: c })),
           },
         ]}
         emptyTitle="No courses yet"
@@ -187,7 +188,12 @@ function CoursesTableInner({
       />
 
       {/* Opened only via gated triggers (create button / Edit menu item). */}
-      <CourseFormDialog open={dialogOpen} onOpenChange={setDialogOpen} course={editing} />
+      <CourseFormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        course={editing}
+        categories={categories}
+      />
 
       <ConfirmDialog
         open={toDelete !== null}
@@ -200,7 +206,8 @@ function CoursesTableInner({
             <>
               This permanently deletes{" "}
               <span className="font-medium text-ink">{toDelete.title}</span>, along with its modules
-              and lessons. This can&apos;t be undone.
+              and lessons. Everyone with access to it, directly or through a bundle, loses it. This
+              can&apos;t be undone.
             </>
           ) : null
         }
@@ -213,7 +220,12 @@ function CoursesTableInner({
   );
 }
 
-export function CoursesTable(props: { rows: Course[]; total: number; params: ListParams }) {
+export function CoursesTable(props: {
+  rows: Course[];
+  total: number;
+  params: ListParams;
+  categories: string[];
+}) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.
   return (
     <Suspense fallback={null}>

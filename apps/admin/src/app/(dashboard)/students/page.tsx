@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
+import { MEMBER_ROLE_KEY } from "@/lib/org-roles";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { StudentsTable } from "./students-table";
@@ -17,7 +18,7 @@ export default async function StudentsPage({
   });
 
   const [{ rows, total }, roles] = await Promise.all([
-    serverApi.listStudents(params),
+    serverApi.listPeople(params, { orgRole: MEMBER_ROLE_KEY }),
     permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),
   ]);
 

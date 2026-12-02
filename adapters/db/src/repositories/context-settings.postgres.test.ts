@@ -5,7 +5,6 @@ import { genId } from "@headless-lms/core/shared/id";
 import { ConflictError } from "@headless-lms/core/shared/errors";
 import { ContentService, type PostTopicReader } from "@headless-lms/core/content";
 import { actorWith } from "@headless-lms/core/organizations";
-import { createFileUrls } from "@headless-lms/core/assets";
 import { runMigrations } from "../migrate.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { DrizzleContentRepository } from "./content.js";
@@ -47,10 +46,8 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
         libraryAssets: { libraryAssetsFor: async () => [] },
         files: {
           readyFiles: async () => ({}),
-          fileLinks: async () => ({}),
           syncPublicImages: async () => {},
         },
-        fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
         scheduler: { at: async () => {}, cancel: async () => {} },
         postTopics: () => postTopics,
       });
@@ -64,7 +61,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
       `${user}@test`,
     ]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Clay Works', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Clay Works', $1, $2)",
       [org, owner],
     );
     await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
@@ -150,22 +147,13 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
   it("refuses to remove a topic a post uses, asking discussion, and removes one no post uses", async () => {
     const owner = actorWith({ owner: true, orgId: org, id: sarah });
     await expect(
-      service.setSpaceTopics(
-        community,
-        space,
-        { topics: [{ id: freeTopic, name: "Help" }] },
-        owner,
-      ),
+      service.setSpaceTopics(space, { topics: [{ id: freeTopic, name: "Help" }] }, owner),
     ).rejects.toThrow(ConflictError);
     expect(await discussion.topicsInUse(org, space, [usedTopic, freeTopic])).toEqual([usedTopic]);
 
-    const view = await service.setSpaceTopics(
-      community,
-      space,
-      { topics: [{ id: usedTopic, name: "Wins" }] },
-      owner,
-    );
-    expect(view.topics.map((topic) => topic.id)).toEqual([usedTopic]);
+    await service.setSpaceTopics(space, { topics: [{ id: usedTopic, name: "Wins" }] }, owner);
+    const stored = await content.findSpace(org, space);
+    expect(stored?.topics.map((topic) => topic.id)).toEqual([usedTopic]);
   });
 
   it("refuses through the posts foreign key when a post takes the topic after discussion was asked", async () => {
@@ -192,7 +180,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
     });
     const owner = actorWith({ owner: true, orgId: org, id: sarah });
 
-    await expect(late.setSpaceTopics(community, raceSpace, { topics: [] }, owner)).rejects.toThrow(
+    await expect(late.setSpaceTopics(raceSpace, { topics: [] }, owner)).rejects.toThrow(
       new ConflictError("A topic used by a post cannot be removed"),
     );
     const left = await pool.query<{ id: string }>(
@@ -219,14 +207,10 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
       );
       const owner = actorWith({ owner: true, orgId: org, id: sarah });
 
-      const view = await oneService.setSpaceTopics(
-        community,
-        lonelySpace,
-        { topics: [{ name: "Kept" }] },
-        owner,
-      );
+      await oneService.setSpaceTopics(lonelySpace, { topics: [{ name: "Kept" }] }, owner);
 
-      expect(view.topics.map((topic) => topic.name)).toEqual(["Kept"]);
+      const stored = await content.findSpace(org, lonelySpace);
+      expect(stored?.topics.map((topic) => topic.name)).toEqual(["Kept"]);
     } finally {
       await single.end();
     }

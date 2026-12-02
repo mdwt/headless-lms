@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { JsonValue } from '../../shared/ports.js';
 import type { RecipientList } from '../../types/index.js';
 import { emptyCommunityMail } from '../community-mail.js';
-import type { NewNotification, NotificationReads } from '../ports.js';
+import type { AutomationsRepository, NewNotification, NotificationReads } from '../ports.js';
 import { FLUSH_JOB, notificationJobs, SchedulerChatDebounce } from './debounce.js';
 import { NotificationProcessor } from './processor.js';
 import { NOTIFICATION_TYPES } from './types.js';
@@ -45,7 +45,7 @@ function fakeReads(
     message: async () => null,
     postsPublished: async () => [],
     userIdsOf: async (_o, ids) => Object.fromEntries(ids.map((id) => [id, `usr_${id.slice(3)}`])),
-    displayName: async (_o, id) => NAMES[id] ?? 'A member',
+    displayName: async (_o, id) => (id ? NAMES[id] : undefined) ?? 'A member',
     chat: async () => ({
       communityId: 'cmy_1',
       kind: 'direct',
@@ -112,15 +112,22 @@ function processorWith(
     },
     settings: { getMany: async () => ({}) },
     devices: { withActiveDevices: async () => [] },
-    repo: {
-      insertNotifications: vi.fn(async (_o: string, rows: NewNotification[]) => {
-        for (const row of rows) {
-          if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
-            notifications.push(row);
-          }
-        }
-      }),
-      pendingDeliveriesForEvent: async () => [],
+    repo: { pendingDeliveriesForEvent: async () => [] },
+    uow: {
+      run: (fn) =>
+        fn({
+          automations: {
+            insertNotifications: async (_o: string, rows: NewNotification[]) => {
+              for (const row of rows) {
+                if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
+                  notifications.push(row);
+                }
+              }
+            },
+          } as unknown as AutomationsRepository,
+          credentials: {} as never,
+          outbox: { append: async () => {} },
+        }),
     },
     engine: { deliver: async () => {} },
     debounce: new SchedulerChatDebounce(scheduler),

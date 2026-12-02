@@ -22,3 +22,21 @@ export async function refusable(run: () => Promise<void>): Promise<Refusal | nul
   }
   return null;
 }
+
+export function isRefusal(value: unknown): value is Refusal {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Partial<Refusal>).refused === "string"
+  );
+}
+
+export async function refusableValue<T>(run: () => Promise<T>): Promise<T | Refusal> {
+  try {
+    return await run();
+  } catch (err) {
+    const refusal = refusalOf(err);
+    if (refusal) return refusal;
+    throw err;
+  }
+}

@@ -3,15 +3,13 @@ import { EntitlementsServiceImpl } from './service.js';
 import type {
   EntitlementsRepository,
   EntitlementsUnitOfWork,
-  PeopleReader,
   PermissionHolders,
-  SpaceMembersQuery,
   ContentReader,
 } from './ports.js';
 import type { Entitlement, SpaceMember } from './model.js';
 import type { NewDomainEvent, OutboxAppender } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
-import type { Event, SpaceDetail } from '../content/index.js';
+import type { Event, SpaceAggregate } from '../content/index.js';
 import type { Permission } from '../types/index.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
@@ -43,7 +41,7 @@ const MEMBER: SpaceMember = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-const SPACE: SpaceDetail = {
+const SPACE: SpaceAggregate = {
   orgId: 'org-1',
   id: 'spc_1',
   communityId: 'cmy_1',
@@ -131,16 +129,14 @@ function fakeRepo(
       ? [{ contentId: 'cmy_1', bundleId: null }]
       : [];
   return {
-    list: vi.fn().mockResolvedValue({ rows: [SAMPLE], total: 1, page: 1, pageSize: 20 }),
     insert: vi.fn().mockResolvedValue(SAMPLE),
-    lockGrant: vi.fn().mockResolvedValue(SAMPLE),
+    lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE),
     revoke: vi.fn().mockResolvedValue(SAMPLE),
     listGrantTargets: vi.fn(listGrantTargets),
     holdsAnyGrant: vi.fn().mockResolvedValue(false),
     accessAmong: vi.fn(accessAmong),
     findSpaceMember,
     lockSpaceMember: findSpaceMember,
-    listSpaceMembers: vi.fn().mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 }),
     insertSpaceMember: vi.fn(async (_orgId, input) => ({ ...MEMBER, ...input })),
     updateSpaceMemberStatus: vi.fn(async (_orgId, id, status) => ({ ...MEMBER, id, status })),
     deleteSpaceMember: vi.fn().mockResolvedValue(undefined),
@@ -162,7 +158,7 @@ function fakeRepo(
 
 function inviteContent(): ContentReader {
   return fakeContent({
-    getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
+    lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
   });
 }
 
@@ -170,13 +166,6 @@ function fakeContent(over?: Partial<ContentReader>): ContentReader {
   return {
     contentTypeOf: vi.fn(async (_orgId: string, id: string) =>
       id.startsWith('evn_') ? ('event' as const) : ('course' as const),
-    ),
-    listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-      (query.ids ?? []).map((id) => ({
-        id,
-        type: id.startsWith('b') ? ('bundle' as const) : ('course' as const),
-        title: `Title ${id}`,
-      })),
     ),
     findBundleItems: vi.fn().mockResolvedValue([]),
     listCommunitiesWithBundles: vi.fn(async (orgIds: string[], query: { ids?: string[] }) =>
@@ -189,31 +178,9 @@ function fakeContent(over?: Partial<ContentReader>): ContentReader {
         })),
       ),
     ),
-    getSpace: vi.fn().mockResolvedValue(SPACE),
-    listSpaces: vi.fn().mockResolvedValue([SPACE]),
-    getEvent: vi.fn().mockResolvedValue(EVENT),
-    ...over,
-  };
-}
-
-function fakePeople(over?: Partial<PeopleReader>): PeopleReader {
-  return {
-    getOrgUserProfilesByIds: vi.fn(async (_orgId: string, ids: string[]) =>
-      [...new Set(ids)].map((id) => ({
-        id,
-        status: 'active' as const,
-        firstName: `First ${id}`,
-        lastName: `Last ${id}`,
-        email: `${id}@example.com`,
-        image: null,
-        displayName: null,
-        headline: null,
-        bio: null,
-        imageAssetOrgId: null,
-        imageAssetId: null,
-      })),
-    ),
-    listOrgUserIds: vi.fn().mockResolvedValue([]),
+    lookupSpace: vi.fn().mockResolvedValue(SPACE),
+    lookupSpaces: vi.fn().mockResolvedValue([SPACE]),
+    lookupEvent: vi.fn().mockResolvedValue(EVENT),
     ...over,
   };
 }
@@ -232,34 +199,20 @@ function fakeUow(repo: EntitlementsRepository) {
   return { uow, append, appended };
 }
 
-function build(
-  repo = fakeRepo(),
-  content = fakeContent(),
-  permissions = fakePermissions(),
-  people = fakePeople(),
-) {
+function build(repo = fakeRepo(), content = fakeContent(), permissions = fakePermissions()) {
   const { uow, append, appended } = fakeUow(repo);
   const svc = new EntitlementsServiceImpl({
     repo,
     content,
-    people,
     permissions,
     uow,
   });
-  return { svc, repo, content, append, appended, permissions, people };
+  return { svc, repo, content, append, appended, permissions };
 }
 
 describe('EntitlementsService', () => {
-  it('lists entitlements via the read repository without appending events', async () => {
-    const { svc, repo, append } = build();
-    const page = await svc.list({ page: 1, pageSize: 20 }, admin);
-    expect(page.rows).toHaveLength(1);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 });
-    expect(append).not.toHaveBeenCalled();
-  });
-
   it('grants an entitlement (insert) and returns it', async () => {
-    const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     const result = await svc.grant({ orgUserId: 's1', contentId: 'c1', expiresAt: null }, admin);
     expect(result.id).toBe('e1');
     expect(repo.insert).toHaveBeenCalledWith('org-1', {
@@ -271,7 +224,7 @@ describe('EntitlementsService', () => {
   });
 
   it('appends entitlement.created (org + full snapshot) inside the unit of work', async () => {
-    const { svc, appended } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, appended } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     await svc.grant({ orgUserId: 's1', contentId: 'c1', expiresAt: null }, admin);
     expect(appended).toEqual([
       expect.objectContaining({
@@ -285,13 +238,15 @@ describe('EntitlementsService', () => {
   it('writes nothing and emits nothing when the person already holds the grant unchanged', async () => {
     const expiresAt = new Date('2099-01-01T00:00:00Z');
     for (const held of [SAMPLE, { ...SAMPLE, expiresAt }]) {
-      const { svc, repo, append } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(held) }));
+      const { svc, repo, append } = build(
+        fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(held) }),
+      );
       const result = await svc.grant(
         { orgUserId: 's1', contentId: 'c1', expiresAt: held.expiresAt && new Date(expiresAt) },
         admin,
       );
       expect(result).toBe(held);
-      expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+      expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
         orgUserId: 's1',
         contentId: 'c1',
         bundleId: null,
@@ -318,25 +273,10 @@ describe('EntitlementsService', () => {
     ]);
   });
 
-  it('emits entitlement.created when a revoked or expired grant is granted again', async () => {
-    const lapsed = [
-      { ...SAMPLE, status: 'revoked' as const },
-      { ...SAMPLE, expiresAt: new Date('2020-01-01T00:00:00Z') },
-    ];
-    for (const held of lapsed) {
-      const { svc, repo, appended } = build(
-        fakeRepo({ lockGrant: vi.fn().mockResolvedValue(held) }),
-      );
-      await svc.grant({ orgUserId: 's1', bundleId: null, contentId: 'c1', expiresAt: null }, admin);
-      expect(repo.insert).toHaveBeenCalledOnce();
-      expect(appended.map((event) => event.type)).toEqual(['entitlement.created']);
-    }
-  });
-
   it('looks for the held grant by bundle when a bundle is granted', async () => {
-    const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     await svc.grant({ orgUserId: 's1', bundleId: 'bnd_1', expiresAt: null }, admin);
-    expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+    expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: null,
       bundleId: 'bnd_1',
@@ -346,7 +286,7 @@ describe('EntitlementsService', () => {
   it('revokes a direct grant to content via the tx-bound repository', async () => {
     const { svc, repo } = build();
     await svc.revoke({ orgUserId: 's1', contentId: 'c1' }, admin);
-    expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+    expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: 'c1',
       bundleId: null,
@@ -357,11 +297,11 @@ describe('EntitlementsService', () => {
   it('revokes a grant to a bundle without reading a content type', async () => {
     const bundleGrant = { ...SAMPLE, id: 'e2', contentId: null, bundleId: 'b1' };
     const { svc, repo, content } = build(
-      fakeRepo({ lockGrant: vi.fn().mockResolvedValue(bundleGrant) }),
+      fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(bundleGrant) }),
     );
     await svc.revoke({ orgUserId: 's1', bundleId: 'b1' }, admin);
     expect(content.contentTypeOf).not.toHaveBeenCalled();
-    expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+    expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: null,
       bundleId: 'b1',
@@ -382,7 +322,9 @@ describe('EntitlementsService', () => {
   });
 
   it('throws NotFoundError and appends nothing when revoke finds no grant to the bundle', async () => {
-    const { svc, repo, append } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo, append } = build(
+      fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
+    );
     await expect(svc.revoke({ orgUserId: 's1', bundleId: 'b1' }, admin)).rejects.toThrow(
       NotFoundError,
     );
@@ -393,7 +335,7 @@ describe('EntitlementsService', () => {
   it('does not append when the write fails — the error propagates out of run', async () => {
     const { svc, append } = build(
       fakeRepo({
-        lockGrant: vi.fn().mockResolvedValue(null),
+        lockActiveGrant: vi.fn().mockResolvedValue(null),
         insert: vi.fn().mockRejectedValue(new Error('boom')),
       }),
     );
@@ -466,7 +408,6 @@ describe('EntitlementsService', () => {
           updatedAt: new Date(),
         },
       ]),
-      listContentTitles: vi.fn().mockResolvedValue([{ id: 'c2', type: 'download', title: 'Kit' }]),
     });
     const repo = fakeRepo({
       listGrantTargets: vi.fn().mockResolvedValue([
@@ -477,13 +418,7 @@ describe('EntitlementsService', () => {
     const { svc } = build(repo, content);
     expect(await svc.listAccessibleContent('org-1', 's1')).toEqual(['c1', 'c2']);
     expect(content.findBundleItems).toHaveBeenCalledWith('org-1', { bundleIds: ['b1'] });
-    expect(content.listContentTitles).not.toHaveBeenCalled();
-    expect(await svc.listAccessibleContent('org-1', 's1', 'download')).toEqual(['c2']);
     expect(repo.listGrantTargets).toHaveBeenCalledWith('org-1', 's1');
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', {
-      ids: ['c1', 'c2'],
-      type: ['download'],
-    });
   });
 
   it('lists only the direct grants without asking content when no bundle is held', async () => {
@@ -496,18 +431,62 @@ describe('EntitlementsService', () => {
   });
 });
 
+describe('content lost with a grant', () => {
+  const item = (bundleId: string, contentId: string) => ({
+    orgId: 'org-1',
+    bundleId,
+    contentId,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  it('names the bundle items the person no longer opens through any active grant', async () => {
+    const content = fakeContent({
+      findBundleItems: vi.fn(async (_orgId: string, query: { bundleIds?: string[] }) =>
+        query.bundleIds?.includes('b_lost')
+          ? [item('b_lost', 'c1'), item('b_lost', 'c2'), item('b_lost', 'c3')]
+          : [item('b_kept', 'c2')],
+      ),
+    });
+    const repo = fakeRepo({
+      listGrantTargets: vi.fn().mockResolvedValue([
+        { contentId: 'c3', bundleId: null },
+        { contentId: null, bundleId: 'b_kept' },
+      ]),
+    });
+    const { svc } = build(repo, content);
+
+    await expect(
+      svc.contentLostBy('org-1', { orgUserId: 's1', contentId: null, bundleId: 'b_lost' }),
+    ).resolves.toEqual(['c1']);
+    expect(repo.listGrantTargets).toHaveBeenCalledTimes(1);
+    expect(content.findBundleItems).toHaveBeenCalledTimes(2);
+  });
+
+  it('names a directly granted item only while no other grant opens it', async () => {
+    const repo = fakeRepo({ listGrantTargets: vi.fn().mockResolvedValue([]) });
+    const { svc } = build(repo);
+
+    await expect(
+      svc.contentLostBy('org-1', { orgUserId: 's1', contentId: 'c1', bundleId: null }),
+    ).resolves.toEqual(['c1']);
+    await expect(
+      svc.contentLostBy('org-1', { orgUserId: 's1', contentId: null, bundleId: null }),
+    ).resolves.toEqual([]);
+  });
+});
+
 describe('logging', () => {
   it('logs grant and revoke at info', async () => {
     const { createCapturingLogger } = await import('../shared/logger.js');
     const { logger, entries } = createCapturingLogger();
     const repo = fakeRepo({
-      lockGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE),
+      lockActiveGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE),
     });
     const { uow } = fakeUow(repo);
     const svc = new EntitlementsServiceImpl({
       repo,
       content: fakeContent(),
-      people: fakePeople(),
       permissions: fakePermissions(),
       uow,
       logger,
@@ -603,10 +582,10 @@ describe('community access', () => {
     await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(false);
   });
 
-  it('reads the space as the system actor', async () => {
+  it('reads the space in the organization of the actor', async () => {
     const { svc, content } = build();
     await svc.canOpenSpace('spc_1', student);
-    expect(content.getSpace).toHaveBeenCalledWith('spc_1', SYSTEM);
+    expect(content.lookupSpace).toHaveBeenCalledWith('org-1', 'spc_1');
   });
 
   it('lets a member open an all-members space and a space they have joined', async () => {
@@ -622,10 +601,10 @@ describe('community access', () => {
     const { svc } = build(
       repo,
       fakeContent({
-        getSpace: vi.fn(async (id: string) =>
+        lookupSpace: vi.fn(async (_orgId: string, id: string) =>
           id === 'spc_hidden' ? hidden : id === 'spc_joined' ? joined : open,
         ),
-        listSpaces: vi.fn().mockResolvedValue([open, joined, hidden]),
+        lookupSpaces: vi.fn().mockResolvedValue([open, joined, hidden]),
       }),
     );
     await expect(svc.canOpenSpace('spc_open', student)).resolves.toBe(true);
@@ -638,7 +617,7 @@ describe('community access', () => {
     const hidden = { ...SPACE, id: 'spc_hidden', accessRule: 'by_invite' as const };
     const { svc } = build(
       fakeRepo(),
-      fakeContent({ listSpaces: vi.fn().mockResolvedValue([SPACE, hidden]) }),
+      fakeContent({ lookupSpaces: vi.fn().mockResolvedValue([SPACE, hidden]) }),
     );
     await expect(svc.canOpenSpace('spc_1', moderator)).resolves.toBe(true);
     await expect(svc.openSpaceIds('cmy_1', moderator)).resolves.toEqual(['spc_1', 'spc_hidden']);
@@ -658,56 +637,20 @@ describe('community access', () => {
 });
 
 describe('space members', () => {
-  it('shows a member only the active rows and shows staff and moderators every status', async () => {
-    const rows: SpaceMember[] = [
-      MEMBER,
-      { ...MEMBER, id: 'spm_2', status: 'invited' },
-      { ...MEMBER, id: 'spm_3', status: 'active' },
-      { ...MEMBER, id: 'spm_4', status: 'revoked' },
-    ];
-    const listSpaceMembers = vi.fn(
-      async (_orgId: string, _spaceId: string, query: SpaceMembersQuery) => {
-        const kept = rows.filter((row) => !query.statuses || query.statuses.includes(row.status));
-        return { rows: kept, total: kept.length, page: query.page, pageSize: query.pageSize };
-      },
+  it('rejects a space that does not exist', async () => {
+    const { svc, repo } = build(
+      fakeRepo(),
+      fakeContent({ lookupSpace: vi.fn().mockResolvedValue(null) }),
     );
-    const repo = fakeRepo({ listSpaceMembers });
-    const content = fakeContent({
-      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
-    });
-    const { svc } = build(repo, content);
-    const page = { page: 1, pageSize: 20 };
-    const own = await svc.listSpaceMembers('cmy_1', 'spc_1', page, student);
-    expect(own.rows).toEqual([expect.objectContaining({ id: 'spm_3', status: 'active' })]);
-    expect(own.total).toBe(1);
-    expect(listSpaceMembers).toHaveBeenLastCalledWith('org-1', 'spc_1', {
-      ...page,
-      excluding: ['ou_owner', 'ou_mod'],
-      statuses: ['active'],
-    });
-    await expect(svc.listSpaceMembers('cmy_1', 'spc_1', page, moderator)).resolves.toMatchObject({
-      rows,
-      total: 4,
-    });
-    await expect(svc.listSpaceMembers('cmy_1', 'spc_1', page, owner)).resolves.toMatchObject({
-      rows,
-      total: 4,
-    });
-  });
-
-  it('rejects a space that belongs to another community', async () => {
-    const { svc, repo } = build();
-    await expect(svc.requestJoin('cmy_other', 'spc_1', student)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    await expect(svc.leave('cmy_other', 'spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.leave('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
     expect(repo.insertSpaceMember).not.toHaveBeenCalled();
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
   });
 
   it('records a join request from a community member', async () => {
     const { svc, appended } = build();
-    const row = await svc.requestJoin('cmy_1', 'spc_1', student);
+    const row = await svc.requestJoin('spc_1', student);
     expect(row).toMatchObject({ status: 'requested', source: 'request', orgUserId: 'ou_member' });
     expect(appended).toEqual([
       expect.objectContaining({
@@ -720,48 +663,54 @@ describe('space members', () => {
 
   it('refuses a request from staff, a moderator, or someone without a grant', async () => {
     const { svc } = build(fakeRepo({ hasCommunityAccess: vi.fn().mockResolvedValue(false) }));
-    await expect(svc.requestJoin('cmy_1', 'spc_1', owner)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', owner)).rejects.toBeInstanceOf(ForbiddenError);
     const granted = build();
-    await expect(granted.svc.requestJoin('cmy_1', 'spc_1', moderator)).rejects.toBeInstanceOf(
+    await expect(granted.svc.requestJoin('spc_1', moderator)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('refuses a request for an all-members space or a by-invite space', async () => {
     const all = build(
       fakeRepo(),
-      fakeContent({ getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }) }),
+      fakeContent({
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+      }),
     );
-    await expect(all.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toThrow(
+    await expect(all.svc.requestJoin('spc_1', student)).rejects.toThrow(
       'An all-members space has no space members',
     );
     const hidden = build(
       fakeRepo(),
-      fakeContent({ getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }) }),
+      fakeContent({
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
+      }),
     );
-    await expect(hidden.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(hidden.svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
     const invited = build(
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }) }),
-      fakeContent({ getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }) }),
+      fakeContent({
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
+      }),
     );
-    await expect(invited.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toThrow(
+    await expect(invited.svc.requestJoin('spc_1', student)).rejects.toThrow(
       'This space is by invitation',
     );
   });
 
   it('answers every space-member path on a hidden by-invite space as a missing space', async () => {
     const { svc } = build(fakeRepo(), inviteContent());
-    const missing = build(fakeRepo(), fakeContent({ getSpace: vi.fn().mockResolvedValue(null) }));
+    const missing = build(
+      fakeRepo(),
+      fakeContent({ lookupSpace: vi.fn().mockResolvedValue(null) }),
+    );
     const paths = (service: typeof svc) => [
-      service.requestJoin('cmy_1', 'spc_1', student),
-      service.accept('cmy_1', 'spc_1', student),
-      service.refuse('cmy_1', 'spc_1', student),
-      service.leave('cmy_1', 'spc_1', student),
-      service.invite('cmy_1', 'spc_1', 'ou_other', student),
-      service.listSpaceMembers('cmy_1', 'spc_1', { page: 1, pageSize: 20 }, student),
+      service.requestJoin('spc_1', student),
+      service.accept('spc_1', student),
+      service.refuse('spc_1', student),
+      service.leave('spc_1', student),
+      service.invite('spc_1', 'ou_other', student),
     ];
     const messages = async (service: typeof svc) =>
       Promise.all(
@@ -780,11 +729,9 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'requested' }),
     });
     const { svc } = build(repo, inviteContent());
-    await expect(svc.invite('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await expect(svc.invite('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(ConflictError);
     const open = build(fakeRepo(), inviteContent());
-    const row = await open.svc.invite('cmy_1', 'spc_1', 'ou_member', moderator);
+    const row = await open.svc.invite('spc_1', 'ou_member', moderator);
     expect(row).toMatchObject({ status: 'invited', source: 'invite' });
   });
 
@@ -793,14 +740,12 @@ describe('space members', () => {
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }) }),
       inviteContent(),
     );
-    await expect(svc.invite('cmy_1', 'spc_1', 'ou_other', student)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    await expect(svc.invite('spc_1', 'ou_other', student)).rejects.toBeInstanceOf(ForbiddenError);
     const outsider = build(
       fakeRepo({ hasCommunityAccess: vi.fn().mockResolvedValue(false) }),
       inviteContent(),
     );
-    await expect(outsider.svc.invite('cmy_1', 'spc_1', 'ou_other', owner)).rejects.toBeInstanceOf(
+    await expect(outsider.svc.invite('spc_1', 'ou_other', owner)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
   });
@@ -812,7 +757,7 @@ describe('space members', () => {
         .mockResolvedValue({ ...MEMBER, status: 'invited', source: 'invite' }),
     });
     const { svc, appended } = build(repo, inviteContent());
-    const row = await svc.accept('cmy_1', 'spc_1', student);
+    const row = await svc.accept('spc_1', student);
     expect(repo.lockCapacity).toHaveBeenCalledWith('org-1', 'spc_1');
     expect(row.status).toBe('active');
     expect(appended[0]).toMatchObject({
@@ -829,10 +774,10 @@ describe('space members', () => {
     const { svc, appended } = build(
       repo,
       fakeContent({
-        getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite', capacity: 2 }),
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite', capacity: 2 }),
       }),
     );
-    await expect(svc.accept('cmy_1', 'spc_1', student)).rejects.toThrow('This space is full');
+    await expect(svc.accept('spc_1', student)).rejects.toThrow('This space is full');
     expect(repo.countActiveSpaceMembers).toHaveBeenCalledWith(
       'org-1',
       'spc_1',
@@ -847,13 +792,13 @@ describe('space members', () => {
     const requested = { ...MEMBER, status: 'requested' as const };
     const repo = fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue(requested) });
     const approved = build(repo);
-    const row = await approved.svc.approve('cmy_1', 'spc_1', 'ou_member', owner);
+    const row = await approved.svc.approve('spc_1', 'ou_member', owner);
     expect(row.status).toBe('active');
     expect(approved.appended[0]).toMatchObject({
       metadata: { previousStatus: 'requested' },
     });
     const declined = build(repo);
-    const gone = await declined.svc.decline('cmy_1', 'spc_1', 'ou_member', moderator);
+    const gone = await declined.svc.decline('spc_1', 'ou_member', moderator);
     expect(gone.status).toBe('requested');
     expect(repo.deleteSpaceMember).toHaveBeenCalledWith('org-1', 'spm_1');
     expect(declined.appended[0]).toMatchObject({
@@ -867,7 +812,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }),
     });
     const refusal = build(invited, inviteContent());
-    await refusal.svc.refuse('cmy_1', 'spc_1', student);
+    await refusal.svc.refuse('spc_1', student);
     expect(refusal.appended[0]).toMatchObject({
       type: 'entitlement.space_member.deleted',
       metadata: { previousStatus: 'invited' },
@@ -876,7 +821,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const left = build(active);
-    await left.svc.leave('cmy_1', 'spc_1', student);
+    await left.svc.leave('spc_1', student);
     expect(left.appended[0]).toMatchObject({ metadata: { previousStatus: 'active' } });
   });
 
@@ -885,7 +830,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const { svc, appended } = build(repo);
-    const row = await svc.remove('cmy_1', 'spc_1', 'ou_member', owner);
+    const row = await svc.remove('spc_1', 'ou_member', owner);
     expect(row.status).toBe('revoked');
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
     expect(appended[0]).toMatchObject({
@@ -900,8 +845,8 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const allMembers = { ...SPACE, accessRule: 'all_members' as const, capacity: null };
-    const before = build(repo, fakeContent({ getSpace: vi.fn().mockResolvedValue(allMembers) }));
-    await expect(before.svc.remove('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
+    const before = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(allMembers) }));
+    await expect(before.svc.remove('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
       ConflictError,
     );
     expect(repo.lockCapacity).not.toHaveBeenCalled();
@@ -914,7 +859,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const { svc } = build(repo);
-    await svc.remove('cmy_1', 'spc_1', 'ou_member', owner);
+    await svc.remove('spc_1', 'ou_member', owner);
     const lock = vi.mocked(repo.lockCapacity).mock.invocationCallOrder[0]!;
     const row = vi.mocked(repo.lockSpaceMember).mock.invocationCallOrder.at(-1)!;
     expect(repo.lockCapacity).toHaveBeenCalledWith('org-1', 'spc_1');
@@ -923,7 +868,7 @@ describe('space members', () => {
 
   it('adds a person directly when the space has room', async () => {
     const { svc, appended } = build();
-    const row = await svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', owner);
+    const row = await svc.addSpaceMember('spc_1', 'ou_member', owner);
     expect(row).toMatchObject({ status: 'active', source: 'manual' });
     expect(appended[0]).toMatchObject({ type: 'entitlement.space_member.created' });
   });
@@ -932,7 +877,7 @@ describe('space members', () => {
     let inTx = false;
     const reads: boolean[] = [];
     const content = fakeContent({
-      getSpace: vi.fn().mockResolvedValue({ ...SPACE, capacity: 5 }),
+      lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, capacity: 5 }),
       listCommunitiesWithBundles: vi.fn(async () => {
         reads.push(inTx);
         return [
@@ -944,7 +889,6 @@ describe('space members', () => {
     const svc = new EntitlementsServiceImpl({
       repo,
       content,
-      people: fakePeople(),
       permissions: fakePermissions(),
       uow: {
         run: async (fn) => {
@@ -957,7 +901,7 @@ describe('space members', () => {
         },
       },
     });
-    await svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', owner);
+    await svc.addSpaceMember('spc_1', 'ou_member', owner);
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((read) => !read)).toBe(true);
     const lock = vi.mocked(repo.lockCapacity).mock.invocationCallOrder[0]!;
@@ -1203,7 +1147,7 @@ describe('open spaces', () => {
     const repo = fakeRepo({ activeSpaceIds: vi.fn().mockResolvedValue(['spc_joined']) });
     const { svc } = build(
       repo,
-      fakeContent({ listSpaces: vi.fn().mockResolvedValue([open, joined, SPACE]) }),
+      fakeContent({ lookupSpaces: vi.fn().mockResolvedValue([open, joined, SPACE]) }),
     );
     await expect(svc.openSpacesFor('cmy_1', student)).resolves.toEqual([open, joined]);
   });
@@ -1213,17 +1157,8 @@ describe('open spaces', () => {
     const repo = fakeRepo({
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'revoked' }),
     });
-    const { svc } = build(repo, fakeContent({ getSpace: vi.fn().mockResolvedValue(open) }));
+    const { svc } = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(open) }));
     await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(true);
-  });
-
-  it('loads the space once when listing its members', async () => {
-    const content = fakeContent({
-      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
-    });
-    const { svc } = build(fakeRepo(), content);
-    await svc.listSpaceMembers('cmy_1', 'spc_1', { page: 1, pageSize: 20 }, student);
-    expect(content.getSpace).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1259,7 +1194,6 @@ describe('space member transitions', () => {
     const svc = new EntitlementsServiceImpl({
       repo,
       content: fakeContent(),
-      people: fakePeople(),
       permissions: fakePermissions(),
       uow,
     });
@@ -1268,24 +1202,20 @@ describe('space member transitions', () => {
 
   it('reads the row under lock inside the transaction when approving', async () => {
     const { svc, lockedInTx } = tracked({ ...MEMBER, status: 'requested' });
-    await svc.approve('cmy_1', 'spc_1', 'ou_member', owner);
+    await svc.approve('spc_1', 'ou_member', owner);
     expect(lockedInTx).toEqual([true]);
   });
 
   it('refuses a second approval and emits nothing', async () => {
     const { svc, repo, appended } = tracked({ ...MEMBER, status: 'active' });
-    await expect(svc.approve('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await expect(svc.approve('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(ConflictError);
     expect(repo.updateSpaceMemberStatus).not.toHaveBeenCalled();
     expect(appended).toEqual([]);
   });
 
   it('refuses a decline once the request was approved', async () => {
     const { svc, repo, appended, lockedInTx } = tracked({ ...MEMBER, status: 'active' });
-    await expect(svc.decline('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await expect(svc.decline('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(ConflictError);
     expect(lockedInTx).toEqual([true]);
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
     expect(appended).toEqual([]);
@@ -1293,9 +1223,7 @@ describe('space member transitions', () => {
 
   it('refuses a removal of a row that is gone', async () => {
     const { svc, appended } = tracked(null);
-    await expect(svc.remove('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(svc.remove('spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(NotFoundError);
     expect(appended).toEqual([]);
   });
 
@@ -1305,7 +1233,7 @@ describe('space member transitions', () => {
       hasCommunityAccess: vi.fn(async (_orgId, orgUserId: string) => orgUserId !== 'ou_member'),
     });
     const { svc, appended } = build(repo);
-    await expect(svc.approve('cmy_1', 'spc_1', 'ou_member', moderator)).rejects.toThrow(
+    await expect(svc.approve('spc_1', 'ou_member', moderator)).rejects.toThrow(
       'That person is not a member of this community',
     );
     expect(appended).toEqual([]);
@@ -1318,10 +1246,10 @@ describe('access rule of the space', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }),
     });
     const { svc, appended } = build(repo);
-    await expect(svc.invite('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toThrow(
+    await expect(svc.invite('spc_1', 'ou_member', owner)).rejects.toThrow(
       'This space is by request',
     );
-    await expect(svc.accept('cmy_1', 'spc_1', student)).rejects.toThrow('This space is by request');
+    await expect(svc.accept('spc_1', student)).rejects.toThrow('This space is by request');
     expect(appended).toEqual([]);
   });
 
@@ -1330,7 +1258,7 @@ describe('access rule of the space', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'requested' }),
     });
     const { svc, appended } = build(repo, inviteContent());
-    await expect(svc.approve('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toThrow(
+    await expect(svc.approve('spc_1', 'ou_member', owner)).rejects.toThrow(
       'This space is by invitation',
     );
     expect(appended).toEqual([]);
@@ -1341,7 +1269,7 @@ describe('access rule of the space', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }),
     });
     const { svc } = build(repo, inviteContent());
-    await svc.accept('cmy_1', 'spc_1', student);
+    await svc.accept('spc_1', student);
     const lock = vi.mocked(repo.lockCapacity).mock.invocationCallOrder[0]!;
     const row = vi.mocked(repo.lockSpaceMember).mock.invocationCallOrder.at(-1)!;
     expect(lock).toBeLessThan(row);
@@ -1352,7 +1280,9 @@ describe('grant from an automation', () => {
   const input = { orgUserId: 's1', contentId: 'c1', expiresAt: new Date('2026-09-01T00:00:00Z') };
 
   it('grants as the system actor with source automation and no actor in the metadata', async () => {
-    const { svc, repo, appended } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo, appended } = build(
+      fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
+    );
     await svc.grant(input, SYSTEM);
     expect(repo.insert).toHaveBeenCalledWith('org-1', { ...input, source: 'automation' });
     expect(appended).toEqual([
@@ -1360,10 +1290,8 @@ describe('grant from an automation', () => {
     ]);
   });
 
-  it('grants a revoked grant again, with the new expiry', async () => {
-    const { svc, repo } = build(
-      fakeRepo({ lockGrant: vi.fn().mockResolvedValue({ ...SAMPLE, status: 'revoked' }) }),
-    );
+  it('grants again, with the new expiry, when the person holds no active grant', async () => {
+    const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     await svc.grant(input, SYSTEM);
     expect(repo.insert).toHaveBeenCalledWith('org-1', { ...input, source: 'automation' });
   });
@@ -1393,19 +1321,17 @@ describe('permission checks', () => {
       inviteContent(),
     );
     const calls: Record<string, () => Promise<unknown>> = {
-      list: () => svc.list({ page: 1, pageSize: 20 }, nobody),
       revoke: () => svc.revoke({ orgUserId: 's1', contentId: 'c1' }, nobody),
-      invite: () => svc.invite('cmy_1', 'spc_1', 'ou_member', nobody),
-      addSpaceMember: () => svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', nobody),
-      approve: () => svc.approve('cmy_1', 'spc_1', 'ou_member', nobody),
-      decline: () => svc.decline('cmy_1', 'spc_1', 'ou_member', nobody),
-      remove: () => svc.remove('cmy_1', 'spc_1', 'ou_member', nobody),
+      invite: () => svc.invite('spc_1', 'ou_member', nobody),
+      addSpaceMember: () => svc.addSpaceMember('spc_1', 'ou_member', nobody),
+      approve: () => svc.approve('spc_1', 'ou_member', nobody),
+      decline: () => svc.decline('spc_1', 'ou_member', nobody),
+      remove: () => svc.remove('spc_1', 'ou_member', nobody),
     };
     for (const [name, call] of Object.entries(calls)) {
       await expect(call(), name).rejects.toBeInstanceOf(ForbiddenError);
     }
     expect(append).not.toHaveBeenCalled();
-    expect(repo.list).not.toHaveBeenCalled();
     expect(repo.insertSpaceMember).not.toHaveBeenCalled();
   });
 
@@ -1421,7 +1347,6 @@ describe('permission checks', () => {
     await expect(svc.revoke({ orgUserId: 's1', contentId: 'crs_1' }, james)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(svc.list({ page: 1, pageSize: 20 }, james)).rejects.toBeInstanceOf(ForbiddenError);
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -1443,180 +1368,6 @@ describe('permission checks', () => {
     }
   });
 
-  it('lists every grant with access:read and refuses without it', async () => {
-    const { svc, repo } = build();
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    await expect(svc.list({ page: 1, pageSize: 20 }, reader)).resolves.toMatchObject({ total: 1 });
-    await expect(svc.list({ page: 1, pageSize: 20 }, nobody)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    expect(repo.list).toHaveBeenCalledTimes(1);
-  });
-
-  it('names the people on grant rows only for an actor who may see them', async () => {
-    const { svc, people } = build();
-    const query = { page: 1, pageSize: 20 };
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    const instructor = actorWith({
-      orgId: 'org-1',
-      org: ['access:read'],
-      content: { crs_1: ['progress:read'] },
-    });
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const named = async (q: typeof query & { contentId?: string }, actor: Actor) =>
-      (await svc.list(q, actor)).rows[0]?.firstName ?? null;
-    expect([
-      await named(query, reader),
-      await named({ ...query, contentId: 'crs_1' }, reader),
-      await named({ ...query, contentId: 'crs_1' }, instructor),
-      await named(query, instructor),
-      await named(query, peopleReader),
-    ]).toEqual([null, null, 'First s1', null, 'First s1']);
-    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(2);
-  });
-
-  it('reads the people and the titles of a page in one call each', async () => {
-    const rows = [
-      SAMPLE,
-      { ...SAMPLE, id: 'e2', contentId: null, bundleId: 'b1' },
-      { ...SAMPLE, id: 'e3', orgUserId: 's2' },
-    ];
-    const { svc, people, content } = build(
-      fakeRepo({ list: vi.fn().mockResolvedValue({ rows, total: 3, page: 1, pageSize: 20 }) }),
-    );
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const page = await svc.list({ page: 1, pageSize: 20 }, reader);
-    expect(page.rows.map((row) => [row.id, row.firstName, row.target])).toEqual([
-      ['e1', 'First s1', { type: 'course', title: 'Title c1' }],
-      ['e2', 'First s1', { type: 'bundle', title: 'Title b1' }],
-      ['e3', 'First s2', { type: 'course', title: 'Title c1' }],
-    ]);
-    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(1);
-    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledWith('org-1', ['s1', 's1', 's2']);
-    expect(content.listContentTitles).toHaveBeenCalledTimes(1);
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { ids: ['c1', 'b1'] });
-  });
-
-  it('shows an invited holder by the invite email only', async () => {
-    const { svc } = build(
-      fakeRepo(),
-      fakeContent(),
-      fakePermissions(),
-      fakePeople({
-        getOrgUserProfilesByIds: vi.fn().mockResolvedValue([
-          {
-            id: 's1',
-            status: 'invited',
-            firstName: null,
-            lastName: null,
-            email: 'invite@example.com',
-            image: null,
-            displayName: null,
-            headline: null,
-            bio: null,
-            imageAssetOrgId: null,
-            imageAssetId: null,
-          },
-        ]),
-      }),
-    );
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const [row] = (await svc.list({ page: 1, pageSize: 20 }, reader)).rows;
-    expect(row).toMatchObject({ firstName: null, lastName: null, email: 'invite@example.com' });
-  });
-
-  it('searches holders through organizations and titles through content, holders only for an actor who may see people', async () => {
-    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['s1']) });
-    const content = fakeContent({
-      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-        query.ids ? [] : [{ id: 'c9', type: 'course' as const, title: 'Pottery' }],
-      ),
-    });
-    const { svc, repo } = build(fakeRepo(), content, fakePermissions(), people);
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    await svc.list({ page: 1, pageSize: 20, search: ' emma ' }, peopleReader);
-    await svc.list({ page: 1, pageSize: 20, search: 'emma' }, reader);
-    expect(people.listOrgUserIds).toHaveBeenCalledTimes(1);
-    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { search: 'emma' });
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { search: 'emma' });
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      { page: 1, pageSize: 20, search: { orgUserIds: ['s1'], targetIds: ['c9'] } },
-      { page: 1, pageSize: 20, search: { orgUserIds: [], targetIds: ['c9'] } },
-    ]);
-  });
-
-  it('filters by type through the ids content gives for it', async () => {
-    const content = fakeContent({
-      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-        query.ids ? [] : [{ id: 'evn_1', type: 'event' as const, title: 'Open Studio' }],
-      ),
-    });
-    const { svc, repo } = build(fakeRepo(), content);
-    await svc.list({ page: 1, pageSize: 20, type: 'event' }, admin);
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { type: ['event'] });
-    expect(repo.list).toHaveBeenCalledWith('org-1', {
-      page: 1,
-      pageSize: 20,
-      targetIds: ['evn_1'],
-    });
-  });
-
-  it('sorts by holder in the order organizations gives and by title in the order content gives', async () => {
-    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['s2', 's1']) });
-    const content = fakeContent({
-      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-        query.ids
-          ? []
-          : [
-              { id: 'b1', type: 'bundle' as const, title: 'Apron' },
-              { id: 'c1', type: 'course' as const, title: 'Clay' },
-            ],
-      ),
-    });
-    const { svc, repo } = build(fakeRepo(), content, fakePermissions(), people);
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    await svc.list({ page: 1, pageSize: 20, sort: '-lastName' }, peopleReader);
-    await svc.list({ page: 1, pageSize: 20, sort: 'contentTitle' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: '-contentTitle' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: '-email' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: 'expiresAt' }, reader);
-    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { sort: '-lastName' });
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      { page: 1, pageSize: 20, order: { orgUserIds: ['s2', 's1'] } },
-      { page: 1, pageSize: 20, order: { targetIds: ['b1', 'c1'] } },
-      { page: 1, pageSize: 20, order: { targetIds: ['c1', 'b1'] } },
-      { page: 1, pageSize: 20, sort: '-grantedAt' },
-      { page: 1, pageSize: 20, sort: 'expiresAt' },
-    ]);
-  });
-
-  it("lists a course's learners with progress:read on that course only", async () => {
-    const { svc, repo } = build();
-    const james = actorWith({ orgId: 'org-1', content: { crs_1: ['progress:read'] } });
-    const query = { page: 1, pageSize: 20 };
-    await expect(svc.list({ ...query, contentId: 'crs_1' }, james)).resolves.toMatchObject({
-      total: 1,
-    });
-    await expect(svc.list({ ...query, contentId: 'crs_2' }, james)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(svc.list(query, james)).rejects.toBeInstanceOf(ForbiddenError);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { ...query, contentId: 'crs_1' });
-  });
-
-  it('refuses progress:read on the org for an item that is not a course', async () => {
-    const { svc } = build(
-      fakeRepo(),
-      fakeContent({ contentTypeOf: vi.fn().mockResolvedValue('download') }),
-    );
-    const viewer = actorWith({ orgId: 'org-1', org: ['progress:read'] });
-    await expect(
-      svc.list({ page: 1, pageSize: 20, contentId: 'dl_1' }, viewer),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
   it('needs communities:moderate on that community, as its member, to manage space members', async () => {
     const elsewhere = actorWith({
       id: 'ou_mod',
@@ -1624,15 +1375,15 @@ describe('permission checks', () => {
       content: { cmy_2: ['communities:moderate'] },
     });
     const open = build(fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue(null) }));
-    await expect(
-      open.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', student),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      open.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', elsewhere),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      open.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', moderator),
-    ).resolves.toMatchObject({ status: 'active' });
+    await expect(open.svc.addSpaceMember('spc_1', 'ou_member', student)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(open.svc.addSpaceMember('spc_1', 'ou_member', elsewhere)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(open.svc.addSpaceMember('spc_1', 'ou_member', moderator)).resolves.toMatchObject({
+      status: 'active',
+    });
     const outside = build(
       fakeRepo({
         findSpaceMember: vi.fn().mockResolvedValue(null),
@@ -1640,7 +1391,7 @@ describe('permission checks', () => {
       }),
     );
     await expect(
-      outside.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', moderator),
+      outside.svc.addSpaceMember('spc_1', 'ou_member', moderator),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
@@ -1668,17 +1419,11 @@ describe('opening every space', () => {
     const reader = actorWith({ orgId: 'org-1', content: { cmy_1: ['communities:read'] } });
     const { svc, append } = build();
     const invited = build(fakeRepo(), inviteContent());
-    await expect(svc.requestJoin('cmy_1', 'spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(svc.requestJoin('cmy_1', 'spc_1', moderator)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(invited.svc.accept('cmy_1', 'spc_1', reader)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(invited.svc.refuse('cmy_1', 'spc_1', moderator)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(svc.leave('cmy_1', 'spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.requestJoin('spc_1', moderator)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(invited.svc.accept('spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(invited.svc.refuse('spc_1', moderator)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.leave('spc_1', reader)).rejects.toBeInstanceOf(ForbiddenError);
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -1687,12 +1432,12 @@ describe('opening every space', () => {
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue(null) }),
       inviteContent(),
     );
-    await expect(invited.svc.invite('cmy_1', 'spc_1', 'ou_mod', owner)).rejects.toThrow(
+    await expect(invited.svc.invite('spc_1', 'ou_mod', owner)).rejects.toThrow(
       'That person opens every space in this community and holds no place in them',
     );
-    await expect(
-      invited.svc.addSpaceMember('cmy_1', 'spc_1', 'ou_owner', moderator),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(invited.svc.addSpaceMember('spc_1', 'ou_owner', moderator)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it('ignores the place rows of someone who opens every space', async () => {
@@ -1752,17 +1497,15 @@ describe('holders passed to the repository', () => {
 
   it('passes the content and the bundles that hold it when listing who holds it', async () => {
     const content = fakeContent({
-      findBundleItems: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            orgId: 'org-1',
-            bundleId: 'bnd_1',
-            contentId: 'crs_1',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        ]),
+      findBundleItems: vi.fn().mockResolvedValue([
+        {
+          orgId: 'org-1',
+          bundleId: 'bnd_1',
+          contentId: 'crs_1',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]),
     });
     const { svc, repo } = build(fakeRepo(), content);
     await svc.grantedOrgUserIds('org-1', 'crs_1');
@@ -1863,12 +1606,11 @@ describe('holders passed to the repository', () => {
 });
 
 describe('a learner with a grant', () => {
-  it('requests a place in a space, with every internal read passing the system actor', async () => {
-    const { svc, content, permissions } = build();
-    const row = await svc.requestJoin('cmy_1', 'spc_1', student);
+  it('requests a place in a space, reading the space in the organization of the actor', async () => {
+    const { svc, content } = build();
+    const row = await svc.requestJoin('spc_1', student);
     expect(row).toMatchObject({ orgUserId: 'ou_member', status: 'requested' });
-    expect(content.getSpace).toHaveBeenCalledWith('spc_1', SYSTEM);
-    expect(permissions.systemActor).toHaveBeenCalledWith('org-1');
+    expect(content.lookupSpace).toHaveBeenCalledWith('org-1', 'spc_1');
   });
 });
 
@@ -1887,7 +1629,7 @@ describe('grants to an event', () => {
   function eventRepo(over?: Partial<EntitlementsRepository>) {
     return fakeRepo({
       listGrantTargets: vi.fn().mockResolvedValue([]),
-      lockGrant: vi.fn().mockResolvedValue(null),
+      lockActiveGrant: vi.fn().mockResolvedValue(null),
       insert: vi.fn(async (_orgId, input) => ({
         ...SAMPLE,
         orgUserId: input.orgUserId,
@@ -1902,7 +1644,7 @@ describe('grants to an event', () => {
     over: Partial<Omit<Event, 'settings'>> & { settings?: Partial<Event['settings']> } = {},
   ) {
     return fakeContent({
-      getEvent: vi.fn().mockResolvedValue({
+      lookupEvent: vi.fn().mockResolvedValue({
         ...EVENT,
         ...over,
         settings: { ...EVENT.settings, ...over.settings },
@@ -1914,7 +1656,7 @@ describe('grants to an event', () => {
     it('grants a public event to the caller with source self and no expiry, as the actor', async () => {
       const { svc, repo, content, appended } = build(eventRepo());
       const grant = await svc.grant({ ...register, expiresAt: new Date('2099-01-01') }, james);
-      expect(content.getEvent).toHaveBeenCalledWith('evn_1', SYSTEM);
+      expect(content.lookupEvent).toHaveBeenCalledWith('org-1', 'evn_1');
       expect(repo.insert).toHaveBeenCalledWith('org-1', {
         orgUserId: 'ou_james',
         contentId: 'evn_1',
@@ -1939,16 +1681,15 @@ describe('grants to an event', () => {
       }
     });
 
-    it('answers 404 on the event routes for an id that is no event', async () => {
-      for (const type of [null, 'course'] as const) {
-        const { svc } = build(
-          eventRepo(),
-          fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(type) }),
-        );
-        await expect(
-          svc.grant({ ...register, contentType: 'event' }, james),
-        ).rejects.toBeInstanceOf(NotFoundError);
-      }
+    it('answers 404 for an event that does not exist', async () => {
+      const { svc, repo, append } = build(
+        eventRepo(),
+        fakeContent({ lookupEvent: vi.fn().mockResolvedValue(null) }),
+      );
+      await expect(svc.grant(register, james)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(svc.grant(addEmma, sarah)).rejects.toBeInstanceOf(NotFoundError);
+      expect(repo.insert).not.toHaveBeenCalled();
+      expect(append).not.toHaveBeenCalled();
     });
 
     it('refuses already_registered to an attendee, through a bundle too', async () => {
@@ -1965,17 +1706,15 @@ describe('grants to an event', () => {
           listGrantTargets: vi.fn().mockResolvedValue([{ contentId: null, bundleId: 'bnd_1' }]),
         }),
         fakeContent({
-          findBundleItems: vi
-            .fn()
-            .mockResolvedValue([
-              {
-                orgId: 'org-1',
-                bundleId: 'bnd_1',
-                contentId: 'evn_1',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              },
-            ]),
+          findBundleItems: vi.fn().mockResolvedValue([
+            {
+              orgId: 'org-1',
+              bundleId: 'bnd_1',
+              contentId: 'evn_1',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ]),
         }),
       );
       await expect(bundled.svc.grant(register, james)).rejects.toMatchObject({
@@ -2044,7 +1783,6 @@ describe('grants to an event', () => {
       const svc = new EntitlementsServiceImpl({
         repo,
         content,
-        people: fakePeople(),
         permissions: fakePermissions(),
         uow: {
           run: async (fn) => {
@@ -2073,10 +1811,8 @@ describe('grants to an event', () => {
       expect(count).toBeLessThan(insert);
     });
 
-    it('reactivates a revoked grant through the upsert', async () => {
-      const repo = eventRepo({
-        lockGrant: vi.fn().mockResolvedValue({ ...SAMPLE, status: 'revoked' }),
-      });
+    it('registers through the upsert when the person holds no active grant', async () => {
+      const repo = eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) });
       const { svc, appended } = build(repo);
       await svc.grant(register, james);
       expect(repo.insert).toHaveBeenCalled();
@@ -2122,7 +1858,7 @@ describe('grants to an event', () => {
       const { svc, content, append } = build(eventRepo());
       await expect(svc.grant(addEmma, james)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(svc.grant(addEmma, other)).rejects.toBeInstanceOf(ForbiddenError);
-      expect(content.getEvent).not.toHaveBeenCalled();
+      expect(content.lookupEvent).not.toHaveBeenCalled();
       expect(append).not.toHaveBeenCalled();
     });
 
@@ -2169,7 +1905,7 @@ describe('grants to an event', () => {
 
     it('changes nothing for a person who already holds an active grant', async () => {
       const existing = { ...SAMPLE, orgUserId: 'ou_emma', contentId: 'evn_1' };
-      const repo = eventRepo({ lockGrant: vi.fn().mockResolvedValue(existing) });
+      const repo = eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(existing) });
       const { svc, append } = build(repo, withEvent({ settings: { capacity: 1 } }));
       await expect(svc.grant(addEmma, tom)).resolves.toEqual(existing);
       expect(repo.insert).not.toHaveBeenCalled();
@@ -2215,16 +1951,10 @@ describe('grants to an event', () => {
       expect(full.repo.insert).not.toHaveBeenCalled();
     });
 
-    it('counts the places when the person holds only an expired grant to a full event', async () => {
-      const expired = {
-        ...SAMPLE,
-        orgUserId: 'ou_emma',
-        contentId: 'evn_1',
-        expiresAt: new Date(Date.now() - 60_000),
-      };
+    it('counts the places when the person holds no active grant to a full event', async () => {
       const { svc, repo } = build(
         eventRepo({
-          lockGrant: vi.fn().mockResolvedValue(expired),
+          lockActiveGrant: vi.fn().mockResolvedValue(null),
           grantedOrgUserIds: vi.fn().mockResolvedValue(['ou_a']),
         }),
         withEvent({ settings: { capacity: 1 } }),
@@ -2233,15 +1963,9 @@ describe('grants to an event', () => {
       expect(repo.insert).not.toHaveBeenCalled();
     });
 
-    it('grants a revoked grant again when there is a place', async () => {
-      const revoked = {
-        ...SAMPLE,
-        orgUserId: 'ou_emma',
-        contentId: 'evn_1',
-        status: 'revoked' as const,
-      };
+    it('grants again when the person holds no active grant and there is a place', async () => {
       const { svc, repo } = build(
-        eventRepo({ lockGrant: vi.fn().mockResolvedValue(revoked) }),
+        eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
         withEvent({ settings: { capacity: 2 } }),
       );
       await svc.grant(addEmma, SYSTEM);
@@ -2257,10 +1981,12 @@ describe('grants to an event', () => {
     const emma = { orgUserId: 'ou_emma', contentId: 'evn_1' };
 
     it("revokes the caller's own grant to an event, as the actor", async () => {
-      const repo = eventRepo({ lockGrant: vi.fn().mockResolvedValue({ ...SAMPLE, id: 'e9' }) });
+      const repo = eventRepo({
+        lockActiveGrant: vi.fn().mockResolvedValue({ ...SAMPLE, id: 'e9' }),
+      });
       const { svc, appended } = build(repo);
       await svc.revoke(own, james);
-      expect(repo.lockGrant).toHaveBeenCalledWith('org-1', { ...own, bundleId: null });
+      expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', { ...own, bundleId: null });
       expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e9');
       expect(appended).toEqual([
         expect.objectContaining({ type: 'entitlement.deleted', metadata: { actorId: 'ou_james' } }),
@@ -2269,20 +1995,24 @@ describe('grants to an event', () => {
 
     it("revokes someone else's grant to an event with events:write or access:write", async () => {
       for (const actor of [tom, checkout]) {
-        const { svc, repo } = build(eventRepo({ lockGrant: vi.fn().mockResolvedValue(SAMPLE) }));
+        const { svc, repo } = build(
+          eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE) }),
+        );
         await svc.revoke(emma, actor);
         expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e1');
       }
     });
 
     it("refuses 403 to revoke someone else's grant to an event without either", async () => {
-      const { svc, repo } = build(eventRepo({ lockGrant: vi.fn().mockResolvedValue(SAMPLE) }));
+      const { svc, repo } = build(
+        eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE) }),
+      );
       await expect(svc.revoke(emma, james)).rejects.toBeInstanceOf(ForbiddenError);
-      expect(repo.lockGrant).not.toHaveBeenCalled();
+      expect(repo.lockActiveGrant).not.toHaveBeenCalled();
     });
 
     it('needs access:write for content that is not an event', async () => {
-      const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(SAMPLE) }));
+      const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE) }));
       const course = { orgUserId: 'ou_james', contentId: 'crs_1' };
       await expect(svc.revoke(course, james)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(svc.revoke(course, tom)).rejects.toBeInstanceOf(ForbiddenError);
@@ -2291,60 +2021,38 @@ describe('grants to an event', () => {
     });
 
     it('answers 404 without a direct active grant', async () => {
-      const grants = [
-        null,
-        { ...SAMPLE, status: 'revoked' as const },
-        { ...SAMPLE, expiresAt: new Date('2020-01-01T00:00:00Z') },
-      ];
-      for (const grant of grants) {
-        const { svc, append } = build(eventRepo({ lockGrant: vi.fn().mockResolvedValue(grant) }));
-        await expect(svc.revoke(own, james)).rejects.toBeInstanceOf(NotFoundError);
-        expect(append).not.toHaveBeenCalled();
-      }
+      const { svc, append } = build(
+        eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
+      );
+      await expect(svc.revoke(own, james)).rejects.toBeInstanceOf(NotFoundError);
+      expect(append).not.toHaveBeenCalled();
     });
   });
 
-  describe('on the event routes', () => {
-    it('answers 404 when the id is not an event, before any grant or revoke', async () => {
-      const repo = fakeRepo({
-        lockGrant: vi.fn().mockResolvedValue(SAMPLE),
-      });
-      const { svc, append } = build(repo);
-      const course = { orgUserId: 'ou_emma', contentId: 'crs_1', contentType: 'event' as const };
-      await expect(svc.grant({ ...course, expiresAt: null }, sarah)).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
-      await expect(svc.revoke(course, sarah)).rejects.toBeInstanceOf(NotFoundError);
-      expect(repo.insert).not.toHaveBeenCalled();
-      expect(repo.lockGrant).not.toHaveBeenCalled();
-      expect(append).not.toHaveBeenCalled();
-    });
+  it('answers 404 for an id that does not exist', async () => {
+    const { svc } = build(
+      fakeRepo(),
+      fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(null) }),
+    );
+    await expect(svc.grant(addEmma, sarah)).rejects.toBeInstanceOf(NotFoundError);
+  });
 
-    it('answers 404 for an id that does not exist', async () => {
-      const { svc } = build(
-        fakeRepo(),
-        fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(null) }),
-      );
-      await expect(svc.grant({ ...addEmma, contentType: 'event' }, sarah)).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+  it('grants and revokes an event from its id alone', async () => {
+    const { svc, repo } = build(
+      eventRepo({
+        lockActiveGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE),
+      }),
+      withEvent(),
+    );
+    await svc.grant(addEmma, sarah);
+    expect(repo.insert).toHaveBeenCalledWith('org-1', {
+      orgUserId: 'ou_emma',
+      contentId: 'evn_1',
+      expiresAt: null,
+      source: 'manual',
     });
-
-    it('grants and revokes an event when the type matches', async () => {
-      const { svc, repo } = build(
-        eventRepo({ lockGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE) }),
-        withEvent(),
-      );
-      await svc.grant({ ...addEmma, contentType: 'event' }, sarah);
-      expect(repo.insert).toHaveBeenCalledWith('org-1', {
-        orgUserId: 'ou_emma',
-        contentId: 'evn_1',
-        expiresAt: null,
-        source: 'manual',
-      });
-      await svc.revoke({ orgUserId: 'ou_emma', contentId: 'evn_1', contentType: 'event' }, sarah);
-      expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e1');
-    });
+    await svc.revoke({ orgUserId: 'ou_emma', contentId: 'evn_1' }, sarah);
+    expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e1');
   });
 
   it('records the caller on revoke', async () => {

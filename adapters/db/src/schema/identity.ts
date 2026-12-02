@@ -59,7 +59,7 @@ export const userProfiles = pgTable(
     imageFk: foreignKey({
       columns: [t.imageAssetOrgId, t.imageAssetId],
       foreignColumns: [assets.orgId, assets.id],
-    }),
+    }).onDelete("set null"),
     imageCk: check(
       "user_profiles_image_check",
       sql`(${t.imageAssetOrgId} is null) = (${t.imageAssetId} is null)`,

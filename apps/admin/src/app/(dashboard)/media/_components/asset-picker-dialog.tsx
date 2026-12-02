@@ -9,9 +9,11 @@
  * The grid is the same `AssetCard`, in select mode.
  */
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset, AssetKind } from "@/lib/api/types";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -94,16 +96,16 @@ export function AssetPickerDialog({
     )
       .then((res) => {
         if (cancelled) return;
+        if (isRefusal(res)) {
+          setResult({ key: requestKey, rows: [], total: 0, error: res.refused });
+          return;
+        }
         setResult({ key: requestKey, rows: res.rows, total: res.total, error: null });
       })
       .catch((e: unknown) => {
+        unstable_rethrow(e);
         if (cancelled) return;
-        setResult({
-          key: requestKey,
-          rows: [],
-          total: 0,
-          error: e instanceof Error ? e.message : "Couldn't load the media library",
-        });
+        setResult({ key: requestKey, rows: [], total: 0, error: UNREACHABLE });
       });
 
     return () => {

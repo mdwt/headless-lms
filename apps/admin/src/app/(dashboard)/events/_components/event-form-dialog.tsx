@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import { createEventAction } from "../actions";
 import {
@@ -90,11 +91,16 @@ export function EventFormDialog({
           location: locationOf(values.location),
           settings: { type: values.type },
         });
+        if (isRefusal(event)) {
+          toast.error("Couldn't create event", { description: event.refused });
+          return;
+        }
         toast.success("Event created");
         onOpenChange(false);
         router.push(`/events/${event.id}`);
       } catch (e) {
-        toast.error("Couldn't create event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't create event", { description: UNREACHABLE });
       }
     });
   });

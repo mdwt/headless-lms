@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { EventItem, ListParams } from "@/lib/api/types";
+import type { EventListItem, ListParams } from "@/lib/api/types";
 
 import { eventsColumns } from "./events-columns";
 import { EventFormDialog } from "./_components/event-form-dialog";
@@ -26,7 +27,7 @@ function EventsTableInner({
   params,
   now,
 }: {
-  rows: EventItem[];
+  rows: EventListItem[];
   total: number;
   params: ListParams;
   now: number;
@@ -39,31 +40,36 @@ function EventsTableInner({
 
   const [optimisticRows, applyOptimistic] = useOptimistic(
     rows,
-    (state: EventItem[], patch: { id: string; status: EventItem["status"] }) =>
+    (state: EventListItem[], patch: { id: string; status: EventListItem["status"] }) =>
       state.map((e) => (e.id === patch.id ? { ...e, status: patch.status } : e)),
   );
 
   const [isPending, startTransition] = useTransition();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [toDelete, setToDelete] = useState<EventItem | null>(null);
+  const [toDelete, setToDelete] = useState<EventListItem | null>(null);
 
   const canCreate = permissions.has("events:write");
 
   const goToDetail = useCallback(
-    (event: EventItem) => router.push(`/events/${event.id}`),
+    (event: EventListItem) => router.push(`/events/${event.id}`),
     [router],
   );
 
   const onTogglePublish = useCallback(
-    (event: EventItem) => {
+    (event: EventListItem) => {
       const next = event.status === "published" ? "draft" : "published";
       startTransition(async () => {
         applyOptimistic({ id: event.id, status: next });
         try {
-          await setEventPublishedAction(event.id, next);
+          const refusal = await setEventPublishedAction(event.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Event published" : "Moved to draft");
         } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+          unstable_rethrow(e);
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -75,11 +81,16 @@ function EventsTableInner({
     const event = toDelete;
     startTransition(async () => {
       try {
-        await deleteEventAction(event.id);
+        const refusal = await deleteEventAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't delete event", { description: refusal.refused });
+          return;
+        }
         toast.success("Event deleted");
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't delete event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete event", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
@@ -112,7 +123,7 @@ function EventsTableInner({
         }
       />
 
-      <DataTable<EventItem>
+      <DataTable<EventListItem>
         columns={columns}
         rows={optimisticRows}
         total={total}
@@ -183,7 +194,7 @@ function EventsTableInner({
 }
 
 export function EventsTable(props: {
-  rows: EventItem[];
+  rows: EventListItem[];
   total: number;
   params: ListParams;
   now: number;

@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useTransition, type ReactNode } from "react";
 import Link from "@/components/ui/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { unstable_rethrow, usePathname, useSearchParams } from "next/navigation";
 import { Check, Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,8 +21,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { formatNumber, personLines, relativeTime } from "@/lib/format";
-import type { Space, SpaceMemberStatus, SpaceRosterEntry, SpaceRosterPage } from "@/lib/api/types";
+import type { Space, SpaceMember, SpaceMemberStatus, SpaceMembersPage } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import {
@@ -35,13 +36,13 @@ import { MEMBER_PAGE_KEYS, rosterHref } from "../_lib/roster-url";
 type SpaceMembersProps = {
   communityId: string;
   space: Space;
-  waiting: { status: SpaceMemberStatus; page: SpaceRosterPage };
-  members: SpaceRosterPage;
+  waiting: { status: SpaceMemberStatus; page: SpaceMembersPage };
+  members: SpaceMembersPage;
   activeCount: number;
   search: string;
 };
 
-function nameOf(member: SpaceRosterEntry): string {
+function nameOf(member: SpaceMember): string {
   return personLines(member).name;
 }
 
@@ -63,17 +64,23 @@ function SpaceMembersInner({
 }: SpaceMembersProps) {
   const [isPending, startTransition] = useTransition();
   const [placing, setPlacing] = useState<"add" | "invite" | null>(null);
-  const [removing, setRemoving] = useState<SpaceRosterEntry | null>(null);
+  const [removing, setRemoving] = useState<SpaceMember | null>(null);
 
-  function move(member: { id: string }, to: SpaceMemberMove, done: string) {
+  function move(member: { orgUserId: string }, to: SpaceMemberMove, done: string) {
     return new Promise<boolean>((resolve) => {
       startTransition(async () => {
         try {
-          await moveSpaceMemberAction(communityId, space.id, member.id, to);
+          const refusal = await moveSpaceMemberAction(space.id, member.orgUserId, to);
+          if (refusal) {
+            toast.error("Couldn't complete", { description: refusal.refused });
+            resolve(false);
+            return;
+          }
           toast.success(done);
           resolve(true);
-        } catch (err) {
-          toast.error("Couldn't complete", { description: (err as Error).message });
+        } catch (e) {
+          unstable_rethrow(e);
+          toast.error("Couldn't complete", { description: UNREACHABLE });
           resolve(false);
         }
       });
@@ -111,7 +118,7 @@ function SpaceMembersInner({
         >
           {waiting.page.rows.map((m) => (
             <MemberRow
-              key={m.placementId}
+              key={m.id}
               member={m}
               detail={`Asked ${relativeTime(m.createdAt)}`}
               actions={
@@ -150,7 +157,7 @@ function SpaceMembersInner({
         >
           {waiting.page.rows.map((m) => (
             <MemberRow
-              key={m.placementId}
+              key={m.id}
               member={m}
               detail={`Invited ${relativeTime(m.createdAt)}`}
               actions={
@@ -186,7 +193,7 @@ function SpaceMembersInner({
       >
         {members.rows.map((m) => (
           <MemberRow
-            key={m.placementId}
+            key={m.id}
             member={m}
             detail={`Joined ${relativeTime(m.updatedAt)}`}
             actions={
@@ -214,7 +221,7 @@ function SpaceMembersInner({
         onSubmit={async (orgUserId) => {
           const mode = placing ?? "add";
           const ok = await move(
-            { id: orgUserId },
+            { orgUserId },
             mode,
             mode === "invite" ? "Invitation sent" : "Added to the space",
           );
@@ -258,7 +265,7 @@ function MemberSection({
 }: {
   title: string;
   status: SpaceMemberStatus;
-  page: SpaceRosterPage;
+  page: SpaceMembersPage;
   empty: string;
   toolbar?: ReactNode;
   children: ReactNode;
@@ -333,7 +340,7 @@ function MemberRow({
   detail,
   actions,
 }: {
-  member: SpaceRosterEntry;
+  member: SpaceMember;
   detail: string;
   actions: ReactNode;
 }) {
@@ -371,16 +378,22 @@ function PlaceDialog({
   onSubmit: (orgUserId: string) => void;
 }) {
   const [orgUserId, setOrgUserId] = useState("");
+  const [shownFor, setShownFor] = useState(mode);
+  if (shownFor !== mode) {
+    setShownFor(mode);
+    setOrgUserId("");
+  }
   const invite = mode === "invite";
-  const candidates = useRemoteOptions(
-    async (search) =>
-      (await searchSpaceCandidatesAction(communityId, spaceId, search)).map((c) => ({
-        value: c.id,
-        label: c.name,
-        description: c.email ?? undefined,
-      })),
-    mode !== null,
-  );
+  const candidates = useRemoteOptions(async (search) => {
+    const found = await searchSpaceCandidatesAction(communityId, spaceId, search);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: c.id,
+          label: c.name,
+          description: c.email ?? undefined,
+        }));
+  }, mode !== null);
 
   return (
     <Dialog

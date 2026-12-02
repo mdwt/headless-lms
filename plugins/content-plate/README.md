@@ -46,7 +46,7 @@ this package). The contract entry files live at `src/*.ts[x]`.
 
 Uploads go through the **host app's media API**, not the package: the contract's
 `PageEditorProps.uploadFile` is provided by the host (the admin app wires it to
-`POST /api/uploads` → presigned PUT to storage → `POST /api/assets/:id/confirm`)
+`POST /api/assets` → presigned PUT to storage → `POST /api/assets/:id/confirm`)
 and `hooks/use-upload-file.tsx` exposes it to the media components via
 `UploadProvider`. Without a handler, files fall back to non-persistent local
 object URLs.

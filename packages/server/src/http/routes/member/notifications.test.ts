@@ -26,9 +26,9 @@ const item = {
   display: { postTitle: 'My first recording', commenterName: 'James', excerpt: 'Nice' },
   community: { id: 'cmy_1', title: 'Spring cohort' },
   space: { id: 'spc_2', name: 'Practice' },
-  actor: { orgUserId: 'ou_2', name: 'James', imageUrl: null },
-  subject: { type: 'comment', id: 'cmt_1', excerpt: 'Nice' },
-  parent: { type: 'post', id: 'pst_1', title: 'My first recording' },
+  actor: { orgUserId: 'ou_2', name: 'James', imageUrl: null, team: false, roleName: null },
+  subject: { type: 'comment', id: 'cmt_1', title: 'My first recording', excerpt: 'Nice' },
+  parent: { type: 'post', id: 'pst_1', title: 'My first recording', excerpt: null },
   createdAt: '2026-11-01T09:00:00.000Z',
   readAt: null,
 };
@@ -59,22 +59,22 @@ const container = {
     resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, ORG_USER, SARAH),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
-  reporting: {
-    member: {
-      notifications: record('notifications', () => ({
+  queries: {
+    automations: {
+      listMemberNotifications: record('notifications', () => ({
         rows: [item],
         total: 1,
         page: 1,
         pageSize: 20,
         unreadCount: 1,
       })),
-      notification: record('notification', (id) => {
+      getMemberNotification: record('notification', (id) => {
         if (id !== 'ntf_1') {
           throw new NotFoundError('Notification', String(id));
         }
         return item;
       }),
-      notificationUnreadCounts: record('unreadCounts', () => ({
+      getMemberNotificationUnreadCounts: record('unreadCounts', () => ({
         org: 2,
         communities: [{ communityId: 'cmy_1', unread: 1 }],
       })),
@@ -129,15 +129,21 @@ describe('member notification routes', () => {
         category: ['mentions'],
         type: ['mention', 'comment.created'],
         unread: true,
+        page: 2,
+        pageSize: 10,
       },
-      { page: 2, pageSize: 10 },
-      MEMBER,
+      SARAH,
     ]);
   });
 
   it('lists with no filters and reads unread=false as false', async () => {
     await app.inject({ method: 'GET', url: '/api/member/notifications?unread=false&scope=org' });
-    expect(last('notifications')?.[0]).toEqual({ unread: false, scope: 'org' });
+    expect(last('notifications')?.[0]).toEqual({
+      unread: false,
+      scope: 'org',
+      page: 1,
+      pageSize: 20,
+    });
   });
 
   it('refuses an unknown reason or scope', async () => {
@@ -180,6 +186,8 @@ describe('member notification routes', () => {
       communityId: 'cmy_1',
       includeOrg: true,
       unread: true,
+      page: 1,
+      pageSize: 20,
     });
     const read = await app.inject({
       method: 'POST',
@@ -208,7 +216,7 @@ describe('member notification routes', () => {
     const res = await app.inject({ method: 'GET', url: '/api/member/notifications/ntf_1' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(item);
-    expect(last('notification')).toEqual(['ntf_1', MEMBER]);
+    expect(last('notification')).toEqual(['ntf_1', SARAH]);
     const missing = await app.inject({ method: 'GET', url: '/api/member/notifications/ntf_x' });
     expect(missing.statusCode).toBe(404);
   });
@@ -220,7 +228,7 @@ describe('member notification routes', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ org: 2, communities: [{ communityId: 'cmy_1', unread: 1 }] });
-    expect(last('unreadCounts')).toEqual([MEMBER]);
+    expect(last('unreadCounts')).toEqual([SARAH]);
   });
 
   it('marks one notification read with 204, and 404 when it is not yours', async () => {

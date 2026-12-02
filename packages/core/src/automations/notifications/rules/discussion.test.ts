@@ -119,7 +119,7 @@ function fakeReads(world: World = {}) {
   const reads: NotificationReads = {
     ...emptyCommunityMail,
     ...(world.postText ? { postText: world.postText } : {}),
-    displayName: async (_o, id) => NAMES[id] ?? 'A member',
+    displayName: async (_o, id) => (id ? NAMES[id] : undefined) ?? 'A member',
     space: async (_o, spaceId) => SPACES[spaceId] ?? null,
     spaceOpenersAmong: async (_o, spaceId, ids) => ids.filter((id) => opens(spaceId).includes(id)),
     spaceOpeners: async (_o, spaceId) => opens(spaceId),

@@ -16,7 +16,7 @@ export default async function SpaceMembersTab({
 }) {
   const { communityId, spaceId } = await params;
   await requirePermission("communities:moderate", communityId);
-  const space = await serverApi.getSpace(communityId, spaceId);
+  const space = await serverApi.getSpace(spaceId);
 
   if (space.accessRule === "all_members") {
     return (
@@ -37,12 +37,12 @@ export default async function SpaceMembersTab({
   const waiting: SpaceMemberStatus = space.accessRule === "by_invite" ? "invited" : "requested";
   const query = typeof search.q === "string" ? search.q : "";
   const [pending, members] = await Promise.all([
-    serverApi.spaceRoster(communityId, spaceId, {
+    serverApi.spaceMembers(spaceId, {
       status: waiting,
       page: rosterPageOf(search, waiting),
       pageSize: ROSTER_PAGE_SIZE,
     }),
-    serverApi.spaceRoster(communityId, spaceId, {
+    serverApi.spaceMembers(spaceId, {
       status: "active",
       page: rosterPageOf(search, "active"),
       pageSize: ROSTER_PAGE_SIZE,

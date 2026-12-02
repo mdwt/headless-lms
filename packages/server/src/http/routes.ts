@@ -9,7 +9,6 @@ import { bundlesRoutes } from './routes/bundles.js';
 import { memberRoutes } from './routes/member/index.js';
 import { discussionRoutes } from './routes/discussion.js';
 import { activitiesRoutes } from './routes/activities.js';
-import { studentsRoutes } from './routes/students.js';
 import { entitlementsRoutes } from './routes/entitlements.js';
 import { automationsRoutes } from './routes/automations.js';
 import { webhooksRoutes } from './routes/webhooks.js';
@@ -21,6 +20,8 @@ import { assetsRoutes } from './routes/assets.js';
 import { integrationsRoutes } from './routes/integrations.js';
 import { accessRoutes } from './routes/access.js';
 import { platformRoutes } from './routes/platform.js';
+import { postsRoutes } from './routes/posts.js';
+import { chatRoutes } from './routes/chats.js';
 import { registerPlatformAuth } from './plugins/platform.js';
 
 export function registerRoutes(app: FastifyInstance, container: Container): void {
@@ -43,7 +44,6 @@ export function registerRoutes(app: FastifyInstance, container: Container): void
     await memberRoutes(instance, container);
     await discussionRoutes(instance, container);
     await activitiesRoutes(instance, container);
-    await studentsRoutes(instance, container);
     await entitlementsRoutes(instance, container);
     await automationsRoutes(instance, container);
     await webhooksRoutes(instance, container);
@@ -52,6 +52,8 @@ export function registerRoutes(app: FastifyInstance, container: Container): void
     await assetsRoutes(instance, container);
     await integrationsRoutes(instance, container);
     await accessRoutes(instance, container);
+    await postsRoutes(instance, container);
+    await chatRoutes(instance, container);
   });
 
   const platform = container.platform;

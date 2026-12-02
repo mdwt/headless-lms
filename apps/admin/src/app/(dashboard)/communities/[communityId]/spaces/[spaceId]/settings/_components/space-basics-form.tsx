@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +12,7 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 
 import { updateSpaceAction } from "../../../../../actions";
@@ -22,7 +24,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export function SpaceBasicsForm({ communityId, space }: { communityId: string; space: Space }) {
+export function SpaceBasicsForm({ space }: { space: Space }) {
   const [isPending, startTransition] = useTransition();
   const {
     register,
@@ -31,23 +33,28 @@ export function SpaceBasicsForm({ communityId, space }: { communityId: string; s
     formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: space.name, description: space.description },
+    defaultValues: { name: space.name, description: space.description ?? "" },
   });
 
   useEffect(() => {
-    reset({ name: space.name, description: space.description });
+    reset({ name: space.name, description: space.description ?? "" });
   }, [space.id, space.name, space.description, reset]);
 
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateSpaceAction(communityId, space.id, {
+        const saved = await updateSpaceAction(space.id, {
           name: values.name,
           description: values.description ?? "",
         });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

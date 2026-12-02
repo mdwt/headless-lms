@@ -24,17 +24,22 @@ headless-lms/
 │  ├─ slack/                 # @headless-lms/plugin-slack
 │  └─ content-plate/         # @headless-lms/content-plate editor plugin
 ├─ adapters/
-│  ├─ db/                    # @headless-lms/adapter-db — Drizzle schema, repositories, migrations
+│  ├─ db/                    # @headless-lms/adapter-db — Drizzle schema, repositories, queries, migrations
 │  ├─ auth/                  # @headless-lms/adapter-auth — Better Auth
-│  ├─ defaults/              # @headless-lms/adapter-defaults — in-process bus, logging, stubs
+│  ├─ body-markdown/         # @headless-lms/adapter-body-markdown — Markdown post bodies
+│  ├─ defaults/              # @headless-lms/adapter-defaults — in-process email, storage, events, logging, workflows, webhooks
 │  ├─ email-resend/          # @headless-lms/adapter-email-resend
+│  ├─ email-ses/             # @headless-lms/adapter-email-ses — AWS SES
 │  ├─ email-templates/       # @headless-lms/adapter-email-templates
 │  ├─ push/                  # @headless-lms/adapter-push — APNs, FCM, Web Push
 │  ├─ pubsub-postgres/       # @headless-lms/adapter-pubsub-postgres — Postgres LISTEN/NOTIFY
 │  ├─ storage-minio/         # @headless-lms/adapter-storage-minio
+│  ├─ storage-s3/            # @headless-lms/adapter-storage-s3 — AWS S3
 │  └─ workflow-hatchet/      # @headless-lms/adapter-workflow-hatchet
+├─ tools/
+│  └─ eslint-plugin-api-design/  # lint rules for the API design
 ├─ docs/                     # internal architecture and domain notes
-└─ docker/                   # Postgres + MinIO for local dev
+└─ docker/                   # Postgres, MinIO and Hatchet for local dev
 ```
 
 ## Packages

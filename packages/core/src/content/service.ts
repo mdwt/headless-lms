@@ -1,33 +1,24 @@
 import type {
   Activity,
-  ActivityAsset,
-  ActivityView,
   Bundle,
   BundleItem,
-  BundleListItem,
-  Community,
   CommunityStatus,
-  CommunityView,
   ContentType,
+  Course,
   CourseSettings,
-  CourseView,
   DmSettings,
-  DownloadAsset,
-  DownloadFile,
-  DownloadView,
+  Download,
   Event,
-  EventAsset,
-  EventFile,
   EventLead,
-  EventView,
   Module,
   SaveActivityInput,
+  UpdateActivityInput,
   Space,
-  SpaceDetail,
+  SpaceAggregate,
   SpaceSettings,
-  SpaceView,
 } from './model.js';
 import type {
+  ActivityCourseStructure,
   BundlesService,
   CommunitiesService,
   CommunityDigest,
@@ -49,15 +40,6 @@ import type {
   CreateDownloadInput,
   CreateEventInput,
   CreateSpaceInput,
-  ListBundlesQuery,
-  ListCommunitiesQuery,
-  ListCoursesQuery,
-  ListContentQuery,
-  ContentListItem,
-  ListDownloadsQuery,
-  ListEventsQuery,
-  Page,
-  PatchCommunitySettingsInput,
   SetSpaceTopicsInput,
   UpdateBundleInput,
   UpdateCommunityInput,
@@ -70,7 +52,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { contentEvents } from './events.js';
 import { EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetFiles, FileUrls, ReadyFile } from '../assets/index.js';
+import type { AssetFiles } from '../assets/index.js';
 import type { Logger, NewDomainEvent, Scheduler } from '../shared/ports.js';
 import {
   ConflictError,
@@ -80,7 +62,7 @@ import {
 } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import { spaceSettingsDefaults } from '../types/schemas/content.js';
-import type { EventMetadata, Permission } from '../types/index.js';
+import type { EventMetadata, JsonValue, Permission } from '../types/index.js';
 
 /** URL-safe slug derived from a title. Domain rule owned by the service. */
 function slugify(title: string): string {
@@ -94,8 +76,7 @@ export type ContentServiceParams = {
   repo: ContentRepository;
   uow: ContentUnitOfWork;
   libraryAssets: ContentAssetReader;
-  files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
-  fileUrls: FileUrls;
+  files: Pick<AssetFiles, 'readyFiles' | 'syncPublicImages'>;
   scheduler: Pick<Scheduler, 'at' | 'cancel'>;
   postTopics: () => PostTopicReader;
   logger?: Logger;
@@ -105,13 +86,15 @@ function isPublishedActivity(settings: unknown): boolean {
   return (settings as { published?: unknown } | null)?.published !== false;
 }
 
+function completionSetting(settings: unknown): JsonValue | null {
+  return (settings as { completion?: JsonValue } | null)?.completion ?? null;
+}
+
 function actorMetadata(actor: Actor): { actorId: string } {
   return { actorId: actor.id };
 }
 
 const TOPIC_IN_USE = 'A topic used by a post cannot be removed';
-const COMMUNITY_READERS: readonly Permission[] = ['communities:read', 'communities:moderate'];
-const contentTypes: ContentType[] = ['course', 'download', 'community', 'event'];
 
 function eventChange(actor: Actor, previous: Event, next: Event): EventMetadata {
   return {
@@ -173,8 +156,7 @@ export class ContentService
   private readonly repo: ContentRepository;
   private readonly uow: ContentUnitOfWork;
   private readonly libraryAssets: ContentAssetReader;
-  private readonly files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
-  private readonly fileUrls: FileUrls;
+  private readonly files: Pick<AssetFiles, 'readyFiles' | 'syncPublicImages'>;
   private readonly scheduler: Pick<Scheduler, 'at' | 'cancel'>;
   private readonly postTopics: () => PostTopicReader;
   private readonly logger: Logger;
@@ -184,7 +166,6 @@ export class ContentService
     this.uow = params.uow;
     this.libraryAssets = params.libraryAssets;
     this.files = params.files;
-    this.fileUrls = params.fileUrls;
     this.scheduler = params.scheduler;
     this.postTopics = params.postTopics;
     this.logger = params.logger ?? noopLogger;
@@ -206,51 +187,6 @@ export class ContentService
     }
   }
 
-  private visibleIds(
-    actor: Actor,
-    permissions: readonly Permission[],
-    what: string,
-  ): string[] | undefined {
-    const wheres = permissions.map((permission) => actor.permissions.where(permission));
-    if (wheres.some((where) => where.org)) {
-      return undefined;
-    }
-    const ids = [...new Set(wheres.flatMap((where) => where.content))];
-    if (ids.length === 0) {
-      this.logger.warn('content list refused', {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        permission: permissions.join(' or '),
-      });
-      throw new ForbiddenError(`You cannot see ${what}`);
-    }
-    return ids;
-  }
-
-  private async withThumbnail<T extends WithThumbnail>(
-    item: T,
-  ): Promise<T & { thumbnailUrl: string | null }> {
-    const [view] = await this.withThumbnails([item]);
-    return view!;
-  }
-
-  private async withThumbnails<T extends WithThumbnail>(
-    items: readonly T[],
-  ): Promise<(T & { thumbnailUrl: string | null })[]> {
-    const gated = items.flatMap((item) =>
-      item.thumbnailAssetId && !shownPublicly(item) ? [{ assetId: item.thumbnailAssetId }] : [],
-    );
-    const links = gated.length > 0 ? await this.files.fileLinks(items[0]!.orgId, gated) : {};
-    return items.map((item) => ({
-      ...item,
-      thumbnailUrl: !item.thumbnailAssetId
-        ? null
-        : shownPublicly(item)
-          ? this.fileUrls.publicImage(item.orgId, item.id, item.thumbnailAssetId)
-          : (links[item.thumbnailAssetId] ?? null),
-    }));
-  }
-
   private syncThumbnail(item: WithThumbnail): Promise<void> {
     return this.files.syncPublicImages(
       item.orgId,
@@ -263,45 +199,8 @@ export class ContentService
     return this.files.syncPublicImages(orgId, id, []);
   }
 
-  private async spaceView(space: SpaceDetail, published: boolean): Promise<SpaceView> {
-    const [view] = await this.spaceViews([space], published);
-    return view!;
-  }
-
-  private async spaceViews(
-    spaces: readonly SpaceDetail[],
-    published: boolean,
-  ): Promise<SpaceView[]> {
-    const gated = published ? [] : spaces.flatMap((space) => spaceImageIds(space));
-    const links =
-      gated.length > 0
-        ? await this.files.fileLinks(
-            spaces[0]!.orgId,
-            gated.map((assetId) => ({ assetId })),
-          )
-        : {};
-    return spaces.map((space) => {
-      const url = (assetId: string | null) =>
-        !assetId
-          ? null
-          : published
-            ? this.fileUrls.publicImage(space.orgId, space.id, assetId)
-            : (links[assetId] ?? null);
-      return {
-        ...space,
-        coverUrl: url(space.coverAssetId),
-        backgroundUrl: url(space.backgroundAssetId),
-        iconUrl: url(space.iconAssetId),
-      };
-    });
-  }
-
   private async communityPublished(orgId: string, communityId: string): Promise<boolean> {
     return (await this.repo.findCommunityById(orgId, communityId))?.status === 'published';
-  }
-
-  private async oneSpaceView(space: SpaceDetail): Promise<SpaceView> {
-    return this.spaceView(space, await this.communityPublished(space.orgId, space.communityId));
   }
 
   private syncSpaceImages(space: Space, published: boolean): Promise<void> {
@@ -312,48 +211,13 @@ export class ContentService
     );
   }
 
-  private async pageWithThumbnails<T extends WithThumbnail>(
-    page: Page<T>,
-  ): Promise<Page<T & { thumbnailUrl: string | null }>> {
-    return { ...page, rows: await this.withThumbnails(page.rows) };
-  }
-
-  private downloadFiles(orgId: string, links: DownloadAsset[]): Promise<DownloadFile[]> {
-    return this.listedFiles(orgId, links);
-  }
-
-  private eventFiles(orgId: string, links: EventAsset[]): Promise<EventFile[]> {
-    return this.listedFiles(orgId, links);
-  }
-
-  private async listedFiles<T extends { assetId: string; displayName: string | null }>(
-    orgId: string,
-    links: T[],
-  ): Promise<(T & ReadyFile & { url: string })[]> {
-    const ready = await this.files.readyFiles(
-      orgId,
-      links.map((link) => link.assetId),
-    );
-    const urls = await this.files.fileLinks(
-      orgId,
-      links.flatMap((link) => {
-        const file = ready[link.assetId];
-        return file ? [{ assetId: link.assetId, saveAs: link.displayName ?? file.filename }] : [];
-      }),
-    );
-    return links.flatMap((link) => {
-      const file = ready[link.assetId];
-      const url = urls[link.assetId];
-      return file && url ? [{ ...link, ...file, url }] : [];
-    });
-  }
-
   private async assertAttachable(
     actor: Actor,
     itemId: string,
     requested: (string | null | undefined)[],
     attached: () => Promise<(string | null)[]>,
     user: string,
+    images = false,
   ): Promise<void> {
     const ids = [...new Set(requested.filter((id): id is string => typeof id === 'string'))];
     if (ids.length === 0) {
@@ -361,21 +225,33 @@ export class ContentService
     }
     const held = new Set(await attached());
     const added = ids.filter((id) => !held.has(id));
-    if (added.length === 0) {
+    const checked = images ? ids : added;
+    if (checked.length === 0) {
       return;
     }
     const orgId = actor.orgId;
     const found = new Map(
-      (await this.libraryAssets.libraryAssetsFor(orgId, added)).map((asset) => [asset.id, asset]),
+      (await this.libraryAssets.libraryAssetsFor(orgId, checked)).map((asset) => [asset.id, asset]),
     );
-    const missing = added.filter((id) => !found.has(id));
+    const missing = checked.filter((id) => !found.has(id));
     if (missing.length > 0) {
       this.logger.warn('library assets refused', { orgId, contentId: itemId, assetIds: missing });
       throw new ConflictError(
         `${user} can only use ready files from the media library. Not available: ${missing.join(', ')}`,
       );
     }
-    if (actor.permissions.has('media:read')) {
+    const notImages = images ? ids.filter((id) => found.get(id)?.kind !== 'image') : [];
+    if (notImages.length > 0) {
+      this.logger.warn('library assets refused — not images', {
+        orgId,
+        contentId: itemId,
+        assetIds: notImages,
+      });
+      throw new ConflictError(
+        `${user} can only use an image from the media library here. Not an image: ${notImages.join(', ')}`,
+      );
+    }
+    if (added.length === 0 || actor.permissions.has('media:read')) {
       return;
     }
     const foreign = added.filter((id) => found.get(id)?.contentId !== itemId);
@@ -458,60 +334,7 @@ export class ContentService
     return this.repo.listCommunitiesWithBundles(orgIds, query);
   }
 
-  async listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>> {
-    const readers: Record<ContentType, readonly Permission[]> = {
-      course: ['courses:read'],
-      download: ['downloads:read'],
-      community: COMMUNITY_READERS,
-      event: ['events:read'],
-    };
-    const asked = query.type?.length ? [...new Set(query.type)] : undefined;
-    const scopes: { type: ContentType; ids?: string[] }[] = [];
-    for (const type of asked ?? contentTypes) {
-      const wheres = readers[type].map((permission) => actor.permissions.where(permission));
-      if (wheres.some((where) => where.org)) {
-        scopes.push({ type });
-        continue;
-      }
-      const ids = [...new Set(wheres.flatMap((where) => where.content))];
-      if (ids.length > 0) {
-        scopes.push({ type, ids });
-      } else if (asked) {
-        this.logger.warn('content list refused', {
-          orgId: actor.orgId,
-          actorId: actor.id,
-          permission: readers[type].join(' or '),
-        });
-        throw new ForbiddenError(`You cannot see ${type}s`);
-      }
-    }
-    if (scopes.length === 0) {
-      this.logger.warn('content list refused', { orgId: actor.orgId, actorId: actor.id });
-      throw new ForbiddenError('You cannot see any content');
-    }
-    return this.repo.listContent(actor.orgId, query, scopes);
-  }
-
-  async listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>> {
-    const ids = this.visibleIds(actor, ['courses:read'], 'courses');
-    return this.pageWithThumbnails(await this.repo.listCourses(actor.orgId, query, ids));
-  }
-
-  async getCourse(id: string, actor: Actor): Promise<CourseView> {
-    const course = await this.findCourse(id, actor);
-    if (!course) {
-      throw new NotFoundError('Course', id);
-    }
-    return course;
-  }
-
-  async findCourse(id: string, actor: Actor): Promise<CourseView | null> {
-    this.require(actor, 'courses:read', id);
-    const course = await this.repo.findCourseById(actor.orgId, id);
-    return course ? this.withThumbnail(course) : null;
-  }
-
-  async createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView> {
+  async createCourse(input: CreateCourseInput, actor: Actor): Promise<Course> {
     this.require(actor, 'courses:write');
     const orgId = actor.orgId;
     const course = await this.uow.run(async ({ content, outbox }) => {
@@ -525,10 +348,10 @@ export class ContentService
       title: course.title,
       actorId: actor.id,
     });
-    return this.withThumbnail(course);
+    return course;
   }
 
-  async updateCourse(id: string, patch: UpdateCourseInput, actor: Actor): Promise<CourseView> {
+  async updateCourse(id: string, patch: UpdateCourseInput, actor: Actor): Promise<Course> {
     this.require(actor, 'courses:write', id);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -537,15 +360,20 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.courseAssetIds(orgId, id),
       'A course',
+      true,
     );
+    const { settings, ...fields } = patch;
     const course = await this.uow.run(async ({ content, outbox }) => {
-      const updated = await content.updateCourse(orgId, id, patch);
+      const updated = await content.updateCourse(orgId, id, fields);
       if (!updated) {
         this.logger.warn('course update rejected — not found', { orgId, courseId: id });
         throw new NotFoundError('Course', id);
       }
-      await outbox.append([contentEvents.courseUpdated.make({ orgId, data: updated })]);
-      return updated;
+      const course: Course = settings
+        ? { ...updated, settings: await content.patchCourseSettings(orgId, id, settings) }
+        : updated;
+      await outbox.append([contentEvents.courseUpdated.make({ orgId, data: course })]);
+      return course;
     });
     this.logger.info('course updated', {
       orgId,
@@ -554,30 +382,7 @@ export class ContentService
       actorId: actor.id,
     });
     await this.syncThumbnail(course);
-    return this.withThumbnail(course);
-  }
-
-  async patchCourseSettings(
-    id: string,
-    value: Partial<CourseSettings>,
-    actor: Actor,
-  ): Promise<CourseSettings> {
-    this.require(actor, 'courses:write', id);
-    const orgId = actor.orgId;
-    const merged = await this.uow.run(async ({ content, outbox }) => {
-      const course = await content.findCourseById(orgId, id);
-      if (!course) {
-        this.logger.warn('course settings patch rejected — not found', { orgId, courseId: id });
-        throw new NotFoundError('Course', id);
-      }
-      const settings = await content.patchCourseSettings(orgId, id, value);
-      await outbox.append([
-        contentEvents.courseUpdated.make({ orgId, data: { ...course, settings } }),
-      ]);
-      return settings;
-    });
-    this.logger.info('course settings patched', { orgId, courseId: id, value, actorId: actor.id });
-    return merged;
+    return course;
   }
 
   async deleteCourse(id: string, actor: Actor): Promise<void> {
@@ -606,96 +411,54 @@ export class ContentService
 
   // --- modules & activities ------------------------------------------------
 
-  async listCourseModules(courseId: string, actor: Actor): Promise<Module[]> {
-    this.require(actor, 'courses:read', courseId);
-    return this.repo.listCourseModules(actor.orgId, courseId);
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null> {
+    return this.repo.findActivity(orgId, activityId);
   }
-  async listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]> {
-    this.require(actor, 'courses:read', courseId);
-    return this.repo.listActivitiesForCourse(actor.orgId, courseId);
-  }
-  async listCourseActivityViews(courseId: string, actor: Actor): Promise<ActivityView[]> {
-    this.require(actor, 'courses:read', courseId);
-    const [activities, links] = await Promise.all([
-      this.repo.listActivitiesForCourse(actor.orgId, courseId),
-      this.repo.listActivityAssetsForCourse(actor.orgId, courseId),
-    ]);
-    const urls = await this.files.fileLinks(
-      actor.orgId,
-      links.map((link) => ({ assetId: link.assetId })),
-    );
-    return activities.map((activity) => ({
-      ...activity,
-      assetUrls: Object.fromEntries(
-        links.flatMap((link) => {
-          const url = urls[link.assetId];
-          return link.activityId === activity.id && url ? [[link.assetId, url]] : [];
-        }),
-      ),
-    }));
-  }
-  async getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView> {
-    this.require(actor, 'courses:read', courseId);
-    const activity = await this.repo.findActivity(actor.orgId, activityId);
-    if (!activity || activity.courseId !== courseId) {
-      throw new NotFoundError('Activity', activityId);
+  async lessonPublished(orgId: string, activityId: string): Promise<boolean> {
+    const activity = await this.repo.findActivity(orgId, activityId);
+    if (!activity || !isPublishedActivity(activity.settings)) {
+      return false;
     }
-    const links = await this.repo.listActivityAssetsForCourse(actor.orgId, courseId, activityId);
-    const urls = await this.files.fileLinks(
-      actor.orgId,
-      links.map((link) => ({ assetId: link.assetId })),
-    );
+    return (await this.repo.findCourseById(orgId, activity.courseId))?.status === 'published';
+  }
+  async findActivityCourseStructure(
+    activityId: string,
+    actor: Actor,
+  ): Promise<ActivityCourseStructure | null> {
+    const orgId = actor.orgId;
+    const [activity] = await this.repo.listActivities(orgId, { ids: [activityId] }, [
+      'published',
+      'completion',
+    ]);
+    if (!activity || !isPublishedActivity(activity.settings)) {
+      return null;
+    }
+    const courseId = activity.courseId;
+    this.require(actor, 'courses:read', courseId);
+    const [course, modules, activities] = await Promise.all([
+      this.repo.findCourseById(orgId, courseId),
+      this.repo.listCourseModules(orgId, courseId),
+      this.repo.listActivities(orgId, { courseIds: [courseId] }, ['published']),
+    ]);
+    if (!course) {
+      return null;
+    }
+    const published = activities.filter((one) => isPublishedActivity(one.settings));
     return {
-      ...activity,
-      assetUrls: Object.fromEntries(
-        links.flatMap((link) => {
-          const url = urls[link.assetId];
-          return url ? [[link.assetId, url]] : [];
-        }),
-      ),
+      courseId,
+      courseStatus: course.status,
+      completion: completionSetting(activity.settings),
+      modules: modules.map((module) => ({
+        id: module.id,
+        activityIds: published.filter((one) => one.moduleId === module.id).map((one) => one.id),
+      })),
     };
   }
-  async listCourseActivityOutline(
-    courseId: string,
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]> {
-    this.require(actor, 'courses:read', courseId);
-    return this.repo.listActivitiesForCourse(actor.orgId, courseId, settingsKeys);
-  }
-  async listActivityOutline(
-    filter: { courseIds?: string[]; ids?: string[] },
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]> {
-    if (filter.courseIds?.length === 0 || filter.ids?.length === 0) {
-      return [];
-    }
-    const activities = await this.repo.listActivities(actor.orgId, filter, settingsKeys);
-    return activities.filter((activity) =>
-      actor.permissions.has('courses:read', activity.courseId),
-    );
-  }
-  async listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]> {
-    this.require(actor, 'courses:read', courseId);
-    return this.repo.listActivityAssetsForCourse(actor.orgId, courseId);
-  }
-  async getActivity(activityId: string, actor: Actor): Promise<Activity | null> {
-    const activity = await this.repo.findActivity(actor.orgId, activityId);
-    if (activity) {
-      this.require(actor, 'courses:read', activity.courseId);
-    }
-    return activity;
-  }
-  async getModule(moduleId: string, actor: Actor): Promise<Module | null> {
-    const module = await this.repo.findModule(actor.orgId, moduleId);
-    if (module) {
-      this.require(actor, 'courses:read', module.courseId);
-    }
-    return module;
+  lookupModule(orgId: string, moduleId: string): Promise<Module | null> {
+    return this.repo.findModule(orgId, moduleId);
   }
 
-  async reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<Module[]> {
+  async reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'courses:write', courseId);
     const orgId = actor.orgId;
     const modules = await this.uow.run(async ({ content, outbox }) => {
@@ -708,13 +471,16 @@ export class ContentService
       courseId,
       moduleIds: modules.map((m) => m.id),
     });
-    return modules;
   }
 
-  async createModule(courseId: string, title: string, actor: Actor): Promise<Module[]> {
+  async createModule(courseId: string, title: string, actor: Actor): Promise<Module> {
     this.require(actor, 'courses:write', courseId);
     const orgId = actor.orgId;
-    const { modules, created } = await this.uow.run(async ({ content, outbox }) => {
+    const created = await this.uow.run(async ({ content, outbox }) => {
+      if (!(await content.findCourseById(orgId, courseId))) {
+        this.logger.warn('module create rejected — course not found', { orgId, courseId });
+        throw new NotFoundError('Course', courseId);
+      }
       const all = await content.createModule(orgId, courseId, title);
       // The list is ordered by seq and the new module is appended at max(seq)+1.
       const module = all.at(-1);
@@ -722,7 +488,7 @@ export class ContentService
         throw new Error('failed to load created module');
       }
       await outbox.append([contentEvents.moduleCreated.make({ orgId, data: module })]);
-      return { modules: all, created: module };
+      return module;
     });
     this.logger.info('module created', {
       orgId,
@@ -731,90 +497,117 @@ export class ContentService
       title,
       actorId: actor.id,
     });
-    return modules;
+    return created;
   }
 
-  async updateModule(
-    courseId: string,
-    moduleId: string,
-    title: string,
-    actor: Actor,
-  ): Promise<Module[]> {
-    this.require(actor, 'courses:write', courseId);
+  private async writableModule(moduleId: string, actor: Actor): Promise<Module> {
+    const module = await this.repo.findModule(actor.orgId, moduleId);
+    if (!module) {
+      this.logger.warn('module not found', { orgId: actor.orgId, moduleId });
+      throw new NotFoundError('Module', moduleId);
+    }
+    this.require(actor, 'courses:write', module.courseId);
+    return module;
+  }
+
+  private async writableActivity(activityId: string, actor: Actor): Promise<Activity> {
+    const activity = await this.repo.findActivity(actor.orgId, activityId);
+    if (!activity) {
+      this.logger.warn('activity not found', { orgId: actor.orgId, activityId });
+      throw new NotFoundError('Activity', activityId);
+    }
+    this.require(actor, 'courses:write', activity.courseId);
+    return activity;
+  }
+
+  async updateModule(moduleId: string, title: string, actor: Actor): Promise<Module> {
+    const { courseId } = await this.writableModule(moduleId, actor);
     const orgId = actor.orgId;
-    const modules = await this.uow.run(async ({ content, outbox }) => {
-      const existing = await content.findModule(orgId, moduleId);
-      if (!existing || existing.courseId !== courseId) {
-        this.logger.warn('module update rejected — not found in course', {
-          orgId,
-          courseId,
-          moduleId,
-        });
-        throw new NotFoundError('Module', moduleId);
-      }
+    const updated = await this.uow.run(async ({ content, outbox }) => {
       const all = await content.updateModule(orgId, courseId, moduleId, title);
       const module = all.find((m) => m.id === moduleId);
       if (!module) {
         throw new NotFoundError('Module', moduleId);
       }
       await outbox.append([contentEvents.moduleUpdated.make({ orgId, data: module })]);
-      return all;
+      return module;
     });
     this.logger.info('module updated', { orgId, courseId, moduleId, title, actorId: actor.id });
-    return modules;
+    return updated;
   }
 
-  async deleteModule(courseId: string, moduleId: string, actor: Actor): Promise<Module[]> {
-    this.require(actor, 'courses:write', courseId);
+  async deleteModule(moduleId: string, actor: Actor): Promise<Module> {
+    const module = await this.writableModule(moduleId, actor);
     const orgId = actor.orgId;
-    const modules = await this.uow.run(async ({ content, outbox }) => {
-      // Snapshot before the delete — the event carries the last known state.
-      const module = await content.findModule(orgId, moduleId);
-      if (!module || module.courseId !== courseId) {
-        this.logger.warn('module delete rejected — not found in course', {
-          orgId,
-          courseId,
-          moduleId,
-        });
-        throw new NotFoundError('Module', moduleId);
-      }
-      const remaining = await content.deleteModule(orgId, courseId, moduleId);
+    const courseId = module.courseId;
+    await this.uow.run(async ({ content, outbox }) => {
+      await content.deleteModule(orgId, courseId, moduleId);
       await outbox.append([contentEvents.moduleDeleted.make({ orgId, data: module })]);
-      return remaining;
     });
     this.logger.info('module deleted', { orgId, courseId, moduleId, actorId: actor.id });
-    return modules;
+    return module;
   }
 
-  async reorderActivities(
-    courseId: string,
-    moduleId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<Module[]> {
-    this.require(actor, 'courses:write', courseId);
+  async reorderActivities(moduleId: string, orderedIds: string[], actor: Actor): Promise<Module> {
+    const { courseId } = await this.writableModule(moduleId, actor);
     const orgId = actor.orgId;
-    const modules = await this.uow.run(async ({ content, outbox }) => {
+    const module = await this.uow.run(async ({ content, outbox }) => {
+      const currentIds = new Set(
+        (await content.listActivities(orgId, { courseIds: [courseId] }, []))
+          .filter((activity) => activity.moduleId === moduleId)
+          .map((activity) => activity.id),
+      );
+      const requestedIds = new Set(orderedIds);
+      if (
+        requestedIds.size !== orderedIds.length ||
+        requestedIds.size !== currentIds.size ||
+        !orderedIds.every((id) => currentIds.has(id))
+      ) {
+        this.logger.warn('activity reorder rejected — id set mismatch', {
+          orgId,
+          moduleId,
+          orderedIds,
+          currentIds: [...currentIds],
+        });
+        throw new ConflictError("Ordered activity ids do not match the module's activities");
+      }
       const reordered = await content.reorderActivities(orgId, courseId, moduleId, orderedIds);
-      const module = reordered.find((m) => m.id === moduleId);
-      if (!module) {
+      const found = reordered.find((m) => m.id === moduleId);
+      if (!found) {
         throw new NotFoundError('Module', moduleId);
       }
-      await outbox.append([contentEvents.activitiesReordered.make({ orgId, data: module })]);
-      return reordered;
+      await outbox.append([contentEvents.activitiesReordered.make({ orgId, data: found })]);
+      return found;
     });
     this.logger.debug('activities reordered', { orgId, courseId, moduleId });
-    return modules;
+    return module;
   }
 
-  async saveActivity(
+  async createActivity(
+    moduleId: string,
+    input: SaveActivityInput,
+    actor: Actor,
+  ): Promise<Activity> {
+    const { courseId } = await this.writableModule(moduleId, actor);
+    return this.storeActivity(courseId, moduleId, input, null, actor);
+  }
+
+  async updateActivity(
+    activityId: string,
+    input: UpdateActivityInput,
+    actor: Actor,
+  ): Promise<Activity> {
+    const existing = await this.writableActivity(activityId, actor);
+    return this.storeActivity(existing.courseId, existing.moduleId, input, existing, actor);
+  }
+
+  private async storeActivity(
     courseId: string,
     moduleId: string,
     input: SaveActivityInput,
-    activityId: string | null,
+    existing: Activity | null,
     actor: Actor,
-  ): Promise<Module[]> {
-    this.require(actor, 'courses:write', courseId);
+  ): Promise<Activity> {
     const orgId = actor.orgId;
     await this.assertAttachable(
       actor,
@@ -823,41 +616,17 @@ export class ContentService
       () => this.courseAssetIds(orgId, courseId),
       'An activity',
     );
-    const { modules, activity } = await this.uow.run(async ({ content, outbox }) => {
-      let wasPublished = false;
-      if (activityId) {
-        const existing = await content.findActivity(orgId, activityId);
-        if (!existing || existing.moduleId !== moduleId || existing.courseId !== courseId) {
-          this.logger.warn('activity update rejected — not found in module', {
-            orgId,
-            courseId,
-            moduleId,
-            activityId,
-          });
-          throw new NotFoundError('Activity', activityId);
-        }
-        wasPublished = isPublishedActivity(existing.settings);
-      } else {
-        const module = await content.findModule(orgId, moduleId);
-        if (!module || module.courseId !== courseId) {
-          this.logger.warn('activity create rejected — module not found in course', {
-            orgId,
-            courseId,
-            moduleId,
-          });
-          throw new NotFoundError('Module', moduleId);
-        }
-      }
-
-      const { modules: all, activity: saved } = await content.saveActivity(
+    const wasPublished = existing ? isPublishedActivity(existing.settings) : false;
+    const activity = await this.uow.run(async ({ content, outbox }) => {
+      const { activity: saved } = await content.saveActivity(
         orgId,
         courseId,
         moduleId,
         input,
-        activityId ?? undefined,
+        existing?.id,
       );
       const events: NewDomainEvent[] = [
-        activityId
+        existing
           ? contentEvents.activityUpdated.make({ orgId, data: saved })
           : contentEvents.activityCreated.make({ orgId, data: saved }),
       ];
@@ -873,41 +642,25 @@ export class ContentService
         }
       }
       await outbox.append(events);
-      return { modules: all, activity: saved };
+      return saved;
     });
-    this.logger.info(activityId ? 'activity updated' : 'activity created', {
+    this.logger.info(existing ? 'activity updated' : 'activity created', {
       orgId,
       courseId,
       moduleId,
       activityId: activity.id,
       actorId: actor.id,
     });
-    return modules;
+    return activity;
   }
 
-  async deleteActivity(
-    courseId: string,
-    moduleId: string,
-    activityId: string,
-    actor: Actor,
-  ): Promise<Module[]> {
-    this.require(actor, 'courses:write', courseId);
+  async deleteActivity(activityId: string, actor: Actor): Promise<Activity> {
+    const activity = await this.writableActivity(activityId, actor);
     const orgId = actor.orgId;
-    const modules = await this.uow.run(async ({ content, outbox }) => {
-      // Snapshot before the delete — the event carries the last known state.
-      const activity = await content.findActivity(orgId, activityId);
-      if (!activity || activity.moduleId !== moduleId || activity.courseId !== courseId) {
-        this.logger.warn('activity delete rejected — not found in module', {
-          orgId,
-          courseId,
-          moduleId,
-          activityId,
-        });
-        throw new NotFoundError('Activity', activityId);
-      }
-      const remaining = await content.deleteActivity(orgId, courseId, moduleId, activityId);
+    const { courseId, moduleId } = activity;
+    await this.uow.run(async ({ content, outbox }) => {
+      await content.deleteActivity(orgId, courseId, moduleId, activityId);
       await outbox.append([contentEvents.activityDeleted.make({ orgId, data: activity })]);
-      return remaining;
     });
     this.logger.info('activity deleted', {
       orgId,
@@ -916,31 +669,12 @@ export class ContentService
       activityId,
       actorId: actor.id,
     });
-    return modules;
+    return activity;
   }
 
   // --- downloads ------------------------------------------------------------
 
-  async listDownloads(query: ListDownloadsQuery, actor: Actor): Promise<Page<DownloadView>> {
-    const ids = this.visibleIds(actor, ['downloads:read'], 'downloads');
-    return this.pageWithThumbnails(await this.repo.listDownloads(actor.orgId, query, ids));
-  }
-
-  async getDownload(id: string, actor: Actor): Promise<DownloadView> {
-    const download = await this.findDownload(id, actor);
-    if (!download) {
-      throw new NotFoundError('Download', id);
-    }
-    return download;
-  }
-
-  async findDownload(id: string, actor: Actor): Promise<DownloadView | null> {
-    this.require(actor, 'downloads:read', id);
-    const download = await this.repo.getDownload(actor.orgId, id);
-    return download ? this.withThumbnail(download) : null;
-  }
-
-  async createDownload(input: CreateDownloadInput, actor: Actor): Promise<DownloadView> {
+  async createDownload(input: CreateDownloadInput, actor: Actor): Promise<Download> {
     this.require(actor, 'downloads:write');
     const orgId = actor.orgId;
     const download = await this.uow.run(async ({ content, outbox }) => {
@@ -954,14 +688,10 @@ export class ContentService
       title: download.title,
       actorId: actor.id,
     });
-    return this.withThumbnail(download);
+    return download;
   }
 
-  async updateDownload(
-    id: string,
-    patch: UpdateDownloadInput,
-    actor: Actor,
-  ): Promise<DownloadView> {
+  async updateDownload(id: string, patch: UpdateDownloadInput, actor: Actor): Promise<Download> {
     this.require(actor, 'downloads:write', id);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -970,6 +700,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.downloadAssetIds(orgId, id),
       'A download',
+      true,
     );
     const download = await this.uow.run(async ({ content, outbox }) => {
       const updated = await content.updateDownload(orgId, id, patch);
@@ -987,7 +718,7 @@ export class ContentService
       actorId: actor.id,
     });
     await this.syncThumbnail(download);
-    return this.withThumbnail(download);
+    return download;
   }
 
   async removeDownload(id: string, actor: Actor): Promise<void> {
@@ -1016,19 +747,11 @@ export class ContentService
 
   // --- download asset links ------------------------------------------------
 
-  async listDownloadAssets(downloadId: string, actor: Actor): Promise<DownloadFile[]> {
-    this.require(actor, 'downloads:read', downloadId);
-    return this.downloadFiles(
-      actor.orgId,
-      await this.repo.listDownloadAssets(actor.orgId, downloadId),
-    );
-  }
-
   async addDownloadAsset(
     downloadId: string,
     input: AddDownloadAssetInput,
     actor: Actor,
-  ): Promise<DownloadFile[]> {
+  ): Promise<void> {
     this.require(actor, 'downloads:write', downloadId);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1038,12 +761,11 @@ export class ContentService
       () => this.downloadAssetIds(orgId, downloadId),
       'A download',
     );
-    const assets = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.addDownloadAsset(orgId, downloadId, input);
       await outbox.append([
         contentEvents.downloadAssetAdded.make({ orgId, data: { downloadId, assets } }),
       ]);
-      return assets;
     });
     this.logger.info('download asset added', {
       orgId,
@@ -1051,25 +773,18 @@ export class ContentService
       assetId: input.assetId,
       actorId: actor.id,
     });
-    return this.downloadFiles(orgId, assets);
   }
 
-  async removeDownloadAsset(
-    downloadId: string,
-    assetId: string,
-    actor: Actor,
-  ): Promise<DownloadFile[]> {
+  async removeDownloadAsset(downloadId: string, assetId: string, actor: Actor): Promise<void> {
     this.require(actor, 'downloads:write', downloadId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.removeDownloadAsset(orgId, downloadId, assetId);
       await outbox.append([
         contentEvents.downloadAssetRemoved.make({ orgId, data: { downloadId, assets } }),
       ]);
-      return assets;
     });
     this.logger.info('download asset removed', { orgId, downloadId, assetId, actorId: actor.id });
-    return this.downloadFiles(orgId, assets);
   }
 
   async renameDownloadAsset(
@@ -1077,30 +792,24 @@ export class ContentService
     assetId: string,
     displayName: string | null,
     actor: Actor,
-  ): Promise<DownloadFile[]> {
+  ): Promise<void> {
     this.require(actor, 'downloads:write', downloadId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.renameDownloadAsset(orgId, downloadId, assetId, displayName);
       await outbox.append([
         contentEvents.downloadAssetRenamed.make({ orgId, data: { downloadId, assets } }),
       ]);
-      return assets;
     });
     this.logger.info('download asset renamed', { orgId, downloadId, assetId, actorId: actor.id });
-    return this.downloadFiles(orgId, assets);
   }
 
   /** The caller must send the COMPLETE ordered set — a partial list would
    *  silently unlink whatever it omitted. */
-  async reorderDownloadAssets(
-    downloadId: string,
-    assetIds: string[],
-    actor: Actor,
-  ): Promise<DownloadFile[]> {
+  async reorderDownloadAssets(downloadId: string, assetIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'downloads:write', downloadId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.listDownloadAssets(orgId, downloadId);
       const currentIds = new Set(current.map((a) => a.assetId));
       const requestedIds = new Set(assetIds);
@@ -1121,43 +830,15 @@ export class ContentService
       await outbox.append([
         contentEvents.downloadAssetsReordered.make({ orgId, data: { downloadId, assets } }),
       ]);
-      return assets;
     });
     this.logger.debug('download assets reordered', { orgId, downloadId });
-    return this.downloadFiles(orgId, assets);
   }
 
-  async listEvents(query: ListEventsQuery, actor: Actor): Promise<Page<EventView>> {
-    const ids = this.visibleIds(actor, ['events:read'], 'events');
-    return this.pageWithThumbnails(await this.repo.listEvents(actor.orgId, query, ids));
+  lookupEvent(orgId: string, eventId: string): Promise<Event | null> {
+    return this.repo.findEventById(orgId, eventId);
   }
 
-  async getEvent(id: string, actor: Actor): Promise<EventView> {
-    const event = await this.findEvent(id, actor);
-    if (!event) {
-      throw new NotFoundError('Event', id);
-    }
-    return event;
-  }
-
-  async findEvent(id: string, actor: Actor): Promise<EventView | null> {
-    this.require(actor, 'events:read', id);
-    const event = await this.repo.findEventById(actor.orgId, id);
-    return event ? this.withThumbnail(event) : null;
-  }
-
-  async findEvents(ids: string[], actor: Actor): Promise<EventView[]> {
-    for (const id of ids) {
-      this.require(actor, 'events:read', id);
-    }
-    if (ids.length === 0) {
-      return [];
-    }
-    const found = await this.repo.findEventsByIds(actor.orgId, ids);
-    return this.withThumbnails(found);
-  }
-
-  async createEvent(input: CreateEventInput, actor: Actor): Promise<EventView> {
+  async createEvent(input: CreateEventInput, actor: Actor): Promise<string> {
     this.require(actor, 'events:write');
     assertEventTimes(input.startsAt, input.endsAt);
     const orgId = actor.orgId;
@@ -1178,10 +859,10 @@ export class ContentService
       title: event.title,
       actorId: actor.id,
     });
-    return this.withThumbnail(event);
+    return event.id;
   }
 
-  async updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<EventView> {
+  async updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', id);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1190,6 +871,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.eventAssetIds(orgId, id),
       'An event',
+      true,
     );
     const { settings, ...fields } = patch;
     const { previous, event } = await this.uow.run(async ({ content, outbox }) => {
@@ -1227,10 +909,9 @@ export class ContentService
     });
     await this.scheduleStartingSoon(orgId, previous, event);
     await this.syncThumbnail(event);
-    return this.withThumbnail(event);
   }
 
-  async cancelEvent(id: string, actor: Actor): Promise<EventView> {
+  async cancelEvent(id: string, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', id);
     const orgId = actor.orgId;
     const event = await this.uow.run(async ({ content, outbox }) => {
@@ -1259,7 +940,6 @@ export class ContentService
     this.logger.info('event canceled', { orgId, eventId: id, actorId: actor.id });
     await this.cancelStartingSoon(orgId, id);
     await this.syncThumbnail(event);
-    return this.withThumbnail(event);
   }
 
   async deleteEvent(id: string, actor: Actor): Promise<void> {
@@ -1367,38 +1047,7 @@ export class ContentService
     }
   }
 
-  async listEventAssets(eventId: string, actor: Actor): Promise<EventFile[]> {
-    this.require(actor, 'events:read', eventId);
-    const orgId = actor.orgId;
-    if (!(await this.repo.findEventById(orgId, eventId))) {
-      throw new NotFoundError('Event', eventId);
-    }
-    return this.eventFiles(orgId, await this.repo.listEventAssets(orgId, eventId));
-  }
-
-  async eventFilesFor(eventIds: string[], actor: Actor): Promise<Record<string, EventFile[]>> {
-    for (const id of eventIds) {
-      this.require(actor, 'events:read', id);
-    }
-    const byEvent: Record<string, EventFile[]> = Object.fromEntries(eventIds.map((id) => [id, []]));
-    if (eventIds.length === 0) {
-      return byEvent;
-    }
-    const files = await this.eventFiles(
-      actor.orgId,
-      await this.repo.listEventAssetsFor(actor.orgId, eventIds),
-    );
-    for (const file of files) {
-      byEvent[file.eventId]?.push(file);
-    }
-    return byEvent;
-  }
-
-  async addEventAsset(
-    eventId: string,
-    input: AddEventAssetInput,
-    actor: Actor,
-  ): Promise<EventFile[]> {
+  async addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1408,26 +1057,38 @@ export class ContentService
       () => this.eventAssetIds(orgId, eventId),
       'An event',
     );
-    const assets = await this.uow.run(({ content }) =>
-      content.addEventAsset(orgId, eventId, input),
-    );
+    await this.uow.run(async ({ content, outbox }) => {
+      const assets = await content.addEventAsset(orgId, eventId, input);
+      await outbox.append([
+        contentEvents.eventAssetAdded.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
+    });
     this.logger.info('event asset added', {
       orgId,
       eventId,
       assetId: input.assetId,
       actorId: actor.id,
     });
-    return this.eventFiles(orgId, assets);
   }
 
-  async removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<EventFile[]> {
+  async removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(({ content }) =>
-      content.removeEventAsset(orgId, eventId, assetId),
-    );
+    await this.uow.run(async ({ content, outbox }) => {
+      const assets = await content.removeEventAsset(orgId, eventId, assetId);
+      await outbox.append([
+        contentEvents.eventAssetRemoved.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
+    });
     this.logger.info('event asset removed', { orgId, eventId, assetId, actorId: actor.id });
-    return this.eventFiles(orgId, assets);
   }
 
   async renameEventAsset(
@@ -1435,24 +1096,26 @@ export class ContentService
     assetId: string,
     displayName: string | null,
     actor: Actor,
-  ): Promise<EventFile[]> {
+  ): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(({ content }) =>
-      content.renameEventAsset(orgId, eventId, assetId, displayName),
-    );
+    await this.uow.run(async ({ content, outbox }) => {
+      const assets = await content.renameEventAsset(orgId, eventId, assetId, displayName);
+      await outbox.append([
+        contentEvents.eventAssetRenamed.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
+    });
     this.logger.info('event asset renamed', { orgId, eventId, assetId, actorId: actor.id });
-    return this.eventFiles(orgId, assets);
   }
 
-  async reorderEventAssets(
-    eventId: string,
-    assetIds: string[],
-    actor: Actor,
-  ): Promise<EventFile[]> {
+  async reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(async ({ content }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.listEventAssets(orgId, eventId);
       if (
         !sameIdSet(
@@ -1467,31 +1130,19 @@ export class ContentService
         });
         throw new ConflictError("Ordered asset ids does not match the event's current assets");
       }
-      return content.reorderEventAssets(orgId, eventId, assetIds);
+      const assets = await content.reorderEventAssets(orgId, eventId, assetIds);
+      await outbox.append([
+        contentEvents.eventAssetsReordered.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
     });
     this.logger.debug('event assets reordered', { orgId, eventId });
-    return this.eventFiles(orgId, assets);
   }
 
   // --- bundles --------------------------------------------------------------
-
-  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>> {
-    this.require(actor, 'bundles:read');
-    return this.repo.listBundles(actor.orgId, query);
-  }
-
-  async getBundle(id: string, actor: Actor): Promise<Bundle> {
-    const bundle = await this.findBundle(id, actor);
-    if (!bundle) {
-      throw new NotFoundError('Bundle', id);
-    }
-    return bundle;
-  }
-
-  async findBundle(id: string, actor: Actor): Promise<Bundle | null> {
-    this.require(actor, 'bundles:read');
-    return this.repo.findBundleById(actor.orgId, id);
-  }
 
   async createBundle(input: CreateBundleInput, actor: Actor): Promise<Bundle> {
     this.require(actor, 'bundles:write');
@@ -1566,37 +1217,28 @@ export class ContentService
     this.logger.info('bundle deleted', { orgId, bundleId: id, actorId: actor.id });
   }
 
-  async listBundleItems(bundleId: string, actor: Actor): Promise<BundleItem[]> {
-    this.require(actor, 'bundles:read');
-    return this.repo.listBundleItems(actor.orgId, bundleId);
-  }
-
-  async addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]> {
+  async addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<void> {
     this.require(actor, 'bundles:write');
     const orgId = actor.orgId;
-    const items = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const all = await content.addBundleItem(orgId, bundleId, contentId);
       await outbox.append([
         contentEvents.bundleItemAdded.make({ orgId, data: { bundleId, items: all } }),
       ]);
-      return all;
     });
     this.logger.info('bundle item added', { orgId, bundleId, contentId, actorId: actor.id });
-    return items;
   }
 
-  async removeBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]> {
+  async removeBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<void> {
     this.require(actor, 'bundles:write');
     const orgId = actor.orgId;
-    const items = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const all = await content.removeBundleItem(orgId, bundleId, contentId);
       await outbox.append([
         contentEvents.bundleItemRemoved.make({ orgId, data: { bundleId, items: all } }),
       ]);
-      return all;
     });
     this.logger.info('bundle item removed', { orgId, bundleId, contentId, actorId: actor.id });
-    return items;
   }
 
   private async spaceUpdates(
@@ -1640,77 +1282,24 @@ export class ContentService
     return { accessRule, capacity, settings };
   }
 
-  async listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityView>> {
-    const ids = this.visibleIds(actor, COMMUNITY_READERS, 'communities');
-    return this.pageWithThumbnails(await this.repo.listCommunities(actor.orgId, query, ids));
-  }
-
-  async getCommunity(id: string, actor: Actor): Promise<CommunityView> {
-    const community = await this.findCommunity(id, actor);
-    if (!community) {
-      throw new NotFoundError('Community', id);
-    }
-    return community;
-  }
-
-  async findCommunity(id: string, actor: Actor): Promise<CommunityView | null> {
-    this.requireAny(actor, COMMUNITY_READERS, id);
-    const community = await this.repo.findCommunityById(actor.orgId, id);
-    return community ? this.withThumbnail(community) : null;
-  }
-
   communitiesWithDigest(): Promise<CommunityDigest[]> {
     return this.repo.communitiesWithDigest();
   }
 
-  async listCommunitiesById(ids: string[], actor: Actor): Promise<Community[]> {
-    if (!actor.permissions.anywhere('communities:read')) {
-      this.logger.warn('content list refused', {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        permission: 'communities:read',
-      });
-      throw new ForbiddenError('You cannot see communities');
-    }
-    const visible = ids.filter((id) => actor.permissions.has('communities:read', id));
-    return visible.length ? this.repo.findCommunitiesByIds(actor.orgId, visible) : [];
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null> {
+    return this.repo.findSpace(orgId, spaceId);
   }
 
-  async getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null> {
-    const space = await this.repo.findSpace(actor.orgId, spaceId);
-    if (!space) {
-      return null;
-    }
-    this.require(actor, 'communities:read', space.communityId);
-    return this.oneSpaceView(space);
+  lookupSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]> {
+    return this.repo.listSpaces(orgId, communityId);
   }
 
-  async getCommunitySpace(communityId: string, spaceId: string, actor: Actor): Promise<SpaceView> {
-    this.require(actor, 'communities:read', communityId);
-    const space = await this.repo.findSpace(actor.orgId, spaceId);
-    if (space?.communityId !== communityId) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    return this.oneSpaceView(space);
-  }
-
-  async listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]> {
-    this.requireAny(actor, COMMUNITY_READERS, communityId);
-    const community = await this.repo.findCommunityById(actor.orgId, communityId);
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const spaces = await this.repo.listSpaces(actor.orgId, communityId);
-    return this.spaceViews(spaces, community.status === 'published');
-  }
-
-  async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {
-    this.require(actor, 'communities:read', communityId);
-    const community = await this.repo.findCommunityById(actor.orgId, communityId);
+  async getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null> {
+    const community = await this.repo.findCommunityById(orgId, communityId);
     return community?.settings.dm ?? null;
   }
 
-  async createCommunity(input: CreateCommunityInput, actor: Actor): Promise<CommunityView> {
+  async createCommunity(input: CreateCommunityInput, actor: Actor): Promise<string> {
     this.require(actor, 'communities:write');
     const orgId = actor.orgId;
     const community = await this.uow.run(async ({ content, outbox }) => {
@@ -1729,14 +1318,10 @@ export class ContentService
       communityId: community.id,
       actorId: actor.id,
     });
-    return this.withThumbnail(community);
+    return community.id;
   }
 
-  async updateCommunity(
-    id: string,
-    patch: UpdateCommunityInput,
-    actor: Actor,
-  ): Promise<CommunityView> {
+  async updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<void> {
     this.require(actor, 'communities:write', id);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1745,9 +1330,13 @@ export class ContentService
       [patch.thumbnailAssetId],
       async () => [(await this.repo.findCommunityById(orgId, id))?.thumbnailAssetId ?? null],
       'A community',
+      true,
     );
+    const { settings, ...fields } = patch;
     const community = await this.uow.run(async ({ content, outbox }) => {
-      const updated = await content.updateCommunity(orgId, id, patch);
+      const changed = await content.updateCommunity(orgId, id, fields);
+      const updated =
+        changed && settings ? await content.patchCommunitySettings(orgId, id, settings) : changed;
       if (!updated) {
         this.logger.warn('community update rejected — not found', {
           orgId,
@@ -1765,7 +1354,12 @@ export class ContentService
       ]);
       return updated;
     });
-    this.logger.info('community updated', { orgId, communityId: id, actorId: actor.id });
+    this.logger.info('community updated', {
+      orgId,
+      communityId: id,
+      fields: Object.keys(patch),
+      actorId: actor.id,
+    });
     await this.syncThumbnail(community);
     if (patch.status !== undefined) {
       const spaces = await this.repo.listSpaces(orgId, id);
@@ -1773,15 +1367,6 @@ export class ContentService
         spaces.map((space) => this.syncSpaceImages(space, community.status === 'published')),
       );
     }
-    return this.withThumbnail(community);
-  }
-
-  publishCommunity(id: string, actor: Actor): Promise<CommunityView> {
-    return this.updateCommunity(id, { status: 'published' }, actor);
-  }
-
-  unpublishCommunity(id: string, actor: Actor): Promise<CommunityView> {
-    return this.updateCommunity(id, { status: 'draft' }, actor);
   }
 
   async deleteCommunity(id: string, actor: Actor): Promise<void> {
@@ -1819,45 +1404,7 @@ export class ContentService
     await Promise.all(spaceIds.map((spaceId) => this.files.syncPublicImages(orgId, spaceId, [])));
   }
 
-  async patchCommunitySettings(
-    id: string,
-    patch: PatchCommunitySettingsInput,
-    actor: Actor,
-  ): Promise<CommunityView> {
-    this.require(actor, 'communities:write', id);
-    const orgId = actor.orgId;
-    const community = await this.uow.run(async ({ content, outbox }) => {
-      const updated = await content.patchCommunitySettings(orgId, id, patch);
-      if (!updated) {
-        this.logger.warn('community settings patch rejected — not found', {
-          orgId,
-          communityId: id,
-          actorId: actor.id,
-        });
-        throw new NotFoundError('Community', id);
-      }
-      await outbox.append([
-        contentEvents.communityUpdated.make({
-          orgId,
-          data: updated,
-          metadata: actorMetadata(actor),
-        }),
-      ]);
-      return updated;
-    });
-    this.logger.info('community settings patched', {
-      orgId,
-      communityId: id,
-      actorId: actor.id,
-    });
-    return this.withThumbnail(community);
-  }
-
-  async createSpace(
-    communityId: string,
-    input: CreateSpaceInput,
-    actor: Actor,
-  ): Promise<SpaceView> {
+  async createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<string> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
     const resolved = this.resolvedSpace(input);
@@ -1892,16 +1439,21 @@ export class ContentService
       spaceId: space.id,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
+    return space.id;
   }
 
-  async updateSpace(
-    communityId: string,
-    spaceId: string,
-    patch: UpdateSpaceInput,
-    actor: Actor,
-  ): Promise<SpaceView> {
-    this.require(actor, 'communities:write', communityId);
+  private async writableSpaceCommunity(spaceId: string, actor: Actor): Promise<string> {
+    const space = await this.repo.findSpace(actor.orgId, spaceId);
+    if (!space) {
+      this.logger.warn('space not found', { orgId: actor.orgId, spaceId });
+      throw new NotFoundError('Space', spaceId);
+    }
+    this.require(actor, 'communities:write', space.communityId);
+    return space.communityId;
+  }
+
+  async updateSpace(spaceId: string, patch: UpdateSpaceInput, actor: Actor): Promise<void> {
+    const communityId = await this.writableSpaceCommunity(spaceId, actor);
     const orgId = actor.orgId;
     await this.assertAttachable(
       actor,
@@ -1912,6 +1464,7 @@ export class ContentService
         return current ? spaceImageIds(current) : [];
       },
       'A space',
+      true,
     );
     const space = await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
@@ -1944,13 +1497,11 @@ export class ContentService
       return updated;
     });
     this.logger.info('space updated', { orgId, communityId, spaceId, actorId: actor.id });
-    const published = await this.communityPublished(orgId, communityId);
-    await this.syncSpaceImages(space, published);
-    return this.spaceView(space, published);
+    await this.syncSpaceImages(space, await this.communityPublished(orgId, communityId));
   }
 
-  async deleteSpace(communityId: string, spaceId: string, actor: Actor): Promise<void> {
-    this.require(actor, 'communities:write', communityId);
+  async deleteSpace(spaceId: string, actor: Actor): Promise<void> {
+    const communityId = await this.writableSpaceCommunity(spaceId, actor);
     const orgId = actor.orgId;
     await this.uow.run(async ({ content, outbox }) => {
       const space = await content.findSpace(orgId, spaceId);
@@ -1979,14 +1530,10 @@ export class ContentService
     await this.files.syncPublicImages(orgId, spaceId, []);
   }
 
-  async reorderSpaces(
-    communityId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<SpaceView[]> {
+  async reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
-    const spaces = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const community = await content.findCommunityById(orgId, communityId);
       if (!community) {
         this.logger.warn('spaces reorder rejected — community not found', {
@@ -2013,20 +1560,12 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return reordered;
     });
     this.logger.info('spaces reordered', { orgId, communityId, actorId: actor.id });
-    const published = await this.communityPublished(orgId, communityId);
-    return this.spaceViews(spaces, published);
   }
 
-  async setSpaceTopics(
-    communityId: string,
-    spaceId: string,
-    input: SetSpaceTopicsInput,
-    actor: Actor,
-  ): Promise<SpaceView> {
-    this.require(actor, 'communities:write', communityId);
+  async setSpaceTopics(spaceId: string, input: SetSpaceTopicsInput, actor: Actor): Promise<void> {
+    const communityId = await this.writableSpaceCommunity(spaceId, actor);
     const orgId = actor.orgId;
     const names = input.topics.map((topic) => topic.name);
     if (new Set(names).size !== names.length) {
@@ -2053,7 +1592,7 @@ export class ContentService
     ) {
       throw new ConflictError(TOPIC_IN_USE);
     }
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const locked = await content.lockSpace(orgId, spaceId);
       if (!locked || locked.communityId !== communityId) {
         throw notFound();
@@ -2066,21 +1605,14 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space topics set', { orgId, communityId, spaceId, actorId: actor.id });
-    return this.oneSpaceView(space);
   }
 
-  async addSpaceLink(
-    communityId: string,
-    spaceId: string,
-    contentId: string,
-    actor: Actor,
-  ): Promise<SpaceView> {
-    this.require(actor, 'communities:write', communityId);
+  async addSpaceLink(spaceId: string, contentId: string, actor: Actor): Promise<void> {
+    const communityId = await this.writableSpaceCommunity(spaceId, actor);
     const orgId = actor.orgId;
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
       if (!current || current.communityId !== communityId) {
         this.logger.warn('space link add rejected — space not found', {
@@ -2102,7 +1634,6 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space link added', {
       orgId,
@@ -2111,18 +1642,12 @@ export class ContentService
       contentId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
   }
 
-  async removeSpaceLink(
-    communityId: string,
-    spaceId: string,
-    linkId: string,
-    actor: Actor,
-  ): Promise<SpaceView> {
-    this.require(actor, 'communities:write', communityId);
+  async removeSpaceLink(spaceId: string, linkId: string, actor: Actor): Promise<void> {
+    const communityId = await this.writableSpaceCommunity(spaceId, actor);
     const orgId = actor.orgId;
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
       if (!current || current.communityId !== communityId) {
         this.logger.warn('space link remove rejected — space not found', {
@@ -2141,7 +1666,6 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space link removed', {
       orgId,
@@ -2150,18 +1674,12 @@ export class ContentService
       linkId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
   }
 
-  async reorderSpaceLinks(
-    communityId: string,
-    spaceId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<SpaceView> {
-    this.require(actor, 'communities:write', communityId);
+  async reorderSpaceLinks(spaceId: string, orderedIds: string[], actor: Actor): Promise<void> {
+    const communityId = await this.writableSpaceCommunity(spaceId, actor);
     const orgId = actor.orgId;
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
       if (!current || current.communityId !== communityId) {
         this.logger.warn('space links reorder rejected — space not found', {
@@ -2188,7 +1706,6 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space links reordered', {
       orgId,
@@ -2196,6 +1713,5 @@ export class ContentService
       spaceId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
   }
 }

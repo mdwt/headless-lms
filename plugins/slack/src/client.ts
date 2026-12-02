@@ -32,6 +32,10 @@ async function slackApi<T extends SlackEnvelope>(
   return body;
 }
 
+export async function authTest(ctx: SlackClientCtx): Promise<void> {
+  await slackApi<SlackEnvelope>(ctx, "auth.test", { method: "POST" });
+}
+
 export async function postMessage(
   ctx: SlackClientCtx,
   args: { channel: string; text: string; blocks?: unknown[] },

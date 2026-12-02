@@ -1,11 +1,4 @@
-import type {
-  Asset,
-  AssetView,
-  AssetsQuery,
-  Page,
-  RequestUploadInput,
-  UploadTicket,
-} from './model.js';
+import type { Asset, RequestUploadInput } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import type { AssetKind, ContentType } from '../types/index.js';
@@ -40,36 +33,25 @@ export interface ReadyFile {
   size: number;
 }
 
-export interface FileLinkRequest {
-  assetId: string;
-  /** Download the file under this name instead of showing it. */
-  saveAs?: string;
-}
-
 export interface AssetFiles {
   /** Ready files of the org among these ids, with what a download shows of them. */
   readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>>;
-  /** Signed storage links to the ready files of the org among these, keyed by asset id,
-   *  for a caller that has already checked access. */
-  fileLinks(orgId: string, files: readonly FileLinkRequest[]): Promise<Record<string, string>>;
   syncPublicImages(orgId: string, ownerId: string, assetIds: readonly string[]): Promise<void>;
 }
 
-export interface MemberUploadInput {
-  filename: string;
-  contentType: string;
+export interface PendingUpload {
+  asset: Asset;
+  uploadUrl: string;
+  method: 'PUT';
+  expiresInSeconds: number;
+  headers: Record<string, string>;
 }
 
 export interface AssetsService
   extends MemberImageReader, MemberUploadReader, LibraryAssetReader, AssetFiles {
-  requestUpload(input: RequestUploadInput, actor: Actor): Promise<UploadTicket>;
-  requestMemberUpload(input: MemberUploadInput, actor: Actor): Promise<UploadTicket>;
-  confirm(id: string, actor: Actor): Promise<AssetView>;
-  confirmOwn(id: string, actor: Actor): Promise<AssetView>;
-  list(query: AssetsQuery, actor: Actor): Promise<Page<AssetView>>;
-  get(id: string, actor: Actor): Promise<AssetView>;
+  requestUpload(input: RequestUploadInput, actor: Actor): Promise<PendingUpload>;
+  confirm(id: string, actor: Actor): Promise<Asset>;
   remove(id: string, actor: Actor): Promise<void>;
-  removeOwn(id: string, actor: Actor): Promise<void>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
 }
 
@@ -87,7 +69,6 @@ export interface OrgDirectory {
 
 export interface AssetsRepository {
   insert(orgId: string, asset: Asset): Promise<Asset>;
-  list(orgId: string, query: AssetsQuery): Promise<Page<Asset>>;
   findById(orgId: string, id: string): Promise<Asset | null>;
   findByIds(orgId: string, ids: string[]): Promise<Asset[]>;
   markReady(

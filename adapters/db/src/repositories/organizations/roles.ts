@@ -5,10 +5,11 @@ import {
   type ActorFacts,
   type AssignmentRow,
   type CallerFacts,
+  type Invitee,
   type StoredOrgRole,
 } from "@headless-lms/core/organizations";
 import type { ContentType, Level, Permission, RoleAssignment } from "@headless-lms/core/types";
-import { orgUsers } from "../../schema/organizations.js";
+import { invites, orgUsers } from "../../schema/organizations.js";
 import { orgRoles, roleAssignments } from "../../schema/roles.js";
 
 type RoleRow = typeof orgRoles.$inferSelect;
@@ -234,19 +235,6 @@ export async function assignmentsOfMany(
   return out;
 }
 
-export async function holdersOn(
-  db: NodePgDatabase,
-  orgId: string,
-  contentId: string,
-): Promise<RoleAssignment[]> {
-  const rows = await db
-    .select()
-    .from(roleAssignments)
-    .where(and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.contentId, contentId)))
-    .orderBy(roleAssignments.createdAt, roleAssignments.orgUserId);
-  return rows.map(toAssignment);
-}
-
 export async function holdersOf(
   db: NodePgDatabase,
   orgId: string,
@@ -338,38 +326,56 @@ export async function removeItemRole(
   return row ? toAssignment(row) : null;
 }
 
+export async function pendingInviteEmails(
+  db: NodePgDatabase,
+  orgId: string,
+  roleKey: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ email: sql<string>`lower(${invites.email})` })
+    .from(invites)
+    .where(
+      and(eq(invites.orgId, orgId), eq(invites.roleKey, roleKey), eq(invites.status, "pending")),
+    );
+  return rows.map((row) => row.email);
+}
+
 export async function countHolders(
   db: NodePgDatabase,
   orgId: string,
   roleKey: string,
-  contentType?: ContentType | "org",
+  level: ContentType | "org" | undefined,
+  invitees: readonly Invitee[],
 ): Promise<number> {
-  const level =
-    contentType === undefined
-      ? undefined
-      : contentType === "org"
-        ? isNull(roleAssignments.contentId)
-        : eq(roleAssignments.contentType, contentType);
-  const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(roleAssignments)
-    .where(and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.roleKey, roleKey), level));
-  return row?.n ?? 0;
-}
-
-export async function holderCounts(
-  db: NodePgDatabase,
-  orgId: string,
-): Promise<Record<string, number>> {
-  const rows = await db
-    .select({
-      roleKey: roleAssignments.roleKey,
-      n: sql<number>`count(distinct ${roleAssignments.orgUserId})::int`,
-    })
-    .from(roleAssignments)
-    .where(eq(roleAssignments.orgId, orgId))
-    .groupBy(roleAssignments.roleKey);
-  return Object.fromEntries(rows.map((row) => [row.roleKey, row.n]));
+  const atLevel =
+    level === undefined
+      ? sql``
+      : level === "org"
+        ? sql`and ra.content_id is null`
+        : sql`and ra.content_type = ${level}`;
+  const invited =
+    level === undefined || level === "org"
+      ? sql`
+        union all
+        select coalesce(ou.id, 'invite:' || lower(i.email))
+        from invites i
+        left join unnest(
+          ${sql.param(invitees.map((invitee) => invitee.email.toLowerCase()))}::text[],
+          ${sql.param(invitees.map((invitee) => invitee.userId))}::text[]
+        ) as known(email, user_id) on known.email = lower(i.email)
+        left join org_users ou on ou.org_id = i.org_id and ou.user_id = known.user_id
+        where i.org_id = ${orgId} and i.role = ${roleKey} and i.status = 'pending'`
+      : sql``;
+  const result = await db.execute<{ n: number }>(sql`
+    select count(distinct h.holder)::int as n
+    from (
+      select ra.org_user_id as holder
+      from role_assignments ra
+      where ra.org_id = ${orgId} and ra.role_key = ${roleKey} ${atLevel}
+      ${invited}
+    ) h
+  `);
+  return result.rows[0]?.n ?? 0;
 }
 
 export async function ownerOrgUserId(db: NodePgDatabase, orgId: string): Promise<string | null> {

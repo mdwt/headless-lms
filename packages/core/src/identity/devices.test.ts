@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DevicesServiceImpl } from './devices.js';
-import type { IdentityRepository } from './ports.js';
+import type { IdentityRepository, IdentityUnitOfWork } from './ports.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
 import type { DeviceView, PushConfig } from '../types/index.js';
@@ -13,7 +13,8 @@ const PUSH: PushConfig = {
   webpush: { publicKey: 'BPub', privateKey: 'priv', subject: 'mailto:ops@example.com' },
 };
 
-function harness(push: PushConfig = PUSH) {
+function harness(push: PushConfig = PUSH, failAppend = false) {
+  const events: { type: string; data: unknown }[] = [];
   const rows: (DeviceView & { userId: string; createdAt: Date })[] = [];
   let next = 1;
   const repo: Pick<
@@ -58,7 +59,31 @@ function harness(push: PushConfig = PUSH) {
       }
     },
   };
-  return { service: new DevicesServiceImpl({ repo, push }), rows };
+  const uow: IdentityUnitOfWork = {
+    run: async (fn) => {
+      const saved = rows.map((row) => ({ ...row }));
+      const pending: typeof events = [];
+      try {
+        const result = await fn({
+          identity: repo as IdentityRepository,
+          outbox: {
+            append: async (batch) => {
+              if (failAppend) {
+                throw new Error('outbox failed');
+              }
+              pending.push(...(batch as unknown as typeof events));
+            },
+          },
+        });
+        events.push(...pending);
+        return result;
+      } catch (err) {
+        rows.splice(0, rows.length, ...saved);
+        throw err;
+      }
+    },
+  };
+  return { service: new DevicesServiceImpl({ repo, uow, push }), rows, events };
 }
 
 const sarah = { ...actorWith({ id: 'ou_sarah', orgId: 'org_1' }), userId: 'usr_sarah' };
@@ -96,11 +121,10 @@ describe('devices', () => {
   });
 
   it('moves a token registered by another person to the caller', async () => {
-    const { service } = harness();
+    const { service, rows } = harness();
     await service.register(iphone, sarah);
     await service.register(iphone, james);
-    await expect(service.list(sarah)).resolves.toEqual([]);
-    await expect(service.list(james)).resolves.toMatchObject([{ id: 'dev_1' }]);
+    expect(rows.map((row) => [row.id, row.userId])).toEqual([['dev_1', 'usr_james']]);
   });
 
   it('stores web push keys with a browser subscription', async () => {
@@ -161,11 +185,11 @@ describe('devices', () => {
   });
 
   it('removes only the caller’s own device', async () => {
-    const { service } = harness();
+    const { service, rows } = harness();
     const device = await service.register(iphone, sarah);
     await expect(service.remove(device.id, james)).rejects.toBeInstanceOf(NotFoundError);
     await service.remove(device.id, sarah);
-    await expect(service.list(sarah)).resolves.toEqual([]);
+    expect(rows).toEqual([]);
   });
 
   it('gives the push channel only the devices seen since the cutoff', async () => {
@@ -202,5 +226,45 @@ describe('devices', () => {
     await service.removeDead('org_1', ['dev_1']);
     await service.removeDead('org_1', []);
     expect(rows.map((row) => row.id)).toEqual(['dev_2']);
+  });
+
+  it('emits identity.device.registered without the token, and identity.devices.removed', async () => {
+    const { service, events } = harness();
+    const device = await service.register(iphone, sarah);
+    await service.register({ provider: 'fcm', token: 'android-1' }, sarah);
+    await service.remove(device.id, sarah);
+    await service.removeDead('org_1', ['dev_2']);
+    expect(events.map((event) => [event.type, event.data])).toEqual([
+      [
+        'identity.device.registered',
+        {
+          id: 'dev_1',
+          userId: 'usr_sarah',
+          provider: 'apns',
+          appId: 'com.spanishin90days.app',
+          environment: 'production',
+        },
+      ],
+      [
+        'identity.device.registered',
+        { id: 'dev_2', userId: 'usr_sarah', provider: 'fcm', appId: null, environment: null },
+      ],
+      ['identity.devices.removed', { userId: 'usr_sarah', deviceIds: ['dev_1'] }],
+      ['identity.devices.removed', { userId: null, deviceIds: ['dev_2'] }],
+    ]);
+  });
+
+  it('rolls each device write back when its event cannot be saved', async () => {
+    const ok = harness();
+    const device = await ok.service.register(iphone, sarah);
+    const { service, rows, events } = harness(PUSH, true);
+    rows.push({ ...ok.rows[0]! });
+    await expect(service.register({ provider: 'fcm', token: 'android-1' }, sarah)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(service.remove(device.id, sarah)).rejects.toThrow('outbox failed');
+    await expect(service.removeDead('org_1', [device.id])).rejects.toThrow('outbox failed');
+    expect(rows.map((row) => row.id)).toEqual([device.id]);
+    expect(events).toEqual([]);
   });
 });

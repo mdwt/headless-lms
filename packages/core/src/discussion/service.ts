@@ -3,40 +3,31 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.j
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import type { EffectivePermissions } from '../shared/actor.js';
-import type { Comment, CommentReport, CommentSettings } from './model.js';
-import type { Activity, ActivitySettings, MentionView, Post, SpaceDetail } from '../types/index.js';
+import type { Comment, CommentFlag, CommentSettings } from './model.js';
 import type {
-  CommentsConfig,
-  CommentView,
-  ListCommentsQuery,
-  Page,
-  ReactionEmoji,
-} from './types.js';
-import { activityTitle } from '../content/index.js';
+  Activity,
+  ActivitySettings,
+  CommentFlagResolution,
+  Post,
+  SpaceAggregate,
+} from '../types/index.js';
+import type { CommentsConfig, ReactionEmoji } from './types.js';
 import type {
-  ActivityComments,
   ActivityGetter,
   Actor,
   AuthorPermissionReader,
-  AuthorProfileReader,
-  CommentReactions,
-  CommentWithin,
+  OrgUserReader,
   CommunityAccess,
   ContentAccessReader,
-  CommentsPage,
   DiscussionRepository,
   DiscussionService,
   DiscussionUnitOfWork,
-  PageQuery,
   PostCommentInput,
   PostService,
 } from './ports.js';
 import { discussionEvents } from './events.js';
-import { authorView, authorsById } from './authors.js';
-import { keepAllowed, mentionTokens, mentionViews } from './mentions.js';
-import { skipsReview, teamBadge } from './rules.js';
-import type { FileUrls } from '../assets/index.js';
-import type { OrgUserProfile } from '../organizations/index.js';
+import { keepAllowed, mentionTokens } from './mentions.js';
+import { skipsReview } from './rules.js';
 
 /** A course with no stored settings. Discussion is opt-in, so the common case
  *  persists no row at all and every existing course stays silent. */
@@ -47,11 +38,9 @@ export const DEFAULT_SETTINGS = {
   reactions: true,
 } as const satisfies CommentSettings;
 
-const EMPTY_REACTIONS: CommentReactions = { reactions: {} };
-
 type Where =
   | { kind: 'course'; courseId: string; activity: Activity }
-  | { kind: 'post'; communityId: string; post: Post; space: SpaceDetail };
+  | { kind: 'post'; communityId: string; post: Post; space: SpaceAggregate };
 
 export type DiscussionServiceParams = {
   repo: DiscussionRepository;
@@ -60,9 +49,8 @@ export type DiscussionServiceParams = {
   posts: Pick<PostService, 'visible' | 'find'>;
   spaces: Pick<CommunityAccess, 'spaceOpenersAmong'>;
   authors: AuthorPermissionReader;
-  profiles: AuthorProfileReader;
+  orgUsers: OrgUserReader;
   uow: DiscussionUnitOfWork;
-  fileUrls: FileUrls;
   logger?: Logger;
 };
 
@@ -73,9 +61,8 @@ export class DiscussionServiceImpl implements DiscussionService {
   private readonly posts: Pick<PostService, 'visible' | 'find'>;
   private readonly spaces: Pick<CommunityAccess, 'spaceOpenersAmong'>;
   private readonly authors: AuthorPermissionReader;
-  private readonly profiles: AuthorProfileReader;
+  private readonly orgUsers: OrgUserReader;
   private readonly uow: DiscussionUnitOfWork;
-  private readonly fileUrls: FileUrls;
   private readonly logger: Logger;
 
   constructor(params: DiscussionServiceParams) {
@@ -85,9 +72,8 @@ export class DiscussionServiceImpl implements DiscussionService {
     this.posts = params.posts;
     this.spaces = params.spaces;
     this.authors = params.authors;
-    this.profiles = params.profiles;
+    this.orgUsers = params.orgUsers;
     this.uow = params.uow;
-    this.fileUrls = params.fileUrls;
     this.logger = params.logger ?? noopLogger;
   }
 
@@ -112,87 +98,6 @@ export class DiscussionServiceImpl implements DiscussionService {
     return this.authors.permissionsOfMany(orgId, [...new Set(orgUserIds)]);
   }
 
-  private toView(
-    orgId: string,
-    comment: Comment,
-    itemId: string,
-    authors: Record<string, OrgUserProfile>,
-    permissions: Map<string, EffectivePermissions>,
-    reactions: CommentReactions,
-    mentions: MentionView[],
-  ): CommentView {
-    const author = authors[comment.orgUserId];
-    if (!author) {
-      throw new NotFoundError('Member', comment.orgUserId);
-    }
-    if (comment.removedBy && !authors[comment.removedBy]) {
-      throw new NotFoundError('Member', comment.removedBy);
-    }
-    const remover = comment.removedBy ? authors[comment.removedBy] : undefined;
-    return {
-      id: comment.id,
-      activityId: comment.activityId,
-      postId: comment.postId,
-      communityId: comment.communityId,
-      parentId: comment.parentId,
-      author: authorView(
-        orgId,
-        author,
-        this.fileUrls,
-        teamBadge(permissions.get(author.id), itemId),
-      ),
-      body: comment.status === 'removed' ? null : comment.body,
-      status: comment.status,
-      removedBy: remover
-        ? authorView(orgId, remover, this.fileUrls, teamBadge(permissions.get(remover.id), itemId))
-        : null,
-      reactions: reactions.reactions,
-      viewerReaction: reactions.viewerReaction,
-      mentions: comment.status === 'removed' ? [] : mentions,
-      createdAt: comment.createdAt,
-      updatedAt: comment.updatedAt,
-    };
-  }
-
-  private peopleIn(comments: Comment[]): string[] {
-    const ids = new Set<string>();
-    for (const c of comments) {
-      ids.add(c.orgUserId);
-      if (c.removedBy) {
-        ids.add(c.removedBy);
-      }
-    }
-    return [...ids];
-  }
-
-  private itemOf(where: Where): string {
-    return where.kind === 'course' ? where.courseId : where.communityId;
-  }
-
-  private async renderOne(comment: Comment, where: Where, actor: Actor): Promise<CommentView> {
-    const orgId = actor.orgId;
-    const people = this.peopleIn([comment]);
-    const [authors, permissions, mentioned] = await Promise.all([
-      authorsById(this.profiles, orgId, people),
-      this.badgesOf(orgId, people),
-      mentionViews(this.repo, this.profiles, orgId, 'comment', [comment.id]),
-    ]);
-    const stored =
-      comment.status === 'removed'
-        ? EMPTY_REACTIONS
-        : ((await this.repo.commentReactionsOf(orgId, [comment.id], actor.id))[comment.id] ??
-          EMPTY_REACTIONS);
-    return this.toView(
-      orgId,
-      comment,
-      this.itemOf(where),
-      authors,
-      permissions,
-      stored,
-      mentioned[comment.id] ?? [],
-    );
-  }
-
   private activityIdOf(comment: Comment): string {
     if (comment.activityId === null) {
       throw new NotFoundError('Activity', comment.id);
@@ -205,13 +110,16 @@ export class DiscussionServiceImpl implements DiscussionService {
   }
 
   private async activityOf(orgId: string, activityId: string): Promise<Activity | null> {
-    return this.content.getActivity(activityId, this.system(orgId));
+    return this.content.lookupActivity(orgId, activityId);
   }
 
-  private async opensCourse(actor: Actor, courseId: string): Promise<boolean> {
+  private async opensLesson(actor: Actor, activity: Activity): Promise<boolean> {
+    if (actor.permissions.has('courses:read', activity.courseId)) {
+      return true;
+    }
     return (
-      actor.permissions.has('courses:read', courseId) ||
-      this.access.hasAccess(actor.orgId, actor.id, courseId)
+      (await this.content.lessonPublished(actor.orgId, activity.id)) &&
+      (await this.access.hasAccess(actor.orgId, actor.id, activity.courseId))
     );
   }
 
@@ -220,37 +128,40 @@ export class DiscussionServiceImpl implements DiscussionService {
     if (!activity) {
       throw new NotFoundError('Activity', activityId);
     }
-    if (!(await this.opensCourse(actor, activity.courseId))) {
+    if (!(await this.opensLesson(actor, activity))) {
       this.logger.warn('activity refused — no access', {
         orgId: actor.orgId,
         activityId,
         actorId: actor.id,
       });
-      throw new ForbiddenError('You cannot open this activity');
+      throw new NotFoundError('Activity', activityId);
     }
     return activity;
   }
 
   private async courseOpeners(
     orgId: string,
-    courseId: string,
+    activity: Activity,
     orgUserIds: string[],
   ): Promise<string[]> {
     if (orgUserIds.length === 0) {
       return [];
     }
-    const [people, permissions] = await Promise.all([
-      authorsById(this.profiles, orgId, orgUserIds),
+    const courseId = activity.courseId;
+    const [people, permissions, published] = await Promise.all([
+      this.orgUsers.getOrgUsersByIds(orgId, orgUserIds),
       this.badgesOf(orgId, orgUserIds),
+      this.content.lessonPublished(orgId, activity.id),
     ]);
+    const existing = new Set(people.map((person) => person.id));
     const opens = await Promise.all(
       orgUserIds.map(async (orgUserId) => {
-        if (!people[orgUserId]) {
+        if (!existing.has(orgUserId)) {
           return false;
         }
         return (
           (permissions.get(orgUserId)?.has('courses:read', courseId) ?? false) ||
-          this.access.hasAccess(orgId, orgUserId, courseId)
+          (published && this.access.hasAccess(orgId, orgUserId, courseId))
         );
       }),
     );
@@ -273,7 +184,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       return post ? this.spaceOpeners(orgId, post.spaceId, orgUserIds) : [];
     }
     const activity = await this.activityOf(orgId, this.activityIdOf(comment));
-    return activity ? this.courseOpeners(orgId, activity.courseId, orgUserIds) : [];
+    return activity ? this.courseOpeners(orgId, activity, orgUserIds) : [];
   }
 
   commenterIds(
@@ -283,7 +194,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     return this.repo.commenterIds(orgId, target);
   }
 
-  async postComment(input: PostCommentInput, actor: Actor): Promise<CommentView> {
+  async postComment(input: PostCommentInput, actor: Actor): Promise<string> {
     if (input.postId) {
       return this.postOnPost(input.postId, input, actor);
     }
@@ -294,28 +205,11 @@ export class DiscussionServiceImpl implements DiscussionService {
     return this.postOnActivity(activityId, input, actor);
   }
 
-  async replyToComment(commentId: string, body: string, actor: Actor): Promise<CommentView> {
-    const parent = await this.getComment(actor.orgId, commentId);
-    if (!parent || parent.activityId === null) {
-      throw new NotFoundError('Comment', commentId);
-    }
-    const activity = await this.activityOf(actor.orgId, parent.activityId);
-    if (!activity) {
-      throw new NotFoundError('Comment', commentId);
-    }
-    this.requireModerates(actor, { kind: 'course', courseId: activity.courseId, activity });
-    return this.postOnActivity(
-      parent.activityId,
-      { activityId: parent.activityId, parentId: parent.parentId ?? parent.id, body },
-      actor,
-    );
-  }
-
   private async postOnActivity(
     activityId: string,
     { parentId, body }: PostCommentInput,
     actor: Actor,
-  ): Promise<CommentView> {
+  ): Promise<string> {
     const orgId = actor.orgId;
     const activity = await this.requireActivityOpen(activityId, actor);
     const config = await this.configOf(orgId, activity);
@@ -361,7 +255,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const mentioned = await this.courseOpeners(orgId, activity.courseId, mentionTokens(body));
+    const mentioned = await this.courseOpeners(orgId, activity, mentionTokens(body));
     const saved = await this.uow.run(async (scope) => {
       const row = await scope.discussion.insertComment(orgId, comment);
       await scope.discussion.syncMentions(orgId, 'comment', row.id, mentioned, comment.createdAt);
@@ -375,14 +269,14 @@ export class DiscussionServiceImpl implements DiscussionService {
       this.logger.info('comment created', { orgId, commentId: row.id, status, actorId: actor.id });
       return row;
     });
-    return this.renderOne(saved, { kind: 'course', courseId: activity.courseId, activity }, actor);
+    return saved.id;
   }
 
   private async postOnPost(
     postId: string,
     { parentId, body }: PostCommentInput,
     actor: Actor,
-  ): Promise<CommentView> {
+  ): Promise<string> {
     const orgId = actor.orgId;
     const { post, space } = await this.posts.visible(postId, actor);
     if (post.status !== 'published') {
@@ -438,97 +332,14 @@ export class DiscussionServiceImpl implements DiscussionService {
       });
       return row;
     });
-    return this.renderOne(
-      saved,
-      { kind: 'post', communityId: post.communityId, post, space },
-      actor,
-    );
-  }
-
-  async postComments(postId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>> {
-    const orgId = actor.orgId;
-    const { post, space } = await this.posts.visible(postId, actor);
-    const seesHeld = actor.permissions.has('communities:moderate', post.communityId);
-    const page = await this.repo.listCommentThreadsByPost(orgId, postId, {
-      ...query,
-      viewerId: actor.id,
-      seesHeld,
-    });
-    const comments = await this.thread(
-      orgId,
-      page.rows,
-      actor,
-      post.communityId,
-      post.reactionsEnabled ?? space.settings.reactions,
-      seesHeld,
-    );
-    this.logger.debug('post comments read', { orgId, postId, count: comments.length });
-    return { ...page, rows: comments };
-  }
-
-  private async thread(
-    orgId: string,
-    rows: Comment[],
-    actor: Actor,
-    itemId: string,
-    reactionsOn: boolean,
-    seesHeld: boolean,
-  ): Promise<CommentView[]> {
-    const readable = rows.filter((comment) => {
-      if (comment.status === 'published' || comment.status === 'removed') {
-        return true;
-      }
-      return seesHeld || comment.orgUserId === actor.id;
-    });
-    const replies = readable.filter(
-      (comment) => comment.parentId !== null && comment.status !== 'removed',
-    );
-    const heldOpen = new Set(replies.map((reply) => reply.parentId));
-    const roots = readable.filter(
-      (comment) =>
-        comment.parentId === null && (comment.status !== 'removed' || heldOpen.has(comment.id)),
-    );
-    const rootIds = new Set(roots.map((root) => root.id));
-    const served = [...roots, ...replies.filter((reply) => rootIds.has(reply.parentId!))].sort(
-      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-    );
-    const people = this.peopleIn(served);
-    const [authors, permissions, reactions, mentioned] = await Promise.all([
-      authorsById(this.profiles, orgId, people),
-      this.badgesOf(orgId, people),
-      reactionsOn
-        ? this.repo.commentReactionsOf(
-            orgId,
-            served.map((comment) => comment.id),
-            actor.id,
-          )
-        : Promise.resolve<Record<string, CommentReactions>>({}),
-      mentionViews(
-        this.repo,
-        this.profiles,
-        orgId,
-        'comment',
-        served.map((comment) => comment.id),
-      ),
-    ]);
-    return served.map((comment) =>
-      this.toView(
-        orgId,
-        comment,
-        itemId,
-        authors,
-        permissions,
-        reactions[comment.id] ?? EMPTY_REACTIONS,
-        mentioned[comment.id] ?? [],
-      ),
-    );
+    return saved.id;
   }
 
   private async postOfComment(
     actor: Actor,
     commentId: string,
     postId: string,
-  ): Promise<{ post: Post; space: SpaceDetail }> {
+  ): Promise<{ post: Post; space: SpaceAggregate }> {
     try {
       return await this.posts.visible(postId, actor);
     } catch (error) {
@@ -539,17 +350,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     }
   }
 
-  private isWithin(comment: Comment, within: CommentWithin): boolean {
-    if (within === 'any') {
-      return true;
-    }
-    if (within === 'lesson') {
-      return comment.activityId !== null;
-    }
-    return comment.communityId === within.communityId;
-  }
-
-  private commentsOpen(post: Post, space: SpaceDetail): boolean {
+  private commentsOpen(post: Post, space: SpaceAggregate): boolean {
     return post.commentsClosed === null ? space.settings.comments : !post.commentsClosed;
   }
 
@@ -558,21 +359,37 @@ export class DiscussionServiceImpl implements DiscussionService {
   private async whereOf(comment: Comment, actor: Actor): Promise<Where> {
     if (comment.postId) {
       const { post, space } = await this.postOfComment(actor, comment.id, comment.postId);
-      return { kind: 'post', communityId: post.communityId, post, space };
+      return this.readable(comment, actor, {
+        kind: 'post',
+        communityId: post.communityId,
+        post,
+        space,
+      });
     }
     const activity = await this.activityOf(actor.orgId, this.activityIdOf(comment));
     if (!activity) {
       throw new NotFoundError('Comment', comment.id);
     }
-    if (!(await this.opensCourse(actor, activity.courseId))) {
+    if (!(await this.opensLesson(actor, activity))) {
       this.logger.warn('comment refused — no access', {
         orgId: actor.orgId,
         commentId: comment.id,
         actorId: actor.id,
       });
-      throw new ForbiddenError('You cannot open this activity');
+      throw new NotFoundError('Comment', comment.id);
     }
-    return { kind: 'course', courseId: activity.courseId, activity };
+    return this.readable(comment, actor, { kind: 'course', courseId: activity.courseId, activity });
+  }
+
+  private readable(comment: Comment, actor: Actor, where: Where): Where {
+    if (
+      comment.status === 'pending' &&
+      comment.orgUserId !== actor.id &&
+      !this.moderates(actor, where)
+    ) {
+      throw new NotFoundError('Comment', comment.id);
+    }
+    return where;
   }
 
   private moderates(actor: Actor, where: Where): boolean {
@@ -584,18 +401,13 @@ export class DiscussionServiceImpl implements DiscussionService {
   private requireModerates(actor: Actor, where: Where): void {
     actor.permissions.require(
       where.kind === 'course' ? 'courses:moderate' : 'communities:moderate',
-      this.itemOf(where),
+      where.kind === 'course' ? where.courseId : where.communityId,
     );
   }
 
-  private async findIn(
-    commentId: string,
-    within: CommentWithin,
-    actor: Actor,
-    action: string,
-  ): Promise<Comment> {
+  private async find(commentId: string, actor: Actor, action: string): Promise<Comment> {
     const comment = await this.getComment(actor.orgId, commentId);
-    if (!comment || !this.isWithin(comment, within)) {
+    if (!comment) {
       this.logger.warn(`comment ${action} rejected — not found`, {
         orgId: actor.orgId,
         commentId,
@@ -606,29 +418,9 @@ export class DiscussionServiceImpl implements DiscussionService {
     return comment;
   }
 
-  async activityComments(activityId: string, actor: Actor): Promise<ActivityComments> {
-    const activity = await this.requireActivityOpen(activityId, actor);
-    const config = await this.configOf(actor.orgId, activity);
-    if (!config.enabled) {
-      return { config, comments: [] };
-    }
-    const rows = await this.repo.listCommentsByActivity(actor.orgId, activityId);
-    return {
-      config,
-      comments: await this.thread(
-        actor.orgId,
-        rows,
-        actor,
-        activity.courseId,
-        config.reactions,
-        actor.permissions.has('courses:moderate', activity.courseId),
-      ),
-    };
-  }
-
-  async edit(commentId: string, body: string, actor: Actor): Promise<CommentView> {
+  async edit(commentId: string, body: string, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
-    const { comment, config, where } = await this.loadWithConfig(commentId, actor);
+    const { comment, config } = await this.loadWithConfig(commentId, actor);
     if (!config.enabled) {
       throw new ForbiddenError(
         comment.postId
@@ -644,14 +436,12 @@ export class DiscussionServiceImpl implements DiscussionService {
       throw new ForbiddenError('A removed comment cannot be edited');
     }
     const candidates = await this.openersOf(orgId, comment, mentionTokens(body));
-    const updated = await this.uow.run(async (scope) => {
+    await this.uow.run(async (scope) => {
       const next = await scope.discussion.updateComment(orgId, commentId, {
         body,
       });
       if (!next) {
         // getComment() proved it existed; a null here means it vanished mid-write.
-        // Returning the pre-edit comment would report success and hand back
-        // the old body.
         throw new NotFoundError('Comment', commentId);
       }
       const added = await scope.discussion.syncMentions(
@@ -671,15 +461,13 @@ export class DiscussionServiceImpl implements DiscussionService {
           metadata: { actorId: actor.id },
         }),
       ]);
-      return next;
     });
     this.logger.info('comment edited', { orgId, commentId, actorId: actor.id });
-    return this.renderOne(updated, where, actor);
   }
 
-  async remove(commentId: string, within: CommentWithin, actor: Actor): Promise<CommentView> {
+  async remove(commentId: string, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
-    const comment = await this.findIn(commentId, within, actor, 'remove');
+    const comment = await this.find(commentId, actor, 'remove');
     const where = await this.whereOf(comment, actor);
     if (comment.orgUserId !== actor.id && !this.moderates(actor, where)) {
       this.logger.warn('comment remove refused — not the author or a moderator', {
@@ -691,27 +479,46 @@ export class DiscussionServiceImpl implements DiscussionService {
     }
 
     if (comment.status === 'removed') {
-      return this.renderOne(comment, where, actor);
+      return;
     }
 
-    const removed = await this.uow.run(async (scope) => {
-      const updated = await scope.discussion.updateComment(orgId, commentId, {
-        status: 'removed',
-        removedBy: actor.id,
-      });
+    const done = await this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        { status: 'removed', removedBy: actor.id },
+        comment.status,
+      );
       if (!updated) {
-        // getComment() proved it existed; a null here means it vanished mid-operation.
-        // Roll back rather than emit an event for a transition that didn't happen.
-        throw new NotFoundError('Comment', commentId);
+        return false;
       }
-      if (comment.orgUserId !== actor.id) {
-        await scope.discussion.resolveCommentReports(orgId, commentId, {
-          resolvedAt: new Date(),
-          resolvedBy: actor.id,
-          resolution: 'removed',
-        });
-      }
+      const resolvedAt = new Date();
+      const resolved =
+        comment.orgUserId === actor.id
+          ? 0
+          : await scope.discussion.resolveCommentFlags(orgId, commentId, {
+              resolvedAt,
+              resolvedBy: actor.id,
+              resolution: 'removed',
+            });
       await scope.outbox.append([
+        ...(resolved > 0
+          ? [
+              discussionEvents.commentFlagsResolved.make({
+                orgId,
+                data: {
+                  commentId,
+                  activityId: comment.activityId,
+                  postId: comment.postId,
+                  communityId: comment.communityId,
+                  resolution: 'removed',
+                  resolvedBy: actor.id,
+                  resolvedAt,
+                },
+                metadata: { actorId: actor.id },
+              }),
+            ]
+          : []),
         discussionEvents.commentRemoved.make({
           orgId,
           data: updated,
@@ -719,38 +526,50 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
       this.logger.info('comment removed', { orgId, commentId, actorId: actor.id });
-      return updated;
+      return true;
     });
-    return this.renderOne(removed, where, actor);
+    if (!done) {
+      await this.mustExist(orgId, commentId);
+    }
   }
 
-  async restore(commentId: string, within: CommentWithin, actor: Actor): Promise<CommentView> {
-    const comment = await this.findIn(commentId, within, actor, 'restore');
+  async restore(commentId: string, actor: Actor): Promise<void> {
+    const comment = await this.find(commentId, actor, 'restore');
     const where = await this.whereOf(comment, actor);
     this.requireModerates(actor, where);
-    return this.renderOne(await this.restoreComment(comment, actor), where, actor);
+    if (comment.status !== 'removed') {
+      return;
+    }
+    const orgId = actor.orgId;
+    const done = await this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        { status: 'published', removedBy: null },
+        'removed',
+      );
+      if (!updated) {
+        return false;
+      }
+      await scope.outbox.append([
+        discussionEvents.commentRestored.make({
+          orgId,
+          data: updated,
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+      this.logger.info('comment restored', { orgId, commentId, actorId: actor.id });
+      return true;
+    });
+    if (!done) {
+      await this.mustExist(orgId, commentId);
+    }
   }
 
-  private async restoreComment(comment: Comment, actor: Actor): Promise<Comment> {
-    if (comment.status !== 'removed') {
-      return comment;
+  private async mustExist(orgId: string, commentId: string): Promise<void> {
+    if (!(await this.getComment(orgId, commentId))) {
+      throw new NotFoundError('Comment', commentId);
     }
-    const updated = await this.repo.updateComment(actor.orgId, comment.id, {
-      status: 'published',
-      removedBy: null,
-    });
-    if (!updated) {
-      // getComment() proved it existed; a null here means it vanished mid-write.
-      // Returning the still-removed comment would report success while
-      // handing back the removed row.
-      throw new NotFoundError('Comment', comment.id);
-    }
-    this.logger.info('comment restored', {
-      orgId: actor.orgId,
-      commentId: comment.id,
-      actorId: actor.id,
-    });
-    return updated;
   }
 
   /** Load a comment together with where it sits and the comments config that
@@ -777,11 +596,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     return { comment, config: await this.configOf(actor.orgId, where.activity), where };
   }
 
-  async setReaction(
-    commentId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<CommentReactions> {
+  async setReaction(commentId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
     const { comment, config, where } = await this.loadWithConfig(commentId, actor);
     if (!config.enabled && !comment.postId) {
@@ -816,20 +631,13 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
     });
-    const stored = await this.repo.commentReactionsOf(orgId, [commentId], actor.id);
-    return stored[commentId] ?? EMPTY_REACTIONS;
   }
 
-  async approve(commentId: string, actor: Actor): Promise<Comment> {
-    const comment = await this.findIn(commentId, 'any', actor, 'approve');
+  async approve(commentId: string, actor: Actor): Promise<void> {
+    const comment = await this.find(commentId, actor, 'approve');
     const where = await this.whereOf(comment, actor);
     this.requireModerates(actor, where);
-    return this.approveComment(comment, actor);
-  }
-
-  private async approveComment(comment: Comment, actor: Actor): Promise<Comment> {
     const orgId = actor.orgId;
-    const commentId = comment.id;
     if (comment.status !== 'pending') {
       throw new ForbiddenError('Only a comment awaiting review can be approved');
     }
@@ -838,14 +646,15 @@ export class DiscussionServiceImpl implements DiscussionService {
       comment,
       await this.repo.mentionsOfItem(orgId, 'comment', commentId),
     );
-    return this.uow.run(async (scope) => {
-      const updated = await scope.discussion.updateComment(orgId, commentId, {
-        status: 'published',
-      });
+    const done = await this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        { status: 'published' },
+        'pending',
+      );
       if (!updated) {
-        // getComment() proved it existed; a null here means it vanished mid-operation.
-        // Roll back rather than emit an event for a transition that didn't happen.
-        throw new NotFoundError('Comment', commentId);
+        return false;
       }
       await scope.outbox.append([
         discussionEvents.commentPublished.make({
@@ -855,52 +664,67 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
       this.logger.info('comment published', { orgId, commentId, actorId: actor.id });
-      return updated;
+      return true;
     });
+    if (!done) {
+      await this.mustExist(orgId, commentId);
+      throw new ForbiddenError('Only a comment awaiting review can be approved');
+    }
   }
 
-  /** Loads the comment and dispatches to whichever transition applies — the
-   *  caller must not decide that itself. */
-  async publish(commentId: string, within: CommentWithin, actor: Actor): Promise<Comment> {
-    const comment = await this.findIn(commentId, within, actor, 'publish');
+  async resolveFlags(
+    commentId: string,
+    resolution: Extract<CommentFlagResolution, 'dismissed'>,
+    actor: Actor,
+  ): Promise<void> {
+    const comment = await this.find(commentId, actor, 'flags resolve');
     const where = await this.whereOf(comment, actor);
     this.requireModerates(actor, where);
-    if (comment.status === 'pending') {
-      return this.approveComment(comment, actor);
-    }
-    if (comment.status === 'removed') {
-      return this.restoreComment(comment, actor);
-    }
-    return comment;
-  }
-
-  async resolveReports(commentId: string, within: CommentWithin, actor: Actor): Promise<void> {
-    const comment = await this.findIn(commentId, within, actor, 'reports resolve');
-    const where = await this.whereOf(comment, actor);
-    this.requireModerates(actor, where);
-    await this.repo.resolveCommentReports(actor.orgId, commentId, {
-      resolvedAt: new Date(),
-      resolvedBy: actor.id,
-      resolution: 'dismissed',
+    const resolvedAt = new Date();
+    await this.uow.run(async ({ discussion, outbox }) => {
+      const resolved = await discussion.resolveCommentFlags(actor.orgId, commentId, {
+        resolvedAt,
+        resolvedBy: actor.id,
+        resolution,
+      });
+      if (resolved === 0) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.commentFlagsResolved.make({
+          orgId: actor.orgId,
+          data: {
+            commentId,
+            activityId: comment.activityId,
+            postId: comment.postId,
+            communityId: comment.communityId,
+            resolution,
+            resolvedBy: actor.id,
+            resolvedAt,
+          },
+          metadata: { actorId: actor.id },
+        }),
+      ]);
     });
-    this.logger.info('comment reports resolved', {
+    this.logger.info('comment flags resolved', {
       orgId: actor.orgId,
       commentId,
+      resolution,
       actorId: actor.id,
     });
   }
 
-  async reportComment(commentId: string, reason: string, actor: Actor): Promise<CommentReport> {
+  async flag(commentId: string, reason: string, actor: Actor): Promise<CommentFlag> {
     const orgId = actor.orgId;
     const { comment, config } = await this.loadWithConfig(commentId, actor);
-    // Locked accepts reports — a locked activity can still hold something a
+    // Locked accepts flags — a locked activity can still hold something a
     // moderator needs to see. Hidden does not: nothing in it is being served,
     // so nobody is looking at a comment to flag.
     if (!config.enabled && !comment.postId) {
       throw new ForbiddenError('Discussion is not open on this activity');
     }
     const now = new Date();
-    const report: CommentReport = {
+    const flag: CommentFlag = {
       id: genId('commentReport'),
       orgId,
       commentId,
@@ -913,17 +737,13 @@ export class DiscussionServiceImpl implements DiscussionService {
       updatedAt: now,
     };
     return this.uow.run(async (scope) => {
-      const saved = await scope.discussion.insertCommentReport(orgId, report);
+      const saved = await scope.discussion.insertCommentFlag(orgId, flag);
       if (!saved) {
-        // Already reported by this person. Return the report that actually
-        // exists — a fabricated id resolves to nothing — and emit no second
-        // event, which would double-count any threshold automation.
-        const open = await scope.discussion.listOpenCommentReports(orgId, [commentId]);
-        const mine = open.find((r) => r.orgUserId === actor.id);
-        if (mine) {
-          return mine;
+        const existing = await scope.discussion.findCommentFlag(orgId, commentId, actor.id);
+        if (!existing) {
+          throw new NotFoundError('Flag', commentId);
         }
-        return report;
+        return existing;
       }
       await scope.outbox.append([
         discussionEvents.commentReported.make({
@@ -932,97 +752,9 @@ export class DiscussionServiceImpl implements DiscussionService {
           metadata: { actorId: actor.id },
         }),
       ]);
-      this.logger.info('comment reported', { orgId, commentId, actorId: actor.id });
+      this.logger.info('comment flagged', { orgId, commentId, actorId: actor.id });
       return saved;
     });
-  }
-
-  async listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage> {
-    const orgId = actor.orgId;
-    const where = actor.permissions.where('courses:moderate');
-    if (!where.org && where.content.length === 0) {
-      this.logger.warn('comment list refused — moderates no course', { orgId, actorId: actor.id });
-      throw new ForbiddenError('You need courses:moderate');
-    }
-    const moderated = where.org ? undefined : where.content;
-    const courseIds = query.courseId
-      ? (moderated ?? [query.courseId]).filter((id) => id === query.courseId)
-      : moderated;
-    const activities =
-      courseIds?.length === 0
-        ? []
-        : await this.content.listActivityOutline(
-            courseIds ? { courseIds } : {},
-            ['title'],
-            this.system(orgId),
-          );
-    const lessons = new Map(activities.map((activity) => [activity.id, activity]));
-    const page = await this.repo.listComments(
-      orgId,
-      query,
-      Object.fromEntries(activities.map((activity) => [activity.id, activityTitle(activity)])),
-    );
-    const rows = page.rows;
-    if (rows.length === 0) {
-      return { ...page, rows: [] };
-    }
-    const reports = await this.repo.listOpenCommentReports(
-      orgId,
-      rows.map((c) => c.id),
-    );
-    const people = [...new Set([...this.peopleIn(rows), ...reports.map((r) => r.orgUserId)])];
-    const [authors, permissions] = await Promise.all([
-      authorsById(this.profiles, orgId, people),
-      this.badgesOf(orgId, people),
-    ]);
-    const urls = this.fileUrls;
-
-    const byComment = new Map<string, CommentReport[]>();
-    for (const report of reports) {
-      byComment.set(report.commentId, [...(byComment.get(report.commentId) ?? []), report]);
-    }
-
-    return {
-      ...page,
-      rows: page.rows.map((comment) => {
-        const activity = lessons.get(this.activityIdOf(comment));
-        const courseId = activity?.courseId ?? '';
-        const author = authors[comment.orgUserId];
-        if (!author) {
-          throw new NotFoundError('Member', comment.orgUserId);
-        }
-        return {
-          id: comment.id,
-          parentId: comment.parentId,
-          activityId: this.activityIdOf(comment),
-          activityTitle: activity ? activityTitle(activity) : '',
-          courseId,
-          body: comment.body,
-          status: comment.status,
-          author: authorView(orgId, author, urls, teamBadge(permissions.get(author.id), courseId)),
-          authorEmail: author.email,
-          removedBy: comment.removedBy,
-          reports: (byComment.get(comment.id) ?? []).map((r) => {
-            const reporter = authors[r.orgUserId];
-            if (!reporter) {
-              throw new NotFoundError('Member', r.orgUserId);
-            }
-            return {
-              reporter: authorView(
-                orgId,
-                reporter,
-                urls,
-                teamBadge(permissions.get(reporter.id), courseId),
-              ),
-              reason: r.reason,
-              createdAt: r.createdAt,
-            };
-          }),
-          createdAt: comment.createdAt,
-          updatedAt: comment.updatedAt,
-        };
-      }),
-    };
   }
 
   getComment(orgId: string, commentId: string): Promise<Comment | null> {

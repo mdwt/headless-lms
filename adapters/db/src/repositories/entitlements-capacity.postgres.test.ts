@@ -38,7 +38,7 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Spanish in 90 Days', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Spanish in 90 Days', $1, $2)",
       [org, owner],
     );
     for (const orgUserId of [sarah, james, emma]) {
@@ -54,21 +54,13 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
       repo: new DrizzleEntitlementsRepository(db),
       content: {
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
         findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
         listCommunitiesWithBundles: (orgIds, query) =>
           content.listCommunitiesWithBundles(orgIds, query),
-        getSpace: async () => null,
-        listSpaces: async () => [],
-        getEvent: async (eventId) => {
-          const event = await content.findEventById(org, eventId);
-          if (!event) {
-            throw new Error("missing event");
-          }
-          return event;
-        },
+        lookupSpace: async () => null,
+        lookupSpaces: async () => [],
+        lookupEvent: (orgId, eventId) => content.findEventById(orgId, eventId),
       },
-      people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
       permissions: { holders: async () => [], systemActor: () => system },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new SlowCountRepository(tx),

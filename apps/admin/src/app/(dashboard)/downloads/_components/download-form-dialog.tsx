@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 import { createDownloadAction, updateDownloadAction } from "../actions";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Download } from "@/lib/api/types";
 
 const schema = z.object({
@@ -74,13 +76,22 @@ export function DownloadFormDialog({
     };
     startTransition(async () => {
       try {
-        if (isEdit && download) await updateDownloadAction(download.id, input);
-        else await createDownloadAction(input);
+        const saved =
+          isEdit && download
+            ? await updateDownloadAction(download.id, input)
+            : await createDownloadAction(input);
+        if (isRefusal(saved)) {
+          toast.error(isEdit ? "Couldn't Save" : "Couldn't create download", {
+            description: saved.refused,
+          });
+          return;
+        }
         toast.success(isEdit ? "Changes saved" : "Download created");
         onOpenChange(false);
       } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't Save" : "Couldn't create download", {
-          description: (e as Error).message,
+          description: UNREACHABLE,
         });
       }
     });

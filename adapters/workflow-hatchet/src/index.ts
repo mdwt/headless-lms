@@ -163,7 +163,19 @@ function jobMetadataFilter(job: string, key: string): string[] {
   return [`job:${metadata.job}`, `key:${metadata.key}`];
 }
 
-function sdkLogger(logger: Logger): LogConstructor {
+const ACTION_RUN_FAILED = "Task run failed: ";
+
+function isActionRunFailure(message: string): boolean {
+  return message.startsWith(ACTION_RUN_FAILED) && message.includes(`\t ${ACTION_TASK_NAME}/`);
+}
+
+function withoutStack(err: ActionFailedError): ActionFailedError {
+  const retried = new ActionFailedError(err.message, err.logged);
+  retried.stack = undefined;
+  return retried;
+}
+
+export function sdkLogger(logger: Logger): LogConstructor {
   return (context) => {
     const log = logger.child({ hatchet: context });
     const failure = (error?: Error, extra?: object) => ({ ...extra, ...(error && { err: error }) });
@@ -172,7 +184,10 @@ function sdkLogger(logger: Logger): LogConstructor {
       info: (message, extra) => log.info(message, extra),
       green: (message, extra) => log.info(message, extra),
       warn: (message, error, extra) => log.warn(message, failure(error, extra)),
-      error: (message, error, extra) => log.error(message, failure(error, extra)),
+      error: (message, error, extra) =>
+        isActionRunFailure(message)
+          ? log.debug(message, failure(error, extra))
+          : log.error(message, failure(error, extra)),
       util: (key, message, extra) => log.debug(message, { ...extra, key }),
     };
   };
@@ -514,7 +529,7 @@ export class HatchetAutomationEngine implements AutomationEngine, Scheduler {
       return await this.executor.runAction(dispatch, index);
     } catch (err) {
       if ((ctx?.retryCount?.() ?? ACTION_RETRIES) < ACTION_RETRIES) {
-        throw err;
+        throw err instanceof ActionFailedError ? withoutStack(err) : err;
       }
       if (!(err instanceof ActionFailedError)) {
         this.logActionError(dispatch, index, err);

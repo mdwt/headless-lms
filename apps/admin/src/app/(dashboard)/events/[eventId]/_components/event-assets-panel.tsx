@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -36,13 +36,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { formatBytes } from "@/lib/format";
 import type { EventFile } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { uploadToLibrary } from "../../../media/upload-to-storage";
 import {
   addEventAssetAction,
   removeEventAssetAction,
@@ -225,9 +224,15 @@ export function EventFilesPanel({
           eventId,
           next.map((a) => a.assetId),
         );
+        if (isRefusal(updated)) {
+          toast.error("Something went wrong", { description: updated.refused });
+          router.refresh();
+          return;
+        }
         setAssets(updated);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -236,20 +241,21 @@ export function EventFilesPanel({
   async function onFileSelected(file: File) {
     setAdding(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
-        contentId: eventId,
-      });
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      await confirmAssetAction(ticket.asset.id);
-      const updated = await addEventAssetAction(eventId, ticket.asset.id);
+      const confirmed = await uploadToLibrary(file, { contentId: eventId });
+      if (isRefusal(confirmed)) {
+        toast.error("Couldn't add file", { description: confirmed.refused });
+        return;
+      }
+      const updated = await addEventAssetAction(eventId, confirmed.id);
+      if (isRefusal(updated)) {
+        toast.error("Couldn't add file", { description: updated.refused });
+        return;
+      }
       setAssets(updated);
       toast.success("File added");
     } catch (e) {
-      toast.error("Couldn't add file", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
-      });
+      unstable_rethrow(e);
+      toast.error("Couldn't add file", { description: UNREACHABLE });
     } finally {
       setAdding(false);
     }
@@ -261,11 +267,16 @@ export function EventFilesPanel({
     startTransition(async () => {
       try {
         const updated = await renameEventAssetAction(eventId, assetId, displayName);
+        if (isRefusal(updated)) {
+          toast.error("Couldn't rename file", { description: updated.refused });
+          return;
+        }
         setAssets(updated);
         toast.success("File renamed");
         setRenaming(null);
-      } catch (err) {
-        toast.error("Couldn't rename file", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't rename file", { description: UNREACHABLE });
       }
     });
   }
@@ -276,11 +287,16 @@ export function EventFilesPanel({
     startTransition(async () => {
       try {
         const updated = await removeEventAssetAction(eventId, assetId);
+        if (isRefusal(updated)) {
+          toast.error("Couldn't remove file", { description: updated.refused });
+          return;
+        }
         setAssets(updated);
         toast.success("File removed");
         setRemoving(null);
-      } catch (err) {
-        toast.error("Couldn't remove file", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't remove file", { description: UNREACHABLE });
       }
     });
   }

@@ -37,7 +37,7 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
       ]);
     }
     await pool.query(
-      "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $2, 'Makers Club', $1, $3)",
+      "insert into organizations (id, external_id, name, slug, created_by) values ($1, $2, 'Makers Club', $1, $3)",
       [org, orgExternal, sarah.user],
     );
     await pool.query(
@@ -97,5 +97,81 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
   it("reads no identity or content table", () => {
     const read = queries.join("\n");
     expect(read).not.toMatch(/\b(users|user_profiles|ba_user|content_items)\b/);
+  });
+});
+
+describe.skipIf(!url)("the people who hold a role on Postgres", () => {
+  let pool: pg.Pool;
+  let repository: DrizzleOrganizationsRepository;
+  const org = genId("organization");
+  const other = genId("organization");
+  const sarah = { user: genId("user"), orgUser: genId("orgUser") };
+  const james = { user: genId("user"), orgUser: genId("orgUser") };
+  const courses = [genId("course"), genId("course")];
+
+  const invite = (orgId: string, email: string, role: string, status: string) =>
+    pool.query(
+      "insert into invites (org_id, id, email, role, status, invited_by) values ($1, $2, $3, $4, $5, $6)",
+      [orgId, genId("invite"), email, role, status, sarah.user],
+    );
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url });
+    repository = new DrizzleOrganizationsRepository(drizzle(pool));
+    for (const person of [sarah, james]) {
+      await pool.query("insert into users (id, external_id, email) values ($1, $2, $3)", [
+        person.user,
+        `ba_${person.user}`,
+        `${person.user}@test`,
+      ]);
+    }
+    for (const id of [org, other]) {
+      await pool.query(
+        "insert into organizations (id, external_id, name, slug, created_by) values ($1, $2, 'Makers Club', $1, $3)",
+        [id, `ba_${id}`, sarah.user],
+      );
+    }
+    await pool.query(
+      "insert into org_users (org_id, id, user_id, status) values ($1, $2, $3, 'active'), ($1, $4, $5, 'active')",
+      [org, sarah.orgUser, sarah.user, james.orgUser, james.user],
+    );
+    for (const course of courses) {
+      await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
+        org,
+        course,
+      ]);
+    }
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it("counts nobody for a role that no assignment and no pending invite carries", async () => {
+    await invite(org, "gone@test", "coach", "canceled");
+    await invite(org, "joined@test", "coach", "accepted");
+    await invite(other, "elsewhere@test", "coach", "pending");
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(0);
+  });
+
+  it("counts a pending invite that carries the role", async () => {
+    await invite(org, "ivy@test", "coach", "pending");
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(1);
+    await expect(repository.countHolders(org, "coach", "org", [])).resolves.toBe(1);
+    await expect(repository.countHolders(org, "coach", "course", [])).resolves.toBe(0);
+  });
+
+  it("counts a person once, however many items they hold the role on", async () => {
+    for (const course of courses) {
+      await pool.query(
+        "insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by) values ($1, $2, $3, 'coach', $4, 'course', 'system')",
+        [org, genId("roleAssignment"), james.orgUser, course],
+      );
+    }
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(2);
+    await expect(repository.countHolders(org, "coach", "course", [])).resolves.toBe(1);
+    await pool.query("delete from invites where org_id = $1 and email = 'ivy@test'", [org]);
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(1);
   });
 });

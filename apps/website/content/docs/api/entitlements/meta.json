@@ -4,6 +4,8 @@
   "pages": [
     "listEntitlements",
     "grantEntitlement",
-    "revokeEntitlement"
+    "listEnrollmentSeries",
+    "revokeEntitlement",
+    "listCourseLearners"
   ]
 }

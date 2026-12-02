@@ -64,7 +64,7 @@ function fakeReads(world: World = {}): NotificationReads {
     message: async () => null,
     postsPublished: async () => [],
     unreadInChat: async () => ({ count: 0, latest: null }),
-    displayName: async (_o, id) => NAMES[id] ?? 'A member',
+    displayName: async (_o, id) => (id ? NAMES[id] : undefined) ?? 'A member',
     userIdsOf: async (_o, ids) =>
       Object.fromEntries(ids.filter((id) => NAMES[id]).map((id) => [id, `usr_${id.slice(3)}`])),
     space: async () => ({
@@ -81,8 +81,7 @@ function fakeReads(world: World = {}): NotificationReads {
     spaceOpenersAmong: async (_o, _s, ids) =>
       ids.filter((id) => (world.openers ?? ['ou_mia', 'ou_olivia']).includes(id)),
     communitiesOpenedBy: async () => world.opened ?? [],
-    memberCommunityTitles: async () =>
-      (world.held ?? []).map((id) => ({ id, title: TITLES[id] ?? '' })),
+    memberCommunityIds: async () => world.held ?? [],
     communityTitle: async (_o, id) => TITLES[id] ?? null,
     openSpaceNames: async (_o, _u, communityId) =>
       communityId === 'cmy_1' ? ['Announcements', 'Practice'] : ['Lobby'],

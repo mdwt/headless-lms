@@ -117,139 +117,48 @@ describe("DrizzleAutomationsRepository deliveries", () => {
 });
 
 describe("DrizzleAutomationsRepository notifications list", () => {
-  it("filters in-app rows by scope, community, categories, reasons, types and unread, newest first", async () => {
-    const { repo, statements } = capture((text) => (text.includes("count(*)") ? [[4, 1]] : []));
-    await expect(
-      repo.listNotifications(
-        "org_1",
-        "usr_1",
-        {
-          scope: "community",
-          communityId: "cmy_1",
-          category: ["mentions"],
-          reason: ["comment_author", "thread_participant"],
-          type: ["mention"],
-          unread: true,
-        },
-        { page: 2, pageSize: 10 },
-      ),
-    ).resolves.toEqual({ items: [], total: 4, unreadCount: 1 });
-    const list = statements.find((s) => s.text.includes("order by"))!;
-    expect(list.text).toContain('"notifications"."in_app" = $');
-    expect(list.text).toContain('"notifications"."community_id" is not null');
-    expect(list.text).toContain('"notifications"."reasons" && $');
-    expect(list.text).toContain('"notifications"."read_at" is null');
-    expect(list.text).toContain(
-      'order by "notifications"."created_at" desc, "notifications"."id" desc',
+  it("marks read the in-app rows matching scope, community, categories, reasons, types and unread", async () => {
+    const { repo, statements } = capture();
+    await repo.markAllRead(
+      "org_1",
+      "usr_1",
+      {
+        scope: "community",
+        communityId: "cmy_1",
+        category: ["mentions"],
+        reason: ["comment_author", "thread_participant"],
+        type: ["mention"],
+        unread: true,
+      },
+      at,
     );
-    expect(list.params).toEqual(
-      expect.arrayContaining(["org_1", "usr_1", "cmy_1", "mentions", "mention", 10, 10]),
+    const update = statements[0]!;
+    expect(update.text).toContain('"notifications"."in_app" = $');
+    expect(update.text).toContain('"notifications"."community_id" is not null');
+    expect(update.text).toContain('"notifications"."reasons" && $');
+    expect(update.text).toContain('"notifications"."read_at" is null');
+    expect(update.text).toContain('"notifications"."category" = any($');
+    expect(update.text).toContain('"notifications"."type" = any($');
+    expect(update.params).toEqual(
+      expect.arrayContaining(["org_1", "usr_1", "cmy_1", ["mentions"], ["mention"]]),
     );
-    const counts = statements.find((s) => s.text.includes("count(*)"))!;
-    expect(counts.text).toContain('"notifications"."reasons" && $');
   });
 
-  it("reads the org list as the rows with no community", async () => {
+  it("marks the org list as the rows with no community", async () => {
     const { repo, statements } = capture();
-    await repo.listNotifications("org_1", "usr_1", { scope: "org" }, { page: 1, pageSize: 20 });
+    await repo.markAllRead("org_1", "usr_1", { scope: "org" }, at);
     expect(statements[0]?.text).toContain('"notifications"."community_id" is null');
-    expect(statements[0]?.text).not.toContain('"notifications"."read_at" is null');
   });
 
   it("adds the org list to a community with includeOrg", async () => {
     const { repo, statements } = capture();
-    await repo.listNotifications(
-      "org_1",
-      "usr_1",
-      { communityId: "cmy_1", includeOrg: true },
-      { page: 1, pageSize: 20 },
-    );
     await repo.markAllRead("org_1", "usr_1", { communityId: "cmy_1", includeOrg: true }, at);
-    for (const statement of statements) {
-      expect(statement.text).toMatch(
-        /\("notifications"\."community_id" = \$\d+ or "notifications"\."community_id" is null\)/,
-      );
-    }
+    expect(statements[0]?.text).toMatch(
+      /\("notifications"\."community_id" = \$\d+ or "notifications"\."community_id" is null\)/,
+    );
     const { repo: plain, statements: only } = capture();
-    await plain.listNotifications(
-      "org_1",
-      "usr_1",
-      { communityId: "cmy_1" },
-      { page: 1, pageSize: 20 },
-    );
+    await plain.markAllRead("org_1", "usr_1", { communityId: "cmy_1" }, at);
     expect(only[0]?.text).not.toContain('"notifications"."community_id" is null');
-  });
-
-  it("finds one in-app notification of the person", async () => {
-    const { repo, statements } = capture();
-    await expect(repo.findNotification("org_1", "usr_1", "ntf_x")).resolves.toBeNull();
-    expect(statements[0]?.text).toContain('"notifications"."user_id" = $');
-    expect(statements[0]?.text).toContain('"notifications"."in_app" = $');
-    expect(statements[0]?.params).toEqual(
-      expect.arrayContaining(["org_1", "usr_1", "ntf_x", true]),
-    );
-  });
-
-  it("maps a row to its subject and parent", async () => {
-    const { repo } = capture((text) =>
-      text.includes("order by")
-        ? [
-            [
-              "org_1",
-              "ntf_1",
-              "usr_1",
-              "evt_1",
-              "mention",
-              "space",
-              ["mentioned"],
-              "mentioned",
-              "mentions",
-              "cmy_1",
-              "spc_1",
-              "ou_2",
-              "comment",
-              "cmt_1",
-              null,
-              null,
-              { authorName: "James" },
-              true,
-              at,
-              null,
-            ],
-          ]
-        : [[1, 1]],
-    );
-    const page = await repo.listNotifications("org_1", "usr_1", {}, { page: 1, pageSize: 20 });
-    expect(page.items[0]).toEqual({
-      id: "ntf_1",
-      orgId: "org_1",
-      userId: "usr_1",
-      type: "mention",
-      scope: "space",
-      reasons: ["mentioned"],
-      matchedReason: "mentioned",
-      category: "mentions",
-      communityId: "cmy_1",
-      spaceId: "spc_1",
-      actorId: "ou_2",
-      subject: { type: "comment", id: "cmt_1" },
-      parent: null,
-      display: { authorName: "James" },
-      createdAt: at,
-      readAt: null,
-    });
-  });
-
-  it("counts unread rows in the org list and per community", async () => {
-    const { repo, statements } = capture((text) =>
-      text.includes("group by") ? [["cmy_1", 2]] : [[5]],
-    );
-    await expect(repo.unreadCounts("org_1", "usr_1", ["cmy_1", "cmy_2"])).resolves.toEqual({
-      org: 5,
-      communities: [{ communityId: "cmy_1", unread: 2 }],
-    });
-    expect(statements[0]?.text).toContain('"notifications"."community_id" is null');
-    expect(statements[1]?.text).toContain('group by "notifications"."community_id"');
   });
 
   it("marks one in-app row of the person read, keeping its first read time", async () => {
@@ -270,8 +179,10 @@ describe("DrizzleAutomationsRepository notifications list", () => {
     await expect(
       repo.markAllRead("org_1", "usr_1", { category: ["followed_posts", "new_posts"] }, at),
     ).resolves.toBe(2);
-    expect(statements[0]?.text).toContain('"notifications"."category" in ($');
+    expect(statements[0]?.text).toContain('"notifications"."category" = any($');
     expect(statements[0]?.text).toContain('"notifications"."read_at" is null');
-    expect(statements[0]?.params).toEqual(expect.arrayContaining(["followed_posts", "new_posts"]));
+    expect(statements[0]?.params).toEqual(
+      expect.arrayContaining([["followed_posts", "new_posts"]]),
+    );
   });
 });

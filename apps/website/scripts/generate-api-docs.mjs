@@ -1,6 +1,6 @@
 // Regenerates content/docs/api from packages/sdk/openapi.json.
 // Run after `pnpm gen:sdk`: pnpm --filter website gen:api-docs
-import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { generateFiles } from "fumadocs-openapi";
 import { createOpenAPI } from "fumadocs-openapi/server";
@@ -8,6 +8,10 @@ import { createOpenAPI } from "fumadocs-openapi/server";
 const openapi = createOpenAPI({
   input: ["../../packages/sdk/openapi.json"],
 });
+
+// Every file under content/docs/api is generated. Clear the folder first so the page
+// of an operation that left the spec does not stay behind.
+await rm("./content/docs/api", { recursive: true, force: true });
 
 await generateFiles({
   input: openapi,
@@ -116,7 +120,12 @@ for (const dir of meta.pages) {
     const file = path.join(out, dir, name);
     const raw = await readFile(file, "utf8");
     if (!raw.includes(compat)) continue;
-    await writeFile(file, raw.replace(compat, "  const { OpenAPIPage } = props.components ?? {};\n").replaceAll("<Comp ", "<OpenAPIPage "));
+    await writeFile(
+      file,
+      raw
+        .replace(compat, "  const { OpenAPIPage } = props.components ?? {};\n")
+        .replaceAll("<Comp ", "<OpenAPIPage "),
+    );
   }
 }
 

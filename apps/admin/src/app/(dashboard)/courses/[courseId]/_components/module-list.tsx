@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ActivityNode, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -100,9 +101,15 @@ function SortableModule({
     const orderedIds = next.map((i) => i.id);
     startTransition(async () => {
       try {
-        await reorderActivitiesAction(courseId, module.id, orderedIds);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+        const modules = await reorderActivitiesAction(module.id, orderedIds);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          router.refresh();
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }
     });
@@ -117,10 +124,16 @@ function SortableModule({
     }
     startTransition(async () => {
       try {
-        await updateModuleAction(courseId, module.id, next);
+        const modules = await updateModuleAction(module.id, next);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          setTitleDraft(module.title);
+          return;
+        }
         toast.success("Module renamed");
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
         setTitleDraft(module.title);
       }
     });
@@ -230,13 +243,7 @@ function SortableModule({
             <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
               <div className="flex flex-col gap-0.5">
                 {items.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    courseId={courseId}
-                    moduleId={module.id}
-                    canEdit={canEdit}
-                  />
+                  <ItemRow key={item.id} item={item} courseId={courseId} canEdit={canEdit} />
                 ))}
               </div>
             </SortableContext>
@@ -258,7 +265,6 @@ function SortableModule({
           <NewActivityDialog
             open={newItemOpen}
             onOpenChange={setNewItemOpen}
-            courseId={courseId}
             moduleId={module.id}
           />
           <ConfirmDialog
@@ -278,11 +284,16 @@ function SortableModule({
             onConfirm={() => {
               startTransition(async () => {
                 try {
-                  await deleteModuleAction(courseId, module.id);
+                  const modules = await deleteModuleAction(module.id);
+                  if (isRefusal(modules)) {
+                    toast.error("Something went wrong", { description: modules.refused });
+                    return;
+                  }
                   toast.success("Module deleted");
                   setConfirmOpen(false);
-                } catch (err) {
-                  toast.error("Something went wrong", { description: (err as Error).message });
+                } catch (e) {
+                  unstable_rethrow(e);
+                  toast.error("Something went wrong", { description: UNREACHABLE });
                 }
               });
             }}
@@ -307,12 +318,17 @@ export function ModuleComposer({ courseId }: { courseId: string }) {
     if (!next) return;
     startTransition(async () => {
       try {
-        await createModuleAction(courseId, next);
+        const modules = await createModuleAction(courseId, next);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          return;
+        }
         toast.success("Module added");
         setTitle("");
         setOpen(false);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
   }
@@ -396,9 +412,15 @@ export function ModuleList({
     const orderedIds = next.map((m) => m.id);
     startTransition(async () => {
       try {
-        await reorderModulesAction(courseId, orderedIds);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+        const modules = await reorderModulesAction(courseId, orderedIds);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          router.refresh();
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }
     });

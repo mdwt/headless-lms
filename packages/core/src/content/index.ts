@@ -1,10 +1,11 @@
 // content context — public surface. Re-export only what other contexts may use.
 export { ContentService } from './service.js';
 export { CommunityNotificationCategories } from './notification-categories.js';
-export { ContentItemTitles, activityTitle } from './titles.js';
-export { eventSight, type EventSight } from './event-sight.js';
+export { activityTitle } from './titles.js';
+export { eventCalendar } from './calendar.js';
 export { contentJobs, EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
 export type {
+  ActivityCourseStructure,
   BundlesService,
   CommunitiesService,
   CommunityDigest,
@@ -18,26 +19,30 @@ export type {
   DownloadablesService,
   EventPatch,
   EventsService,
-  ItemTitle,
-  ItemTitleAccess,
-  ItemTitles,
   LibraryAssetRef,
 } from './ports.js';
 export type {
   Course,
   CourseStatus,
   CourseSettings,
-  CourseView,
+  CourseDetail,
+  CourseListItem,
+  CourseProgressSummary,
   Module,
+  ModuleActivity,
+  ModuleListItem,
   Activity,
   ActivityAsset,
-  ActivityView,
+  ActivityDetail,
+  ActivityFile,
+  ActivityListItem,
   SaveActivityInput,
   DownloadStatus,
   Download,
   DownloadAsset,
+  DownloadDetail,
   DownloadFile,
-  DownloadView,
+  DownloadListItem,
   Event,
   EventAsset,
   EventFile,
@@ -47,22 +52,21 @@ export type {
   EventSettings,
   EventStatus,
   EventType,
-  EventView,
   Bundle,
+  BundleContent,
+  BundleDetail,
   BundleItem,
   BundleListItem,
   Community,
   CommunityStatus,
-  CommunityView,
   DigestSchedule,
   DmSettings,
   Space,
   SpaceAccessRule,
-  SpaceDetail,
+  SpaceAggregate,
   SpaceImage,
-  SpaceView,
   SpaceLink,
-  SpaceLinkView,
+  SpaceLinkListItem,
   SpaceTopic,
 } from './model.js';
 export type {
@@ -77,7 +81,6 @@ export type {
   UpdateDownloadInput,
   AddDownloadAssetInput,
   ReorderDownloadAssetsInput,
-  ListEventsQuery,
   CreateEventInput,
   UpdateEventInput,
   AddEventAssetInput,
@@ -89,7 +92,6 @@ export type {
   UpdateCommunityInput,
   CreateSpaceInput,
   UpdateSpaceInput,
-  ListCommunitiesQuery,
   PatchDmSettingsInput,
   PatchCommunitySettingsInput,
   SetSpaceTopicsInput,
@@ -129,3 +131,11 @@ export type {
   CommunitySpacesReordered,
   ContentEvent,
 } from './events.js';
+export { CONTENT_SETTINGS_NAMESPACE } from './settings.js';
+export { contentQueryAccess } from './queries.js';
+export type {
+  ContentListScope,
+  ContentQueries,
+  ReadScope,
+  SpacesScope,
+} from './queries.js';

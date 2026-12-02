@@ -26,6 +26,14 @@ export const ValidationErrorBody = ErrorBody.extend({
 });
 export type ValidationErrorBody = z.infer<typeof ValidationErrorBody>;
 
+export const PayloadTooLargeBody = ErrorBody.describe(
+  'The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.',
+);
+
+export const UnsupportedMediaTypeBody = ErrorBody.describe(
+  'The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.',
+);
+
 export const UnavailableErrorBody = ErrorBody.extend({
   details: z
     .record(z.string(), z.string())
@@ -60,27 +68,104 @@ export function refusals<S extends RefusalStatus>(...statuses: S[]): RefusalBodi
 /** An RFC 3339 date-time in a request, such as `2026-10-29T12:00:00Z`, read as a Date. */
 export const DateTimeInput = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
 
+export function queryNumber<T extends z.ZodType<number, number | undefined>>(schema: T) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' && value.trim().length > 0 ? Number(value) : value),
+    schema,
+  );
+}
+
 /** Page position only, for lists that take no search or sort. */
 export const PageQuery = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    page: queryNumber(z.number().int().min(1).default(1)).describe(
+      'The page to return, counted from 1.',
+    ),
+    pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+      'Rows per page, 1 to 100; 20 unless given.',
+    ),
   })
   .strict();
 export type PageQuery = z.infer<typeof PageQuery>;
 
 /**
- * Common list query for page-based collections. `z.coerce` because query-string
+ * Common list query for page-based collections. `queryNumber` because query-string
  * values arrive as strings; defaults make the params optional for callers.
  */
 export const ListQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  search: z.string().trim().max(200).optional(),
-  /** Sort field, optionally prefixed with `-` for descending (e.g. `-updatedAt`). */
-  sort: z.string().optional(),
+  page: queryNumber(z.number().int().min(1).default(1)).describe(
+    'The page to return, counted from 1.',
+  ),
+  pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+    'Rows per page, 1 to 100; 20 unless given.',
+  ),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps the rows whose text fields contain this, ignoring case.'),
+  sort: z
+    .string()
+    .optional()
+    .describe(
+      'The field to sort by, with `-` in front for descending, such as `-updatedAt`; the route lists its keys.',
+    ),
 });
 export type ListQuery = z.infer<typeof ListQuery>;
+
+/** A filter that keeps several values: repeat the parameter, or separate the values with commas. */
+const booleanText = z.stringbool();
+
+export function queryBoolean() {
+  return z.preprocess((value) => {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    const parsed = booleanText.safeParse(value);
+    return parsed.success ? parsed.data : value;
+  }, z.boolean());
+}
+
+function splitEach(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.flatMap((part) =>
+        typeof part === 'string'
+          ? part
+              .split(',')
+              .map((piece) => piece.trim())
+              .filter((piece) => piece.length > 0)
+          : [part],
+      )
+    : value;
+}
+
+export function manyOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
+  return z.preprocess(
+    splitEach,
+    z
+      .union([z.string().max(2000), z.array(item).max(max)])
+      .transform((value) => [
+        ...new Set(
+          (Array.isArray(value) ? value : value.split(','))
+            .map((part) => part.trim())
+            .filter((part) => part.length > 0),
+        ),
+      ])
+      .pipe(z.array(item).min(1).max(max)),
+  );
+}
+
+export function repeatedOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' ? [value] : value),
+    z
+      .array(item)
+      .min(1)
+      .max(max)
+      .transform((values) => [...new Set(values)]),
+  );
+}
 
 /** Wrap a row schema into the standard paginated envelope. */
 export function paginated<T extends z.ZodTypeAny>(row: T) {
@@ -100,15 +185,3 @@ export const UserProfileSchema = z.object({
   image: z.string().nullable(),
 });
 export type UserProfileSchema = z.infer<typeof UserProfileSchema>;
-
-export const OrgUserProfileSchema = z.object({
-  id: z.string(),
-  firstName: z.string().nullable(),
-  lastName: z.string().nullable(),
-  email: z
-    .string()
-    .nullable()
-    .describe("An invited person's email is the one on the organization's own invite."),
-  image: z.string().nullable(),
-});
-export type OrgUserProfileSchema = z.infer<typeof OrgUserProfileSchema>;

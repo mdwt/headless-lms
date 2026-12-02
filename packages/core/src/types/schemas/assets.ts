@@ -30,18 +30,58 @@ export const assetSchema = z
 export type Asset = z.output<typeof assetSchema>;
 export type AssetInput = z.input<typeof assetSchema>;
 
-export const assetViewSchema = assetSchema
-  .extend({ url: z.string().nullable(), downloadUrl: z.string().nullable() })
+export const assetListItemSchema = z
+  .object({
+    orgId: idSchema.describe('The organization the file belongs to.'),
+    id: idSchema,
+    kind: assetKindSchema.describe(
+      'The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.',
+    ),
+    source: assetSourceSchema.describe(
+      "Where the file came from: `library` is the organization's media, `member` is a person's own upload.",
+    ),
+    filename: z.string().describe('The name the file was uploaded under.'),
+    contentType: z
+      .string()
+      .describe(
+        'The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.',
+      ),
+    size: z.number().int().min(0).describe('The stored size in bytes. 0 while pending.'),
+    status: assetStatusSchema.describe(
+      '`pending` from registering the upload until it is confirmed, `ready` afterwards.',
+    ),
+    uploadedBy: idSchema.describe('The org user id of the person who registered the upload.'),
+    contentId: idSchema
+      .nullable()
+      .describe(
+        'The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.',
+      ),
+    url: z
+      .string()
+      .nullable()
+      .describe(
+        'A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.',
+      ),
+    downloadUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.',
+      ),
+    createdAt: z.coerce.date(),
+    updatedAt: z.coerce.date(),
+  })
   .strict();
-export type AssetView = z.output<typeof assetViewSchema>;
+export type AssetListItem = z.infer<typeof assetListItemSchema>;
 
-export const assetUrlsSchema = z.record(idSchema, z.string());
-export type AssetUrls = z.infer<typeof assetUrlsSchema>;
+export const assetDetailSchema = assetListItemSchema;
+export type AssetDetail = z.infer<typeof assetDetailSchema>;
 
 export const requestUploadInputSchema = z
   .object({
     filename: z.string().trim().min(1).max(255),
     contentType: z.string().trim().min(1).max(255),
+    source: assetSourceSchema.optional(),
     contentId: idSchema.optional(),
   })
   .strict();
@@ -49,21 +89,41 @@ export type RequestUploadInput = z.infer<typeof requestUploadInputSchema>;
 
 export const uploadTicketSchema = z
   .object({
-    asset: assetViewSchema,
-    uploadUrl: z.string().trim().min(1),
-    method: z.literal('PUT'),
-    expiresInSeconds: z.number().int().positive(),
-    headers: z.record(z.string(), z.string()),
+    asset: assetDetailSchema.describe('The registered file, `pending` until it is confirmed.'),
+    uploadUrl: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('The presigned storage URL to send the bytes of the file to.'),
+    method: z.literal('PUT').describe('The HTTP method to send them with.'),
+    expiresInSeconds: z
+      .number()
+      .int()
+      .positive()
+      .describe('How long `uploadUrl` accepts the upload, in seconds from now.'),
+    headers: z
+      .record(z.string(), z.string())
+      .describe('Headers to send with the upload, exactly as given.'),
   })
   .strict();
 export type UploadTicket = z.infer<typeof uploadTicketSchema>;
+
+export const assetSortSchema = z.enum([
+  'filename',
+  '-filename',
+  'size',
+  '-size',
+  'createdAt',
+  '-createdAt',
+]);
+export type AssetSort = z.infer<typeof assetSortSchema>;
 
 export const assetsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: assetSortSchema.optional(),
     kind: assetKindSchema.optional(),
     source: assetSourceSchema.optional(),
     contentId: idSchema.optional(),

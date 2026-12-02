@@ -5,16 +5,25 @@ import {
   DEFAULT_COMMUNITY_CATEGORIES,
   DEFAULT_ORG_CATEGORIES,
   NOTIFICATION_TYPES,
+  buildNotificationRegistries,
 } from '@headless-lms/core/automations';
-import { CommunityNotificationCategories } from '@headless-lms/core/content';
+import {
+  CommunityNotificationCategories,
+  contentQueryAccess,
+  type ContentQueries,
+} from '@headless-lms/core/content';
 import {
   actorWith,
   NotificationCatalog,
   OrgNotificationCategories,
+  organizationsQueryAccess,
+  type OrganizationsQueries,
 } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
+import { NotFoundError } from '@headless-lms/core/shared/errors';
+import { createNotificationCategoryLists } from '@headless-lms/core/shared/notification-categories';
+import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { Container } from '../../app/container.js';
-import { buildNotificationRegistries } from '../../app/notification-channels.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
@@ -53,6 +62,29 @@ const registries = buildNotificationRegistries({
   push: null,
   channels: [],
 });
+
+const categoryLists = createNotificationCategoryLists(registries.types, registries.channels);
+const unread = async (): Promise<never> => {
+  throw new Error('not read by these routes');
+};
+const organizationsPort = {
+  getOrgNotificationCategories: async (scope) =>
+    categoryLists.inUse(
+      'org',
+      rows.get(`${scope.orgId}:organizations:${scope.orgId}`)?.notificationCategories ?? null,
+    ),
+} as Pick<OrganizationsQueries, 'getOrgNotificationCategories'>;
+const contentPort = {
+  getCommunityNotificationCategories: async (communityId, scope) => {
+    if (communityId !== 'cmy_1') {
+      throw new NotFoundError('Community', communityId);
+    }
+    return categoryLists.inUse(
+      'community',
+      rows.get(`${scope.orgId}:content:${communityId}`)?.notificationCategories ?? null,
+    );
+  },
+} as Pick<ContentQueries, 'getCommunityNotificationCategories'>;
 
 const container = {
   mcp: mcpEndpoints({
@@ -96,6 +128,20 @@ const container = {
       types: registries.types,
       channels: registries.channels,
     }),
+  },
+  queries: {
+    organizations: guardQueries(
+      { ...organizationsPort, getOrganization: unread } as unknown as OrganizationsQueries,
+      {
+        getOrgNotificationCategories: organizationsQueryAccess.getOrgNotificationCategories,
+      } as typeof organizationsQueryAccess,
+    ),
+    content: guardQueries(
+      contentPort as unknown as ContentQueries,
+      {
+        getCommunityNotificationCategories: contentQueryAccess.getCommunityNotificationCategories,
+      } as typeof contentQueryAccess,
+    ),
   },
 } as unknown as Container;
 
@@ -160,7 +206,6 @@ describe('notification discovery routes', () => {
       '/api/notification-types?scope=org',
       '/api/notification-channels',
       '/api/notification-categories',
-      '/api/notification-categories/defaults?scope=org',
       '/api/communities/cmy_1/notification-categories',
     ]) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(403);
@@ -169,12 +214,11 @@ describe('notification discovery routes', () => {
 });
 
 describe('a community editor', () => {
-  it('loads the community types, channels and defaults, and edits only their community', async () => {
+  it('loads the community types and channels, and edits only their community', async () => {
     actor = actorWith({ id: orgUser.id, orgId: ORG.id, content: { cmy_1: ['communities:write'] } });
     for (const url of [
       '/api/notification-types?scope=community',
       '/api/notification-channels',
-      '/api/notification-categories/defaults?scope=community',
       '/api/communities/cmy_1/notification-categories',
     ]) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(200);
@@ -182,7 +226,6 @@ describe('a community editor', () => {
     for (const url of [
       '/api/notification-types?scope=org',
       '/api/notification-categories',
-      '/api/notification-categories/defaults?scope=org',
       '/api/communities/cmy_2/notification-categories',
     ]) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(403);
@@ -246,21 +289,6 @@ describe('org notification category routes', () => {
       payload: { categories: [{ ...mentions, key: 'Not a key' }] },
     });
     expect(res.statusCode).toBe(400);
-  });
-
-  it('serves the default list of either scope', async () => {
-    const org = await app.inject({
-      method: 'GET',
-      url: '/api/notification-categories/defaults?scope=org',
-    });
-    expect((org.json() as { categories: { key: string }[] }).categories[0]?.key).toBe('about_you');
-    const community = await app.inject({
-      method: 'GET',
-      url: '/api/notification-categories/defaults?scope=community',
-    });
-    expect(
-      (community.json() as { categories: { key: string }[] }).categories.map((c) => c.key),
-    ).toContain('new_posts');
   });
 });
 

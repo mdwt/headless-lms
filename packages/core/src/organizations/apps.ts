@@ -5,13 +5,20 @@ import { genId } from '../shared/id.js';
 import { noopLogger } from '../shared/logger.js';
 import { webOrigin } from '../shared/network.js';
 import type { Logger } from '../shared/ports.js';
-import type { AppAt, AppLookup, OrganizationsRepository } from './ports.js';
+import { organizationEvents } from './events.js';
+import type {
+  AppAt,
+  AppLookup,
+  OrganizationsRepository,
+  OrganizationsUnitOfWork,
+} from './ports.js';
 
 export type OrgAppsParams = {
   repo: Pick<
     OrganizationsRepository,
     'findById' | 'createApp' | 'listApps' | 'findAppByDomain' | 'updateApp' | 'deleteApp'
   >;
+  uow: OrganizationsUnitOfWork;
   reservedDomains: readonly string[];
   logger?: Logger;
 };
@@ -31,20 +38,17 @@ export function servesCommunity(apps: readonly App[]): App | null {
 
 export class OrgApps {
   private readonly repo: OrgAppsParams['repo'];
+  private readonly uow: OrganizationsUnitOfWork;
   private readonly reservedHosts: ReadonlySet<string>;
   private readonly logger: Logger;
 
   constructor(params: OrgAppsParams) {
     this.repo = params.repo;
+    this.uow = params.uow;
     this.reservedHosts = new Set(
       params.reservedDomains.map(hostOf).filter((host) => host !== null),
     );
     this.logger = params.logger ?? noopLogger;
-  }
-
-  async list(actor: Actor): Promise<App[]> {
-    actor.permissions.require('organizations:read');
-    return this.repo.listApps(actor.orgId);
   }
 
   async create(input: CreateAppInput, actor: Actor): Promise<App> {
@@ -53,7 +57,21 @@ export class OrgApps {
       throw new InvalidInputError('An app serves courses, the community, or both');
     }
     this.assertNotReserved(input.domain, actor.orgId);
-    const app = await this.repo.createApp({ ...input, orgId: actor.orgId, id: genId('app') });
+    const app = await this.uow.run(async ({ organizations, outbox }) => {
+      const created = await organizations.createApp({
+        ...input,
+        orgId: actor.orgId,
+        id: genId('app'),
+      });
+      await outbox.append([
+        organizationEvents.appCreated.make({
+          orgId: actor.orgId,
+          data: created,
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+      return created;
+    });
     this.logger.info('app created', {
       orgId: actor.orgId,
       appId: app.id,
@@ -69,10 +87,16 @@ export class OrgApps {
     if (input.domain !== undefined) {
       this.assertNotReserved(input.domain, orgId);
     }
-    const updated = await this.repo.updateApp(orgId, appId, input);
-    if (!updated) {
-      throw new NotFoundError('App', appId);
-    }
+    const updated = await this.uow.run(async ({ organizations, outbox }) => {
+      const next = await organizations.updateApp(orgId, appId, input);
+      if (!next) {
+        throw new NotFoundError('App', appId);
+      }
+      await outbox.append([
+        organizationEvents.appUpdated.make({ orgId, data: next, metadata: { actorId: actor.id } }),
+      ]);
+      return next;
+    });
     this.logger.info('app updated', {
       orgId,
       appId,
@@ -84,10 +108,20 @@ export class OrgApps {
 
   async delete(appId: string, actor: Actor): Promise<void> {
     actor.permissions.require('organizations:write');
-    const deleted = await this.repo.deleteApp(actor.orgId, appId);
-    if (!deleted) {
-      throw new NotFoundError('App', appId);
-    }
+    const deleted = await this.uow.run(async ({ organizations, outbox }) => {
+      const removed = await organizations.deleteApp(actor.orgId, appId);
+      if (!removed) {
+        throw new NotFoundError('App', appId);
+      }
+      await outbox.append([
+        organizationEvents.appDeleted.make({
+          orgId: actor.orgId,
+          data: removed,
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+      return removed;
+    });
     this.logger.info('app deleted', {
       orgId: actor.orgId,
       appId,

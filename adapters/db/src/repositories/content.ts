@@ -2,21 +2,7 @@
 // outbound `ContentRepository` port). Org-scoped: every method takes the domain
 // `organizations.id` and constrains its queries to that tenant. Rows come back
 // as stored — derived counts and cross-entity composition live in reporting.
-import {
-  eq,
-  and,
-  sql,
-  count,
-  asc,
-  desc,
-  or,
-  inArray,
-  gt,
-  lt,
-  getTableColumns,
-  type SQL,
-  type AnyColumn,
-} from "drizzle-orm";
+import { eq, and, sql, asc, inArray, getTableColumns, type SQL, type AnyColumn } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { DbExecutor, Tx } from "../client.js";
 import type {
@@ -29,8 +15,6 @@ import type {
   CommunityDigest,
   CommunityStatus,
   CommunityWithBundles,
-  BundleListItem,
-  ContentListItem,
   ContentRepository,
   Course,
   CourseSettings,
@@ -51,20 +35,13 @@ import type {
   EventStatus,
   AddEventAssetInput,
   CreateEventInput,
-  ListEventsQuery,
-  ListBundlesQuery,
-  ListCommunitiesQuery,
-  ListContentQuery,
-  ListCoursesQuery,
-  ListDownloadsQuery,
   Module,
-  Page,
   PatchCommunitySettingsInput,
   SaveActivityInput,
   SetSpaceTopicsInput,
   Space,
   SpaceAccessRule,
-  SpaceDetail,
+  SpaceAggregate,
   UpdateBundleInput,
   UpdateCommunityInput,
   UpdateCourseInput,
@@ -99,12 +76,13 @@ import {
 } from "../schema/content.js";
 import { settings } from "../schema/settings.js";
 import { deepMerge } from "./deep-merge.js";
-import { contains } from "./contains.js";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
+import { contains } from "../sql/contains.js";
 import { genId } from "@headless-lms/core/shared/id";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { NotFoundError, ConflictError } from "@headless-lms/core/shared/errors";
-import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 
 const LIBRARY_ONLY = "An activity can only use ready files from the media library";
 const MISSING_ASSET_DETAIL = /^Key \(org_id, asset_id\)=\((?:[^,]+), (.+?)\) is not present/;
@@ -131,26 +109,22 @@ function topicInUse(err: unknown): ConflictError | undefined {
   });
 }
 
-// A course's settings live in the shared `settings` table (namespace
-// 'content', scoped by course id) — joined here so the repository answers in
-// whole courses regardless of where the pieces are stored.
-export const SETTINGS_NAMESPACE = "content";
 
 const courseSettingsJoin = and(
   eq(settings.orgId, courses.orgId),
-  eq(settings.namespace, SETTINGS_NAMESPACE),
+  eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
   eq(settings.scopeId, courses.id),
 );
 
 const communitySettingsJoin = and(
   eq(settings.orgId, communities.orgId),
-  eq(settings.namespace, SETTINGS_NAMESPACE),
+  eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
   eq(settings.scopeId, communities.id),
 );
 
 const eventSettingsJoin = and(
   eq(settings.orgId, events.orgId),
-  eq(settings.namespace, SETTINGS_NAMESPACE),
+  eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
   eq(settings.scopeId, events.id),
 );
 
@@ -164,11 +138,6 @@ function toEvent(
     settings: { ...eventSettingsDefaults, ...storedSettings } as EventSettings,
   };
 }
-
-const eventSortColumns: Record<string, AnyColumn | SQL> = {
-  startsAt: events.startsAt,
-  title: events.title,
-};
 
 function storedDigest(value: unknown): DigestSchedule | null {
   const parsed = digestScheduleSchema.safeParse(value);
@@ -200,14 +169,6 @@ function toSpace(row: typeof spaces.$inferSelect): Space {
   };
 }
 
-const communitySortColumns: Record<string, AnyColumn | SQL> = {
-  title: communities.title,
-  slug: communities.slug,
-  status: communities.status,
-  createdAt: communities.createdAt,
-  updatedAt: communities.updatedAt,
-};
-
 function toCourse(
   row: typeof courses.$inferSelect,
   storedSettings: Record<string, unknown> | null,
@@ -219,34 +180,9 @@ function toCourse(
   };
 }
 
-// Columns a caller may sort by. Default falls back to createdAt desc.
-const sortColumns: Record<string, AnyColumn | SQL> = {
-  title: courses.title,
-  slug: courses.slug,
-  status: courses.status,
-  category: courses.category,
-  createdAt: courses.createdAt,
-  updatedAt: courses.updatedAt,
-};
-
-const downloadSortColumns: Record<string, AnyColumn | SQL> = {
-  title: downloads.title,
-  slug: downloads.slug,
-  status: downloads.status,
-  category: downloads.category,
-  createdAt: downloads.createdAt,
-  updatedAt: downloads.updatedAt,
-};
-
 function toDownload(row: typeof downloads.$inferSelect): Download {
   return { ...row, status: row.status as DownloadStatus };
 }
-
-const bundleSortColumns: Record<string, AnyColumn | SQL> = {
-  name: bundles.name,
-  createdAt: bundles.createdAt,
-  updatedAt: bundles.updatedAt,
-};
 
 function keyedActivitySettings(settingsKeys: string[]) {
   const keys = sql`array[${sql.join(
@@ -335,107 +271,6 @@ export class DrizzleContentRepository implements ContentRepository {
         order by lower(title), id`,
     );
     return result.rows as { id: string; type: ContentType | "bundle"; title: string }[];
-  }
-
-  async listContent(
-    orgId: string,
-    query: ListContentQuery,
-    scopes: { type: ContentType; ids?: string[] }[],
-  ): Promise<Page<ContentListItem>> {
-    const page = { page: query.page, pageSize: query.pageSize };
-    if (scopes.length === 0 || query.ids?.length === 0) {
-      return { rows: [], total: 0, ...page };
-    }
-    const tables: Record<
-      ContentType,
-      typeof courses | typeof downloads | typeof communities | typeof events
-    > = { course: courses, download: downloads, community: communities, event: events };
-    const search = query.search?.trim();
-    const parts = scopes.map(({ type, ids }) => {
-      const table = tables[type];
-      const conditions: SQL[] = [eq(table.orgId, orgId)];
-      if (ids) {
-        conditions.push(inArray(table.id, ids));
-      }
-      if (query.ids) {
-        conditions.push(inArray(table.id, query.ids));
-      }
-      if (search) {
-        conditions.push(contains(table.title, search));
-      }
-      return sql`select ${table.id} as id, ${type}::text as type, ${table.title} as title, ${table.status}::text as status from ${table} where ${and(...conditions)}`;
-    });
-    const content = sql.join(parts, sql` union all `);
-    const direction = query.sort === "-title" ? sql`desc` : sql`asc`;
-    const [rows, totals] = await Promise.all([
-      this.db.execute(
-        sql`select id, type, title, status from (${content}) as content order by lower(title) ${direction}, id ${direction} limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`,
-      ),
-      this.db.execute(sql`select cast(count(*) as int) as total from (${content}) as content`),
-    ]);
-    return {
-      rows: rows.rows as ContentListItem[],
-      total: (totals.rows[0] as { total: number } | undefined)?.total ?? 0,
-      ...page,
-    };
-  }
-
-  async listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
-    const conditions: SQL[] = [eq(courses.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(courses.id, ids));
-    }
-    if (query.status) {
-      conditions.push(eq(courses.status, query.status));
-    }
-    if (query.category) {
-      conditions.push(eq(courses.category, query.category));
-    }
-
-    const search = query.search?.trim();
-    if (search) {
-      const match = or(contains(courses.title, search), contains(courses.category, search));
-      if (match) {
-        conditions.push(match);
-      }
-    }
-
-    const where = and(...conditions);
-
-    // Resolve sort: `-` prefix = desc, default createdAt desc.
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in sortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = sortColumns[sortKey] ?? courses.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-
-    const rows = await this.db
-      .select({ course: courses, settingsValue: settings.value })
-      .from(courses)
-      .leftJoin(settings, courseSettingsJoin)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [totalRow] = await this.db.select({ value: count() }).from(courses).where(where);
-
-    return {
-      rows: rows.map((row) => toCourse(row.course, row.settingsValue)),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
   }
 
   async findCourseById(orgId: string, id: string): Promise<Course | null> {
@@ -542,25 +377,6 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.tx((tx) => this.listModules(tx, orgId, courseId));
   }
 
-  async listActivitiesForCourse(
-    orgId: string,
-    courseId: string,
-    settingsKeys?: string[],
-  ): Promise<Activity[]> {
-    if (settingsKeys) {
-      return this.db
-        .select({ ...getTableColumns(activities), settings: keyedActivitySettings(settingsKeys) })
-        .from(activities)
-        .where(and(eq(activities.orgId, orgId), eq(activities.courseId, courseId)))
-        .orderBy(activities.moduleId, activities.seq);
-    }
-    return this.db
-      .select()
-      .from(activities)
-      .where(and(eq(activities.orgId, orgId), eq(activities.courseId, courseId)))
-      .orderBy(activities.moduleId, activities.seq);
-  }
-
   async listActivities(
     orgId: string,
     filter: { courseIds?: string[]; ids?: string[] },
@@ -581,11 +397,7 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // Bare join-table rows; the activities join only scopes them to the course.
-  async listActivityAssetsForCourse(
-    orgId: string,
-    courseId: string,
-    activityId?: string,
-  ): Promise<ActivityAsset[]> {
+  async listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]> {
     return this.db
       .select({
         orgId: activityAssets.orgId,
@@ -604,13 +416,7 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(activities.id, activityAssets.activityId),
         ),
       )
-      .where(
-        and(
-          eq(activityAssets.orgId, orgId),
-          eq(activities.courseId, courseId),
-          activityId ? eq(activityAssets.activityId, activityId) : undefined,
-        ),
-      )
+      .where(and(eq(activityAssets.orgId, orgId), eq(activities.courseId, courseId)))
       .orderBy(activityAssets.activityId, activityAssets.seq);
   }
 
@@ -828,10 +634,15 @@ export class DrizzleContentRepository implements ContentRepository {
           throw new NotFoundError("Activity", activityId);
         }
 
-        await tx
-          .update(activities)
-          .set({ settings: input.settings ?? null })
-          .where(and(eq(activities.orgId, orgId), eq(activities.id, activityId)));
+        if (input.settings !== undefined) {
+          await tx
+            .update(activities)
+            .set({
+              settings: sql`case when jsonb_typeof(${activities.settings}) = 'object'
+                then ${activities.settings} else '{}'::jsonb end || ${JSON.stringify(input.settings)}::jsonb`,
+            })
+            .where(and(eq(activities.orgId, orgId), eq(activities.id, activityId)));
+        }
         if (input.assetIds !== undefined) {
           await this.replaceActivityAssets(tx, orgId, activityId, input.assetIds);
         }
@@ -894,67 +705,6 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // --- downloads --------------------------------------------------------
-
-  async listDownloads(
-    orgId: string,
-    query: ListDownloadsQuery,
-    ids?: string[],
-  ): Promise<Page<Download>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
-    const conditions: SQL[] = [eq(downloads.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(downloads.id, ids));
-    }
-    if (query.status) {
-      conditions.push(eq(downloads.status, query.status));
-    }
-    if (query.category) {
-      conditions.push(eq(downloads.category, query.category));
-    }
-
-    const search = query.search?.trim();
-    if (search) {
-      const match = or(contains(downloads.title, search), contains(downloads.category, search));
-      if (match) {
-        conditions.push(match);
-      }
-    }
-
-    const where = and(...conditions);
-
-    // Resolve sort: `-` prefix = desc, default createdAt desc.
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in downloadSortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = downloadSortColumns[sortKey] ?? downloads.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-
-    const rows = await this.db
-      .select()
-      .from(downloads)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [totalRow] = await this.db.select({ value: count() }).from(downloads).where(where);
-
-    return {
-      rows: rows.map(toDownload),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
 
   async getDownload(orgId: string, id: string): Promise<Download | null> {
     const [row] = await this.db
@@ -1088,7 +838,7 @@ export class DrizzleContentRepository implements ContentRepository {
     assetId: string,
   ): Promise<DownloadAsset[]> {
     await this.assertDownload(orgId, downloadId);
-    await this.db
+    const removed = await this.db
       .delete(downloadAssets)
       .where(
         and(
@@ -1096,7 +846,11 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(downloadAssets.downloadId, downloadId),
           eq(downloadAssets.assetId, assetId),
         ),
-      );
+      )
+      .returning({ assetId: downloadAssets.assetId });
+    if (removed.length === 0) {
+      throw new NotFoundError("Asset", assetId);
+    }
     return this.listDownloadAssets(orgId, downloadId);
   }
 
@@ -1107,7 +861,7 @@ export class DrizzleContentRepository implements ContentRepository {
     displayName: string | null,
   ): Promise<DownloadAsset[]> {
     await this.assertDownload(orgId, downloadId);
-    await this.db
+    const renamed = await this.db
       .update(downloadAssets)
       .set({ displayName })
       .where(
@@ -1116,7 +870,11 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(downloadAssets.downloadId, downloadId),
           eq(downloadAssets.assetId, assetId),
         ),
-      );
+      )
+      .returning({ assetId: downloadAssets.assetId });
+    if (renamed.length === 0) {
+      throw new NotFoundError("Asset", assetId);
+    }
     return this.listDownloadAssets(orgId, downloadId);
   }
 
@@ -1142,53 +900,6 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.listDownloadAssets(orgId, downloadId);
   }
 
-  async listEvents(orgId: string, query: ListEventsQuery, ids?: string[]): Promise<Page<Event>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
-    const conditions: SQL[] = [eq(events.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(events.id, ids));
-    }
-    if (query.status) {
-      conditions.push(eq(events.status, query.status));
-    }
-    if (query.from) {
-      conditions.push(gt(events.endsAt, query.from));
-    }
-    if (query.to) {
-      conditions.push(lt(events.startsAt, query.to));
-    }
-    const search = query.search?.trim();
-    if (search) {
-      conditions.push(contains(events.title, search));
-    }
-    const where = and(...conditions);
-
-    const sort = query.sort ?? "startsAt";
-    const isDesc = sort.startsWith("-");
-    const sortExpr = eventSortColumns[isDesc ? sort.slice(1) : sort] ?? events.startsAt;
-    const direction = isDesc ? desc : asc;
-
-    const rows = await this.db
-      .select({ event: events, settingsValue: settings.value })
-      .from(events)
-      .leftJoin(settings, eventSettingsJoin)
-      .where(where)
-      .orderBy(direction(sortExpr), direction(events.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [totalRow] = await this.db.select({ value: count() }).from(events).where(where);
-
-    return {
-      rows: rows.map((row) => toEvent(row.event, row.settingsValue)),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
-
   async findEventById(orgId: string, id: string): Promise<Event | null> {
     const [row] = await this.db
       .select({ event: events, settingsValue: settings.value })
@@ -1197,15 +908,6 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(events.orgId, orgId), eq(events.id, id)))
       .limit(1);
     return row ? toEvent(row.event, row.settingsValue) : null;
-  }
-
-  async findEventsByIds(orgId: string, ids: string[]): Promise<Event[]> {
-    const rows = await this.db
-      .select({ event: events, settingsValue: settings.value })
-      .from(events)
-      .leftJoin(settings, eventSettingsJoin)
-      .where(and(eq(events.orgId, orgId), inArray(events.id, ids)));
-    return rows.map((row) => toEvent(row.event, row.settingsValue));
   }
 
   async createEvent(orgId: string, input: Omit<CreateEventInput, "settings">): Promise<Event> {
@@ -1281,7 +983,7 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(
         and(
           eq(settings.orgId, orgId),
-          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
           eq(settings.scopeId, id),
         ),
       );
@@ -1293,14 +995,6 @@ export class DrizzleContentRepository implements ContentRepository {
       .from(eventAssets)
       .where(and(eq(eventAssets.orgId, orgId), eq(eventAssets.eventId, eventId)))
       .orderBy(asc(eventAssets.seq));
-  }
-
-  async listEventAssetsFor(orgId: string, eventIds: string[]): Promise<EventAsset[]> {
-    return this.db
-      .select()
-      .from(eventAssets)
-      .where(and(eq(eventAssets.orgId, orgId), inArray(eventAssets.eventId, eventIds)))
-      .orderBy(asc(eventAssets.eventId), asc(eventAssets.seq));
   }
 
   private async assertEvent(orgId: string, eventId: string): Promise<void> {
@@ -1344,7 +1038,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
   async removeEventAsset(orgId: string, eventId: string, assetId: string): Promise<EventAsset[]> {
     await this.assertEvent(orgId, eventId);
-    await this.db
+    const removed = await this.db
       .delete(eventAssets)
       .where(
         and(
@@ -1352,7 +1046,11 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(eventAssets.eventId, eventId),
           eq(eventAssets.assetId, assetId),
         ),
-      );
+      )
+      .returning({ assetId: eventAssets.assetId });
+    if (removed.length === 0) {
+      throw new NotFoundError("Asset", assetId);
+    }
     return this.listEventAssets(orgId, eventId);
   }
 
@@ -1363,7 +1061,7 @@ export class DrizzleContentRepository implements ContentRepository {
     displayName: string | null,
   ): Promise<EventAsset[]> {
     await this.assertEvent(orgId, eventId);
-    await this.db
+    const renamed = await this.db
       .update(eventAssets)
       .set({ displayName })
       .where(
@@ -1372,7 +1070,11 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(eventAssets.eventId, eventId),
           eq(eventAssets.assetId, assetId),
         ),
-      );
+      )
+      .returning({ assetId: eventAssets.assetId });
+    if (renamed.length === 0) {
+      throw new NotFoundError("Asset", assetId);
+    }
     return this.listEventAssets(orgId, eventId);
   }
 
@@ -1398,101 +1100,6 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // --- bundles ----------------------------------------------------------
-
-  async listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>> {
-    const conditions: SQL[] = [eq(bundles.orgId, orgId)];
-
-    const search = query.search?.trim();
-    if (search) {
-      conditions.push(contains(bundles.name, search));
-    }
-
-    const where = and(...conditions);
-
-    // Resolve sort: `-` prefix = desc, default createdAt desc.
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in bundleSortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = bundleSortColumns[sortKey] ?? bundles.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-
-    const rows = await this.db
-      .select()
-      .from(bundles)
-      .where(where)
-      .orderBy(orderBy, asc(bundles.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [[totalRow], items] = await Promise.all([
-      this.db.select({ value: count() }).from(bundles).where(where),
-      rows.length === 0
-        ? Promise.resolve([])
-        : this.db
-            .select({
-              bundleId: bundleItems.bundleId,
-              contentId: bundleItems.contentId,
-              type: contentItems.type,
-              title: sql<string>`coalesce(${courses.title}, ${downloads.title}, ${communities.title}, ${events.title})`,
-            })
-            .from(bundleItems)
-            .innerJoin(
-              contentItems,
-              and(
-                eq(contentItems.orgId, bundleItems.orgId),
-                eq(contentItems.id, bundleItems.contentId),
-              ),
-            )
-            .leftJoin(
-              courses,
-              and(eq(courses.orgId, bundleItems.orgId), eq(courses.id, bundleItems.contentId)),
-            )
-            .leftJoin(
-              downloads,
-              and(eq(downloads.orgId, bundleItems.orgId), eq(downloads.id, bundleItems.contentId)),
-            )
-            .leftJoin(
-              communities,
-              and(
-                eq(communities.orgId, bundleItems.orgId),
-                eq(communities.id, bundleItems.contentId),
-              ),
-            )
-            .leftJoin(
-              events,
-              and(eq(events.orgId, bundleItems.orgId), eq(events.id, bundleItems.contentId)),
-            )
-            .where(
-              and(
-                eq(bundleItems.orgId, orgId),
-                inArray(
-                  bundleItems.bundleId,
-                  rows.map((row) => row.id),
-                ),
-              ),
-            )
-            .orderBy(asc(bundleItems.createdAt), asc(bundleItems.contentId)),
-    ]);
-
-    return {
-      rows: rows.map((row) => ({
-        ...row,
-        items: items
-          .filter((item) => item.bundleId === row.id)
-          .map(({ contentId, type, title }) => ({ contentId, type, title })),
-      })),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
 
   async findBundleById(orgId: string, id: string): Promise<Bundle | null> {
     const [row] = await this.db
@@ -1674,61 +1281,6 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.listBundleItems(orgId, bundleId);
   }
 
-  async listCommunities(
-    orgId: string,
-    query: ListCommunitiesQuery,
-    ids?: string[],
-  ): Promise<Page<Community>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
-    const conditions: SQL[] = [eq(communities.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(communities.id, ids));
-    }
-    if (query.status) {
-      conditions.push(eq(communities.status, query.status));
-    }
-    const search = query.search?.trim();
-    if (search) {
-      const match = or(
-        contains(communities.title, search),
-        contains(communities.description, search),
-      );
-      if (match) {
-        conditions.push(match);
-      }
-    }
-    const where = and(...conditions);
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in communitySortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = communitySortColumns[sortKey] ?? communities.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-    const rows = await this.db
-      .select({ community: communities, settingsValue: settings.value })
-      .from(communities)
-      .leftJoin(settings, communitySettingsJoin)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [totalRow] = await this.db.select({ value: count() }).from(communities).where(where);
-    return {
-      rows: rows.map((row) => toCommunity(row.community, row.settingsValue)),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
-
   async findCommunityById(orgId: string, id: string): Promise<Community | null> {
     const [row] = await this.db
       .select({ community: communities, settingsValue: settings.value })
@@ -1737,16 +1289,6 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(communities.orgId, orgId), eq(communities.id, id)))
       .limit(1);
     return row ? toCommunity(row.community, row.settingsValue) : null;
-  }
-
-  async findCommunitiesByIds(orgId: string, ids: string[]): Promise<Community[]> {
-    const rows = await this.db
-      .select({ community: communities, settingsValue: settings.value })
-      .from(communities)
-      .leftJoin(settings, communitySettingsJoin)
-      .where(and(eq(communities.orgId, orgId), inArray(communities.id, ids)))
-      .orderBy(asc(communities.title), asc(communities.id));
-    return rows.map((row) => toCommunity(row.community, row.settingsValue));
   }
 
   async createCommunity(
@@ -1779,7 +1321,7 @@ export class DrizzleContentRepository implements ContentRepository {
   async updateCommunity(
     orgId: string,
     id: string,
-    patch: UpdateCommunityInput,
+    patch: Omit<UpdateCommunityInput, "settings">,
   ): Promise<Community | null> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (patch.title !== undefined) {
@@ -1848,7 +1390,7 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(
         and(
           eq(settings.orgId, orgId),
-          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
           eq(settings.scopeId, scopeId),
         ),
       )
@@ -1863,7 +1405,7 @@ export class DrizzleContentRepository implements ContentRepository {
   ): Promise<Record<string, unknown>> {
     const key = and(
       eq(settings.orgId, orgId),
-      eq(settings.namespace, SETTINGS_NAMESPACE),
+      eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
       eq(settings.scopeId, scopeId),
     );
     const value = patch as Setting["value"];
@@ -1872,7 +1414,7 @@ export class DrizzleContentRepository implements ContentRepository {
       if (!existing) {
         const [inserted] = await tx
           .insert(settings)
-          .values({ orgId, namespace: SETTINGS_NAMESPACE, scopeId, value })
+          .values({ orgId, namespace: CONTENT_SETTINGS_NAMESPACE, scopeId, value })
           .onConflictDoNothing()
           .returning();
         if (inserted) {
@@ -1915,13 +1457,13 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(
         and(
           eq(settings.orgId, orgId),
-          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
           eq(settings.scopeId, id),
         ),
       );
   }
 
-  async listSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]> {
+  async listSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]> {
     const rows = await this.db
       .select()
       .from(spaces)
@@ -1930,7 +1472,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.withSpaceParts(orgId, rows.map(toSpace));
   }
 
-  async findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null> {
+  async findSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null> {
     const [row] = await this.db
       .select()
       .from(spaces)
@@ -1957,7 +1499,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     communityId: string,
     input: CreateSpaceInput,
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     const existing = await this.db
       .select({ seq: spaces.seq })
       .from(spaces)
@@ -1991,7 +1533,7 @@ export class DrizzleContentRepository implements ContentRepository {
     communityId: string,
     spaceId: string,
     patch: UpdateSpaceInput,
-  ): Promise<SpaceDetail | null> {
+  ): Promise<SpaceAggregate | null> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (patch.name !== undefined) {
       set.name = patch.name;
@@ -2044,7 +1586,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     communityId: string,
     orderedIds: string[],
-  ): Promise<SpaceDetail[]> {
+  ): Promise<SpaceAggregate[]> {
     for (let i = 0; i < orderedIds.length; i++) {
       await this.db
         .update(spaces)
@@ -2064,7 +1606,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     spaceId: string,
     input: SetSpaceTopicsInput,
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     await this.tx(async (tx) => {
       const existing = await tx
         .select({ id: spaceTopics.id })
@@ -2107,7 +1649,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return space;
   }
 
-  async addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail> {
+  async addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceAggregate> {
     const [item] = await this.db
       .select({ id: contentItems.id, type: contentItems.type })
       .from(contentItems)
@@ -2132,7 +1674,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return space;
   }
 
-  async removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceDetail> {
+  async removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceAggregate> {
     const deleted = await this.db
       .delete(spaceLinks)
       .where(
@@ -2157,7 +1699,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     spaceId: string,
     orderedIds: string[],
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     for (let i = 0; i < orderedIds.length; i++) {
       await this.db
         .update(spaceLinks)
@@ -2185,7 +1727,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return [...new Set(rows.map((row) => row.spaceId))];
   }
 
-  private async withSpaceParts(orgId: string, rows: Space[]): Promise<SpaceDetail[]> {
+  private async withSpaceParts(orgId: string, rows: Space[]): Promise<SpaceAggregate[]> {
     if (rows.length === 0) {
       return [];
     }

@@ -2,19 +2,17 @@
   "title": "People",
   "description": "The organization's people, invites and the roles they hold",
   "pages": [
-    "listTeam",
-    "listPersonRoles",
+    "listPeople",
+    "getPerson",
+    "removePerson",
     "setOrgRole",
     "unassignRole",
     "assignRole",
-    "listRolesOn",
-    "removePerson",
+    "listRoleHolders",
     "createInvite",
     "resendInvite",
     "cancelInvite",
     "getInvite",
-    "acceptInvite",
-    "listStudents",
-    "getStudent"
+    "acceptInvite"
   ]
 }

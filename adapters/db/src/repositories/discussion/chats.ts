@@ -1,14 +1,10 @@
-import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
-  ChatInboxRow,
-  ChatListQuery,
-  ChatMemberStates,
+  ChatGuard,
   ChatUnread,
-  ChatUnreadSummary,
-  FeedQuery,
+  MessageGuard,
   MessageReactions,
-  PageQuery,
   ReactionChange,
 } from "@headless-lms/core/discussion";
 import type {
@@ -18,7 +14,6 @@ import type {
   Message,
   MessageFlag,
   MessageFlagResolution,
-  Page,
   ReactionEmoji,
 } from "@headless-lms/core/types";
 import {
@@ -29,7 +24,6 @@ import {
   messageFlags,
   messageReactions,
   messages,
-  subscriptions,
 } from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
 
@@ -183,11 +177,23 @@ export async function updateChat(
   orgId: string,
   id: string,
   patch: Partial<Pick<Chat, "status" | "lockedAt" | "lockedBy">>,
+  guard: ChatGuard = {},
 ): Promise<Chat | null> {
   const [row] = await db
     .update(chats)
     .set({ ...patch, updatedAt: new Date() })
-    .where(and(eq(chats.orgId, orgId), eq(chats.id, id)))
+    .where(
+      and(
+        eq(chats.orgId, orgId),
+        eq(chats.id, id),
+        guard.status === undefined ? undefined : eq(chats.status, guard.status),
+        guard.locked === undefined
+          ? undefined
+          : guard.locked
+            ? isNotNull(chats.lockedAt)
+            : isNull(chats.lockedAt),
+      ),
+    )
     .returning();
   return row ? toChat(row) : null;
 }
@@ -201,51 +207,6 @@ export async function findChat(db: DbExecutor, orgId: string, id: string): Promi
   return row ? toChat(row) : null;
 }
 
-export async function listChatsForUser(
-  db: DbExecutor,
-  orgId: string,
-  communityId: string,
-  orgUserId: string,
-  query: ChatListQuery,
-): Promise<Page<ChatInboxRow>> {
-  const request = requestTo(orgUserId);
-  const mine = and(
-    eq(chatUsers.orgId, orgId),
-    eq(chatUsers.communityId, communityId),
-    eq(chatUsers.orgUserId, orgUserId),
-    isNull(chatUsers.leftAt),
-    query.requests === undefined ? undefined : query.requests ? request : sql`not ${request}`,
-  );
-  const rows = await inbox(db, orgUserId, mine, query);
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(chatUsers)
-    .innerJoin(chats, and(eq(chats.orgId, chatUsers.orgId), eq(chats.id, chatUsers.chatId)))
-    .where(mine);
-  const page = { total, page: query.page, pageSize: query.pageSize };
-  return { rows: await withParticipants(db, orgId, rows), ...page };
-}
-
-export async function chatInboxRow(
-  db: DbExecutor,
-  orgId: string,
-  chatId: string,
-  orgUserId: string,
-): Promise<ChatInboxRow | null> {
-  const rows = await inbox(
-    db,
-    orgUserId,
-    and(
-      eq(chatUsers.orgId, orgId),
-      eq(chatUsers.chatId, chatId),
-      eq(chatUsers.orgUserId, orgUserId),
-      isNull(chatUsers.leftAt),
-    ),
-  );
-  const [row] = await withParticipants(db, orgId, rows);
-  return row ?? null;
-}
-
 export async function activeChatParticipants(
   db: DbExecutor,
   orgId: string,
@@ -257,87 +218,6 @@ export async function activeChatParticipants(
     .where(and(eq(chatUsers.orgId, orgId), eq(chatUsers.chatId, chatId), isNull(chatUsers.leftAt)))
     .orderBy(asc(chatUsers.orgUserId));
   return rows.map((row) => row.orgUserId);
-}
-
-export async function chatUnreadSummary(
-  db: DbExecutor,
-  orgId: string,
-  communityId: string,
-  orgUserId: string,
-  at: Date,
-): Promise<ChatUnreadSummary> {
-  const [states] = await chatMemberStates(db, orgId, communityId, [orgUserId], at);
-  return states?.unread ?? { unread: 0, requests: 0 };
-}
-
-export async function chatMemberStates(
-  db: DbExecutor,
-  orgId: string,
-  communityId: string,
-  orgUserIds: string[],
-  at: Date,
-): Promise<ChatMemberStates[]> {
-  const ids = [...new Set(orgUserIds)];
-  if (ids.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select({
-      orgUserId: chatUsers.orgUserId,
-      chatId: chatUsers.chatId,
-      lastReadMessageId: chatUsers.lastReadMessageId,
-      kind: chats.kind,
-      status: chats.status,
-      createdBy: chats.createdBy,
-      state: subscriptions.state,
-      mutedUntil: subscriptions.mutedUntil,
-      unread: unreadCount(chatUsers.orgUserId),
-    })
-    .from(chatUsers)
-    .innerJoin(chats, and(eq(chats.orgId, chatUsers.orgId), eq(chats.id, chatUsers.chatId)))
-    .leftJoin(
-      subscriptions,
-      and(
-        eq(subscriptions.orgId, chatUsers.orgId),
-        eq(subscriptions.orgUserId, chatUsers.orgUserId),
-        eq(subscriptions.itemType, "chat"),
-        eq(subscriptions.itemId, chatUsers.chatId),
-      ),
-    )
-    .where(
-      and(
-        eq(chatUsers.orgId, orgId),
-        eq(chatUsers.communityId, communityId),
-        inArray(chatUsers.orgUserId, ids),
-        isNull(chatUsers.leftAt),
-      ),
-    )
-    .orderBy(asc(chatUsers.orgUserId), asc(chatUsers.chatId));
-  const byMember = new Map<string, ChatMemberStates>(
-    ids.map((id) => [id, { orgUserId: id, unread: { unread: 0, requests: 0 }, chats: [] }]),
-  );
-  for (const row of rows) {
-    const entry = byMember.get(row.orgUserId)!;
-    const lapsed =
-      row.state === "muted" && row.mutedUntil !== null && row.mutedUntil.getTime() <= at.getTime();
-    const subscription =
-      row.state !== null && !lapsed ? { state: row.state, mutedUntil: row.mutedUntil } : null;
-    const request =
-      row.kind === "direct" && row.status === "pending" && row.createdBy !== row.orgUserId;
-    if (request) {
-      entry.unread.requests += 1;
-      entry.unread.unread += 1;
-    } else if (subscription?.state !== "muted") {
-      entry.unread.unread += row.unread;
-    }
-    entry.chats.push({
-      chatId: row.chatId,
-      unread: row.unread,
-      lastReadMessageId: row.lastReadMessageId,
-      subscription,
-    });
-  }
-  return [...byMember.values()];
 }
 
 export async function findMessageByClientId(
@@ -402,8 +282,8 @@ export async function markLeftChat(
   chatId: string,
   orgUserId: string,
   leftAt: Date,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const left = await db
     .update(chatUsers)
     .set({ leftAt, updatedAt: new Date() })
     .where(
@@ -411,9 +291,15 @@ export async function markLeftChat(
         eq(chatUsers.orgId, orgId),
         eq(chatUsers.chatId, chatId),
         eq(chatUsers.orgUserId, orgUserId),
+        isNull(chatUsers.leftAt),
       ),
-    );
+    )
+    .returning({ orgUserId: chatUsers.orgUserId });
+  if (left.length === 0) {
+    return false;
+  }
   await touch(db, orgId, chatId);
+  return true;
 }
 
 export async function setChatRead(
@@ -527,11 +413,23 @@ export async function updateMessage(
   orgId: string,
   id: string,
   patch: Partial<Pick<Message, "body" | "editedAt" | "deletedAt">>,
+  guard: MessageGuard = {},
 ): Promise<Message | null> {
   const [row] = await db
     .update(messages)
     .set({ ...patch, updatedAt: new Date() })
-    .where(and(eq(messages.orgId, orgId), eq(messages.id, id)))
+    .where(
+      and(
+        eq(messages.orgId, orgId),
+        eq(messages.id, id),
+        guard.deleted === undefined
+          ? undefined
+          : guard.deleted
+            ? isNotNull(messages.deletedAt)
+            : isNull(messages.deletedAt),
+        guard.bodyOtherThan === undefined ? undefined : ne(messages.body, guard.bodyOtherThan),
+      ),
+    )
     .returning();
   if (!row) {
     return null;
@@ -553,25 +451,18 @@ export async function findMessage(
   return row ? toMessage(row) : null;
 }
 
-export async function listMessages(
+export async function latestMessageBody(
   db: DbExecutor,
   orgId: string,
   chatId: string,
-  query: Pick<FeedQuery, "page" | "pageSize">,
-): Promise<Page<Message>> {
-  const where = and(eq(messages.orgId, orgId), eq(messages.chatId, chatId));
-  const rows = await db
-    .select()
+): Promise<string | null> {
+  const [row] = await db
+    .select({ body: messages.body })
     .from(messages)
-    .where(where)
+    .where(and(eq(messages.orgId, orgId), eq(messages.chatId, chatId)))
     .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(messages)
-    .where(where);
-  return { rows: rows.map(toMessage), total, page: query.page, pageSize: query.pageSize };
+    .limit(1);
+  return row?.body ?? null;
 }
 
 export async function attachToMessage(
@@ -593,31 +484,6 @@ export async function attachToMessage(
       seq,
     })),
   );
-}
-
-export async function messageAttachmentsOf(
-  db: DbExecutor,
-  orgId: string,
-  messageIds: string[],
-): Promise<Record<string, string[]>> {
-  if (messageIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({ messageId: messageAttachments.messageId, assetId: messageAttachments.assetId })
-    .from(messageAttachments)
-    .where(
-      and(
-        eq(messageAttachments.orgId, orgId),
-        inArray(messageAttachments.messageId, [...new Set(messageIds)]),
-      ),
-    )
-    .orderBy(asc(messageAttachments.messageId), asc(messageAttachments.seq));
-  const byMessage: Record<string, string[]> = {};
-  for (const row of rows) {
-    (byMessage[row.messageId] ??= []).push(row.assetId);
-  }
-  return byMessage;
 }
 
 export async function setMessageReaction(
@@ -694,11 +560,13 @@ export async function blockMember(
   communityId: string,
   blockerOrgUserId: string,
   blockedOrgUserId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const inserted = await db
     .insert(blockedUsers)
     .values({ orgId, communityId, blockerOrgUserId, blockedOrgUserId })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ blockerOrgUserId: blockedUsers.blockerOrgUserId });
+  return inserted.length > 0;
 }
 
 export async function unblockMember(
@@ -707,8 +575,8 @@ export async function unblockMember(
   communityId: string,
   blockerOrgUserId: string,
   blockedOrgUserId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const deleted = await db
     .delete(blockedUsers)
     .where(
       and(
@@ -717,7 +585,9 @@ export async function unblockMember(
         eq(blockedUsers.blockerOrgUserId, blockerOrgUserId),
         eq(blockedUsers.blockedOrgUserId, blockedOrgUserId),
       ),
-    );
+    )
+    .returning({ blockerOrgUserId: blockedUsers.blockerOrgUserId });
+  return deleted.length > 0;
 }
 
 export async function isBlocked(
@@ -848,43 +718,6 @@ export async function findMessageFlag(
   return row ? toFlag(row) : null;
 }
 
-export async function listOpenMessageFlags(
-  db: DbExecutor,
-  orgId: string,
-  communityId: string,
-  limit?: number,
-): Promise<MessageFlag[]> {
-  const query = db
-    .select()
-    .from(messageFlags)
-    .where(
-      and(
-        eq(messageFlags.orgId, orgId),
-        eq(messageFlags.communityId, communityId),
-        isNull(messageFlags.resolvedAt),
-      ),
-    )
-    .orderBy(asc(messageFlags.createdAt), asc(messageFlags.id));
-  const rows = limit === undefined ? await query : await query.limit(limit);
-  return rows.map(toFlag);
-}
-
-export async function messagesByIds(
-  db: DbExecutor,
-  orgId: string,
-  ids: string[],
-): Promise<Message[]> {
-  if (ids.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select()
-    .from(messages)
-    .where(and(eq(messages.orgId, orgId), inArray(messages.id, ids)))
-    .orderBy(asc(messages.createdAt), asc(messages.id));
-  return rows.map(toMessage);
-}
-
 export async function chatSummaries(
   db: DbExecutor,
   orgId: string,
@@ -947,8 +780,8 @@ export async function resolveMessageFlags(
   orgId: string,
   messageId: string,
   resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-): Promise<void> {
-  await db
+): Promise<number> {
+  const updated = await db
     .update(messageFlags)
     .set({
       resolvedAt: resolved.resolvedAt,
@@ -962,119 +795,9 @@ export async function resolveMessageFlags(
         eq(messageFlags.messageId, messageId),
         isNull(messageFlags.resolvedAt),
       ),
-    );
-}
-
-function requestTo(orgUserId: string): SQL {
-  return sql`(${chats.kind} = 'direct' and ${chats.status} = 'pending' and ${chats.createdBy} is distinct from ${orgUserId})`;
-}
-
-function unreadCount(orgUserId: string | typeof chatUsers.orgUserId) {
-  return sql<number>`cast((
-    select count(*)
-    from messages m
-    where m.org_id = ${chatUsers.orgId}
-      and m.chat_id = ${chatUsers.chatId}
-      and m.org_user_id <> ${orgUserId}
-      and m.deleted_at is null
-      and (
-        ${chatUsers.lastReadMessageId} is null
-        or m.created_at > coalesce((
-          select lr.created_at
-          from messages lr
-          where lr.org_id = ${chatUsers.orgId}
-            and lr.id = ${chatUsers.lastReadMessageId}
-        ), '-infinity'::timestamptz)
-      )
-  ) as int)`;
-}
-
-async function inbox(
-  db: DbExecutor,
-  orgUserId: string,
-  where: SQL | undefined,
-  query?: PageQuery,
-): Promise<Omit<ChatInboxRow, "participantIds">[]> {
-  const latest = db
-    .select({
-      id: messages.id,
-      orgUserId: messages.orgUserId,
-      body: messages.body,
-      createdAt: messages.createdAt,
-      deletedAt: messages.deletedAt,
-    })
-    .from(messages)
-    .where(and(eq(messages.orgId, chats.orgId), eq(messages.chatId, chats.id)))
-    .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(1)
-    .as("last_message");
-  const select = db
-    .select({
-      chat: chats,
-      lastReadMessageId: chatUsers.lastReadMessageId,
-      unread: unreadCount(orgUserId),
-      lastId: latest.id,
-      lastOrgUserId: latest.orgUserId,
-      lastBody: latest.body,
-      lastCreatedAt: latest.createdAt,
-      lastDeletedAt: latest.deletedAt,
-    })
-    .from(chatUsers)
-    .innerJoin(chats, and(eq(chats.orgId, chatUsers.orgId), eq(chats.id, chatUsers.chatId)))
-    .leftJoinLateral(latest, sql`true`)
-    .where(where)
-    .orderBy(desc(chats.updatedAt), desc(chats.id));
-  const rows = query
-    ? await select.limit(query.pageSize).offset((query.page - 1) * query.pageSize)
-    : await select.limit(1);
-  return rows.map((row) => ({
-    chat: toChat(row.chat),
-    lastReadMessageId: row.lastReadMessageId,
-    unread: row.unread,
-    lastMessage:
-      row.lastId !== null && row.lastOrgUserId !== null && row.lastCreatedAt !== null
-        ? {
-            id: row.lastId,
-            orgUserId: row.lastOrgUserId,
-            body: row.lastBody ?? "",
-            createdAt: row.lastCreatedAt,
-            deletedAt: row.lastDeletedAt,
-          }
-        : null,
-  }));
-}
-
-async function withParticipants(
-  db: DbExecutor,
-  orgId: string,
-  rows: Omit<ChatInboxRow, "participantIds">[],
-): Promise<ChatInboxRow[]> {
-  if (rows.length === 0) {
-    return [];
-  }
-  const people = await db
-    .select()
-    .from(chatUsers)
-    .where(
-      and(
-        eq(chatUsers.orgId, orgId),
-        inArray(
-          chatUsers.chatId,
-          rows.map((row) => row.chat.id),
-        ),
-        isNull(chatUsers.leftAt),
-      ),
-    );
-  const byChat = new Map<string, string[]>();
-  for (const person of people) {
-    const list = byChat.get(person.chatId) ?? [];
-    list.push(person.orgUserId);
-    byChat.set(person.chatId, list);
-  }
-  return rows.map((row) => ({
-    ...row,
-    participantIds: (byChat.get(row.chat.id) ?? []).sort(),
-  }));
+    )
+    .returning({ id: messageFlags.id });
+  return updated.length;
 }
 
 async function touch(db: DbExecutor, orgId: string, chatId: string): Promise<void> {

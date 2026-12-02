@@ -5,7 +5,6 @@ import type { Container } from '../../app/container.js';
 import {
   ApiKeyIdParam,
   ApiKeyList,
-  ApiKeyRoleList,
   ClientIdParam,
   ConnectedAppList,
   CreateApiKey,
@@ -29,7 +28,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listPermissions',
       tags,
       summary: 'Every permission, with its label, description and level',
-      description: `Any active member of the organization. For role screens, the key-creation screen and the consent screen.`,
+      description: `For any active member of the organization; no permission is needed. 403 for a caller who is not one. For role screens, the key-creation screen and the consent screen.`,
       response: { 200: PermissionDefinitionList, ...refusals(403) },
     },
     handler: async (req) => {
@@ -46,7 +45,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'getMyPermissions',
       tags,
       summary: 'Your effective permissions in this organization',
-      description: `Any active member of the organization. Your org role, whether you own the organization, the permissions you hold on the organization, and the ones you hold on each content item.`,
+      description: `For any active member of the organization, an API key or an app token included; 403 for a caller who is not one. Returns who the caller is in the organization and what they may do: their org user id, their org role, whether they own the organization, the permissions they hold on the organization, and the ones a role on a content item gives them on that item. For an API key or an app token, the permissions are those of the key or the token, limited to what its creator holds.`,
       response: { 200: ViewerPermissions, ...refusals(403) },
     },
     handler: async (req) => organizations.viewerPermissions(await resolveActor(container, req)),
@@ -60,7 +59,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listConnectedApps',
       tags,
       summary: 'Apps connected to this organization as you',
-      description: `Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when.`,
+      description: `For any active member of the organization; no permission is needed. 403 for a caller who is not one. The apps you connected to this organization, each with the scopes you granted and when.`,
       response: { 200: ConnectedAppList, ...refusals(403) },
     },
     handler: async (req) => organizations.listConnectedApps(await resolveActor(container, req)),
@@ -74,7 +73,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'revokeConnectedApp',
       tags,
       summary: 'Disconnect an app',
-      description: `Any active member of the organization. Revokes your consent and tokens for the app in this organization; its next call is refused.`,
+      description: `For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.`,
       params: ClientIdParam,
       response: { 204: z.void(), ...refusals(403) },
     },
@@ -102,20 +101,6 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
   });
 
   r.route({
-    method: 'GET',
-    url: '/api/access/api-keys/roles',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'listApiKeyRoles',
-      tags,
-      summary: 'The roles you can put on an API key',
-      description: `Requires \`api_keys:write\`. The organization's roles whose every permission you hold somewhere.`,
-      response: { 200: ApiKeyRoleList, ...refusals(403) },
-    },
-    handler: async (req) => organizations.listApiKeyRoles(await resolveActor(container, req)),
-  });
-
-  r.route({
     method: 'POST',
     url: '/api/access/api-keys',
     preHandler: app.requireOrgSession,
@@ -138,7 +123,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
 
   r.route({
     method: 'DELETE',
-    url: '/api/access/api-keys/:id',
+    url: '/api/access/api-keys/:apiKeyId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteApiKey',
@@ -149,7 +134,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       response: { 204: z.void(), ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
-      await organizations.deleteApiKey(req.params.id, await resolveActor(container, req));
+      await organizations.deleteApiKey(req.params.apiKeyId, await resolveActor(container, req));
       return reply.code(204).send();
     },
   });

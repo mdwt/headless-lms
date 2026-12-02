@@ -1,10 +1,12 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { SettingRow, SettingsSection } from "@/components/forms/settings-section";
 import { Switch } from "@/components/ui/switch";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { SpaceSettings } from "@/lib/api/types";
 
 import { updateSpaceAction } from "../../../../../actions";
@@ -19,15 +21,7 @@ const RULES: { key: keyof SpaceSettings; label: string; hint: string }[] = [
   { key: "reactions", label: "Reactions", hint: "Let members react to posts." },
 ];
 
-export function PostRules({
-  communityId,
-  spaceId,
-  settings,
-}: {
-  communityId: string;
-  spaceId: string;
-  settings: SpaceSettings;
-}) {
+export function PostRules({ spaceId, settings }: { spaceId: string; settings: SpaceSettings }) {
   const [value, setValue] = useState(settings);
   const [isPending, startTransition] = useTransition();
 
@@ -36,13 +30,19 @@ export function PostRules({
     setValue({ ...value, [key]: checked });
     startTransition(async () => {
       try {
-        const space = await updateSpaceAction(communityId, spaceId, {
+        const space = await updateSpaceAction(spaceId, {
           settings: { [key]: checked },
         });
+        if (isRefusal(space)) {
+          toast.error("Couldn't save", { description: space.refused });
+          setValue(previous);
+          return;
+        }
         setValue(space.settings);
-      } catch (err) {
+      } catch (e) {
+        unstable_rethrow(e);
         setValue(previous);
-        toast.error("Couldn't save", { description: (err as Error).message });
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

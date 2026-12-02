@@ -11,6 +11,14 @@ export function fullName(p: {
   return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
 }
 
+export const DELETED_USER = "Deleted user";
+
+export function authorName(
+  p: { firstName?: string | null; lastName?: string | null; email?: string | null } | null,
+): string {
+  return p ? fullName(p) : DELETED_USER;
+}
+
 export function personLines(
   p: { firstName?: string | null; lastName?: string | null; email?: string | null },
   fallback = "Unnamed person",
@@ -96,4 +104,17 @@ export function formatBytes(bytes: number): string {
 /** Human label for a content-editor format tag, e.g. "plate v1". */
 export function formatContentType(tag: { type: string; version?: number }): string {
   return tag.version != null ? `${tag.type} v${tag.version}` : tag.type;
+}
+
+const MENTION = /<@([A-Za-z0-9_]+)>/g;
+
+export function withMentionNames(
+  body: string,
+  mentions: { orgUserId: string; name: string }[],
+): string {
+  const names = new Map(mentions.map((mention) => [mention.orgUserId, mention.name]));
+  return body.replace(
+    MENTION,
+    (_token, orgUserId: string) => `@${names.get(orgUserId) ?? DELETED_USER}`,
+  );
 }

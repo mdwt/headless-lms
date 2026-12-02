@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,13 +11,17 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { ListParams, OrgRole, Student } from "@/lib/api/types";
+import type { ListParams, OrgRole, Person } from "@/lib/api/types";
 import { defaultOrgRole, givableOrgRoles } from "@/lib/org-roles";
 import { fullName } from "@/lib/format";
 
 import { studentColumns } from "./_components/student-columns";
 import { AddStudentDialog } from "./_components/add-student-dialog";
-import { removePersonAction, resendInviteAction } from "../settings/team/actions";
+import {
+  inviteMemberAction,
+  removePersonAction,
+  resendInviteAction,
+} from "../settings/team/actions";
 import { SetRoleDialog } from "../settings/team/_components/set-role-dialog";
 import { UNREACHABLE } from "@/lib/api/refusal";
 
@@ -28,7 +32,7 @@ function StudentsTableInner({
   params,
   roles,
 }: {
-  rows: Student[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
@@ -37,7 +41,7 @@ function StudentsTableInner({
   const canWrite = permissions.has("people:write");
   const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
   const memberKey = defaultOrgRole(roles)?.key ?? "";
-  const [roleTarget, setRoleTarget] = useState<Student | null>(null);
+  const [roleTarget, setRoleTarget] = useState<Person | null>(null);
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
 
@@ -52,7 +56,7 @@ function StudentsTableInner({
   const goToStudent = useCallback((id: string) => router.push(`/students/${id}`), [router]);
 
   // Delete confirmation target.
-  const [toDelete, setToDelete] = useState<Student | null>(null);
+  const [toDelete, setToDelete] = useState<Person | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const confirmDelete = useCallback(() => {
@@ -60,16 +64,21 @@ function StudentsTableInner({
     const student = toDelete;
     startTransition(async () => {
       try {
-        await removePersonAction(student.id);
+        const refusal = await removePersonAction(student.id);
+        if (refusal) {
+          toast.error("Couldn't remove student", { description: refusal.refused });
+          return;
+        }
         toast.success("Removed from org");
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't remove student", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
 
-  const resend = useCallback((student: Student) => {
+  const resend = useCallback((student: Person) => {
     startTransition(async () => {
       try {
         const refusal = await resendInviteAction(student.id);
@@ -78,8 +87,27 @@ function StudentsTableInner({
           return;
         }
         toast.success("Invitation resent", { description: student.email });
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't resend invite", { description: UNREACHABLE });
+      }
+    });
+  }, []);
+
+  const invite = useCallback((student: Person) => {
+    if (!student.email) return;
+    const email = student.email;
+    startTransition(async () => {
+      try {
+        const refusal = await inviteMemberAction({ email });
+        if (refusal) {
+          toast.error("Couldn't send invite", { description: refusal.refused });
+          return;
+        }
+        toast.success("Invitation sent", { description: email });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't send invite", { description: UNREACHABLE });
       }
     });
   }, []);
@@ -92,9 +120,10 @@ function StudentsTableInner({
         onView: goToStudent,
         onSetRole: canSetRole ? setRoleTarget : undefined,
         onResend: canWrite ? resend : undefined,
+        onInvite: canWrite ? invite : undefined,
         onRemove: canRemove ? setToDelete : undefined,
       }),
-    [goToStudent, canSetRole, canWrite, canRemove, resend],
+    [goToStudent, canSetRole, canWrite, canRemove, resend, invite],
   );
 
   return (
@@ -119,7 +148,7 @@ function StudentsTableInner({
         onOpenChange={(open) => !open && setRoleTarget(null)}
       />
 
-      <DataTable<Student>
+      <DataTable<Person>
         columns={columns}
         rows={rows}
         total={total}
@@ -160,7 +189,7 @@ function StudentsTableInner({
 }
 
 export function StudentsTable(props: {
-  rows: Student[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];

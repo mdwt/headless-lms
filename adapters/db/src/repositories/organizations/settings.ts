@@ -1,15 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { ORGANIZATION_SETTINGS_NAMESPACE } from "@headless-lms/core/organizations";
 import type { Setting } from "@headless-lms/core/schemas";
 import { settings } from "../../schema/settings.js";
 import { deepMerge } from "../deep-merge.js";
 
-const NAMESPACE = "organizations";
-
 function settingsKey(orgId: string, scopeId: string) {
   return and(
     eq(settings.orgId, orgId),
-    eq(settings.namespace, NAMESPACE),
+    eq(settings.namespace, ORGANIZATION_SETTINGS_NAMESPACE),
     eq(settings.scopeId, scopeId),
   );
 }
@@ -39,7 +38,7 @@ export async function patchSettings(
     if (!existing) {
       const [inserted] = await tx
         .insert(settings)
-        .values({ orgId, namespace: NAMESPACE, scopeId, value: patch as Setting["value"] })
+        .values({ orgId, namespace: ORGANIZATION_SETTINGS_NAMESPACE, scopeId, value: patch as Setting["value"] })
         .onConflictDoNothing()
         .returning();
       if (inserted) {

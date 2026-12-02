@@ -3,65 +3,58 @@ import { noopLogger } from '../../shared/logger.js';
 import type { Logger } from '../../shared/ports.js';
 import type { NotificationFilter } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
-import type {
-  AutomationsRepository,
-  ListedNotification,
-  NotificationPage,
-  NotificationsService,
-  UnreadCounts,
-} from '../ports.js';
+import { automationEvents } from '../events.js';
+import type { AutomationsUnitOfWork, NotificationsService } from '../ports.js';
 
 export type NotificationsServiceParams = {
-  repo: Pick<
-    AutomationsRepository,
-    'listNotifications' | 'findNotification' | 'unreadCounts' | 'markRead' | 'markAllRead'
-  >;
+  uow: AutomationsUnitOfWork;
   logger?: Logger;
 };
 
 export class NotificationsServiceImpl implements NotificationsService {
-  private readonly repo: NotificationsServiceParams['repo'];
+  private readonly uow: AutomationsUnitOfWork;
   private readonly logger: Logger;
 
   constructor(params: NotificationsServiceParams) {
-    this.repo = params.repo;
+    this.uow = params.uow;
     this.logger = params.logger ?? noopLogger;
   }
 
-  list(
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-    actor: MemberActor,
-  ): Promise<NotificationPage> {
-    return this.repo.listNotifications(actor.orgId, actor.userId, filter, page);
-  }
-
-  get(notificationId: string, actor: MemberActor): Promise<ListedNotification | null> {
-    return this.repo.findNotification(actor.orgId, actor.userId, notificationId);
-  }
-
-  async unreadCounts(communityIds: string[], actor: MemberActor): Promise<UnreadCounts> {
-    const ids = [...new Set(communityIds)];
-    const counts = await this.repo.unreadCounts(actor.orgId, actor.userId, ids);
-    const byCommunity = new Map(counts.communities.map((row) => [row.communityId, row.unread]));
-    return {
-      org: counts.org,
-      communities: ids.map((communityId) => ({
-        communityId,
-        unread: byCommunity.get(communityId) ?? 0,
-      })),
-    };
-  }
-
   async markRead(notificationId: string, actor: MemberActor): Promise<void> {
-    if (!(await this.repo.markRead(actor.orgId, actor.userId, notificationId, new Date()))) {
-      throw new NotFoundError('Notification', notificationId);
-    }
+    await this.uow.run(async ({ automations, outbox }) => {
+      if (!(await automations.markRead(actor.orgId, actor.userId, notificationId, new Date()))) {
+        throw new NotFoundError('Notification', notificationId);
+      }
+      await outbox.append([
+        automationEvents.notificationsRead.make({
+          orgId: actor.orgId,
+          data: { userId: actor.userId, notificationId, marked: 1 },
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+    });
+    this.logger.info('notification marked read', {
+      orgId: actor.orgId,
+      userId: actor.userId,
+      notificationId,
+    });
   }
 
   async markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }> {
-    const marked = await this.repo.markAllRead(actor.orgId, actor.userId, filter, new Date());
-    this.logger.debug('notifications marked read', {
+    const marked = await this.uow.run(async ({ automations, outbox }) => {
+      const count = await automations.markAllRead(actor.orgId, actor.userId, filter, new Date());
+      if (count > 0) {
+        await outbox.append([
+          automationEvents.notificationsRead.make({
+            orgId: actor.orgId,
+            data: { userId: actor.userId, notificationId: null, marked: count },
+            metadata: { actorId: actor.id },
+          }),
+        ]);
+      }
+      return count;
+    });
+    this.logger.info('notifications marked read', {
       orgId: actor.orgId,
       userId: actor.userId,
       marked,

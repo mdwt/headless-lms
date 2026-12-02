@@ -7,6 +7,7 @@ import type {
   CallerFacts,
   CreateOrgUserInput,
   Invite,
+  Invitee,
   NewInviteRow,
   NewOrganizationRow,
   Organization,
@@ -15,8 +16,6 @@ import type {
   OrgUser,
   OrgUsersQuery,
   StoredOrgRole,
-  TeamQuery,
-  TeamRow,
   UpdateOrganizationInput,
   UpdateOrgUserInput,
 } from "@headless-lms/core/organizations";
@@ -25,10 +24,10 @@ import { apps, invites, organizations, orgUsers } from "../schema/organizations.
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/errors";
-import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
-import { findInvitesByEmails, findOrgUsers, findTeam } from "./organizations/people.js";
+import { findOrgUsers } from "./organizations/people.js";
 
 const APP_TAKEN: Record<string, { code: string; message: string }> = {
   apps_domain_uq: { code: "domain_taken", message: "That domain is already in use" },
@@ -87,7 +86,7 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
         externalId: input.externalId,
         name: input.name,
         slug: input.slug,
-        ownerId: input.ownerId,
+        createdBy: input.createdBy,
         id: input.id,
       })
       .returning();
@@ -246,10 +245,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return row ? toInvite(row) : null;
   }
 
-  findInvitesByEmails(orgId: string, emails: string[]): Promise<Invite[]> {
-    return findInvitesByEmails(this.db, orgId, emails);
-  }
-
   async setInviteToken(
     orgId: string,
     id: string,
@@ -307,10 +302,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return findOrgUsers(this.db, orgId, filter);
   }
 
-  findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]> {
-    return findTeam(this.db, orgId, query);
-  }
-
   async createOrgUser(input: CreateOrgUserInput): Promise<OrgUser> {
     try {
       const [row] = await this.db
@@ -349,23 +340,11 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
   }
 
   async deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null> {
-    try {
-      const [row] = await this.db
-        .delete(orgUsers)
-        .where(and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, id)))
-        .returning();
-      return row ?? null;
-    } catch (err) {
-      if (pgErrorFields(err)?.code === "23503") {
-        throw Object.assign(
-          new ConflictError(
-            "This person has written posts, comments or messages and cannot be deleted",
-          ),
-          { cause: err },
-        );
-      }
-      throw err;
-    }
+    const [row] = await this.db
+      .delete(orgUsers)
+      .where(and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, id)))
+      .returning();
+    return row ?? null;
   }
 
   async createApp(app: App): Promise<App> {
@@ -457,10 +436,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.assignmentsOfMany(this.db, orgId, orgUserIds);
   }
 
-  holdersOn(orgId: string, contentId: string): Promise<RoleAssignment[]> {
-    return roles.holdersOn(this.db, orgId, contentId);
-  }
-
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]> {
     return roles.holdersOf(this.db, orgId, roleKeys, contentId);
   }
@@ -501,12 +476,17 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.removeItemRole(this.db, orgId, orgUserId, contentId);
   }
 
-  countHolders(orgId: string, roleKey: string, contentType?: ContentType | "org"): Promise<number> {
-    return roles.countHolders(this.db, orgId, roleKey, contentType);
+  pendingInviteEmails(orgId: string, roleKey: string): Promise<string[]> {
+    return roles.pendingInviteEmails(this.db, orgId, roleKey);
   }
 
-  holderCounts(orgId: string): Promise<Record<string, number>> {
-    return roles.holderCounts(this.db, orgId);
+  countHolders(
+    orgId: string,
+    roleKey: string,
+    level: ContentType | "org" | undefined,
+    invitees: readonly Invitee[],
+  ): Promise<number> {
+    return roles.countHolders(this.db, orgId, roleKey, level, invitees);
   }
 
   ownerOrgUserId(orgId: string): Promise<string | null> {

@@ -4,68 +4,34 @@
 import type {
   Activity,
   Chat,
-  ChatLastMessage,
+  ChatDetail,
   ChatLiveEvent,
-  ChatUnreadSummary,
+  ChatStates,
   ChatUser,
+  CommentFlagResolution,
   CourseSettings,
   DigestRun,
-  FlaggedComment,
-  FlaggedCommentView,
   JsonValue,
-  LiveMessage,
   MentionItemType,
   Message,
+  MessageDetail,
   MessageFlag,
   MessageFlagResolution,
-  MessageView,
   Post,
   PostFlag,
   PostFlagResolution,
   PostStatus,
-  PostView,
   SubjectRef,
   Subscription,
   SubscriptionItemType,
-  SubscriptionView,
+  SubscriptionDetail,
 } from '../types/index.js';
-import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.js';
-import type { OrgUserProfile } from '../organizations/index.js';
+import type { CommunityDigest, DmSettings, SpaceAggregate } from '../content/index.js';
+import type { OrgUser } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
-import type { Comment, CommentAuthor, CommentReport } from './model.js';
-import type {
-  CommentsConfig,
-  CommentListItem,
-  CommentView,
-  ListCommentsQuery,
-  Page,
-  ReactionCounts,
-  ReactionEmoji,
-} from './types.js';
-
-/** An activity's comments as this reader may see them, with the config that
- *  decided it. */
-export interface ActivityComments {
-  config: CommentsConfig;
-  comments: CommentView[];
-}
-
-export interface CommentReactions {
-  reactions: ReactionCounts;
-  viewerReaction?: ReactionEmoji;
-}
-
-export interface CommentCounts {
-  pending: number;
-  published: number;
-  removed: number;
-  reported: number;
-}
-
-export interface CommentsPage extends Page<CommentListItem> {
-  counts: CommentCounts;
-}
+import type { Comment, CommentFlag } from './model.js';
+import type { ReactionCounts, ReactionEmoji } from './types.js';
 
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
@@ -73,63 +39,36 @@ export type PostCommentInput = {
   body: string;
 } & ({ activityId: string; postId?: undefined } | { postId: string; activityId?: undefined });
 
-export interface ItemTitle {
-  title: string;
-  excerpt?: string;
+export interface OrgUserReader {
+  getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
 }
-
-export interface ItemTitles {
-  titlesFor(refs: SubjectRef[], actor: Actor): Promise<Record<string, ItemTitle>>;
-}
-
-export interface AuthorProfileReader {
-  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
-}
-
-/** Where a comment must be for a moderation call: in one community, on a
- *  lesson, or anywhere the actor can reach. */
-export type CommentWithin = { communityId: string } | 'lesson' | 'any';
 
 export interface DiscussionService {
-  /** Post a root comment or a reply. Lands pending where review is required and
-   *  the poster does not skip review. */
-  postComment(input: PostCommentInput, actor: Actor): Promise<CommentView>;
-  /** Reply to a lesson comment as a moderator of its course; a reply to a reply
-   *  attaches to its root. */
-  replyToComment(commentId: string, body: string, actor: Actor): Promise<CommentView>;
+  /** Post a root comment or a reply and return its id. Lands pending where
+   *  review is required and the poster does not skip review. */
+  postComment(input: PostCommentInput, actor: Actor): Promise<string>;
   /** Author-only. Throws ForbiddenError for anyone else, moderators included. */
-  edit(commentId: string, body: string, actor: Actor): Promise<CommentView>;
+  edit(commentId: string, body: string, actor: Actor): Promise<void>;
   /** The author, or a moderator of where the comment is. */
-  remove(commentId: string, within: CommentWithin, actor: Actor): Promise<CommentView>;
+  remove(commentId: string, actor: Actor): Promise<void>;
   /** A moderator of where the comment is. Returns the comment to published. */
-  restore(commentId: string, within: CommentWithin, actor: Actor): Promise<CommentView>;
+  restore(commentId: string, actor: Actor): Promise<void>;
   /** A moderator of where the comment is. Publishes a pending comment. */
-  approve(commentId: string, actor: Actor): Promise<Comment>;
-  /** Make a comment published, whichever state it is in. A moderator of where
-   *  the comment is. */
-  publish(commentId: string, within: CommentWithin, actor: Actor): Promise<Comment>;
+  approve(commentId: string, actor: Actor): Promise<void>;
 
-  /** The activity's comments as this reader may see them. */
-  activityComments(activityId: string, actor: Actor): Promise<ActivityComments>;
+  setReaction(commentId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
 
-  /** One page of top-level comments, oldest first, each with its replies. */
-  postComments(postId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>>;
-
-  /** The lesson comments of the courses the actor moderates, filtered. Rows
-   *  carry the author's email and a removed comment's body. */
-  listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage>;
-
-  setReaction(
+  /** A moderator of where the comment is. Closes every open flag on it. */
+  resolveFlags(
     commentId: string,
-    emoji: ReactionEmoji | null,
+    resolution: Extract<CommentFlagResolution, 'dismissed'>,
     actor: Actor,
-  ): Promise<CommentReactions>;
-
-  resolveReports(commentId: string, within: CommentWithin, actor: Actor): Promise<void>;
+  ): Promise<void>;
 
   /** Accepted even on locked comments — a locked activity can still hold
-   *  something a moderator needs to see. */
-  reportComment(commentId: string, reason: string, actor: Actor): Promise<CommentReport>;
+   *  something a moderator needs to see. Flagging again returns the flag the
+   *  person already raised. */
+  flag(commentId: string, reason: string, actor: Actor): Promise<CommentFlag>;
 
   /** Plain read of one comment — no rules applied. */
   getComment(orgId: string, commentId: string): Promise<Comment | null>;
@@ -145,24 +84,20 @@ export interface ContentAccessReader {
 }
 
 export interface ActivityGetter {
-  getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
+  lessonPublished(orgId: string, activityId: string): Promise<boolean>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
-  listActivityOutline(
-    filter: { courseIds?: string[]; ids?: string[] },
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]>;
 }
 
 export interface SpaceReader {
-  getSpace(spaceId: string, actor: Actor): Promise<SpaceDetail | null>;
-  getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
+  getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null>;
 }
 
 export interface OpenableSpace {
   id: string;
   communityId: string;
-  accessRule: SpaceDetail['accessRule'];
+  accessRule: SpaceAggregate['accessRule'];
 }
 
 export interface CommunityAccess {
@@ -189,55 +124,26 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
+    status?: Comment['status'],
   ): Promise<Comment | null>;
-  /** Every comment on the activity, oldest first, including removed ones. */
-  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]>;
-  /** A page of the post's top-level threads the viewer can see, oldest first, with their replies. `total` counts threads. */
-  listCommentThreadsByPost(
-    orgId: string,
-    postId: string,
-    query: PostThreadsQuery,
-  ): Promise<Page<Comment>>;
-
-  commentReactionsOf(
-    orgId: string,
-    commentIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, CommentReactions>>;
   setCommentReaction(
     orgId: string,
     commentId: string,
     orgUserId: string,
     emoji: ReactionEmoji | null,
   ): Promise<boolean>;
-
-  /** Returns null when this person has already reported this comment. */
-  insertCommentReport(orgId: string, report: CommentReport): Promise<CommentReport | null>;
-  /** Every unresolved report against the given comments. */
-  listOpenCommentReports(orgId: string, commentIds: string[]): Promise<CommentReport[]>;
-  resolveCommentReports(
+  /** Returns null when this person has already flagged this comment. */
+  insertCommentFlag(orgId: string, flag: CommentFlag): Promise<CommentFlag | null>;
+  findCommentFlag(orgId: string, commentId: string, orgUserId: string): Promise<CommentFlag | null>;
+  resolveCommentFlags(
     orgId: string,
     commentId: string,
     resolved: {
       resolvedAt: Date;
       resolvedBy: string;
-      resolution: 'dismissed' | 'removed';
+      resolution: CommentFlagResolution;
     },
-  ): Promise<void>;
-
-  /** Lesson comments on the activities in `activityTitles`, sorted by those titles for `activityTitle`. */
-  listComments(
-    orgId: string,
-    query: ListCommentsQuery,
-    activityTitles: Record<string, string>,
-  ): Promise<Page<Comment> & { counts: CommentCounts }>;
-  listOpenCommentFlagsForSpaces(
-    orgId: string,
-    spaceIds: string[],
-    limit: number,
-  ): Promise<FlaggedComment[]>;
-  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>>;
+  ): Promise<number>;
   insertPost(orgId: string, post: Post): Promise<Post>;
   updatePost(orgId: string, id: string, patch: PostPatch): Promise<Post | null>;
   updatePostIf(orgId: string, id: string, guard: PostGuard, patch: PostPatch): Promise<Post | null>;
@@ -249,26 +155,6 @@ export interface DiscussionRepository {
     from: Date,
     to: Date,
   ): Promise<PublishedPost[]>;
-  listPublishedPosts(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>>;
-  listPostsByAuthor(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: PageQuery,
-  ): Promise<Page<Post>>;
-  listBookmarkedPosts(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: BookmarkQuery,
-  ): Promise<Page<Post>>;
-  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]>;
-  pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  postReactionsOf(
-    orgId: string,
-    postIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, PostReactions>>;
   setPostReaction(
     orgId: string,
     postId: string,
@@ -277,18 +163,15 @@ export interface DiscussionRepository {
   ): Promise<boolean>;
   bookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
   unbookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
-  bookmarkedPostsAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]>;
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
   findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
-  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]>;
-  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   resolvePostFlags(
     orgId: string,
     postId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
-  ): Promise<void>;
+  ): Promise<number>;
   lockDirectPair(
     orgId: string,
     communityId: string,
@@ -306,20 +189,13 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Chat, 'status' | 'lockedAt' | 'lockedBy'>>,
+    guard?: ChatGuard,
   ): Promise<Chat | null>;
   findChat(orgId: string, id: string): Promise<Chat | null>;
-  listChatsForUser(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    query: ChatListQuery,
-  ): Promise<Page<ChatInboxRow>>;
-  /** The member's inbox row for one chat they are in, or null. */
-  chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null>;
   chatParticipants(orgId: string, chatId: string): Promise<ChatUser[]>;
   activeChatParticipants(orgId: string, chatId: string): Promise<string[]>;
   joinChat(orgId: string, user: ChatUser): Promise<void>;
-  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void>;
+  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<boolean>;
   /** Moves the read mark to the message only when it is newer (by created
    *  time, then id) than the current one. True when it moved. */
   setChatRead(
@@ -329,20 +205,6 @@ export interface DiscussionRepository {
     messageId: string,
   ): Promise<boolean>;
   chatUnreadFor(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
-  /** Unread messages across the member's chats in the community that are
-   *  neither muted at `at` nor pending requests to them, plus those requests. */
-  chatUnreadSummary(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    at: Date,
-  ): Promise<ChatUnreadSummary>;
-  chatMemberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-    at: Date,
-  ): Promise<ChatMemberStates[]>;
   findMessageByClientId(
     orgId: string,
     chatId: string,
@@ -354,20 +216,16 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>,
+    guard?: MessageGuard,
   ): Promise<Message | null>;
   findMessage(orgId: string, id: string): Promise<Message | null>;
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-  ): Promise<Page<Message>>;
+  latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
   attachToMessage(
     orgId: string,
     communityId: string,
     messageId: string,
     assetIds: string[],
   ): Promise<void>;
-  messageAttachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>>;
   blockedWith(
     orgId: string,
     communityId: string,
@@ -391,25 +249,23 @@ export interface DiscussionRepository {
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   unblockMember(
     orgId: string,
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
   insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
   findMessageFlag(orgId: string, messageId: string, orgUserId: string): Promise<MessageFlag | null>;
-  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]>;
-  messagesByIds(orgId: string, ids: string[]): Promise<Message[]>;
   chatSummaries(orgId: string, chatIds: string[]): Promise<ChatSummary[]>;
   resolveMessageFlags(
     orgId: string,
     messageId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-  ): Promise<void>;
+  ): Promise<number>;
   resolveOpenFlagsForChat(
     orgId: string,
     chatId: string,
@@ -442,11 +298,6 @@ export interface DiscussionRepository {
     at: Date,
   ): Promise<string[]>;
   mentionsOfItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<string[]>;
-  mentionsForItems(
-    orgId: string,
-    itemType: MentionItemType,
-    itemIds: string[],
-  ): Promise<Record<string, string[]>>;
   syncMentions(
     orgId: string,
     itemType: MentionItemType,
@@ -516,58 +367,15 @@ export type PostPatch = Partial<
   >
 >;
 
-export interface FeedQuery {
-  page: number;
-  pageSize: number;
-  topicId?: string;
-}
-
-export interface PostReactions {
-  reactions: ReactionCounts;
-  viewerReaction?: ReactionEmoji;
-}
-
-export type PageQuery = Pick<FeedQuery, 'page' | 'pageSize'>;
-
-export interface PostThreadsQuery extends PageQuery {
-  viewerId: string;
-  seesHeld: boolean;
-}
-
-export interface BookmarkQuery extends PageQuery {
-  visibleStatuses: PostStatus[];
-}
-
-export const MODERATION_QUEUE_LIMIT = 100;
-
-export interface SpaceModerationQueue {
-  pending: PostView[];
-  flags: PostFlag[];
-  flaggedPosts: PostView[];
-  commentFlags: FlaggedCommentView[];
-}
-
-export interface SpaceQueueCounts {
-  spaceId: string;
-  pending: number;
-  flaggedPosts: number;
-  flaggedComments: number;
-}
-
-export interface CommunityModerationQueue extends SpaceModerationQueue {
-  counts: SpaceQueueCounts[];
-}
-
 export interface PublishedPost {
   postId: string;
   spaceId: string;
   title: string;
-  orgUserId: string;
+  orgUserId: string | null;
   commentCount: number;
 }
 
 export interface PostService {
-  visibleTitles(postIds: string[], actor: Actor): Promise<Record<string, string>>;
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   publishedBetween(
     orgId: string,
@@ -575,63 +383,50 @@ export interface PostService {
     from: Date,
     to: Date,
   ): Promise<PublishedPost[]>;
-  create(input: CreatePostInput, actor: Actor): Promise<PostView>;
-  update(postId: string, patch: UpdatePostInput, actor: Actor): Promise<PostView>;
-  submit(postId: string, actor: Actor): Promise<PostView>;
-  schedule(postId: string, scheduledAt: Date, actor: Actor): Promise<PostView>;
-  unschedule(postId: string, actor: Actor): Promise<PostView>;
+  create(input: CreatePostInput, actor: Actor): Promise<Post>;
+  update(postId: string, patch: UpdatePostInput, actor: Actor): Promise<Post>;
+  submit(postId: string, actor: Actor): Promise<Post>;
+  schedule(postId: string, scheduledAt: Date, actor: Actor): Promise<Post>;
+  unschedule(postId: string, actor: Actor): Promise<Post>;
   publishScheduled(orgId: string, postId: string, now: Date): Promise<void>;
-  approve(postId: string, communityId: string | null, actor: Actor): Promise<PostView>;
-  remove(postId: string, communityId: string | null, actor: Actor): Promise<PostView>;
-  restore(postId: string, communityId: string | null, actor: Actor): Promise<PostView>;
-  pin(postId: string, actor: Actor): Promise<PostView>;
-  unpin(postId: string, actor: Actor): Promise<PostView>;
-  closeComments(postId: string, actor: Actor): Promise<PostView>;
-  openComments(postId: string, actor: Actor): Promise<PostView>;
-  setReactions(postId: string, enabled: boolean, actor: Actor): Promise<PostView>;
-  setReaction(postId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<PostReactions>;
+  approve(postId: string, actor: Actor): Promise<Post>;
+  remove(postId: string, actor: Actor): Promise<Post>;
+  restore(postId: string, actor: Actor): Promise<Post>;
+  pin(postId: string, actor: Actor): Promise<Post>;
+  unpin(postId: string, actor: Actor): Promise<Post>;
+  closeComments(postId: string, actor: Actor): Promise<Post>;
+  openComments(postId: string, actor: Actor): Promise<Post>;
+  setReactions(postId: string, enabled: boolean, actor: Actor): Promise<Post>;
+  setReaction(postId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
   bookmark(postId: string, actor: Actor): Promise<void>;
   unbookmark(postId: string, actor: Actor): Promise<void>;
   flag(postId: string, reason: string, actor: Actor): Promise<PostFlag>;
   resolveFlags(
     postId: string,
     resolution: Extract<PostFlagResolution, 'dismissed'>,
-    communityId: string | null,
     actor: Actor,
   ): Promise<void>;
-  spaceFeed(
-    communityId: string,
-    spaceId: string,
-    query: FeedQuery,
-    actor: Actor,
-  ): Promise<Page<PostView>>;
-  memberFeed(
-    communityId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-    actor: Actor,
-  ): Promise<Page<PostView>>;
-  listOwn(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>>;
-  listBookmarked(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>>;
-  /** Signed URL of the post's cover, for whoever can read the post. */
-  getPost(postId: string, actor: Actor): Promise<PostView>;
-  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }>;
+  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceAggregate }>;
   find(orgId: string, postId: string): Promise<Post | null>;
-  moderationQueue(
-    communityId: string,
-    spaceId: string,
-    actor: Actor,
-  ): Promise<SpaceModerationQueue>;
-  communityModerationQueue(
-    communityId: string,
-    actor: Actor,
-    limit?: number,
-  ): Promise<CommunityModerationQueue>;
+}
+
+export interface ChatGuard {
+  status?: Chat['status'];
+  locked?: boolean;
+}
+
+export interface MessageGuard {
+  deleted?: boolean;
+  bodyOtherThan?: string;
 }
 
 export interface PostGuard {
   status: PostStatus;
   scheduledAt?: Date;
   dueBy?: Date;
+  pinned?: boolean;
+  commentsClosed?: boolean | null;
+  reactionsEnabled?: boolean | null;
 }
 
 export interface DigestScheduleReader {
@@ -661,67 +456,27 @@ export interface SendMessageInput {
   clientId?: string;
 }
 
-export interface ChatListItem {
-  chat: Chat;
-  participantIds: string[];
-  participants: CommentAuthor[];
-  lastReadMessageId: string | null;
-  subscription: SubscriptionView | null;
-  unread: number;
-  lastMessage: ChatLastMessage | null;
-}
-
-export type ChatInboxRow = Omit<ChatListItem, 'subscription' | 'participants'>;
-
-/** `requests`: true for only the pending requests to the member, false for
- *  everything else, omitted for every chat. */
-export interface ChatListQuery extends PageQuery {
-  requests?: boolean;
-}
-
 export interface ReactionChange {
   inserted: boolean;
   changed: boolean;
 }
 
-export interface ChatMemberState {
-  chatId: string;
-  unread: number;
-  lastReadMessageId: string | null;
-  subscription: SubscriptionView | null;
-}
-
-/** A member's state in each chat they are in in one community, with their
- *  unread total there. */
-export interface ChatMemberStates {
-  orgUserId: string;
-  unread: ChatUnreadSummary;
-  chats: ChatMemberState[];
-}
-
-export interface LiveChat {
-  chat: Chat;
-  participantIds: string[];
-  participants: CommentAuthor[];
-}
-
 /** What the chat hub reads for each change, as current state. */
 export interface ChatLiveReads {
   activeParticipants(orgId: string, chatId: string): Promise<string[]>;
-  messageViews(orgId: string, messageIds: string[]): Promise<LiveMessage[]>;
   messageReactions(orgId: string, messageId: string): Promise<ReactionCounts>;
-  /** The chat with its active participants and their profiles. */
-  liveChat(orgId: string, chatId: string): Promise<LiveChat | null>;
-  memberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-  ): Promise<ChatMemberStates[]>;
+}
+
+/** The chat queries the hub renders each change with, for the stream's actor. */
+export interface ChatLiveViews {
+  getMessage(messageId: string, actor: Actor): Promise<MessageDetail>;
+  getChat(chatId: string, actor: Actor): Promise<ChatDetail>;
+  getChatStates(communityId: string, actor: Actor): Promise<ChatStates>;
 }
 
 export interface ChatUnread {
   count: number;
-  latest: { messageId: string; senderOrgUserId: string; body: string } | null;
+  latest: { messageId: string; senderOrgUserId: string | null; body: string } | null;
 }
 
 export interface MessageReactions {
@@ -734,31 +489,16 @@ export interface ChatSummary {
   participantIds: string[];
 }
 
-export interface MessageQueueEntry {
-  message: MessageView;
-  flags: MessageFlag[];
-  chat: Chat;
-  participantIds: string[];
-}
-
-export interface MessageQueue {
-  entries: MessageQueueEntry[];
-}
-
 export interface ChatService extends ChatLiveReads {
   startDirect(input: StartDirectInput, actor: Actor): Promise<Chat>;
   startGroup(input: StartGroupInput, actor: Actor): Promise<Chat>;
   addParticipant(chatId: string, orgUserId: string, actor: Actor): Promise<Chat>;
   leave(chatId: string, actor: Actor): Promise<Chat>;
   accept(chatId: string, actor: Actor): Promise<Chat>;
-  send(chatId: string, input: SendMessageInput, actor: Actor): Promise<MessageView>;
-  editMessage(messageId: string, body: string, actor: Actor): Promise<MessageView>;
-  deleteMessage(messageId: string, actor: Actor): Promise<MessageView>;
-  setReaction(
-    messageId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<MessageReactions>;
+  send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message>;
+  editMessage(messageId: string, body: string, actor: Actor): Promise<Message>;
+  deleteMessage(messageId: string, actor: Actor): Promise<Message>;
+  setReaction(messageId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
   markRead(chatId: string, messageId: string, actor: Actor): Promise<void>;
   block(communityId: string, orgUserId: string, actor: Actor): Promise<void>;
   unblock(communityId: string, orgUserId: string, actor: Actor): Promise<void>;
@@ -766,21 +506,13 @@ export interface ChatService extends ChatLiveReads {
   resolveMessageFlags(
     messageId: string,
     resolution: Extract<MessageFlagResolution, 'dismissed'>,
-    communityId: string | null,
     actor: Actor,
   ): Promise<void>;
-  lock(chatId: string, communityId: string | null, actor: Actor): Promise<Chat>;
-  unlock(chatId: string, communityId: string | null, actor: Actor): Promise<Chat>;
-  listChats(communityId: string, query: ChatListQuery, actor: Actor): Promise<Page<ChatListItem>>;
+  lock(chatId: string, actor: Actor): Promise<Chat>;
+  unlock(chatId: string, actor: Actor): Promise<Chat>;
   /** One live stream of the member's chat events in the community. */
   watch(communityId: string, actor: Actor): Promise<AsyncIterable<ChatLiveEvent>>;
-  chat(chatId: string, actor: Actor): Promise<ChatListItem>;
-  directChat(communityId: string, orgUserId: string, actor: Actor): Promise<ChatListItem>;
-  unreadSummary(communityId: string, actor: Actor): Promise<ChatUnreadSummary>;
   typing(chatId: string, actor: Actor): Promise<void>;
-  /** The messages as every participant sees them: a deleted message without
-   *  its body, attachments or mentions, and no viewer reaction. */
-  messageViews(orgId: string, messageIds: string[]): Promise<LiveMessage[]>;
   chatSummary(
     orgId: string,
     chatId: string,
@@ -789,13 +521,6 @@ export interface ChatService extends ChatLiveReads {
   unreadInChat(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
   findMessage(orgId: string, messageId: string): Promise<Message | null>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
-  titlesFor(chatIds: string[], actor: Actor): Promise<Record<string, string>>;
-  messages(
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-    actor: Actor,
-  ): Promise<Page<MessageView>>;
-  messageQueue(communityId: string, actor: Actor): Promise<MessageQueue>;
 }
 
 export type SubscriptionInput =
@@ -813,7 +538,7 @@ export interface SubscriptionService {
     itemType: SubscriptionItemType,
     itemIds: string[],
     at: Date,
-  ): Promise<Record<string, SubscriptionView>>;
+  ): Promise<Record<string, SubscriptionDetail>>;
   followerIds(orgId: string, postId: string): Promise<string[]>;
   mutedAmong(orgId: string, item: SubjectRef, orgUserIds: string[], at: Date): Promise<string[]>;
   itemSubscriptions(orgId: string, item: SubjectRef): Promise<Subscription[]>;

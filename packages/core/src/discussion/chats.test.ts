@@ -10,21 +10,19 @@ import type { Actor } from '../shared/actor.js';
 import type { JsonValue, NewDomainEvent, PubSub } from '../shared/ports.js';
 import type { DmSettings } from '../content/index.js';
 import { actorWith } from '../organizations/index.js';
-import type { AssetFiles, FileLinkRequest, MemberImageReader } from '../assets/index.js';
-import { createFileUrls } from '../assets/index.js';
+import type { MemberImageReader } from '../assets/index.js';
 import { ChatServiceImpl } from './chats.js';
-import { activeSubscription } from './subscriptions.js';
+import { discussionEvents } from './events.js';
 import type {
   AuthorPermissionReader,
-  ChatInboxRow,
-  ChatListItem,
   DiscussionRepository,
   DiscussionUnitOfWork,
   CommunityAccess,
   SendMessageInput,
 } from './ports.js';
-import type { Chat, ChatUser, Message, MessageFlag, Page, Subscription } from '../types/index.js';
-import { discussionRepository, profileReader } from './testing.js';
+import type { ChatHub } from './live.js';
+import type { Chat, ChatUser, Message, MessageFlag, Subscription } from '../types/index.js';
+import { discussionRepository } from './testing.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
@@ -33,13 +31,6 @@ function mentionStore() {
   const repo = {
     async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
-    },
-    async mentionsForItems(_orgId, itemType, itemIds) {
-      return Object.fromEntries(
-        itemIds
-          .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
-          .filter(([, people]) => people.length > 0),
-      );
     },
     async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
@@ -130,7 +121,6 @@ const dmSettings: DmSettings = {
 
 const ORG = 'org-1';
 const COMMUNITY = 'cmy_1';
-const PAGE = { page: 1, pageSize: 100 };
 
 const MODERATOR = { key: 'moderator', name: 'Moderator', team: true };
 const ADMIN = { key: 'admin', name: 'Admin', team: true };
@@ -187,14 +177,12 @@ function dataOf(event: NewDomainEvent): Record<string, unknown> {
   return {};
 }
 
-const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-const signedLink = (assetId: string) => `https://signed.test/${assetId}`;
-
 function harness(options?: {
   settings?: Partial<DmSettings> | null;
   members?: string[];
-  images?: MemberImageReader & Partial<Pick<AssetFiles, 'fileLinks'>>;
+  images?: MemberImageReader;
   pubsub?: PubSub;
+  hub?: Pick<ChatHub, 'open'>;
 }) {
   const chats: Chat[] = [];
   const users: ChatUser[] = [];
@@ -221,78 +209,6 @@ function harness(options?: {
   const after = (a: Message, b: Message) =>
     a.createdAt.getTime() > b.createdAt.getTime() ||
     (a.createdAt.getTime() === b.createdAt.getTime() && a.id > b.id);
-  const unreadOf = (chatId: string, orgUserId: string) => {
-    const marker = users.find(
-      (row) => row.chatId === chatId && row.orgUserId === orgUserId,
-    )?.lastReadMessageId;
-    const read = messages.find((row) => row.id === marker);
-    return messages
-      .filter(
-        (row) =>
-          row.chatId === chatId &&
-          row.orgUserId !== orgUserId &&
-          row.deletedAt === null &&
-          (!read || row.createdAt.getTime() > read.createdAt.getTime()),
-      )
-      .sort(newest);
-  };
-  const isRequestTo = (chat: Chat, orgUserId: string) =>
-    chat.kind === 'direct' && chat.status === 'pending' && chat.createdBy !== orgUserId;
-  const activeIn = (chatId: string, orgUserId: string) =>
-    users.some((user) => user.chatId === chatId && user.orgUserId === orgUserId && !user.leftAt);
-  const inboxRowOf = (chat: Chat, orgUserId: string): ChatInboxRow => {
-    const mine = users.find((user) => user.chatId === chat.id && user.orgUserId === orgUserId);
-    const last = messages.filter((row) => row.chatId === chat.id).sort(newest)[0];
-    return {
-      chat: { ...chat },
-      participantIds: users
-        .filter((user) => user.chatId === chat.id && user.leftAt === null)
-        .map((user) => user.orgUserId)
-        .sort(),
-      lastReadMessageId: mine?.lastReadMessageId ?? null,
-      unread: unreadOf(chat.id, orgUserId).length,
-      lastMessage: last
-        ? {
-            id: last.id,
-            orgUserId: last.orgUserId,
-            body: last.body,
-            createdAt: last.createdAt,
-            deletedAt: last.deletedAt,
-          }
-        : null,
-    };
-  };
-  const statesOf = (communityId: string, orgUserId: string, at: Date) => {
-    const mine = chats.filter(
-      (chat) => chat.communityId === communityId && activeIn(chat.id, orgUserId),
-    );
-    let unread = 0;
-    let requests = 0;
-    const states = mine.map((chat) => {
-      const count = unreadOf(chat.id, orgUserId).length;
-      const subscription = activeSubscription(
-        subscriptions.rows.find(
-          (row) => row.orgUserId === orgUserId && row.itemType === 'chat' && row.itemId === chat.id,
-        ),
-        at,
-      );
-      if (isRequestTo(chat, orgUserId)) {
-        requests += 1;
-      } else if (subscription?.state !== 'muted') {
-        unread += count;
-      }
-      return {
-        chatId: chat.id,
-        unread: count,
-        lastReadMessageId:
-          users.find((user) => user.chatId === chat.id && user.orgUserId === orgUserId)
-            ?.lastReadMessageId ?? null,
-        subscription,
-      };
-    });
-    return { orgUserId, unread: { unread: unread + requests, requests }, chats: states };
-  };
-
   const repo = {
     async lockDirectPair() {},
     async findDirectChat(orgId, communityId, a, b) {
@@ -310,9 +226,13 @@ function harness(options?: {
       chats.push({ ...chat });
       return { ...chat };
     },
-    async updateChat(orgId, id, patch) {
+    async updateChat(orgId, id, patch, guard = {}) {
       const chat = chats.find((row) => row.orgId === orgId && row.id === id);
-      if (!chat) {
+      if (
+        !chat ||
+        (guard.status !== undefined && chat.status !== guard.status) ||
+        (guard.locked !== undefined && Boolean(chat.lockedAt) !== guard.locked)
+      ) {
         return null;
       }
       Object.assign(chat, patch, { updatedAt: new Date() });
@@ -321,28 +241,6 @@ function harness(options?: {
     async findChat(orgId, id) {
       const chat = chats.find((row) => row.orgId === orgId && row.id === id);
       return chat ? { ...chat } : null;
-    },
-    async listChatsForUser(orgId, communityId, orgUserId, query) {
-      const all = chats
-        .filter(
-          (chat) =>
-            chat.orgId === orgId &&
-            chat.communityId === communityId &&
-            activeIn(chat.id, orgUserId) &&
-            (query.requests === undefined || isRequestTo(chat, orgUserId) === query.requests),
-        )
-        .map((chat) => inboxRowOf(chat, orgUserId));
-      const from = (query.page - 1) * query.pageSize;
-      return {
-        rows: all.slice(from, from + query.pageSize),
-        total: all.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
-    },
-    async chatInboxRow(orgId, chatId, orgUserId) {
-      const chat = chats.find((row) => row.orgId === orgId && row.id === chatId);
-      return chat && activeIn(chatId, orgUserId) ? inboxRowOf(chat, orgUserId) : null;
     },
     async chatParticipants(orgId, chatId) {
       const rows = users
@@ -359,12 +257,6 @@ function harness(options?: {
         .filter((user) => user.orgId === orgId && user.chatId === chatId && !user.leftAt)
         .map((user) => user.orgUserId)
         .sort();
-    },
-    async chatUnreadSummary(_orgId, communityId, orgUserId, at) {
-      return statesOf(communityId, orgUserId, at).unread;
-    },
-    async chatMemberStates(_orgId, communityId, orgUserIds, at) {
-      return orgUserIds.map((orgUserId) => statesOf(communityId, orgUserId, at));
     },
     async findMessageByClientId(orgId, chatId, orgUserId, clientId) {
       if (race.missClientId) {
@@ -394,9 +286,11 @@ function harness(options?: {
       const user = users.find(
         (row) => row.orgId === orgId && row.chatId === chatId && row.orgUserId === orgUserId,
       );
-      if (user) {
-        user.leftAt = leftAt;
+      if (!user || user.leftAt !== null) {
+        return false;
       }
+      user.leftAt = leftAt;
+      return true;
     },
     async setChatRead(orgId, chatId, orgUserId, messageId) {
       const user = users.find(
@@ -447,9 +341,13 @@ function harness(options?: {
       messages.push({ ...message });
       return { ...message };
     },
-    async updateMessage(orgId, id, patch) {
+    async updateMessage(orgId, id, patch, guard = {}) {
       const message = messages.find((row) => row.orgId === orgId && row.id === id);
-      if (!message) {
+      if (
+        !message ||
+        (guard.deleted !== undefined && Boolean(message.deletedAt) !== guard.deleted) ||
+        (guard.bodyOtherThan !== undefined && message.body === guard.bodyOtherThan)
+      ) {
         return null;
       }
       Object.assign(message, patch, { updatedAt: new Date() });
@@ -459,31 +357,14 @@ function harness(options?: {
       const message = messages.find((row) => row.orgId === orgId && row.id === id);
       return message ? { ...message } : null;
     },
-    async listMessages(orgId, chatId, query) {
-      const matched = messages
+    async latestMessageBody(orgId, chatId) {
+      const [latest] = messages
         .filter((row) => row.orgId === orgId && row.chatId === chatId)
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
-      const start = (query.page - 1) * query.pageSize;
-      const page: Page<Message> = {
-        rows: matched.slice(start, start + query.pageSize).map((row) => ({ ...row })),
-        total: matched.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
-      return page;
+        .sort(newest);
+      return latest?.body ?? null;
     },
     async attachToMessage(_orgId, _communityId, messageId, assetIds) {
       attachments.push({ messageId, assetIds: [...assetIds] });
-    },
-    async messageAttachmentsOf(_orgId, messageIds) {
-      return Object.fromEntries(
-        messageIds.flatMap((messageId) => {
-          const ids = attachments
-            .filter((row) => row.messageId === messageId)
-            .flatMap((row) => row.assetIds);
-          return ids.length > 0 ? [[messageId, ids]] : [];
-        }),
-      );
     },
     async blockedWith(_orgId, communityId, orgUserId, otherIds) {
       queries.blockedWith += 1;
@@ -534,16 +415,20 @@ function harness(options?: {
         )
       ) {
         blocks.push({ communityId, blocker, blocked });
+        return true;
       }
+      return false;
     },
     async unblockMember(_orgId, communityId, blocker, blocked) {
       const index = blocks.findIndex(
         (row) =>
           row.communityId === communityId && row.blocker === blocker && row.blocked === blocked,
       );
-      if (index >= 0) {
-        blocks.splice(index, 1);
+      if (index < 0) {
+        return false;
       }
+      blocks.splice(index, 1);
+      return true;
     },
     async isBlocked(_orgId, communityId, a, b) {
       queries.isBlocked += 1;
@@ -588,27 +473,17 @@ function harness(options?: {
       flags.push({ ...flag });
       return { ...flag };
     },
-    async listOpenMessageFlags(orgId, communityId, limit) {
-      return flags
-        .filter(
-          (flag) => flag.orgId === orgId && flag.communityId === communityId && !flag.resolvedAt,
-        )
-        .slice(0, limit)
-        .map((flag) => ({ ...flag }));
-    },
-    async messagesByIds(orgId, ids) {
-      return messages
-        .filter((row) => row.orgId === orgId && ids.includes(row.id))
-        .map((row) => ({ ...row }));
-    },
     async resolveMessageFlags(orgId, messageId, resolved) {
+      let count = 0;
       for (const flag of flags) {
         if (flag.orgId === orgId && flag.messageId === messageId && !flag.resolvedAt) {
           flag.resolvedAt = resolved.resolvedAt;
           flag.resolvedBy = resolved.resolvedBy;
           flag.resolution = resolved.resolution;
+          count += 1;
         }
       }
+      return count;
     },
     async resolveOpenFlagsForChat(orgId, chatId, resolved) {
       const ids = new Set(
@@ -700,7 +575,7 @@ function harness(options?: {
     repo: discussion,
     access: outsideTx('access', access),
     content: {
-      async getDmSettings(communityId) {
+      async getDmSettings(_orgId, communityId) {
         if (settings === null) {
           return null;
         }
@@ -711,39 +586,10 @@ function harness(options?: {
       },
     },
     authors: outsideTx('authors', authors),
-    profiles: profileReader(async (_orgId, orgUserIds) =>
-        Object.fromEntries(
-          orgUserIds.map((id) => [
-            id,
-            {
-              id,
-              status: 'active' as const,
-              bio: null,
-              firstName: id,
-              lastName: null,
-              email: `${id}@example.com`,
-              image: null,
-              displayName: id === member.id ? 'Sarah' : null,
-              headline: null,
-              imageAssetOrgId: id === member.id ? 'org_elsewhere' : id === other.id ? ORG : null,
-              imageAssetId:
-                id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
-            },
-          ]),
-        ),
-    ),
-    images: outsideTx('images', {
-      fileLinks: async (_orgId: string, files: readonly FileLinkRequest[]) =>
-        Object.fromEntries(
-          files
-            .filter(({ assetId }) => assetId !== 'asset_gone')
-            .map(({ assetId }) => [assetId, signedLink(assetId)]),
-        ),
-      ...(options?.images ?? { ownsImage: async () => true }),
-    }),
-    fileUrls,
+    images: outsideTx('images', options?.images ?? { ownsImage: async () => true }),
     uow,
     ...(options?.pubsub && { pubsub: options.pubsub }),
+    hub: () => options?.hub ?? null,
   });
 
   return {
@@ -1090,7 +936,7 @@ describe('chats', () => {
   });
 
   it('blocks a direct chat in this community without telling the blocked person', async () => {
-    const { svc, calls } = harness({ settings: { firstMessageIsRequest: false } });
+    const { svc, calls, chats } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(
       {
         communityId: COMMUNITY,
@@ -1111,11 +957,16 @@ describe('chats', () => {
     );
     const before = calls.length;
     await svc.block(COMMUNITY, other.id, member);
-    expect(calls).toHaveLength(before);
-    const seen = (await svc.listChats(COMMUNITY, { page: 1, pageSize: 20 }, other)).rows.find(
-      (item) => item.chat.id === chat.id,
-    );
-    expect(seen?.chat.status).toBe('open');
+    await svc.block(COMMUNITY, other.id, member);
+    expect(calls.slice(before).flat()).toEqual([
+      expect.objectContaining({
+        type: 'discussion.member.blocked',
+        data: { communityId: COMMUNITY, orgUserId: member.id, blockedOrgUserId: other.id },
+        metadata: { actorId: member.id },
+      }),
+    ]);
+    expect(discussionEvents.memberBlocked.publicData).toBeUndefined();
+    expect(chats.find((row) => row.id === chat.id)?.status).toBe('open');
     await expect(svc.send(chat.id, messageInput('Hey'), other)).rejects.toThrow(
       'You cannot send in this chat',
     );
@@ -1134,8 +985,17 @@ describe('chats', () => {
       'You cannot send in this chat',
     );
     await svc.send(elsewhere.id, messageInput('Still here'), member);
+    const unblocking = calls.length;
     await svc.unblock(COMMUNITY, other.id, member);
-    expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.sent']);
+    await svc.unblock(COMMUNITY, other.id, member);
+    expect(calls.slice(unblocking).flat()).toEqual([
+      expect.objectContaining({
+        type: 'discussion.member.unblocked',
+        data: { communityId: COMMUNITY, orgUserId: member.id, blockedOrgUserId: other.id },
+        metadata: { actorId: member.id },
+      }),
+    ]);
+    expect(discussionEvents.memberUnblocked.publicData).toBeUndefined();
     await svc.send(chat.id, messageInput('Back'), member);
   });
 
@@ -1169,18 +1029,18 @@ describe('chats', () => {
       },
       member,
     );
-    await svc.lock(chat.id, null, staff);
+    await svc.lock(chat.id, staff);
     await svc.block(COMMUNITY, other.id, member);
     await svc.unblock(COMMUNITY, other.id, member);
     await expect(svc.send(chat.id, messageInput('No'), member)).rejects.toThrow(
       'This chat is locked',
     );
-    await svc.unlock(chat.id, null, staff);
+    await svc.unlock(chat.id, staff);
     await svc.send(chat.id, messageInput('Yes'), member);
   });
 
   it('stops only the blocked pair from sending in a group', async () => {
-    const { svc } = harness();
+    const { svc, chats } = harness();
     const chat = await svc.startGroup(
       {
         communityId: COMMUNITY,
@@ -1189,8 +1049,7 @@ describe('chats', () => {
       member,
     );
     await svc.block(COMMUNITY, other.id, member);
-    const stored = (await svc.listChats(COMMUNITY, PAGE, third)).rows;
-    expect(stored[0]?.chat.status).toBe('open');
+    expect(chats.find((row) => row.id === chat.id)?.status).toBe('open');
     await expect(svc.send(chat.id, messageInput('No'), member)).rejects.toThrow(
       'You cannot send in this chat',
     );
@@ -1223,7 +1082,7 @@ describe('chats', () => {
     );
   });
 
-  it('finds a chat or message to moderate only in the community it names', async () => {
+  it('lets staff lock a chat and dismiss the flags on a message', async () => {
     const { svc, calls, flags } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(
       {
@@ -1234,108 +1093,103 @@ describe('chats', () => {
       },
       member,
     );
-    const messageId = String(dataOf(calls[0]![1]!).id);
-    await svc.flagMessage(messageId, 'spam', other);
-    await expect(
-      svc.resolveMessageFlags(messageId, 'dismissed', 'cmy_other', staff),
-    ).rejects.toBeInstanceOf(NotFoundError);
-    expect(flags[0]?.resolution).toBeNull();
-    await svc.resolveMessageFlags(messageId, 'dismissed', COMMUNITY, staff);
-    expect(flags[0]?.resolution).toBe('dismissed');
-    await expect(svc.lock(chat.id, 'cmy_other', staff)).rejects.toBeInstanceOf(NotFoundError);
-    expect((await svc.lock(chat.id, COMMUNITY, staff)).lockedAt).toBeInstanceOf(Date);
-    await expect(svc.unlock(chat.id, 'cmy_other', staff)).rejects.toBeInstanceOf(NotFoundError);
-    expect((await svc.unlock(chat.id, COMMUNITY, staff)).lockedAt).toBeNull();
-  });
-
-  it('lets staff lock a chat and work the message queue', async () => {
-    const { svc, calls, flags } = harness({ settings: { firstMessageIsRequest: false } });
-    const chat = await svc.startDirect(
-      {
-        communityId: COMMUNITY,
-        orgUserId: other.id,
-        body: 'Hello',
-        assetIds: [],
-      },
-      member,
-    );
-    await expect(svc.lock(chat.id, null, member)).rejects.toThrow('You need communities:moderate');
-    await expect(svc.lock(chat.id, null, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await svc.lock(chat.id, null, staff);
-    await expect(svc.unlock(chat.id, null, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await svc.unlock(chat.id, null, staff);
-    await svc.lock(chat.id, null, staff);
+    await expect(svc.lock(chat.id, member)).rejects.toThrow('You need communities:moderate');
+    await expect(svc.lock(chat.id, moderator)).rejects.toThrow('You need communities:moderate');
+    await svc.lock(chat.id, staff);
+    await expect(svc.unlock(chat.id, moderator)).rejects.toThrow('You need communities:moderate');
+    await svc.unlock(chat.id, staff);
+    await svc.lock(chat.id, staff);
     await expect(svc.send(chat.id, messageInput('Later'), member)).rejects.toThrow(
       'This chat is locked',
     );
-    const page = { page: 1, pageSize: 20 };
-    await expect(svc.messages(chat.id, page, member)).resolves.toMatchObject({
-      total: 1,
-    });
-    await expect(svc.messageQueue(COMMUNITY, member)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await expect(svc.messageQueue(COMMUNITY, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await expect(svc.messageQueue(COMMUNITY, staff)).resolves.toBeDefined();
     const messageId = String(dataOf(calls[0]![1]!).id);
     await svc.flagMessage(messageId, 'spam', other);
     expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.reported']);
-    await svc.resolveMessageFlags(messageId, 'dismissed', null, staff);
+    const resolving = calls.length;
+    await svc.resolveMessageFlags(messageId, 'dismissed', staff);
     expect(flags[0]?.resolution).toBe('dismissed');
-    expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.reported']);
-    await expect(svc.resolveMessageFlags(messageId, 'dismissed', null, member)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await expect(svc.resolveMessageFlags(messageId, 'dismissed', null, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-  });
-
-  it('serves each message with its ready attachments in order, by signed link, to a participant', async () => {
-    const { svc } = harness();
-    const chat = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, moderator.id],
-      },
-      member,
-    );
-    const sent = await svc.send(
-      chat.id,
-      {
-        body: 'Look',
-        replyToId: null,
-        assetIds: ['asset_2', 'asset_gone', 'asset_1'],
-      },
-      member,
-    );
-    expect(sent.attachments).toEqual([
-      { assetId: 'asset_2', url: signedLink('asset_2') },
-      { assetId: 'asset_1', url: signedLink('asset_1') },
+    expect(calls.slice(resolving).flat()).toEqual([
+      expect.objectContaining({
+        type: 'discussion.message.flags.resolved',
+        data: {
+          messageId,
+          chatId: chat.id,
+          communityId: COMMUNITY,
+          resolution: 'dismissed',
+          resolvedBy: staff.id,
+          resolvedAt: flags[0]?.resolvedAt,
+        },
+        metadata: { actorId: staff.id },
+      }),
     ]);
-    const plain = await svc.send(chat.id, messageInput('Nice'), other);
-    expect(plain.attachments).toEqual([]);
-    const page = await svc.messages(chat.id, { page: 1, pageSize: 20 }, other);
-    const byId = new Map(page.rows.map((row) => [row.id, row.attachments]));
-    expect(byId.get(sent.id)).toEqual(sent.attachments);
-    expect(byId.get(plain.id)).toEqual([]);
-    await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, staff)).rejects.toThrow(
-      'You are not in this chat',
+    await svc.resolveMessageFlags(messageId, 'dismissed', staff);
+    expect(calls).toHaveLength(resolving + 1);
+    await expect(svc.resolveMessageFlags(messageId, 'dismissed', member)).rejects.toThrow(
+      'You need communities:moderate',
     );
-    await svc.leave(chat.id, other);
-    await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, other)).rejects.toThrow(
-      'You are not in this chat',
+    await expect(svc.resolveMessageFlags(messageId, 'dismissed', moderator)).rejects.toThrow(
+      'You need communities:moderate',
     );
   });
 
-  it('returns the sender and attachments from send, edit and delete', async () => {
-    const { svc } = harness();
+  it('locks, unlocks, edits, deletes and leaves once when the same command runs twice at the same time', async () => {
+    const { svc, calls } = harness();
+    const chat = await svc.startGroup(
+      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
+      member,
+    );
+    const sent = await svc.send(chat.id, messageInput('Look'), other);
+    const before = calls.length;
+    await Promise.all([svc.lock(chat.id, staff), svc.lock(chat.id, staff)]);
+    await Promise.all([svc.unlock(chat.id, staff), svc.unlock(chat.id, staff)]);
+    const edits = await Promise.all([
+      svc.editMessage(sent.id, 'Look here', other),
+      svc.editMessage(sent.id, 'Look here', other),
+    ]);
+    expect(edits.map((message) => message.body)).toEqual(['Look here', 'Look here']);
+    const deletes = await Promise.allSettled([
+      svc.deleteMessage(sent.id, other),
+      svc.deleteMessage(sent.id, staff),
+    ]);
+    expect(deletes.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const leaves = await Promise.allSettled([svc.leave(chat.id, third), svc.leave(chat.id, third)]);
+    expect(leaves.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual([
+      'discussion.chat.updated',
+      'discussion.chat.updated',
+      'discussion.message.updated',
+      'discussion.message.deleted',
+      'discussion.chat.updated',
+    ]);
+  });
+
+  it('accepts a message request once when the recipient accepts it twice at the same time', async () => {
+    const { svc, calls } = harness({ settings: { firstMessageIsRequest: true } });
+    const chat = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: 'Hello', assetIds: [] },
+      member,
+    );
+    const before = calls.length;
+    const accepts = await Promise.allSettled([
+      svc.accept(chat.id, other),
+      svc.accept(chat.id, other),
+    ]);
+    expect(accepts.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.chat.updated']);
+  });
+
+  it('returns the stored message from send, edit and delete', async () => {
+    const { svc, attachments } = harness();
     const chat = await svc.startGroup(
       {
         communityId: COMMUNITY,
@@ -1348,59 +1202,34 @@ describe('chats', () => {
       {
         body: 'Look',
         replyToId: null,
-        assetIds: ['asset_1'],
+        assetIds: ['asset_2', 'asset_1'],
       },
       other,
     );
-    const sender = {
-      id: other.id,
-      imageAssetId: 'ast_other_photo',
-      imageUrl: fileUrls.publicImage(ORG, 'ou_other', 'ast_other_photo'),
-    };
     expect(sent).toMatchObject({
-      sender,
-      attachments: [{ assetId: 'asset_1', url: signedLink('asset_1') }],
+      chatId: chat.id,
+      communityId: COMMUNITY,
+      orgUserId: other.id,
+      body: 'Look',
+      editedAt: null,
+      deletedAt: null,
     });
+    expect(attachments).toEqual([{ messageId: sent.id, assetIds: ['asset_2', 'asset_1'] }]);
     const same = await svc.editMessage(sent.id, 'Look', other);
-    expect(same).toMatchObject({ sender, attachments: [{ assetId: 'asset_1' }] });
+    expect(same).toMatchObject({ id: sent.id, body: 'Look', editedAt: null });
     const edited = await svc.editMessage(sent.id, 'Look here', other);
-    expect(edited).toMatchObject({
-      body: 'Look here',
-      sender,
-      attachments: [{ assetId: 'asset_1' }],
-    });
+    expect(edited).toMatchObject({ id: sent.id, body: 'Look here' });
+    expect(edited.editedAt).toBeInstanceOf(Date);
     const removedByAuthor = await svc.deleteMessage(sent.id, other);
-    expect(removedByAuthor).toMatchObject({ body: '', sender, attachments: [] });
-    const kept = await svc.send(
-      chat.id,
-      {
-        body: 'Again',
-        replyToId: null,
-        assetIds: ['asset_2'],
-      },
-      other,
-    );
+    expect(removedByAuthor).toMatchObject({ id: sent.id, body: 'Look here' });
+    expect(removedByAuthor.deletedAt).toBeInstanceOf(Date);
+    const kept = await svc.send(chat.id, messageInput('Again'), other);
     const removedByStaff = await svc.deleteMessage(kept.id, staff);
-    expect(removedByStaff).toMatchObject({
-      body: 'Again',
-      attachments: [{ assetId: 'asset_2', url: signedLink('asset_2') }],
-    });
+    expect(removedByStaff).toMatchObject({ id: kept.id, body: 'Again' });
+    expect(removedByStaff.deletedAt).toBeInstanceOf(Date);
   });
 
-  it('does not sign a sender photo from another org', async () => {
-    const { svc } = harness();
-    const chat = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, third.id],
-      },
-      member,
-    );
-    const sent = await svc.send(chat.id, messageInput('Hi'), member);
-    expect(sent.sender).toMatchObject({ id: member.id, imageAssetId: null, imageUrl: null });
-  });
-
-  it('deletes a message for the author or staff and hides the body from members', async () => {
+  it('deletes a message for the author or staff and resolves its flags as deleted', async () => {
     const { svc, flags } = harness();
     const chat = await svc.startGroup(
       {
@@ -1422,19 +1251,7 @@ describe('chats', () => {
     const removed = await svc.deleteMessage(sent.id, staff);
     expect(removed.deletedAt).toBeInstanceOf(Date);
     expect(flags[0]).toMatchObject({ resolution: 'deleted', resolvedBy: staff.id });
-    const seen = await svc.messages(chat.id, { page: 1, pageSize: 20 }, member);
-    expect(seen.rows[0]?.body).toBe('');
-    expect(seen.rows[0]?.sender).toMatchObject({
-      id: member.id,
-      displayName: 'Sarah',
-      imageAssetId: null,
-      imageUrl: null,
-    });
-    const staffSeen = await svc.messages(chat.id, { page: 1, pageSize: 20 }, staff);
-    expect(staffSeen.rows[0]?.body).toBe('Edited');
-    await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, moderator)).rejects.toThrow(
-      'You are not in this chat',
-    );
+    await expect(svc.deleteMessage(sent.id, staff)).rejects.toThrow('This message was deleted');
   });
 
   it('rejoins a direct chat the member left and delivers the new body', async () => {
@@ -1471,7 +1288,7 @@ describe('chats', () => {
   });
 
   it('refuses a chat once the member no longer has the community', async () => {
-    const { svc, dropMember } = harness({ settings: { firstMessageIsRequest: false } });
+    const { svc, dropMember, messages } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(
       {
         communityId: COMMUNITY,
@@ -1481,21 +1298,17 @@ describe('chats', () => {
       },
       member,
     );
-    const page = await svc.messages(chat.id, { page: 1, pageSize: 20 }, member);
     dropMember(member.id);
-    await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, member)).rejects.toThrow(
-      'You are not a member of this community',
-    );
     await expect(svc.send(chat.id, messageInput('No'), member)).rejects.toThrow(
       'You are not a member of this community',
     );
-    await expect(svc.editMessage(page.rows[0]!.id, 'Changed', member)).rejects.toThrow(
+    await expect(svc.editMessage(messages[0]!.id, 'Changed', member)).rejects.toThrow(
       'You are not a member of this community',
     );
   });
 
   it('refuses an edit when the chat is locked or the author has left', async () => {
-    const { svc, flags } = harness({ settings: { firstMessageIsRequest: false } });
+    const { svc, flags, messages } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(
       {
         communityId: COMMUNITY,
@@ -1505,10 +1318,9 @@ describe('chats', () => {
       },
       member,
     );
-    const page = await svc.messages(chat.id, { page: 1, pageSize: 20 }, member);
-    const messageId = page.rows[0]!.id;
+    const messageId = messages[0]!.id;
     await svc.flagMessage(messageId, 'spam', other);
-    await svc.lock(chat.id, null, staff);
+    await svc.lock(chat.id, staff);
     expect(flags[0]).toMatchObject({ resolution: 'locked', resolvedBy: staff.id });
     await expect(svc.editMessage(messageId, 'Changed', member)).rejects.toThrow(
       'You cannot send in this chat',
@@ -1516,7 +1328,7 @@ describe('chats', () => {
     await expect(svc.deleteMessage(messageId, member)).rejects.toThrow(
       'You cannot send in this chat',
     );
-    await svc.unlock(chat.id, null, staff);
+    await svc.unlock(chat.id, staff);
     await svc.leave(chat.id, member);
     await expect(svc.editMessage(messageId, 'Changed', member)).rejects.toThrow(
       'You are not in this chat',
@@ -1545,25 +1357,17 @@ describe('chats', () => {
     await expect(svc.deleteMessage(sent.id, moderator)).rejects.toThrow(
       'You cannot delete this message',
     );
-    await expect(svc.lock(chat.id, null, moderator)).rejects.toThrow(
+    await expect(svc.lock(chat.id, moderator)).rejects.toThrow('You need communities:moderate');
+    await expect(svc.resolveMessageFlags(sent.id, 'dismissed', moderator)).rejects.toThrow(
       'You need communities:moderate',
     );
-    await expect(svc.resolveMessageFlags(sent.id, 'dismissed', null, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    const attachments = async () =>
-      (await svc.messages(chat.id, { page: 1, pageSize: 20 }, moderator)).rows.find(
-        (row) => row.id === sent.id,
-      )?.attachments;
-    expect(await attachments()).toEqual([{ assetId: 'asset_1', url: signedLink('asset_1') }]);
     await svc.deleteMessage(sent.id, member);
-    expect(await attachments()).toEqual([]);
     const own = await svc.send(chat.id, messageInput('Mine'), moderator);
     expect((await svc.deleteMessage(own.id, moderator)).deletedAt).toBeInstanceOf(Date);
   });
 
   it('lets staff delete a message in a locked chat they are not in', async () => {
-    const { svc, flags } = harness({ settings: { firstMessageIsRequest: false } });
+    const { svc, flags, messages } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(
       {
         communityId: COMMUNITY,
@@ -1573,10 +1377,9 @@ describe('chats', () => {
       },
       member,
     );
-    const page = await svc.messages(chat.id, { page: 1, pageSize: 20 }, member);
-    const messageId = page.rows[0]!.id;
+    const messageId = messages[0]!.id;
     await svc.flagMessage(messageId, 'spam', other);
-    await svc.lock(chat.id, null, staff);
+    await svc.lock(chat.id, staff);
     const removed = await svc.deleteMessage(messageId, staff);
     expect(removed.deletedAt).toBeInstanceOf(Date);
     await expect(svc.deleteMessage(messageId, other)).rejects.toThrow(
@@ -1617,53 +1420,6 @@ describe('chats', () => {
     lapsed.dropMember(other.id);
     await expect(lapsed.svc.send(direct.id, messageInput('No'), member)).rejects.toThrow(
       'You cannot send in this chat',
-    );
-  });
-
-  it('serves no attachments of a deleted message to a member and all of them to staff', async () => {
-    const { svc, dropMember } = harness();
-    const chat = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, third.id],
-      },
-      member,
-    );
-    const sent = await svc.send(
-      chat.id,
-      {
-        body: 'Look',
-        replyToId: null,
-        assetIds: ['asset_1'],
-      },
-      member,
-    );
-    const kept = await svc.send(
-      chat.id,
-      {
-        body: 'Keep',
-        replyToId: null,
-        assetIds: ['asset_2'],
-      },
-      member,
-    );
-    await svc.flagMessage(sent.id, 'spam', other);
-    await svc.deleteMessage(sent.id, member);
-    const page = await svc.messages(chat.id, { page: 1, pageSize: 20 }, other);
-    const byId = new Map(page.rows.map((row) => [row.id, row]));
-    expect(byId.get(sent.id)).toMatchObject({ body: '', attachments: [] });
-    expect(byId.get(kept.id)).toMatchObject({
-      body: 'Keep',
-      attachments: [{ assetId: 'asset_2', url: signedLink('asset_2') }],
-    });
-    await svc.flagMessage(kept.id, 'rude', third);
-    const queue = await svc.messageQueue(COMMUNITY, staff);
-    expect(queue.entries.map((entry) => entry.message.attachments)).toEqual([
-      [{ assetId: 'asset_2', url: signedLink('asset_2') }],
-    ]);
-    dropMember(other.id);
-    await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, other)).rejects.toThrow(
-      'You are not a member of this community',
     );
   });
 
@@ -1812,205 +1568,6 @@ describe('chats', () => {
     expect(calls).toHaveLength(before);
     expect(flags).toHaveLength(1);
   });
-
-  it('lists each chat with your mute while it applies, and none once it has ended', async () => {
-    const { svc, subscriptions } = harness({ settings: { firstMessageIsRequest: false } });
-    const chat = await svc.startDirect(
-      {
-        communityId: COMMUNITY,
-        orgUserId: other.id,
-        body: null,
-        assetIds: [],
-      },
-      member,
-    );
-    const listed = async (actor: Actor) =>
-      (await svc.listChats(COMMUNITY, PAGE, actor)).rows[0]?.subscription;
-    expect(await listed(member)).toBeNull();
-    const mute = (mutedUntil: Date | null) =>
-      subscriptions.repo.upsertSubscription(ORG, {
-        orgId: ORG,
-        orgUserId: member.id,
-        itemType: 'chat',
-        itemId: chat.id,
-        state: 'muted',
-        mutedUntil,
-        createdAt: new Date(),
-      });
-    await mute(null);
-    expect(await listed(member)).toEqual({ state: 'muted', mutedUntil: null });
-    expect(await listed(other)).toBeNull();
-    const until = new Date('2030-01-01T00:00:00Z');
-    await mute(until);
-    expect(await listed(member)).toEqual({ state: 'muted', mutedUntil: until });
-    await mute(new Date('2020-01-01T00:00:00Z'));
-    expect(await listed(member)).toBeNull();
-  });
-
-  it('serves each queued message with its flags, its chat and the people in it', async () => {
-    const { svc } = harness();
-    const chat = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, third.id],
-      },
-      member,
-    );
-    await svc.send(chat.id, messageInput('Before'), member);
-    const sent = await svc.send(
-      chat.id,
-      {
-        body: 'Rude',
-        replyToId: null,
-        assetIds: ['asset_1'],
-      },
-      member,
-    );
-    await svc.flagMessage(sent.id, 'spam', other);
-    await svc.flagMessage(sent.id, 'rude', third);
-    const queue = await svc.messageQueue(COMMUNITY, staff);
-    expect(queue.entries).toHaveLength(1);
-    expect(queue.entries[0]).toMatchObject({
-      message: {
-        id: sent.id,
-        body: 'Rude',
-        sender: { id: member.id },
-        attachments: [{ assetId: 'asset_1', url: signedLink('asset_1') }],
-      },
-      chat: { id: chat.id, kind: 'group' },
-      participantIds: [member.id, other.id, third.id].sort(),
-    });
-    expect(queue.entries[0]?.flags.map((flag) => flag.reason)).toEqual(['spam', 'rude']);
-  });
-
-  it('serves messages newest first with reaction counts and the viewer reaction', async () => {
-    const { svc, messages } = harness();
-    const chat = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, third.id],
-      },
-      member,
-    );
-    const first = await svc.send(chat.id, messageInput('First'), member);
-    const second = await svc.send(chat.id, messageInput('Second'), other);
-    const third_ = await svc.send(chat.id, messageInput('Third'), third);
-    for (const [index, id] of [first.id, second.id, third_.id].entries()) {
-      messages.find((row) => row.id === id)!.createdAt = new Date(index * 60_000);
-    }
-    await svc.setReaction(second.id, '👍', member);
-    await svc.setReaction(second.id, '👍', other);
-    await svc.setReaction(second.id, '🎉', third);
-    const page = await svc.messages(chat.id, { page: 1, pageSize: 2 }, member);
-    expect(page.rows.map((row) => row.id)).toEqual([third_.id, second.id]);
-    expect(page).toMatchObject({ total: 3, page: 1, pageSize: 2 });
-    expect(page.rows[0]).toMatchObject({ reactions: {}, viewerReaction: null });
-    expect(page.rows[1]).toMatchObject({
-      reactions: { '👍': 2, '🎉': 1 },
-      viewerReaction: '👍',
-    });
-    const rest = await svc.messages(chat.id, { page: 2, pageSize: 2 }, third);
-    expect(rest.rows.map((row) => row.id)).toEqual([first.id]);
-    expect((await svc.messages(chat.id, { page: 1, pageSize: 20 }, third)).rows[1]).toMatchObject({
-      viewerReaction: '🎉',
-    });
-    expect(await svc.setReaction(second.id, null, member)).toMatchObject({
-      reactions: { '👍': 1, '🎉': 1 },
-    });
-    const edited = await svc.editMessage(second.id, 'Second again', other);
-    expect(edited).toMatchObject({ reactions: { '👍': 1, '🎉': 1 }, viewerReaction: '👍' });
-    expect((await svc.messages(chat.id, { page: 1, pageSize: 20 }, member)).rows[1]).toMatchObject({
-      viewerReaction: null,
-    });
-  });
-
-  it('lists each chat with its last message, blank for a deleted one unless staff reads it', async () => {
-    const { svc, messages } = harness({ settings: { firstMessageIsRequest: false } });
-    const empty = await svc.startDirect(
-      {
-        communityId: COMMUNITY,
-        orgUserId: other.id,
-        body: null,
-        assetIds: [],
-      },
-      member,
-    );
-    const group = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, staff.id],
-      },
-      member,
-    );
-    const earlier = await svc.send(group.id, messageInput('Earlier'), other);
-    const latest = await svc.send(group.id, messageInput('Latest'), member);
-    messages.find((row) => row.id === earlier.id)!.createdAt = new Date(0);
-    messages.find((row) => row.id === latest.id)!.createdAt = new Date(60_000);
-    const byId = (items: ChatListItem[]) => new Map(items.map((item) => [item.chat.id, item]));
-    const listed = byId((await svc.listChats(COMMUNITY, PAGE, member)).rows);
-    expect(listed.get(empty.id)?.lastMessage).toBeNull();
-    expect(listed.get(group.id)?.lastMessage).toEqual({
-      id: latest.id,
-      orgUserId: member.id,
-      body: 'Latest',
-      createdAt: new Date(60_000),
-      deletedAt: null,
-    });
-    await svc.deleteMessage(latest.id, member);
-    const afterDelete = byId((await svc.listChats(COMMUNITY, PAGE, other)).rows).get(group.id);
-    expect(afterDelete?.lastMessage).toMatchObject({ id: latest.id, body: '' });
-    expect(afterDelete?.lastMessage?.deletedAt).toBeInstanceOf(Date);
-    const staffSees = byId((await svc.listChats(COMMUNITY, PAGE, staff)).rows).get(group.id);
-    expect(staffSees?.lastMessage).toMatchObject({ id: latest.id, body: 'Latest' });
-  });
-
-  it('links an attachment for participants, for staff after deletion, and for staff while flagged', async () => {
-    const { svc } = harness();
-    const admin = actorWith({
-      id: 'ou_admin',
-      orgId: ORG,
-      org: ['communities:read', 'communities:moderate'],
-      orgRole: ADMIN,
-    });
-    const chat = await svc.startGroup(
-      {
-        communityId: COMMUNITY,
-        orgUserIds: [other.id, staff.id],
-      },
-      member,
-    );
-    const sent = await svc.send(
-      chat.id,
-      {
-        body: 'Look',
-        replyToId: null,
-        assetIds: ['asset_1'],
-      },
-      member,
-    );
-    const linked = [{ assetId: 'asset_1', url: signedLink('asset_1') }];
-    const inChat = async (actor: Actor) =>
-      (await svc.messages(chat.id, PAGE, actor)).rows.find((row) => row.id === sent.id)
-        ?.attachments;
-    const queued = async (actor: Actor) =>
-      (await svc.messageQueue(COMMUNITY, actor)).entries.find(
-        (entry) => entry.message.id === sent.id,
-      )?.message.attachments;
-
-    expect(await inChat(other)).toEqual(linked);
-    for (const actor of [third, moderator, admin]) {
-      await expect(svc.messages(chat.id, PAGE, actor)).rejects.toThrow();
-    }
-    expect(await queued(admin)).toBeUndefined();
-
-    await svc.flagMessage(sent.id, 'spam', other);
-    await expect(svc.messageQueue(COMMUNITY, moderator)).rejects.toThrow();
-    expect(await queued(admin)).toEqual(linked);
-
-    await svc.deleteMessage(sent.id, member);
-    expect(await inChat(other)).toEqual([]);
-    expect(await inChat(staff)).toEqual(linked);
-  });
 });
 
 describe('message mentions', () => {
@@ -2043,7 +1600,6 @@ describe('message mentions', () => {
       .at(-1);
     expect(mentionedIn(event)).toEqual([other.id]);
     expect(mentions.rows.map((row) => [row.itemId, row.orgUserId])).toEqual([[sent.id, other.id]]);
-    expect(sent.mentions).toEqual([{ orgUserId: other.id, name: other.id }]);
   });
 
   it('carries the mentions of the first message of a direct chat', async () => {
@@ -2064,11 +1620,9 @@ describe('message mentions', () => {
   it('replaces the mentions on an edit and drops them with the deleted message', async () => {
     const { svc, mentions, chat } = await group();
     const sent = await svc.send(chat.id, messageInput('hi <@ou_other>'), member);
-    const edited = await svc.editMessage(sent.id, 'hi <@ou_third>', member);
-    expect(edited.mentions).toEqual([{ orgUserId: third.id, name: third.id }]);
+    await svc.editMessage(sent.id, 'hi <@ou_third>', member);
     expect(mentions.rows.map((row) => row.orgUserId)).toEqual([third.id]);
-    const deleted = await svc.deleteMessage(sent.id, member);
-    expect(deleted.mentions).toEqual([]);
+    await svc.deleteMessage(sent.id, member);
     expect(mentions.rows).toEqual([]);
   });
 });
@@ -2234,74 +1788,26 @@ describe('chat moderation on communities:moderate', () => {
     expect((await svc.deleteMessage(sent.id, moderator)).deletedAt).toBeInstanceOf(Date);
   });
 
-  it('shows a deleted message’s body and attachments only to a moderator there', async () => {
-    const { svc, chat, sent } = await room();
-    await svc.deleteMessage(sent.id, member);
-    const seen = async (actor: Actor) =>
-      (await svc.messages(chat.id, PAGE, actor)).rows.find((row) => row.id === sent.id);
-    expect(await seen(emma)).toMatchObject({
-      body: 'Look <@ou_other>',
-      attachments: [{ assetId: 'asset_1', url: signedLink('asset_1') }],
-    });
-    for (const actor of [other, moderator]) {
-      expect(await seen(actor)).toMatchObject({ body: '', attachments: [], mentions: [] });
-    }
-    const last = async (actor: Actor) =>
-      (await svc.listChats(COMMUNITY, PAGE, actor)).rows.find((row) => row.chat.id === chat.id)
-        ?.lastMessage?.body;
-    expect(await last(emma)).toBe('Look <@ou_other>');
-    expect(await last(other)).toBe('');
-    expect(await last(moderator)).toBe('');
-  });
-
-  it('links a flagged attachment for a moderator of the community who is not in the chat', async () => {
-    const h = harness({ settings: { firstMessageIsRequest: false } });
-    const chat = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
-      member,
-    );
-    const sent = await h.svc.send(
-      chat.id,
-      { body: 'Look', replyToId: null, assetIds: ['asset_1'] },
-      member,
-    );
-    const queued = async () =>
-      (await h.svc.messageQueue(COMMUNITY, emma)).entries.find(
-        (entry) => entry.message.id === sent.id,
-      )?.message.attachments;
-    await expect(h.svc.messages(chat.id, PAGE, emma)).rejects.toThrow();
-    expect(await queued()).toBeUndefined();
-    await h.svc.flagMessage(sent.id, 'spam', other);
-    expect(await queued()).toEqual([{ assetId: 'asset_1', url: signedLink('asset_1') }]);
-    for (const actor of [moderator, fourth]) {
-      await expect(h.svc.messageQueue(COMMUNITY, actor)).rejects.toThrow();
-    }
-  });
-
-  it('lets only a moderator of the community lock, unlock, resolve flags and read the queue', async () => {
+  it('lets only a moderator of the community lock, unlock and resolve flags', async () => {
     const { svc, chat, sent, flags } = await room();
     await svc.flagMessage(sent.id, 'spam', other);
     for (const actor of [other, moderator]) {
-      await expect(svc.lock(chat.id, null, actor)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(svc.unlock(chat.id, null, actor)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(
-        svc.resolveMessageFlags(sent.id, 'dismissed', null, actor),
-      ).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(svc.messageQueue(COMMUNITY, actor)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(svc.lock(chat.id, actor)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(svc.unlock(chat.id, actor)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(svc.resolveMessageFlags(sent.id, 'dismissed', actor)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
     }
-    expect((await svc.messageQueue(COMMUNITY, emma)).entries).toHaveLength(1);
-    await svc.resolveMessageFlags(sent.id, 'dismissed', COMMUNITY, emma);
+    await svc.resolveMessageFlags(sent.id, 'dismissed', emma);
     expect(flags[0]).toMatchObject({ resolution: 'dismissed', resolvedBy: emma.id });
-    expect((await svc.lock(chat.id, COMMUNITY, emma)).lockedAt).toBeInstanceOf(Date);
-    expect((await svc.unlock(chat.id, null, emma)).lockedAt).toBeNull();
+    expect((await svc.lock(chat.id, emma)).lockedAt).toBeInstanceOf(Date);
+    expect((await svc.unlock(chat.id, emma)).lockedAt).toBeNull();
   });
 
-  it('refuses a moderator of one community the queue and locks of another', async () => {
+  it('refuses a moderator of one community the locks of another', async () => {
     const { svc, chat } = await room('cmy_2');
-    await expect(svc.lock(chat.id, null, emma)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(svc.messageQueue('cmy_2', emma)).rejects.toBeInstanceOf(ForbiddenError);
-    expect((await svc.lock(chat.id, null, moderator)).lockedAt).toBeInstanceOf(Date);
-    await expect(svc.messageQueue('cmy_2', moderator)).resolves.toBeDefined();
+    await expect(svc.lock(chat.id, emma)).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await svc.lock(chat.id, moderator)).lockedAt).toBeInstanceOf(Date);
   });
 });
 
@@ -2350,19 +1856,6 @@ describe('direct message rules on team', () => {
     const { svc } = harness();
     expect((await svc.startDirect(direct(emma.id, 'cmy_2'), member)).status).toBe('pending');
     expect((await svc.startDirect(direct(other.id, 'cmy_2'), emma)).status).toBe('pending');
-  });
-
-  it('shows the sender’s team badge and role name on the chat’s community', async () => {
-    const { svc } = harness({ settings: { firstMessageIsRequest: false } });
-    const badge = async (sender: Actor, communityId: string) => {
-      const chat = await svc.startDirect(direct(third.id, communityId), sender);
-      const sent = await svc.send(chat.id, messageInput('Hi'), sender);
-      return { team: sent.sender.team, roleName: sent.sender.roleName };
-    };
-    expect(await badge(emma, COMMUNITY)).toEqual({ team: true, roleName: 'Moderator' });
-    expect(await badge(emma, 'cmy_2')).toEqual({ team: false, roleName: null });
-    expect(await badge(member, COMMUNITY)).toEqual({ team: false, roleName: null });
-    expect(await badge(staff, COMMUNITY)).toEqual({ team: true, roleName: 'Admin' });
   });
 });
 
@@ -2462,157 +1955,6 @@ describe('client ids', () => {
   });
 });
 
-describe('chat reads for one chat', () => {
-  it('lists each chat with its active participants’ profiles', async () => {
-    const h = harness();
-    const chat = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, emma.id] },
-      member,
-    );
-    await h.svc.addParticipant(chat.id, third.id, member);
-    await h.svc.leave(chat.id, other);
-    const [item] = (await h.svc.listChats(COMMUNITY, PAGE, member)).rows;
-    expect(item?.participantIds).toEqual([emma.id, member.id, third.id].sort());
-    expect(item?.participants.map((person) => person.id)).toEqual(item?.participantIds);
-    expect(item?.participants.find((person) => person.id === emma.id)).toMatchObject({
-      team: true,
-      roleName: 'Moderator',
-    });
-    expect(item?.participants.find((person) => person.id === member.id)).toMatchObject({
-      displayName: 'Sarah',
-      team: false,
-    });
-  });
-
-  it('lists only the pending requests to the member, or everything else', async () => {
-    const h = harness();
-    const request = await h.svc.startDirect(
-      { communityId: COMMUNITY, orgUserId: member.id, body: 'Hi', assetIds: [] },
-      other,
-    );
-    const group = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
-      member,
-    );
-    const ids = async (actor: Actor, requests?: boolean) =>
-      (
-        await h.svc.listChats(
-          COMMUNITY,
-          requests === undefined ? PAGE : { ...PAGE, requests },
-          actor,
-        )
-      ).rows
-        .map((row) => row.chat.id)
-        .sort();
-    expect(await ids(member, true)).toEqual([request.id]);
-    expect(await ids(member, false)).toEqual([group.id]);
-    expect(await ids(member)).toEqual([request.id, group.id].sort());
-    expect(await ids(other, true)).toEqual([]);
-  });
-
-  it('reads one chat for an active participant only', async () => {
-    const h = harness({ settings: { firstMessageIsRequest: false } });
-    const chat = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
-      member,
-    );
-    await h.svc.send(chat.id, messageInput('hi'), other);
-    const item = await h.svc.chat(chat.id, member);
-    expect(item).toMatchObject({
-      chat: { id: chat.id },
-      unread: 1,
-      subscription: null,
-      lastMessage: { body: 'hi' },
-    });
-    expect(item.participants).toHaveLength(3);
-    await expect(h.svc.chat(chat.id, fourth)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(h.svc.chat('cht_missing', member)).rejects.toBeInstanceOf(NotFoundError);
-    h.dropMember(member.id);
-    await expect(h.svc.chat(chat.id, member)).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
-  it('finds the direct chat with a member, and none once the member left it', async () => {
-    const h = harness({ settings: { firstMessageIsRequest: false } });
-    await expect(h.svc.directChat(COMMUNITY, other.id, member)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    const chat = await h.svc.startDirect(
-      { communityId: COMMUNITY, orgUserId: other.id, body: null, assetIds: [] },
-      member,
-    );
-    expect((await h.svc.directChat(COMMUNITY, other.id, member)).chat.id).toBe(chat.id);
-    expect((await h.svc.directChat(COMMUNITY, member.id, other)).chat.id).toBe(chat.id);
-    await expect(h.svc.directChat(COMMUNITY, member.id, member)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    await h.svc.leave(chat.id, member);
-    await expect(h.svc.directChat(COMMUNITY, other.id, member)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    await expect(h.svc.directChat(COMMUNITY, member.id, outsider)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-  });
-
-  it('totals unread across chats that are neither muted nor requests, plus the requests', async () => {
-    const h = harness({ settings: { firstMessageIsRequest: false } });
-    const group = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
-      member,
-    );
-    const muted = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, fourth.id] },
-      member,
-    );
-    await h.svc.send(group.id, messageInput('one'), other);
-    await h.svc.send(group.id, messageInput('two'), third);
-    await h.svc.send(muted.id, messageInput('quiet'), other);
-    await h.subscriptions.repo.upsertSubscription(ORG, {
-      orgId: ORG,
-      orgUserId: member.id,
-      itemType: 'chat',
-      itemId: muted.id,
-      state: 'muted',
-      mutedUntil: null,
-      createdAt: new Date(),
-    });
-    expect(await h.svc.unreadSummary(COMMUNITY, member)).toEqual({ unread: 2, requests: 0 });
-    const strict = harness();
-    await strict.svc.startDirect(
-      { communityId: COMMUNITY, orgUserId: member.id, body: 'Hi', assetIds: [] },
-      other,
-    );
-    expect(await strict.svc.unreadSummary(COMMUNITY, member)).toEqual({
-      unread: 1,
-      requests: 1,
-    });
-    await expect(h.svc.unreadSummary(COMMUNITY, outsider)).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
-  it('serves message views without a viewer reaction or a deleted message’s body', async () => {
-    const h = harness({ settings: { firstMessageIsRequest: false } });
-    const chat = await h.svc.startGroup(
-      { communityId: COMMUNITY, orgUserIds: [other.id, third.id] },
-      member,
-    );
-    const kept = await h.svc.send(chat.id, messageInput('kept'), member);
-    const gone = await h.svc.send(
-      chat.id,
-      { body: 'gone <@ou_other>', replyToId: null, assetIds: ['ast_1'] },
-      member,
-    );
-    await h.svc.setReaction(kept.id, '👍', other);
-    await h.svc.deleteMessage(gone.id, member);
-    const views = await h.svc.messageViews(ORG, [kept.id, gone.id]);
-    const byId = new Map(views.map((view) => [view.id, view]));
-    expect(byId.get(kept.id)).toMatchObject({ body: 'kept', reactions: { '👍': 1 } });
-    expect(byId.get(gone.id)).toMatchObject({ body: '', attachments: [], mentions: [] });
-    for (const view of views) {
-      expect(view).not.toHaveProperty('viewerReaction');
-    }
-  });
-});
-
 describe('typing and live streams', () => {
   function recordingPubSub() {
     const published: JsonValue[] = [];
@@ -2651,18 +1993,27 @@ describe('typing and live streams', () => {
     expect(until - Date.now()).toBeGreaterThan(4000);
     expect(until - Date.now()).toBeLessThanOrEqual(5000);
     await expect(h.svc.typing(chat.id, fourth)).rejects.toBeInstanceOf(ForbiddenError);
-    await h.svc.lock(chat.id, null, staff);
+    await h.svc.lock(chat.id, staff);
     await expect(h.svc.typing(chat.id, third)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('refuses a stream without a PubSub and to a non-member', async () => {
     const plain = harness();
     await expect(plain.svc.watch(COMMUNITY, member)).rejects.toBeInstanceOf(UnavailableError);
-    const { pubsub } = recordingPubSub();
-    const live = harness({ pubsub });
+    const opened: unknown[] = [];
+    const live = harness({
+      hub: {
+        open(registration) {
+          opened.push(registration);
+          return (async function* () {
+            yield { type: 'ready' as const, heartbeatMs: 25_000 };
+          })();
+        },
+      },
+    });
     await expect(live.svc.watch(COMMUNITY, outsider)).rejects.toBeInstanceOf(ForbiddenError);
     const stream = (await live.svc.watch(COMMUNITY, member))[Symbol.asyncIterator]();
     expect((await stream.next()).value).toEqual({ type: 'ready', heartbeatMs: 25_000 });
-    await stream.return?.();
+    expect(opened).toEqual([{ communityId: COMMUNITY, actor: member }]);
   });
 });

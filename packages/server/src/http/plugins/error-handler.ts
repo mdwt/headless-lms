@@ -62,6 +62,15 @@ export function errorHandler(error: unknown, request: FastifyRequest, reply: Fas
   });
 }
 
+export function frameworkErrorHandler(
+  error: unknown,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  reply.header('x-request-id', request.id);
+  return errorHandler(error, request, reply);
+}
+
 export function notFoundHandler(request: FastifyRequest, reply: FastifyReply) {
   request.log.info(
     { status: 404, error: 'not_found' },

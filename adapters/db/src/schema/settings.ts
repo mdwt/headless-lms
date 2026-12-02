@@ -16,7 +16,7 @@ export const settings = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     // The owning domain: 'content', 'discussion', … Values are validated and
     // interpreted by that domain, never here.
     namespace: text("namespace").notNull(),

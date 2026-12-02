@@ -46,7 +46,7 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       [other, "Other Club"],
     ] as const) {
       await pool.query(
-        "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $2, $3, $1, $4)",
+        "insert into organizations (id, external_id, name, slug, created_by) values ($1, $2, $3, $1, $4)",
         [id, `ba_${id}`, name, sarah.user],
       );
     }
@@ -149,45 +149,6 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     expect(restarted).toMatchObject({ status: "running", actionResults: [], finishedAt: null });
   });
 
-  it("pages, filters and sorts an automation's runs", async () => {
-    const automation = await repo.insert(org, workflow(["message.sent"]));
-    const base = Date.parse("2026-11-01T00:00:00.000Z");
-    for (let i = 0; i < 5; i++) {
-      await repo.insertRun(
-        org,
-        run(automation.id, {
-          status: i % 2 === 0 ? "completed" : "failed",
-          startedAt: new Date(base + i * 60_000),
-          finishedAt: new Date(base + i * 60_000 + 1_000),
-        }),
-      );
-    }
-    const page = await repo.listRuns(org, automation.id, { page: 1, pageSize: 2 });
-    expect(page.total).toBe(5);
-    expect(page.rows.map((row) => row.startedAt.getTime())).toEqual([
-      base + 4 * 60_000,
-      base + 3 * 60_000,
-    ]);
-    const completed = await repo.listRuns(org, automation.id, {
-      page: 1,
-      pageSize: 10,
-      status: "completed",
-      sort: "startedAt",
-    });
-    expect(completed.total).toBe(3);
-    expect(completed.rows.map((row) => row.startedAt.getTime())).toEqual([
-      base,
-      base + 2 * 60_000,
-      base + 4 * 60_000,
-    ]);
-    await expect(repo.listRuns(other, automation.id, { page: 1, pageSize: 10 })).resolves.toEqual({
-      rows: [],
-      total: 0,
-      page: 1,
-      pageSize: 10,
-    });
-  });
-
   it("answers the recent recipients of completed runs for one chat", async () => {
     const automation = await repo.insert(org, workflow(["message.sent"]));
     const since = new Date(Date.now() - 60_000);
@@ -273,7 +234,7 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     await expect(repo.pendingDeliveriesForEvent(org, stored.sourceEventId!)).resolves.toEqual([]);
   });
 
-  it("lists, counts and reads only the person's in-app notifications", async () => {
+  it("marks only the person's in-app notifications read, keeping the first read time", async () => {
     const own = [
       notification({ userId: james.user, createdAt: new Date("2026-11-01T00:00:00Z") }),
       notification({
@@ -283,34 +244,31 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       }),
       notification({ userId: james.user, inApp: false }),
     ];
-    await repo.insertNotifications(org, [...own, notification({ userId: sarah.user })], []);
-
-    const page = await repo.listNotifications(org, james.user, {}, { page: 1, pageSize: 1 });
-    expect(page).toMatchObject({ total: 2, unreadCount: 2 });
-    expect(page.items.map((item) => item.id)).toEqual([own[1]!.id]);
-    await expect(repo.findNotification(org, james.user, own[2]!.id)).resolves.toBeNull();
-    await expect(repo.findNotification(org, sarah.user, own[0]!.id)).resolves.toBeNull();
-    await expect(repo.unreadCounts(org, james.user, [])).resolves.toEqual({
-      org: 2,
-      communities: [],
-    });
+    const sarahs = notification({ userId: sarah.user });
+    await repo.insertNotifications(org, [...own, sarahs], []);
+    const readAt = async (id: string) =>
+      (
+        await pool.query<{ read_at: Date | null }>(
+          "select read_at from notifications where org_id = $1 and id = $2",
+          [org, id],
+        )
+      ).rows[0]?.read_at ?? null;
 
     const first = new Date("2026-11-03T00:00:00Z");
     await expect(repo.markRead(org, james.user, own[0]!.id, first)).resolves.toBe(true);
     await expect(
       repo.markRead(org, james.user, own[0]!.id, new Date("2026-11-04T00:00:00Z")),
     ).resolves.toBe(true);
-    expect((await repo.findNotification(org, james.user, own[0]!.id))?.readAt).toEqual(first);
+    expect(await readAt(own[0]!.id)).toEqual(first);
     await expect(repo.markRead(org, sarah.user, own[1]!.id, first)).resolves.toBe(false);
+    await expect(repo.markRead(org, james.user, own[2]!.id, first)).resolves.toBe(false);
 
     await expect(
       repo.markAllRead(org, james.user, { category: ["new_posts"] }, first),
     ).resolves.toBe(1);
-    await expect(repo.unreadCounts(org, james.user, [])).resolves.toEqual({
-      org: 0,
-      communities: [],
-    });
-    expect((await repo.unreadCounts(org, sarah.user, [])).org).toBeGreaterThan(0);
+    expect(await readAt(own[1]!.id)).toEqual(first);
+    expect(await readAt(own[2]!.id)).toBeNull();
+    expect(await readAt(sarahs.id)).toBeNull();
   });
 
   it("writes runs and automations in one transaction when bound to it", async () => {
@@ -327,11 +285,10 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       }),
     ).rejects.toThrow("roll back");
     await expect(repo.findById(org, automationId)).resolves.toBeNull();
-    await expect(repo.listRuns(org, automationId, { page: 1, pageSize: 10 })).resolves.toEqual({
-      rows: [],
-      total: 0,
-      page: 1,
-      pageSize: 10,
-    });
+    const runs = await pool.query(
+      "select 1 from automation_runs where org_id = $1 and automation_id = $2",
+      [org, automationId],
+    );
+    expect(runs.rowCount).toBe(0);
   });
 });

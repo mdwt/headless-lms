@@ -13,3 +13,8 @@ export * from './outbox.js';
 export * from './settings.js';
 export * from './apps.js';
 export * from './notifications.js';
+export * from './content-events.js';
+export * from './content-communities.js';
+export * from './automations-notifications.js';
+export * from './identity-notification-settings.js';
+export * from './reporting.js';

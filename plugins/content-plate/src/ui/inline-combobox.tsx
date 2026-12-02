@@ -197,7 +197,7 @@ function InlineComboboxInput({ className, ref: refProp, ...props }: ComponentPro
     <>
       {showTrigger && trigger}
 
-      <span className="relative min-h-[1lh]">
+      <span className="relative inline-block min-h-[1lh] min-w-[1ch]">
         <span aria-hidden="true" className="invisible overflow-hidden text-nowrap">
           {value || props.placeholder || "\u200B"}
         </span>

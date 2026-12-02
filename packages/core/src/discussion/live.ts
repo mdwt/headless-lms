@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { DomainEvent, EventBus, JsonValue, Logger, PubSub } from '../shared/ports.js';
 import { describeError, noopLogger } from '../shared/logger.js';
 import type { Actor } from '../shared/actor.js';
-import type { ChatLiveEvent } from '../types/index.js';
+import type { ChatLiveEvent, ChatStates } from '../types/index.js';
 import { discussionEvents } from './events.js';
 import type {
   ChatCreated,
@@ -13,7 +13,8 @@ import type {
   MessageSent,
   MessageUpdated,
 } from './events.js';
-import type { ChatLiveReads } from './ports.js';
+import type { ChatLiveReads, ChatLiveViews } from './ports.js';
+import { NotFoundError } from '../shared/errors.js';
 
 export const CHAT_CHANNEL = 'discussion.chats';
 export const TYPING = 'typing';
@@ -173,6 +174,7 @@ export interface ChatHubOptions {
 export type ChatHubParams = ChatHubOptions & {
   pubsub: PubSub;
   reads: ChatLiveReads;
+  views: ChatLiveViews;
   logger?: Logger;
 };
 
@@ -189,13 +191,17 @@ class LiveStream implements AsyncIterableIterator<ChatLiveEvent> {
   private finished = false;
   private resolveDone!: () => void;
 
+  readonly orgId: string;
+  readonly orgUserId: string;
+
   constructor(
-    readonly orgId: string,
+    readonly actor: Actor,
     readonly communityId: string,
-    readonly orgUserId: string,
     private readonly onEnd: (stream: LiveStream) => void,
     private readonly onOverflow: (stream: LiveStream) => void,
   ) {
+    this.orgId = actor.orgId;
+    this.orgUserId = actor.id;
     this.done = new Promise((resolve) => {
       this.resolveDone = resolve;
     });
@@ -333,11 +339,23 @@ function merge(existing: ChatChange, next: ChatChange): ChatChange {
 
 const key = (orgId: string, id: string) => `${orgId}\u0000${id}`;
 
+async function shown<View>(read: Promise<View>): Promise<View | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 /** This process's open chat streams, and the live delivery of every chat
  *  change to them. */
 export class ChatHub {
   private readonly pubsub: PubSub;
   private readonly reads: ChatLiveReads;
+  private readonly views: ChatLiveViews;
   private readonly logger: Logger;
   private readonly flushMs: number;
   private readonly closeTimeoutMs: number;
@@ -358,6 +376,7 @@ export class ChatHub {
   constructor(params: ChatHubParams) {
     this.pubsub = params.pubsub;
     this.reads = params.reads;
+    this.views = params.views;
     this.logger = params.logger ?? noopLogger;
     this.flushMs = params.flushMs ?? FLUSH_MS;
     this.closeTimeoutMs = params.closeTimeoutMs ?? CLOSE_TIMEOUT_MS;
@@ -415,9 +434,8 @@ export class ChatHub {
   open(registration: LiveRegistration): AsyncIterable<ChatLiveEvent> {
     const { actor, communityId } = registration;
     const stream = new LiveStream(
-      actor.orgId,
+      actor,
       communityId,
-      actor.id,
       (ended) => this.unregister(ended),
       (full) => this.markDirty(full.orgId, full.communityId, full.orgUserId),
     );
@@ -608,7 +626,7 @@ export class ChatHub {
 
   private async participantStreams(
     change: ChatChange,
-  ): Promise<{ members: string[]; streams: LiveStream[] }> {
+  ): Promise<{ active: string[]; members: string[]; streams: LiveStream[] }> {
     const active = await this.reads.activeParticipants(change.orgId, change.chatId);
     const members: string[] = [];
     const streams: LiveStream[] = [];
@@ -619,34 +637,59 @@ export class ChatHub {
         streams.push(...local);
       }
     }
-    return { members, streams };
+    return { active, members, streams };
+  }
+
+  private async readFor<View>(
+    streams: LiveStream[],
+    read: (actor: Actor) => Promise<View>,
+  ): Promise<Map<LiveStream, View>> {
+    const reads = new Map<Actor, Promise<View | null>>();
+    const views = new Map<LiveStream, View>();
+    await Promise.all(
+      streams.map(async (stream) => {
+        const pending = reads.get(stream.actor) ?? shown(read(stream.actor));
+        reads.set(stream.actor, pending);
+        const view = await pending;
+        if (view) {
+          views.set(stream, view);
+        }
+      }),
+    );
+    return views;
   }
 
   private async onMessage(change: ChatChange): Promise<void> {
     const { members, streams } = await this.participantStreams(change);
-    if (streams.length === 0 || !change.messageId) {
+    const messageId = change.messageId;
+    if (streams.length === 0 || !messageId) {
       return;
     }
-    const [view] = await this.reads.messageViews(change.orgId, [change.messageId]);
-    if (!view || view.chatId !== change.chatId) {
-      return;
+    const views = await this.readFor(streams, (actor) => this.views.getMessage(messageId, actor));
+    let deleted = false;
+    let read = false;
+    for (const [stream, view] of views) {
+      if (view.chatId !== change.chatId) {
+        continue;
+      }
+      read = true;
+      deleted = view.deletedAt !== null;
+      stream.push(
+        view.deletedAt
+          ? {
+              type: 'message.deleted',
+              chatId: change.chatId,
+              messageId: view.id,
+              deletedAt: view.deletedAt,
+            }
+          : {
+              type: change.event === SENT ? 'message.created' : 'message.updated',
+              chatId: change.chatId,
+              message: view,
+            },
+      );
     }
-    const event: ChatLiveEvent = view.deletedAt
-      ? {
-          type: 'message.deleted',
-          chatId: change.chatId,
-          messageId: view.id,
-          deletedAt: view.deletedAt,
-        }
-      : {
-          type: change.event === SENT ? 'message.created' : 'message.updated',
-          chatId: change.chatId,
-          message: view,
-        };
-    for (const stream of streams) {
-      stream.push(event);
-    }
-    if (change.event !== UPDATED || view.deletedAt) {
+    if (read && (change.event !== UPDATED || deleted)) {
       for (const orgUserId of members) {
         this.markDirty(change.orgId, change.communityId, orgUserId, change.chatId);
       }
@@ -672,34 +715,23 @@ export class ChatHub {
   }
 
   private async onChat(change: ChatChange): Promise<void> {
-    const live = await this.reads.liveChat(change.orgId, change.chatId);
-    const active = new Set(live?.participantIds ?? []);
-    if (live) {
-      for (const orgUserId of active) {
-        const streams = this.streamsOf(change.orgId, change.communityId, orgUserId);
-        if (streams.length === 0) {
-          continue;
-        }
-        for (const stream of streams) {
-          stream.push({
-            type: 'chat.updated',
-            chatId: change.chatId,
-            chat: live.chat,
-            participants: live.participants,
-          });
-        }
-        this.markDirty(change.orgId, change.communityId, orgUserId, change.chatId);
-      }
+    const { active, members, streams } = await this.participantStreams(change);
+    const views = await this.readFor(streams, (actor) => this.views.getChat(change.chatId, actor));
+    for (const [stream, chat] of views) {
+      stream.push({ type: 'chat.updated', chatId: change.chatId, chat });
+    }
+    for (const orgUserId of members) {
+      this.markDirty(change.orgId, change.communityId, orgUserId, change.chatId);
     }
     for (const orgUserId of change.members ?? []) {
-      if (active.has(orgUserId)) {
+      if (active.includes(orgUserId)) {
         continue;
       }
-      const streams = this.streamsOf(change.orgId, change.communityId, orgUserId);
-      if (streams.length === 0) {
+      const left = this.streamsOf(change.orgId, change.communityId, orgUserId);
+      if (left.length === 0) {
         continue;
       }
-      for (const stream of streams) {
+      for (const stream of left) {
         stream.push({ type: 'chat.removed', chatId: change.chatId });
       }
       this.markDirty(change.orgId, change.communityId, orgUserId);
@@ -758,22 +790,22 @@ export class ChatHub {
 
   private async flushGroup(group: DirtyGroup): Promise<void> {
     const { orgId, communityId } = group;
-    const members = [...group.members.keys()].filter(
-      (orgUserId) => this.streamsOf(orgId, communityId, orgUserId).length > 0,
+    const streams = [...group.members.keys()].flatMap((orgUserId) =>
+      this.streamsOf(orgId, communityId, orgUserId),
     );
-    if (members.length === 0) {
+    if (streams.length === 0) {
       return;
     }
-    let states: Awaited<ReturnType<ChatLiveReads['memberStates']>>;
+    let states: Map<LiveStream, ChatStates>;
     try {
-      states = await this.reads.memberStates(orgId, communityId, members);
+      states = await this.readFor(streams, (actor) => this.views.getChatStates(communityId, actor));
     } catch (error) {
       this.logger.error('chat member state read failed', {
         orgId,
         communityId,
         error: describeError(error),
       });
-      for (const orgUserId of members) {
+      for (const orgUserId of new Set(streams.map((stream) => stream.orgUserId))) {
         const chats = group.members.get(orgUserId) ?? new Set<string>();
         this.markDirty(orgId, communityId, orgUserId);
         for (const chatId of chats) {
@@ -782,10 +814,9 @@ export class ChatHub {
       }
       return;
     }
-    for (const state of states) {
-      const chats = group.members.get(state.orgUserId);
-      const streams = this.streamsOf(orgId, communityId, state.orgUserId);
-      if (!chats || streams.length === 0) {
+    for (const [stream, state] of states) {
+      const chats = group.members.get(stream.orgUserId);
+      if (!chats) {
         continue;
       }
       const events: ChatLiveEvent[] = state.chats
@@ -798,10 +829,8 @@ export class ChatHub {
           subscription: chat.subscription,
         }));
       events.push({ type: 'unread', ...state.unread });
-      for (const stream of streams) {
-        for (const event of events) {
-          stream.push(event);
-        }
+      for (const event of events) {
+        stream.push(event);
       }
     }
   }

@@ -120,7 +120,7 @@ export async function chatTitle(
   reads: NotificationReads,
   orgId: string,
   chat: Chat,
-  senderOrgUserId: string,
+  senderOrgUserId: string | null,
 ): Promise<string> {
   if (chat.kind === 'direct') {
     return reads.displayName(orgId, senderOrgUserId);
@@ -134,7 +134,7 @@ export function chatReach(
   orgId: string,
   chat: Chat,
   chatId: string,
-  actor: string,
+  actor: string | null,
   at: Date,
 ): Reach {
   return {
@@ -151,7 +151,7 @@ export function chatReach(
       for (const orgUserId of orgUserIds) {
         if (
           present.has(orgUserId) &&
-          !(await reads.pairBlocked(orgId, chat.communityId, actor, orgUserId))
+          (actor === null || !(await reads.pairBlocked(orgId, chat.communityId, actor, orgUserId)))
         ) {
           unblocked.push(orgUserId);
         }

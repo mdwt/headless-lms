@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { EventChecklist } from "@/components/forms/event-checklist";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { AutomationTriggerInfo, Webhook } from "@/lib/api/types";
 
 import { updateWebhookAction } from "../../../actions";
@@ -52,11 +53,16 @@ export function WebhookSettingsForm({
   function onValid(values: WebhookFormValues) {
     startTransition(async () => {
       try {
-        await updateWebhookAction(webhook.id, values);
+        const saved = await updateWebhookAction(webhook.id, values);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -26,6 +26,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -68,12 +69,18 @@ export function SpaceList({
     setSpaces(next);
     startTransition(async () => {
       try {
-        await reorderSpacesAction(
+        const saved = await reorderSpacesAction(
           communityId,
           next.map((s) => s.id),
         );
-      } catch (err) {
-        toast.error("Couldn't reorder spaces", { description: (err as Error).message });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't reorder spaces", { description: saved.refused });
+          router.refresh();
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't reorder spaces", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -196,9 +203,9 @@ function SpaceRow({
                 {space.capacity} {space.capacity === 1 ? "seat" : "seats"}
               </Badge>
             )}
-            {space.settings.requireReview && <Badge variant="warning">Posts reviewed</Badge>}
-            {!space.settings.comments && <Badge variant="neutral">Comments off</Badge>}
-            {!space.settings.reactions && <Badge variant="neutral">Reactions off</Badge>}
+            {space.settings?.requireReview && <Badge variant="warning">Posts reviewed</Badge>}
+            {space.settings?.comments === false && <Badge variant="neutral">Comments off</Badge>}
+            {space.settings?.reactions === false && <Badge variant="neutral">Reactions off</Badge>}
             {space.topics.length > 0 && (
               <Badge variant="outline" className="tabular-nums">
                 {space.topics.length} {space.topics.length === 1 ? "topic" : "topics"}

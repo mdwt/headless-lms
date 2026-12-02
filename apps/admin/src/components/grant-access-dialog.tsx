@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -24,6 +24,7 @@ import {
   grantEntitlementAction,
   searchStudentsAction,
 } from "@/app/(dashboard)/entitlements/actions";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 const FORM_ID = "grant-access-form";
 
@@ -73,15 +74,16 @@ export function GrantAccessDialog({
 
   const expiryMode = useWatch({ control, name: "expiryMode" });
 
-  const students = useRemoteOptions(
-    async (search) =>
-      (await searchStudentsAction(search, contentId)).map((s) => ({
-        value: s.id,
-        label: s.name,
-        description: s.email ?? undefined,
-      })),
-    open,
-  );
+  const students = useRemoteOptions(async (search) => {
+    const found = await searchStudentsAction(search, contentId);
+    return isRefusal(found)
+      ? found
+      : found.map((s) => ({
+          value: s.id,
+          label: s.name,
+          description: s.email ?? undefined,
+        }));
+  }, open);
   const noneLeft = students.loaded && !students.searching && students.options.length === 0;
 
   const onSubmit = handleSubmit((values) => {
@@ -95,13 +97,18 @@ export function GrantAccessDialog({
     };
     startTransition(async () => {
       try {
-        await grantEntitlementAction(input);
+        const refusal = await grantEntitlementAction(input);
+        if (refusal) {
+          toast.error("Couldn't grant access", { description: refusal.refused });
+          return;
+        }
         toast.success("Access granted");
         onOpenChange(false);
         // This tab isn't one of the paths the action revalidates.
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't grant access", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't grant access", { description: UNREACHABLE });
       }
     });
   });

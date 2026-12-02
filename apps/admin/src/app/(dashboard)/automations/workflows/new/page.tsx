@@ -5,11 +5,11 @@ import { AutomationEditor } from "../_components/automation-editor";
 
 // New-automation editor: a blank draft over the trigger/action catalogs.
 export default async function NewAutomationPage() {
-  await requirePermission("automations:write");
+  const { permissions } = await requirePermission("automations:write");
   const dataPromise = Promise.all([
     serverApi.automationTriggers(),
     serverApi.automationActions(),
-    serverApi.listConnections(),
+    permissions.has("integrations:read") ? serverApi.listConnections() : Promise.resolve([]),
   ]);
   const [triggers, actions, connections] = await dataPromise;
 

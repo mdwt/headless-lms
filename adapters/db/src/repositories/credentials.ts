@@ -12,7 +12,7 @@ import type { CredentialStore, Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { genId } from "@headless-lms/core/shared/id";
 import { credentials } from "../schema/credentials.js";
-import { translateDbErrors } from "./pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 const IV_BYTES = 12;
 const TAG_BYTES = 16;

@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -8,8 +9,8 @@ import { Field } from "@/components/forms/field";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
-import { confirmAssetAction, requestUploadAction } from "@/app/(dashboard)/media/actions";
-import { putToStorage } from "@/app/(dashboard)/media/upload-to-storage";
+import { uploadToLibrary } from "@/app/(dashboard)/media/upload-to-storage";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset, Space } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -85,11 +86,17 @@ function SpaceImage({
     setPreview(next);
     setBusy("save");
     try {
-      await updateSpaceAction(communityId, space.id, { [slot.field]: next?.id ?? null });
+      const saved = await updateSpaceAction(space.id, { [slot.field]: next?.id ?? null });
+      if (isRefusal(saved)) {
+        setPreview(rollback);
+        toast.error("Couldn't save", { description: saved.refused });
+        return;
+      }
       toast.success(next ? `${slot.label} updated` : `${slot.label} removed`);
-    } catch (err) {
+    } catch (e) {
+      unstable_rethrow(e);
       setPreview(rollback);
-      toast.error("Couldn't save", { description: (err as Error).message });
+      toast.error("Couldn't save", { description: UNREACHABLE });
     } finally {
       setBusy(null);
     }
@@ -112,17 +119,21 @@ function SpaceImage({
     setBusy("upload");
     setProgress(0);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type,
+      const asset = await uploadToLibrary(file, {
         contentId: communityId,
+        onProgress: setProgress,
       });
-      await putToStorage(ticket.uploadUrl, ticket.headers, file, setProgress);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      if (!asset.url) throw new Error(`${file.name} has not finished uploading`);
+      if (isRefusal(asset) || !asset.url) {
+        toast.error("Upload failed", {
+          description: isRefusal(asset) ? asset.refused : `${file.name} has not finished uploading`,
+        });
+        setBusy(null);
+        return;
+      }
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
-      toast.error("Upload failed", { description: (err as Error).message });
+      unstable_rethrow(err);
+      toast.error("Upload failed", { description: UNREACHABLE });
       setBusy(null);
     }
   }

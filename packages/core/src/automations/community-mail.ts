@@ -46,14 +46,14 @@ export interface CommunityMailReads {
     orgId: string,
     item: { contentId: string } | { bundleId: string },
   ): Promise<{ title: string; type: string } | null>;
-  displayName(orgId: string, orgUserId: string): Promise<string>;
+  displayName(orgId: string, orgUserId: string | null): Promise<string>;
   postText(body: string): string;
   followerIds(orgId: string, postId: string): Promise<string[]>;
   comment(
     orgId: string,
     commentId: string,
   ): Promise<{
-    orgUserId: string;
+    orgUserId: string | null;
     postId: string | null;
     activityId: string | null;
     parentId: string | null;
@@ -66,7 +66,7 @@ export interface CommunityMailReads {
     title: string;
     body: string;
     spaceId: string;
-    orgUserId: string;
+    orgUserId: string | null;
     communityId: string;
   } | null>;
   chat(
@@ -87,7 +87,7 @@ export interface CommunityMailReads {
   latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
   pairBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   activeMemberCount(orgId: string, spaceId: string): Promise<number>;
-  memberCommunityTitles(orgId: string, orgUserId: string): Promise<{ id: string; title: string }[]>;
+  memberCommunityIds(orgId: string, orgUserId: string): Promise<string[]>;
   recentMessageRecipients(
     orgId: string,
     automationId: string,
@@ -134,7 +134,7 @@ export const emptyCommunityMail: CommunityMailReads = {
   latestMessageBody: async () => null,
   pairBlocked: async () => false,
   activeMemberCount: async () => 0,
-  memberCommunityTitles: async () => [],
+  memberCommunityIds: async () => [],
   recentMessageRecipients: async () => [],
 };
 

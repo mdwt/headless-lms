@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
@@ -7,18 +7,15 @@ import type {
   EntitlementNotice,
   EntitlementsRepository,
   GrantKey,
-  GrantsQuery,
   GrantTarget,
   InsertGrantInput,
   InsertSpaceMemberInput,
-  SpaceMembersQuery,
 } from "@headless-lms/core/entitlements";
 import type { CommunityWithBundles } from "@headless-lms/core/content";
 import type {
   Entitlement,
   EntitlementStatus,
   Logger,
-  Page,
   SpaceMember,
   SpaceMemberStatus,
 } from "@headless-lms/core/types";
@@ -28,20 +25,11 @@ import {
   entitlements,
   spaceMembers,
 } from "../schema/entitlements.js";
-import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
+import { grantExpired, grantIsActive } from "../sql/grants.js";
+import { textArray } from "../sql/values.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
-
-type ResolvedStatus = "active" | "expired" | "revoked";
-
-// CASE expression: revoked beats everything; otherwise an elapsed expiry reads as
-// expired; otherwise active.
-const derivedStatus = sql<ResolvedStatus>`case
-  when ${entitlements.status} = 'revoked' then 'revoked'
-  when ${grantExpired(entitlements.expiresAt)} then 'expired'
-  else 'active'
-end`;
 
 function at(date: Date): SQL {
   return sql`${date.toISOString()}::timestamptz`;
@@ -85,20 +73,21 @@ function orgOpensOf(communities: Pick<CommunityWithBundles, "orgId" | "id" | "bu
 }
 
 function grantToAny(alias: SQL, targetIds: string[]): SQL {
-  return sql`(${alias}.status = 'active' and ${grantUnexpired(sql`${alias}.expires_at`)} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
+  const active = grantIsActive({
+    status: sql`${alias}.status`,
+    expiresAt: sql`${alias}.expires_at`,
+  });
+  return sql`(${active} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
 }
 
-const sortColumns = {
-  status: derivedStatus,
-  grantedAt: entitlements.grantedAt,
-  expiresAt: entitlements.expiresAt,
-  source: entitlements.source,
-} as const;
-
-const target = sql`coalesce(${entitlements.contentId}, ${entitlements.bundleId})`;
-
-function textArray(values: string[]): SQL {
-  return sql`${sql.param(values)}::text[]`;
+function oneOf(column: SQL, ids: readonly string[]): SQL {
+  if (ids.length === 0) {
+    return sql`false`;
+  }
+  return sql`${column} in (${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )})`;
 }
 
 function targetAmong(ids: string[]): SQL {
@@ -158,79 +147,6 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     private readonly logger: Logger = noopLogger,
   ) {}
 
-  async list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>> {
-    const conditions: SQL[] = [eq(entitlements.orgId, orgId)];
-    if (query.status) {
-      conditions.push(sql`${derivedStatus} = ${query.status}`);
-    }
-    if (query.source) {
-      conditions.push(eq(entitlements.source, query.source));
-    }
-    if (query.orgUserId) {
-      conditions.push(eq(entitlements.orgUserId, query.orgUserId));
-    }
-    if (query.contentId) {
-      conditions.push(eq(entitlements.contentId, query.contentId));
-    }
-    if (query.bundleId) {
-      conditions.push(eq(entitlements.bundleId, query.bundleId));
-    }
-    if (query.targetIds) {
-      conditions.push(targetAmong(query.targetIds));
-    }
-    if (query.search) {
-      conditions.push(
-        sql`(${entitlements.orgUserId} = any(${textArray(query.search.orgUserIds)}) or ${targetAmong(query.search.targetIds)})`,
-      );
-    }
-    const where = and(...conditions);
-    const offset = (query.page - 1) * query.pageSize;
-
-    const rows = query.order
-      ? await this.db
-          .select(selection)
-          .from(entitlements)
-          .leftJoin(
-            sql`unnest(${textArray(
-              "orgUserIds" in query.order ? query.order.orgUserIds : query.order.targetIds,
-            )}) with ordinality as listed(id, position)`,
-            sql`listed.id = ${"orgUserIds" in query.order ? entitlements.orgUserId : target}`,
-          )
-          .where(where)
-          .orderBy(sql`listed.position nulls last`, asc(entitlements.id))
-          .limit(query.pageSize)
-          .offset(offset)
-      : await this.db
-          .select(selection)
-          .from(entitlements)
-          .where(where)
-          .orderBy(this.sortOf(query.sort), asc(entitlements.id))
-          .limit(query.pageSize)
-          .offset(offset);
-
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(entitlements)
-      .where(where);
-
-    return {
-      rows: rows.map(toEntitlement),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
-
-  private sortOf(sort: string | undefined): SQL {
-    if (!sort) {
-      return desc(entitlements.grantedAt);
-    }
-    const isDesc = sort.startsWith("-");
-    const field = (isDesc ? sort.slice(1) : sort) as keyof typeof sortColumns;
-    const column = sortColumns[field] ?? entitlements.grantedAt;
-    return isDesc ? desc(column) : asc(column);
-  }
-
   /** A grant targets exactly one of a bundle or a content item (db check
    *  constraint), so the upsert is inferred on whichever of the two partial
    *  uniques the target uses. */
@@ -273,7 +189,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return toEntitlement(row);
   }
 
-  async lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null> {
+  async lockActiveGrant(orgId: string, key: GrantKey): Promise<Entitlement | null> {
     const target = key.bundleId
       ? eq(entitlements.bundleId, key.bundleId)
       : key.contentId
@@ -283,12 +199,12 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       return null;
     }
     const [row] = await this.db
-      .select(selection)
+      .select({ ...selection, active: sql<boolean>`${grantIsActive(entitlements)}` })
       .from(entitlements)
       .where(and(eq(entitlements.orgId, orgId), eq(entitlements.orgUserId, key.orgUserId), target))
       .for("update")
       .limit(1);
-    return row ? toEntitlement(row) : null;
+    return row?.active ? toEntitlement(row) : null;
   }
 
   async revoke(orgId: string, id: string): Promise<Entitlement | null> {
@@ -427,33 +343,6 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       .for("update")
       .limit(1);
     return row ? toSpaceMember(row) : null;
-  }
-
-  async listSpaceMembers(
-    orgId: string,
-    spaceId: string,
-    query: SpaceMembersQuery,
-  ): Promise<Page<SpaceMember>> {
-    const where = and(
-      eq(spaceMembers.orgId, orgId),
-      eq(spaceMembers.spaceId, spaceId),
-      query.statuses ? inArray(spaceMembers.status, query.statuses) : undefined,
-      query.excluding?.length
-        ? sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, query.excluding)}`
-        : undefined,
-    );
-    const rows = await this.db
-      .select()
-      .from(spaceMembers)
-      .where(where)
-      .orderBy(asc(spaceMembers.createdAt), asc(spaceMembers.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(spaceMembers)
-      .where(where);
-    return { rows: rows.map(toSpaceMember), total, page: query.page, pageSize: query.pageSize };
   }
 
   async insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember> {

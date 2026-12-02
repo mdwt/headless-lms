@@ -1,88 +1,85 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../shared/errors.js';
-import type { NotificationsServiceParams } from './service.js';
+import { createCapturingLogger } from '../../shared/logger.js';
+import type { NewDomainEvent } from '../../shared/ports.js';
 import { NotificationsServiceImpl } from './service.js';
 import { actorWith } from '../../organizations/index.js';
+import type { AutomationsRepository, AutomationsUnitOfWork } from '../ports.js';
 
 const ACTOR = { ...actorWith({ id: 'ou_1', orgId: 'org_1' }), userId: 'usr_1' };
 
-type Repo = NotificationsServiceParams['repo'];
+type Repo = Pick<AutomationsRepository, 'markRead' | 'markAllRead'>;
 
 function fakeRepo(over: Partial<Repo> = {}): Repo {
   return {
-    listNotifications: vi.fn(async () => ({ items: [], total: 0, unreadCount: 0 })),
-    findNotification: vi.fn(async () => null),
-    unreadCounts: vi.fn(async () => ({ org: 0, communities: [] })),
     markRead: vi.fn(async () => true),
     markAllRead: vi.fn(async () => 0),
     ...over,
   };
 }
 
+function build(repo: Repo, failAppend = false) {
+  const appended: NewDomainEvent[] = [];
+  const uow: AutomationsUnitOfWork = {
+    run: async (fn) => {
+      const pending: NewDomainEvent[] = [];
+      const result = await fn({
+        automations: repo as AutomationsRepository,
+        credentials: {} as never,
+        outbox: {
+          append: async (events) => {
+            if (failAppend) {
+              throw new Error('outbox failed');
+            }
+            pending.push(...events);
+          },
+        },
+      });
+      appended.push(...pending);
+      return result;
+    },
+  };
+  return { svc: new NotificationsServiceImpl({ uow }), appended, uow };
+}
+
 describe('NotificationsService', () => {
-  it('lists through the repository with the filter and page', async () => {
-    const repo = fakeRepo();
-    const svc = new NotificationsServiceImpl({ repo });
-    await svc.list({ category: ['mentions'] }, { page: 1, pageSize: 20 }, ACTOR);
-    expect(repo.listNotifications).toHaveBeenCalledWith(
-      'org_1',
-      'usr_1',
-      { category: ['mentions'] },
-      { page: 1, pageSize: 20 },
-    );
+  it('logs each read mark at info', async () => {
+    const { logger, entries } = createCapturingLogger();
+    const repo = fakeRepo({ markAllRead: vi.fn(async () => 3) });
+    const svc = new NotificationsServiceImpl({ uow: build(repo).uow, logger });
+    await svc.markRead('ntf_1', ACTOR);
+    await svc.markAllRead({}, ACTOR);
+    expect(entries.map((entry) => [entry.level, entry.msg, entry.meta])).toEqual([
+      [
+        'info',
+        'notification marked read',
+        { orgId: 'org_1', userId: 'usr_1', notificationId: 'ntf_1' },
+      ],
+      ['info', 'notifications marked read', { orgId: 'org_1', userId: 'usr_1', marked: 3 }],
+    ]);
   });
 
-  it('reads one notification of the person through the repository', async () => {
-    const repo = fakeRepo();
-    const svc = new NotificationsServiceImpl({ repo });
-    await expect(svc.get('ntf_1', ACTOR)).resolves.toBeNull();
-    expect(repo.findNotification).toHaveBeenCalledWith('org_1', 'usr_1', 'ntf_1');
-  });
-
-  it('reads only the acting member’s notifications, never another member’s', async () => {
+  it('marks only the acting member’s notifications, never another member’s', async () => {
     const repo = fakeRepo({
-      findNotification: vi.fn(async (_orgId, userId, id) =>
-        userId === 'usr_james' && id === 'ntf_james' ? ({ id } as never) : null,
-      ),
       markRead: vi.fn(async (_orgId, userId, id) => userId === 'usr_james' && id === 'ntf_james'),
     });
-    const svc = new NotificationsServiceImpl({ repo });
+    const { svc, appended } = build(repo);
     const sarah = { ...actorWith({ id: 'ou_sarah', orgId: 'org_1' }), userId: 'usr_sarah' };
-    await expect(svc.get('ntf_james', sarah)).resolves.toBeNull();
-    expect(repo.findNotification).toHaveBeenCalledTimes(1);
-    expect(repo.findNotification).toHaveBeenCalledWith('org_1', 'usr_sarah', 'ntf_james');
     await expect(svc.markRead('ntf_james', sarah)).rejects.toBeInstanceOf(NotFoundError);
     expect(repo.markRead).toHaveBeenCalledWith('org_1', 'usr_sarah', 'ntf_james', expect.any(Date));
-  });
-
-  it('answers a count for every community asked, zero when none is unread', async () => {
-    const repo = fakeRepo({
-      unreadCounts: vi.fn(async () => ({
-        org: 2,
-        communities: [{ communityId: 'cmy_2', unread: 4 }],
-      })),
-    });
-    const svc = new NotificationsServiceImpl({ repo });
-    await expect(svc.unreadCounts(['cmy_1', 'cmy_2', 'cmy_1'], ACTOR)).resolves.toEqual({
-      org: 2,
-      communities: [
-        { communityId: 'cmy_1', unread: 0 },
-        { communityId: 'cmy_2', unread: 4 },
-      ],
-    });
-    expect(repo.unreadCounts).toHaveBeenCalledWith('org_1', 'usr_1', ['cmy_1', 'cmy_2']);
+    expect(appended).toEqual([]);
   });
 
   it('marks one read, and throws NotFoundError when it is not the person’s', async () => {
     const repo = fakeRepo({ markRead: vi.fn(async (_o, _u, id) => id === 'ntf_1') });
-    const svc = new NotificationsServiceImpl({ repo });
+    const { svc } = build(repo);
     await expect(svc.markRead('ntf_1', ACTOR)).resolves.toBeUndefined();
     await expect(svc.markRead('ntf_x', ACTOR)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('marks the notifications matching the filter read', async () => {
     const repo = fakeRepo({ markAllRead: vi.fn(async () => 3) });
-    const svc = new NotificationsServiceImpl({ repo });
+    const { svc } = build(repo);
     await expect(
       svc.markAllRead({ reason: ['comment_author', 'thread_participant'] }, ACTOR),
     ).resolves.toEqual({ marked: 3 });
@@ -92,5 +89,38 @@ describe('NotificationsService', () => {
       { reason: ['comment_author', 'thread_participant'] },
       expect.any(Date),
     );
+  });
+
+  it('emits automation.notifications.read for one read mark and for a filter', async () => {
+    const repo = fakeRepo({ markAllRead: vi.fn(async () => 3) });
+    const { svc, appended } = build(repo);
+    await svc.markRead('ntf_1', ACTOR);
+    await svc.markAllRead({}, ACTOR);
+    expect(appended.map((event) => [event.type, event.data, event.metadata])).toEqual([
+      [
+        'automation.notifications.read',
+        { userId: 'usr_1', notificationId: 'ntf_1', marked: 1 },
+        { actorId: 'ou_1' },
+      ],
+      [
+        'automation.notifications.read',
+        { userId: 'usr_1', notificationId: null, marked: 3 },
+        { actorId: 'ou_1' },
+      ],
+    ]);
+  });
+
+  it('emits nothing when the filter marks none', async () => {
+    const { svc, appended } = build(fakeRepo());
+    await expect(svc.markAllRead({}, ACTOR)).resolves.toEqual({ marked: 0 });
+    expect(appended).toEqual([]);
+  });
+
+  it('fails the read mark when its event cannot be saved', async () => {
+    const repo = fakeRepo({ markAllRead: vi.fn(async () => 2) });
+    const { svc, appended } = build(repo, true);
+    await expect(svc.markRead('ntf_1', ACTOR)).rejects.toThrow('outbox failed');
+    await expect(svc.markAllRead({}, ACTOR)).rejects.toThrow('outbox failed');
+    expect(appended).toEqual([]);
   });
 });

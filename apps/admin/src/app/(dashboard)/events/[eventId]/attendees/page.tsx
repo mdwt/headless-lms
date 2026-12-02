@@ -6,13 +6,12 @@ import { hasEnded, requestTime } from "../../_lib/event-time";
 import { AttendeesTable } from "../_components/attendees-table";
 
 function addBlockedReason(
-  event: { status: string; endsAt: string; settings: { capacity: number | null } },
-  attendees: number,
+  event: { status: string; endsAt: string; placesLeft: number | null },
   now: number,
 ): string | null {
   if (event.status !== "published") return "Publish the event to add people.";
   if (hasEnded(event, now)) return "The event has ended.";
-  if (event.settings.capacity !== null && attendees >= event.settings.capacity) {
+  if (event.placesLeft === 0) {
     return "The event is full. Raise its capacity to add people.";
   }
   return null;
@@ -44,7 +43,7 @@ export default async function EventAttendeesTab({
       params={listParams}
       canRemove={canRun}
       canAdd={canAdd}
-      addBlockedReason={addBlockedReason(event, page.total, requestTime())}
+      addBlockedReason={addBlockedReason(event, requestTime())}
       notifies={event.settings.notifications}
     />
   );

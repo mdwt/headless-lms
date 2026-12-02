@@ -6,7 +6,6 @@ export type {
   OrgUserInput,
   Invite,
   InviteInput,
-  OrgUserProfile,
   OrgUserStatus,
   NewOrganizationInput,
   AddOrgUserInput,
@@ -19,6 +18,17 @@ export type {
   RoleKey,
   OrgRoleRow,
   RoleAssignment,
+  ItemRole,
+  PersonListItem,
+  PersonDetail,
+  PeopleSort,
+  PeopleQuery,
+  RoleHolderListItem,
+  RoleHoldersQuery,
+  RoleDetail,
+  RolesQuery,
+  OrganizationDetail,
+  ViewerPermissions,
 } from './schemas/organizations.js';
 
 export type ContentId = string;

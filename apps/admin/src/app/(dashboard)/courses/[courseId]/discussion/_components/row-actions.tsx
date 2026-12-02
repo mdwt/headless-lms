@@ -1,9 +1,12 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, CornerUpLeft, MoreHorizontal, RotateCcw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import type { Refusal } from "@/lib/api/refusal";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { CommentStatus } from "@/lib/api/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,9 +19,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   approveCommentAction,
-  moderateRemoveCommentAction,
+  dismissCommentFlagsAction,
+  removeCommentAction,
   replyToCommentAction,
-  resolveCommentReportsAction,
   restoreCommentAction,
 } from "../actions";
 
@@ -26,44 +29,54 @@ import {
  *  the inline reply composer. Pending state is this row's own. */
 export function RowActions({
   id,
+  activityId,
+  replyTo,
   status,
   flagged,
 }: {
   id: string;
+  activityId: string | null;
+  replyTo: string;
   status: CommentStatus;
   flagged: boolean;
 }) {
   const [replying, setReplying] = useState(false);
   const [isPending, startTransition] = useTransition();
   const removed = status === "removed";
+  const canReply = status === "published" && activityId !== null;
 
-  function run(label: string, action: () => Promise<void>, done?: () => void) {
+  function run(label: string, action: () => Promise<Refusal | null>, done?: () => void) {
     startTransition(async () => {
       try {
-        await action();
+        const refusal = await action();
+        if (refusal) {
+          toast.error("Could not complete", { description: refusal.refused });
+          return;
+        }
         done?.();
         toast.success(label);
-      } catch (err) {
-        toast.error("Could not complete", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Could not complete", { description: UNREACHABLE });
       }
     });
   }
 
   const approve = () => run("Approved", () => approveCommentAction(id));
-  const remove = () => run("Removed", () => moderateRemoveCommentAction(id));
+  const remove = () => run("Removed", () => removeCommentAction(id));
   const restore = () => run("Restored", () => restoreCommentAction(id));
-  const dismiss = () => run("Reports dismissed", () => resolveCommentReportsAction(id));
+  const dismiss = () => run("Reports dismissed", () => dismissCommentFlagsAction(id));
 
   return (
     <>
-      {replying && (
+      {replying && activityId !== null && (
         <ReplyBox
           pending={isPending}
           onCancel={() => setReplying(false)}
           onSubmit={(body) =>
             run(
               "Reply posted",
-              () => replyToCommentAction(id, body),
+              () => replyToCommentAction(activityId, replyTo, body),
               () => setReplying(false),
             )
           }
@@ -77,7 +90,7 @@ export function RowActions({
             Approve
           </Button>
         )}
-        {!removed && (
+        {canReply && (
           <Button
             size="sm"
             variant="ghost"
@@ -119,13 +132,13 @@ export function RowActions({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-44">
-              {!removed && (
+              {canReply && (
                 <DropdownMenuItem onSelect={() => setReplying(true)}>
                   <CornerUpLeft />
                   Reply
                 </DropdownMenuItem>
               )}
-              {status !== "published" && (
+              {status === "pending" && (
                 <DropdownMenuItem onSelect={approve}>
                   <Check />
                   Publish

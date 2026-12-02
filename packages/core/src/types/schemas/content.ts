@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { assetUrlsSchema } from './assets.js';
+import { assetKindSchema } from './assets.js';
 import { activityCommentsRuleSchema, commentSettingsSchema } from './discussion.js';
-import { idSchema, jsonValueSchema } from './shared.js';
+import { idSchema, jsonRecordSchema, jsonValueSchema } from './shared.js';
 
 export const contentTypeSchema = z.enum(['course', 'download', 'community', 'event']);
 export type ContentType = z.infer<typeof contentTypeSchema>;
@@ -11,8 +11,14 @@ export type CourseStatus = z.infer<typeof courseStatusSchema>;
 
 export const courseSettingsSchema = z
   .object({
-    transcriptDownloads: z.boolean(),
-    comments: commentSettingsSchema.optional(),
+    transcriptDownloads: z
+      .boolean()
+      .describe('Whether learners may download the transcripts of the course videos.'),
+    comments: commentSettingsSchema
+      .optional()
+      .describe(
+        'The comment settings of the course activities. Absent until they are set; comments are then off.',
+      ),
   })
   .strict();
 export type CourseSettings = z.infer<typeof courseSettingsSchema>;
@@ -51,27 +57,43 @@ export const bundleItemSchema = z
 export type BundleItem = z.output<typeof bundleItemSchema>;
 export type BundleItemInput = z.input<typeof bundleItemSchema>;
 
+export const bundleContentSchema = z
+  .object({
+    contentId: idSchema.describe('The course, download, community or event in the bundle.'),
+    type: contentTypeSchema,
+    title: z.string().describe('The title of that item.'),
+  })
+  .strict();
+export type BundleContent = z.infer<typeof bundleContentSchema>;
+
 export const bundleListItemSchema = bundleSchema
   .extend({
-    items: z.array(
-      z
-        .object({
-          contentId: idSchema,
-          type: contentTypeSchema,
-          title: z.string(),
-        })
-        .strict(),
-    ),
+    items: z
+      .array(bundleContentSchema)
+      .describe('What the bundle holds, in the order it was added. Empty for an empty bundle.'),
   })
   .strict();
 export type BundleListItem = z.output<typeof bundleListItemSchema>;
+
+export const bundleDetailSchema = bundleListItemSchema;
+export type BundleDetail = z.output<typeof bundleDetailSchema>;
+
+export const bundleSortSchema = z.enum([
+  'name',
+  '-name',
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+]);
+export type BundleSort = z.infer<typeof bundleSortSchema>;
 
 export const listBundlesQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: bundleSortSchema.optional(),
   })
   .strict();
 export type ListBundlesQuery = z.infer<typeof listBundlesQuerySchema>;
@@ -110,11 +132,17 @@ export const courseSchema = z
     id: idSchema,
     type: z.literal('course'),
     title: z.string(),
-    slug: z.string(),
-    description: z.string(),
-    status: courseStatusSchema,
-    category: z.string(),
-    thumbnailAssetId: idSchema.nullable(),
+    slug: z
+      .string()
+      .describe('Made from the title when the course is created; unique in the organization.'),
+    description: z.string().describe('Empty when none was written.'),
+    status: courseStatusSchema.describe(
+      '`draft` until it is published. A grant opens a published course only.',
+    ),
+    category: z.string().describe('A free label to group courses by. Empty when none was set.'),
+    thumbnailAssetId: idSchema
+      .nullable()
+      .describe('The library image used as the cover; null without one.'),
     settings: courseSettingsSchema,
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
@@ -122,10 +150,60 @@ export const courseSchema = z
   .strict();
 export type Course = z.output<typeof courseSchema>;
 
-export const courseViewSchema = courseSchema
-  .extend({ thumbnailUrl: z.string().nullable() })
+export const courseProgressSummarySchema = z
+  .object({
+    percent: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .describe(
+        'The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.',
+      ),
+    completedLessons: z.number().int().min(0).describe('Lessons the caller completed.'),
+    startedLessons: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Lessons the caller opened and has not completed.'),
+    completedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When the caller completed the course; null until then.'),
+    lastActivityAt: z.coerce
+      .date()
+      .nullable()
+      .describe(
+        "When the caller's progress on a published lesson of the course last changed; null before they open one.",
+      ),
+  })
   .strict();
-export type CourseView = z.output<typeof courseViewSchema>;
+export type CourseProgressSummary = z.output<typeof courseProgressSummarySchema>;
+
+export const courseListItemSchema = courseSchema
+  .extend({
+    thumbnailUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.',
+      ),
+    lessonCount: z
+      .number()
+      .int()
+      .min(0)
+      .describe('The lessons of the course: its published activities.'),
+    progress: courseProgressSummarySchema
+      .nullable()
+      .describe(
+        "The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.",
+      ),
+  })
+  .strict();
+export type CourseListItem = z.output<typeof courseListItemSchema>;
+
+export const courseDetailSchema = courseListItemSchema;
+export type CourseDetail = z.output<typeof courseDetailSchema>;
 
 export const activitySchema = z
   .object({
@@ -142,8 +220,39 @@ export const activitySchema = z
 export type Activity = z.output<typeof activitySchema>;
 export type ActivityInput = z.input<typeof activitySchema>;
 
-export const activityViewSchema = activitySchema.extend({ assetUrls: assetUrlsSchema }).strict();
-export type ActivityView = z.output<typeof activityViewSchema>;
+export const activityFileSchema = z
+  .object({
+    assetId: idSchema.describe('The library file.'),
+    seq: z
+      .number()
+      .int()
+      .describe('The position of the file among the files of the activity, from 0.'),
+    url: z
+      .string()
+      .describe(
+        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.',
+      ),
+    filename: z.string().describe('The name the file was uploaded with.'),
+    contentType: z.string().describe('The media type stored with the file, such as `video/mp4`.'),
+    size: z.number().int().min(0).describe('In bytes.'),
+    kind: assetKindSchema,
+  })
+  .strict();
+export type ActivityFile = z.infer<typeof activityFileSchema>;
+
+export const activityListItemSchema = activitySchema
+  .extend({
+    files: z
+      .array(activityFileSchema)
+      .describe(
+        'The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.',
+      ),
+  })
+  .strict();
+export type ActivityListItem = z.output<typeof activityListItemSchema>;
+
+export const activityDetailSchema = activityListItemSchema;
+export type ActivityDetail = z.output<typeof activityDetailSchema>;
 
 export const moduleSchema = z
   .object({
@@ -158,6 +267,36 @@ export const moduleSchema = z
   .strict();
 export type Module = z.output<typeof moduleSchema>;
 export type ModuleInput = z.input<typeof moduleSchema>;
+
+export const moduleActivitySchema = z
+  .object({
+    id: idSchema,
+    seq: z.number().int().min(0).describe('The position of the activity in its module, from 0.'),
+    title: z
+      .string()
+      .nullable()
+      .describe('The title in the settings of the activity; null when it has none.'),
+    type: z
+      .string()
+      .nullable()
+      .describe(
+        'The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.',
+      ),
+    published: z
+      .boolean()
+      .describe('False for a draft activity, which only a holder of `courses:read` is given.'),
+  })
+  .strict();
+export type ModuleActivity = z.infer<typeof moduleActivitySchema>;
+
+export const moduleListItemSchema = moduleSchema
+  .extend({
+    activities: z
+      .array(moduleActivitySchema)
+      .describe('The activities of the module, in order. Empty for a module without any.'),
+  })
+  .strict();
+export type ModuleListItem = z.output<typeof moduleListItemSchema>;
 
 export const activityAssetSchema = z
   .object({
@@ -175,20 +314,58 @@ export type ActivityAssetInput = z.input<typeof activityAssetSchema>;
 
 export const saveActivityInputSchema = z
   .object({
-    settings: jsonValueSchema.optional(),
+    settings: jsonRecordSchema.nullable().optional(),
     assetIds: z.array(idSchema).optional(),
   })
   .strict();
 export type SaveActivityInput = z.infer<typeof saveActivityInputSchema>;
+
+export const updateActivityInputSchema = z
+  .object({
+    settings: z.record(z.string(), jsonValueSchema).optional(),
+    assetIds: z.array(idSchema).optional(),
+  })
+  .strict();
+export type UpdateActivityInput = z.infer<typeof updateActivityInputSchema>;
+
+const catalogSorts = [
+  'title',
+  '-title',
+  'slug',
+  '-slug',
+  'status',
+  '-status',
+  'category',
+  '-category',
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+] as const;
+
+export const courseSortSchema = z.enum([
+  ...catalogSorts,
+  'progress',
+  '-progress',
+  'lastActivityAt',
+  '-lastActivityAt',
+]);
+export type CourseSort = z.infer<typeof courseSortSchema>;
+
+export const courseProgressStateSchema = z.enum(['not_started', 'in_progress', 'completed']);
+export type CourseProgressState = z.infer<typeof courseProgressStateSchema>;
 
 export const listCoursesQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
-    status: courseStatusSchema.optional(),
-    category: z.string().optional(),
+    sort: courseSortSchema.optional(),
+    status: z.array(courseStatusSchema).optional(),
+    category: z.array(z.string()).optional(),
+    granted: z.boolean().optional(),
+    permitted: z.boolean().optional(),
+    progress: courseProgressStateSchema.optional(),
   })
   .strict();
 export type ListCoursesQuery = z.infer<typeof listCoursesQuerySchema>;
@@ -210,7 +387,9 @@ export const contentListItemSchema = z
     id: idSchema,
     type: contentTypeSchema,
     title: z.string(),
-    status: z.enum(['draft', 'published', 'canceled']),
+    status: z
+      .enum(['draft', 'published', 'canceled'])
+      .describe('The status of the item. Only an event can be `canceled`.'),
   })
   .strict();
 export type ContentListItem = z.output<typeof contentListItemSchema>;
@@ -231,6 +410,7 @@ export const updateCourseInputSchema = z
     category: z.string().optional(),
     status: courseStatusSchema.optional(),
     thumbnailAssetId: idSchema.nullable().optional(),
+    settings: courseSettingsSchema.partial().optional(),
   })
   .strict();
 export type UpdateCourseInput = z.infer<typeof updateCourseInputSchema>;
@@ -244,22 +424,23 @@ export const downloadSchema = z
     id: idSchema,
     type: z.literal('download'),
     title: z.string(),
-    slug: z.string(),
-    description: z.string(),
-    status: downloadStatusSchema,
-    category: z.string(),
-    thumbnailAssetId: idSchema.nullable(),
+    slug: z
+      .string()
+      .describe('Made from the title when the download is created; unique in the organization.'),
+    description: z.string().describe('Empty when none was written.'),
+    status: downloadStatusSchema.describe(
+      '`draft` until it is published. A grant opens a published download only.',
+    ),
+    category: z.string().describe('A free label to group downloads by. Empty when none was set.'),
+    thumbnailAssetId: idSchema
+      .nullable()
+      .describe('The library image used as the cover; null without one.'),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })
   .strict();
 export type Download = z.output<typeof downloadSchema>;
 export type DownloadInput = z.input<typeof downloadSchema>;
-
-export const downloadViewSchema = downloadSchema
-  .extend({ thumbnailUrl: z.string().nullable() })
-  .strict();
-export type DownloadView = z.output<typeof downloadViewSchema>;
 
 export const downloadAssetSchema = z
   .object({
@@ -276,24 +457,74 @@ export const downloadAssetSchema = z
 export type DownloadAsset = z.output<typeof downloadAssetSchema>;
 export type DownloadAssetInput = z.input<typeof downloadAssetSchema>;
 
-export const downloadFileSchema = downloadAssetSchema
-  .extend({
-    filename: z.string(),
-    contentType: z.string(),
-    size: z.number().int().min(0),
-    url: z.string(),
+export const downloadFileSchema = z
+  .object({
+    assetId: idSchema.describe('The library file.'),
+    seq: z
+      .number()
+      .int()
+      .describe('The position of the file in the download; files are listed lowest first.'),
+    displayName: z
+      .string()
+      .nullable()
+      .describe('The name the download shows the file under; null shows `filename`.'),
+    filename: z.string().describe('The name the file was uploaded with.'),
+    contentType: z
+      .string()
+      .describe('The media type stored with the file, such as `application/pdf`.'),
+    size: z.number().int().min(0).describe('In bytes.'),
+    url: z
+      .string()
+      .describe(
+        'A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.',
+      ),
   })
   .strict();
-export type DownloadFile = z.output<typeof downloadFileSchema>;
+export type DownloadFile = z.infer<typeof downloadFileSchema>;
+
+export const downloadListItemSchema = downloadSchema
+  .extend({
+    thumbnailUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.',
+      ),
+    fileCount: z.number().int().min(0).describe('How many files the download holds.'),
+    totalSize: z.number().int().min(0).describe('The size of those files together, in bytes.'),
+  })
+  .strict();
+export type DownloadListItem = z.output<typeof downloadListItemSchema>;
+
+export const downloadDetailSchema = downloadListItemSchema
+  .extend({
+    files: z
+      .array(downloadFileSchema)
+      .describe('The files of the download, in order. Empty for a download without files.'),
+    accessCount: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.',
+      ),
+  })
+  .strict();
+export type DownloadDetail = z.output<typeof downloadDetailSchema>;
+
+export const downloadSortSchema = z.enum(catalogSorts);
+export type DownloadSort = z.infer<typeof downloadSortSchema>;
 
 export const listDownloadsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
-    status: downloadStatusSchema.optional(),
-    category: z.string().optional(),
+    sort: downloadSortSchema.optional(),
+    status: z.array(downloadStatusSchema).optional(),
+    category: z.array(z.string()).optional(),
+    granted: z.boolean().optional(),
+    permitted: z.boolean().optional(),
   })
   .strict();
 export type ListDownloadsQuery = z.infer<typeof listDownloadsQuerySchema>;
@@ -419,11 +650,6 @@ export const communitySchema = z
   .strict();
 export type Community = z.output<typeof communitySchema>;
 
-export const communityViewSchema = communitySchema
-  .extend({ thumbnailUrl: z.string().nullable() })
-  .strict();
-export type CommunityView = z.output<typeof communityViewSchema>;
-
 export const spaceAccessRuleSchema = z.enum(['all_members', 'by_request', 'by_invite']);
 export type SpaceAccessRule = z.infer<typeof spaceAccessRuleSchema>;
 
@@ -492,57 +718,27 @@ export const spaceLinkSchema = z
   .strict();
 export type SpaceLink = z.output<typeof spaceLinkSchema>;
 
-export const spaceLinkViewSchema = spaceLinkSchema
+export const spaceLinkListItemSchema = spaceLinkSchema
   .extend({
     type: contentTypeSchema,
     title: z.string(),
   })
   .strict();
-export type SpaceLinkView = z.output<typeof spaceLinkViewSchema>;
+export type SpaceLinkListItem = z.output<typeof spaceLinkListItemSchema>;
 
-export const spaceDetailSchema = spaceSchema.extend({
+export const spaceAggregateSchema = spaceSchema.extend({
   topics: z.array(spaceTopicSchema),
-  links: z.array(spaceLinkViewSchema),
+  links: z.array(spaceLinkListItemSchema),
 });
-export type SpaceDetail = z.output<typeof spaceDetailSchema>;
-
-export const spaceViewSchema = spaceDetailSchema
-  .extend({
-    coverUrl: z.string().nullable(),
-    backgroundUrl: z.string().nullable(),
-    iconUrl: z.string().nullable(),
-  })
-  .strict();
-export type SpaceView = z.output<typeof spaceViewSchema>;
-
-export const listCommunitiesQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    search: z.string().optional(),
-    sort: z.string().optional(),
-    status: communityStatusSchema.optional(),
-  })
-  .strict();
-export type ListCommunitiesQuery = z.infer<typeof listCommunitiesQuerySchema>;
+export type SpaceAggregate = z.output<typeof spaceAggregateSchema>;
 
 export const createCommunityInputSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
-    description: z.string().trim().max(5_000).optional(),
+    title: z.string().trim().min(1).max(200).describe('The slug is derived from it'),
+    description: z.string().trim().max(5_000).optional().describe('Empty when left out'),
   })
   .strict();
 export type CreateCommunityInput = z.infer<typeof createCommunityInputSchema>;
-
-export const updateCommunityInputSchema = z
-  .object({
-    title: z.string().trim().min(1).max(200).optional(),
-    description: z.string().trim().max(5_000).optional(),
-    status: communityStatusSchema.optional(),
-    thumbnailAssetId: idSchema.nullable().optional(),
-  })
-  .strict();
-export type UpdateCommunityInput = z.infer<typeof updateCommunityInputSchema>;
 
 export const patchDmSettingsInputSchema = dmSettingsSchema
   .extend({
@@ -564,13 +760,49 @@ export const patchCommunitySettingsInputSchema = patchDmSettingsInputSchema.exte
 });
 export type PatchCommunitySettingsInput = z.infer<typeof patchCommunitySettingsInputSchema>;
 
+export const updateCommunityInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(5_000).optional(),
+    status: communityStatusSchema
+      .optional()
+      .describe('`published` publishes the community, `draft` unpublishes it'),
+    thumbnailAssetId: idSchema.nullable().optional().describe('The cover image; null clears it'),
+    settings: patchCommunitySettingsInputSchema
+      .optional()
+      .describe(
+        'The direct-message settings and the digest schedule. Fields left out keep their value',
+      ),
+  })
+  .strict();
+export type UpdateCommunityInput = z.infer<typeof updateCommunityInputSchema>;
+
+const spaceAccessRuleInput = spaceAccessRuleSchema.describe(
+  '`all_members`: every member of the community opens the space. `by_request`: a member asks and a moderator approves. `by_invite`: a moderator invites or adds the member',
+);
+const spaceCapacityInput = z
+  .number()
+  .int()
+  .min(0)
+  .nullable()
+  .describe(
+    'The most active members the space takes; null for no limit. An `all_members` space takes none',
+  );
+const spaceSettingsInput = spaceSettingsSchema
+  .partial()
+  .describe(
+    'The defaults for posts in the space: whether comments and reactions are on, and whether a post waits for review before it is published',
+  );
+
 export const createSpaceInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    description: z.string().trim().max(2_000).optional(),
-    accessRule: spaceAccessRuleSchema.optional(),
-    capacity: z.number().int().min(0).nullable().optional(),
-    settings: spaceSettingsSchema.partial().optional(),
+    description: z.string().trim().max(2_000).optional().describe('Empty when left out'),
+    accessRule: spaceAccessRuleInput.optional().describe('`all_members` when left out'),
+    capacity: spaceCapacityInput.optional(),
+    settings: spaceSettingsInput
+      .optional()
+      .describe('A setting left out takes its default: comments on, reactions on, no review'),
   })
   .strict();
 export type CreateSpaceInput = z.infer<typeof createSpaceInputSchema>;
@@ -579,12 +811,15 @@ export const updateSpaceInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().max(2_000).optional(),
-    accessRule: spaceAccessRuleSchema.optional(),
-    capacity: z.number().int().min(0).nullable().optional(),
-    settings: spaceSettingsSchema.partial().optional(),
-    coverAssetId: idSchema.nullable().optional(),
-    backgroundAssetId: idSchema.nullable().optional(),
-    iconAssetId: idSchema.nullable().optional(),
+    accessRule: spaceAccessRuleInput.optional(),
+    capacity: spaceCapacityInput.optional(),
+    settings: spaceSettingsInput.optional().describe('Settings left out keep their value'),
+    coverAssetId: idSchema.nullable().optional().describe('A ready library image; null clears it'),
+    backgroundAssetId: idSchema
+      .nullable()
+      .optional()
+      .describe('A ready library image; null clears it'),
+    iconAssetId: idSchema.nullable().optional().describe('A ready library image; null clears it'),
   })
   .strict();
 export type UpdateSpaceInput = z.infer<typeof updateSpaceInputSchema>;
@@ -723,9 +958,6 @@ export const eventSchema = z
   .strict();
 export type Event = z.output<typeof eventSchema>;
 
-export const eventViewSchema = eventSchema.extend({ thumbnailUrl: z.string().nullable() }).strict();
-export type EventView = z.output<typeof eventViewSchema>;
-
 export const eventAssetSchema = z
   .object({
     orgId: idSchema,
@@ -752,19 +984,6 @@ export type EventFile = z.output<typeof eventFileSchema>;
 
 export const eventSortSchema = z.enum(['startsAt', '-startsAt', 'title', '-title']);
 export type EventSort = z.infer<typeof eventSortSchema>;
-
-export const listEventsQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    search: z.string().optional(),
-    sort: eventSortSchema.optional(),
-    status: eventStatusSchema.optional(),
-    from: z.coerce.date().optional(),
-    to: z.coerce.date().optional(),
-  })
-  .strict();
-export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 
 export const createEventInputSchema = z
   .object({
@@ -818,13 +1037,32 @@ export type EventAttendeeSource = z.infer<typeof eventAttendeeSourceSchema>;
 
 export const eventAttendeeSchema = z
   .object({
-    orgUserId: idSchema,
-    name: z.string(),
-    avatarUrl: z.string().nullable(),
+    orgUserId: idSchema.describe('The person who attends.'),
+    name: z
+      .string()
+      .describe(
+        'The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.',
+      ),
+    email: z
+      .string()
+      .nullable()
+      .describe(
+        "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+      ),
+    avatarUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
     source: eventAttendeeSourceSchema.describe(
-      '`self`: registered themselves. `manual`: added by staff or an API client. `bundle`: attends only through a bundle',
+      'How they got their place. From their grant to the event itself: `self` registered themselves, `automation` a workflow granted it, `manual` anything else. `bundle`: they attend only through a grant to a bundle that holds the event.',
     ),
-    grantedAt: z.coerce.date(),
+    grantedAt: z.coerce
+      .date()
+      .describe(
+        'When their grant to the event was made; for `bundle`, when the earliest bundle grant that opens it was made.',
+      ),
   })
   .strict();
 export type EventAttendee = z.output<typeof eventAttendeeSchema>;
@@ -836,78 +1074,54 @@ export const eventAttendeeFaceSchema = eventAttendeeSchema.pick({
 });
 export type EventAttendeeFace = z.output<typeof eventAttendeeFaceSchema>;
 
-export const memberEventViewerSchema = z
+export const eventAnalyticsSchema = z
   .object({
-    attending: z.boolean().describe('The caller attends, directly or through a bundle'),
-    canRegister: z.boolean().describe('The caller may register now'),
-    canOpen: z.boolean().describe('The caller gets the location, files and recording'),
-    canLeave: z
-      .boolean()
-      .describe('The caller holds a direct grant they may give up; false through a bundle only'),
-    canManageAttendees: z.boolean().describe('The caller may add and remove attendees'),
-    canAddAttendees: z
-      .boolean()
-      .describe('The caller may add attendees now: they manage attendees and the event is open'),
-    canEdit: z.boolean(),
-    canCancel: z.boolean(),
-    canDelete: z.boolean(),
-  })
-  .strict();
-export type MemberEventViewer = z.output<typeof memberEventViewerSchema>;
-
-export const memberEventSchema = eventViewSchema
-  .omit({ createdAt: true, updatedAt: true, location: true, settings: true })
-  .extend({
-    location: eventLocationSchema
-      .nullable()
-      .describe('Null when the caller sees the event only because it is published and public'),
-    settings: eventSettingsSchema.omit({ notifications: true }),
-    files: z.array(eventFileSchema).describe('Empty when the caller cannot open the event'),
-    attendeeCount: z.number().int().min(0),
-    attendees: z.array(eventAttendeeFaceSchema).describe('Up to 10 attendees, for the avatars'),
-    placesLeft: z
+    eventId: idSchema,
+    attendees: z
       .number()
       .int()
       .min(0)
-      .nullable()
-      .describe('Capacity less the attendees; null with no capacity'),
-    viewer: memberEventViewerSchema,
-  })
-  .strict();
-export type MemberEvent = z.output<typeof memberEventSchema>;
-
-export const memberEventSummarySchema = memberEventSchema
-  .omit({ description: true, files: true })
-  .describe('An event as listed: the event read without its description and files');
-export type MemberEventSummary = z.output<typeof memberEventSummarySchema>;
-
-export const memberEventsQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    when: z.enum(['upcoming', 'past']).optional(),
-    attending: z.boolean().optional(),
-  })
-  .strict();
-export type MemberEventsQuery = z.infer<typeof memberEventsQuerySchema>;
-
-export const eventAnalyticsSchema = z
-  .object({
-    attendees: z.number().int().min(0).describe('Attending now, directly or through a bundle'),
-    capacity: z.number().int().nullable(),
+      .describe(
+        'People who can open the event now, through an active grant to it or to a bundle that holds it. Each person counts once.',
+      ),
     bySource: z
       .object({
-        self: z.number().int().min(0),
-        manual: z.number().int().min(0),
-        automation: z.number().int().min(0),
-        bundle: z.number().int().min(0),
+        self: z.number().int().min(0).describe('Registered themselves.'),
+        manual: z
+          .number()
+          .int()
+          .min(0)
+          .describe(
+            'Hold a grant to the event that is neither `self` nor `automation`, such as one staff or an integration made.',
+          ),
+        automation: z.number().int().min(0).describe('Were granted the event by a workflow.'),
+        bundle: z
+          .number()
+          .int()
+          .min(0)
+          .describe('Attend only through a grant to a bundle that holds the event.'),
       })
       .strict()
-      .describe('Attendees per source'),
-    revoked: z.number().int().min(0).describe('Direct grants that are now revoked'),
+      .describe(
+        'The attendees by how they got their place, read as `source` on the attendee list. The four add up to `attendees`.',
+      ),
+    revoked: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Grants to the event itself that are revoked now. Bundle grants are not counted.'),
     grantsOverTime: z
-      .array(z.object({ date: z.string(), count: z.number().int().min(0) }).strict())
-      .describe('Current direct grants by grant date (UTC), before the start'),
+      .array(
+        z
+          .object({
+            date: z.string().describe('A calendar day in UTC, as `YYYY-MM-DD`.'),
+            count: z.number().int().min(1).describe('The grants made on that day.'),
+          })
+          .strict(),
+      )
+      .describe(
+        'The active grants to the event itself that were made before it starts, per day they were made or last made active again, oldest first. Days without a grant are left out, and bundle grants are not counted.',
+      ),
   })
   .strict();
 export type EventAnalytics = z.output<typeof eventAnalyticsSchema>;

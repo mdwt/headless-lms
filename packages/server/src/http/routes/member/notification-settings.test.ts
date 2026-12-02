@@ -41,6 +41,19 @@ const view = {
   ],
 };
 
+const orgView = {
+  categories: [
+    {
+      key: 'access',
+      perSpace: false,
+      channels: [
+        { channel: 'inApp', enabled: true, default: true, source: 'default', locked: false },
+      ],
+      spaces: null,
+    },
+  ],
+};
+
 const device = {
   id: 'dev_1',
   provider: 'apns',
@@ -49,6 +62,7 @@ const device = {
   auth: null,
   appId: 'com.app',
   environment: 'production',
+  lastSeenAt: '2026-11-03T12:00:00.000Z',
 };
 
 function record(method: string, result: (...args: unknown[]) => unknown = () => undefined) {
@@ -80,23 +94,24 @@ const container = {
     resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, ORG_USER, SARAH),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
-  reporting: {
-    member: {
-      communityNotificationSettings: record('communitySettings', (id) => {
+  notificationSettings: { set: record('set') },
+  devices: {
+    register: record('register', () => ({ id: 'dev_1' })),
+    remove: record('remove'),
+    pushConfig: () => ({ vapidPublicKey: 'BPub' }),
+  },
+  queries: {
+    identity: {
+      listMemberDevices: record('listMemberDevices', () => [device]),
+      getMemberDevice: record('getMemberDevice', () => device),
+      getMemberCommunityNotificationSettings: record('communitySettings', (id) => {
         if (id !== 'cmy_1') {
           throw new NotFoundError('Community', String(id));
         }
         return view;
       }),
-      orgNotificationSettings: record('orgSettings', () => ({ categories: [] })),
+      getMemberNotificationSettings: record('orgSettings', () => orgView),
     },
-  },
-  notificationSettings: { set: record('set') },
-  devices: {
-    list: record('list', () => [{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }]),
-    register: record('register', () => device),
-    remove: record('remove'),
-    pushConfig: () => ({ vapidPublicKey: 'BPub' }),
   },
 } as unknown as Container;
 
@@ -134,7 +149,7 @@ describe('member notification settings routes', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(view);
-    expect(last('communitySettings')).toEqual(['cmy_1', MEMBER]);
+    expect(last('communitySettings')).toEqual(['cmy_1', SARAH]);
     const missing = await app.inject({
       method: 'GET',
       url: '/api/member/communities/cmy_x/settings/notifications',
@@ -142,7 +157,7 @@ describe('member notification settings routes', () => {
     expect(missing.statusCode).toBe(404);
   });
 
-  it('passes the changes to identity as the caller and answers 204', async () => {
+  it('passes the changes to identity as the caller and answers with the settings read afterwards', async () => {
     const settings = [
       { category: 'mentions', channel: 'email', enabled: false },
       { category: 'new_posts', spaceId: 'spc_1', channel: 'push', enabled: true },
@@ -153,15 +168,19 @@ describe('member notification settings routes', () => {
       url: '/api/member/communities/cmy_1/settings/notifications',
       payload: { settings },
     });
-    expect(res.statusCode).toBe(204);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(view);
     expect(last('set')).toEqual([{ communityId: 'cmy_1' }, settings, MEMBER]);
+    expect(calls.map((call) => call.method)).toEqual(['set', 'communitySettings']);
     const org = await app.inject({
       method: 'PATCH',
       url: '/api/member/settings/notifications',
       payload: { settings: [{ category: 'access', channel: 'inApp', enabled: true }] },
     });
-    expect(org.statusCode).toBe(204);
+    expect(org.statusCode).toBe(200);
+    expect(org.json()).toEqual(orgView);
     expect(last('set')?.[0]).toBe('org');
+    expect(last('orgSettings')).toEqual([MEMBER]);
   });
 
   it('answers 422 and 404 from identity, and 400 for a body out of shape', async () => {
@@ -191,8 +210,8 @@ describe('member notification settings routes', () => {
 
   it('serves the org settings view as the caller', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/member/settings/notifications' });
-    expect(res.json()).toEqual({ categories: [] });
-    expect(last('orgSettings')).toEqual([MEMBER]);
+    expect(res.json()).toEqual(orgView);
+    expect(last('orgSettings')).toEqual([SARAH]);
   });
 });
 
@@ -208,8 +227,10 @@ describe('member device routes', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(device);
     expect(last('register')).toEqual([body, MEMBER]);
+    expect(last('getMemberDevice')).toEqual(['dev_1', MEMBER]);
     const list = await app.inject({ method: 'GET', url: '/api/member/devices' });
-    expect(list.json()).toEqual([{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }]);
+    expect(list.json()).toEqual([device]);
+    expect(last('listMemberDevices')).toEqual([SARAH]);
   });
 
   it('answers 422 for a registration identity refuses, and 400 for an unknown provider', async () => {

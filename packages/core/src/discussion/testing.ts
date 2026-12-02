@@ -1,5 +1,4 @@
-import type { OrgUserProfile } from '../organizations/index.js';
-import type { AuthorProfileReader, DiscussionRepository } from './ports.js';
+import type { DiscussionRepository } from './ports.js';
 
 export function discussionRepository(
   ...parts: Partial<DiscussionRepository>[]
@@ -21,15 +20,4 @@ export function discussionRepository(
       return parts.some((candidate) => key in candidate);
     },
   });
-}
-
-export function profileReader(
-  profilesOf: (orgId: string, ids: string[]) => Promise<Record<string, OrgUserProfile>>,
-): AuthorProfileReader {
-  return {
-    async getOrgUserProfilesByIds(orgId, ids) {
-      const found = await profilesOf(orgId, ids);
-      return ids.flatMap((id) => found[id] ?? []);
-    },
-  };
 }

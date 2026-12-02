@@ -42,16 +42,16 @@ Send the platform key as `Authorization: Bearer <platform key>`. It works only o
 curl https://<your-api-host>/api/platform/organizations \
   -H "Authorization: Bearer $PLATFORM_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Sarah'\''s Yoga","slug":"sarahs-yoga","keyName":"Storefront"}'
+  -d '{"name":"Sarah'\''s Yoga","slug":"sarahs-yoga","metadata":{"customerId":"cus_8f2k"}}'
 ```
 
-The response carries the organization and the key. Store the organization and the key against your customer; every later call for that customer uses the key. A slug in use gets `409`. Leave `slug` out and one is generated from the name, with a random ending; the response carries it. Send a slug of your own when you want to find the organization again after a lost response.
+The response carries the organization, with the `metadata` you sent, and the key, which is named `Platform`. Store the organization and the key against your customer; every later call for that customer uses the key. A slug in use gets `409`. Leave `slug` out and one is generated from the name, with a random ending; the response carries it. Send a slug of your own when you want to find the organization again after a lost response.
 
-The organization starts with no [app](/docs/self-hosting#apps-and-domains). Create one with [`POST /api/apps`](/docs/api/apps/createApp) and the customer's key, at the address their frontend is served at, such as `https://sarahs-yoga.example.com`. When a customer connects their own domain, send it to [`PATCH /api/apps/:appId`](/docs/api/apps/updateApp) with their key. A domain another app already has gets `409`, and so does one of the installation's own addresses.
+The organization starts with no [app](/docs/self-hosting#apps-and-domains). Create one with [`POST /api/apps`](/docs/api/apps/createApp) and the customer's key, at the address their frontend is served at, such as `https://sarahs-yoga.example.com`. When a customer connects their own domain, send it to [`PATCH /api/apps/{appId}`](/docs/api/apps/updateApp) with their key. A domain another app already has gets `409`, and so does one of the installation's own addresses.
 
 Every email about that organization reaches your [email templates](/docs/adapters/email/react-email#what-a-template-receives) with the organization and the metadata you stored with it, the password reset, password changed and sign-in link emails included when they are asked for on one of its domains.
 
-[`POST /api/platform/organizations/:orgId/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/:id`](/docs/api/access/deleteApiKey).
+[`POST /api/platform/organizations/{orgId}/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, with the `name` you send, the Owner role and no expiry, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey).
 
 [`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) finds an organization the platform created by its slug. When the response to creating an organization never arrived, look it up by the slug you sent, then create a key for it.
 

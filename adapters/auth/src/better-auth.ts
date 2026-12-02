@@ -70,6 +70,7 @@ import {
   ORG_CLAIM,
   type SessionAdmin,
 } from "@headless-lms/core/identity";
+import { authLog } from "./auth-log.js";
 
 const JWT_ALG = "EdDSA";
 
@@ -170,6 +171,34 @@ async function memberOrgIds(db: CreateAuthOptions["db"], userId: string): Promis
   return rows.map((row) => row.organizationId);
 }
 
+function driverError(err: unknown): unknown {
+  const cause = (err as { cause?: unknown } | null)?.cause;
+  return cause instanceof Error && typeof (cause as { code?: unknown }).code === "string"
+    ? cause
+    : err;
+}
+
+function surfacingDriverErrors(
+  factory: ReturnType<typeof drizzleAdapter>,
+): ReturnType<typeof drizzleAdapter> {
+  return (options) => {
+    const adapter = factory(options);
+    const surfaced: Record<string, unknown> = { ...adapter };
+    for (const [key, value] of Object.entries(adapter)) {
+      if (typeof value === "function") {
+        surfaced[key] = async (...args: unknown[]) => {
+          try {
+            return await (value as (...a: unknown[]) => Promise<unknown>).apply(adapter, args);
+          } catch (err) {
+            throw driverError(err);
+          }
+        };
+      }
+    }
+    return surfaced as typeof adapter;
+  };
+}
+
 function mcpOAuthPlugins(opts: CreateAuthOptions): BetterAuthPlugin[] {
   return [
     mcp({
@@ -260,13 +289,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       ? async (request?: Request) => [...opts.trustedOrigins, ...(await appDomainsOf(request))]
       : opts.trustedOrigins,
     logger: {
-      log: (level, message, ...args) => {
-        const [first] = args;
-        opts.logger[level](
-          message,
-          first instanceof Error ? { err: first } : args.length > 0 ? { details: args } : undefined,
-        );
-      },
+      log: authLog(opts.logger),
     },
     session: {
       // Signed short-lived cookie cache: avoids a Postgres session lookup on
@@ -302,10 +325,12 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
         httpOnly: true,
       },
     },
-    database: drizzleAdapter(opts.db, {
-      provider: "pg",
-      schema: authSchema,
-    }),
+    database: surfacingDriverErrors(
+      drizzleAdapter(opts.db, {
+        provider: "pg",
+        schema: authSchema,
+      }),
+    ),
     emailAndPassword: {
       enabled: true,
       // Detached so send time can't reveal which emails have accounts, and a failed notice can't fail the reset.

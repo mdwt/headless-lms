@@ -23,6 +23,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { isRefusal } from "@/lib/api/refusal";
 import type { ContentType } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +74,10 @@ export function ContentMultiSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const content = useRemoteOptions<ContentOption>(
-    async (search) => (await searchBundleContentAction(search)).map(optionOf),
+    async (search) => {
+      const found = await searchBundleContentAction(search);
+      return isRefusal(found) ? found : found.map(optionOf);
+    },
     open,
     known.map(optionOf),
   );

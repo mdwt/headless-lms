@@ -115,6 +115,12 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a user was updated',
   },
   {
+    event: identityEvents.profileUpdated,
+    label: 'Profile updated',
+    category: 'Users',
+    description: "a person changed their profile's display name, headline, bio, photo or fields",
+  },
+  {
     event: organizationEvents.organizationCreated,
     label: 'Organization created',
     category: 'Organization',
@@ -193,10 +199,34 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'an invite was created or re-issued',
   },
   {
+    event: organizationEvents.inviteUpdated,
+    label: 'Invite resent',
+    category: 'Organization',
+    description: 'an invite was sent again with a new link',
+  },
+  {
     event: organizationEvents.inviteAccepted,
     label: 'Invite accepted',
     category: 'Organization',
     description: 'an invite was accepted',
+  },
+  {
+    event: organizationEvents.appCreated,
+    label: 'App created',
+    category: 'Organization',
+    description: 'the organization added an app',
+  },
+  {
+    event: organizationEvents.appUpdated,
+    label: 'App updated',
+    category: 'Organization',
+    description: "an app's name, slug, domain or what it serves changed",
+  },
+  {
+    event: organizationEvents.appDeleted,
+    label: 'App deleted',
+    category: 'Organization',
+    description: 'the organization deleted an app',
   },
   {
     event: organizationEvents.studentCreated,
@@ -347,6 +377,30 @@ const TRIGGERS: CatalogTrigger[] = [
     label: 'Event deleted',
     category: 'Events',
     description: 'an event was deleted',
+  },
+  {
+    event: contentEvents.eventAssetAdded,
+    label: 'Event file added',
+    category: 'Events',
+    description: 'a file was attached to an event',
+  },
+  {
+    event: contentEvents.eventAssetRemoved,
+    label: 'Event file removed',
+    category: 'Events',
+    description: 'a file was taken off an event',
+  },
+  {
+    event: contentEvents.eventAssetRenamed,
+    label: 'Event file renamed',
+    category: 'Events',
+    description: "an event file's display name changed",
+  },
+  {
+    event: contentEvents.eventAssetsReordered,
+    label: 'Event files reordered',
+    category: 'Events',
+    description: "an event's files were put in another order",
   },
   {
     event: contentEvents.eventStartingSoon,
@@ -505,10 +559,22 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a comment was removed',
   },
   {
+    event: discussionEvents.commentRestored,
+    label: 'Comment restored',
+    category: 'Discussion',
+    description: 'a removed comment was restored',
+  },
+  {
     event: discussionEvents.commentReported,
     label: 'Comment reported',
     category: 'Discussion',
     description: 'a comment was reported',
+  },
+  {
+    event: discussionEvents.commentFlagsResolved,
+    label: 'Comment reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a comment's open reports",
   },
   {
     event: discussionEvents.postCreated,
@@ -545,6 +611,12 @@ const TRIGGERS: CatalogTrigger[] = [
     label: 'Post reported',
     category: 'Discussion',
     description: 'a post was reported',
+  },
+  {
+    event: discussionEvents.postFlagsResolved,
+    label: 'Post reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a post's open reports",
   },
   {
     event: discussionEvents.chatCreated,
@@ -595,6 +667,12 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a message was reported',
   },
   {
+    event: discussionEvents.messageFlagsResolved,
+    label: 'Message reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a message's open reports",
+  },
+  {
     event: discussionEvents.digestDue,
     label: 'Digest due',
     category: 'Discussion',
@@ -620,7 +698,7 @@ const TRIGGERS: CatalogTrigger[] = [
   },
 ];
 
-export function catalogTriggers(): AvailableTriggers['triggers'] {
+export function catalogTriggers(): Omit<AvailableTriggers['triggers'][number], 'emailTemplates'>[] {
   return TRIGGERS.map(({ event, ...trigger }) => ({ type: event.type, ...trigger }));
 }
 

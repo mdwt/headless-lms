@@ -9,8 +9,6 @@ import type {
   NewDevice,
   ProfilePatch,
   SettingKey,
-  UserDetails,
-  UserIdsQuery,
 } from "@headless-lms/core/identity";
 import type {
   CreateUserInput,
@@ -23,8 +21,8 @@ import type {
 } from "@headless-lms/core/types";
 import { userProfiles, users } from "../schema/identity.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { translateDbErrors } from "./pg-errors.js";
-import { assetsInUse, findUserIds, findUsersByIds } from "./identity/users.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
+import { assetsInUse } from "./identity/users.js";
 import { applySettings, findSettings, findSwitchedOn } from "./identity/settings.js";
 import {
   deleteDevices,
@@ -91,28 +89,24 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     return row ?? null;
   }
 
-  findUsersByIds(ids: string[]): Promise<UserDetails[]> {
-    return findUsersByIds(this.db, ids);
-  }
-
-  async findUsersByEmails(emails: string[]): Promise<User[]> {
-    if (emails.length === 0) {
-      return [];
-    }
-    return this.db
-      .select()
-      .from(users)
-      .where(
-        sql`lower(${users.email}) = any(${sql.param(emails.map((email) => email.toLowerCase()))}::text[])`,
-      );
+  async findDisplayNames(userIds: string[]): Promise<Record<string, string>> {
+    const result = await this.db.execute<{ id: string; name: string }>(sql`
+      select u.id,
+        coalesce(
+          nullif(regexp_replace(up.display_name, '^\\s+|\\s+$', '', 'g'), ''),
+          nullif(concat_ws(' ', nullif(u.first_name, ''), nullif(u.last_name, '')), '')
+        ) as name
+      from users u
+      left join user_profiles up on up.user_id = u.id
+      where u.id = any(${sql.param(userIds)}::text[])
+    `);
+    return Object.fromEntries(
+      result.rows.flatMap((row) => (row.name === null ? [] : [[row.id, row.name]])),
+    );
   }
 
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetsInUse(this.db, orgId, assetIds);
-  }
-
-  findUserIds(query: UserIdsQuery): Promise<string[]> {
-    return findUserIds(this.db, query);
   }
 
   async findProfile(userId: string): Promise<UserProfile | null> {

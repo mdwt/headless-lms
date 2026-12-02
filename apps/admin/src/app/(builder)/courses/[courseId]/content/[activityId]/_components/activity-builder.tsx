@@ -11,7 +11,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -37,7 +37,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { activityPublished } from "@/lib/api/compose";
+import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -112,8 +113,12 @@ function useIsDesktop() {
   );
 }
 
-function titleOf(activity: ActivityNode) {
-  return ((activity.settings ?? {}) as ActivitySettings).title?.trim() || "Untitled activity";
+function titleOf(activity: Pick<ActivityNode, "title">) {
+  return activity.title ?? "Untitled activity";
+}
+
+function savedTitle(activity: Activity): string | null {
+  return ((activity.settings ?? {}) as ActivitySettings).title?.trim() || null;
 }
 
 export function ActivityBuilder({
@@ -175,6 +180,7 @@ export function ActivityBuilder({
   const position = (currentModule?.activities.findIndex((a) => a.id === activity.id) ?? 0) + 1;
 
   const ordered = useMemo(() => modules.flatMap((m) => m.activities), [modules]);
+  const assetUrls = useMemo(() => activityAssetUrls(activity), [activity]);
   const index = ordered.findIndex((a) => a.id === activity.id);
   const previous = index > 0 ? ordered[index - 1] : undefined;
   const next = index >= 0 ? ordered[index + 1] : undefined;
@@ -232,7 +238,7 @@ export function ActivityBuilder({
 
     setSaving(true);
     try {
-      const refusal = await updateActivitySettingsAction(course.id, moduleId, activity.id, patch);
+      const refusal = await updateActivitySettingsAction(activity.id, patch);
       if (refusal) {
         toast.error("Couldn't save activity", { description: refusal.refused });
         return false;
@@ -242,13 +248,14 @@ export function ActivityBuilder({
       toast.success("Saved");
       router.refresh();
       return true;
-    } catch (err) {
-      toast.error("Couldn't save activity", { description: (err as Error).message });
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't save activity", { description: UNREACHABLE });
       return false;
     } finally {
       setSaving(false);
     }
-  }, [handleSubmit, isDirty, contentDirty, reset, course.id, moduleId, activity.id, router]);
+  }, [handleSubmit, isDirty, contentDirty, reset, activity.id, router]);
 
   const leave = useCallback(
     async (href: string) => {
@@ -285,11 +292,17 @@ export function ActivityBuilder({
   async function deleteActivity() {
     setDeleting(true);
     try {
-      await deleteActivityAction(course.id, moduleId, activity.id);
+      const modules = await deleteActivityAction(activity.id);
+      if (isRefusal(modules)) {
+        toast.error("Couldn't delete activity", { description: modules.refused });
+        setDeleting(false);
+        return;
+      }
       toast.success("Activity deleted");
       router.push(base);
-    } catch (err) {
-      toast.error("Couldn't delete activity", { description: (err as Error).message });
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't delete activity", { description: UNREACHABLE });
       setDeleting(false);
     }
   }
@@ -442,7 +455,7 @@ export function ActivityBuilder({
                 onChange={onEditorChange}
                 onSave={onEditorSave}
                 pickAsset={pickAsset}
-                assetUrls={activity.assetUrls}
+                assetUrls={assetUrls}
                 uploadFile={(file, opts) => uploadEditorFile(course.id, file, opts)}
                 slots={slots}
               />
@@ -518,8 +531,9 @@ export function ActivityBuilder({
         title="Delete activity"
         description={
           <>
-            Delete <span className="font-medium text-ink">{titleOf(activity)}</span>? This
-            can&apos;t be undone.
+            Delete{" "}
+            <span className="font-medium text-ink">{titleOf({ title: savedTitle(activity) })}</span>
+            ? This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete activity"

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,7 +11,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { useCurrentUser } from "@/lib/auth/session-context";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { Member, ListParams, OrgRole } from "@/lib/api/types";
+import type { ListParams, OrgRole, Person } from "@/lib/api/types";
 import { fullName } from "@/lib/format";
 import { givableOrgRoles, teamRoleKeys } from "@/lib/org-roles";
 
@@ -40,7 +40,7 @@ function MembersTableInner({
   params,
   roles,
 }: {
-  rows: Member[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
@@ -54,14 +54,20 @@ function MembersTableInner({
 
   const [optimisticRows, applyOptimistic] = useOptimistic(
     rows,
-    (rowsState: Member[], patch: { id: string; orgRole: Member["orgRole"] }) =>
+    (rowsState: Person[], patch: { id: string; orgRole: Person["orgRole"] }) =>
       rowsState.map((m) => (m.id === patch.id ? { ...m, orgRole: patch.orgRole } : m)),
   );
 
   const [isPending, startTransition] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<Member | null>(null);
+  const [invitee, setInvitee] = useState<{ email: string; roleKey?: string }>({ email: "" });
+  const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Person | null>(null);
+
+  const openInvite = useCallback(() => {
+    setInvitee({ email: "" });
+    setInviteOpen(true);
+  }, []);
 
   const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
   const teamKeys = useMemo(() => teamRoleKeys(roles), [roles]);
@@ -71,25 +77,30 @@ function MembersTableInner({
   const canRemove = permissions.has("people:delete");
 
   const onChangeRole = useCallback(
-    (member: Member, roleKey: string) => {
+    (member: Person, roleKey: string) => {
       const next = orgRoles.find((r) => r.key === roleKey);
       if (!next) return;
       startTransition(async () => {
         applyOptimistic({ id: member.id, orgRole: { key: next.key, name: next.name } });
         try {
-          await setOrgRoleAction(member.id, roleKey);
+          const refusal = await setOrgRoleAction(member.id, roleKey);
+          if (refusal) {
+            toast.error("Couldn't change org role", { description: refusal.refused });
+            return;
+          }
           toast.success("Org role updated", {
             description: `${fullName(member)} is now ${next.name}`,
           });
         } catch (e) {
-          toast.error("Couldn't change org role", { description: (e as Error).message });
+          unstable_rethrow(e);
+          toast.error("Couldn't change org role", { description: UNREACHABLE });
         }
       });
     },
     [applyOptimistic, orgRoles],
   );
 
-  const onResend = useCallback((member: Member) => {
+  const onResend = useCallback((member: Person) => {
     startTransition(async () => {
       try {
         const refusal = await resendInviteAction(member.id);
@@ -98,7 +109,8 @@ function MembersTableInner({
           return;
         }
         toast.success("Invitation resent", { description: member.email });
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't resend invite", { description: UNREACHABLE });
       }
     });
@@ -109,11 +121,16 @@ function MembersTableInner({
     const member = cancelTarget;
     startTransition(async () => {
       try {
-        await cancelInviteAction(member.id);
+        const refusal = await cancelInviteAction(member.id);
+        if (refusal) {
+          toast.error("Couldn't cancel invite", { description: refusal.refused });
+          return;
+        }
         toast.success("Invitation cancelled", { description: member.email });
         setCancelTarget(null);
       } catch (e) {
-        toast.error("Couldn't cancel invite", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't cancel invite", { description: UNREACHABLE });
       }
     });
   }, [cancelTarget]);
@@ -123,11 +140,16 @@ function MembersTableInner({
     const member = removeTarget;
     startTransition(async () => {
       try {
-        await removePersonAction(member.id);
+        const refusal = await removePersonAction(member.id);
+        if (refusal) {
+          toast.error("Couldn't remove member", { description: refusal.refused });
+          return;
+        }
         toast.success("Member removed");
         setRemoveTarget(null);
       } catch (e) {
-        toast.error("Couldn't remove member", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't remove member", { description: UNREACHABLE });
       }
     });
   }, [removeTarget]);
@@ -145,13 +167,17 @@ function MembersTableInner({
         onChangeRole,
         onResend,
         onCancelInvite: setCancelTarget,
+        onInviteAgain: (member: Person) => {
+          setInvitee({ email: member.email ?? "", roleKey: member.orgRole.key });
+          setInviteOpen(true);
+        },
       }),
     [canSetRole, canWrite, canRemove, user.email, orgRoles, teamKeys, onChangeRole, onResend],
   );
 
   return (
     <div className="flex flex-col gap-6">
-      <DataTable<Member>
+      <DataTable<Person>
         columns={columns}
         rows={optimisticRows}
         total={total}
@@ -166,7 +192,7 @@ function MembersTableInner({
           ...(roles.length > 0
             ? [
                 {
-                  columnId: "roleKey",
+                  columnId: "role",
                   title: "Org role",
                   options: roles.map((r) => ({ label: r.name, value: r.key })),
                 },
@@ -176,7 +202,7 @@ function MembersTableInner({
         ]}
         toolbarActions={
           canInvite ? (
-            <Button variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
+            <Button variant="primary" size="sm" onClick={() => openInvite()}>
               <UserPlus />
               Invite member
             </Button>
@@ -186,7 +212,7 @@ function MembersTableInner({
         emptyDescription="Invite teammates to help manage courses and students."
         emptyAction={
           canInvite ? (
-            <Button variant="primary" onClick={() => setInviteOpen(true)}>
+            <Button variant="primary" onClick={() => openInvite()}>
               <UserPlus />
               Invite member
             </Button>
@@ -195,7 +221,13 @@ function MembersTableInner({
       />
 
       {canInvite ? (
-        <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} roles={orgRoles} />
+        <InviteDialog
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+          roles={orgRoles}
+          email={invitee.email}
+          roleKey={invitee.roleKey}
+        />
       ) : null}
 
       <ConfirmDialog
@@ -232,7 +264,7 @@ function MembersTableInner({
 }
 
 export function MembersTable(props: {
-  rows: Member[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];

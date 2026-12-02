@@ -2,14 +2,15 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { ArrowLeft, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { schemaDefaults } from "@/components/forms/schema-fields";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import { cn } from "@/lib/utils";
 import type {
@@ -20,10 +21,15 @@ import type {
   IntegrationConnection,
 } from "@/lib/api/types";
 
-import { createAutomationAction, deleteAutomationAction, updateAutomationAction } from "../actions";
+import {
+  createAutomationAction,
+  deleteAutomationAndRedirectAction,
+  updateAutomationAction,
+} from "../actions";
 import {
   draftFromAutomation,
   draftToPayload,
+  fitActionToTriggers,
   isActionComplete,
   validateDraft,
   type AutomationDraft,
@@ -62,7 +68,13 @@ export function AutomationEditor({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const defs = useMemo(() => new Map(availableActions.map((a) => [a.type, a])), [availableActions]);
+  const defs = useMemo(
+    () =>
+      new Map(
+        availableActions.map((a) => [a.type, fitActionToTriggers(a, draft.triggers, triggers)]),
+      ),
+    [availableActions, draft.triggers, triggers],
+  );
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(initial), [draft, initial]);
 
@@ -151,22 +163,38 @@ export function AutomationEditor({
       try {
         const payload = draftToPayload(draft);
         if (automation) {
-          await updateAutomationAction(automation.id, {
+          const saved = await updateAutomationAction(automation.id, {
             ...payload,
             // Send description even when cleared — a partial PATCH skips undefined.
             description: draft.description.trim(),
             enabled: draft.enabled,
           });
+          if (isRefusal(saved)) {
+            toast.error("Couldn't save workflow", { description: saved.refused });
+            return;
+          }
           toast.success("Workflow saved");
         } else {
           const created = await createAutomationAction(payload);
+          if (isRefusal(created)) {
+            toast.error("Couldn't save workflow", { description: created.refused });
+            return;
+          }
           // Created rows default to enabled; honor an author who switched it off.
-          if (!draft.enabled) await updateAutomationAction(created.id, { enabled: false });
+          const disabled = draft.enabled
+            ? null
+            : await updateAutomationAction(created.id, { enabled: false });
+          if (isRefusal(disabled)) {
+            toast.error("Couldn't save workflow", { description: disabled.refused });
+            router.replace(`/automations/workflows/${created.id}`);
+            return;
+          }
           toast.success("Workflow created");
           router.replace(`/automations/workflows/${created.id}`);
         }
-      } catch (err) {
-        toast.error("Couldn't save workflow", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save workflow", { description: UNREACHABLE });
       }
     });
   }, [automation, draft, defs, router]);
@@ -175,14 +203,16 @@ export function AutomationEditor({
     if (!automation) return;
     startTransition(async () => {
       try {
-        await deleteAutomationAction(automation.id);
-        toast.success("Workflow deleted");
-        router.push("/automations/workflows");
-      } catch (err) {
-        toast.error("Couldn't delete workflow", { description: (err as Error).message });
+        const refusal = await deleteAutomationAndRedirectAction(automation.id);
+        if (refusal) {
+          toast.error("Couldn't delete workflow", { description: refusal.refused });
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't delete workflow", { description: UNREACHABLE });
       }
     });
-  }, [automation, router]);
+  }, [automation]);
 
   const selectedTriggers = useMemo(
     () =>
@@ -193,6 +223,7 @@ export function AutomationEditor({
             label: type,
             category: "",
             description: "",
+            emailTemplates: [],
           },
       ),
     [draft.triggers, triggers],
@@ -237,6 +268,14 @@ export function AutomationEditor({
               aria-label="Enabled"
             />
           </label>
+          {automation ? (
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={`/automations/workflows/${automation.id}/runs`}>
+                <History />
+                Runs
+              </Link>
+            </Button>
+          ) : null}
           {automation && canDelete ? (
             <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
               Delete

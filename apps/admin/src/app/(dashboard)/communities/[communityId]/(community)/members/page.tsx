@@ -13,7 +13,10 @@ export default async function CommunityMembersTab({
 }) {
   const { communityId } = await params;
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
-  const { permissions } = await requirePermission("access:read");
+  const { permissions } = await requirePermission(
+    ["communities:read", "communities:moderate"],
+    communityId,
+  );
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
   const page = await serverApi.communityMembers(communityId, listParams);
 

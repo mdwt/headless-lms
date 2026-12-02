@@ -7,10 +7,17 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { jsonSchemaTransform, jsonSchemaTransformObject } from 'fastify-type-provider-zod';
 import type { ServerConfig } from '../config.js';
-import { ErrorBody, ValidationErrorBody } from '../schemas/shared.js';
+import {
+  ErrorBody,
+  PayloadTooLargeBody,
+  UnsupportedMediaTypeBody,
+  ValidationErrorBody,
+} from '../schemas/shared.js';
 import pkg from '../../../package.json' with { type: 'json' };
 
 const PUBLIC_ROUTES = new Set(['GET /api/organizations/invites/:token', 'GET /api/app']);
+
+export const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 type RouteSchema = {
   body?: unknown;
@@ -34,10 +41,33 @@ function withDefaultResponses(
   if (!PUBLIC_ROUTES.has(`${method} ${url}`) && !response['401']) {
     response['401'] = ErrorBody;
   }
+  if (BODY_METHODS.has(method)) {
+    response['413'] ??= PayloadTooLargeBody;
+    response['415'] ??= UnsupportedMediaTypeBody;
+  }
   if (!response['500']) {
     response['500'] = ErrorBody;
   }
   return { ...schema, response };
+}
+
+export function exactSchema(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(exactSchema);
+  }
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  const entries = Object.entries(value).map(([key, child]) => [key, exactSchema(child)] as const);
+  const schema: Record<string, unknown> = Object.fromEntries(entries);
+  if (schema.nullable === true && Array.isArray(schema.enum) && !schema.enum.includes(null)) {
+    schema.enum = [...schema.enum, null];
+  }
+  if (typeof schema.$ref === 'string' && Object.keys(schema).length > 1) {
+    const { $ref, ...rest } = schema;
+    return { ...rest, allOf: [{ $ref }] };
+  }
+  return schema;
 }
 
 export function registerOpenApi(app: FastifyInstance, config: ServerConfig): void {
@@ -81,7 +111,11 @@ export function registerOpenApi(app: FastifyInstance, config: ServerConfig): voi
           name: 'Communities',
           description: 'Communities, their spaces, topics, and direct-message settings',
         },
-        { name: 'Posts', description: 'Posts in a space, reactions, and the moderation queue' },
+        {
+          name: 'Posts',
+          description:
+            "Posts in a community's spaces: writing, reactions, bookmarks, flags and moderation",
+        },
         { name: 'Chats', description: 'Direct and group chats inside one community' },
         { name: 'Profile', description: 'The signed-in member profile' },
         {
@@ -112,12 +146,17 @@ export function registerOpenApi(app: FastifyInstance, config: ServerConfig): voi
       const method = String(
         Array.isArray(input.route.method) ? input.route.method[0] : input.route.method,
       );
-      return jsonSchemaTransform({
+      const transformed = jsonSchemaTransform({
         ...input,
         schema: withDefaultResponses(input.schema as RouteSchema | undefined, method, input.url),
       } as typeof input);
+      return {
+        ...transformed,
+        schema: exactSchema(transformed.schema) as typeof transformed.schema,
+      };
     },
-    transformObject: jsonSchemaTransformObject,
+    transformObject: (input) =>
+      exactSchema(jsonSchemaTransformObject(input)) as ReturnType<typeof jsonSchemaTransformObject>,
   });
   app.register(swaggerUi, { routePrefix: '/docs' });
 }

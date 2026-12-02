@@ -1,71 +1,83 @@
 import { z } from 'zod';
+import type {
+  BlocksQuery as DomainBlocksQuery,
+  ChatsQuery as DomainChatsQuery,
+  MessagesQuery as DomainMessagesQuery,
+  Page,
+} from '@headless-lms/core/types';
 import {
-  chatLastMessageSchema,
+  blockListItemSchema,
+  chatDetailSchema,
+  chatListItemSchema,
   chatLiveEventSchema,
-  chatSchema,
-  chatUnreadSummarySchema,
-  commentAuthorSchema,
+  chatsPageSchema,
   idSchema,
+  messageDetailSchema,
   messageFlagResolutionSchema,
   messageFlagSchema,
-  messageViewSchema,
-  subscriptionViewSchema,
+  messageListItemSchema,
 } from '@headless-lms/core/schemas';
-import { PageQuery, paginated } from './shared.js';
+import { PageQuery, paginated, queryBoolean, type Matches } from './shared.js';
 
-export const Chat = chatSchema;
-export const MessageFlag = messageFlagSchema;
-export const MessageView = messageViewSchema;
-export const MessagesPage = paginated(MessageView);
+export const ChatListItem = chatListItemSchema;
+export type ChatListItem = z.infer<typeof ChatListItem>;
 
-export const ChatListItem = z.object({
-  chat: Chat,
-  participantIds: z.array(z.string()),
-  participants: z
-    .array(commentAuthorSchema)
-    .describe('The profiles of the people in `participantIds`'),
-  lastReadMessageId: z.string().nullable(),
-  subscription: subscriptionViewSchema
-    .nullable()
-    .describe('Your mute on this chat while it applies; null when none'),
-  unread: z.number().int(),
-  lastMessage: chatLastMessageSchema.nullable(),
-});
-export const ChatsPage = paginated(ChatListItem);
+export const ChatDetail = chatDetailSchema;
+export type ChatDetail = z.infer<typeof ChatDetail>;
 
-export const ChatListQuery = PageQuery.extend({
-  requests: z
-    .stringbool()
+export const ChatsPage = chatsPageSchema;
+export type ChatsPage = z.infer<typeof ChatsPage>;
+
+export const ChatsQuery = PageQuery.extend({
+  requests: queryBoolean()
     .optional()
     .describe(
-      '`true` for only the pending message requests to you, `false` for everything else; omit for every chat',
+      '`true` for only the pending message requests to you, `false` for every other chat. Omit it for all of them.',
+    ),
+  with: idSchema
+    .optional()
+    .describe(
+      'An org user id. Keeps only your direct chat with that person, so the page has one row or none.',
     ),
 }).strict();
+export type ChatsQuery = z.infer<typeof ChatsQuery>;
+type _ChatsQueryMatches = Matches<DomainChatsQuery, ChatsQuery>;
 
-export const ChatUnreadSummary = chatUnreadSummarySchema;
+export const MessageListItem = messageListItemSchema;
+export type MessageListItem = z.infer<typeof MessageListItem>;
+
+export const MessageDetail = messageDetailSchema;
+export type MessageDetail = z.infer<typeof MessageDetail>;
+
+export const MessagesPage = paginated(MessageListItem);
+export type MessagesPage = z.infer<typeof MessagesPage>;
+type _MessagesPageMatches = Matches<Page<z.infer<typeof messageListItemSchema>>, MessagesPage>;
+
+export const MessagesQuery = PageQuery;
+type _MessagesQueryMatches = Matches<DomainMessagesQuery, z.infer<typeof MessagesQuery>>;
+
+export const BlockListItem = blockListItemSchema;
+export type BlockListItem = z.infer<typeof BlockListItem>;
+
+export const BlocksPage = paginated(BlockListItem);
+export type BlocksPage = z.infer<typeof BlocksPage>;
+type _BlocksPageMatches = Matches<Page<z.infer<typeof blockListItemSchema>>, BlocksPage>;
+
+export const BlocksQuery = PageQuery;
+type _BlocksQueryMatches = Matches<DomainBlocksQuery, z.infer<typeof BlocksQuery>>;
+
+export const MessageFlag = messageFlagSchema;
 export const ChatLiveEvent = chatLiveEventSchema;
-
-export const MessageQueueEntry = z.object({
-  message: MessageView,
-  flags: z.array(MessageFlag),
-  chat: Chat,
-  participantIds: z.array(z.string()),
-});
-
-export const MessageQueue = z.object({
-  entries: z.array(MessageQueueEntry),
-});
 
 const MessageBody = z.string().trim().min(1).max(10_000);
 const Attachments = z
   .array(idSchema)
   .max(10)
   .default([])
-  .describe('Up to 10 finalized images you uploaded through `requestMemberUpload`');
+  .describe('Up to 10 ready images you uploaded through `requestUpload` with `source: member`');
 
 export const StartDirectChat = z
   .object({
-    communityId: idSchema,
     orgUserId: idSchema.describe('The person to talk to'),
     body: MessageBody.nullable().describe(
       'The first message. Null opens the chat without one; a new chat that starts as a message request needs one, and attachments need one.',
@@ -76,7 +88,6 @@ export const StartDirectChat = z
 
 export const StartGroupChat = z
   .object({
-    communityId: idSchema,
     orgUserIds: z
       .array(idSchema)
       .min(2)
@@ -109,6 +120,9 @@ export const MarkRead = z
   .object({ messageId: idSchema.describe('The newest message you have read in this chat') })
   .strict();
 export const OrgUserBody = z.object({ orgUserId: idSchema }).strict();
+export const AddChatParticipant = z
+  .object({ orgUserId: idSchema.describe('The person to add to the chat') })
+  .strict();
 export const ResolveMessageFlags = z
   .object({
     resolution: messageFlagResolutionSchema
@@ -119,8 +133,10 @@ export const ResolveMessageFlags = z
   })
   .strict();
 
-export const ChatIdParam = z.object({ chatId: z.string() });
-export const MessageIdParam = z.object({ messageId: z.string() });
-export const CommunityParam = z.object({ communityId: z.string() });
-export const BlockParam = z.object({ communityId: z.string(), orgUserId: z.string() });
-export const DirectChatParam = z.object({ communityId: z.string(), orgUserId: z.string() });
+export const ChatIdParam = z.object({ chatId: z.string().describe('The chat id.') });
+export const MessageIdParam = z.object({ messageId: z.string().describe('The message id.') });
+export const CommunityParam = z.object({ communityId: z.string().describe('The community id.') });
+export const BlockParam = z.object({
+  communityId: z.string().describe('The community id.'),
+  orgUserId: z.string().describe('The person to block or unblock'),
+});

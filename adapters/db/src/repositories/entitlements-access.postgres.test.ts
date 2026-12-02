@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
+import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import { actorWith } from "@headless-lms/core/organizations";
@@ -7,6 +8,7 @@ import { ConflictError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { Tx } from "../client.js";
 import { runMigrations } from "../migrate.js";
+import { openItems } from "../queries/access.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleEntitlementsRepository } from "./entitlements.js";
@@ -30,13 +32,12 @@ class SlowCountRepository extends DrizzleEntitlementsRepository {
 function contentReader(content: DrizzleContentRepository): ContentReader {
   return {
     contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-    listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
     findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
     listCommunitiesWithBundles: (orgIds, query) =>
       content.listCommunitiesWithBundles(orgIds, query),
-    getSpace: (spaceId, actor) => content.findSpace(actor.orgId, spaceId),
-    listSpaces: (communityId, actor) => content.listSpaces(actor.orgId, communityId),
-    getEvent: async () => {
+    lookupSpace: (orgId, spaceId) => content.findSpace(orgId, spaceId),
+    lookupSpaces: (orgId, communityId) => content.listSpaces(orgId, communityId),
+    lookupEvent: async () => {
       throw new Error("not used");
     },
   };
@@ -77,7 +78,7 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Bakers Circle', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Bakers Circle', $1, $2)",
       [orgId, owner],
     );
   }
@@ -101,7 +102,6 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     return new EntitlementsServiceImpl({
       repo: grants,
       content: reader ?? contentReader(content),
-      people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
       permissions: {
         holders: async (orgId, permission) =>
           orgId === org && permission === "communities:read" ? [people.reader] : [],
@@ -117,17 +117,15 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
   }
 
   async function viewContent(orgUserId: string): Promise<string[]> {
-    const { rows } = await pool.query<{ content_id: string }>(
-      "select distinct content_id from content_access where org_id = $1 and org_user_id = $2",
-      [org, orgUserId],
+    const { rows } = await db.execute<{ content_id: string }>(
+      sql`select distinct oi.content_id from ${openItems(sql`${org}`)} oi where oi.org_user_id = ${orgUserId}`,
     );
     return rows.map((row) => row.content_id).sort();
   }
 
   async function viewHolders(contentId: string): Promise<string[]> {
-    const { rows } = await pool.query<{ org_user_id: string }>(
-      "select distinct org_user_id from content_access where org_id = $1 and content_id = $2 order by org_user_id",
-      [org, contentId],
+    const { rows } = await db.execute<{ org_user_id: string }>(
+      sql`select distinct oi.org_user_id from ${openItems(sql`${org}`)} oi where oi.content_id = ${contentId} order by oi.org_user_id`,
     );
     return rows.map((row) => row.org_user_id);
   }
@@ -169,7 +167,7 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     await pool?.end();
   });
 
-  it("opens the items a bundle holds now, as the content_access view does", async () => {
+  it("opens the items a bundle holds now, as the shared access condition does", async () => {
     await grant(org, people.james, { bundleId: items.bundle });
     await grant(org, people.emma, { contentId: items.course });
     const emmaBundle = await grant(org, people.emma, { bundleId: items.bundle });
@@ -183,9 +181,6 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     expect((await service.listAccessibleContent(org, people.james)).sort()).toEqual(
       [items.course, items.community, items.inBundle].sort(),
     );
-    await expect(service.listAccessibleContent(org, people.james, "course")).resolves.toEqual([
-      items.course,
-    ]);
     await expect(service.grantedOrgUserIds(org, items.course)).resolves.toEqual(
       await viewHolders(items.course),
     );
@@ -324,8 +319,8 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     const reader = contentReader(content);
     const deleting = serviceOn(false, {
       ...reader,
-      getSpace: async (spaceId, actor) => {
-        const read = await reader.getSpace(spaceId, actor);
+      lookupSpace: async (orgId, spaceId) => {
+        const read = await reader.lookupSpace(orgId, spaceId);
         if (spaceId === doomed) {
           await pool.query("delete from spaces where org_id = $1 and id = $2", [org, doomed]);
         }
@@ -334,14 +329,14 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     });
 
     const refused = await deleting
-      .addSpaceMember(items.community, doomed, people.sarah, system)
+      .addSpaceMember(doomed, people.sarah, system)
       .catch((err: unknown) => err);
 
     expect(refused).toBeInstanceOf(NotFoundError);
     expect((refused as NotFoundError).message).toBe(new NotFoundError("Space", doomed).message);
-    await expect(
-      deleting.addSpaceMember(items.community, doomed, people.sarah, system),
-    ).rejects.toThrow(new NotFoundError("Space", doomed).message);
+    await expect(deleting.addSpaceMember(doomed, people.sarah, system)).rejects.toThrow(
+      new NotFoundError("Space", doomed).message,
+    );
     const { rows } = await pool.query(
       "select 1 from space_members where org_id = $1 and space_id = $2",
       [org, doomed],
@@ -369,9 +364,7 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
   it("gives the last place in a capped space to one of two concurrent approvals", async () => {
     const slow = serviceOn(true);
     const results = await Promise.allSettled(
-      [people.james, people.oliver].map((orgUserId) =>
-        slow.approve(items.community, space, orgUserId, system),
-      ),
+      [people.james, people.oliver].map((orgUserId) => slow.approve(space, orgUserId, system)),
     );
     expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
     const refused = results.find((result) => result.status === "rejected");

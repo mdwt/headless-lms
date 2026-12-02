@@ -1,31 +1,47 @@
 export type {
   ActivityCommentsRule,
   BlockedUser,
+  BlockListItem,
+  BlocksQuery,
   Chat,
+  ChatDetail,
   ChatKind,
   ChatLastMessage,
+  ChatListItem,
   ChatLiveEvent,
   ChatStatus,
+  ChatsPage,
+  ChatsQuery,
+  ChatState,
+  ChatStates,
   ChatUnreadSummary,
   ChatUser,
   CommentFlagResolution,
   CommentStatus,
   DigestRun,
-  FlaggedComment,
-  FlaggedCommentView,
-  LiveMessage,
   Mention,
   MentionItemType,
-  MentionView,
+  MentionListItem,
   Message,
   MessageAttachment,
+  MessageDetail,
   MessageFile,
   MessageFlag,
   MessageFlagResolution,
+  MessageListItem,
   MessageReaction,
-  MessageView,
+  MessagesQuery,
   Post,
-  PostView,
+  PostAsset,
+  PostDetail,
+  PostListItem,
+  PostSpaceRef,
+  PostsQuery,
+  PostsSort,
+  FlagCounts,
+  FlagItemType,
+  FlaggedItem,
+  FlagsQuery,
   PostBookmark,
   PostFlag,
   PostFlagResolution,
@@ -36,16 +52,38 @@ export type {
   Subscription,
   SubscriptionItemType,
   SubscriptionState,
-  SubscriptionView,
+  SubscriptionDetail,
   CommentReaction,
   CommentSettings,
   CommentsConfig,
-  CommentView,
-  CommentReportSummary,
+  CommentDetail,
   CommentListItem,
+  CommentModerationItem,
+  CommentActivity,
+  CommentPost,
+  CommentCounts,
+  CommentsSort,
+  CommentThreadsQuery,
+  FlagListItem,
+  FlagsPage,
   ListCommentsQuery,
 } from './schemas/discussion.js';
-import type { CommentStatus } from './schemas/discussion.js';
+import type {
+  CommentCounts,
+  CommentModerationItem,
+  CommentsConfig,
+  CommentStatus,
+  CommentListItem,
+} from './schemas/discussion.js';
+import type { Page } from './shared.js';
+
+export interface ActivityCommentsPage extends Page<CommentListItem> {
+  config: CommentsConfig;
+}
+
+export interface CommentsPage extends Page<CommentModerationItem> {
+  counts: CommentCounts;
+}
 
 export interface Comment {
   readonly id: string;
@@ -54,7 +92,7 @@ export interface Comment {
   readonly postId: string | null;
   readonly communityId: string | null;
   readonly parentId: string | null;
-  readonly orgUserId: string;
+  readonly orgUserId: string | null;
   body: string;
   status: CommentStatus;
   removedBy: string | null;
@@ -70,12 +108,11 @@ export interface CommentAuthor {
   headline: string | null;
   image: string | null;
   imageAssetId: string | null;
-  imageUrl: string | null;
   team: boolean;
   roleName: string | null;
 }
 
-export interface CommentReport {
+export interface CommentFlag {
   readonly id: string;
   readonly orgId: string;
   readonly commentId: string;

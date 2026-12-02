@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { CalendarPlus, ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { EventStatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { EventItem } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
@@ -20,6 +21,8 @@ import {
 } from "../../actions";
 import { formatEventDate, hasEnded } from "../../_lib/event-time";
 import { EventTabsNav } from "./event-tabs-nav";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 function goingText(attendees: number, capacity: number | null): string {
   if (capacity !== null) return `${formatNumber(attendees)} of ${formatNumber(capacity)} going`;
@@ -59,10 +62,16 @@ export function EventHeader({
     const next = event.status === "published" ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setEventPublishedAction(event.id, next);
+        const refusal = await setEventPublishedAction(event.id, next);
+        if (refusal) {
+          toast.error("Couldn't update status", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Event published" : "Moved to draft");
       } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -71,11 +80,17 @@ export function EventHeader({
   function onCancel() {
     startTransition(async () => {
       try {
-        await cancelEventAction(event.id);
+        const refusal = await cancelEventAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't cancel event", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success("Event canceled");
         setConfirming(null);
       } catch (e) {
-        toast.error("Couldn't cancel event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't cancel event", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -84,9 +99,14 @@ export function EventHeader({
   function onDelete() {
     startTransition(async () => {
       try {
-        await deleteEventAndRedirectAction(event.id);
+        const refusal = await deleteEventAndRedirectAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't delete event", { description: refusal.refused });
+          setConfirming(null);
+        }
       } catch (e) {
-        toast.error("Couldn't delete event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete event", { description: UNREACHABLE });
         setConfirming(null);
       }
     });
@@ -117,6 +137,12 @@ export function EventHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Button variant="ghost" asChild>
+            <a href={`${API_URL}/api/events/${event.id}/calendar`} download>
+              <CalendarPlus />
+              Calendar file
+            </a>
+          </Button>
           {canRun && (
             <Button variant="primary" onClick={onTogglePublish} disabled={isPending}>
               {event.status === "published" ? "Unpublish" : "Publish"}

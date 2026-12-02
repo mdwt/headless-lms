@@ -8,61 +8,38 @@ import {
 } from '../shared/errors.js';
 import type { BodyParser, Logger, Scheduler } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
-import type { SpaceDetail } from '../content/index.js';
-import type {
-  AssetFiles,
-  FileUrls,
-  MemberImageReader,
-  MemberUploadReader,
-} from '../assets/index.js';
-import type {
-  FlaggedComment,
-  FlaggedCommentView,
-  Post,
-  PostFlag,
-  PostFlagResolution,
-  PostStatus,
-  PostView,
-} from '../types/index.js';
+import type { SpaceAggregate } from '../content/index.js';
+import type { AssetFiles, MemberImageReader, MemberUploadReader } from '../assets/index.js';
+import type { Post, PostFlag, PostFlagResolution, PostStatus } from '../types/index.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { NewDiscussionEvent } from './events.js';
 import { discussionEvents } from './events.js';
-import { authorView, authorsById } from './authors.js';
 import { POST_PUBLISH_JOB } from './jobs.js';
-import { activeSubscription } from './subscriptions.js';
-import { keepAllowed, mentionTokens, mentionViews } from './mentions.js';
-import { skipsReview, teamBadge } from './rules.js';
+import { keepAllowed, mentionTokens } from './mentions.js';
+import { MODERATOR_STATUSES, READER_STATUSES } from './post-visibility.js';
+import { skipsReview } from './rules.js';
 import type {
   AuthorPermissionReader,
-  AuthorProfileReader,
   CommunityAccess,
   CreatePostInput,
-  FeedQuery,
-  PageQuery,
   PostPatch,
-  PostReactions,
   DiscussionRepository,
   PostService,
   DiscussionUnitOfWork,
-  CommunityModerationQueue,
-  SpaceModerationQueue,
   SpaceReader,
   UpdatePostInput,
   PublishedPost,
 } from './ports.js';
-import { MODERATION_QUEUE_LIMIT } from './ports.js';
-import type { Page, ReactionEmoji } from './types.js';
+import type { ReactionEmoji } from './types.js';
 
 export type PostServiceParams = {
   repo: DiscussionRepository;
   access: CommunityAccess;
-  content: Pick<SpaceReader, 'getSpace'>;
+  content: Pick<SpaceReader, 'lookupSpace'>;
   authors: AuthorPermissionReader;
-  profiles: AuthorProfileReader;
   images: MemberImageReader &
-    MemberUploadReader &
-    Pick<AssetFiles, 'fileLinks' | 'syncPublicImages'>;
-  fileUrls: FileUrls;
+    Pick<MemberUploadReader, 'ownsUpload'> &
+    Pick<AssetFiles, 'syncPublicImages'>;
   bodies: BodyParser;
   uow: DiscussionUnitOfWork;
   scheduler: Pick<Scheduler, 'at' | 'cancel'>;
@@ -72,9 +49,6 @@ export type PostServiceParams = {
 type EventMeta = { actorId?: string; previousStatus?: PostStatus | null };
 
 const MAX_BODY_ASSETS = 20;
-const INLINE_TYPES = /^(image\/(png|jpeg|gif|webp|avif)|video\/.+|audio\/.+|application\/pdf)$/i;
-const PUBLISHED_ONLY: PostStatus[] = ['published'];
-const MODERATOR_VISIBLE: PostStatus[] = ['published', 'pending', 'removed'];
 const DRAFT = {
   status: 'draft' as const,
   scheduledAt: null,
@@ -85,13 +59,11 @@ const DRAFT = {
 export class PostServiceImpl implements PostService {
   private readonly repo: DiscussionRepository;
   private readonly access: CommunityAccess;
-  private readonly content: Pick<SpaceReader, 'getSpace'>;
+  private readonly content: Pick<SpaceReader, 'lookupSpace'>;
   private readonly authors: AuthorPermissionReader;
-  private readonly profiles: AuthorProfileReader;
   private readonly images: MemberImageReader &
-    MemberUploadReader &
-    Pick<AssetFiles, 'fileLinks' | 'syncPublicImages'>;
-  private readonly fileUrls: FileUrls;
+    Pick<MemberUploadReader, 'ownsUpload'> &
+    Pick<AssetFiles, 'syncPublicImages'>;
   private readonly bodies: BodyParser;
   private readonly uow: DiscussionUnitOfWork;
   private readonly scheduler: Pick<Scheduler, 'at' | 'cancel'>;
@@ -102,31 +74,11 @@ export class PostServiceImpl implements PostService {
     this.access = params.access;
     this.content = params.content;
     this.authors = params.authors;
-    this.profiles = params.profiles;
     this.images = params.images;
-    this.fileUrls = params.fileUrls;
     this.bodies = params.bodies;
     this.uow = params.uow;
     this.scheduler = params.scheduler;
     this.logger = params.logger ?? noopLogger;
-  }
-
-  async visibleTitles(postIds: string[], actor: Actor): Promise<Record<string, string>> {
-    const orgId = actor.orgId;
-    const found = await this.repo.findPosts(orgId, [...new Set(postIds)]);
-    const communityIds = [...new Set(found.map((post) => post.communityId))];
-    const open = new Set(
-      (
-        await Promise.all(
-          communityIds.map((communityId) => this.access.openSpaceIds(communityId, actor)),
-        )
-      ).flat(),
-    );
-    return Object.fromEntries(
-      found
-        .filter((post) => open.has(post.spaceId) && this.canSee(actor, post))
-        .map((post) => [post.id, post.title]),
-    );
   }
 
   publishedBetween(
@@ -142,7 +94,7 @@ export class PostServiceImpl implements PostService {
     return this.repo.topicsInUse(orgId, spaceId, topicIds);
   }
 
-  async create(input: CreatePostInput, actor: Actor): Promise<PostView> {
+  async create(input: CreatePostInput, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
     const space = await this.requireOpen(actor, input.spaceId, input.communityId);
     await this.requireOwnedImage(orgId, actor.id, input.coverAssetId);
@@ -196,10 +148,10 @@ export class PostServiceImpl implements PostService {
       await this.arm(orgId, actor, saved, null);
     }
     await this.syncCover(saved);
-    return this.viewOf(actor, saved);
+    return saved;
   }
 
-  async update(postId: string, patch: UpdatePostInput, actor: Actor): Promise<PostView> {
+  async update(postId: string, patch: UpdatePostInput, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
     const { post, space } = await this.loadVisible(actor, postId);
     this.assertAuthor(actor, post);
@@ -217,7 +169,7 @@ export class PostServiceImpl implements PostService {
       await this.requireBodyAssets(orgId, actor.id, parsed.assetIds);
     }
     if (!this.patchChanges(post, patch)) {
-      return this.viewOf(actor, post);
+      return post;
     }
     const retext = patch.title !== undefined || patch.body !== undefined;
     const candidates = retext
@@ -245,10 +197,10 @@ export class PostServiceImpl implements PostService {
       actorId: actor.id,
     });
     await this.syncCover(updated);
-    return this.viewOf(actor, updated);
+    return updated;
   }
 
-  async submit(postId: string, actor: Actor): Promise<PostView> {
+  async submit(postId: string, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
     const { post, space } = await this.loadVisible(actor, postId);
     this.assertAuthor(actor, post);
@@ -269,10 +221,10 @@ export class PostServiceImpl implements PostService {
       await this.disarm(orgId, postId);
     }
     await this.syncCover(saved);
-    return this.viewOf(actor, saved);
+    return saved;
   }
 
-  async schedule(postId: string, scheduledAt: Date, actor: Actor): Promise<PostView> {
+  async schedule(postId: string, scheduledAt: Date, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
     const { post } = await this.loadVisible(actor, postId);
     this.assertAuthor(actor, post);
@@ -303,10 +255,10 @@ export class PostServiceImpl implements PostService {
     });
     await this.arm(orgId, actor, updated, post.status === 'scheduled' ? post.scheduledAt : null);
     await this.syncCover(updated);
-    return this.viewOf(actor, updated);
+    return updated;
   }
 
-  async unschedule(postId: string, actor: Actor): Promise<PostView> {
+  async unschedule(postId: string, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
     const { post } = await this.loadVisible(actor, postId);
     this.assertAuthor(actor, post);
@@ -324,7 +276,7 @@ export class PostServiceImpl implements PostService {
     this.logger.info('post unscheduled', { orgId, postId, actorId: actor.id });
     await this.disarm(orgId, postId);
     await this.syncCover(updated);
-    return this.viewOf(actor, updated);
+    return updated;
   }
 
   async publishScheduled(orgId: string, postId: string, now: Date): Promise<void> {
@@ -342,12 +294,12 @@ export class PostServiceImpl implements PostService {
       });
       return;
     }
-    const space = await this.content.getSpace(post.spaceId, this.authors.systemActor(orgId));
+    const space = await this.content.lookupSpace(orgId, post.spaceId);
     if (!space) {
       this.logger.error('scheduled post has no space', { orgId, postId, spaceId: post.spaceId });
       return;
     }
-    const author = await this.authors.actorFor(orgId, post.orgUserId);
+    const author = post.orgUserId ? await this.authors.actorFor(orgId, post.orgUserId) : null;
     const refused = author === null || !(await this.submittable(post, space, author));
     const patch =
       author === null || refused
@@ -434,9 +386,9 @@ export class PostServiceImpl implements PostService {
     }
   }
 
-  async approve(postId: string, communityId: string | null, actor: Actor): Promise<PostView> {
+  async approve(postId: string, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
-    const { post } = await this.loadVisible(actor, postId, communityId);
+    const { post } = await this.loadVisible(actor, postId);
     this.requireModerator(actor, post, 'approve');
     if (post.status !== 'pending') {
       throw new ConflictError('This post is not awaiting review');
@@ -444,7 +396,7 @@ export class PostServiceImpl implements PostService {
     const now = new Date();
     const mentioned = await this.mentionedOpeners(orgId, post);
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, postId, {
+      const next = await this.updateFrom(discussion, post, 'This post is not awaiting review', {
         status: 'published',
         publishedAt: now,
         scheduledAt: null,
@@ -455,12 +407,12 @@ export class PostServiceImpl implements PostService {
     });
     this.logger.info('post approved', { orgId, postId, actorId: actor.id });
     await this.syncCover(updated);
-    return this.viewOf(actor, updated);
+    return updated;
   }
 
-  async remove(postId: string, communityId: string | null, actor: Actor): Promise<PostView> {
+  async remove(postId: string, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
-    const { post } = await this.loadVisible(actor, postId, communityId);
+    const { post } = await this.loadVisible(actor, postId);
     if (post.orgUserId !== actor.id) {
       this.requireModerator(actor, post, 'remove');
     }
@@ -471,18 +423,36 @@ export class PostServiceImpl implements PostService {
       throw new ConflictError('This post cannot be removed');
     }
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, postId, {
+      const next = await this.updateFrom(discussion, post, 'This post was removed', {
         status: 'removed',
         removedBy: actor.id,
       });
-      if (post.orgUserId !== actor.id) {
-        await discussion.resolvePostFlags(orgId, postId, {
-          resolvedAt: new Date(),
-          resolvedBy: actor.id,
-          resolution: 'removed',
-        });
-      }
+      const resolvedAt = new Date();
+      const resolved =
+        post.orgUserId === actor.id
+          ? 0
+          : await discussion.resolvePostFlags(orgId, postId, {
+              resolvedAt,
+              resolvedBy: actor.id,
+              resolution: 'removed',
+            });
       await outbox.append([
+        ...(resolved > 0
+          ? [
+              discussionEvents.postFlagsResolved.make({
+                orgId,
+                data: {
+                  postId,
+                  spaceId: post.spaceId,
+                  communityId: post.communityId,
+                  resolution: 'removed',
+                  resolvedBy: actor.id,
+                  resolvedAt,
+                },
+                metadata: this.meta(actor),
+              }),
+            ]
+          : []),
         discussionEvents.postRemoved.make({
           orgId,
           data: next,
@@ -493,26 +463,26 @@ export class PostServiceImpl implements PostService {
     });
     this.logger.info('post removed', { orgId, postId, actorId: actor.id });
     await this.syncCover(updated);
-    return this.viewOf(actor, updated);
+    return updated;
   }
 
-  async restore(postId: string, communityId: string | null, actor: Actor): Promise<PostView> {
+  async restore(postId: string, actor: Actor): Promise<Post> {
     const orgId = actor.orgId;
-    const { post, space } = await this.loadVisible(actor, postId, communityId);
+    const { post, space } = await this.loadVisible(actor, postId);
     this.requireModerator(actor, post, 'restore');
     if (post.status !== 'removed') {
       throw new ConflictError('This post was not removed');
     }
     const now = new Date();
-    const author = (await this.authors.permissionsOfMany(orgId, [post.orgUserId])).get(
-      post.orgUserId,
-    );
+    const author = post.orgUserId
+      ? (await this.authors.permissionsOfMany(orgId, [post.orgUserId])).get(post.orgUserId)
+      : undefined;
     const skips = author !== undefined && skipsReview(author, { communityId: post.communityId });
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(
+      const next = await this.updateFrom(
         discussion,
-        orgId,
-        postId,
+        post,
+        'This post was not removed',
         this.submissionOf(space.settings.requireReview, skips, now),
       );
       const metadata = this.meta(actor, post.status);
@@ -530,18 +500,18 @@ export class PostServiceImpl implements PostService {
       actorId: actor.id,
     });
     await this.syncCover(updated);
-    return this.viewOf(actor, updated);
+    return updated;
   }
 
-  pin(postId: string, actor: Actor): Promise<PostView> {
+  pin(postId: string, actor: Actor): Promise<Post> {
     return this.moderate(postId, actor, { pinned: true }, (post) => post.pinned, 'post pinned');
   }
 
-  unpin(postId: string, actor: Actor): Promise<PostView> {
+  unpin(postId: string, actor: Actor): Promise<Post> {
     return this.moderate(postId, actor, { pinned: false }, (post) => !post.pinned, 'post unpinned');
   }
 
-  closeComments(postId: string, actor: Actor): Promise<PostView> {
+  closeComments(postId: string, actor: Actor): Promise<Post> {
     return this.moderate(
       postId,
       actor,
@@ -551,7 +521,7 @@ export class PostServiceImpl implements PostService {
     );
   }
 
-  openComments(postId: string, actor: Actor): Promise<PostView> {
+  openComments(postId: string, actor: Actor): Promise<Post> {
     return this.moderate(
       postId,
       actor,
@@ -561,7 +531,7 @@ export class PostServiceImpl implements PostService {
     );
   }
 
-  setReactions(postId: string, enabled: boolean, actor: Actor): Promise<PostView> {
+  setReactions(postId: string, enabled: boolean, actor: Actor): Promise<Post> {
     return this.moderate(
       postId,
       actor,
@@ -571,11 +541,7 @@ export class PostServiceImpl implements PostService {
     );
   }
 
-  async setReaction(
-    postId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<PostReactions> {
+  async setReaction(postId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
     const { post, space } = await this.loadVisible(actor, postId);
     if (!(post.reactionsEnabled ?? space.settings.reactions)) {
@@ -601,8 +567,6 @@ export class PostServiceImpl implements PostService {
       ]);
     });
     this.logger.debug('post reaction set', { orgId, postId, orgUserId: actor.id });
-    const counts = await this.repo.postReactionsOf(orgId, [postId], actor.id);
-    return counts[postId] ?? { reactions: {} };
   }
 
   async bookmark(postId: string, actor: Actor): Promise<void> {
@@ -660,222 +624,40 @@ export class PostServiceImpl implements PostService {
   async resolveFlags(
     postId: string,
     resolution: Extract<PostFlagResolution, 'dismissed'>,
-    communityId: string | null,
     actor: Actor,
   ): Promise<void> {
     const orgId = actor.orgId;
-    const { post } = await this.loadVisible(actor, postId, communityId);
+    const { post } = await this.loadVisible(actor, postId);
     this.requireModerator(actor, post, 'resolve flags');
-    await this.repo.resolvePostFlags(orgId, postId, {
-      resolvedAt: new Date(),
-      resolvedBy: actor.id,
-      resolution,
+    const resolvedAt = new Date();
+    await this.uow.run(async ({ discussion, outbox }) => {
+      const resolved = await discussion.resolvePostFlags(orgId, postId, {
+        resolvedAt,
+        resolvedBy: actor.id,
+        resolution,
+      });
+      if (resolved === 0) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.postFlagsResolved.make({
+          orgId,
+          data: {
+            postId,
+            spaceId: post.spaceId,
+            communityId: post.communityId,
+            resolution,
+            resolvedBy: actor.id,
+            resolvedAt,
+          },
+          metadata: this.meta(actor),
+        }),
+      ]);
     });
     this.logger.info('post flags resolved', { orgId, postId, resolution, actorId: actor.id });
   }
 
-  async spaceFeed(
-    communityId: string,
-    spaceId: string,
-    query: FeedQuery,
-    actor: Actor,
-  ): Promise<Page<PostView>> {
-    const orgId = actor.orgId;
-    const space = await this.requireOpen(actor, spaceId, communityId);
-    if (query.topicId && !space.topics.some((topic) => topic.id === query.topicId)) {
-      throw new NotFoundError('Topic', query.topicId);
-    }
-    const page = await this.feedPage(actor, [spaceId], query);
-    this.logger.debug('space feed read', { orgId, spaceId, rows: page.rows.length });
-    return page;
-  }
-
-  async memberFeed(
-    communityId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-    actor: Actor,
-  ): Promise<Page<PostView>> {
-    const orgId = actor.orgId;
-    const spaceIds = await this.openSpaceIdsIn(actor, communityId);
-    const page = await this.feedPage(actor, spaceIds, query);
-    this.logger.debug('member feed read', {
-      orgId,
-      communityId,
-      spaces: spaceIds.length,
-      rows: page.rows.length,
-    });
-    return page;
-  }
-
-  private async openSpaceIdsIn(actor: Actor, communityId: string): Promise<string[]> {
-    if (!(await this.access.isCommunityMember(communityId, actor))) {
-      throw new NotFoundError('Community', communityId);
-    }
-    return this.access.openSpaceIds(communityId, actor);
-  }
-
-  async listOwn(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>> {
-    const orgId = actor.orgId;
-    const spaceIds = await this.openSpaceIdsIn(actor, communityId);
-    const page = await this.repo.listPostsByAuthor(orgId, actor.id, spaceIds, query);
-    this.logger.debug('own posts read', { orgId, communityId, rows: page.rows.length });
-    return { ...page, rows: await this.viewsOf(actor, page.rows) };
-  }
-
-  async listBookmarked(
-    communityId: string,
-    query: PageQuery,
-    actor: Actor,
-  ): Promise<Page<PostView>> {
-    const orgId = actor.orgId;
-    const spaceIds = await this.openSpaceIdsIn(actor, communityId);
-    const page = await this.repo.listBookmarkedPosts(orgId, actor.id, spaceIds, {
-      ...query,
-      visibleStatuses: this.visibleStatuses(actor, communityId),
-    });
-    this.logger.debug('bookmarked posts read', { orgId, communityId, rows: page.rows.length });
-    return { ...page, rows: await this.viewsOf(actor, page.rows) };
-  }
-
-  async getPost(postId: string, actor: Actor): Promise<PostView> {
-    const { post } = await this.loadVisible(actor, postId);
-    this.logger.debug('post read', { orgId: actor.orgId, postId });
-    return this.viewOf(actor, post);
-  }
-
-  async moderationQueue(
-    communityId: string,
-    spaceId: string,
-    actor: Actor,
-  ): Promise<SpaceModerationQueue> {
-    const orgId = actor.orgId;
-    const space = await this.requireOpen(actor, spaceId, communityId);
-    if (!actor.permissions.has('communities:moderate', space.communityId)) {
-      this.logger.warn('space queue refused — not a moderator', {
-        orgId,
-        communityId,
-        spaceId,
-        actorId: actor.id,
-      });
-      throw new ForbiddenError('You need communities:moderate');
-    }
-    const queue = await this.queueOf(actor, space.communityId, [spaceId]);
-    this.logger.debug('space queue read', {
-      orgId,
-      spaceId,
-      pending: queue.pending.length,
-      flags: queue.flags.length,
-      commentFlags: queue.commentFlags.length,
-    });
-    return queue;
-  }
-
-  async communityModerationQueue(
-    communityId: string,
-    actor: Actor,
-    limit: number = MODERATION_QUEUE_LIMIT,
-  ): Promise<CommunityModerationQueue> {
-    const orgId = actor.orgId;
-    if (!actor.permissions.has('communities:moderate', communityId)) {
-      this.logger.warn('community queue refused — not a moderator', {
-        orgId,
-        communityId,
-        actorId: actor.id,
-      });
-      throw new ForbiddenError('You need communities:moderate');
-    }
-    const spaceIds = await this.openSpaceIdsIn(actor, communityId);
-    if (spaceIds.length === 0) {
-      return { pending: [], flags: [], flaggedPosts: [], commentFlags: [], counts: [] };
-    }
-    const [queue, pending, flaggedPosts, flaggedComments] = await Promise.all([
-      this.queueOf(
-        actor,
-        communityId,
-        spaceIds,
-        Math.min(Math.max(1, limit), MODERATION_QUEUE_LIMIT),
-      ),
-      this.repo.pendingPostCounts(orgId, spaceIds),
-      this.repo.flaggedPostCounts(orgId, spaceIds),
-      this.repo.flaggedCommentCounts(orgId, spaceIds),
-    ]);
-    this.logger.debug('community queue read', {
-      orgId,
-      communityId,
-      spaces: spaceIds.length,
-      pending: queue.pending.length,
-      flags: queue.flags.length,
-      commentFlags: queue.commentFlags.length,
-    });
-    return {
-      ...queue,
-      counts: spaceIds.map((spaceId) => ({
-        spaceId,
-        pending: pending[spaceId] ?? 0,
-        flaggedPosts: flaggedPosts[spaceId] ?? 0,
-        flaggedComments: flaggedComments[spaceId] ?? 0,
-      })),
-    };
-  }
-
-  private async queueOf(
-    actor: Actor,
-    communityId: string,
-    spaceIds: string[],
-    limit: number = MODERATION_QUEUE_LIMIT,
-  ): Promise<SpaceModerationQueue> {
-    const orgId = actor.orgId;
-    const [pending, flags, openCommentFlags] = await Promise.all([
-      this.repo.listPendingPosts(orgId, spaceIds, limit),
-      this.repo.listOpenPostFlags(orgId, spaceIds, limit),
-      this.repo.listOpenCommentFlagsForSpaces(orgId, spaceIds, limit),
-    ]);
-    const flaggedPostIds = [...new Set(flags.map((flag) => flag.postId))];
-    const flagged =
-      flaggedPostIds.length > 0 ? await this.repo.findPosts(orgId, flaggedPostIds) : [];
-    const [pendingViews, flaggedViews, commentFlags] = await Promise.all([
-      this.viewsOf(actor, pending),
-      this.viewsOf(actor, flagged),
-      this.flaggedCommentViews(actor, communityId, openCommentFlags),
-    ]);
-    return { pending: pendingViews, flags, flaggedPosts: flaggedViews, commentFlags };
-  }
-
-  private async flaggedCommentViews(
-    actor: Actor,
-    communityId: string,
-    flags: FlaggedComment[],
-  ): Promise<FlaggedCommentView[]> {
-    if (flags.length === 0) {
-      return [];
-    }
-    const orgId = actor.orgId;
-    const authorIds = [...new Set(flags.map((flag) => flag.comment.orgUserId))];
-    const [records, permissions] = await Promise.all([
-      authorsById(this.profiles, orgId, authorIds),
-      this.authors.permissionsOfMany(orgId, authorIds),
-    ]);
-    return flags.map((flag) => {
-      const record = records[flag.comment.orgUserId];
-      if (!record) {
-        throw new NotFoundError('Member', flag.comment.orgUserId);
-      }
-      return {
-        ...flag,
-        comment: {
-          ...flag.comment,
-          author: authorView(
-            orgId,
-            record,
-            this.fileUrls,
-            teamBadge(permissions.get(flag.comment.orgUserId), communityId),
-          ),
-        },
-      };
-    });
-  }
-
-  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }> {
+  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceAggregate }> {
     return this.loadVisible(actor, postId);
   }
 
@@ -883,122 +665,17 @@ export class PostServiceImpl implements PostService {
     return this.repo.findPost(orgId, postId);
   }
 
-  private async submittable(post: Post, space: SpaceDetail, author: Actor): Promise<boolean> {
+  private async submittable(post: Post, space: SpaceAggregate, author: Actor): Promise<boolean> {
     if (!this.topicFits(space, post.topicId)) {
       return false;
     }
     return this.access.canOpen(space, author);
   }
 
-  private async feedPage(
-    actor: Actor,
-    spaceIds: string[],
-    query: FeedQuery,
-  ): Promise<Page<PostView>> {
-    const page = await this.repo.listPublishedPosts(actor.orgId, spaceIds, query);
-    return { ...page, rows: await this.viewsOf(actor, page.rows) };
-  }
-
-  private async viewOf(actor: Actor, post: Post): Promise<PostView> {
-    const [view] = await this.viewsOf(actor, [post]);
-    return view!;
-  }
-
-  private async viewsOf(actor: Actor, posts: Post[]): Promise<PostView[]> {
-    if (posts.length === 0) {
-      return [];
-    }
-    const orgId = actor.orgId;
-    const postIds = posts.map((post) => post.id);
-    const authorIds = [...new Set(posts.map((post) => post.orgUserId))];
-    const now = new Date();
-    const bodyAssets = new Map(
-      posts.map((post) => [post.id, this.bodies.parse(post.body).assetIds]),
-    );
-    const [
-      records,
-      permissions,
-      reactions,
-      commentCounts,
-      subscribed,
-      bookmarked,
-      mentioned,
-      uploads,
-    ] = await Promise.all([
-      authorsById(this.profiles, orgId, authorIds),
-      this.authors.permissionsOfMany(orgId, authorIds),
-      this.repo.postReactionsOf(orgId, postIds, actor.id),
-      this.repo.publishedCommentCounts(orgId, postIds),
-      this.repo.subscriptionsForViewer(orgId, actor.id, 'post', postIds),
-      this.repo.bookmarkedPostsAmong(orgId, postIds, actor.id),
-      mentionViews(this.repo, this.profiles, orgId, 'post', postIds),
-      this.images.memberUploads(orgId, [...new Set([...bodyAssets.values()].flat())]),
-    ]);
-    const uploadOf = new Map(uploads.map((upload) => [upload.id, upload]));
-    const links = await this.images.fileLinks(orgId, [
-      ...posts.flatMap((post) =>
-        post.coverAssetId && post.status !== 'published' ? [{ assetId: post.coverAssetId }] : [],
-      ),
-      ...uploads.map((upload) =>
-        INLINE_TYPES.test(upload.contentType)
-          ? { assetId: upload.id }
-          : { assetId: upload.id, saveAs: upload.filename },
-      ),
-    ]);
-    const subscriptionOf = new Map(subscribed.map((row) => [row.itemId, row]));
-    const saved = new Set(bookmarked);
-    return posts.map((post) => {
-      const record = records[post.orgUserId];
-      if (!record) {
-        throw new NotFoundError('Member', post.orgUserId);
-      }
-      const counts = reactions[post.id];
-      return {
-        ...post,
-        coverUrl: !post.coverAssetId
-          ? null
-          : post.status === 'published'
-            ? this.fileUrls.publicImage(orgId, post.id, post.coverAssetId)
-            : (links[post.coverAssetId] ?? null),
-        assets: Object.fromEntries(
-          (bodyAssets.get(post.id) ?? []).flatMap((assetId) => {
-            const upload = uploadOf.get(assetId);
-            const url = links[assetId];
-            return upload && url
-              ? [
-                  [
-                    assetId,
-                    {
-                      url,
-                      kind: upload.kind,
-                      filename: upload.filename,
-                      size: upload.size,
-                    },
-                  ],
-                ]
-              : [];
-          }),
-        ),
-        author: authorView(
-          orgId,
-          record,
-          this.fileUrls,
-          teamBadge(permissions.get(post.orgUserId), post.communityId),
-        ),
-        reactions: counts?.reactions ?? {},
-        viewerReaction: counts?.viewerReaction ?? null,
-        commentCount: commentCounts[post.id] ?? 0,
-        subscription: activeSubscription(subscriptionOf.get(post.id), now),
-        bookmarked: saved.has(post.id),
-        mentions: mentioned[post.id] ?? [],
-      };
-    });
-  }
-
   private async commitSubmission(
     orgId: string,
     post: Post,
-    space: SpaceDetail,
+    space: SpaceAggregate,
     skips: boolean,
     actor: Actor,
     now: Date,
@@ -1025,7 +702,7 @@ export class PostServiceImpl implements PostService {
     patch: PostPatch,
     unchanged: (post: Post) => boolean,
     log: string,
-  ): Promise<PostView> {
+  ): Promise<Post> {
     const orgId = actor.orgId;
     const { post } = await this.loadVisible(actor, postId);
     this.requireModerator(actor, post, log);
@@ -1033,10 +710,23 @@ export class PostServiceImpl implements PostService {
       throw new ConflictError('This post was removed');
     }
     if (unchanged(post)) {
-      return this.viewOf(actor, post);
+      return post;
     }
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, postId, patch);
+      const next = await discussion.updatePostIf(
+        orgId,
+        postId,
+        {
+          status: post.status,
+          pinned: post.pinned,
+          commentsClosed: post.commentsClosed,
+          reactionsEnabled: post.reactionsEnabled,
+        },
+        patch,
+      );
+      if (!next) {
+        return null;
+      }
       await outbox.append([
         this.updated(
           orgId,
@@ -1046,8 +736,31 @@ export class PostServiceImpl implements PostService {
       ]);
       return next;
     });
+    if (!updated) {
+      const current = await this.repo.findPost(orgId, postId);
+      if (!current) {
+        throw new NotFoundError('Post', postId);
+      }
+      if (current.status === 'removed') {
+        throw new ConflictError('This post was removed');
+      }
+      return current;
+    }
     this.logger.info(log, { orgId, postId, actorId: actor.id });
-    return this.viewOf(actor, updated);
+    return updated;
+  }
+
+  private async updateFrom(
+    discussion: DiscussionRepository,
+    post: Post,
+    conflict: string,
+    patch: PostPatch,
+  ): Promise<Post> {
+    const next = await discussion.updatePostIf(post.orgId, post.id, { status: post.status }, patch);
+    if (!next) {
+      throw new ConflictError(conflict);
+    }
+    return next;
   }
 
   private async mustUpdate(
@@ -1063,7 +776,7 @@ export class PostServiceImpl implements PostService {
     return next;
   }
 
-  private initial(input: CreatePostInput, space: SpaceDetail, actor: Actor, now: Date) {
+  private initial(input: CreatePostInput, space: SpaceAggregate, actor: Actor, now: Date) {
     if (input.mode === 'draft') {
       return { status: 'draft' as const, scheduledAt: null, publishedAt: null, removedBy: null };
     }
@@ -1129,8 +842,8 @@ export class PostServiceImpl implements PostService {
     actor: Actor,
     spaceId: string,
     communityId?: string | null,
-  ): Promise<SpaceDetail | null> {
-    const space = await this.content.getSpace(spaceId, this.authors.systemActor(actor.orgId));
+  ): Promise<SpaceAggregate | null> {
+    const space = await this.content.lookupSpace(actor.orgId, spaceId);
     if (!space || (communityId != null && space.communityId !== communityId)) {
       return null;
     }
@@ -1141,7 +854,7 @@ export class PostServiceImpl implements PostService {
     actor: Actor,
     spaceId: string,
     communityId?: string,
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     const space = await this.openSpace(actor, spaceId, communityId);
     if (!space) {
       throw new NotFoundError('Space', spaceId);
@@ -1149,9 +862,9 @@ export class PostServiceImpl implements PostService {
     return space;
   }
 
-  private async loadVisible(actor: Actor, postId: string, communityId?: string | null) {
+  private async loadVisible(actor: Actor, postId: string) {
     const post = await this.repo.findPost(actor.orgId, postId);
-    if (!post || (communityId != null && post.communityId !== communityId)) {
+    if (!post) {
       throw new NotFoundError('Post', postId);
     }
     const space = await this.openSpace(actor, post.spaceId);
@@ -1168,8 +881,8 @@ export class PostServiceImpl implements PostService {
     );
   }
 
-  private visibleStatuses(actor: Actor, communityId: string): PostStatus[] {
-    return this.moderates(actor.permissions, communityId) ? MODERATOR_VISIBLE : PUBLISHED_ONLY;
+  private visibleStatuses(actor: Actor, communityId: string): readonly PostStatus[] {
+    return this.moderates(actor.permissions, communityId) ? MODERATOR_STATUSES : READER_STATUSES;
   }
 
   private moderates(permissions: EffectivePermissions, communityId: string): boolean {
@@ -1195,11 +908,11 @@ export class PostServiceImpl implements PostService {
     }
   }
 
-  private topicFits(space: SpaceDetail, topicId: string | null): boolean {
+  private topicFits(space: SpaceAggregate, topicId: string | null): boolean {
     return topicId === null || space.topics.some((topic) => topic.id === topicId);
   }
 
-  private assertTopic(space: SpaceDetail, topicId: string | null): void {
+  private assertTopic(space: SpaceAggregate, topicId: string | null): void {
     if (topicId !== null && !this.topicFits(space, topicId)) {
       throw new NotFoundError('Topic', topicId);
     }

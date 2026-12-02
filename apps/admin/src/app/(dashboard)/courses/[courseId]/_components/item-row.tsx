@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
 import { useSortable } from "@dnd-kit/sortable";
@@ -11,16 +12,11 @@ import { toast } from "sonner";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { activityPublished } from "@/lib/api/compose";
-import type { ActivityNode, ActivitySettings } from "@/lib/api/types";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import type { ActivityNode } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import { deleteActivityAction, setActivityPublishedAction } from "../actions";
-
-/** Read the opaque settings blob as the admin-side shape. */
-function settingsOf(activity: ActivityNode): ActivitySettings {
-  return (activity.settings ?? {}) as ActivitySettings;
-}
 
 function ActivityIcon() {
   return (
@@ -33,12 +29,10 @@ function ActivityIcon() {
 export function ItemRow({
   item,
   courseId,
-  moduleId,
   canEdit,
 }: {
   item: ActivityNode;
   courseId: string;
-  moduleId: string;
   canEdit: boolean;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -49,18 +43,22 @@ export function ItemRow({
     disabled: !canEdit,
   });
 
-  const settings = settingsOf(item);
-  const published = activityPublished(settings);
-  const title = settings.title?.trim() || "Untitled activity";
+  const published = item.published;
+  const title = item.title ?? "Untitled activity";
 
   function onTogglePublish() {
     const next = !published;
     startTransition(async () => {
       try {
-        await setActivityPublishedAction(courseId, moduleId, item.id, next);
+        const refusal = await setActivityPublishedAction(item.id, next);
+        if (refusal) {
+          toast.error("Couldn't change the activity", { description: refusal.refused });
+          return;
+        }
         toast.success(next ? "Activity published" : "Moved to draft");
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
   }
@@ -68,11 +66,16 @@ export function ItemRow({
   function confirmDelete() {
     startTransition(async () => {
       try {
-        await deleteActivityAction(courseId, moduleId, item.id);
+        const modules = await deleteActivityAction(item.id);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          return;
+        }
         toast.success("Activity deleted");
         setConfirmOpen(false);
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
   }

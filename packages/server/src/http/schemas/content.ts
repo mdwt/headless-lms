@@ -2,15 +2,22 @@
 // @headless-lms/core/schemas; route-local schemas define endpoint-only
 // concerns such as defaults, params, and pagination envelopes.
 import { z } from 'zod';
+import type {
+  ListContentQuery as DomainListContentQuery,
+  ListCoursesQuery as DomainListCoursesQuery,
+} from '@headless-lms/core/types';
 import {
   contentListItemSchema,
   contentTypeSchema,
+  courseDetailSchema,
+  courseListItemSchema,
   courseSettingsSchema,
+  courseProgressStateSchema,
+  courseSortSchema,
   courseStatusSchema,
-  courseViewSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated } from './shared.js';
+import { ListQuery, manyOf, paginated, queryBoolean, repeatedOf, type Matches } from './shared.js';
 
 export const CourseStatus = courseStatusSchema;
 export type CourseStatus = z.infer<typeof CourseStatus>;
@@ -21,8 +28,11 @@ export type CourseSettings = z.infer<typeof CourseSettings>;
 export const PatchCourseSettings = CourseSettings.partial();
 export type PatchCourseSettings = z.infer<typeof PatchCourseSettings>;
 
-export const Course = courseViewSchema;
-export type Course = z.infer<typeof Course>;
+export const CourseListItem = courseListItemSchema;
+export type CourseListItem = z.infer<typeof CourseListItem>;
+
+export const CourseDetail = courseDetailSchema;
+export type CourseDetail = z.infer<typeof CourseDetail>;
 
 export const CreateCourse = z.object({
   title: z.string().trim().min(1).max(200),
@@ -35,22 +45,74 @@ export const UpdateCourse = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(5_000).optional(),
   category: z.string().trim().max(100).optional(),
-  status: CourseStatus.optional(),
-  /** null clears the cover. */
-  thumbnailAssetId: idSchema.nullable().optional(),
+  status: CourseStatus.optional().describe(
+    '`published` publishes the course, `draft` unpublishes it.',
+  ),
+  thumbnailAssetId: idSchema
+    .nullable()
+    .optional()
+    .describe('A ready library image to use as the cover; null clears it.'),
+  settings: PatchCourseSettings.optional().describe(
+    'Merged into the current settings; settings left out keep their value.',
+  ),
 });
 export type UpdateCourse = z.infer<typeof UpdateCourse>;
 
 export const CoursesQuery = ListQuery.extend({
-  status: CourseStatus.optional(),
-  category: z.string().trim().max(100).optional(),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps courses whose title or category contains this text, ignoring case.'),
+  sort: courseSortSchema
+    .optional()
+    .describe(
+      "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date. `progress` sorts by the caller's `progress.percent` and `lastActivityAt` by the caller's `progress.lastActivityAt`; courses without that value come last in both directions.",
+    ),
+  status: manyOf(CourseStatus)
+    .optional()
+    .describe(
+      'Keeps courses with one of these statuses. Repeat the parameter or separate the values with commas.',
+    ),
+  category: repeatedOf(z.string().trim().max(100))
+    .optional()
+    .describe(
+      'Keeps courses in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category.',
+    ),
+  granted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.',
+    ),
+  permitted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the courses the caller holds `courses:read` on. `false` keeps the ones the caller sees only because a grant opens them.',
+    ),
+  progress: courseProgressStateSchema
+    .optional()
+    .describe(
+      "Keeps the published courses a grant opens to the caller in this state of the caller's progress. `completed`: `progress.percent` is 100. `not_started`: no lesson completed or opened. `in_progress`: any other.",
+    ),
 });
 export type CoursesQuery = z.infer<typeof CoursesQuery>;
+type _CoursesQueryMatches = Matches<DomainListCoursesQuery, CoursesQuery>;
 
-export const CoursesPage = paginated(Course);
+export const CoursesPage = paginated(CourseListItem);
+export type CoursesPage = z.infer<typeof CoursesPage>;
 
 export const ContentQuery = ListQuery.extend({
-  sort: z.enum(['title', '-title']).optional().describe('By title; `-title` for Z to A.'),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps items whose title contains this text, ignoring case.'),
+  sort: z
+    .enum(['title', '-title'])
+    .optional()
+    .describe('By title, ignoring case; `-title` for Z to A. `title` when absent.'),
   type: z
     .string()
     .max(200)
@@ -83,11 +145,11 @@ export const ContentQuery = ListQuery.extend({
     ),
 });
 export type ContentQuery = z.infer<typeof ContentQuery>;
+type _ContentQueryMatches = Matches<DomainListContentQuery, ContentQuery>;
 
 export const ContentListItem = contentListItemSchema;
 export const ContentPage = paginated(ContentListItem);
 export type ContentPage = z.infer<typeof ContentPage>;
-export type CoursesPage = z.infer<typeof CoursesPage>;
 
-export const CourseIdParam = z.object({ id: z.string() });
+export const CourseIdParam = z.object({ courseId: z.string().describe('The course id.') });
 export type CourseIdParam = z.infer<typeof CourseIdParam>;

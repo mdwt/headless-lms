@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -150,7 +151,8 @@ export function AppFormDialog({
         }
         toast.success(app ? "Changes saved" : "App created", { description: values.name });
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error(failed, { description: UNREACHABLE });
       }
     });

@@ -1,4 +1,4 @@
-import type { User, UserProfile, UserProfileView } from './model.js';
+import type { User, UserProfile } from './model.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type {
   DeviceView,
@@ -74,36 +74,12 @@ export interface SessionAdmin {
   confirmEmail(authUserId: string): Promise<void>;
 }
 
-export type UserDetails = User &
-  Pick<UserProfile, 'displayName' | 'headline' | 'bio' | 'imageAssetOrgId' | 'imageAssetId'> & {
-    image: string | null;
-  };
-
-export type UserSort =
-  | 'firstName'
-  | '-firstName'
-  | 'lastName'
-  | '-lastName'
-  | 'email'
-  | '-email'
-  | 'displayName'
-  | '-displayName';
-
-export interface UserIdsQuery {
-  ids: string[];
-  search?: string | undefined;
-  sort?: UserSort | undefined;
-}
-
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
-  getUsersByIds(ids: string[]): Promise<UserDetails[]>;
-  getUsersByEmails(emails: string[]): Promise<User[]>;
-  listUserIds(query: UserIdsQuery): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  profileOf(actor: MemberActor): Promise<UserProfileView>;
-  displayName(userId: string | null): Promise<string>;
-  updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<UserProfileView>;
+  /** The name each person shows under: their display name, else their first and last name. People with neither are left out. */
+  displayNames(userIds: string[]): Promise<Record<string, string>>;
+  updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void>;
 }
 
 // Outbound port (persistence contract the repository fulfils).
@@ -113,10 +89,8 @@ export interface IdentityRepository {
   findUserById(id: string): Promise<User | null>;
   findUserByExternalId(externalId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
-  findUsersByIds(ids: string[]): Promise<UserDetails[]>;
-  findUsersByEmails(emails: string[]): Promise<User[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  findUserIds(query: UserIdsQuery): Promise<string[]>;
+  findDisplayNames(userIds: string[]): Promise<Record<string, string>>;
   findProfile(userId: string): Promise<UserProfile | null>;
   upsertProfile(userId: string, patch: ProfilePatch): Promise<UserProfile>;
   findSettings(
@@ -208,7 +182,6 @@ export interface DeviceRegistration {
 
 export interface DevicesService {
   register(input: DeviceRegistration, actor: MemberActor): Promise<PushDevice>;
-  list(actor: MemberActor): Promise<DeviceView[]>;
   remove(deviceId: string, actor: MemberActor): Promise<void>;
   activeDevices(orgId: string, userId: string, since: Date): Promise<PushDevice[]>;
   withActiveDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import { useDataTable } from "@/components/data-table/use-data-table";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { relativeTime } from "@/lib/format";
 import type { EventAttendee, ListParams } from "@/lib/api/types";
 
@@ -108,11 +109,16 @@ function AttendeesTableInner({
     const attendee = removing;
     startTransition(async () => {
       try {
-        await removeEventAttendeeAction(eventId, attendee.orgUserId);
+        const refusal = await removeEventAttendeeAction(eventId, attendee.orgUserId);
+        if (refusal) {
+          toast.error("Couldn't remove attendee", { description: refusal.refused });
+          return;
+        }
         toast.success(`${attendee.name} removed`);
         setRemoving(null);
       } catch (e) {
-        toast.error("Couldn't remove attendee", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't remove attendee", { description: UNREACHABLE });
       }
     });
   }

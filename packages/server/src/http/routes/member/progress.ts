@@ -15,7 +15,6 @@ export async function memberProgressRoutes(
   container: Container,
 ): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const member = container.reporting.member;
 
   r.route({
     method: 'POST',
@@ -24,9 +23,9 @@ export async function memberProgressRoutes(
     schema: {
       operationId: 'reportProgress',
       tags: ['Progress'],
-      summary: 'Report usage on an activity; the progress service decides completion',
+      summary: 'Report usage on an activity',
       description:
-        'For a member who can open the course, through a grant or `courses:read` on it. Reports facts, never a decision: the service decides whether the activity is complete. 404 when the activity is not published, or you cannot open its course.',
+        "For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. Returns `completed` or `in-progress`. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.",
       body: ReportProgress,
       response: { 200: ProgressStatus, ...refusals(403, 404) },
     },
@@ -45,17 +44,18 @@ export async function memberProgressRoutes(
     url: '/api/member/courses/:courseId/progress',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'getMemberCourseProgress',
+      operationId: 'getCourseProgress',
       tags: ['Progress'],
       summary: 'Your progress in one course',
       description:
-        "For a member of the organization, derived from the course's current structure. 404 when the course is not published or you do not hold it.",
+        "The caller's own progress in a course they can see. A caller who holds `courses:read` on the course sees it whatever its status, an unpublished course included; anyone else sees it only while it is published and an active grant opens it to them, through a grant to the course or to a bundle that holds it. Returns the course's published activities, how many the caller completed, the percentage, when they started, were last active and completed the course, and `activities`: one entry per published activity in course order, with its module, its status (`not-started`, `in-progress` or `completed`), its dates and the position the player last reported. Unpublished activities are left out of every figure. There is no filter and no sort. 401 when the session is for another organization than the one this domain serves. 403 when you have not accepted your invitation to the organization. 404 when the organization has no course with that id, and when the caller cannot see it.",
       params: MemberCourseIdParam,
       response: { 200: CourseProgress, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return member.courseProgress(req.params.courseId, actor);
-    },
+    handler: async (req) =>
+      container.queries.progress.getCourseProgress(
+        req.params.courseId,
+        await resolveActor(container, req),
+      ),
   });
 }

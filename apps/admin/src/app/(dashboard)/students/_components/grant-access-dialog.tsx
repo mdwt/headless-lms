@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import {
   grantEntitlementAction,
@@ -77,16 +79,17 @@ export function GrantAccessDialog({
 
   const expiryMode = useWatch({ control, name: "expiryMode" });
 
-  const targets = useRemoteOptions(
-    async (search) =>
-      (await searchGrantTargetsAction(search)).map((c) => ({
-        value: grantTargetValue(c),
-        label: c.title,
-        description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
-        group: GROUP_LABEL[c.type],
-      })),
-    open,
-  );
+  const targets = useRemoteOptions(async (search) => {
+    const found = await searchGrantTargetsAction(search);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: grantTargetValue(c),
+          label: c.title,
+          description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
+          group: GROUP_LABEL[c.type],
+        }));
+  }, open);
 
   const onSubmit = handleSubmit((values) => {
     const input = {
@@ -99,11 +102,16 @@ export function GrantAccessDialog({
     };
     startTransition(async () => {
       try {
-        await grantEntitlementAction(input);
+        const refusal = await grantEntitlementAction(input);
+        if (refusal) {
+          toast.error("Couldn't grant access", { description: refusal.refused });
+          return;
+        }
         toast.success("Access granted");
         onOpenChange(false);
-      } catch (err) {
-        toast.error("Couldn't grant access", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't grant access", { description: UNREACHABLE });
       }
     });
   });

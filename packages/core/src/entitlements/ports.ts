@@ -1,19 +1,14 @@
 // entitlements context — ports.
 import type {
-  ContentType,
   Entitlement,
-  EntitlementListItem,
-  EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
-  Page,
   SpaceMember,
   SpaceMemberSource,
   SpaceMemberStatus,
 } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { CommunityWithBundles, ContentServicePort, Event, Space } from '../content/index.js';
-import type { OrganizationService } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { Permission } from '../types/index.js';
 
@@ -73,26 +68,17 @@ export interface PermissionHolders {
 
 export interface ContentReader extends Pick<
   ContentServicePort,
-  'contentTypeOf' | 'listContentTitles' | 'findBundleItems' | 'listCommunitiesWithBundles'
+  'contentTypeOf' | 'findBundleItems' | 'listCommunitiesWithBundles'
 > {
-  getSpace(spaceId: string, actor: Actor): Promise<Space | null>;
-  listSpaces(communityId: string, actor: Actor): Promise<Space[]>;
-  getEvent(eventId: string, actor: Actor): Promise<Event>;
+  lookupSpace(orgId: string, spaceId: string): Promise<Space | null>;
+  lookupSpaces(orgId: string, communityId: string): Promise<Space[]>;
+  lookupEvent(orgId: string, eventId: string): Promise<Event | null>;
 }
-
-export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
-
-export type GrantsQuery = Omit<EntitlementsQuery, 'search' | 'type'> & {
-  search?: { orgUserIds: string[]; targetIds: string[] };
-  targetIds?: string[];
-  order?: { orgUserIds: string[] } | { targetIds: string[] };
-};
 
 export interface RevokeGrantInput {
   orgUserId: string;
   contentId?: string | null;
   bundleId?: string | null;
-  contentType?: ContentType;
 }
 
 export interface GrantKey {
@@ -101,14 +87,7 @@ export interface GrantKey {
   bundleId?: string | null;
 }
 
-export interface SpaceMembersQuery {
-  page: number;
-  pageSize: number;
-  statuses?: SpaceMemberStatus[];
-  excluding?: string[];
-}
-
-export type InsertGrantInput = Omit<GrantEntitlementInput, 'contentType'> & {
+export type InsertGrantInput = GrantEntitlementInput & {
   source: GrantSource;
 };
 
@@ -122,7 +101,6 @@ export interface InsertSpaceMemberInput {
 
 // Inbound port (use cases the service exposes).
 export interface EntitlementsService extends CommunityAccessReader {
-  list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>>;
   grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement>;
   revoke(input: RevokeGrantInput, actor: Actor): Promise<Entitlement>;
   /** Whether this org user can open the content right now, through a grant to
@@ -130,50 +108,19 @@ export interface EntitlementsService extends CommunityAccessReader {
    *  derive access from grants. */
   hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
   /** Ids of the content this org user can open right now, optionally of one type. */
-  listAccessibleContent(orgId: string, orgUserId: string, type?: ContentType): Promise<string[]>;
+  listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]>;
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
   /** `communities:read` on the community, or a member of it holding `communities:moderate` on it. */
   opensEverySpace(actor: Actor, communityId: string): Promise<boolean>;
-  requestJoin(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  invite(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  addSpaceMember(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  accept(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  approve(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  decline(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  refuse(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  leave(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember>;
-  remove(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember>;
-  listSpaceMembers(
-    communityId: string,
-    spaceId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<SpaceMember>>;
+  requestJoin(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  invite(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  addSpaceMember(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  accept(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  approve(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  decline(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
+  refuse(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  leave(spaceId: string, actor: Actor): Promise<SpaceMember>;
+  remove(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember>;
   expireDueGrants(now: Date): Promise<void>;
   communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]>;
   communityModeratorIds(orgId: string, communityId: string): Promise<string[]>;
@@ -184,13 +131,15 @@ export interface EntitlementsService extends CommunityAccessReader {
   countActiveSpaceMembers(orgId: string, spaceId: string): Promise<number>;
   /** Org users who open every space of the community, so hold no place in its spaces. */
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;
+  /** The items the grant opens that the person no longer opens through any active grant. */
+  contentLostBy(orgId: string, grant: GrantTarget & { orgUserId: string }): Promise<string[]>;
 }
 
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
-  list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>>;
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
-  lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
+  /** Locks the person's grant to the target, whatever its state, and returns it when it is active now. */
+  lockActiveGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
   revoke(orgId: string, id: string): Promise<Entitlement | null>;
   listGrantTargets(orgId: string, orgUserId: string): Promise<GrantTarget[]>;
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
@@ -207,11 +156,6 @@ export interface EntitlementsRepository {
     communityId: string,
   ): Promise<SpaceMember[]>;
   lockSpaceMember(orgId: string, spaceId: string, orgUserId: string): Promise<SpaceMember | null>;
-  listSpaceMembers(
-    orgId: string,
-    spaceId: string,
-    query: SpaceMembersQuery,
-  ): Promise<Page<SpaceMember>>;
   insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember>;
   updateSpaceMemberStatus(
     orgId: string,

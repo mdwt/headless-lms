@@ -1,17 +1,8 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
-import type {
-  BookmarkQuery,
-  FeedQuery,
-  PageQuery,
-  PostGuard,
-  PostReactions,
-  PostPatch,
-  PublishedPost,
-} from "@headless-lms/core/discussion";
+import type { PostGuard, PostPatch, PublishedPost } from "@headless-lms/core/discussion";
 import type {
   Logger,
-  Page,
   Post,
   PostFlag,
   PostFlagResolution,
@@ -19,7 +10,6 @@ import type {
 } from "@headless-lms/core/types";
 import {
   comments,
-  messageAttachments,
   postFlags,
   postBookmarks,
   postReactions,
@@ -134,6 +124,17 @@ export async function updatePostIf(
         eq(posts.status, guard.status),
         guard.scheduledAt === undefined ? undefined : eq(posts.scheduledAt, guard.scheduledAt),
         guard.dueBy === undefined ? undefined : lte(posts.scheduledAt, guard.dueBy),
+        guard.pinned === undefined ? undefined : eq(posts.pinned, guard.pinned),
+        guard.commentsClosed === undefined
+          ? undefined
+          : guard.commentsClosed === null
+            ? isNull(posts.commentsClosed)
+            : eq(posts.commentsClosed, guard.commentsClosed),
+        guard.reactionsEnabled === undefined
+          ? undefined
+          : guard.reactionsEnabled === null
+            ? isNull(posts.reactionsEnabled)
+            : eq(posts.reactionsEnabled, guard.reactionsEnabled),
       ),
     )
     .returning();
@@ -187,178 +188,6 @@ export async function publishedPostsBetween(
     )
     .orderBy(asc(posts.publishedAt), asc(posts.id));
   return rows.map((row) => ({ ...row, commentCount: Number(row.commentCount) }));
-}
-
-export async function listPublishedPosts(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-  query: FeedQuery,
-): Promise<Page<Post>> {
-  if (spaceIds.length === 0) {
-    return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-  }
-  const where = and(
-    eq(posts.orgId, orgId),
-    inArray(posts.spaceId, spaceIds),
-    eq(posts.status, "published"),
-    query.topicId ? eq(posts.topicId, query.topicId) : undefined,
-  );
-  const rows = await db
-    .select()
-    .from(posts)
-    .where(where)
-    .orderBy(desc(posts.pinned), desc(posts.publishedAt), desc(posts.id))
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(posts)
-    .where(where);
-  return { rows: rows.map(toPost), total, page: query.page, pageSize: query.pageSize };
-}
-
-export async function listPostsByAuthor(
-  db: DbExecutor,
-  orgId: string,
-  orgUserId: string,
-  spaceIds: string[],
-  query: PageQuery,
-): Promise<Page<Post>> {
-  if (spaceIds.length === 0) {
-    return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-  }
-  const where = and(
-    eq(posts.orgId, orgId),
-    eq(posts.orgUserId, orgUserId),
-    inArray(posts.spaceId, spaceIds),
-  );
-  const rows = await db
-    .select()
-    .from(posts)
-    .where(where)
-    .orderBy(desc(posts.createdAt), desc(posts.id))
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(posts)
-    .where(where);
-  return { rows: rows.map(toPost), total, page: query.page, pageSize: query.pageSize };
-}
-
-export async function listBookmarkedPosts(
-  db: DbExecutor,
-  orgId: string,
-  orgUserId: string,
-  spaceIds: string[],
-  query: BookmarkQuery,
-): Promise<Page<Post>> {
-  if (spaceIds.length === 0) {
-    return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-  }
-  const where = and(
-    eq(postBookmarks.orgId, orgId),
-    eq(postBookmarks.orgUserId, orgUserId),
-    inArray(posts.spaceId, spaceIds),
-    or(eq(posts.orgUserId, orgUserId), inArray(posts.status, query.visibleStatuses)),
-  );
-  const rows = await db
-    .select({ post: posts })
-    .from(postBookmarks)
-    .innerJoin(posts, and(eq(posts.orgId, postBookmarks.orgId), eq(posts.id, postBookmarks.postId)))
-    .where(where)
-    .orderBy(desc(postBookmarks.createdAt), desc(posts.id))
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(postBookmarks)
-    .innerJoin(posts, and(eq(posts.orgId, postBookmarks.orgId), eq(posts.id, postBookmarks.postId)))
-    .where(where);
-  return {
-    rows: rows.map((row) => toPost(row.post)),
-    total,
-    page: query.page,
-    pageSize: query.pageSize,
-  };
-}
-
-export async function listPendingPosts(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-  limit: number,
-): Promise<Post[]> {
-  if (spaceIds.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select()
-    .from(posts)
-    .where(
-      and(
-        eq(posts.orgId, orgId),
-        sql`${posts.id} in (
-          select ranked.id from (
-            select p.id, row_number() over (partition by p.space_id order by p.created_at, p.id) as rank
-            from posts p
-            where p.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and p.status = 'pending'
-          ) ranked
-          where ranked.rank <= ${limit}
-        )`,
-      ),
-    )
-    .orderBy(asc(posts.createdAt), asc(posts.id));
-  return rows.map(toPost);
-}
-
-export async function pendingPostCounts(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-): Promise<Record<string, number>> {
-  if (spaceIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({ spaceId: posts.spaceId, total: sql<number>`cast(count(*) as int)` })
-    .from(posts)
-    .where(
-      and(eq(posts.orgId, orgId), inArray(posts.spaceId, spaceIds), eq(posts.status, "pending")),
-    )
-    .groupBy(posts.spaceId);
-  return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
-}
-
-export async function postReactionsOf(
-  db: DbExecutor,
-  orgId: string,
-  postIds: string[],
-  viewerId: string,
-): Promise<Record<string, PostReactions>> {
-  if (postIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({
-      postId: postReactions.postId,
-      emoji: postReactions.emoji,
-      count: sql<number>`cast(count(*) as int)`,
-      mine: sql<boolean>`bool_or(${postReactions.orgUserId} = ${viewerId})`,
-    })
-    .from(postReactions)
-    .where(and(eq(postReactions.orgId, orgId), inArray(postReactions.postId, postIds)))
-    .groupBy(postReactions.postId, postReactions.emoji);
-  const byPost: Record<string, PostReactions> = {};
-  for (const row of rows) {
-    const entry = (byPost[row.postId] ??= { reactions: {} });
-    entry.reactions[row.emoji] = row.count;
-    if (row.mine) {
-      entry.viewerReaction = row.emoji;
-    }
-  }
-  return byPost;
 }
 
 export async function setPostReaction(
@@ -417,28 +246,6 @@ export async function unbookmarkPost(
     );
 }
 
-export async function bookmarkedPostsAmong(
-  db: DbExecutor,
-  orgId: string,
-  postIds: string[],
-  orgUserId: string,
-): Promise<string[]> {
-  if (postIds.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select({ postId: postBookmarks.postId })
-    .from(postBookmarks)
-    .where(
-      and(
-        eq(postBookmarks.orgId, orgId),
-        eq(postBookmarks.orgUserId, orgUserId),
-        inArray(postBookmarks.postId, postIds),
-      ),
-    );
-  return rows.map((row) => row.postId);
-}
-
 export async function insertPostFlag(
   db: DbExecutor,
   orgId: string,
@@ -483,70 +290,13 @@ export async function findPostFlag(
   return row ? toFlag(row) : null;
 }
 
-export async function listOpenPostFlags(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-  limit: number,
-): Promise<PostFlag[]> {
-  if (spaceIds.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select({ flag: postFlags })
-    .from(postFlags)
-    .innerJoin(posts, and(eq(posts.orgId, postFlags.orgId), eq(posts.id, postFlags.postId)))
-    .where(
-      and(
-        eq(postFlags.orgId, orgId),
-        sql`${postFlags.id} in (
-          select ranked.id from (
-            select f.id, row_number() over (partition by p.space_id order by f.created_at, f.id) as rank
-            from post_flags f
-            join posts p on p.org_id = f.org_id and p.id = f.post_id
-            where f.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and f.resolved_at is null
-          ) ranked
-          where ranked.rank <= ${limit}
-        )`,
-      ),
-    )
-    .orderBy(asc(postFlags.createdAt), asc(postFlags.id));
-  return rows.map((row) => toFlag(row.flag));
-}
-
-export async function flaggedPostCounts(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-): Promise<Record<string, number>> {
-  if (spaceIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({
-      spaceId: posts.spaceId,
-      total: sql<number>`cast(count(distinct ${postFlags.postId}) as int)`,
-    })
-    .from(postFlags)
-    .innerJoin(posts, and(eq(posts.orgId, postFlags.orgId), eq(posts.id, postFlags.postId)))
-    .where(
-      and(
-        eq(postFlags.orgId, orgId),
-        inArray(posts.spaceId, spaceIds),
-        isNull(postFlags.resolvedAt),
-      ),
-    )
-    .groupBy(posts.spaceId);
-  return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
-}
-
 export async function resolvePostFlags(
   db: DbExecutor,
   orgId: string,
   postId: string,
   resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
-): Promise<void> {
-  await db
+): Promise<number> {
+  const rows = await db
     .update(postFlags)
     .set({
       resolvedAt: resolved.resolvedAt,
@@ -555,7 +305,9 @@ export async function resolvePostFlags(
     })
     .where(
       and(eq(postFlags.orgId, orgId), eq(postFlags.postId, postId), isNull(postFlags.resolvedAt)),
-    );
+    )
+    .returning({ id: postFlags.id });
+  return rows.length;
 }
 
 export async function topicsInUse(
@@ -584,27 +336,20 @@ export async function assetsInUse(
   if (assetIds.length === 0) {
     return [];
   }
-  const [covers, attachments] = await Promise.all([
-    db
-      .selectDistinct({ assetId: posts.coverAssetId })
-      .from(posts)
-      .where(
-        and(
-          eq(posts.orgId, orgId),
-          sql`${posts.coverAssetId} = any(${sql.param(assetIds)}::text[])`,
-        ),
-      ),
-    db
-      .selectDistinct({ assetId: messageAttachments.assetId })
-      .from(messageAttachments)
-      .where(
-        and(
-          eq(messageAttachments.orgId, orgId),
-          sql`${messageAttachments.assetId} = any(${sql.param(assetIds)}::text[])`,
-        ),
-      ),
-  ]);
-  return [
-    ...new Set([...covers, ...attachments].flatMap((row) => (row.assetId ? [row.assetId] : []))),
-  ];
+  const result = await db.execute<{ asset_id: string }>(sql`
+    with ids as (select unnest(${sql.param(assetIds)}::text[]) as id)
+    select p.cover_asset_id as asset_id from posts p
+    join ids on ids.id = p.cover_asset_id
+    where p.org_id = ${orgId}
+    union
+    select ids.id from posts p
+    join ids on strpos(p.body, ids.id) > 0
+      and ids.id = any(regexp_split_to_array(p.body, '[^A-Za-z0-9_]+'))
+    where p.org_id = ${orgId}
+    union
+    select a.asset_id from message_attachments a
+    join ids on ids.id = a.asset_id
+    where a.org_id = ${orgId}
+  `);
+  return result.rows.map((row) => row.asset_id);
 }

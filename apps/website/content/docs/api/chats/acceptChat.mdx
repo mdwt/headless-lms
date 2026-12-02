@@ -1,5 +1,5 @@
 ---
-description: "POST /api/member/chats/{chatId}/accept. Accept a message request. Headless LMS Chats API reference."
+description: "POST /api/chats/{chatId}/accept. Accept a message request. Headless LMS Chats API reference."
 title: Accept a message request
 full: true
 _openapi:
@@ -11,7 +11,13 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: For the person the request was sent to. The chat opens for both sides.
+      - content: For the person a message request was sent to, while they are in the
+          chat and a member of its community; no permission is needed. 403 for
+          anyone else, the person who sent the request included. Opens the
+          pending direct chat for both people and emits
+          `discussion.chat.updated`. Returns the chat as `getChat` reads it
+          afterwards. 403 when you started the request, are not in the chat or
+          are not a member of its community. 404 when the chat does not exist.
           409 when the chat is not a pending request.
 ---
 
@@ -22,7 +28,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/member/chats/{chatId}/accept","method":"post"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/chats/{chatId}/accept","method":"post"}]} showDescription />
     </>
   );
 }

@@ -2,23 +2,19 @@
 import { z } from 'zod';
 import { domainSchema, emailSchema, roleKeySchema } from '@headless-lms/core/schemas';
 
-export const Invite = z.object({
-  id: z.string(),
-  orgUserId: z.string().describe('The invited person, for granting access and item roles'),
-  email: z.string(),
-  roleKey: z.string(),
-  status: z.string(),
-  expiresAt: z.date().nullable(),
-  createdAt: z.date(),
-});
-export type Invite = z.infer<typeof Invite>;
-
 export const CreateInvite = z.object({
   email: emailSchema,
-  roleKey: roleKeySchema.default('member'),
+  roleKey: roleKeySchema
+    .default('member')
+    .describe('The org role the invite gives; `member` when left out.'),
   firstName: z.string().trim().min(1).optional(),
   lastName: z.string().trim().min(1).optional(),
-  sendEmail: z.boolean().default(true),
+  sendEmail: z
+    .boolean()
+    .default(true)
+    .describe(
+      'Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles.',
+    ),
   domain: domainSchema
     .optional()
     .describe(
@@ -27,7 +23,7 @@ export const CreateInvite = z.object({
 });
 export type CreateInvite = z.infer<typeof CreateInvite>;
 
-export const ResendInvite = z.object({
+export const ResendInvite = z.strictObject({
   domain: domainSchema
     .optional()
     .describe(
@@ -36,7 +32,9 @@ export const ResendInvite = z.object({
 });
 export type ResendInvite = z.infer<typeof ResendInvite>;
 
-export const InviteTokenParam = z.object({ token: z.string().min(1) });
+export const InviteTokenParam = z.object({
+  token: z.string().min(1).describe('The invite token from the invitation link.'),
+});
 export type InviteTokenParam = z.infer<typeof InviteTokenParam>;
 
 /** Everything the invite landing page needs to render: who the invitation is

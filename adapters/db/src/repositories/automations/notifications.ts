@@ -1,22 +1,5 @@
-import {
-  and,
-  arrayOverlaps,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import type {
-  ListedNotification,
-  NewDelivery,
-  NewNotification,
-  NotificationPage,
-  UnreadCounts,
-} from "@headless-lms/core/automations";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import type { NewDelivery, NewNotification } from "@headless-lms/core/automations";
 import type {
   Delivery,
   NotificationFilter,
@@ -25,6 +8,7 @@ import type {
 } from "@headless-lms/core/types";
 import type { DbExecutor } from "../../client.js";
 import { notificationDeliveries, notifications } from "../../schema/automations.js";
+import { notificationFilter } from "../../sql/notification-filter.js";
 
 const n = notifications;
 const d = notificationDeliveries;
@@ -69,30 +53,21 @@ function toDelivery(row: DeliveryRow): Delivery {
 }
 
 function listed(orgId: string, userId: string, filter: NotificationFilter): SQL[] {
-  const conditions: SQL[] = [eq(n.orgId, orgId), eq(n.userId, userId), eq(n.inApp, true)];
-  if (filter.scope === "org") {
-    conditions.push(isNull(n.communityId));
-  }
-  if (filter.scope === "community") {
-    conditions.push(isNotNull(n.communityId));
-  }
-  if (filter.communityId !== undefined) {
-    const community = eq(n.communityId, filter.communityId);
-    conditions.push(filter.includeOrg ? or(community, isNull(n.communityId))! : community);
-  }
-  if (filter.category && filter.category.length > 0) {
-    conditions.push(inArray(n.category, filter.category));
-  }
-  if (filter.reason && filter.reason.length > 0) {
-    conditions.push(arrayOverlaps(n.reasons, filter.reason));
-  }
-  if (filter.type && filter.type.length > 0) {
-    conditions.push(inArray(n.type, filter.type));
-  }
-  if (filter.unread === true) {
-    conditions.push(isNull(n.readAt));
-  }
-  return conditions;
+  return [
+    eq(n.orgId, orgId),
+    eq(n.userId, userId),
+    eq(n.inApp, true),
+    ...notificationFilter(
+      {
+        communityId: sql`${n.communityId}`,
+        category: sql`${n.category}`,
+        reasons: sql`${n.reasons}`,
+        type: sql`${n.type}`,
+        readAt: sql`${n.readAt}`,
+      },
+      filter,
+    ),
+  ];
 }
 
 export async function insertNotifications(
@@ -215,81 +190,6 @@ export async function markDeliveryFailed(
     .update(d)
     .set({ status: "failed", lastError: error })
     .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), eq(d.status, "pending")));
-}
-
-export async function listNotifications(
-  db: DbExecutor,
-  orgId: string,
-  userId: string,
-  filter: NotificationFilter,
-  page: { page: number; pageSize: number },
-): Promise<NotificationPage> {
-  const where = and(...listed(orgId, userId, filter));
-  const [rows, counts] = await Promise.all([
-    db
-      .select()
-      .from(n)
-      .where(where)
-      .orderBy(desc(n.createdAt), desc(n.id))
-      .limit(page.pageSize)
-      .offset((page.page - 1) * page.pageSize),
-    db
-      .select({
-        total: sql<number>`count(*)::int`,
-        unread: sql<number>`(count(*) filter (where ${n.readAt} is null))::int`,
-      })
-      .from(n)
-      .where(where),
-  ]);
-  return {
-    items: rows.map((row) => ({ ...toStored(row), readAt: row.readAt })),
-    total: Number(counts[0]?.total ?? 0),
-    unreadCount: Number(counts[0]?.unread ?? 0),
-  };
-}
-
-export async function findNotification(
-  db: DbExecutor,
-  orgId: string,
-  userId: string,
-  notificationId: string,
-): Promise<ListedNotification | null> {
-  const [row] = await db
-    .select()
-    .from(n)
-    .where(
-      and(eq(n.orgId, orgId), eq(n.userId, userId), eq(n.id, notificationId), eq(n.inApp, true)),
-    )
-    .limit(1);
-  return row ? { ...toStored(row), readAt: row.readAt } : null;
-}
-
-export async function unreadCounts(
-  db: DbExecutor,
-  orgId: string,
-  userId: string,
-  communityIds: string[],
-): Promise<UnreadCounts> {
-  const unread = and(eq(n.orgId, orgId), eq(n.userId, userId), eq(n.inApp, true), isNull(n.readAt));
-  const [org, communities] = await Promise.all([
-    db
-      .select({ unread: sql<number>`count(*)::int` })
-      .from(n)
-      .where(and(unread, isNull(n.communityId))),
-    communityIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select({ communityId: n.communityId, unread: sql<number>`count(*)::int` })
-          .from(n)
-          .where(and(unread, inArray(n.communityId, communityIds)))
-          .groupBy(n.communityId),
-  ]);
-  return {
-    org: Number(org[0]?.unread ?? 0),
-    communities: communities.flatMap((row) =>
-      row.communityId ? [{ communityId: row.communityId, unread: Number(row.unread) }] : [],
-    ),
-  };
 }
 
 export async function markRead(

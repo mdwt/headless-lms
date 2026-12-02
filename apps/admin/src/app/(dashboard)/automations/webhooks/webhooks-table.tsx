@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { AutomationTriggerInfo, ListParams, Webhook } from "@/lib/api/types";
 
@@ -51,10 +52,15 @@ function WebhooksTableInner({
       startTransition(async () => {
         applyOptimistic({ id: w.id, enabled });
         try {
-          await updateWebhookAction(w.id, { enabled });
+          const saved = await updateWebhookAction(w.id, { enabled });
+          if (isRefusal(saved)) {
+            toast.error("Couldn't update webhook", { description: saved.refused });
+            return;
+          }
           toast.success(enabled ? "Webhook enabled" : "Webhook disabled");
-        } catch (err) {
-          toast.error("Couldn't update webhook", { description: (err as Error).message });
+        } catch (e) {
+          unstable_rethrow(e);
+          toast.error("Couldn't update webhook", { description: UNREACHABLE });
         }
       });
     },
@@ -71,11 +77,16 @@ function WebhooksTableInner({
     const target = deleteTarget;
     startTransition(async () => {
       try {
-        await deleteWebhookAction(target.id);
+        const refusal = await deleteWebhookAction(target.id);
+        if (refusal) {
+          toast.error("Couldn't delete webhook", { description: refusal.refused });
+          return;
+        }
         toast.success("Webhook deleted");
         setDeleteTarget(null);
-      } catch (err) {
-        toast.error("Couldn't delete webhook", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't delete webhook", { description: UNREACHABLE });
       }
     });
   }, [deleteTarget]);

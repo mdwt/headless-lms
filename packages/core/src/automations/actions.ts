@@ -90,6 +90,38 @@ function isEmailTemplateId(value: unknown): value is EmailTemplateId {
   return typeof value === 'string' && value in ALL_EMAIL_TEMPLATE_IDS;
 }
 
+type SendEmailPlan =
+  | {
+      template: EmailTemplateId;
+      derivation: NonNullable<SendEmailDerivations[EmailTemplateId]>;
+    }
+  | { refusal: string };
+
+function planSendEmail(template: unknown, eventType: string): SendEmailPlan {
+  if (!isEmailTemplateId(template)) {
+    return { refusal: `sendEmail: unknown template "${String(template)}"` };
+  }
+  const derivation = SEND_EMAIL_DERIVATIONS[template];
+  if (!derivation || !derivation.triggers.includes(eventType)) {
+    return {
+      refusal: `sendEmail: template "${template}" cannot be derived from event "${eventType}"`,
+    };
+  }
+  return { template, derivation };
+}
+
+export function sendableTemplates(eventType: string): EmailTemplateId[] {
+  return Object.entries(SEND_EMAIL_DERIVATIONS)
+    .filter(([, derivation]) => derivation?.triggers.includes(eventType))
+    .map(([template]) => template)
+    .filter(isEmailTemplateId);
+}
+
+export function sendEmailRefusal(template: unknown, eventType: string): string | undefined {
+  const plan = planSendEmail(template, eventType);
+  return 'refusal' in plan ? plan.refusal : undefined;
+}
+
 /** Throws on any failure but a partial fan-out — the engine owns retry policy and failure bookkeeping. */
 export async function executeAction(
   action: AutomationAction,
@@ -98,16 +130,11 @@ export async function executeAction(
 ): Promise<ActionOutcome> {
   switch (action.type) {
     case 'sendEmail': {
-      const template = action.input['template'];
-      if (!isEmailTemplateId(template)) {
-        throw new ActionFailedError(`sendEmail: unknown template "${String(template)}"`);
+      const plan = planSendEmail(action.input['template'], event.type);
+      if ('refusal' in plan) {
+        throw new ActionFailedError(plan.refusal);
       }
-      const derivation = SEND_EMAIL_DERIVATIONS[template];
-      if (!derivation || !derivation.triggers.includes(event.type)) {
-        throw new ActionFailedError(
-          `sendEmail: template "${template}" cannot be derived from event "${event.type}"`,
-        );
-      }
+      const { template, derivation } = plan;
       const derived = await derivation.derive(event, { ...deps, actionInput: action.input });
       if (!derived) {
         throw new ActionFailedError(
@@ -252,9 +279,12 @@ async function deliverWebhook(
       orgId: event.orgId,
       automationId: deps.automationId,
       eventId: event.id,
-      err,
+      reason: err instanceof Error ? err.message : String(err),
     });
-    throw new ActionFailedError(`${DELIVER_WEBHOOK_ACTION}: the endpoint could not be reached`);
+    throw new ActionFailedError(
+      `${DELIVER_WEBHOOK_ACTION}: the endpoint could not be reached`,
+      true,
+    );
   }
   if (response.status < 200 || response.status >= 300) {
     throw new ActionFailedError(`${DELIVER_WEBHOOK_ACTION}: endpoint responded ${response.status}`);

@@ -17,7 +17,7 @@ import { CommentBody } from "./_components/comment-body";
 import { ModerationRow } from "./_components/moderation-row";
 import { RowActions } from "./_components/row-actions";
 import { SelectionBar, SelectionProvider } from "./_components/selection";
-import { fullName } from "@/lib/format";
+import { authorName } from "@/lib/format";
 
 export default async function CourseCommentsTab({
   params,
@@ -54,7 +54,7 @@ export default async function CourseCommentsTab({
           path={path}
           search={search}
           status={listParams.filters?.status?.[0] ?? ""}
-          reported={listParams.filters?.reported?.[0] ?? ""}
+          flagged={listParams.filters?.flagged?.[0] ?? ""}
           counts={counts}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -73,15 +73,17 @@ export default async function CourseCommentsTab({
               <ModerationRow
                 key={comment.id}
                 id={comment.id}
-                authorName={fullName(comment.author)}
-                authorImage={comment.author.image}
-                flagged={comment.reports.length > 0}
+                authorName={authorName(comment.author)}
+                authorImage={comment.author?.image ?? null}
+                flagged={comment.flags.length > 0}
                 removed={comment.status === "removed"}
                 actions={
                   <RowActions
                     id={comment.id}
+                    activityId={comment.activity?.id ?? null}
+                    replyTo={comment.parentId ?? comment.id}
                     status={comment.status}
-                    flagged={comment.reports.length > 0}
+                    flagged={comment.flags.length > 0}
                   />
                 }
               >

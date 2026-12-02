@@ -7,12 +7,13 @@ import {
   courseSchema,
   downloadAssetSchema,
   downloadSchema,
+  eventAssetSchema,
   eventLeadSchema,
   eventSchema,
   idSchema,
   moduleSchema,
-  spaceDetailSchema,
-  spaceLinkViewSchema,
+  spaceAggregateSchema,
+  spaceLinkListItemSchema,
 } from '../types/schemas/index.js';
 import { defineEvent, type EventOf, type EventOfValues } from '../shared/ports.js';
 
@@ -24,6 +25,13 @@ const downloadAssetsEventSchema = z
   .object({
     downloadId: idSchema,
     assets: z.array(downloadAssetSchema),
+  })
+  .strict();
+
+const eventAssetsEventSchema = z
+  .object({
+    eventId: idSchema,
+    assets: z.array(eventAssetSchema),
   })
   .strict();
 
@@ -117,8 +125,13 @@ const publicDownloadAssets = z.object({
   assets: z.array(publicDownloadAsset),
 });
 
-const eventSpaceSchema = spaceDetailSchema.extend({
-  links: z.array(spaceLinkViewSchema.partial({ type: true, title: true })),
+const publicEventAssets = z.object({
+  eventId: idSchema,
+  assets: z.array(eventAssetSchema.strip()),
+});
+
+const eventSpaceSchema = spaceAggregateSchema.extend({
+  links: z.array(spaceLinkListItemSchema.partial({ type: true, title: true })),
 });
 
 export const contentEvents = {
@@ -236,6 +249,30 @@ export const contentEvents = {
     data: downloadAssetsEventSchema,
     publicData: publicDownloadAssets,
   }),
+  eventAssetAdded: defineEvent({
+    type: 'content.event.asset.added',
+    version: 1,
+    data: eventAssetsEventSchema,
+    publicData: publicEventAssets,
+  }),
+  eventAssetRemoved: defineEvent({
+    type: 'content.event.asset.removed',
+    version: 1,
+    data: eventAssetsEventSchema,
+    publicData: publicEventAssets,
+  }),
+  eventAssetRenamed: defineEvent({
+    type: 'content.event.asset.renamed',
+    version: 1,
+    data: eventAssetsEventSchema,
+    publicData: publicEventAssets,
+  }),
+  eventAssetsReordered: defineEvent({
+    type: 'content.event.assets.reordered',
+    version: 1,
+    data: eventAssetsEventSchema,
+    publicData: publicEventAssets,
+  }),
   bundleCreated: defineEvent({
     type: 'content.bundle.created',
     version: 1,
@@ -348,6 +385,10 @@ export type DownloadAssetAdded = EventOf<typeof contentEvents.downloadAssetAdded
 export type DownloadAssetRemoved = EventOf<typeof contentEvents.downloadAssetRemoved>;
 export type DownloadAssetRenamed = EventOf<typeof contentEvents.downloadAssetRenamed>;
 export type DownloadAssetsReordered = EventOf<typeof contentEvents.downloadAssetsReordered>;
+export type EventAssetAdded = EventOf<typeof contentEvents.eventAssetAdded>;
+export type EventAssetRemoved = EventOf<typeof contentEvents.eventAssetRemoved>;
+export type EventAssetRenamed = EventOf<typeof contentEvents.eventAssetRenamed>;
+export type EventAssetsReordered = EventOf<typeof contentEvents.eventAssetsReordered>;
 export type BundleCreated = EventOf<typeof contentEvents.bundleCreated>;
 export type BundleUpdated = EventOf<typeof contentEvents.bundleUpdated>;
 export type BundleDeleted = EventOf<typeof contentEvents.bundleDeleted>;

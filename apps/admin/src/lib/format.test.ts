@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { personLines } from "./format";
+import { personLines, withMentionNames } from "./format";
 
 describe("personLines", () => {
   it("shows a named person's name with the address under it", () => {
@@ -24,5 +24,22 @@ describe("personLines", () => {
       name: "Student",
       email: null,
     });
+  });
+});
+
+describe("withMentionNames", () => {
+  it("shows each mention token as the name of the person it mentions", () => {
+    expect(
+      withMentionNames("Thanks <@ou_emma> and <@ou_james>, see <@ou_emma>", [
+        { orgUserId: "ou_emma", name: "Emma Adams" },
+        { orgUserId: "ou_james", name: "James Park" },
+      ]),
+    ).toBe("Thanks @Emma Adams and @James Park, see @Emma Adams");
+  });
+
+  it("shows a person no longer in the organization as a deleted user", () => {
+    expect(withMentionNames("What do you think <@orm_gone>?", [])).toBe(
+      "What do you think @Deleted user?",
+    );
   });
 });
