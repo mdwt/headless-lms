@@ -1,5 +1,11 @@
 # @headless-lms/editor
 
+## 0.2.2
+
+### Patch Changes
+
+- [#141](https://github.com/mdwt/headless-lms/pull/141) [`08c6c39`](https://github.com/mdwt/headless-lms/commit/08c6c39daa1d720fe411daffd0d407bfe1850b2c) Thanks [@mdwt](https://github.com/mdwt)! - The `uploadMedia` prop's description names `POST /api/assets`, the route uploads now use.
+
 ## 0.2.1
 
 ### Patch Changes
