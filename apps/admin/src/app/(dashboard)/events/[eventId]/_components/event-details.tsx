@@ -27,12 +27,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError } from "@/lib/api/http";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { EventItem } from "@/lib/api/types";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { uploadToLibrary } from "../../../media/upload-to-storage";
 import { updateEventAction, type EventPatch } from "../../actions";
 import {
   TYPE_LABEL,
@@ -193,16 +191,12 @@ function CoverField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
-        contentId: eventId,
-      });
-      if (isRefusal(ticket)) throw new Error(ticket.refused);
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      if (isRefusal(asset)) throw new Error(asset.refused);
-      const saved = await updateEventAction(eventId, { thumbnailAssetId: ticket.asset.id });
+      const asset = await uploadToLibrary(file, { contentId: eventId });
+      if (isRefusal(asset)) {
+        toast.error("Couldn't update cover", { description: asset.refused });
+        return;
+      }
+      const saved = await updateEventAction(eventId, { thumbnailAssetId: asset.id });
       if (isRefusal(saved)) {
         toast.error("Couldn't update cover", { description: saved.refused });
         return;
@@ -212,9 +206,7 @@ function CoverField({
       router.refresh();
     } catch (e) {
       unstable_rethrow(e);
-      toast.error("Couldn't update cover", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
-      });
+      toast.error("Couldn't update cover", { description: UNREACHABLE });
     } finally {
       setUploading(false);
     }

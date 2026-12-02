@@ -13,12 +13,10 @@ import { SettingsSection, SettingsSurface } from "@/components/forms/settings-se
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError } from "@/lib/api/http";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Download } from "@/lib/api/types";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { uploadToLibrary } from "../../../media/upload-to-storage";
 import { updateDownloadAction } from "../../actions";
 
 const schema = z.object({
@@ -136,18 +134,14 @@ function ThumbnailField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
-        contentId: downloadId,
-      });
-      if (isRefusal(ticket)) throw new Error(ticket.refused);
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      if (isRefusal(asset)) throw new Error(asset.refused);
+      const asset = await uploadToLibrary(file, { contentId: downloadId });
+      if (isRefusal(asset)) {
+        toast.error("Couldn't update thumbnail", { description: asset.refused });
+        return;
+      }
       // Thumbnail-only patch: omit every other field so a concurrent edit to
       // the title/category/description elsewhere isn't clobbered.
-      const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: ticket.asset.id });
+      const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: asset.id });
       if (isRefusal(saved)) {
         toast.error("Couldn't update thumbnail", { description: saved.refused });
         return;
@@ -157,9 +151,7 @@ function ThumbnailField({
       router.refresh();
     } catch (e) {
       unstable_rethrow(e);
-      toast.error("Couldn't update thumbnail", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
-      });
+      toast.error("Couldn't update thumbnail", { description: UNREACHABLE });
     } finally {
       setUploading(false);
     }

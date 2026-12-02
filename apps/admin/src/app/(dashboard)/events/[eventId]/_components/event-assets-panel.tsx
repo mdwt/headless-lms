@@ -36,14 +36,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ApiError } from "@/lib/api/http";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { formatBytes } from "@/lib/format";
 import type { EventFile } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { uploadToLibrary } from "../../../media/upload-to-storage";
 import {
   addEventAssetAction,
   removeEventAssetAction,
@@ -243,16 +241,12 @@ export function EventFilesPanel({
   async function onFileSelected(file: File) {
     setAdding(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
-        contentId: eventId,
-      });
-      if (isRefusal(ticket)) throw new Error(ticket.refused);
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      const confirmed = await confirmAssetAction(ticket.asset.id);
-      if (isRefusal(confirmed)) throw new Error(confirmed.refused);
-      const updated = await addEventAssetAction(eventId, ticket.asset.id);
+      const confirmed = await uploadToLibrary(file, { contentId: eventId });
+      if (isRefusal(confirmed)) {
+        toast.error("Couldn't add file", { description: confirmed.refused });
+        return;
+      }
+      const updated = await addEventAssetAction(eventId, confirmed.id);
       if (isRefusal(updated)) {
         toast.error("Couldn't add file", { description: updated.refused });
         return;
@@ -261,9 +255,7 @@ export function EventFilesPanel({
       toast.success("File added");
     } catch (e) {
       unstable_rethrow(e);
-      toast.error("Couldn't add file", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
-      });
+      toast.error("Couldn't add file", { description: UNREACHABLE });
     } finally {
       setAdding(false);
     }

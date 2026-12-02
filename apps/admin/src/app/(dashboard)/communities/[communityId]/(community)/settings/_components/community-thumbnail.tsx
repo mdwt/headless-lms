@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
-import { confirmAssetAction, requestUploadAction } from "@/app/(dashboard)/media/actions";
-import { putToStorage } from "@/app/(dashboard)/media/upload-to-storage";
+import { uploadToLibrary } from "@/app/(dashboard)/media/upload-to-storage";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
@@ -72,20 +71,21 @@ export function CommunityThumbnail({
     setBusy("upload");
     setProgress(0);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type,
+      const asset = await uploadToLibrary(file, {
         contentId: communityId,
+        onProgress: setProgress,
       });
-      if (isRefusal(ticket)) throw new Error(ticket.refused);
-      await putToStorage(ticket.uploadUrl, ticket.headers, file, setProgress);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      if (isRefusal(asset)) throw new Error(asset.refused);
-      if (!asset.url) throw new Error(`${file.name} has not finished uploading`);
+      if (isRefusal(asset) || !asset.url) {
+        toast.error("Upload failed", {
+          description: isRefusal(asset) ? asset.refused : `${file.name} has not finished uploading`,
+        });
+        setBusy(null);
+        return;
+      }
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
       unstable_rethrow(err);
-      toast.error("Upload failed", { description: (err as Error).message });
+      toast.error("Upload failed", { description: UNREACHABLE });
       setBusy(null);
     }
   }

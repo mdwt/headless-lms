@@ -13,7 +13,6 @@ import {
 import { CheckCircle2, Loader2, Search, Upload, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { ApiError } from "@/lib/api/http";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Asset, AssetKind, ListParams } from "@/lib/api/types";
@@ -27,8 +26,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
-import { confirmAssetAction, deleteAssetAction, requestUploadAction } from "./actions";
-import { putToStorage } from "./upload-to-storage";
+import { deleteAssetAction } from "./actions";
+import { uploadToLibrary } from "./upload-to-storage";
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "All", value: "all" },
@@ -104,19 +103,9 @@ function MediaViewInner({
       // with progress) -> confirm (server, revalidates the list).
       startUpload(async () => {
         try {
-          const ticket = await requestUploadAction({
-            filename: file.name,
-            contentType: file.type || "application/octet-stream",
+          const confirmed = await uploadToLibrary(file, {
+            onProgress: (f) => patchUpload(id, { progress: f }),
           });
-          if (isRefusal(ticket)) {
-            patchUpload(id, { status: "error" });
-            toast.error("Upload failed", { description: ticket.refused });
-            return;
-          }
-          await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file, (f) =>
-            patchUpload(id, { progress: f }),
-          );
-          const confirmed = await confirmAssetAction(ticket.asset.id);
           if (isRefusal(confirmed)) {
             patchUpload(id, { status: "error" });
             toast.error("Upload failed", { description: confirmed.refused });
@@ -128,9 +117,7 @@ function MediaViewInner({
         } catch (e) {
           unstable_rethrow(e);
           patchUpload(id, { status: "error" });
-          toast.error("Upload failed", {
-            description: e instanceof ApiError ? e.message : file.name,
-          });
+          toast.error("Upload failed", { description: UNREACHABLE });
         }
       });
     }

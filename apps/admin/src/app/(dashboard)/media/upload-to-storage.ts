@@ -9,6 +9,10 @@
  */
 
 import { ApiError } from "@/lib/api/http";
+import { isRefusal, type Refusal } from "@/lib/api/refusal";
+import type { Asset } from "@/lib/api/types";
+
+import { confirmAssetAction, requestUploadAction } from "./actions";
 
 /**
  * PUT the file straight to object storage using the presigned URL + headers
@@ -35,4 +39,23 @@ export function putToStorage(
       reject(new ApiError(0, "Couldn't reach storage (check the bucket's CORS configuration)"));
     xhr.send(file);
   });
+}
+
+export async function uploadToLibrary(
+  file: File,
+  options: { contentId?: string; onProgress?: (fraction: number) => void } = {},
+): Promise<Asset | Refusal> {
+  const ticket = await requestUploadAction({
+    filename: file.name,
+    contentType: file.type || "application/octet-stream",
+    ...(options.contentId && { contentId: options.contentId }),
+  });
+  if (isRefusal(ticket)) return ticket;
+  try {
+    await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file, options.onProgress);
+  } catch (err) {
+    if (err instanceof ApiError) return { refused: err.message };
+    throw err;
+  }
+  return confirmAssetAction(ticket.asset.id);
 }

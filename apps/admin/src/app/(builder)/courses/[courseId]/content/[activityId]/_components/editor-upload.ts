@@ -10,26 +10,24 @@
  * activity serve its URL in `files`.
  */
 
+import { unstable_rethrow } from "next/navigation";
 import type { UploadedEditorFile } from "@headless-lms/editor";
 
-import { confirmAssetAction, requestUploadAction } from "@/app/(dashboard)/media/actions";
-import { putToStorage } from "@/app/(dashboard)/media/upload-to-storage";
-import { isRefusal } from "@/lib/api/refusal";
+import { uploadToLibrary } from "@/app/(dashboard)/media/upload-to-storage";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 export async function uploadEditorFile(
   courseId: string,
   file: File,
   opts: { onProgress?: (fraction: number) => void } = {},
 ): Promise<UploadedEditorFile> {
-  const ticket = await requestUploadAction({
-    filename: file.name,
-    contentType: file.type || "application/octet-stream",
+  const asset = await uploadToLibrary(file, {
     contentId: courseId,
+    onProgress: opts.onProgress,
+  }).catch((err: unknown) => {
+    unstable_rethrow(err);
+    throw new Error(UNREACHABLE);
   });
-  if (isRefusal(ticket)) throw new Error(ticket.refused);
-
-  await putToStorage(ticket.uploadUrl, ticket.headers, file, opts.onProgress);
-  const asset = await confirmAssetAction(ticket.asset.id);
   if (isRefusal(asset)) throw new Error(asset.refused);
   if (!asset.url) {
     throw new Error(`${file.name} has not finished uploading`);
