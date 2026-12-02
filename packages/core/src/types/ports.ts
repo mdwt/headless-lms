@@ -15,10 +15,6 @@ export interface EmailMessage {
   text: string;
   /** Optional rendered HTML body; transports fall back to text when absent. */
   html?: string;
-  /**
-   * Display name for the From line. Transports keep the installation's sender
-   * address and use this name when set; without it they keep the configured sender.
-   */
   fromName?: string;
 }
 

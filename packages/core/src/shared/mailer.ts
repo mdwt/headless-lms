@@ -73,7 +73,6 @@ export function isEmailRenderError(err: unknown): err is EmailRenderError {
   return err instanceof Error && err.name === 'EmailRenderError';
 }
 
-/** The address in a configured sender (`Name <addr>` or a bare address). */
 export function emailAddress(from: string): string {
   const open = from.lastIndexOf('<');
   const close = from.lastIndexOf('>');
@@ -83,10 +82,6 @@ export function emailAddress(from: string): string {
   return from.trim();
 }
 
-/**
- * Builds a From value: the installation's address with `fromName` as the
- * display name, or the configured sender unchanged when no name is given.
- */
 export function emailFrom(configured: string, fromName?: string): string {
   const name = fromName?.trim();
   if (!name) {
