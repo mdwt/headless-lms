@@ -7,10 +7,17 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { jsonSchemaTransform, jsonSchemaTransformObject } from 'fastify-type-provider-zod';
 import type { ServerConfig } from '../config.js';
-import { ErrorBody, ValidationErrorBody } from '../schemas/shared.js';
+import {
+  ErrorBody,
+  PayloadTooLargeBody,
+  UnsupportedMediaTypeBody,
+  ValidationErrorBody,
+} from '../schemas/shared.js';
 import pkg from '../../../package.json' with { type: 'json' };
 
 const PUBLIC_ROUTES = new Set(['GET /api/organizations/invites/:token', 'GET /api/app']);
+
+export const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 type RouteSchema = {
   body?: unknown;
@@ -33,6 +40,10 @@ function withDefaultResponses(
   }
   if (!PUBLIC_ROUTES.has(`${method} ${url}`) && !response['401']) {
     response['401'] = ErrorBody;
+  }
+  if (BODY_METHODS.has(method)) {
+    response['413'] ??= PayloadTooLargeBody;
+    response['415'] ??= UnsupportedMediaTypeBody;
   }
   if (!response['500']) {
     response['500'] = ErrorBody;

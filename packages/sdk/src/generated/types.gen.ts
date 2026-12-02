@@ -75,6 +75,22 @@ export type UpdateOrganizationErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -146,6 +162,22 @@ export type CreateOrganizationErrors = {
    * Default Response
    */
   401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -305,6 +337,22 @@ export type TransferOwnershipErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -552,6 +600,22 @@ export type CreateRoleErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -718,6 +782,22 @@ export type DeleteRoleErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -982,6 +1062,22 @@ export type UpdateRoleErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -1148,6 +1244,22 @@ export type ResetRoleErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -1530,6 +1642,22 @@ export type RemovePersonErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -1771,6 +1899,22 @@ export type SetOrgRoleErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -1927,6 +2071,22 @@ export type UnassignRoleErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -2101,6 +2261,22 @@ export type AssignRoleErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -2407,6 +2583,22 @@ export type CreateInviteErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -2577,6 +2769,22 @@ export type ResendInviteErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -2643,6 +2851,22 @@ export type CancelInviteErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -2764,6 +2988,22 @@ export type AcceptInviteErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -2950,6 +3190,22 @@ export type ResetOrgNotificationCategoriesErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -3126,6 +3382,22 @@ export type ReplaceOrgNotificationCategoriesErrors = {
    * Default Response
    */
   403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -3408,6 +3680,22 @@ export type CreateAppErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -3498,6 +3786,22 @@ export type DeleteAppErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -3598,6 +3902,22 @@ export type UpdateAppErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -3988,6 +4308,22 @@ export type CreateCourseErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -4131,6 +4467,22 @@ export type DeleteCourseErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -4388,6 +4740,22 @@ export type UpdateCourseErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -4697,6 +5065,22 @@ export type CreateCommunityErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -4817,6 +5201,22 @@ export type DeleteCommunityErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -5070,6 +5470,22 @@ export type UpdateCommunityErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -5190,6 +5606,22 @@ export type ResetCommunityNotificationCategoriesErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -5412,6 +5844,22 @@ export type ReplaceCommunityNotificationCategoriesErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -5834,6 +6282,22 @@ export type CreateSpaceErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -6009,6 +6473,22 @@ export type ReorderSpacesErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -6166,6 +6646,22 @@ export type DeleteSpaceErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -6443,6 +6939,22 @@ export type UpdateSpaceErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -6624,6 +7136,22 @@ export type SetSpaceTopicsErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -6796,6 +7324,22 @@ export type SetSpaceSubscriptionErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -6876,6 +7420,22 @@ export type AddSpaceLinkErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -7042,6 +7602,22 @@ export type RemoveSpaceLinkErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -7217,6 +7793,22 @@ export type ReorderSpaceLinksErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -7718,6 +8310,22 @@ export type AddSpaceMemberErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -7857,6 +8465,22 @@ export type InviteSpaceMemberErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -8009,6 +8633,22 @@ export type ApproveSpaceRequestErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -8156,6 +8796,22 @@ export type DeclineSpaceRequestErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -8234,6 +8890,22 @@ export type RemoveSpaceMemberErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -8377,6 +9049,22 @@ export type RequestSpaceMembershipErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -8526,6 +9214,22 @@ export type AcceptSpaceInviteErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -8669,6 +9373,22 @@ export type RefuseSpaceInviteErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -8743,6 +9463,22 @@ export type LeaveSpaceErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -8967,6 +9703,22 @@ export type CreateDownloadErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -9111,6 +9863,22 @@ export type DeleteDownloadErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -9356,6 +10124,22 @@ export type UpdateDownloadErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -9517,6 +10301,22 @@ export type AddDownloadAssetErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -9684,6 +10484,22 @@ export type ReorderDownloadAssetsErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -9834,6 +10650,22 @@ export type RemoveDownloadAssetErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -9993,6 +10825,22 @@ export type RenameDownloadAssetErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -10436,6 +11284,22 @@ export type CreateEventErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -10645,6 +11509,22 @@ export type DeleteEventErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -11032,6 +11912,22 @@ export type UpdateEventErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -11327,6 +12223,22 @@ export type CancelEventErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -11553,6 +12465,22 @@ export type AddEventAssetErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -11785,6 +12713,22 @@ export type ReorderEventAssetsErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -11999,6 +12943,22 @@ export type RemoveEventAssetErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -12222,6 +13182,22 @@ export type RenameEventAssetErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -12775,6 +13751,22 @@ export type CreateBundleErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -12863,6 +13855,22 @@ export type DeleteBundleErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -13034,6 +14042,22 @@ export type UpdateBundleErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -13132,6 +14156,22 @@ export type AddBundleItemErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -13224,6 +14264,22 @@ export type RemoveBundleItemErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -13420,6 +14476,22 @@ export type UpdateMemberProfileErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -13528,6 +14600,22 @@ export type ReportProgressErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -14284,6 +15372,22 @@ export type MarkMemberNotificationReadErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -14367,6 +15471,22 @@ export type MarkAllMemberNotificationsReadErrors = {
    * Default Response
    */
   403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -14608,6 +15728,22 @@ export type SetMemberCommunityNotificationSettingsErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -14896,6 +16032,22 @@ export type SetMemberNotificationSettingsErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   422: {
@@ -15144,6 +16296,22 @@ export type RegisterMemberDeviceErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   422: {
@@ -15259,6 +16427,22 @@ export type RemoveMemberDeviceErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -16038,6 +17222,22 @@ export type CreateActivityCommentErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -16557,6 +17757,22 @@ export type CreatePostCommentErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -16806,6 +18022,22 @@ export type EditCommentErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -17044,6 +18276,22 @@ export type RemoveCommentErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -17292,6 +18540,22 @@ export type RestoreCommentErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -17535,6 +18799,22 @@ export type ApproveCommentErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -17773,6 +19053,22 @@ export type ClearCommentReactionErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -18028,6 +19324,22 @@ export type SetCommentReactionErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -18277,6 +19589,22 @@ export type FlagCommentErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -18520,6 +19848,22 @@ export type ResolveCommentFlagsErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -18874,6 +20218,22 @@ export type CreateModuleErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -19084,6 +20444,22 @@ export type DeleteActivityErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -19323,6 +20699,22 @@ export type UpdateActivityErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -19431,6 +20823,22 @@ export type ReorderModulesErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -19529,6 +20937,22 @@ export type DeleteModuleErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -19634,6 +21058,22 @@ export type UpdateModuleErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -19750,6 +21190,22 @@ export type ReorderActivitiesErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -19873,6 +21329,22 @@ export type CreateActivityErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -20208,6 +21680,22 @@ export type GrantEntitlementErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -20445,6 +21933,22 @@ export type RevokeEntitlementErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -20748,6 +22252,22 @@ export type CreateAutomationErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -21010,6 +22530,22 @@ export type DeleteAutomationErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -21225,6 +22761,22 @@ export type UpdateAutomationErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -21668,6 +23220,22 @@ export type RerunAutomationRunErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -21941,6 +23509,22 @@ export type CreateWebhookErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -22040,6 +23624,22 @@ export type DeleteWebhookErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -22230,6 +23830,22 @@ export type UpdateWebhookErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -22403,6 +24019,22 @@ export type RotateWebhookSecretErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -23139,6 +24771,22 @@ export type RequestUploadErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -23283,6 +24931,22 @@ export type ConfirmAssetErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -23407,6 +25071,22 @@ export type DeleteAssetErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -23775,6 +25455,22 @@ export type ConnectIntegrationErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -23869,6 +25565,22 @@ export type DisconnectIntegrationErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -24055,6 +25767,22 @@ export type ConfigureConnectionErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -24156,6 +25884,22 @@ export type ReconnectIntegrationErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -24275,6 +26019,22 @@ export type InvokeConnectionActionErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -24716,6 +26476,22 @@ export type RevokeConnectedAppErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -24860,6 +26636,22 @@ export type CreateApiKeyErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -24955,6 +26747,22 @@ export type DeleteApiKeyErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -25343,6 +27151,22 @@ export type CreatePostErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -25863,6 +27687,22 @@ export type UpdatePostErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -26102,6 +27942,22 @@ export type SubmitPostErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -26351,6 +28207,22 @@ export type SchedulePostErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -26614,6 +28486,22 @@ export type UnschedulePostErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -26853,6 +28741,22 @@ export type ApprovePostErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -27102,6 +29006,22 @@ export type RemovePostErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -27341,6 +29261,22 @@ export type RestorePostErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -27590,6 +29526,22 @@ export type PinPostErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -27829,6 +29781,22 @@ export type UnpinPostErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -28078,6 +30046,22 @@ export type ClosePostCommentsErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -28318,6 +30302,22 @@ export type OpenPostCommentsErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -28572,6 +30572,22 @@ export type SetPostReactionPolicyErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -28805,6 +30821,22 @@ export type ClearPostReactionErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -29047,6 +31079,22 @@ export type SetPostReactionErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -29301,6 +31349,22 @@ export type SetPostSubscriptionErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -29367,6 +31431,22 @@ export type UnbookmarkPostErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -29443,6 +31523,22 @@ export type BookmarkPostErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -29514,6 +31610,22 @@ export type FlagPostErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -29755,6 +31867,22 @@ export type ResolvePostFlagsErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -31302,6 +33430,22 @@ export type StartDirectChatErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -31499,6 +33643,22 @@ export type StartGroupChatErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -31830,6 +33990,22 @@ export type UnblockMemberErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -31900,6 +34076,22 @@ export type BlockMemberErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -32178,6 +34370,22 @@ export type AddChatParticipantErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -32368,6 +34576,22 @@ export type LeaveChatErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -32442,6 +34666,22 @@ export type AcceptChatErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -32631,6 +34871,22 @@ export type SendChatTypingErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -32926,6 +35182,22 @@ export type SendChatMessageErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -33114,6 +35386,22 @@ export type MarkChatReadErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -33195,6 +35483,22 @@ export type SetChatSubscriptionErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -33266,6 +35570,22 @@ export type LockChatErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -33332,6 +35652,22 @@ export type UnlockChatErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -33411,6 +35747,22 @@ export type DeleteChatMessageErrors = {
    * Default Response
    */
   409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -33610,6 +35962,22 @@ export type EditChatMessageErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -33788,6 +36156,22 @@ export type ClearMessageReactionErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -33983,6 +36367,22 @@ export type SetMessageReactionErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -34172,6 +36572,22 @@ export type FlagMessageErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -34355,6 +36771,22 @@ export type ResolveMessageFlagsErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;
@@ -34633,6 +37065,22 @@ export type CreatePlatformOrganizationErrors = {
     requestId?: string;
   };
   /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * Default Response
    */
   500: {
@@ -34750,6 +37198,22 @@ export type CreatePlatformApiKeyErrors = {
    * Default Response
    */
   404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
     error: string;
     message?: string;
     requestId?: string;

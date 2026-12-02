@@ -26,6 +26,14 @@ export const ValidationErrorBody = ErrorBody.extend({
 });
 export type ValidationErrorBody = z.infer<typeof ValidationErrorBody>;
 
+export const PayloadTooLargeBody = ErrorBody.describe(
+  'The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.',
+);
+
+export const UnsupportedMediaTypeBody = ErrorBody.describe(
+  'The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.',
+);
+
 export const UnavailableErrorBody = ErrorBody.extend({
   details: z
     .record(z.string(), z.string())

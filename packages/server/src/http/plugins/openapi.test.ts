@@ -6,15 +6,21 @@ import type { ServerConfig } from '../config.js';
 import { registerRoutes } from '../routes.js';
 import { registerAuth } from './auth.js';
 import { registerOpenApi } from './openapi.js';
+import { errorHandler } from './error-handler.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 
 type Operation = {
+  method: string;
   operationId?: string;
+  parameters?: unknown[];
   tags?: string[];
   summary?: string;
   description?: string;
   requestBody?: { content: Record<string, { schema: unknown }> };
-  responses: Record<string, { content?: Record<string, { schema: JsonSchema }> }>;
+  responses: Record<
+    string,
+    { description?: string; content?: Record<string, { schema: JsonSchema }> }
+  >;
 };
 type JsonSchema = {
   type?: string;
@@ -44,6 +50,8 @@ const STAFFLESS = new Set([
   'getPlatformOrganization',
 ]);
 
+const PUBLIC = new Set(['getInvite', 'getApp']);
+
 const anything: unknown = new Proxy(() => anything, { get: () => anything });
 
 let app: FastifyInstance;
@@ -72,7 +80,9 @@ beforeAll(async () => {
   document = app.swagger() as unknown as Document;
   operations = Object.entries(document.paths)
     .filter(([path]) => path.startsWith('/api/') && !path.startsWith('/api/auth/'))
-    .flatMap(([, methods]) => Object.values(methods));
+    .flatMap(([, methods]) =>
+      Object.entries(methods).map(([method, op]) => ({ ...op, method: method.toUpperCase() })),
+    );
   declaredTags = new Set(document.tags.map((tag) => tag.name));
 });
 
@@ -256,6 +266,57 @@ describe('the OpenAPI contract', () => {
     expect(post.properties!.extra).toEqual({
       description: 'Free-form JSON the author stored with the post.',
       allOf: [{ $ref: '#/components/schemas/JsonValue' }],
+    });
+  });
+
+  it('declares every status the server can send', async () => {
+    const probe = Fastify();
+    probe.setErrorHandler(errorHandler);
+    const methods = [...new Set(operations.map((op) => op.method))];
+    for (const method of methods) {
+      probe.route({ method: method as 'GET', url: '/probe', handler: async () => ({}) });
+    }
+    await probe.ready();
+    const framework = new Map<string, Set<string>>();
+    for (const method of methods) {
+      const sent = new Set<string>();
+      for (const request of [
+        { headers: { 'content-type': 'application/xml' }, payload: '<a/>' },
+        {
+          headers: { 'content-type': 'application/json' },
+          payload: JSON.stringify({ text: 'x'.repeat(1_048_576) }),
+        },
+      ]) {
+        const reply = await probe.inject({ method: method as 'GET', url: '/probe', ...request });
+        if (reply.statusCode >= 400) {
+          sent.add(String(reply.statusCode));
+        }
+      }
+      framework.set(method, sent);
+    }
+    await probe.close();
+    expect(framework.get('POST')).toEqual(new Set(['413', '415']));
+    const undeclared = operations.flatMap((op) => {
+      const expected = new Set([
+        '500',
+        ...framework.get(op.method)!,
+        ...(PUBLIC.has(op.operationId!) ? [] : ['401']),
+        ...(op.requestBody || op.parameters?.length ? ['400'] : []),
+      ]);
+      return [...expected]
+        .filter((status) => !op.responses[status])
+        .map((status) => `${op.method} ${op.operationId} ${status}`);
+    });
+    expect(undeclared).toEqual([]);
+  });
+
+  it('describes the 413 and 415 refusals', () => {
+    const createPost = operations.find((op) => op.operationId === 'createPost')!;
+    expect(createPost.responses['413']).toMatchObject({
+      description: expect.stringContaining('larger than 1 MiB'),
+    });
+    expect(createPost.responses['415']).toMatchObject({
+      description: expect.stringContaining('application/json'),
     });
   });
 });
