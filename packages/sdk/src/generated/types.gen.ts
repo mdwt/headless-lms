@@ -29363,6 +29363,10 @@ export type RemovePostResponses = {
     createdAt: string;
     updatedAt: string;
   };
+  /**
+   * Default Response
+   */
+  204: unknown;
 };
 
 export type RemovePostResponse = RemovePostResponses[keyof RemovePostResponses];

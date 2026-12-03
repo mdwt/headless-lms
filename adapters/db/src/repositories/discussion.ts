@@ -25,6 +25,7 @@ import type {
   Post,
   PostFlag,
   PostFlagResolution,
+  PostStatus,
   ReactionEmoji,
   Subscription,
   SubscriptionItemType,
@@ -116,6 +117,10 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     patch: PostPatch,
   ): Promise<Post | null> {
     return postQueries.updatePostIf(this.db, orgId, id, guard, patch);
+  }
+
+  deletePost(orgId: string, id: string, statuses: readonly PostStatus[]): Promise<boolean> {
+    return postQueries.deletePost(this.db, orgId, id, statuses);
   }
 
   findPost(orgId: string, id: string): Promise<Post | null> {
@@ -214,7 +219,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
   activeChatParticipants(orgId: string, chatId: string): Promise<string[]> {
     return chatQueries.activeChatParticipants(this.db, orgId, chatId);
   }
-
 
   findMessageByClientId(
     orgId: string,

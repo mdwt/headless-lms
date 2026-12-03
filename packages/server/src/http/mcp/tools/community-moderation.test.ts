@@ -139,6 +139,14 @@ const cases: ToolCase[] = [
     reads: getPost,
   },
   {
+    tool: 'remove_post',
+    args: { postId: 'pst_draft' },
+    service: 'posts.remove',
+    expected: ['pst_draft', OWNER],
+    returns: null,
+    shown: undefined,
+  },
+  {
     tool: 'restore_post',
     args: { postId: 'pst_1' },
     service: 'posts.restore',

@@ -69160,7 +69160,7 @@
         "tags": [
           "Posts"
         ],
-        "description": "For the author of the post, or a holder of `communities:moderate` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes `removed` and records who removed it; when someone other than the author removes it, its open flags are resolved as `removed` and `discussion.post.flags.resolved` is emitted. Emits `discussion.post.removed`. Returns the post as `getPost` reads it afterwards. 409 when the post is already removed, or is a draft or scheduled.",
+        "description": "For the author of the post, or a holder of `communities:moderate` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes `removed` and records who removed it; when someone other than the author removes it, its open flags are resolved as `removed` and `discussion.post.flags.resolved` is emitted. Emits `discussion.post.removed`. Returns the post as `getPost` reads it afterwards. The author's draft or scheduled post is deleted for good instead, its scheduled publish is cancelled, no event is emitted and the response is 204. 409 when the post is already removed.",
         "parameters": [
           {
             "schema": {
@@ -69510,6 +69510,14 @@
                   ],
                   "additionalProperties": false
                 }
+              }
+            }
+          },
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },

@@ -6,14 +6,17 @@ import type {
   Post,
   PostFlag,
   PostFlagResolution,
+  PostStatus,
   ReactionEmoji,
 } from "@headless-lms/core/types";
 import {
   comments,
+  mentions,
   postFlags,
   postBookmarks,
   postReactions,
   posts,
+  subscriptions,
 } from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
 
@@ -139,6 +142,34 @@ export async function updatePostIf(
     )
     .returning();
   return row ? toPost(row) : null;
+}
+
+export async function deletePost(
+  db: DbExecutor,
+  orgId: string,
+  id: string,
+  statuses: readonly PostStatus[],
+): Promise<boolean> {
+  const deleted = await db
+    .delete(posts)
+    .where(and(eq(posts.orgId, orgId), eq(posts.id, id), inArray(posts.status, [...statuses])))
+    .returning({ id: posts.id });
+  if (deleted.length === 0) {
+    return false;
+  }
+  await db
+    .delete(mentions)
+    .where(and(eq(mentions.orgId, orgId), eq(mentions.itemType, "post"), eq(mentions.itemId, id)));
+  await db
+    .delete(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.orgId, orgId),
+        eq(subscriptions.itemType, "post"),
+        eq(subscriptions.itemId, id),
+      ),
+    );
+  return true;
 }
 
 export async function findPost(db: DbExecutor, orgId: string, id: string): Promise<Post | null> {

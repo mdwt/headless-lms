@@ -189,13 +189,16 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       operationId: 'removePost',
       tags,
       summary: 'Remove a post',
-      description: `For the author of the post, or a holder of \`communities:moderate\` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes \`removed\` and records who removed it; when someone other than the author removes it, its open flags are resolved as \`removed\` and \`discussion.post.flags.resolved\` is emitted. Emits \`discussion.post.removed\`. ${RETURNS} 409 when the post is already removed, or is a draft or scheduled.`,
+      description: `For the author of the post, or a holder of \`communities:moderate\` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes \`removed\` and records who removed it; when someone other than the author removes it, its open flags are resolved as \`removed\` and \`discussion.post.flags.resolved\` is emitted. Emits \`discussion.post.removed\`. ${RETURNS} The author's draft or scheduled post is deleted for good instead, its scheduled publish is cancelled, no event is emitted and the response is 204. 409 when the post is already removed.`,
       params: PostIdParam,
-      response: { 200: PostDetail, ...refusals(403, 404, 409) },
+      response: { 200: PostDetail, 204: z.void(), ...refusals(403, 404, 409) },
     },
-    handler: async (req) => {
+    handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await posts.remove(req.params.postId, actor);
+      const removed = await posts.remove(req.params.postId, actor);
+      if (!removed) {
+        return reply.code(204).send();
+      }
       return queries.posts.getPost(req.params.postId, actor);
     },
   });
