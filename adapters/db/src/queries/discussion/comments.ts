@@ -59,6 +59,7 @@ type CommentRecord = {
   reactions: ReactionCounts;
   viewer_reaction: string | null;
   mentions: MentionListItem[];
+  edited_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -122,7 +123,7 @@ function located(scope: CommentsScope, where: SQL): SQL {
   const lesson = lessonSide(scope);
   const post = postSide(scope);
   return sql`
-    select c.org_id, c.id, c.parent_id, c.org_user_id, c.body, c.status, c.removed_by,
+    select c.org_id, c.id, c.parent_id, c.org_user_id, c.body, c.status, c.removed_by, c.edited_at,
       c.created_at, c.updated_at, c.activity_id, c.post_id,
       a.course_id, co.title as course_title,
       case
@@ -166,7 +167,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
   const badgeOf = (orgUserId: SQL) => personBadge(defaults, orgId, orgUserId, sql`l.item_id`);
   return {
     columns: sql`
-      l.id, l.parent_id, l.status, l.created_at, l.updated_at,
+      l.id, l.parent_id, l.status, l.edited_at, l.created_at, l.updated_at,
       ${moderation ? sql`l.body` : sql`case when l.status <> 'removed' then l.body end`} as body,
       case when l.activity_id is not null then jsonb_build_object(
         'id', l.activity_id, 'title', l.activity_title,
@@ -242,6 +243,7 @@ function toComment(ports: CommentsQueryPorts, orgId: string, row: CommentRecord)
     reactions: row.reactions,
     viewerReaction: row.viewer_reaction,
     mentions: row.mentions,
+    editedAt: toDate(row.edited_at),
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
   };

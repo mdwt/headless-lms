@@ -494,6 +494,21 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       });
     });
 
+    it("returns when a comment was edited, and null for one never edited", async () => {
+      await pool.query("update comments set edited_at = $3 where org_id = $1 and id = $2", [
+        org,
+        ids.c1a,
+        at("09:30"),
+      ]);
+
+      const page = await threadOn(activities.greetings, as.james);
+      const edited = page.rows.find((row) => row.id === ids.c1a);
+      const untouched = page.rows.find((row) => row.id === ids.c1);
+
+      expect(edited?.editedAt).toEqual(new Date(at("09:30")));
+      expect(untouched?.editedAt).toBeNull();
+    });
+
     it("joins the author with their badge and email, the activity, reactions and mentions", async () => {
       const page = await threadOn(activities.greetings, as.james);
       const [question, answer] = page.rows;
@@ -528,6 +543,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
           { orgUserId: people.sarah, name: "Profe Sarah" },
           { orgUserId: people.emma, name: "Emma Stone" },
         ],
+        editedAt: null,
         createdAt: new Date(at("09:00")),
         updatedAt: new Date(at("09:00")),
       });

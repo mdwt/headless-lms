@@ -41376,6 +41376,12 @@
                             },
                             "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each, also when the comment is removed."
                           },
+                          "editedAt": {
+                            "nullable": true,
+                            "description": "When the author last edited the text. Null when never.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "createdAt": {
                             "description": "When it was written.",
                             "type": "string",
@@ -41499,6 +41505,7 @@
                           "reactions",
                           "viewerReaction",
                           "mentions",
+                          "editedAt",
                           "createdAt",
                           "updatedAt",
                           "authorEmail",
@@ -42004,6 +42011,12 @@
                             },
                             "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                           },
+                          "editedAt": {
+                            "nullable": true,
+                            "description": "When the author last edited the text. Null when never.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "createdAt": {
                             "description": "When it was written.",
                             "type": "string",
@@ -42027,6 +42040,7 @@
                           "reactions",
                           "viewerReaction",
                           "mentions",
+                          "editedAt",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -42545,6 +42559,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -42568,6 +42588,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -43085,6 +43106,12 @@
                             },
                             "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                           },
+                          "editedAt": {
+                            "nullable": true,
+                            "description": "When the author last edited the text. Null when never.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "createdAt": {
                             "description": "When it was written.",
                             "type": "string",
@@ -43108,6 +43135,7 @@
                           "reactions",
                           "viewerReaction",
                           "mentions",
+                          "editedAt",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -43596,6 +43624,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -43619,6 +43653,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -43859,7 +43894,7 @@
         "tags": [
           "Discussion"
         ],
-        "description": "Author only; a moderator cannot edit someone else's comment. Replaces the body, records the people it now mentions and emits `discussion.comment.updated`. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.",
+        "description": "Author only; a moderator cannot edit someone else's comment. Replaces the body, sets `editedAt` when the text changed, records the people it now mentions and emits `discussion.comment.updated`. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -44154,6 +44189,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -44177,6 +44218,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -44665,6 +44707,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -44688,6 +44736,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -45176,6 +45225,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -45199,6 +45254,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -45687,6 +45743,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -45710,6 +45772,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -46220,6 +46283,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -46243,6 +46312,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -46729,6 +46799,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -46752,6 +46828,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -47259,6 +47336,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -47282,6 +47365,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -47793,6 +47877,12 @@
                       },
                       "description": "The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment."
                     },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the author last edited the text. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "description": "When it was written.",
                       "type": "string",
@@ -47816,6 +47906,7 @@
                     "reactions",
                     "viewerReaction",
                     "mentions",
+                    "editedAt",
                     "createdAt",
                     "updatedAt"
                   ],

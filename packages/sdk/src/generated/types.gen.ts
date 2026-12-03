@@ -16943,6 +16943,10 @@ export type ListCommentsResponses = {
         name: string;
       }>;
       /**
+       * When the author last edited the text. Null when never.
+       */
+      editedAt: string | null;
+      /**
        * When it was written.
        */
       createdAt: string;
@@ -17280,6 +17284,10 @@ export type ListActivityCommentsResponses = {
         name: string;
       }>;
       /**
+       * When the author last edited the text. Null when never.
+       */
+      editedAt: string | null;
+      /**
        * When it was written.
        */
       createdAt: string;
@@ -17571,6 +17579,10 @@ export type CreateActivityCommentResponses = {
       name: string;
     }>;
     /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
+    /**
      * When it was written.
      */
     createdAt: string;
@@ -17820,6 +17832,10 @@ export type ListPostCommentsResponses = {
         orgUserId: string;
         name: string;
       }>;
+      /**
+       * When the author last edited the text. Null when never.
+       */
+      editedAt: string | null;
       /**
        * When it was written.
        */
@@ -18097,6 +18113,10 @@ export type CreatePostCommentResponses = {
       name: string;
     }>;
     /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
+    /**
      * When it was written.
      */
     createdAt: string;
@@ -18358,6 +18378,10 @@ export type EditCommentResponses = {
       name: string;
     }>;
     /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
+    /**
      * When it was written.
      */
     createdAt: string;
@@ -18612,6 +18636,10 @@ export type RemoveCommentResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
     /**
      * When it was written.
      */
@@ -18868,6 +18896,10 @@ export type RestoreCommentResponses = {
       name: string;
     }>;
     /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
+    /**
      * When it was written.
      */
     createdAt: string;
@@ -19122,6 +19154,10 @@ export type ApproveCommentResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
     /**
      * When it was written.
      */
@@ -19378,6 +19414,10 @@ export type ClearCommentReactionResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
     /**
      * When it was written.
      */
@@ -19640,6 +19680,10 @@ export type SetCommentReactionResponses = {
       name: string;
     }>;
     /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
+    /**
      * When it was written.
      */
     createdAt: string;
@@ -19901,6 +19945,10 @@ export type FlagCommentResponses = {
       name: string;
     }>;
     /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
+    /**
      * When it was written.
      */
     createdAt: string;
@@ -20160,6 +20208,10 @@ export type ResolveCommentFlagsResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * When the author last edited the text. Null when never.
+     */
+    editedAt: string | null;
     /**
      * When it was written.
      */

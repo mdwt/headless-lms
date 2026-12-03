@@ -137,7 +137,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'editComment',
       tags,
       summary: 'Edit your own comment',
-      description: `Author only; a moderator cannot edit someone else's comment. Replaces the body, records the people it now mentions and emits \`discussion.comment.updated\`. Returns ${COMMENT}. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. ${REACH}`,
+      description: `Author only; a moderator cannot edit someone else's comment. Replaces the body, sets \`editedAt\` when the text changed, records the people it now mentions and emits \`discussion.comment.updated\`. Returns ${COMMENT}. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. ${REACH}`,
       params: CommentIdParam,
       body: EditComment,
       response: { 200: CommentDetail, ...refusals(400, 403, 404) },

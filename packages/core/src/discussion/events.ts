@@ -39,6 +39,7 @@ const publicComment = commentSchema
     body: true,
     status: true,
     removedBy: true,
+    editedAt: true,
     createdAt: true,
     updatedAt: true,
   })

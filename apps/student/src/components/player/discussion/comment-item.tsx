@@ -116,7 +116,10 @@ export function CommentItem({
                   Awaiting review
                 </span>
               )}
-              <span className="text-[11.5px] text-ink-4">{relativeTime(comment.createdAt)}</span>
+              <span className="text-[11.5px] text-ink-4">
+                {relativeTime(comment.createdAt)}
+                {comment.editedAt ? " · edited" : ""}
+              </span>
             </div>
 
             {hasMenu && !editing && !confirmingDelete && (

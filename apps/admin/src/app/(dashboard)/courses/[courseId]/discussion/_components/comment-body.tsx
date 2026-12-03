@@ -39,7 +39,10 @@ export function CommentBody({
           <span className="truncate text-xs text-ink-3">{comment.authorEmail}</span>
         ) : null}
         <span className="text-ink-faint">·</span>
-        <span className="text-xs text-ink-3">{relativeTime(comment.createdAt)}</span>
+        <span className="text-xs text-ink-3">
+          {relativeTime(comment.createdAt)}
+          {comment.editedAt ? " · edited" : ""}
+        </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -96,7 +99,10 @@ function Reply({ reply }: { reply: CommentListItem }) {
           {reply.author?.team && reply.author.roleName ? (
             <Badge variant="brand">{reply.author.roleName}</Badge>
           ) : null}
-          <span className="text-xs text-ink-3">{relativeTime(reply.createdAt)}</span>
+          <span className="text-xs text-ink-3">
+            {relativeTime(reply.createdAt)}
+            {reply.editedAt ? " · edited" : ""}
+          </span>
         </div>
         <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">
           {withMentionNames(reply.body, reply.mentions)}

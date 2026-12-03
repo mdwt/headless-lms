@@ -398,6 +398,7 @@ describe('community email audiences', () => {
     body: 'A reply',
     status: 'published' as const,
     removedBy: null,
+    editedAt: null,
     createdAt: at,
     updatedAt: at,
   };

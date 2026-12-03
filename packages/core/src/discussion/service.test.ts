@@ -574,6 +574,21 @@ describe('edit, remove, restore, approve', () => {
     expect(row(c).body).toBe('second');
   });
 
+  it('marks a comment edited when the text changes', async () => {
+    const { service, row } = await openCourse();
+    const c = await say(service, 'a1');
+    expect(row(c).editedAt).toBeNull();
+    await service.edit(c, 'second', learner);
+    expect(row(c).editedAt).toBeInstanceOf(Date);
+  });
+
+  it('leaves a comment unedited when the text is sent back unchanged', async () => {
+    const { service, row } = await openCourse();
+    const c = await say(service, 'a1');
+    await service.edit(c, 'hello', learner);
+    expect(row(c).editedAt).toBeNull();
+  });
+
   it('refuses an edit by anyone else, moderators included', async () => {
     const { service, row } = await openCourse();
     const c = await say(service, 'a1');

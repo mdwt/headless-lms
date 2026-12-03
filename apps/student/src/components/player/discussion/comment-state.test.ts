@@ -48,6 +48,7 @@ function comment(over: Partial<CommentListItem> = {}): CommentListItem {
     viewerReaction: null,
     mentions: [],
     createdAt: "2026-07-27T00:00:00.000Z",
+    editedAt: null,
     updatedAt: "2026-07-27T00:00:00.000Z",
     ...over,
   };
