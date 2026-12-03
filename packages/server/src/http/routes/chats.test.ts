@@ -426,6 +426,37 @@ describe('chat routes', () => {
     expect(named()).toEqual(['send']);
   });
 
+  it('passes a message of only attachments to the service with an empty body', async () => {
+    const sent = await app.inject({
+      method: 'POST',
+      url: '/api/chats/cht_1/messages',
+      payload: { body: '  ', assetIds: ['ast_1'] },
+    });
+    expect(sent.statusCode).toBe(201);
+    expect(last('send')).toEqual([
+      'cht_1',
+      { body: '', replyToId: null, assetIds: ['ast_1'] },
+      ACTOR,
+    ]);
+    const cleared = await app.inject({
+      method: 'PATCH',
+      url: '/api/messages/msg_1',
+      payload: { body: '' },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(last('editMessage')).toEqual(['msg_1', '', ACTOR]);
+    const direct = await app.inject({
+      method: 'POST',
+      url: '/api/communities/cmy_1/chats/direct',
+      payload: { orgUserId: 'ou_james', body: null, assetIds: ['ast_1'] },
+    });
+    expect(direct.statusCode).toBe(200);
+    expect(last('startDirect')).toEqual([
+      { communityId: 'cmy_1', orgUserId: 'ou_james', body: null, assetIds: ['ast_1'] },
+      ACTOR,
+    ]);
+  });
+
   it('reacts to, flags and dismisses the flags of a message by its id', async () => {
     const set = await app.inject({
       method: 'PUT',

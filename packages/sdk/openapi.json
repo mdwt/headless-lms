@@ -77464,7 +77464,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Anyone else gets 404, as for a community that does not exist. Returns a page of the chats you are in now, one row per chat: the chat with its participants (name, profile photo and team role on the community), its last message, your unread count, your read mark, your mute while it applies and whether it is a message request to you. The body of a deleted last message is empty. The page also carries your totals for the whole community, whatever the filters and the page: `unread` and `requests`. `requests=true` keeps only the pending message requests to you and `requests=false` every other chat; `with` keeps only your direct chat with one person. The filters are combined and apply before paging. The list has one order, most recently changed first. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.",
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Anyone else gets 404, as for a community that does not exist. Returns a page of the chats you are in now, one row per chat: the chat with its participants (name, profile photo and team role on the community), its last message, your unread count, your read mark, your mute while it applies and whether it is a message request to you. The body of a deleted last message, or of one with only attachments, is empty; `deletedAt` tells them apart. The page also carries your totals for the whole community, whatever the filters and the page: `unread` and `requests`. `requests=true` keeps only the pending message requests to you and `requests=false` every other chat; `with` keeps only your direct chat with one person. The filters are combined and apply before paging. The list has one order, most recently changed first. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.",
         "parameters": [
           {
             "schema": {
@@ -77709,7 +77709,7 @@
                               },
                               "body": {
                                 "type": "string",
-                                "description": "The text. Empty for a deleted message."
+                                "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                               },
                               "createdAt": {
                                 "description": "When it was sent.",
@@ -78026,7 +78026,7 @@
                             },
                             "body": {
                               "type": "string",
-                              "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                              "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                             },
                             "replyToId": {
                               "nullable": true,
@@ -78251,7 +78251,7 @@
                             },
                             "body": {
                               "type": "string",
-                              "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                              "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                             },
                             "replyToId": {
                               "nullable": true,
@@ -78706,7 +78706,7 @@
                                 },
                                 "body": {
                                   "type": "string",
-                                  "description": "The text. Empty for a deleted message."
+                                  "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                                 },
                                 "createdAt": {
                                   "description": "When it was sent.",
@@ -79125,7 +79125,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Starts your direct chat with another member of the community, or finds the one the two of you already have; a body is sent into it as a message, and you rejoin it if you had left. A new chat starts `pending`, as a message request, when the community is set so a first message is a request and neither of you is team there; otherwise it starts `open`. Emits `discussion.chat.created` for a new chat, `discussion.chat.updated` when you rejoin, and `discussion.message.sent` for the message. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid, when you name yourself, when attachments come without a message, or when a new request has no message. 403 when you or the other person is not a member, when direct messages are off, when the community's settings do not let you message that person, when one of you blocked the other, or when the existing chat is locked or is your own request still waiting. 404 when the community does not exist or an attachment is not an image you uploaded. 409 when the chat changed while the message was being sent.",
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Starts your direct chat with another member of the community, or finds the one the two of you already have; a body is sent into it as a message, and you rejoin it if you had left. A new chat starts `pending`, as a message request, when the community is set so a first message is a request and neither of you is team there; otherwise it starts `open`. Emits `discussion.chat.created` for a new chat, `discussion.chat.updated` when you rejoin, and `discussion.message.sent` for the message. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid, when you name yourself, when the message has neither text nor attachments, or when a new request has no message. 403 when you or the other person is not a member, when direct messages are off, when the community's settings do not let you message that person, when one of you blocked the other, or when the existing chat is locked or is your own request still waiting. 404 when the community does not exist or an attachment is not an image you uploaded. 409 when the chat changed while the message was being sent.",
         "requestBody": {
           "required": true,
           "content": {
@@ -79140,9 +79140,8 @@
                   },
                   "body": {
                     "nullable": true,
-                    "description": "The first message. Null opens the chat without one; a new chat that starts as a message request needs one, and attachments need one.",
+                    "description": "The text of the first message. Null or empty with attachments sends a message of only the attachments. Null with no attachments opens the chat without a message; a new chat that starts as a message request needs one.",
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 10000
                   },
                   "assetIds": {
@@ -79361,7 +79360,7 @@
                         },
                         "body": {
                           "type": "string",
-                          "description": "The text. Empty for a deleted message."
+                          "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                         },
                         "createdAt": {
                           "description": "When it was sent.",
@@ -79862,7 +79861,7 @@
                         },
                         "body": {
                           "type": "string",
-                          "description": "The text. Empty for a deleted message."
+                          "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                         },
                         "createdAt": {
                           "description": "When it was sent.",
@@ -81116,7 +81115,7 @@
                         },
                         "body": {
                           "type": "string",
-                          "description": "The text. Empty for a deleted message."
+                          "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                         },
                         "createdAt": {
                           "description": "When it was sent.",
@@ -81535,7 +81534,7 @@
                         },
                         "body": {
                           "type": "string",
-                          "description": "The text. Empty for a deleted message."
+                          "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                         },
                         "createdAt": {
                           "description": "When it was sent.",
@@ -82238,7 +82237,7 @@
                         },
                         "body": {
                           "type": "string",
-                          "description": "The text. Empty for a deleted message."
+                          "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                         },
                         "createdAt": {
                           "description": "When it was sent.",
@@ -82744,7 +82743,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Anyone else gets 404, a moderator of the community included, as for a chat that does not exist. Returns a page of the chat's messages, deleted ones included, each as the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name. A deleted message has an empty body, no attachments and no mentions, for every caller; a moderator reads a flagged deleted message through `listFlags`. There are no filters, and the list has one order, newest first. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.",
+        "description": "For a person who is in the chat now and is a member of its community. Anyone else gets 404, a moderator of the community included, as for a chat that does not exist. Returns a page of the chat's messages, deleted ones included, each as the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name. A deleted message has `deletedAt` set, an empty body, no attachments and no mentions, for every caller; a message of only attachments has an empty body too; a moderator reads a flagged deleted message through `listFlags`. There are no filters, and the list has one order, newest first. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.",
         "parameters": [
           {
             "schema": {
@@ -82814,7 +82813,7 @@
                           },
                           "body": {
                             "type": "string",
-                            "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                            "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                           },
                           "replyToId": {
                             "nullable": true,
@@ -83175,7 +83174,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Writes the message with its attachments, records the participants it mentions and emits `discussion.message.sent`; a reply to a message request opens the chat and also emits `discussion.chat.updated`. Sending again with the same `clientId` writes nothing and returns the message already sent. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `listMessages` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community, when direct messages are off, when the chat is locked, when it is your own request still waiting, when the community's settings do not let you message the other people, or when you and a recipient blocked each other. 404 when the chat does not exist, when an attachment is not an image you uploaded, or when `replyToId` is not a message of this chat. 409 when someone joined the chat while the message was being sent; send it again.",
+        "description": "For a person who is in the chat now and is a member of its community. Writes the message with its attachments, records the participants it mentions and emits `discussion.message.sent`; a reply to a message request opens the chat and also emits `discussion.chat.updated`. Sending again with the same `clientId` writes nothing and returns the message already sent. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `listMessages` reads it afterwards. 400 when the body is invalid or the message has neither text nor attachments. 403 when you are not in the chat or not a member of its community, when direct messages are off, when the chat is locked, when it is your own request still waiting, when the community's settings do not let you message the other people, or when you and a recipient blocked each other. 404 when the chat does not exist, when an attachment is not an image you uploaded, or when `replyToId` is not a message of this chat. 409 when someone joined the chat while the message was being sent; send it again.",
         "requestBody": {
           "required": true,
           "content": {
@@ -83185,8 +83184,8 @@
                 "properties": {
                   "body": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 10000
+                    "maxLength": 10000,
+                    "description": "The text. Empty for a message of only its attachments."
                   },
                   "replyToId": {
                     "default": null,
@@ -83260,7 +83259,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,
@@ -84658,7 +84657,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For the sender, while they are in the chat and a member of its community. Replaces the body, sets `editedAt`, records the participants it now mentions and emits `discussion.message.updated` naming the newly mentioned ones. A body equal to the current one changes nothing and emits nothing. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `listMessages` reads it afterwards. 400 when the body is invalid. 403 when the message is not yours, when you are not in the chat or not a member of its community, or when the chat is locked. 404 when the message does not exist. 409 when the message is deleted.",
+        "description": "For the sender, while they are in the chat and a member of its community. Replaces the body, sets `editedAt`, records the participants it now mentions and emits `discussion.message.updated` naming the newly mentioned ones. A body equal to the current one changes nothing and emits nothing. An empty body clears the text of a message that has attachments. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `listMessages` reads it afterwards. 400 when the body is invalid, or empty for a message without attachments. 403 when the message is not yours, when you are not in the chat or not a member of its community, or when the chat is locked. 404 when the message does not exist. 409 when the message is deleted.",
         "requestBody": {
           "required": true,
           "content": {
@@ -84668,8 +84667,8 @@
                 "properties": {
                   "body": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 10000
+                    "maxLength": 10000,
+                    "description": "The new text. Empty clears the text of a message that has attachments."
                   }
                 },
                 "required": [
@@ -84720,7 +84719,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,
@@ -85174,7 +85173,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,
@@ -85652,7 +85651,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,
@@ -86081,7 +86080,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,
@@ -86534,7 +86533,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,
@@ -86988,7 +86987,7 @@
                     },
                     "body": {
                       "type": "string",
-                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list."
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list."
                     },
                     "replyToId": {
                       "nullable": true,

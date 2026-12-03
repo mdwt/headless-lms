@@ -122,6 +122,21 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     expect(await repo.findMessageByClientId(org, direct.id, emma, clientId)).toBeNull();
   });
 
+  it("reports whether a message has attachments", async () => {
+    const direct = await chat("direct", "open", sarah, [sarah, james]);
+    const photo = genId("asset");
+    await pool.query(
+      `insert into assets (org_id, id, key, kind, source, filename, content_type, status, uploaded_by)
+       values ($1, $2, $2, 'image', 'member', 'photo.png', 'image/png', 'ready', $3)`,
+      [org, photo, sarah],
+    );
+    const plain = await send(direct.id, sarah);
+    const pictured = await send(direct.id, sarah);
+    await repo.attachToMessage(org, community, pictured.id, [photo]);
+    expect(await repo.messageHasAttachments(org, plain.id)).toBe(false);
+    expect(await repo.messageHasAttachments(org, pictured.id)).toBe(true);
+  });
+
   it("moves a read mark only forward", async () => {
     const direct = await chat("direct", "open", sarah, [sarah, james]);
     const first = await send(direct.id, james);

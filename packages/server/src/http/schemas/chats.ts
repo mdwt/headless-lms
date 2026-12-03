@@ -69,7 +69,7 @@ type _BlocksQueryMatches = Matches<DomainBlocksQuery, z.infer<typeof BlocksQuery
 export const MessageFlag = messageFlagSchema;
 export const ChatLiveEvent = chatLiveEventSchema;
 
-const MessageBody = z.string().trim().min(1).max(10_000);
+const MessageBody = z.string().trim().max(10_000);
 const Attachments = z
   .array(idSchema)
   .max(10)
@@ -80,7 +80,7 @@ export const StartDirectChat = z
   .object({
     orgUserId: idSchema.describe('The person to talk to'),
     body: MessageBody.nullable().describe(
-      'The first message. Null opens the chat without one; a new chat that starts as a message request needs one, and attachments need one.',
+      'The text of the first message. Null or empty with attachments sends a message of only the attachments. Null with no attachments opens the chat without a message; a new chat that starts as a message request needs one.',
     ),
     assetIds: Attachments,
   })
@@ -100,7 +100,7 @@ export const StartGroupChat = z
 
 export const SendMessage = z
   .object({
-    body: MessageBody,
+    body: MessageBody.describe('The text. Empty for a message of only its attachments.'),
     replyToId: idSchema
       .nullable()
       .default(null)
@@ -115,7 +115,13 @@ export const SendMessage = z
   })
   .strict();
 
-export const EditMessage = z.object({ body: MessageBody }).strict();
+export const EditMessage = z
+  .object({
+    body: MessageBody.describe(
+      'The new text. Empty clears the text of a message that has attachments.',
+    ),
+  })
+  .strict();
 export const MarkRead = z
   .object({ messageId: idSchema.describe('The newest message you have read in this chat') })
   .strict();

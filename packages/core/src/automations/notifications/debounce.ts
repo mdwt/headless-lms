@@ -3,11 +3,16 @@ import { idSchema } from '../../types/schemas/index.js';
 import type { RecipientList } from '../../types/index.js';
 import { noopLogger } from '../../shared/logger.js';
 import type { Logger, ScheduledJob, Scheduler } from '../../shared/ports.js';
-import { MESSAGE_EXCERPT } from '../community-mail.js';
 import type { ChatDebounce, NotificationReads } from '../ports.js';
 import { chatOf, type NotificationProcessor } from './processor.js';
 import { messageSummary } from './rules/discussion.js';
-import { chatReach, chatTitle, Reasons, recipientsOf, textExcerpt } from './rules/recipients.js';
+import {
+  chatReach,
+  chatTitle,
+  Reasons,
+  recipientsOf,
+  messageTextExcerpt,
+} from './rules/recipients.js';
 
 export const FLUSH_JOB = 'automations.notifications.flush';
 export const CHAT_QUIET_MS = 2 * 60 * 1000;
@@ -95,7 +100,7 @@ export function notificationJobs(deps: NotificationJobDeps): ScheduledJob[] {
               display: {
                 senderName: await deps.reads.displayName(orgId, latest.senderOrgUserId),
                 chatTitle: await chatTitle(deps.reads, orgId, chat, latest.senderOrgUserId),
-                excerpt: await textExcerpt(deps.reads, orgId, latest.body, MESSAGE_EXCERPT),
+                excerpt: await messageTextExcerpt(deps.reads, orgId, latest.body),
                 count: String(unread.count),
                 summary: messageSummary(unread.count),
               },

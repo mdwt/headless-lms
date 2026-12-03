@@ -18,7 +18,8 @@ _openapi:
           its participants (name, profile photo and team role on the community),
           its last message, your unread count, your read mark, your mute while
           it applies and whether it is a message request to you. The body of a
-          deleted last message is empty. The page also carries your totals for
+          deleted last message, or of one with only attachments, is empty;
+          `deletedAt` tells them apart. The page also carries your totals for
           the whole community, whatever the filters and the page: `unread` and
           `requests`. `requests=true` keeps only the pending message requests to
           you and `requests=false` every other chat; `with` keeps only your

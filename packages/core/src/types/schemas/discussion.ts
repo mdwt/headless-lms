@@ -625,7 +625,7 @@ export const messageListItemSchema = z
     body: z
       .string()
       .describe(
-        'The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.',
+        'The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.',
       ),
     replyToId: idSchema
       .nullable()
@@ -720,7 +720,11 @@ export const chatLastMessageSchema = z
       .describe(
         'The org user id of the sender. Null when the person was removed from the organization.',
       ),
-    body: z.string().describe('The text. Empty for a deleted message.'),
+    body: z
+      .string()
+      .describe(
+        'The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.',
+      ),
     createdAt: z.coerce.date().describe('When it was sent.'),
     deletedAt: z.coerce
       .date()

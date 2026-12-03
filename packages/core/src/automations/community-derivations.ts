@@ -9,7 +9,7 @@ import {
   communityModerators,
   excerpt,
   MESSAGE_BATCH_MS,
-  MESSAGE_EXCERPT,
+  messageExcerpt,
   POST_EXCERPT,
   previousStatusOf,
   roleGain,
@@ -455,7 +455,7 @@ export const COMMUNITY_DERIVATIONS: {
         senderName: chat.createdBy
           ? await deps.mail.displayName(event.orgId, chat.createdBy)
           : 'A member',
-        excerpt: excerpt(body ?? '', MESSAGE_EXCERPT),
+        excerpt: messageExcerpt(body ?? ''),
         chatId: chat.id,
         communityId: chat.communityId,
       });
@@ -515,7 +515,7 @@ export const COMMUNITY_DERIVATIONS: {
       return address(deps, event, event.orgId, members, {
         senderName: await deps.mail.displayName(event.orgId, message.orgUserId),
         chatTitle: title,
-        excerpt: excerpt(message.body, MESSAGE_EXCERPT),
+        excerpt: messageExcerpt(message.body),
         chatId: message.chatId,
         communityId: message.communityId,
       });

@@ -32985,7 +32985,7 @@ export type ListChatsResponses = {
          */
         orgUserId: string | null;
         /**
-         * The text. Empty for a deleted message.
+         * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
          */
         body: string;
         /**
@@ -33116,7 +33116,7 @@ export type StreamChatEventsResponses = {
            */
           orgUserId: string | null;
           /**
-           * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+           * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
            */
           body: string;
           /**
@@ -33231,7 +33231,7 @@ export type StreamChatEventsResponses = {
            */
           orgUserId: string | null;
           /**
-           * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+           * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
            */
           body: string;
           /**
@@ -33454,7 +33454,7 @@ export type StreamChatEventsResponses = {
              */
             orgUserId: string | null;
             /**
-             * The text. Empty for a deleted message.
+             * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
              */
             body: string;
             /**
@@ -33529,7 +33529,7 @@ export type StartDirectChatData = {
      */
     orgUserId: string;
     /**
-     * The first message. Null opens the chat without one; a new chat that starts as a message request needs one, and attachments need one.
+     * The text of the first message. Null or empty with attachments sends a message of only the attachments. Null with no attachments opens the chat without a message; a new chat that starts as a message request needs one.
      */
     body: string | null;
     /**
@@ -33731,7 +33731,7 @@ export type StartDirectChatResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text. Empty for a deleted message.
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
        */
       body: string;
       /**
@@ -33949,7 +33949,7 @@ export type StartGroupChatResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text. Empty for a deleted message.
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
        */
       body: string;
       /**
@@ -34453,7 +34453,7 @@ export type GetChatResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text. Empty for a deleted message.
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
        */
       body: string;
       /**
@@ -34671,7 +34671,7 @@ export type AddChatParticipantResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text. Empty for a deleted message.
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
        */
       body: string;
       /**
@@ -34972,7 +34972,7 @@ export type AcceptChatResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text. Empty for a deleted message.
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
        */
       body: string;
       /**
@@ -35166,7 +35166,7 @@ export type ListMessagesResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+       * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
        */
       body: string;
       /**
@@ -35275,6 +35275,9 @@ export type ListMessagesResponse = ListMessagesResponses[keyof ListMessagesRespo
 
 export type SendChatMessageData = {
   body: {
+    /**
+     * The text. Empty for a message of only its attachments.
+     */
     body: string;
     /**
      * A message in the same chat this one answers
@@ -35391,7 +35394,7 @@ export type SendChatMessageResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**
@@ -35961,7 +35964,7 @@ export type DeleteChatMessageResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**
@@ -36067,6 +36070,9 @@ export type DeleteChatMessageResponse =
 
 export type EditChatMessageData = {
   body: {
+    /**
+     * The new text. Empty clears the text of a message that has attachments.
+     */
     body: string;
   };
   path: {
@@ -36171,7 +36177,7 @@ export type EditChatMessageResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**
@@ -36371,7 +36377,7 @@ export type ClearMessageReactionResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**
@@ -36576,7 +36582,7 @@ export type SetMessageReactionResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**
@@ -36781,7 +36787,7 @@ export type FlagMessageResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**
@@ -36985,7 +36991,7 @@ export type ResolveMessageFlagsResponses = {
      */
     orgUserId: string | null;
     /**
-     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart, and a moderator reads a flagged deleted message through the flags list.
      */
     body: string;
     /**

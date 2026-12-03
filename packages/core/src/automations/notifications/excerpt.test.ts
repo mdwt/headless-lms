@@ -16,6 +16,11 @@ describe('notificationExcerpt', () => {
     expect(notificationExcerpt('message', body, {})).toHaveLength(140);
   });
 
+  it('names a message of only a photo as a photo', () => {
+    expect(notificationExcerpt('message', '', {})).toBe('a photo');
+    expect(notificationExcerpt('comment', '', {})).toBe('');
+  });
+
   it('gives no excerpt for any other item', () => {
     expect(notificationExcerpt('post', 'Hello', {})).toBeNull();
     expect(notificationExcerpt('comment', null, {})).toBeNull();
