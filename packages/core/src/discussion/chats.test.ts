@@ -945,6 +945,31 @@ describe('chats', () => {
     await svc.send(chat.id, messageInput('Hi'), member);
   });
 
+  it('closes a declined request so its sender cannot send another', async () => {
+    const { svc, calls, chats } = harness();
+    const input = { communityId: COMMUNITY, orgUserId: other.id, body: 'First', assetIds: [] };
+    const chat = await svc.startDirect(input, member);
+    await expect(svc.decline(chat.id, member)).rejects.toThrow('You cannot decline this request');
+    const declined = await svc.decline(chat.id, other);
+    expect(declined.status).toBe('closed');
+    expect(chats.find((row) => row.id === chat.id)?.status).toBe('closed');
+    expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.chat.updated']);
+    expect(dataOf(calls.at(-1)![0]!)).toMatchObject({ id: chat.id, status: 'closed' });
+    expect(calls.at(-1)?.[0]?.metadata).toEqual({ actorId: other.id });
+    const before = calls.length;
+    await expect(svc.startDirect(input, member)).rejects.toThrow('You cannot send in this chat');
+    await expect(svc.send(chat.id, messageInput('Please'), member)).rejects.toThrow(
+      'You cannot send in this chat',
+    );
+    expect(await svc.startDirect({ ...input, body: null }, member)).toMatchObject({
+      id: chat.id,
+      status: 'closed',
+    });
+    expect(calls).toHaveLength(before);
+    await expect(svc.decline(chat.id, other)).rejects.toThrow('This chat is not a request');
+    await expect(svc.accept(chat.id, other)).rejects.toThrow('This chat is not a request');
+  });
+
   it('blocks a direct chat in this community without telling the blocked person', async () => {
     const { svc, calls, chats } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(

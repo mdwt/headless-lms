@@ -99,6 +99,8 @@ import type {
   CreateSpaceResponses,
   CreateWebhookErrors,
   CreateWebhookResponses,
+  DeclineChatErrors,
+  DeclineChatResponses,
   DeclineSpaceRequestErrors,
   DeclineSpaceRequestResponses,
   DeleteActivityErrors,
@@ -8640,6 +8642,31 @@ export class Chats {
     >({
       responseStyle: "data",
       url: "/api/chats/{chatId}/accept",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Decline a message request
+   *
+   * For the person a message request was sent to, while they are in the chat and a member of its community; no permission is needed. 403 for anyone else, the person who sent the request included. Closes the pending direct chat and emits `discussion.chat.updated`. Nobody can send in a closed chat, so the sender cannot send another request to you in this community; `startDirectChat` returns the closed chat. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.
+   */
+  public static declineChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<DeclineChatResponses, DeclineChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).post<
+      DeclineChatResponses,
+      DeclineChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/decline",
       ...options,
       ...params,
     });

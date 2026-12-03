@@ -338,12 +338,25 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   }
 
   async accept(chatId: string, actor: Actor): Promise<Chat> {
+    return this.answerRequest(chatId, actor, 'open');
+  }
+
+  async decline(chatId: string, actor: Actor): Promise<Chat> {
+    return this.answerRequest(chatId, actor, 'closed');
+  }
+
+  private async answerRequest(
+    chatId: string,
+    actor: Actor,
+    status: 'open' | 'closed',
+  ): Promise<Chat> {
     const orgId = actor.orgId;
+    const verb = status === 'open' ? 'accept' : 'decline';
     const chat = await this.mustChat(this.repo, orgId, chatId);
     await this.requireActor(actor, chat.communityId);
     await this.requireActive(this.repo, orgId, chat.id, actor.id);
     if (chat.createdBy === actor.id) {
-      throw new ForbiddenError('You cannot accept this request');
+      throw new ForbiddenError(`You cannot ${verb} this request`);
     }
     if (chat.kind !== 'direct' || chat.status !== 'pending') {
       throw new ConflictError('This chat is not a request');
@@ -353,12 +366,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       if (current.kind !== 'direct' || current.status !== 'pending') {
         throw new ConflictError('This chat is not a request');
       }
-      const next = await discussion.updateChat(
-        orgId,
-        chatId,
-        { status: 'open' },
-        { status: 'pending' },
-      );
+      const next = await discussion.updateChat(orgId, chatId, { status }, { status: 'pending' });
       if (!next) {
         throw new ConflictError('This chat is not a request');
       }
@@ -366,7 +374,11 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       await outbox.append([this.updatedEvent(orgId, actor, next, users, 'pending')]);
       return next;
     });
-    this.logger.info('chat accepted', { orgId, chatId, actorId: actor.id });
+    this.logger.info(status === 'open' ? 'chat accepted' : 'chat declined', {
+      orgId,
+      chatId,
+      actorId: actor.id,
+    });
     return saved;
   }
 

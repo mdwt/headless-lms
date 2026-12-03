@@ -77556,7 +77556,7 @@
                               "open",
                               "closed"
                             ],
-                            "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                            "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                           },
                           "createdBy": {
                             "nullable": true,
@@ -78553,7 +78553,7 @@
                                 "open",
                                 "closed"
                               ],
-                              "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                              "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                             },
                             "createdBy": {
                               "nullable": true,
@@ -79207,7 +79207,7 @@
                         "open",
                         "closed"
                       ],
-                      "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                      "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                     },
                     "createdBy": {
                       "nullable": true,
@@ -79708,7 +79708,7 @@
                         "open",
                         "closed"
                       ],
-                      "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                      "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                     },
                     "createdBy": {
                       "nullable": true,
@@ -80962,7 +80962,7 @@
                         "open",
                         "closed"
                       ],
-                      "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                      "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                     },
                     "createdBy": {
                       "nullable": true,
@@ -81381,7 +81381,7 @@
                         "open",
                         "closed"
                       ],
-                      "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                      "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                     },
                     "createdBy": {
                       "nullable": true,
@@ -82084,7 +82084,482 @@
                         "open",
                         "closed"
                       ],
-                      "description": "`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation."
+                      "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
+                    },
+                    "createdBy": {
+                      "nullable": true,
+                      "description": "The org user id of the person who started it. Null when they left the organization.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lockedAt": {
+                      "nullable": true,
+                      "description": "When a moderator locked it. Null for a chat that is not locked.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lockedBy": {
+                      "nullable": true,
+                      "description": "The org user id of the moderator who locked it. Null when not locked.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "participants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The org user id: the person in this organization."
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "description": "Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "description": "Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "nullable": true,
+                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "type": "string"
+                          },
+                          "headline": {
+                            "nullable": true,
+                            "description": "The headline on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                            "type": "string"
+                          },
+                          "imageAssetId": {
+                            "nullable": true,
+                            "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "team": {
+                            "type": "boolean",
+                            "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                          },
+                          "roleName": {
+                            "nullable": true,
+                            "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "firstName",
+                          "lastName",
+                          "displayName",
+                          "headline",
+                          "image",
+                          "imageAssetId",
+                          "team",
+                          "roleName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The people in the chat now, the caller included, ordered by org user id, compared byte by byte. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent."
+                    },
+                    "request": {
+                      "type": "boolean",
+                      "description": "True for a pending direct chat someone else started: a message request waiting for the caller to accept it."
+                    },
+                    "lastReadMessageId": {
+                      "nullable": true,
+                      "description": "The newest message the caller marked read. Null when they marked none.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "unread": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many messages from other people, not deleted, were sent after the one the caller last marked read."
+                    },
+                    "subscription": {
+                      "nullable": true,
+                      "description": "The caller's mute on this chat while it applies. Null when there is none or it ran out.",
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "following",
+                            "muted"
+                          ]
+                        },
+                        "mutedUntil": {
+                          "nullable": true,
+                          "description": "When a mute ends. Null for a mute without an end, and when following.",
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "mutedUntil"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "lastMessage": {
+                      "nullable": true,
+                      "description": "The newest message in the chat, deleted or not. Null for a chat without messages.",
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "orgUserId": {
+                          "nullable": true,
+                          "description": "The org user id of the sender. Null when the person was removed from the organization.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "The text. Empty for a deleted message."
+                        },
+                        "createdAt": {
+                          "description": "When it was sent.",
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "deletedAt": {
+                          "nullable": true,
+                          "description": "When it was deleted. Null for a message that is up.",
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "orgUserId",
+                        "body",
+                        "createdAt",
+                        "deletedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "communityId",
+                    "kind",
+                    "status",
+                    "createdBy",
+                    "lockedAt",
+                    "lockedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "participants",
+                    "request",
+                    "lastReadMessageId",
+                    "unread",
+                    "subscription",
+                    "lastMessage"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chats/{chatId}/decline": {
+      "post": {
+        "operationId": "declineChat",
+        "summary": "Decline a message request",
+        "tags": [
+          "Chats"
+        ],
+        "description": "For the person a message request was sent to, while they are in the chat and a member of its community; no permission is needed. 403 for anyone else, the person who sent the request included. Closes the pending direct chat and emits `discussion.chat.updated`. Nobody can send in a closed chat, so the sender cannot send another request to you in this community; `startDirectChat` returns the closed chat. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "chatId",
+            "required": true,
+            "description": "The chat id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The community the chat is in."
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "direct",
+                        "group"
+                      ],
+                      "description": "`direct` for a chat between two people, `group` for one started with three or more."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "open",
+                        "closed"
+                      ],
+                      "description": "`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat."
                     },
                     "createdBy": {
                       "nullable": true,

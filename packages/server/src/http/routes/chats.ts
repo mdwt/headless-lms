@@ -260,6 +260,25 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
 
   r.route({
     method: 'POST',
+    url: '/api/chats/:chatId/decline',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'declineChat',
+      tags,
+      summary: 'Decline a message request',
+      description: `For the person a message request was sent to, while they are in the chat and a member of its community; no permission is needed. 403 for anyone else, the person who sent the request included. Closes the pending direct chat and emits \`discussion.chat.updated\`. Nobody can send in a closed chat, so the sender cannot send another request to you in this community; \`startDirectChat\` returns the closed chat. Returns the chat as \`getChat\` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.`,
+      params: ChatIdParam,
+      response: { 200: ChatDetail, ...refusals(403, 404, 409) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await chats.decline(req.params.chatId, actor);
+      return queries.getChat(req.params.chatId, actor);
+    },
+  });
+
+  r.route({
+    method: 'POST',
     url: '/api/chats/:chatId/typing',
     preHandler: app.requireOrgSession,
     schema: {

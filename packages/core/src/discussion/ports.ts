@@ -505,6 +505,7 @@ export interface ChatService extends ChatLiveReads {
   addParticipant(chatId: string, orgUserId: string, actor: Actor): Promise<Chat>;
   leave(chatId: string, actor: Actor): Promise<Chat>;
   accept(chatId: string, actor: Actor): Promise<Chat>;
+  decline(chatId: string, actor: Actor): Promise<Chat>;
   send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message>;
   editMessage(messageId: string, body: string, actor: Actor): Promise<Message>;
   deleteMessage(messageId: string, actor: Actor): Promise<Message>;
