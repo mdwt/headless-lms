@@ -37492,16 +37492,16 @@ export type GetPlatformOrganizationResponses = {
       [key: string]: string;
     };
     /**
-     * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
+     * How the platform account appears in this organization. Null for an organization created before this was recorded; the platform account then shows under its own name.
      */
     platformAccount: {
       firstName: string;
-      lastName: string;
+      lastName: string | null;
       /**
        * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
        */
       email: string;
-    };
+    } | null;
   };
 };
 
@@ -37526,7 +37526,10 @@ export type CreatePlatformOrganizationData = {
      */
     platformAccount: {
       firstName: string;
-      lastName: string;
+      /**
+       * Left out or null when the platform account is a business with a single name.
+       */
+      lastName?: string | null;
       /**
        * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
        */
@@ -37628,16 +37631,16 @@ export type CreatePlatformOrganizationResponses = {
         [key: string]: string;
       };
       /**
-       * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
+       * How the platform account appears in this organization. Null for an organization created before this was recorded; the platform account then shows under its own name.
        */
       platformAccount: {
         firstName: string;
-        lastName: string;
+        lastName: string | null;
         /**
          * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
          */
         email: string;
-      };
+      } | null;
     };
     apiKey: {
       id: string;
@@ -37680,7 +37683,10 @@ export type UpdatePlatformOrganizationData = {
      */
     platformAccount: {
       firstName: string;
-      lastName: string;
+      /**
+       * Left out or null when the platform account is a business with a single name.
+       */
+      lastName?: string | null;
       /**
        * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
        */
@@ -37786,16 +37792,16 @@ export type UpdatePlatformOrganizationResponses = {
       [key: string]: string;
     };
     /**
-     * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
+     * How the platform account appears in this organization. Null for an organization created before this was recorded; the platform account then shows under its own name.
      */
     platformAccount: {
       firstName: string;
-      lastName: string;
+      lastName: string | null;
       /**
        * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
        */
       email: string;
-    };
+    } | null;
   };
 };
 

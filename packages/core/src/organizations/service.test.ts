@@ -2268,6 +2268,66 @@ describe('platform', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('shows a platform account without a last name by its first name alone', async () => {
+    const p = store({ platform: PLATFORM });
+    const single = { firstName: 'Sarahs Yoga', email: 'team@sarahsyoga.example' };
+    const { organization } = await p.service.createPlatformOrganization({
+      name: 'Yoga',
+      slug: 'yoga',
+      platformAccount: single,
+    });
+    expect(organization.platformAccount).toEqual({ ...single, lastName: null });
+    await expect(p.service.getPlatformOrganization('yoga')).resolves.toEqual(organization);
+
+    const account = [...p.people.values()].find((x) => x.email === 'platform@example.test')!;
+    const accountIn = [...p.orgUsers.values()].find(
+      (user) => user.orgId === organization.id && user.userId === account.id,
+    )!;
+    await expect(p.service.personIn(organization.id, account.id)).resolves.toEqual({
+      ...single,
+      lastName: null,
+    });
+    await expect(p.service.displayNames(organization.id, [accountIn.id])).resolves.toEqual({
+      [accountIn.id]: 'Sarahs Yoga',
+    });
+
+    const named = await p.service.updatePlatformOrganization(organization.id, {
+      platformAccount: { ...single, lastName: 'Lee' },
+    });
+    expect(named.platformAccount?.lastName).toBe('Lee');
+    const cleared = await p.service.updatePlatformOrganization(organization.id, {
+      platformAccount: { ...single, lastName: null },
+    });
+    expect(cleared.platformAccount).toEqual({ ...single, lastName: null });
+  });
+
+  it('returns no platform account for an org created before it was recorded', async () => {
+    const p = store({ platform: PLATFORM });
+    const { organization } = await p.service.createPlatformOrganization({
+      name: 'Yoga',
+      slug: 'yoga',
+      platformAccount: SHOWN,
+    });
+    p.settings.clear();
+    await expect(p.service.getPlatformOrganization('yoga')).resolves.toEqual({
+      ...organization,
+      platformAccount: null,
+    });
+    const account = [...p.people.values()].find((x) => x.email === 'platform@example.test')!;
+    await expect(p.service.personIn(organization.id, account.id)).resolves.toMatchObject({
+      email: 'platform@example.test',
+    });
+    const accountIn = [...p.orgUsers.values()].find(
+      (user) => user.orgId === organization.id && user.userId === account.id,
+    )!;
+    await expect(p.service.displayNames(organization.id, [accountIn.id])).resolves.toEqual({
+      [accountIn.id]: account.firstName,
+    });
+    await expect(
+      p.service.updatePlatformOrganization(organization.id, { platformAccount: SHOWN }),
+    ).resolves.toMatchObject({ platformAccount: SHOWN });
+  });
+
   it('keeps nothing about the platform account when the org cannot be saved', async () => {
     const failing = store({ platform: PLATFORM, failAppendTypes: ['organization.updated'] });
     await expect(

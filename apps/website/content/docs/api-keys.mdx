@@ -36,7 +36,7 @@ The platform account owns every organization the platform creates. It has no pas
 
 Send the platform key as `Authorization: Bearer <platform key>`. It works only on the platform routes, and an API key never works on them.
 
-[`POST /api/platform/organizations`](/docs/api/platform/createPlatformOrganization) creates an organization and an API key for the platform account with the Owner role and no expiry. `platformAccount` is how the platform account appears in that organization. It carries the `firstName` and `lastName` it is shown by and the `email` its emails about the organization go to.
+[`POST /api/platform/organizations`](/docs/api/platform/createPlatformOrganization) creates an organization and an API key for the platform account with the Owner role and no expiry. `platformAccount` is how the platform account appears in that organization. It carries the `firstName` and `lastName` it is shown by (leave `lastName` out when it has a single name) and the `email` its emails about the organization go to.
 
 ```bash
 curl https://<your-api-host>/api/platform/organizations \
@@ -51,7 +51,7 @@ The organization starts with no [app](/docs/self-hosting#apps-and-domains). Crea
 
 Every email about that organization reaches your [email templates](/docs/adapters/email/react-email#what-a-template-receives) with the organization and the metadata you stored with it, the password reset, password changed and sign-in link emails included when they are asked for on one of its domains.
 
-Inside the organization, the platform account is shown by the `firstName` and `lastName` you sent wherever a person is named, such as the people list, post and comment authors, chats, notifications and emails. Notifications meant for the organization's owner, such as a post awaiting review, a request to join a space or flagged content, go to the platform account, and their emails go to the `email` you sent. Send your customer's own name and address. Change them with [`PATCH /api/platform/organizations/{orgId}`](/docs/api/platform/updatePlatformOrganization).
+Inside the organization, the platform account is shown by the `firstName` and `lastName` you sent, or the `firstName` alone, wherever a person is named, such as the people list, post and comment authors, chats, notifications and emails. Notifications meant for the organization's owner, such as a post awaiting review, a request to join a space or flagged content, go to the platform account, and their emails go to the `email` you sent. Send your customer's own name and address. Change them with [`PATCH /api/platform/organizations/{orgId}`](/docs/api/platform/updatePlatformOrganization).
 
 [`POST /api/platform/organizations/{orgId}/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, with the `name` you send, the Owner role and no expiry, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey).
 

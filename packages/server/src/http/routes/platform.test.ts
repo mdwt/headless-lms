@@ -32,10 +32,17 @@ const YOGA = {
 
 let calls: unknown[][] = [];
 let failure: Error | null = null;
+let withoutPlatformAccount = false;
+
+type AccountInput = { firstName: string; lastName?: string | null; email: string };
+
+function shownAs(input: AccountInput) {
+  return { firstName: input.firstName, lastName: input.lastName ?? null, email: input.email };
+}
 
 const container = {
   organizations: {
-    createPlatformOrganization: async (input: unknown) => {
+    createPlatformOrganization: async (input: { platformAccount: AccountInput }) => {
       calls.push(['createPlatformOrganization', input]);
       if (failure) {
         throw failure;
@@ -46,7 +53,7 @@ const container = {
           name: "Sarah's Yoga",
           slug: 'sarahs-yoga',
           metadata: { plan: 'pro' },
-          platformAccount: SHOWN,
+          platformAccount: shownAs(input.platformAccount),
           createdAt: NOW,
         },
         apiKey: API_KEY,
@@ -69,11 +76,11 @@ const container = {
         name: "Sarah's Yoga",
         slug: 'sarahs-yoga',
         metadata: { plan: 'pro' },
-        platformAccount: SHOWN,
+        platformAccount: withoutPlatformAccount ? null : SHOWN,
         createdAt: NOW,
       };
     },
-    updatePlatformOrganization: async (orgId: string, input: { platformAccount: typeof SHOWN }) => {
+    updatePlatformOrganization: async (orgId: string, input: { platformAccount: AccountInput }) => {
       calls.push(['updatePlatformOrganization', orgId, input]);
       if (failure) {
         throw failure;
@@ -83,7 +90,7 @@ const container = {
         name: "Sarah's Yoga",
         slug: 'sarahs-yoga',
         metadata: { plan: 'pro' },
-        platformAccount: input.platformAccount,
+        platformAccount: shownAs(input.platformAccount),
         createdAt: NOW,
       };
     },
@@ -112,6 +119,7 @@ afterAll(async () => {
 beforeEach(() => {
   calls = [];
   failure = null;
+  withoutPlatformAccount = false;
 });
 
 const auth = { authorization: `Bearer ${PLATFORM_KEY}` };
@@ -201,6 +209,46 @@ describe('platform routes', () => {
       createdAt: NOW.toISOString(),
     });
     expect(calls).toEqual([['getPlatformOrganization', 'sarahs-yoga']]);
+  });
+
+  it('finds an organization that has no platform account details', async () => {
+    withoutPlatformAccount = true;
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/platform/organizations?slug=sarahs-yoga',
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: 'org_1', platformAccount: null });
+  });
+
+  it('takes a platform account without a last name and returns lastName null', async () => {
+    const single = { firstName: 'Sarahs Yoga', email: 'team@sarahsyoga.example' };
+    for (const platformAccount of [single, { ...single, lastName: null }]) {
+      const update = await app.inject({
+        method: 'PATCH',
+        url: '/api/platform/organizations/org_1',
+        headers: auth,
+        payload: { platformAccount },
+      });
+      expect(update.statusCode).toBe(200);
+      expect(update.json().platformAccount).toEqual({ ...single, lastName: null });
+      const create = await app.inject({
+        method: 'POST',
+        url: '/api/platform/organizations',
+        headers: auth,
+        payload: { ...YOGA, platformAccount },
+      });
+      expect(create.statusCode).toBe(201);
+      expect(create.json().organization.platformAccount).toEqual({ ...single, lastName: null });
+    }
+    const blank = await app.inject({
+      method: 'PATCH',
+      url: '/api/platform/organizations/org_1',
+      headers: auth,
+      payload: { platformAccount: { ...single, lastName: ' ' } },
+    });
+    expect(blank.statusCode).toBe(400);
   });
 
   it('changes how the platform account appears in an organization', async () => {

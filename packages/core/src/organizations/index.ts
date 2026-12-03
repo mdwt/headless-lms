@@ -33,6 +33,7 @@ export type {
   PlatformOrganizationInput,
   UpdatePlatformOrganizationInput,
   PlatformAccountInOrganization,
+  PlatformAccountInOrganizationInput,
   PersonInOrganization,
   GrantReader,
   TransferOwnershipInput,

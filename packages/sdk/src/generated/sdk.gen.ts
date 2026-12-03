@@ -9216,7 +9216,10 @@ export class Platform {
       };
       platformAccount: {
         firstName: string;
-        lastName: string;
+        /**
+         * Left out or null when the platform account is a business with a single name.
+         */
+        lastName?: string | null;
         /**
          * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
          */
@@ -9271,7 +9274,10 @@ export class Platform {
       orgId: string;
       platformAccount: {
         firstName: string;
-        lastName: string;
+        /**
+         * Left out or null when the platform account is a business with a single name.
+         */
+        lastName?: string | null;
         /**
          * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
          */

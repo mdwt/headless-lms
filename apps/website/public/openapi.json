@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Headless LMS API",
-    "version": "0.15.0",
+    "version": "0.16.0",
     "description": "API documentation for the Headless LMS platform. Every route under /api takes a signed-in session or an API key, sent in the `x-api-key` header or as `Authorization: Bearer <key>`. The platform routes take the platform key as `Authorization: Bearer <platform key>`.",
     "license": {
       "name": "MIT",
@@ -88128,6 +88128,8 @@
                         "maxLength": 100
                       },
                       "lastName": {
+                        "description": "Left out or null when the platform account is a business with a single name.",
+                        "nullable": true,
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
@@ -88141,7 +88143,6 @@
                     },
                     "required": [
                       "firstName",
-                      "lastName",
                       "email"
                     ],
                     "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
@@ -88192,17 +88193,16 @@
                           "description": "The key-value pairs stored with the organization when it was created"
                         },
                         "platformAccount": {
+                          "nullable": true,
+                          "description": "How the platform account appears in this organization. Null for an organization created before this was recorded; the platform account then shows under its own name.",
                           "type": "object",
                           "properties": {
                             "firstName": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 100
+                              "type": "string"
                             },
                             "lastName": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 100
+                              "nullable": true,
+                              "type": "string"
                             },
                             "email": {
                               "type": "string",
@@ -88216,8 +88216,7 @@
                             "lastName",
                             "email"
                           ],
-                          "additionalProperties": false,
-                          "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -88535,17 +88534,16 @@
                       "description": "The key-value pairs stored with the organization when it was created"
                     },
                     "platformAccount": {
+                      "nullable": true,
+                      "description": "How the platform account appears in this organization. Null for an organization created before this was recorded; the platform account then shows under its own name.",
                       "type": "object",
                       "properties": {
                         "firstName": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100
+                          "type": "string"
                         },
                         "lastName": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100
+                          "nullable": true,
+                          "type": "string"
                         },
                         "email": {
                           "type": "string",
@@ -88559,8 +88557,7 @@
                         "lastName",
                         "email"
                       ],
-                      "additionalProperties": false,
-                      "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -88723,6 +88720,8 @@
                         "maxLength": 100
                       },
                       "lastName": {
+                        "description": "Left out or null when the platform account is a business with a single name.",
+                        "nullable": true,
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
@@ -88736,7 +88735,6 @@
                     },
                     "required": [
                       "firstName",
-                      "lastName",
                       "email"
                     ],
                     "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
@@ -88794,17 +88792,16 @@
                       "description": "The key-value pairs stored with the organization when it was created"
                     },
                     "platformAccount": {
+                      "nullable": true,
+                      "description": "How the platform account appears in this organization. Null for an organization created before this was recorded; the platform account then shows under its own name.",
                       "type": "object",
                       "properties": {
                         "firstName": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100
+                          "type": "string"
                         },
                         "lastName": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100
+                          "nullable": true,
+                          "type": "string"
                         },
                         "email": {
                           "type": "string",
@@ -88818,8 +88815,7 @@
                         "lastName",
                         "email"
                       ],
-                      "additionalProperties": false,
-                      "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
+                      "additionalProperties": false
                     }
                   },
                   "required": [
