@@ -1,5 +1,11 @@
 # @headless-lms/sdk
 
+## 0.16.0
+
+### Minor Changes
+
+- [#204](https://github.com/mdwt/headless-lms/pull/204) [`c27db33`](https://github.com/mdwt/headless-lms/commit/c27db3337a4c41d559b29b531f184e32604b09e6) Thanks [@mdwt](https://github.com/mdwt)! - A lesson can be moved to another module of the same course at a chosen position with `POST /api/activities/{activityId}/move`. It keeps its id, content, comments and learners' progress, and both modules are numbered again without gaps.
+
 ## 0.15.0
 
 ### Minor Changes
