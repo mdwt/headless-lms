@@ -1,5 +1,13 @@
 # @headless-lms/sdk
 
+## 0.13.0
+
+### Minor Changes
+
+- [#184](https://github.com/mdwt/headless-lms/pull/184) [`c0fde74`](https://github.com/mdwt/headless-lms/commit/c0fde74e622c7c4b8830680f13f9c5b6aeaec8c3) Thanks [@mdwt](https://github.com/mdwt)! - The recipient of a message request can decline it with `POST /api/chats/{chatId}/decline` (`declineChat`, `ChatService.decline`). The pending direct chat becomes `closed` and `discussion.chat.updated` is emitted. Nobody can send in a closed chat, so the sender cannot send that person another request in that community; `startDirectChat` returns the closed chat.
+
+- [#186](https://github.com/mdwt/headless-lms/pull/186) [`f627319`](https://github.com/mdwt/headless-lms/commit/f627319f8e7c58064896d716bf8ce09cc06c53ff) Thanks [@mdwt](https://github.com/mdwt)! - Refusing to delete a file that is in use now says where it is used, for example `This file is used as the thumbnail of the course "Intro to Sales" and as a file in the lesson "Week 1", so it can't be deleted.` `GET /api/assets/:assetId/uses` (`listAssetUses`) lists where a library file is used in content: the kind of use and the item's id and title, for a course, download, community, event, space or lesson.
+
 ## 0.12.0
 
 ### Minor Changes

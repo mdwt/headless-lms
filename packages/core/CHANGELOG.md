@@ -1,5 +1,23 @@
 # @headless-lms/core
 
+## 0.17.0
+
+### Minor Changes
+
+- [#184](https://github.com/mdwt/headless-lms/pull/184) [`c0fde74`](https://github.com/mdwt/headless-lms/commit/c0fde74e622c7c4b8830680f13f9c5b6aeaec8c3) Thanks [@mdwt](https://github.com/mdwt)! - The recipient of a message request can decline it with `POST /api/chats/{chatId}/decline` (`declineChat`, `ChatService.decline`). The pending direct chat becomes `closed` and `discussion.chat.updated` is emitted. Nobody can send in a closed chat, so the sender cannot send that person another request in that community; `startDirectChat` returns the closed chat.
+
+- [#186](https://github.com/mdwt/headless-lms/pull/186) [`f627319`](https://github.com/mdwt/headless-lms/commit/f627319f8e7c58064896d716bf8ce09cc06c53ff) Thanks [@mdwt](https://github.com/mdwt)! - Refusing to delete a file that is in use now says where it is used, for example `This file is used as the thumbnail of the course "Intro to Sales" and as a file in the lesson "Week 1", so it can't be deleted.` `GET /api/assets/:assetId/uses` (`listAssetUses`) lists where a library file is used in content: the kind of use and the item's id and title, for a course, download, community, event, space or lesson.
+
+### Patch Changes
+
+- [#174](https://github.com/mdwt/headless-lms/pull/174) [`957ae83`](https://github.com/mdwt/headless-lms/commit/957ae83fa3980ac2308d2033b61ddfef33ba306d) Thanks [@mdwt](https://github.com/mdwt)! - The student invitation email greets the person by their stored first and last name, never by their email address. A new person gets the name the invite gives; an existing account keeps its own. With no stored name the greeting carries no name. `studentInvite`'s `studentName` is `null` when there is no name.
+
+- [#181](https://github.com/mdwt/headless-lms/pull/181) [`09a3a60`](https://github.com/mdwt/headless-lms/commit/09a3a600ec8bfd63bb6e1f89d171275b363ecb48) Thanks [@mdwt](https://github.com/mdwt)! - A grant that opens a community sends only the community welcome, not an access granted notice as well. A grant to a course, download or anything else still sends access granted. A bundle grant sends access granted when the bundle holds anything besides the communities it opens, and a welcome for each community.
+
+- [#183](https://github.com/mdwt/headless-lms/pull/183) [`9dc8077`](https://github.com/mdwt/headless-lms/commit/9dc8077df7f536c06db824ac928bfa0da3742662) Thanks [@mdwt](https://github.com/mdwt)! - The `emailVerification` email template is removed. Every account is created verified, so nothing sends it. It is gone from `EmailTemplateParams`, the template catalog and the React Email templates, and an automation's `sendEmail` action can no longer name it.
+
+- [#177](https://github.com/mdwt/headless-lms/pull/177) [`2421963`](https://github.com/mdwt/headless-lms/commit/24219630f824fb1916fb2168a3c6cc1d92cdbb32) Thanks [@mdwt](https://github.com/mdwt)! - A space invitation names the community as well as the space. The `invitedToSpace` email params and the `space.invited` notification display carry `communityName`, and the email and push read "<community> invited you to <space>".
+
 ## 0.16.0
 
 ### Minor Changes
