@@ -41,7 +41,6 @@ function comment(over: Partial<CommentListItem> = {}): CommentListItem {
     activity: { id: "act_1", title: "Greetings", courseId: "crs_1", courseTitle: "Spanish Basics" },
     post: null,
     author,
-    authorEmail: "sarah@example.com",
     body: "hello",
     status: "published",
     removedBy: null,

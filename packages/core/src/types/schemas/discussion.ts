@@ -195,11 +195,6 @@ export const commentListItemSchema = z
       .describe(
         "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.",
       ),
-    authorEmail: emailSchema
-      .nullable()
-      .describe(
-        "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-      ),
     body: z
       .string()
       .nullable()
@@ -238,6 +233,11 @@ export type CommentDetail = z.output<typeof commentDetailSchema>;
 
 export const commentModerationItemSchema = commentListItemSchema
   .extend({
+    authorEmail: emailSchema
+      .nullable()
+      .describe(
+        "The author's email, for moderators only. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+      ),
     body: z.string().describe('The text, also when the comment is removed.'),
     mentions: z
       .array(mentionListItemSchema)

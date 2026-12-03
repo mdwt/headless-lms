@@ -55,7 +55,6 @@ type CommentRecord = {
   activity: CommentActivity | null;
   post: CommentPost | null;
   author: PersonBadgeRecord | null;
-  author_email: string | null;
   remover: PersonBadgeRecord | null;
   reactions: ReactionCounts;
   viewer_reaction: string | null;
@@ -75,6 +74,7 @@ type ActivityThreadRecord = ThreadRecord & {
 
 type ModerationRecord = Counted &
   CommentRecord & {
+    author_email: string | null;
     body: string;
     flags: FlagRecord[];
     count_pending: number;
@@ -177,7 +177,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
         'spaceId', l.space_id, 'communityId', l.community_id
       ) end as post,
       case when author.id is not null then to_jsonb(author) end as author,
-      writer.email as author_email,
+      ${moderation ? sql`writer.email as author_email,` : sql``}
       case when remover.id is not null then to_jsonb(remover) end as remover,
       coalesce(reacted.counts, '{}'::jsonb) as reactions,
       reacted.viewer as viewer_reaction,
@@ -236,7 +236,6 @@ function toComment(ports: CommentsQueryPorts, orgId: string, row: CommentRecord)
     activity: row.activity,
     post: row.post,
     author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
-    authorEmail: row.author_email,
     body: row.body,
     status: row.status,
     removedBy: row.remover ? toAuthor(orgId, row.remover, ports.fileUrls) : null,
@@ -255,6 +254,7 @@ function toModerationItem(
 ): CommentModerationItem {
   return {
     ...toComment(ports, orgId, row),
+    authorEmail: row.author_email,
     body: row.body,
     flags: row.flags.map((flag) => toFlag(orgId, flag, ports.fileUrls)),
   };

@@ -519,7 +519,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
           team: false,
           roleName: null,
         },
-        authorEmail: emailOf("james"),
         body: "When do we use usted?",
         status: "published",
         removedBy: null,
@@ -572,6 +571,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       for (const row of page.rows) {
         expect(commentListItemSchema.parse(row)).toEqual(row);
         expect(row).not.toHaveProperty("flags");
+        expect(row).not.toHaveProperty("authorEmail");
       }
     });
 
@@ -707,7 +707,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(reply).toMatchObject({
         parentId: ids.p1,
         author: { id: people.liam, team: true, roleName: "Moderator" },
-        authorEmail: emailOf("liam"),
       });
     });
 

@@ -41264,13 +41264,6 @@
                             ],
                             "additionalProperties": false
                           },
-                          "authorEmail": {
-                            "nullable": true,
-                            "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                            "type": "string",
-                            "format": "email",
-                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                          },
                           "body": {
                             "type": "string",
                             "description": "The text, also when the comment is removed."
@@ -41393,6 +41386,13 @@
                             "type": "string",
                             "format": "date-time"
                           },
+                          "authorEmail": {
+                            "nullable": true,
+                            "description": "The author's email, for moderators only. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                            "type": "string",
+                            "format": "email",
+                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                          },
                           "flags": {
                             "type": "array",
                             "items": {
@@ -41493,7 +41493,6 @@
                           "activity",
                           "post",
                           "author",
-                          "authorEmail",
                           "body",
                           "status",
                           "removedBy",
@@ -41502,6 +41501,7 @@
                           "mentions",
                           "createdAt",
                           "updatedAt",
+                          "authorEmail",
                           "flags"
                         ],
                         "additionalProperties": false
@@ -41891,13 +41891,6 @@
                             ],
                             "additionalProperties": false
                           },
-                          "authorEmail": {
-                            "nullable": true,
-                            "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                            "type": "string",
-                            "format": "email",
-                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                          },
                           "body": {
                             "nullable": true,
                             "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -42028,7 +42021,6 @@
                           "activity",
                           "post",
                           "author",
-                          "authorEmail",
                           "body",
                           "status",
                           "removedBy",
@@ -42440,13 +42432,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -42577,7 +42562,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -42988,13 +42972,6 @@
                             ],
                             "additionalProperties": false
                           },
-                          "authorEmail": {
-                            "nullable": true,
-                            "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                            "type": "string",
-                            "format": "email",
-                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                          },
                           "body": {
                             "nullable": true,
                             "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -43125,7 +43102,6 @@
                           "activity",
                           "post",
                           "author",
-                          "authorEmail",
                           "body",
                           "status",
                           "removedBy",
@@ -43507,13 +43483,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -43644,7 +43613,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -44073,13 +44041,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -44210,7 +44171,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -44592,13 +44552,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -44729,7 +44682,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -45111,13 +45063,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -45248,7 +45193,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -45630,13 +45574,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -45767,7 +45704,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -46171,13 +46107,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -46308,7 +46237,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -46688,13 +46616,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -46825,7 +46746,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -47226,13 +47146,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -47363,7 +47276,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -47768,13 +47680,6 @@
                       ],
                       "additionalProperties": false
                     },
-                    "authorEmail": {
-                      "nullable": true,
-                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -47905,7 +47810,6 @@
                     "activity",
                     "post",
                     "author",
-                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
