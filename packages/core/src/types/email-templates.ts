@@ -108,7 +108,13 @@ export interface EmailTemplateParams {
   yourCommentWasRemoved: { postTitle: string; postId: string; communityId: string };
   requestApproved: { spaceName: string; spaceId: string; communityId: string };
   requestDeclined: { spaceName: string; communityId: string };
-  invitedToSpace: { spaceName: string; inviterName: string; spaceId: string; communityId: string };
+  invitedToSpace: {
+    communityName: string;
+    spaceName: string;
+    inviterName: string;
+    spaceId: string;
+    communityId: string;
+  };
   messageRequest: { senderName: string; excerpt: string; chatId: string; communityId: string };
   newMessage: {
     senderName: string;

@@ -163,7 +163,12 @@ describe('entitlement.space_member.created', () => {
       expect.objectContaining({
         type: 'space.invited',
         actorId: 'ou_mia',
-        display: { spaceName: 'Speaking partners', spaceId: 'spc_speaking', inviterName: 'Mia' },
+        display: {
+          communityName: 'Spring cohort',
+          spaceName: 'Speaking partners',
+          spaceId: 'spc_speaking',
+          inviterName: 'Mia',
+        },
       }),
     ]);
     expect(people(lists[0])).toEqual({ ou_sarah: ['subject'] });
