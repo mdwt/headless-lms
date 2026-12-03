@@ -18,6 +18,8 @@
     "...adapters",
     "---Plugins---",
     "...plugins",
-    "api"
+    "api",
+    "---Releases---",
+    "[Changelog](/docs/changelog)"
   ]
 }

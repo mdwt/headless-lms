@@ -15,6 +15,6 @@ export const blog = loader({
 });
 
 export const changelog = loader({
-  baseUrl: "/changelog",
+  baseUrl: "/docs/changelog",
   source: toFumadocsSource(changelogCollection, []),
 });

@@ -17,7 +17,6 @@ export const primaryNav = [
   { title: "Docs", href: "/docs" },
   { title: "API", href: "/docs/api" },
   { title: "Blog", href: "/blog" },
-  { title: "Changelog", href: "/changelog" },
 ];
 
 export function absoluteUrl(path: string) {

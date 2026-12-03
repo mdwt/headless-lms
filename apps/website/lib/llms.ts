@@ -129,7 +129,7 @@ export function llmsTxt() {
     ...section("Blog", blogEntries()),
     "## Changelog",
     "",
-    `- [Changelog](${markdownUrl("/changelog")}): New features, improvements, and fixes in ${siteConfig.name}.`,
+    `- [Changelog](${markdownUrl("/docs/changelog")}): New features, improvements, and fixes in ${siteConfig.name}.`,
     "",
     "## Optional",
     "",

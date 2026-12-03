@@ -27,7 +27,7 @@ const footerLinks = [
     title: "Resources",
     links: [
       { label: "Blog", href: "/blog" },
-      { label: "Changelog", href: "/changelog" },
+      { label: "Changelog", href: "/docs/changelog" },
       { label: "RSS", href: "/blog/rss.xml" },
       { label: "llms.txt", href: "/llms.txt" },
     ],
