@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/adapter-defaults",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "type": "module",
   "exports": {
     "./email": {

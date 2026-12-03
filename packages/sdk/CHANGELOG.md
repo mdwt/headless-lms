@@ -1,5 +1,25 @@
 # @headless-lms/sdk
 
+## 0.12.0
+
+### Minor Changes
+
+- [#179](https://github.com/mdwt/headless-lms/pull/179) [`26796f2`](https://github.com/mdwt/headless-lms/commit/26796f2192c07bc484ea22ef6edfb5ffc3fa0c43) Thanks [@mdwt](https://github.com/mdwt)! - A chat message needs text or at least one attachment, so a message of only photos is accepted, a message request included. Its `body` is empty; `deletedAt` tells it apart from a deleted message. `startDirectChat` sends a message of only the attachments when `body` is null or empty and `assetIds` is not empty. An edit may clear the text of a message that has attachments. Notifications, emails and pushes about a message with no text say "sent a photo" where the sender leads, as in a new message or a message request, and "a photo" where the message is named, as in a reaction or the notifications list.
+
+- [#172](https://github.com/mdwt/headless-lms/pull/172) [`21ed28e`](https://github.com/mdwt/headless-lms/commit/21ed28e6d3a4851016cda1638143177ddb085f99) Thanks [@mdwt](https://github.com/mdwt)! - An organization created with the platform key can have a notification email. Email notifications to the platform account about that organization, such as a post awaiting review or a flagged message, go to that address. Without one, the platform account gets them in the app only.
+
+  `POST /api/platform/organizations` takes an optional `notificationEmail`, and `PATCH /api/platform/organizations/{orgId}` sets or clears it. Both platform organization responses carry `notificationEmail`. `OrganizationService` gains `updatePlatformOrganization` and `notificationEmailOf`, which the email channel uses to address each notification.
+
+### Patch Changes
+
+- [#175](https://github.com/mdwt/headless-lms/pull/175) [`c3f8f57`](https://github.com/mdwt/headless-lms/commit/c3f8f57ab8aa04ef0c1c97ac6dd81f36036b5c1b) Thanks [@mdwt](https://github.com/mdwt)! - Searching comments also matches the author's first name, last name, full name and display name, not their email. Authors who are not active have no name to match, as everywhere else.
+
+- [#176](https://github.com/mdwt/headless-lms/pull/176) [`47ea1c6`](https://github.com/mdwt/headless-lms/commit/47ea1c67df0ee0be0cdc6edd76a370ca03c85ee7) Thanks [@mdwt](https://github.com/mdwt)! - An author can delete their own draft or scheduled post through the remove endpoint. It is deleted for good, its scheduled publish is cancelled, no event is emitted and the endpoint answers 204. Removing a published or pending post is unchanged.
+
+- [#178](https://github.com/mdwt/headless-lms/pull/178) [`0d5af3e`](https://github.com/mdwt/headless-lms/commit/0d5af3e1763cae74a44dc9fe9bd8e38a9b7d899c) Thanks [@mdwt](https://github.com/mdwt)! - Sorting people by `joinedAt` puts invited people after everyone else in both directions, ordered among themselves by when they were invited in the same direction. Invited people without a pending invite come last.
+
+- [#182](https://github.com/mdwt/headless-lms/pull/182) [`46fc02c`](https://github.com/mdwt/headless-lms/commit/46fc02c7d7952f0fb90c4dba5ebfb344074702c1) Thanks [@mdwt](https://github.com/mdwt)! - A member can report a post, comment or message again once their earlier report was resolved. The new report is kept as its own flag, emits the usual reported event and puts the item back in the moderation queue. A second report while the first is still open changes nothing.
+
 ## 0.11.0
 
 ### Minor Changes
