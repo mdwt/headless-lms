@@ -1,10 +1,16 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { AssetLinks, AssetScope, AssetsQueries } from "@headless-lms/core/assets";
+import type {
+  AssetLinks,
+  AssetScope,
+  AssetsQueries,
+  AssetsService,
+} from "@headless-lms/core/assets";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   AssetDetail,
   AssetListItem,
   AssetSort,
+  AssetUse,
   AssetsQuery,
   Page,
 } from "@headless-lms/core/types";
@@ -16,6 +22,7 @@ import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface AssetsQueryPorts {
   links: AssetLinks;
+  uses: Pick<AssetsService, "assetUses">;
 }
 
 type AssetRecord = Counted & {
@@ -134,6 +141,17 @@ export class DrizzleAssetsQueries implements AssetsQueries {
       throw new NotFoundError("Asset", id);
     }
     return asset;
+  }
+
+  async listAssetUses(id: string, scope: AssetScope): Promise<AssetUse[]> {
+    const found = await this.db.execute<{ id: string }>(sql`
+      select a.id from assets a
+      where a.org_id = ${scope.orgId} and a.id = ${id} and ${visibleTo(scope)}
+    `);
+    if (found.rows.length === 0) {
+      throw new NotFoundError("Asset", id);
+    }
+    return this.ports.uses.assetUses(scope.orgId, id);
   }
 
   private async readAssets(

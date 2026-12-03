@@ -77,6 +77,41 @@ export type AssetListItem = z.infer<typeof assetListItemSchema>;
 export const assetDetailSchema = assetListItemSchema;
 export type AssetDetail = z.infer<typeof assetDetailSchema>;
 
+export const assetUseKindSchema = z.enum(['thumbnail', 'file', 'cover', 'background', 'icon']);
+export type AssetUseKind = z.infer<typeof assetUseKindSchema>;
+
+export const assetUseItemTypeSchema = z.enum([
+  'course',
+  'download',
+  'community',
+  'event',
+  'space',
+  'activity',
+]);
+export type AssetUseItemType = z.infer<typeof assetUseItemTypeSchema>;
+
+export const assetUseSchema = z
+  .object({
+    kind: assetUseKindSchema.describe(
+      'How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover`, `background` or `icon` of a space.',
+    ),
+    item: z
+      .object({
+        type: assetUseItemTypeSchema.describe('What the item is. `activity` is a lesson.'),
+        id: idSchema.describe('The id of the item.'),
+        title: z.string().describe('The title of the item, or the name of a space.'),
+        parentId: idSchema
+          .nullable()
+          .describe(
+            'The course a lesson belongs to, the community a space belongs to. Null for a course, download, community or event.',
+          ),
+      })
+      .strict()
+      .describe('The item that uses the file.'),
+  })
+  .strict();
+export type AssetUse = z.infer<typeof assetUseSchema>;
+
 export const requestUploadInputSchema = z
   .object({
     filename: z.string().trim().min(1).max(255),

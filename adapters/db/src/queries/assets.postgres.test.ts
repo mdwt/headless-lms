@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { AssetLinks, AssetReach, AssetScope } from "@headless-lms/core/assets";
 import { assetDetailSchema, assetListItemSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
-import type { AssetsQuery } from "@headless-lms/core/types";
+import type { AssetUse, AssetsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAssetsQueries } from "./assets.js";
 
@@ -42,6 +42,11 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         ? `https://storage.test/${key}`
         : `https://storage.test/${key}?as=${saveAs}`,
   };
+  const lessonUse: AssetUse = {
+    kind: "file",
+    item: { type: "activity", id: "act_1", title: "Week 1", parentId: "crs_1" },
+  };
+  const uses = { assetUses: vi.fn(async (): Promise<AssetUse[]> => [lessonUse]) };
   const noReach: AssetReach[] = [
     { type: "course", everywhere: false, contentIds: [] },
     { type: "download", everywhere: false, contentIds: [] },
@@ -103,7 +108,7 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleAssetsQueries(drizzle(pool), { links });
+    queries = new DrizzleAssetsQueries(drizzle(pool), { links, uses });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     for (const [id, name] of [
@@ -414,6 +419,24 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       } finally {
         await pool.query("delete from assets where org_id = $1 and id = $2", [org, upload]);
       }
+    });
+  });
+
+  describe("listAssetUses", () => {
+    it("lists the uses of a file to whoever may read it", async () => {
+      expect(await queries.listAssetUses(files.lesson, asSarah)).toEqual([lessonUse]);
+      expect(await queries.listAssetUses(files.lesson, asJames)).toEqual([lessonUse]);
+      expect(await queries.listAssetUses(files.emmaPhoto, asEmma)).toEqual([lessonUse]);
+      expect(uses.assetUses).toHaveBeenCalledWith(org, files.lesson);
+    });
+
+    it("answers not found for what the caller cannot see", async () => {
+      uses.assetUses.mockClear();
+      await expect(queries.listAssetUses(files.logo, asJames)).rejects.toThrow(NotFoundError);
+      await expect(queries.listAssetUses(files.emmaPhoto, asJames)).rejects.toThrow(NotFoundError);
+      await expect(queries.listAssetUses(files.lesson, asEmma)).rejects.toThrow(NotFoundError);
+      await expect(queries.listAssetUses(foreign, asSarah)).rejects.toThrow(NotFoundError);
+      expect(uses.assetUses).not.toHaveBeenCalled();
     });
   });
 });

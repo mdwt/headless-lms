@@ -620,7 +620,20 @@ describe.skipIf(!url)(
       });
 
       it('deletes an upload for its uploader, and a library file for a team member', async () => {
-        expect((await call(james, 'DELETE', `/api/assets/${photo.id}`)).statusCode).toBe(409);
+        const refused = await call(james, 'DELETE', `/api/assets/${photo.id}`);
+        expect(refused.statusCode).toBe(409);
+        expect(refused.json()).toEqual({
+          error: 'conflict',
+          message: 'This file is still in use',
+        });
+        const uses = await call(james, 'GET', `/api/assets/${photo.id}/uses`);
+        expect(uses.statusCode).toBe(200);
+        expect(uses.json()).toEqual([]);
+        expect((await call(sarah, 'GET', `/api/assets/${photo.id}/uses`)).json()).toEqual(
+          uses.json(),
+        );
+        expect((await call(james, 'GET', `/api/assets/${library.id}/uses`)).statusCode).toBe(404);
+        expect((await call(sarah, 'GET', `/api/assets/${library.id}/uses`)).json()).toEqual([]);
         const spare = await upload(
           james,
           { filename: 'notes.pdf', contentType: 'application/pdf', source: 'member' },

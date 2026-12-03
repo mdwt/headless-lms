@@ -60523,7 +60523,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.",
+        "description": "Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it; the message names where a content item uses it, and `listAssetUses` lists those uses.",
         "parameters": [
           {
             "schema": {
@@ -60737,6 +60737,245 @@
                   ],
                   "additionalProperties": false,
                   "description": "The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{assetId}/uses": {
+      "get": {
+        "operationId": "listAssetUses",
+        "summary": "List where a file is used",
+        "tags": [
+          "Assets"
+        ],
+        "description": "Returns every place in content that uses the asset: the thumbnail of a course, download, community or event; a file of a lesson, download or event; the cover, background or icon of a space, each with the item's id and title. Empty when nothing uses it. Read with the same permissions as `getAsset`. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "description": "The asset id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "thumbnail",
+                          "file",
+                          "cover",
+                          "background",
+                          "icon"
+                        ],
+                        "description": "How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover`, `background` or `icon` of a space."
+                      },
+                      "item": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event",
+                              "space",
+                              "activity"
+                            ],
+                            "description": "What the item is. `activity` is a lesson."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The id of the item."
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The title of the item, or the name of a space."
+                          },
+                          "parentId": {
+                            "nullable": true,
+                            "description": "The course a lesson belongs to, the community a space belongs to. Null for a course, download, community or event.",
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id",
+                          "title",
+                          "parentId"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The item that uses the file."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "item"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

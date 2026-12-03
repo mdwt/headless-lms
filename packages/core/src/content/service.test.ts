@@ -47,6 +47,7 @@ function makeRepo(): ContentRepository {
   return {
     contentTypeOf: vi.fn(),
     assetsInUse: vi.fn().mockResolvedValue([]),
+    assetUses: vi.fn().mockResolvedValue([]),
     findSettings: vi.fn().mockResolvedValue(null),
     patchSettings: vi.fn(),
     listContentTitles: vi.fn(),

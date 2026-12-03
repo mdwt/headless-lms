@@ -8,11 +8,12 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetSource } from '../types/index.js';
+import type { AssetSource, AssetUse } from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 import type { Asset, AssetKind, RequestUploadInput } from './model.js';
 import type {
   AssetUsageReader,
+  AssetUseReader,
   AssetsRepository,
   AssetsService,
   AssetsUnitOfWork,
@@ -24,6 +25,7 @@ import type {
 import { publicImageKey, publicImagePrefix } from './file-urls.js';
 import { noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
+import { inUseMessage } from './uses.js';
 
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
 
@@ -82,6 +84,7 @@ export type AssetsServiceParams = {
   uow: AssetsUnitOfWork;
   content: () => ContentTypeReader;
   usage: () => AssetUsageReader[];
+  uses: () => AssetUseReader;
   memberImageMaxBytes: number;
   memberFileMaxBytes: number;
   /** Lifetime of a file link, seconds, from when the read signs it. */
@@ -94,6 +97,7 @@ export class AssetsServiceImpl implements AssetsService {
   private readonly uow: AssetsUnitOfWork;
   private readonly content: () => ContentTypeReader;
   private readonly usage: () => AssetUsageReader[];
+  private readonly uses: () => AssetUseReader;
   private readonly memberImageMaxBytes: number;
   private readonly memberFileMaxBytes: number;
   private readonly logger: Logger;
@@ -114,6 +118,7 @@ export class AssetsServiceImpl implements AssetsService {
     this.uow = params.uow;
     this.content = params.content;
     this.usage = params.usage;
+    this.uses = params.uses;
     this.memberImageMaxBytes = params.memberImageMaxBytes;
     this.memberFileMaxBytes = params.memberFileMaxBytes;
     this.logger = params.logger ?? noopLogger;
@@ -349,13 +354,37 @@ export class AssetsServiceImpl implements AssetsService {
     if (!own) {
       actor.permissions.require('media:delete');
     }
-    if (asset && (await this.inUse(orgId, asset.id))) {
-      throw new ConflictError('This file is still in use');
+    if (!asset) {
+      throw new NotFoundError('Asset', id);
     }
-    if (!asset || !(await this.discard(orgId, asset))) {
+    await this.refuseInUse(orgId, asset.id);
+    let deleted: boolean;
+    try {
+      deleted = await this.discard(orgId, asset);
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        await this.refuseInUse(orgId, asset.id);
+      }
+      throw err;
+    }
+    if (!deleted) {
       throw new NotFoundError('Asset', id);
     }
     this.logger.info('asset removed', { orgId, assetId: id, actorId: actor.id });
+  }
+
+  private async refuseInUse(orgId: string, assetId: string): Promise<void> {
+    const used = await Promise.all(
+      this.usage().map((reader) => reader.assetsInUse(orgId, [assetId])),
+    );
+    if (used.some((ids) => ids.includes(assetId))) {
+      const uses = await this.assetUses(orgId, assetId);
+      throw new ConflictError(uses.length > 0 ? inUseMessage(uses) : 'This file is still in use');
+    }
+  }
+
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return this.uses().assetUses(orgId, assetId);
   }
 
   private async requireReach(asset: Asset, actor: Actor): Promise<void> {
@@ -423,13 +452,6 @@ export class AssetsServiceImpl implements AssetsService {
       });
     }
     return removed + stray + orphans.length;
-  }
-
-  private async inUse(orgId: string, assetId: string): Promise<boolean> {
-    const used = await Promise.all(
-      this.usage().map((reader) => reader.assetsInUse(orgId, [assetId])),
-    );
-    return used.some((ids) => ids.includes(assetId));
   }
 
   private async unreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]> {

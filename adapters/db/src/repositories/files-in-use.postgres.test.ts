@@ -252,6 +252,43 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
     ]);
   });
 
+  it("content reports each use of a file with the item's id and title", async () => {
+    await pool.query(
+      "insert into download_assets (org_id, id, download_id, asset_id) values ($1, $2, $3, $4)",
+      [org, genId("asset"), download, file.courseThumb],
+    );
+    await pool.query("update activities set settings = $3 where org_id = $1 and id = $2", [
+      org,
+      activity,
+      JSON.stringify({ title: "Week 1" }),
+    ]);
+    expect(await content.assetUses(org, file.courseThumb)).toEqual([
+      { kind: "thumbnail", item: { type: "course", id: course, title: "Wheel", parentId: null } },
+      { kind: "file", item: { type: "download", id: download, title: "Glazes", parentId: null } },
+    ]);
+    expect(await content.assetUses(org, file.activityFile)).toEqual([
+      { kind: "file", item: { type: "activity", id: activity, title: "Week 1", parentId: course } },
+    ]);
+    expect(await content.assetUses(org, file.eventFile)).toEqual([
+      { kind: "file", item: { type: "event", id: event, title: "Open studio", parentId: null } },
+    ]);
+    expect(await content.assetUses(org, file.communityThumb)).toEqual([
+      {
+        kind: "thumbnail",
+        item: { type: "community", id: community, title: "Potters", parentId: null },
+      },
+    ]);
+    const spaceItem = { type: "space", id: space, title: "General", parentId: community };
+    expect(await content.assetUses(org, file.spaceBackground)).toEqual([
+      { kind: "background", item: spaceItem },
+    ]);
+    expect(await content.assetUses(org, file.spaceIcon)).toEqual([
+      { kind: "icon", item: spaceItem },
+    ]);
+    expect(await content.assetUses(org, file.unused)).toEqual([]);
+    expect(await content.assetUses(otherOrg, file.courseThumb)).toEqual([]);
+  });
+
   it("the sweep removes only the old member upload nothing uses", async () => {
     const storage: ObjectStorage = {
       uploadExpirySeconds: 300,
@@ -270,6 +307,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       uow,
       content: () => content,
       usage: () => [content, discussion, identity],
+      uses: () => content,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
     });

@@ -137,6 +137,11 @@ function MediaViewInner({
         const refusal = await deleteAssetAction(asset.id);
         if (refusal) {
           toast.error("Couldn't delete file", { description: refusal.refused });
+          if (refusal.code === "conflict") {
+            setToDelete(null);
+            setPreview(asset);
+            setPreviewOpen(true);
+          }
           return;
         }
         toast.success("File deleted");
@@ -297,8 +302,9 @@ function MediaViewInner({
         title="Delete this file?"
         description={
           <>
-            <span className="font-medium text-ink">{toDelete?.filename}</span> will be permanently
-            removed from storage. Anything referencing it will break.
+            This permanently deletes{" "}
+            <span className="font-medium text-ink">{toDelete?.filename}</span> from your media
+            library. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete file"

@@ -10,6 +10,7 @@ import {
   assetSortSchema,
   assetSourceSchema,
   assetStatusSchema,
+  assetUseSchema,
   uploadTicketSchema,
 } from '@headless-lms/core/schemas';
 import { PageQuery, paginated, type Matches } from './shared.js';
@@ -65,6 +66,12 @@ type _AssetsQueryMatches = Matches<DomainAssetsQuery, AssetsQuery>;
 
 export const AssetsPage = paginated(AssetListItem);
 export type AssetsPage = z.infer<typeof AssetsPage>;
+
+export const AssetUse = assetUseSchema;
+export type AssetUse = z.infer<typeof AssetUse>;
+
+export const AssetUseList = z.array(AssetUse);
+export type AssetUseList = z.infer<typeof AssetUseList>;
 
 export const AssetIdParam = z.object({ assetId: z.string().describe('The asset id.') });
 export type AssetIdParam = z.infer<typeof AssetIdParam>;

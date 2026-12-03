@@ -62,7 +62,7 @@ import {
 } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import { spaceSettingsDefaults } from '../types/schemas/content.js';
-import type { EventMetadata, JsonValue, Permission } from '../types/index.js';
+import type { AssetUse, EventMetadata, JsonValue, Permission } from '../types/index.js';
 
 /** URL-safe slug derived from a title. Domain rule owned by the service. */
 function slugify(title: string): string {
@@ -301,6 +301,10 @@ export class ContentService
 
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
+  }
+
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return this.repo.assetUses(orgId, assetId);
   }
 
   async getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null> {

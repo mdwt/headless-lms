@@ -12,7 +12,7 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
-import type { ContentType } from '../types/index.js';
+import type { AssetUse, ContentType } from '../types/index.js';
 
 const ITEMS: Record<string, ContentType> = { crs_1: 'course', crs_2: 'course', dl_1: 'download' };
 
@@ -95,9 +95,13 @@ function fakeRepo(referenced: Set<string> = new Set()) {
       ids.filter((id) => referenced.has(id)),
     ),
   };
-  const readers = { content: () => content, usage: () => [usage] };
+  const uses = { assetUses: vi.fn(async (): Promise<AssetUse[]> => []) };
+  const readers = { content: () => content, usage: () => [usage], uses: () => uses };
+
   return { repo, assets, readers, usage };
 }
+
+const noUses = { assetUses: async (): Promise<AssetUse[]> => [] };
 
 function fakeUow(repo: AssetsRepository) {
   const appended: NewDomainEvent[] = [];
@@ -375,6 +379,7 @@ describe('AssetsService', () => {
       uow,
       content: () => ({ contentTypeOf: async () => null }),
       usage: () => [photo],
+      uses: () => noUses,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
     });
@@ -1092,6 +1097,7 @@ describe('the sweep asks the contexts that use files', () => {
       uow,
       content: () => ({ contentTypeOf: async () => null }),
       usage: () => [byContent, byDiscussion, byIdentity],
+      uses: () => noUses,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
     });
@@ -1136,10 +1142,85 @@ describe('the sweep asks the contexts that use files', () => {
       uow: fakeUow(repo).uow,
       content: () => ({ contentTypeOf: async () => null }),
       usage: () => [usage],
+      uses: () => noUses,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
     });
     expect(await svc.removeUnattached('org-1', new Date())).toBe(0);
     expect(usage.assetsInUse).not.toHaveBeenCalled();
+  });
+});
+
+describe('the refusal names where a file is used', () => {
+  const lesson: AssetUse = {
+    kind: 'file',
+    item: { type: 'activity', id: 'act_1', title: 'Week 1', parentId: 'crs_1' },
+  };
+  const thumbnail: AssetUse = {
+    kind: 'thumbnail',
+    item: { type: 'course', id: 'crs_1', title: 'Intro to Sales', parentId: null },
+  };
+
+  function withUses(opts: { inUse: boolean; uses: AssetUse[][] }) {
+    const { repo, assets } = fakeRepo();
+    const { uow } = fakeUow(repo);
+    const storage = fakeStorage();
+    const reads = [...opts.uses];
+    const svc = new AssetsServiceImpl({
+      storage,
+      repo,
+      uow,
+      content: () => ({ contentTypeOf: async () => null }),
+      usage: () => [
+        {
+          assetsInUse: vi.fn(async (_o: string, ids: string[]) => (opts.inUse ? ids : [])),
+        },
+      ],
+      uses: () => ({ assetUses: vi.fn(async () => reads.shift() ?? []) }),
+      memberImageMaxBytes: 1000,
+      memberFileMaxBytes: 4000,
+    });
+    const now = new Date();
+    assets.push({
+      orgId: 'org-1',
+      id: 'asset_lib',
+      key: 'k1',
+      kind: 'image',
+      source: 'library',
+      filename: 'a.png',
+      contentType: 'image/png',
+      size: 10,
+      status: 'ready',
+      uploadedBy: 'ou_1',
+      contentId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { svc, storage };
+  }
+
+  it('lists what content reports', async () => {
+    const { svc } = withUses({ inUse: false, uses: [[thumbnail, lesson]] });
+    expect(await svc.assetUses('org-1', 'asset_lib')).toEqual([thumbnail, lesson]);
+  });
+
+  it('names where the file is used, and leaves storage alone', async () => {
+    const { svc, storage } = withUses({ inUse: true, uses: [[thumbnail, lesson]] });
+    await expect(svc.remove('asset_lib', admin())).rejects.toThrow(
+      'This file is used as the thumbnail of the course "Intro to Sales" and as a file in the lesson "Week 1", so it can\'t be deleted.',
+    );
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the plain refusal when a context other than content uses the file', async () => {
+    const { svc, storage } = withUses({ inUse: true, uses: [[]] });
+    await expect(svc.remove('asset_lib', admin())).rejects.toThrow('This file is still in use');
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('deletes a file nothing uses', async () => {
+    const { svc, storage } = withUses({ inUse: false, uses: [] });
+    await svc.remove('asset_lib', admin());
+    expect(storage.remove).toHaveBeenCalled();
   });
 });

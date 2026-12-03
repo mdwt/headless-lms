@@ -25393,6 +25393,105 @@ export type GetAssetResponses = {
 
 export type GetAssetResponse = GetAssetResponses[keyof GetAssetResponses];
 
+export type ListAssetUsesData = {
+  body?: never;
+  path: {
+    /**
+     * The asset id.
+     */
+    assetId: string;
+  };
+  query?: never;
+  url: "/api/assets/{assetId}/uses";
+};
+
+export type ListAssetUsesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListAssetUsesError = ListAssetUsesErrors[keyof ListAssetUsesErrors];
+
+export type ListAssetUsesResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    /**
+     * How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover`, `background` or `icon` of a space.
+     */
+    kind: "thumbnail" | "file" | "cover" | "background" | "icon";
+    /**
+     * The item that uses the file.
+     */
+    item: {
+      /**
+       * What the item is. `activity` is a lesson.
+       */
+      type: "course" | "download" | "community" | "event" | "space" | "activity";
+      /**
+       * The id of the item.
+       */
+      id: string;
+      /**
+       * The title of the item, or the name of a space.
+       */
+      title: string;
+      /**
+       * The course a lesson belongs to, the community a space belongs to. Null for a course, download, community or event.
+       */
+      parentId: string | null;
+    };
+  }>;
+};
+
+export type ListAssetUsesResponse = ListAssetUsesResponses[keyof ListAssetUsesResponses];
+
 export type ListAvailableIntegrationsData = {
   body?: never;
   path?: never;
