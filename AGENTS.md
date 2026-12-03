@@ -11,6 +11,13 @@ see root level package.json
 - Read [this](docs/architecture.md)
 - Don't make edits to this file unless explicitly told so.
 
+### Domain docs
+
+`docs/architecture.md` and `docs/domain/*.md` are high-level architectural docs. They outline the domains, their boundaries and their roles. They are not a list of features and not a technical spec.
+
+- Don't edit them. A bug fix or a feature never adds to them.
+- If something really needs to be added, open an issue for it instead.
+
 ### Import boundaries
 
 - The contexts are listed in ./docs/domain. They live in `packages/core`.
