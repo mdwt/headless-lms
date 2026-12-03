@@ -92,7 +92,7 @@ export const courseTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'rename_module',
+    name: 'update_module',
     title: 'Rename module',
     description:
       "Rename a module. Needs courses:write on the module's course. Returns the course modules as list_modules shows them.",

@@ -92,7 +92,7 @@ const cases: ToolCase[] = [
     shown: tree,
   },
   {
-    tool: 'rename_module',
+    tool: 'update_module',
     args: { moduleId: 'mod_1', title: 'Week one' },
     service: 'content.updateModule',
     expected: ['mod_1', 'Week one', OWNER],
@@ -135,7 +135,7 @@ describe('course tools', () => {
       ['create_course', 'write', false, false],
       ['update_course', 'write', true, false],
       ['create_module', 'write', false, false],
-      ['rename_module', 'write', true, false],
+      ['update_module', 'write', true, false],
       ['reorder_modules', 'write', true, false],
       ['delete_course', 'destructive', true, false],
       ['delete_module', 'destructive', true, false],

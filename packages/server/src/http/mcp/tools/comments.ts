@@ -105,7 +105,7 @@ export const commentTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'dismiss_comment_flags',
+    name: 'resolve_comment_flags',
     title: 'Dismiss comment flags',
     description: `Close every open flag on a comment and leave its status as it is. ${MODERATOR} ${RETURNS}`,
     kind: 'write',

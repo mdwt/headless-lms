@@ -102,7 +102,7 @@ export const eventTools: Tool[] = [
     name: 'list_event_attendees',
     title: 'List event attendees',
     description:
-      'Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.',
+      'Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_entitlement and remove one with revoke_entitlement. Needs events:read on the event.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -125,7 +125,7 @@ export const eventTools: Tool[] = [
       container.queries.entitlements.getEventAnalytics(eventId, caller.actor),
   }),
   defineTool({
-    name: 'add_event_file',
+    name: 'add_event_asset',
     title: 'Add file to event',
     description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. ${RETURNS}`,
     kind: 'write',
@@ -139,7 +139,7 @@ export const eventTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'rename_event_file',
+    name: 'rename_event_asset',
     title: 'Rename event file',
     description: `Set the name a file shows under in an event. Needs events:write on the event. null shows the file name. ${RETURNS}`,
     kind: 'write',
@@ -153,7 +153,7 @@ export const eventTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'reorder_event_files',
+    name: 'reorder_event_assets',
     title: 'Reorder event files',
     description: `Set the file order of an event. Needs events:write on the event. Pass the assetId of every file attached to the event in the new order. ${RETURNS}`,
     kind: 'write',
@@ -167,7 +167,7 @@ export const eventTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'remove_event_file',
+    name: 'remove_event_asset',
     title: 'Remove file from event',
     description: `Take a file off an event. Needs events:write on the event. The uploaded file itself is kept. ${RETURNS}`,
     kind: 'destructive',

@@ -103,7 +103,7 @@ const SERIES = [
 
 const cases: ToolCase[] = [
   {
-    tool: 'list_access',
+    tool: 'list_entitlements',
     args: { orgUserId: 'ou_9', bundleId: 'bnd_1', sort: '-contentTitle' },
     service: 'queries.entitlements.listEntitlements',
     expected: [
@@ -113,7 +113,7 @@ const cases: ToolCase[] = [
     returns: { rows: [GRANT], total: 1, page: 1, pageSize: 20 },
   },
   {
-    tool: 'grant_access',
+    tool: 'grant_entitlement',
     args: { orgUserId: 'ou_9', contentId: 'crs_1', expiresAt: '2026-12-31T00:00:00.000Z' },
     service: 'entitlements.grant',
     expected: [
@@ -128,7 +128,7 @@ const cases: ToolCase[] = [
     },
   },
   {
-    tool: 'revoke_access',
+    tool: 'revoke_entitlement',
     args: { orgUserId: 'ou_9', bundleId: 'bnd_1' },
     service: 'entitlements.revoke',
     expected: [{ orgUserId: 'ou_9', bundleId: 'bnd_1' }, OWNER],
@@ -147,7 +147,7 @@ const cases: ToolCase[] = [
     returns: OVERVIEW,
   },
   {
-    tool: 'get_enrollment_trend',
+    tool: 'list_enrollment_series',
     args: { days: 7 },
     service: 'queries.entitlements.listEnrollmentSeries',
     expected: [{ days: 7 }, OWNER],
@@ -155,7 +155,7 @@ const cases: ToolCase[] = [
     shown: { series: SERIES },
   },
   {
-    tool: 'get_enrollment_trend',
+    tool: 'list_enrollment_series',
     args: { contentId: 'crs_1' },
     service: 'queries.entitlements.listEnrollmentSeries',
     expected: [{ days: 30, contentId: 'crs_1' }, OWNER],
@@ -194,11 +194,11 @@ const cases: ToolCase[] = [
 describe('student, access and analytics tools', () => {
   it('declare their operation and hints', () => {
     expect(toolSpecs(peopleTools)).toEqual([
-      ['list_access', 'read', true, false],
-      ['grant_access', 'write', false, false],
-      ['revoke_access', 'destructive', false, false],
+      ['list_entitlements', 'read', true, false],
+      ['grant_entitlement', 'write', false, false],
+      ['revoke_entitlement', 'destructive', false, false],
       ['get_overview', 'read', true, false],
-      ['get_enrollment_trend', 'read', true, false],
+      ['list_enrollment_series', 'read', true, false],
       ['get_course_analytics', 'read', true, false],
       ['list_course_learners', 'read', true, false],
       ['get_person_progress', 'read', true, false],
@@ -207,9 +207,9 @@ describe('student, access and analytics tools', () => {
 
   it.each(cases)('$tool calls $service once', (c) => runCase(peopleTools, c));
 
-  it('lists grant_access with expiresAt as a date-time string', async () => {
+  it('lists grant_entitlement with expiresAt as a date-time string', async () => {
     const tools = await listTools(toolContext(fakeContainer()), peopleTools);
-    const grant = tools.find((tool) => tool.name === 'grant_access');
+    const grant = tools.find((tool) => tool.name === 'grant_entitlement');
     expect(JSON.stringify(grant?.inputSchema.properties?.expiresAt)).toContain(
       '"format":"date-time"',
     );
@@ -217,7 +217,7 @@ describe('student, access and analytics tools', () => {
 
   it('refuses a boolean for a number without calling', async () => {
     for (const [tool, args] of [
-      ['get_enrollment_trend', { days: true }],
+      ['list_enrollment_series', { days: true }],
       ['list_course_learners', { courseId: 'crs_1', page: true }],
       ['list_course_learners', { courseId: 'crs_1', pageSize: true }],
     ] as const) {
@@ -242,7 +242,7 @@ describe('student, access and analytics tools', () => {
 
   it('lists the number inputs as numbers', async () => {
     const tools = await listTools(toolContext(fakeContainer()), peopleTools);
-    const trend = tools.find((tool) => tool.name === 'get_enrollment_trend');
+    const trend = tools.find((tool) => tool.name === 'list_enrollment_series');
     const learners = tools.find((tool) => tool.name === 'list_course_learners');
     expect(trend?.inputSchema.properties?.days).toMatchObject({ type: 'integer' });
     expect(learners?.inputSchema.properties?.page).toMatchObject({ type: 'integer' });

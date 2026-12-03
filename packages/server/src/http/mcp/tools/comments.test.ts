@@ -124,7 +124,7 @@ const cases: ToolCase[] = [
     reads: getComment,
   },
   {
-    tool: 'dismiss_comment_flags',
+    tool: 'resolve_comment_flags',
     args: { commentId: 'cmt_1', resolution: 'dismissed' },
     service: 'discussion.resolveFlags',
     expected: ['cmt_1', 'dismissed', OWNER],
@@ -142,7 +142,7 @@ describe('comment tools', () => {
       ['approve_comment', 'write', true, false],
       ['restore_comment', 'write', true, false],
       ['remove_comment', 'destructive', true, false],
-      ['dismiss_comment_flags', 'write', true, false],
+      ['resolve_comment_flags', 'write', true, false],
     ]);
   });
 

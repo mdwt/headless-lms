@@ -857,7 +857,7 @@
       ]
     },
     {
-      "name": "rename_module",
+      "name": "update_module",
       "title": "Rename module",
       "description": "Rename a module. Needs courses:write on the module's course. Returns the course modules as list_modules shows them.",
       "group": "Courses",
@@ -1015,7 +1015,7 @@
     {
       "name": "create_download",
       "title": "Create download",
-      "description": "Create a draft download. Needs downloads:write on the org. Add files with add_download_file and publish it with update_download. Returns the download as get_download shows it.",
+      "description": "Create a draft download. Needs downloads:write on the org. Add files with add_download_asset and publish it with update_download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1089,7 +1089,7 @@
       ]
     },
     {
-      "name": "add_download_file",
+      "name": "add_download_asset",
       "title": "Add file to download",
       "description": "Add an uploaded file to the end of a download. Find file ids with list_assets. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
@@ -1118,7 +1118,7 @@
       ]
     },
     {
-      "name": "rename_download_file",
+      "name": "rename_download_asset",
       "title": "Rename download file",
       "description": "Set the name a file shows under in a download. null shows the file name. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
@@ -1147,7 +1147,7 @@
       ]
     },
     {
-      "name": "reorder_download_files",
+      "name": "reorder_download_assets",
       "title": "Reorder download files",
       "description": "Set the file order of a download. Pass every file id of the download in the new order. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
@@ -1170,7 +1170,7 @@
       ]
     },
     {
-      "name": "remove_download_file",
+      "name": "remove_download_asset",
       "title": "Remove file from download",
       "description": "Take a file out of a download. The uploaded file itself is kept. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
@@ -1268,7 +1268,7 @@
       ]
     },
     {
-      "name": "rename_bundle",
+      "name": "update_bundle",
       "title": "Rename bundle",
       "description": "Rename a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.",
       "group": "Downloads, bundles and media",
@@ -1661,7 +1661,7 @@
     {
       "name": "list_event_attendees",
       "title": "List event attendees",
-      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
+      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_entitlement and remove one with revoke_entitlement. Needs events:read on the event.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1705,7 +1705,7 @@
       ]
     },
     {
-      "name": "add_event_file",
+      "name": "add_event_asset",
       "title": "Add file to event",
       "description": "Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. Returns the event as get_event reads it afterwards.",
       "group": "Events",
@@ -1734,7 +1734,7 @@
       ]
     },
     {
-      "name": "rename_event_file",
+      "name": "rename_event_asset",
       "title": "Rename event file",
       "description": "Set the name a file shows under in an event. Needs events:write on the event. null shows the file name. Returns the event as get_event reads it afterwards.",
       "group": "Events",
@@ -1763,7 +1763,7 @@
       ]
     },
     {
-      "name": "reorder_event_files",
+      "name": "reorder_event_assets",
       "title": "Reorder event files",
       "description": "Set the file order of an event. Needs events:write on the event. Pass the assetId of every file attached to the event in the new order. Returns the event as get_event reads it afterwards.",
       "group": "Events",
@@ -1786,7 +1786,7 @@
       ]
     },
     {
-      "name": "remove_event_file",
+      "name": "remove_event_asset",
       "title": "Remove file from event",
       "description": "Take a file off an event. Needs events:write on the event. The uploaded file itself is kept. Returns the event as get_event reads it afterwards.",
       "group": "Events",
@@ -1809,7 +1809,7 @@
       ]
     },
     {
-      "name": "list_access",
+      "name": "list_entitlements",
       "title": "List access",
       "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status, source or expiresBefore (grants that end at or before that date-time). Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
       "group": "Students, access and analytics",
@@ -1886,9 +1886,9 @@
       ]
     },
     {
-      "name": "grant_access",
+      "name": "grant_entitlement",
       "title": "Grant access",
-      "description": "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Needs access:write. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant as list_access reads it: its status, holder and target.",
+      "description": "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Needs access:write. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant as list_entitlements reads it: its status, holder and target.",
       "group": "Students, access and analytics",
       "kind": "write",
       "idempotent": false,
@@ -1921,9 +1921,9 @@
       ]
     },
     {
-      "name": "revoke_access",
+      "name": "revoke_entitlement",
       "title": "Revoke access",
-      "description": "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Needs access:write. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant as list_access reads it.",
+      "description": "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Needs access:write. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_entitlement makes it active again. Returns the revoked grant as list_entitlements reads it.",
       "group": "Students, access and analytics",
       "kind": "destructive",
       "idempotent": false,
@@ -1960,7 +1960,7 @@
       "fields": []
     },
     {
-      "name": "get_enrollment_trend",
+      "name": "list_enrollment_series",
       "title": "Get enrollment trend",
       "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community (a download is refused). A grant made active again counts on that day.",
       "group": "Students, access and analytics",
@@ -2435,7 +2435,7 @@
       ]
     },
     {
-      "name": "invite_person",
+      "name": "create_invite",
       "title": "Invite person",
       "description": "Invite someone by email with an org role (default member). Needs people:write and every permission the role holds. They exist as an invited person at once, and are returned as get_person reads them.",
       "group": "Organization, roles and team",
@@ -3226,7 +3226,7 @@
       ]
     },
     {
-      "name": "dismiss_comment_flags",
+      "name": "resolve_comment_flags",
       "title": "Dismiss comment flags",
       "description": "Close every open flag on a comment and leave its status as it is. Needs courses:moderate on the course of a comment on an activity, or communities:moderate on the community of a comment on a post. Returns the comment as it reads afterwards.",
       "group": "Comments",
@@ -4068,7 +4068,7 @@
       ]
     },
     {
-      "name": "dismiss_post_flags",
+      "name": "resolve_post_flags",
       "title": "Dismiss post flags",
       "description": "Close every open flag on a post and leave it up. Needs communities:moderate on its community. Returns the post as get_post reads it afterwards.",
       "group": "Community moderation",
@@ -4125,7 +4125,7 @@
       ]
     },
     {
-      "name": "dismiss_message_flags",
+      "name": "resolve_message_flags",
       "title": "Dismiss message flags",
       "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat.",
       "group": "Community moderation",
