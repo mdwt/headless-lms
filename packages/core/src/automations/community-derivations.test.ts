@@ -209,6 +209,38 @@ describe('community email derivations', () => {
     ).toEqual([]);
   });
 
+  it('names the community and the space in a space invitation', async () => {
+    const invited = ready(
+      entitlementEvents.spaceMemberCreated.make({
+        orgId: 'org-1',
+        data: {
+          orgId: 'org-1',
+          id: 'spm_1',
+          communityId: 'cmy_1',
+          spaceId: 'spc_1',
+          orgUserId: 'ou_1',
+          status: 'invited',
+          source: 'invite',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          updatedAt: new Date('2026-01-01T00:00:00Z'),
+        },
+        metadata: { actorId: 'ou_2' },
+      }),
+    );
+    expect(await COMMUNITY_DERIVATIONS.invitedToSpace!.derive(invited, deps())).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_1',
+        params: {
+          communityName: 'Founders',
+          spaceName: 'Announcements',
+          inviterName: 'Ann',
+          spaceId: 'spc_1',
+          communityId: 'cmy_1',
+        },
+      }),
+    ]);
+  });
+
   it('emails the moderators among the community members only for a requested space member', async () => {
     const requested = ready(
       entitlementEvents.spaceMemberCreated.make({

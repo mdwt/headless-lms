@@ -140,13 +140,15 @@ const spaceMemberCreated: RecipientRule = async (event, reads) => {
   if (member.status === 'invited') {
     const inviter = actorOr(event, null);
     const found = await spaceBase(reads, orgId, member, 'space.invited', inviter);
-    if (!found) {
+    const communityName = found ? await reads.communityTitle(orgId, member.communityId) : null;
+    if (!found || communityName === null) {
       return [];
     }
     return listOf(
       {
         ...found.base,
         display: {
+          communityName,
           spaceName: found.space.name,
           spaceId: member.spaceId,
           inviterName: inviter ? await reads.displayName(orgId, inviter) : 'A member',

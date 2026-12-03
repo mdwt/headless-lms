@@ -420,11 +420,13 @@ export const COMMUNITY_DERIVATIONS: {
         return [];
       }
       const space = await deps.mail.space(event.orgId, member.spaceId);
-      if (!space) {
+      const communityName = await communityTitle(deps, event.orgId, member.communityId);
+      if (!space || communityName === null) {
         return undefined;
       }
       const actor = actorOf(event);
       return address(deps, event, event.orgId, [member.orgUserId], {
+        communityName,
         spaceName: space.name,
         inviterName: actor ? await deps.mail.displayName(event.orgId, actor) : 'A member',
         spaceId: member.spaceId,
