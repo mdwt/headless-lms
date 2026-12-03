@@ -271,6 +271,68 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     expect(await readAt(sarahs.id)).toBeNull();
   });
 
+  it("lists and marks the person's unread notifications about one thing", async () => {
+    const chat = { type: "chat" as const, id: genId("chat") };
+    const [early, read, later] = [genId("message"), genId("message"), genId("message")];
+    const message = (id: string, over: Partial<NewNotification> = {}) =>
+      notification({
+        userId: james.user,
+        type: "message.sent",
+        scope: "chat",
+        category: "messages",
+        reasons: ["participant"],
+        matchedReason: "participant",
+        subject: { type: "message", id },
+        parent: chat,
+        ...over,
+      });
+    const messages = [
+      message(early),
+      message(read),
+      message(later),
+      message(early, { userId: sarah.user }),
+      message(early, { parent: { type: "chat", id: genId("chat") } }),
+    ];
+    const request = notification({
+      userId: james.user,
+      type: "chat.request",
+      scope: "chat",
+      category: "messages",
+      subject: chat,
+    });
+    await repo.insertNotifications(org, [...messages, request], []);
+    const unread = async () =>
+      (
+        await pool.query<{ id: string }>(
+          "select id from notifications where org_id = $1 and read_at is null and id = any($2)",
+          [org, [...messages, request].map((row) => row.id)],
+        )
+      ).rows.map((row) => row.id);
+    const at = new Date("2026-11-03T00:00:00Z");
+    const about = { type: "message.sent", parent: chat };
+
+    expect((await repo.unreadSubjectIds(org, james.user, about)).sort()).toEqual(
+      [early, read, later].sort(),
+    );
+    await expect(
+      repo.markReadAbout(org, james.user, { ...about, subjectIds: [early, read] }, at),
+    ).resolves.toBe(2);
+    expect((await unread()).sort()).toEqual(
+      [messages[2]!.id, messages[3]!.id, messages[4]!.id, request.id].sort(),
+    );
+    await expect(repo.unreadSubjectIds(org, james.user, about)).resolves.toEqual([later]);
+    await expect(
+      repo.markReadAbout(org, james.user, { ...about, subjectIds: [] }, at),
+    ).resolves.toBe(0);
+    await expect(
+      repo.markReadAbout(org, james.user, { type: "chat.request", subject: chat }, at),
+    ).resolves.toBe(1);
+    await expect(
+      repo.markReadAbout(org, james.user, { type: "chat.request", subject: chat }, at),
+    ).resolves.toBe(0);
+    await expect(repo.markReadAbout(other, james.user, about, at)).resolves.toBe(0);
+  });
+
   it("writes runs and automations in one transaction when bound to it", async () => {
     const uow = new DrizzleUnitOfWork(drizzle(pool), (tx) => ({
       automations: new DrizzleAutomationsRepository(tx),

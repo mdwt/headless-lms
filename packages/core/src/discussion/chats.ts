@@ -144,7 +144,9 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
         const chat = written?.chat ?? existing;
         const events: NewDiscussionEvent[] = [];
         if (rejoin || written?.opened) {
-          events.push(this.updatedEvent(orgId, actor, chat, present));
+          events.push(
+            this.updatedEvent(orgId, actor, chat, present, written?.opened ? 'pending' : undefined),
+          );
         }
         if (written) {
           events.push(
@@ -359,7 +361,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
         throw new ConflictError('This chat is not a request');
       }
       const users = await discussion.chatParticipants(orgId, chatId);
-      await outbox.append([this.updatedEvent(orgId, actor, next, users)]);
+      await outbox.append([this.updatedEvent(orgId, actor, next, users, 'pending')]);
       return next;
     });
     this.logger.info('chat accepted', { orgId, chatId, actorId: actor.id });
@@ -397,7 +399,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
         const written = await this.writeMessage(discussion, orgId, actor, chat, users, input);
         const events: NewDiscussionEvent[] = [];
         if (written.opened) {
-          events.push(this.updatedEvent(orgId, actor, written.chat, users));
+          events.push(this.updatedEvent(orgId, actor, written.chat, users, 'pending'));
         }
         events.push(this.sentEvent(orgId, actor, written.chat, written.message, written.mentioned));
         await outbox.append(events);
@@ -1190,11 +1192,17 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     });
   }
 
-  private updatedEvent(orgId: string, actor: Actor, chat: Chat, users: ChatUser[]) {
+  private updatedEvent(
+    orgId: string,
+    actor: Actor,
+    chat: Chat,
+    users: ChatUser[],
+    previousStatus?: Chat['status'],
+  ) {
     return discussionEvents.chatUpdated.make({
       orgId,
       data: this.chatData(chat, users),
-      metadata: this.meta(actor),
+      metadata: previousStatus ? { ...this.meta(actor), previousStatus } : this.meta(actor),
     });
   }
 

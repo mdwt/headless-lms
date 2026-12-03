@@ -936,7 +936,7 @@ describe('chats', () => {
       'discussion.chat.updated',
       'discussion.message.sent',
     ]);
-    expect(calls.at(-1)?.[0]?.metadata).toEqual({ actorId: other.id });
+    expect(calls.at(-1)?.[0]?.metadata).toEqual({ actorId: other.id, previousStatus: 'pending' });
     expect(calls.at(-1)?.[1]?.metadata).toEqual({ actorId: other.id, chatStatus: 'open' });
     await expect(svc.accept(chat.id, other)).rejects.toThrow('This chat is not a request');
     await svc.send(chat.id, messageInput('Hi'), member);
@@ -1193,6 +1193,10 @@ describe('chats', () => {
         .flat()
         .map((event) => event.type),
     ).toEqual(['discussion.chat.updated']);
+    expect(calls.slice(before).flat()[0]?.metadata).toEqual({
+      actorId: other.id,
+      previousStatus: 'pending',
+    });
   });
 
   it('returns the stored message from send, edit and delete', async () => {

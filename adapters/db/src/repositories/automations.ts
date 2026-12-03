@@ -15,6 +15,7 @@ import type {
   NewAutomationRun,
   NewDelivery,
   NewNotification,
+  NotificationsAbout,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
 import type {
@@ -270,6 +271,19 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     at: Date,
   ): Promise<number> {
     return notificationQueries.markAllRead(this.db, orgId, userId, filter, at);
+  }
+
+  unreadSubjectIds(orgId: string, userId: string, about: NotificationsAbout): Promise<string[]> {
+    return notificationQueries.unreadSubjectIds(this.db, orgId, userId, about);
+  }
+
+  markReadAbout(
+    orgId: string,
+    userId: string,
+    about: NotificationsAbout,
+    at: Date,
+  ): Promise<number> {
+    return notificationQueries.markReadAbout(this.db, orgId, userId, about, at);
   }
 }
 translateDbErrors(DrizzleAutomationsRepository);

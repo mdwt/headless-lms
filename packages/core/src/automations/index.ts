@@ -5,6 +5,7 @@ export type { AutomationsQueries, NotificationsScope, RunsScope } from './querie
 export { publicRunEvent } from './run-event.js';
 export { cronMatches } from './schedule.js';
 export { NotificationsServiceImpl } from './notifications/service.js';
+export { NotificationReadOnAction } from './notifications/read-on-action.js';
 export {
   CHANNEL_NOT_CONFIGURED,
   NOT_ACCEPTED,
@@ -72,6 +73,7 @@ export type {
   NewAutomationRun,
   NewDelivery,
   NewNotification,
+  NotificationsAbout,
   ChatDebounce,
   NotificationCategories,
   NotificationReads,

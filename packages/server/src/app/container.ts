@@ -132,6 +132,7 @@ import {
   NOTIFICATION_TYPES,
   NotificationDelivery,
   NotificationProcessor,
+  NotificationReadOnAction,
   NotificationsServiceImpl,
   RECIPIENT_RULES,
   SchedulerChatDebounce,
@@ -886,6 +887,13 @@ export async function buildContainer(
   }
   eventBus.subscribeAll((event) => automations.handle(event));
   eventBus.subscribeAll((event) => notificationProcessor.process(event));
+  const notificationReadOnAction = new NotificationReadOnAction({
+    uow: automationsUow,
+    reads: recipientReads,
+    chats,
+    logger: automationsLogger,
+  });
+  eventBus.subscribeAll((event) => notificationReadOnAction.handle(event));
   const outboxConfig = resolveOutboxConfig(config.outbox);
   const outboxRelay = new PollingOutboxRelay(
     new DrizzleOutboxStore(db, outboxLogger),
