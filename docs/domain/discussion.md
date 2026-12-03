@@ -57,7 +57,7 @@ the author made.
 - **Reaction** — one person's reaction of one kind to one comment. No body. One
   per person, per comment, per kind.
 - **Report** — one person's flag against one comment: an optional reason and
-  whether it has been resolved. One open report per person, per comment.
+  whether it has been resolved. One per person, per comment.
 
 ### Settings discussion reads
 
