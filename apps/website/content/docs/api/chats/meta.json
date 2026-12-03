@@ -13,6 +13,7 @@
     "addChatParticipant",
     "leaveChat",
     "acceptChat",
+    "declineChat",
     "sendChatTyping",
     "listMessages",
     "sendChatMessage",

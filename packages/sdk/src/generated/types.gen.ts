@@ -32892,7 +32892,7 @@ export type ListChatsResponses = {
        */
       kind: "direct" | "group";
       /**
-       * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+       * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
        */
       status: "pending" | "open" | "closed";
       /**
@@ -33361,7 +33361,7 @@ export type StreamChatEventsResponses = {
            */
           kind: "direct" | "group";
           /**
-           * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+           * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
            */
           status: "pending" | "open" | "closed";
           /**
@@ -33638,7 +33638,7 @@ export type StartDirectChatResponses = {
      */
     kind: "direct" | "group";
     /**
-     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
      */
     status: "pending" | "open" | "closed";
     /**
@@ -33856,7 +33856,7 @@ export type StartGroupChatResponses = {
      */
     kind: "direct" | "group";
     /**
-     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
      */
     status: "pending" | "open" | "closed";
     /**
@@ -34360,7 +34360,7 @@ export type GetChatResponses = {
      */
     kind: "direct" | "group";
     /**
-     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
      */
     status: "pending" | "open" | "closed";
     /**
@@ -34578,7 +34578,7 @@ export type AddChatParticipantResponses = {
      */
     kind: "direct" | "group";
     /**
-     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
      */
     status: "pending" | "open" | "closed";
     /**
@@ -34879,7 +34879,7 @@ export type AcceptChatResponses = {
      */
     kind: "direct" | "group";
     /**
-     * `pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.
+     * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
      */
     status: "pending" | "open" | "closed";
     /**
@@ -34988,6 +34988,219 @@ export type AcceptChatResponses = {
 };
 
 export type AcceptChatResponse = AcceptChatResponses[keyof AcceptChatResponses];
+
+export type DeclineChatData = {
+  body?: never;
+  path: {
+    /**
+     * The chat id.
+     */
+    chatId: string;
+  };
+  query?: never;
+  url: "/api/chats/{chatId}/decline";
+};
+
+export type DeclineChatErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type DeclineChatError = DeclineChatErrors[keyof DeclineChatErrors];
+
+export type DeclineChatResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    /**
+     * `direct` for a chat between two people, `group` for one started with three or more.
+     */
+    kind: "direct" | "group";
+    /**
+     * `pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.
+     */
+    status: "pending" | "open" | "closed";
+    /**
+     * The org user id of the person who started it. Null when they left the organization.
+     */
+    createdBy: string | null;
+    /**
+     * When a moderator locked it. Null for a chat that is not locked.
+     */
+    lockedAt: string | null;
+    /**
+     * The org user id of the moderator who locked it. Null when not locked.
+     */
+    lockedBy: string | null;
+    createdAt: string;
+    /**
+     * When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.
+     */
+    updatedAt: string;
+    /**
+     * The people in the chat now, the caller included, ordered by org user id, compared byte by byte. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.
+     */
+    participants: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    }>;
+    /**
+     * True for a pending direct chat someone else started: a message request waiting for the caller to accept it.
+     */
+    request: boolean;
+    /**
+     * The newest message the caller marked read. Null when they marked none.
+     */
+    lastReadMessageId: string | null;
+    /**
+     * How many messages from other people, not deleted, were sent after the one the caller last marked read.
+     */
+    unread: number;
+    /**
+     * The caller's mute on this chat while it applies. Null when there is none or it ran out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * The newest message in the chat, deleted or not. Null for a chat without messages.
+     */
+    lastMessage: {
+      id: string;
+      /**
+       * The org user id of the sender. Null when the person was removed from the organization.
+       */
+      orgUserId: string | null;
+      /**
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
+       */
+      body: string;
+      /**
+       * When it was sent.
+       */
+      createdAt: string;
+      /**
+       * When it was deleted. Null for a message that is up.
+       */
+      deletedAt: string | null;
+    } | null;
+  };
+};
+
+export type DeclineChatResponse = DeclineChatResponses[keyof DeclineChatResponses];
 
 export type SendChatTypingData = {
   body?: never;

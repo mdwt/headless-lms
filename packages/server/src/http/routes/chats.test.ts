@@ -161,6 +161,7 @@ const container = {
     addParticipant: record('addParticipant', ROW),
     leave: record('leave', ROW),
     accept: record('accept', ROW),
+    decline: record('decline', ROW),
     lock: record('lock', ROW),
     unlock: record('unlock', ROW),
     typing: record('typing', undefined),
@@ -326,7 +327,7 @@ describe('chat routes', () => {
     }
   });
 
-  it('adds a participant and accepts a request, then reads the chat', async () => {
+  it('adds a participant, accepts and declines a request, then reads the chat', async () => {
     const added = await app.inject({
       method: 'POST',
       url: '/api/chats/cht_1/participants',
@@ -340,7 +341,19 @@ describe('chat routes', () => {
     expect(accepted.statusCode).toBe(200);
     expect(accepted.json()).toEqual(SHOWN_CHAT);
     expect(last('accept')).toEqual(['cht_1', ACTOR]);
-    expect(named()).toEqual(['addParticipant', 'getChat', 'accept', 'getChat']);
+
+    const declined = await app.inject({ method: 'POST', url: '/api/chats/cht_1/decline' });
+    expect(declined.statusCode).toBe(200);
+    expect(declined.json()).toEqual(SHOWN_CHAT);
+    expect(last('decline')).toEqual(['cht_1', ACTOR]);
+    expect(named()).toEqual([
+      'addParticipant',
+      'getChat',
+      'accept',
+      'getChat',
+      'decline',
+      'getChat',
+    ]);
   });
 
   it('answers 204 to the commands that return nothing, by the id of the chat', async () => {

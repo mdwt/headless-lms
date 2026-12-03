@@ -742,7 +742,7 @@ export const chatListItemSchema = z
       '`direct` for a chat between two people, `group` for one started with three or more.',
     ),
     status: chatStatusSchema.describe(
-      '`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.',
+      '`pending` for a direct chat that is a message request not yet answered, `closed` for a message request its recipient declined, `open` otherwise. Nobody can send in a closed chat.',
     ),
     createdBy: idSchema
       .nullable()
