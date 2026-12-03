@@ -289,13 +289,12 @@ describe('mailerLookups', () => {
   function lookupDeps(over: Partial<MailerLookupsDeps> = {}): MailerLookupsDeps {
     return {
       content: { listContentTitles: reject },
-      organizations: { getOrgUsersByIds: reject },
-      identity: { getUserById: reject },
+      organizations: { getOrgUsersByIds: reject, personIn: reject },
       ...over,
     };
   }
 
-  it('finds the address of an org user from identity', async () => {
+  it('finds the address an org user has in the org', async () => {
     const lookups = mailerLookups(
       lookupDeps({
         organizations: {
@@ -303,8 +302,11 @@ describe('mailerLookups', () => {
             ids.includes('ou_sarah')
               ? [{ id: 'ou_sarah', userId: 'usr_sarah', status: 'active' } as never]
               : [],
+          personIn: async (orgId, userId) =>
+            orgId === 'org_1' && userId === 'usr_sarah'
+              ? { email: 'sarah@example.com', firstName: 'Sarah', lastName: 'Lee' }
+              : null,
         },
-        identity: { getUserById: async () => ({ email: 'sarah@example.com' }) as never },
       }),
     );
 

@@ -52,21 +52,33 @@ export interface CreateApiKeyInput {
 
 export type CallerLimit = { scopes: readonly Permission[] } | { roleKey: string };
 
+export interface PlatformAccountInOrganization {
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
 export interface PlatformOrganizationInput {
   name: string;
   slug?: string | undefined;
   metadata?: OrganizationMetadata | undefined;
-  notificationEmail?: string | null | undefined;
+  platformAccount: PlatformAccountInOrganization;
 }
 
 export interface UpdatePlatformOrganizationInput {
-  notificationEmail: string | null;
+  platformAccount: PlatformAccountInOrganization;
 }
 
 export type PlatformOrganizationDetails = AuthOrganization & {
   metadata: OrganizationMetadata;
-  notificationEmail: string | null;
+  platformAccount: PlatformAccountInOrganization;
 };
+
+export interface PersonInOrganization {
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+}
 
 export type SessionOrganization = { refused: true } | { refused: false; orgId: string | null };
 
@@ -180,7 +192,7 @@ export interface OrganizationService {
     input: UpdatePlatformOrganizationInput,
   ): Promise<PlatformOrganizationDetails>;
   isPlatformAccount(email: string): boolean;
-  notificationEmailOf(orgId: string, userId: string): Promise<string | null>;
+  personIn(orgId: string, userId: string): Promise<PersonInOrganization | null>;
 }
 
 export interface ActorFacts {

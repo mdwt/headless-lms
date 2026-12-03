@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Headless LMS API",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "description": "API documentation for the Headless LMS platform. Every route under /api takes a signed-in session or an API key, sent in the `x-api-key` header or as `Authorization: Bearer <key>`. The platform routes take the platform key as `Authorization: Bearer <platform key>`.",
     "license": {
       "name": "MIT",
@@ -88091,7 +88091,7 @@
         "tags": [
           "Platform"
         ],
-        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata and the address the platform account's notification emails for it go to, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.",
+        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata and how the platform account appears in it: the name shown wherever the platform account is named in the organization, and the address its emails about the organization go to. Also creates an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88119,16 +88119,37 @@
                       "maxLength": 500
                     }
                   },
-                  "notificationEmail": {
-                    "nullable": true,
-                    "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
-                    "type": "string",
-                    "format": "email",
-                    "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                  "platformAccount": {
+                    "type": "object",
+                    "properties": {
+                      "firstName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+                        "description": "Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message."
+                      }
+                    },
+                    "required": [
+                      "firstName",
+                      "lastName",
+                      "email"
+                    ],
+                    "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
                   }
                 },
                 "required": [
-                  "name"
+                  "name",
+                  "platformAccount"
                 ]
               }
             }
@@ -88170,12 +88191,33 @@
                           },
                           "description": "The key-value pairs stored with the organization when it was created"
                         },
-                        "notificationEmail": {
-                          "nullable": true,
-                          "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
-                          "type": "string",
-                          "format": "email",
-                          "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                        "platformAccount": {
+                          "type": "object",
+                          "properties": {
+                            "firstName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "lastName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+                              "description": "Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message."
+                            }
+                          },
+                          "required": [
+                            "firstName",
+                            "lastName",
+                            "email"
+                          ],
+                          "additionalProperties": false,
+                          "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
                         }
                       },
                       "required": [
@@ -88184,7 +88226,7 @@
                         "slug",
                         "createdAt",
                         "metadata",
-                        "notificationEmail"
+                        "platformAccount"
                       ],
                       "additionalProperties": false
                     },
@@ -88492,12 +88534,33 @@
                       },
                       "description": "The key-value pairs stored with the organization when it was created"
                     },
-                    "notificationEmail": {
-                      "nullable": true,
-                      "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    "platformAccount": {
+                      "type": "object",
+                      "properties": {
+                        "firstName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lastName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+                          "description": "Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message."
+                        }
+                      },
+                      "required": [
+                        "firstName",
+                        "lastName",
+                        "email"
+                      ],
+                      "additionalProperties": false,
+                      "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
                     }
                   },
                   "required": [
@@ -88506,7 +88569,7 @@
                     "slug",
                     "createdAt",
                     "metadata",
-                    "notificationEmail"
+                    "platformAccount"
                   ],
                   "additionalProperties": false
                 }
@@ -88639,11 +88702,11 @@
     "/api/platform/organizations/{orgId}": {
       "patch": {
         "operationId": "updatePlatformOrganization",
-        "summary": "Change where an organization's notification emails go",
+        "summary": "Change how the platform account appears in an organization",
         "tags": [
           "Platform"
         ],
-        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Sets the address the platform account's notification emails for the organization go to, or null to send none, and returns the organization. 404 when the organization was not created with the platform key.",
+        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Sets the name the platform account is shown under in the organization and the address its emails about the organization go to, and returns the organization. 404 when the organization was not created with the platform key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88651,16 +88714,36 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "notificationEmail": {
-                    "nullable": true,
-                    "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
-                    "type": "string",
-                    "format": "email",
-                    "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                  "platformAccount": {
+                    "type": "object",
+                    "properties": {
+                      "firstName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+                        "description": "Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message."
+                      }
+                    },
+                    "required": [
+                      "firstName",
+                      "lastName",
+                      "email"
+                    ],
+                    "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
                   }
                 },
                 "required": [
-                  "notificationEmail"
+                  "platformAccount"
                 ]
               }
             }
@@ -88710,12 +88793,33 @@
                       },
                       "description": "The key-value pairs stored with the organization when it was created"
                     },
-                    "notificationEmail": {
-                      "nullable": true,
-                      "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    "platformAccount": {
+                      "type": "object",
+                      "properties": {
+                        "firstName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lastName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+                          "description": "Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message."
+                        }
+                      },
+                      "required": [
+                        "firstName",
+                        "lastName",
+                        "email"
+                      ],
+                      "additionalProperties": false,
+                      "description": "How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to."
                     }
                   },
                   "required": [
@@ -88724,7 +88828,7 @@
                     "slug",
                     "createdAt",
                     "metadata",
-                    "notificationEmail"
+                    "platformAccount"
                   ],
                   "additionalProperties": false
                 }

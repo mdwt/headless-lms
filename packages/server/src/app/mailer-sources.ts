@@ -18,7 +18,10 @@ type MailerSourceReads = {
     orgId: string,
     orgUserId: string,
   ) => Promise<{ id: string; userId: string; status: OrgUserStatus } | null>;
-  user: (userId: string) => Promise<{ firstName: string | null; lastName: string | null } | null>;
+  personIn: (
+    orgId: string,
+    userId: string,
+  ) => Promise<{ firstName: string | null; lastName: string | null } | null>;
 };
 
 export function createMailerSources(reads: MailerSourceReads): MailerSources {
@@ -51,7 +54,8 @@ export function createMailerSources(reads: MailerSourceReads): MailerSources {
       if (!orgUser) {
         return null;
       }
-      const person = orgUser.status === 'active' ? await reads.user(orgUser.userId) : null;
+      const person =
+        orgUser.status === 'active' ? await reads.personIn(orgId, orgUser.userId) : null;
       return {
         id: orgUser.id,
         firstName: person?.firstName ?? null,
