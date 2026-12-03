@@ -21434,6 +21434,142 @@ export type ReorderActivitiesResponses = {
 export type ReorderActivitiesResponse =
   ReorderActivitiesResponses[keyof ReorderActivitiesResponses];
 
+export type MoveActivityData = {
+  body: {
+    /**
+     * The module to move the activity into, in the same course.
+     */
+    moduleId: string;
+    /**
+     * Where the activity sits in that module, counting from 0. A position past the last one puts it last.
+     */
+    position: number;
+  };
+  path: {
+    /**
+     * The activity id.
+     */
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/activities/{activityId}/move";
+};
+
+export type MoveActivityErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type MoveActivityError = MoveActivityErrors[keyof MoveActivityErrors];
+
+export type MoveActivityResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    orgId: string;
+    id: string;
+    courseId: string;
+    title: string;
+    seq: number;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
+  }>;
+};
+
+export type MoveActivityResponse = MoveActivityResponses[keyof MoveActivityResponses];
+
 export type CreateActivityData = {
   body: {
     /**

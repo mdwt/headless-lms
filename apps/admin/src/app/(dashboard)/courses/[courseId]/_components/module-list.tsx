@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
   closestCenter,
+  pointerWithin,
+  useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type Modifier,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -28,7 +34,7 @@ import { Input } from "@/components/ui/input";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type { ActivityNode, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +43,7 @@ import { NewActivityDialog } from "./new-activity-dialog";
 import {
   createModuleAction,
   deleteModuleAction,
+  moveActivityAction,
   reorderActivitiesAction,
   reorderModulesAction,
   updateModuleAction,
@@ -49,7 +56,31 @@ function useDndSensors() {
   );
 }
 
-const DND_MODIFIERS = [restrictToVerticalAxis, restrictToParentElement];
+const keepModuleInList: Modifier = (args) =>
+  args.active?.data.current?.type === "module"
+    ? restrictToParentElement(args)
+    : args.transform;
+
+const DND_MODIFIERS: Modifier[] = [restrictToVerticalAxis, keepModuleInList];
+
+const zoneId = (moduleId: string) => `zone:${moduleId}`;
+
+const detectCollisions: CollisionDetection = (args) => {
+  if (args.active.data.current?.type === "module") {
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (c) => c.data.current?.type === "module",
+      ),
+    });
+  }
+  const targets = args.droppableContainers.filter((c) => c.data.current?.type !== "module");
+  const hits = pointerWithin({ ...args, droppableContainers: targets });
+  const rows = hits.filter((h) => !String(h.id).startsWith("zone:"));
+  if (rows.length) return rows;
+  if (hits.length) return hits;
+  return closestCenter({ ...args, droppableContainers: targets });
+};
 
 // ---------------------------------------------------------------------------
 // One module: sortable card + its own item DnD context.
@@ -60,60 +91,36 @@ function SortableModule({
   courseId,
   index,
   canEdit,
+  modules,
+  onMoveItem,
 }: {
   module: ModuleTree;
   courseId: string;
   index: number;
   canEdit: boolean;
+  modules: ModuleTree[];
+  onMoveItem: (activityId: string, moduleId: string) => void;
 }) {
-  const router = useRouter();
-  const sensors = useDndSensors();
   const [isPending, startTransition] = useTransition();
 
-  const [items, setItems] = useState<ActivityNode[]>(module.activities);
-  const [serverItems, setServerItems] = useState<ActivityNode[]>(module.activities);
+  const items = module.activities;
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(module.title);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const [newItemOpen, setNewItemOpen] = useState(false);
 
-  // Re-sync local ordering when the server returns a new activity set.
-  if (module.activities !== serverItems) {
-    setServerItems(module.activities);
-    setItems(module.activities);
-  }
-
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: module.id,
     disabled: !canEdit,
+    data: { type: "module" },
   });
 
-  function handleItemDragEnd(e: DragEndEvent) {
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const oldIndex = items.findIndex((i) => i.id === active.id);
-    const newIndex = items.findIndex((i) => i.id === over.id);
-    if (oldIndex === -1 || newIndex === -1) return;
-    const next = arrayMove(items, oldIndex, newIndex);
-    // Optimistic: reflect the new order immediately, persist in the background.
-    setItems(next);
-    const orderedIds = next.map((i) => i.id);
-    startTransition(async () => {
-      try {
-        const modules = await reorderActivitiesAction(module.id, orderedIds);
-        if (isRefusal(modules)) {
-          toast.error("Something went wrong", { description: modules.refused });
-          router.refresh();
-          return;
-        }
-      } catch (e) {
-        unstable_rethrow(e);
-        toast.error("Something went wrong", { description: UNREACHABLE });
-        router.refresh(); // reconcile local order with the server
-      }
-    });
-  }
+  const { setNodeRef: setZoneRef } = useDroppable({
+    id: zoneId(module.id),
+    disabled: !canEdit,
+    data: { type: "zone", moduleId: module.id },
+  });
 
   function saveTitle() {
     const next = titleDraft.trim();
@@ -227,27 +234,27 @@ function SortableModule({
         ) : null}
       </div>
 
-      <div className="px-2 py-2">
+      <div ref={setZoneRef} className="px-2 py-2">
         {items.length === 0 ? (
           <p className="px-2 py-4 text-center text-sm text-ink-4">
             No content yet{canEdit ? " — add an activity below." : "."}
           </p>
         ) : (
-          <DndContext
-            id={`module-activities-${module.id}`}
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            modifiers={DND_MODIFIERS}
-            onDragEnd={handleItemDragEnd}
-          >
-            <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-              <div className="flex flex-col gap-0.5">
-                {items.map((item) => (
-                  <ItemRow key={item.id} item={item} courseId={courseId} canEdit={canEdit} />
-                ))}
-              </div>
-            </SortableContext>
-          </DndContext>
+          <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+            <div className="flex flex-col gap-0.5">
+              {items.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  courseId={courseId}
+                  canEdit={canEdit}
+                  moduleId={module.id}
+                  modules={modules}
+                  onMove={onMoveItem}
+                />
+              ))}
+            </div>
+          </SortableContext>
         )}
 
         {canEdit ? (
@@ -400,7 +407,123 @@ export function ModuleList({
     setOrdered(modules);
   }
 
+  const origin = useRef<{ moduleId: string; ids: string[] } | null>(null);
+
+  function moduleOfItem(list: ModuleTree[], itemId: string) {
+    return list.find((m) => m.activities.some((a) => a.id === itemId));
+  }
+
+  function persist(action: () => Promise<ModuleTree[] | Refusal>) {
+    startTransition(async () => {
+      try {
+        const result = await action();
+        if (isRefusal(result)) {
+          toast.error("Something went wrong", { description: result.refused });
+          router.refresh();
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
+        router.refresh(); // reconcile local order with the server
+      }
+    });
+  }
+
+  function moveItem(activityId: string, moduleId: string) {
+    const source = moduleOfItem(ordered, activityId);
+    const target = ordered.find((m) => m.id === moduleId);
+    const item = source?.activities.find((a) => a.id === activityId);
+    if (!source || !target || !item || source.id === target.id) return;
+    const position = target.activities.length;
+    setOrdered(
+      ordered.map((m) =>
+        m.id === source.id
+          ? { ...m, activities: m.activities.filter((a) => a.id !== activityId) }
+          : m.id === target.id
+            ? { ...m, activities: [...m.activities, item] }
+            : m,
+      ),
+    );
+    persist(() => moveActivityAction(activityId, moduleId, position));
+  }
+
+  function handleDragStart(e: DragStartEvent) {
+    if (e.active.data.current?.type === "module") return;
+    const source = moduleOfItem(ordered, String(e.active.id));
+    origin.current = source
+      ? { moduleId: source.id, ids: source.activities.map((a) => a.id) }
+      : null;
+  }
+
+  function handleDragOver(e: DragOverEvent) {
+    const { active, over } = e;
+    if (!over || active.data.current?.type === "module") return;
+    const activeId = String(active.id);
+    const source = moduleOfItem(ordered, activeId);
+    const overType = over.data.current?.type;
+    const target =
+      overType === "zone"
+        ? ordered.find((m) => m.id === over.data.current?.moduleId)
+        : moduleOfItem(ordered, String(over.id));
+    if (!source || !target || source.id === target.id) return;
+    const item = source.activities.find((a) => a.id === activeId);
+    if (!item) return;
+    const rest = target.activities;
+    let at = rest.length;
+    if (overType !== "zone") {
+      const overIndex = rest.findIndex((a) => a.id === over.id);
+      const translated = active.rect.current.translated;
+      const below = translated ? translated.top > over.rect.top + over.rect.height / 2 : false;
+      at = overIndex + (below ? 1 : 0);
+    }
+    setOrdered(
+      ordered.map((m) =>
+        m.id === source.id
+          ? { ...m, activities: m.activities.filter((a) => a.id !== activeId) }
+          : m.id === target.id
+            ? { ...m, activities: [...rest.slice(0, at), item, ...rest.slice(at)] }
+            : m,
+      ),
+    );
+  }
+
+  function handleDragCancel() {
+    origin.current = null;
+    setOrdered(serverModules);
+  }
+
+  function handleItemDragEnd(e: DragEndEvent) {
+    const { active, over } = e;
+    const from = origin.current;
+    origin.current = null;
+    const activeId = String(active.id);
+    let list = ordered;
+    let current = moduleOfItem(list, activeId);
+    if (!from || !current) return;
+    if (over && over.id !== active.id && over.data.current?.type === "item") {
+      const oldIndex = current.activities.findIndex((a) => a.id === activeId);
+      const newIndex = current.activities.findIndex((a) => a.id === over.id);
+      if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+        const reordered = arrayMove(current.activities, oldIndex, newIndex);
+        const currentId = current.id;
+        list = list.map((m) => (m.id === currentId ? { ...m, activities: reordered } : m));
+        current = list.find((m) => m.id === currentId)!;
+        setOrdered(list);
+      }
+    }
+    const ids = current.activities.map((a) => a.id);
+    if (current.id !== from.moduleId) {
+      persist(() => moveActivityAction(activeId, current.id, ids.indexOf(activeId)));
+    } else if (ids.join() !== from.ids.join()) {
+      persist(() => reorderActivitiesAction(current.id, ids));
+    }
+  }
+
   function handleDragEnd(e: DragEndEvent) {
+    if (e.active.data.current?.type !== "module") {
+      handleItemDragEnd(e);
+      return;
+    }
     const { active, over } = e;
     if (!over || active.id === over.id) return;
     const oldIndex = ordered.findIndex((m) => m.id === active.id);
@@ -410,20 +533,7 @@ export function ModuleList({
     // Optimistic: reflect the new order immediately, persist in the background.
     setOrdered(next);
     const orderedIds = next.map((m) => m.id);
-    startTransition(async () => {
-      try {
-        const modules = await reorderModulesAction(courseId, orderedIds);
-        if (isRefusal(modules)) {
-          toast.error("Something went wrong", { description: modules.refused });
-          router.refresh();
-          return;
-        }
-      } catch (e) {
-        unstable_rethrow(e);
-        toast.error("Something went wrong", { description: UNREACHABLE });
-        router.refresh(); // reconcile local order with the server
-      }
-    });
+    persist(() => reorderModulesAction(courseId, orderedIds));
   }
 
   if (ordered.length === 0) {
@@ -442,41 +552,32 @@ export function ModuleList({
 
   return (
     <div className="flex flex-col gap-3">
-      {canEdit ? (
-        <DndContext
-          id="course-modules"
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          modifiers={DND_MODIFIERS}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={ordered.map((m) => m.id)} strategy={verticalListSortingStrategy}>
-            <div className="flex flex-col gap-3">
-              {ordered.map((module, i) => (
-                <SortableModule
-                  key={module.id}
-                  module={module}
-                  index={i}
-                  courseId={courseId}
-                  canEdit={canEdit}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {ordered.map((module, i) => (
-            <SortableModule
-              key={module.id}
-              module={module}
-              index={i}
-              courseId={courseId}
-              canEdit={canEdit}
-            />
-          ))}
-        </div>
-      )}
+      <DndContext
+        id="course-modules"
+        sensors={sensors}
+        collisionDetection={detectCollisions}
+        modifiers={DND_MODIFIERS}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
+        <SortableContext items={ordered.map((m) => m.id)} strategy={verticalListSortingStrategy}>
+          <div className="flex flex-col gap-3">
+            {ordered.map((module, i) => (
+              <SortableModule
+                key={module.id}
+                module={module}
+                index={i}
+                courseId={courseId}
+                canEdit={canEdit}
+                modules={ordered}
+                onMoveItem={moveItem}
+              />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
 
       {canEdit ? (
         <div className="pt-1">

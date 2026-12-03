@@ -66,6 +66,7 @@ function makeRepo(): ContentRepository {
     updateModule: vi.fn(),
     deleteModule: vi.fn(),
     reorderActivities: vi.fn(),
+    moveActivity: vi.fn(),
     saveActivity: vi.fn(),
     deleteActivity: vi.fn(),
     getDownload: vi.fn(),
@@ -815,6 +816,92 @@ describe('activities', () => {
       );
     }
     expect(repo.reorderActivities).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+});
+
+describe('moving an activity', () => {
+  it('moves it into another module of the course and emits a reorder for each module', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ id: 'm2' }));
+    const after = [makeModule({ id: 'm1' }), makeModule({ id: 'm2', seq: 1 })];
+    vi.mocked(repo.moveActivity).mockResolvedValue(after);
+
+    const { svc, appended } = build(repo);
+    const moved = await svc.moveActivity('act1', { moduleId: 'm2', position: 1 }, ownerIn('org1'));
+
+    expect(repo.moveActivity).toHaveBeenCalledWith('org1', 'c1', 'act1', 'm2', 1);
+    expect(moved).toEqual(makeActivity({ moduleId: 'm2' }));
+    expect(appended).toEqual([
+      { type: 'content.course.activities.reordered', version: 1, orgId: 'org1', data: after[0] },
+      { type: 'content.course.activities.reordered', version: 1, orgId: 'org1', data: after[1] },
+    ]);
+  });
+
+  it('behaves like a reorder when the module is the activity\'s own', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+    const after = [makeModule()];
+    vi.mocked(repo.moveActivity).mockResolvedValue(after);
+
+    const { svc, appended } = build(repo);
+    await svc.moveActivity('act1', { moduleId: 'm1', position: 2 }, ownerIn('org1'));
+
+    expect(repo.moveActivity).toHaveBeenCalledWith('org1', 'c1', 'act1', 'm1', 2);
+    expect(appended).toEqual([
+      { type: 'content.course.activities.reordered', version: 1, orgId: 'org1', data: after[0] },
+    ]);
+  });
+
+  it('refuses a module of another course', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ id: 'm9', courseId: 'c2' }));
+
+    const { svc, append } = build(repo);
+    await expect(
+      svc.moveActivity('act1', { moduleId: 'm9', position: 0 }, ownerIn('org1')),
+    ).rejects.toThrow(ConflictError);
+    expect(repo.moveActivity).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it('throws NotFoundError for a missing activity or module', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(null);
+    const { svc } = build(repo);
+    await expect(
+      svc.moveActivity('nope', { moduleId: 'm1', position: 0 }, ownerIn('org1')),
+    ).rejects.toThrow(NotFoundError);
+
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(null);
+    await expect(
+      svc.moveActivity('act1', { moduleId: 'nope', position: 0 }, ownerIn('org1')),
+    ).rejects.toThrow(NotFoundError);
+    expect(repo.moveActivity).not.toHaveBeenCalled();
+  });
+
+  it('needs courses:write on the course of the activity and of the module', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ courseId: 'crs_1' }));
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_1' }));
+    vi.mocked(repo.moveActivity).mockResolvedValue([makeModule({ courseId: 'crs_1' })]);
+    const { svc, append } = build(repo);
+    const reader = actorWith({ orgId: 'org1', content: { crs_1: ['courses:read'] } });
+
+    await expect(
+      svc.moveActivity('act1', { moduleId: 'm1', position: 0 }, reader),
+    ).rejects.toThrow(ForbiddenError);
+    expect(repo.moveActivity).not.toHaveBeenCalled();
+
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_2' }));
+    await expect(svc.moveActivity('act1', { moduleId: 'm2', position: 0 }, JAMES)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(repo.moveActivity).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
 });
@@ -1865,6 +1952,7 @@ describe('permissions', () => {
       'updateModule',
       'deleteModule',
       'reorderActivities',
+      'moveActivity',
       'createActivity',
       'updateActivity',
       'deleteActivity',

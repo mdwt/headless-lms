@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
-import { NotFoundError } from "@headless-lms/core/shared/errors";
+import { ConflictError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { ContentService } from "@headless-lms/core/content";
 import { actorWith } from "@headless-lms/core/organizations";
 import { runMigrations } from "../migrate.js";
@@ -114,5 +114,102 @@ describe.skipIf(!url)("activities and modules keyed by their own id", () => {
     expect((await service.deleteModule(module.id, owner())).courseId).toBe(course);
     await expect(service.updateActivity(second.id, {}, owner())).rejects.toThrow(NotFoundError);
     await expect(service.updateModule(module.id, "Gone", owner())).rejects.toThrow(NotFoundError);
+  });
+
+  it("moves an activity between modules keeping both gap-free, its comments and progress", async () => {
+    const from = await service.createModule(course, "From", owner());
+    const to = await service.createModule(course, "To", owner());
+    const a = await service.createActivity(from.id, { settings: { title: "A" } }, owner());
+    const b = await service.createActivity(from.id, { settings: { title: "B" } }, owner());
+    const c = await service.createActivity(from.id, { settings: { title: "C" } }, owner());
+    const x = await service.createActivity(to.id, { settings: { title: "X" } }, owner());
+    const y = await service.createActivity(to.id, { settings: { title: "Y" } }, owner());
+    await pool.query(
+      "insert into comments (org_id, id, activity_id, org_user_id, body) values ($1, $2, $3, $4, 'Nice')",
+      [org, genId("comment"), b.id, sarah],
+    );
+    await pool.query(
+      "insert into progress_records (org_id, id, org_user_id, target_type, target_id) values ($1, $2, $3, 'activity', $4)",
+      [org, genId("progress"), sarah, b.id],
+    );
+    const order = async (moduleId: string) =>
+      (
+        await pool.query<{ id: string; seq: number }>(
+          "select id, seq from activities where org_id = $1 and module_id = $2 order by seq",
+          [org, moduleId],
+        )
+      ).rows;
+
+    const moved = await service.moveActivity(b.id, { moduleId: to.id, position: 1 }, owner());
+    expect(moved).toMatchObject({ id: b.id, moduleId: to.id, courseId: course });
+    expect(await order(from.id)).toEqual([
+      { id: a.id, seq: 0 },
+      { id: c.id, seq: 1 },
+    ]);
+    expect(await order(to.id)).toEqual([
+      { id: x.id, seq: 0 },
+      { id: b.id, seq: 1 },
+      { id: y.id, seq: 2 },
+    ]);
+    expect(await settingsOf(b.id)).toEqual({ title: "B" });
+    const comments = await pool.query(
+      "select 1 from comments where org_id = $1 and activity_id = $2",
+      [org, b.id],
+    );
+    const progress = await pool.query(
+      "select 1 from progress_records where org_id = $1 and target_id = $2",
+      [org, b.id],
+    );
+    expect(comments.rowCount).toBe(1);
+    expect(progress.rowCount).toBe(1);
+
+    await service.moveActivity(a.id, { moduleId: to.id, position: 99 }, owner());
+    expect((await order(to.id)).map((r) => r.id)).toEqual([x.id, b.id, y.id, a.id]);
+    await service.moveActivity(c.id, { moduleId: to.id, position: 0 }, owner());
+    expect(await order(from.id)).toEqual([]);
+    expect(await order(to.id)).toEqual([
+      { id: c.id, seq: 0 },
+      { id: x.id, seq: 1 },
+      { id: b.id, seq: 2 },
+      { id: y.id, seq: 3 },
+      { id: a.id, seq: 4 },
+    ]);
+
+    await service.moveActivity(a.id, { moduleId: to.id, position: 1 }, owner());
+    expect((await order(to.id)).map((r) => [r.id, r.seq])).toEqual([
+      [c.id, 0],
+      [a.id, 1],
+      [x.id, 2],
+      [b.id, 3],
+      [y.id, 4],
+    ]);
+
+    await service.moveActivity(y.id, { moduleId: from.id, position: 0 }, owner());
+    expect(await order(from.id)).toEqual([{ id: y.id, seq: 0 }]);
+    expect((await order(to.id)).map((r) => r.seq)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("refuses a module of another course and leaves the order alone", async () => {
+    const other = genId("course");
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
+      org,
+      other,
+    ]);
+    await pool.query(
+      "insert into courses (org_id, id, title, slug, status) values ($1, $2, 'Glazing', $2, 'draft')",
+      [org, other],
+    );
+    const here = await service.createModule(course, "Here", owner());
+    const there = await service.createModule(other, "There", owner());
+    const one = await service.createActivity(here.id, { settings: { title: "One" } }, owner());
+
+    await expect(
+      service.moveActivity(one.id, { moduleId: there.id, position: 0 }, owner()),
+    ).rejects.toThrow(ConflictError);
+    const { rows } = await pool.query(
+      "select module_id, course_id from activities where org_id = $1 and id = $2",
+      [org, one.id],
+    );
+    expect(rows).toEqual([{ module_id: here.id, course_id: course }]);
   });
 });

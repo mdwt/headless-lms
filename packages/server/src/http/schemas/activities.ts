@@ -48,6 +48,18 @@ export const ReorderInput = z.object({
 });
 export type ReorderInput = z.infer<typeof ReorderInput>;
 
+export const MoveActivity = z.object({
+  moduleId: idSchema.describe('The module to move the activity into, in the same course.'),
+  position: z
+    .number()
+    .int()
+    .min(0)
+    .describe(
+      'Where the activity sits in that module, counting from 0. A position past the last one puts it last.',
+    ),
+});
+export type MoveActivity = z.infer<typeof MoveActivity>;
+
 export const SaveActivity = saveActivityInputSchema.extend({
   settings: saveActivityInputSchema.shape.settings.describe(
     'The whole settings of the activity: a free-form JSON object holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out, or null, stores null.',

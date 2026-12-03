@@ -81,6 +81,21 @@ export async function reorderActivitiesAction(
   });
 }
 
+export async function moveActivityAction(
+  activityId: string,
+  moduleId: string,
+  position: number,
+): Promise<ModuleTree[] | Refusal> {
+  return refusableValue(async () => {
+    const modules = await Content.moveActivity(
+      { activityId, moduleId, position },
+      await authHeaders(),
+    );
+    revalidateBuilder();
+    return modules;
+  });
+}
+
 export async function createActivityAction(
   moduleId: string,
   settings: ActivitySettings,

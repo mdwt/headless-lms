@@ -147,6 +147,15 @@ export interface CourseManagementService {
   deleteModule(moduleId: string, actor: Actor): Promise<Module>;
   /** @throws NotFoundError when no module with this id exists in the org. */
   reorderActivities(moduleId: string, orderedIds: string[], actor: Actor): Promise<Module>;
+  /**
+   * @throws NotFoundError when the activity or the target module does not exist in the org.
+   * @throws ConflictError when the target module belongs to another course.
+   */
+  moveActivity(
+    activityId: string,
+    target: { moduleId: string; position: number },
+    actor: Actor,
+  ): Promise<Activity>;
   /** @throws NotFoundError when no module with this id exists in the org. */
   createActivity(moduleId: string, input: SaveActivityInput, actor: Actor): Promise<Activity>;
   /** @throws NotFoundError when no activity with this id exists in the org. */
@@ -252,6 +261,13 @@ export interface ContentRepository {
     courseId: string,
     moduleId: string,
     orderedIds: string[],
+  ): Promise<Module[]>;
+  moveActivity(
+    orgId: string,
+    courseId: string,
+    activityId: string,
+    targetModuleId: string,
+    position: number,
   ): Promise<Module[]>;
   saveActivity(
     orgId: string,

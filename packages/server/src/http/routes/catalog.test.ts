@@ -225,6 +225,7 @@ const container = {
     updateModule: command('updateModule', { id: 'mod_1', courseId: 'crs_1' }),
     deleteModule: command('deleteModule', { id: 'mod_2', courseId: 'crs_1' }),
     reorderActivities: command('reorderActivities', { id: 'mod_1', courseId: 'crs_1' }),
+    moveActivity: command('moveActivity', { id: 'act_1', courseId: 'crs_1' }),
     createActivity: command('createActivity', { id: 'act_1', courseId: 'crs_1' }),
     updateActivity: command('updateActivity', { id: 'act_1', courseId: 'crs_1' }),
     deleteActivity: command('deleteActivity', { id: 'act_2', courseId: 'crs_1' }),
@@ -449,6 +450,11 @@ describe('module and activity routes', () => {
       },
       {
         method: 'POST',
+        url: '/api/activities/act_1/move',
+        payload: { moduleId: 'mod_2', position: 0 },
+      },
+      {
+        method: 'POST',
         url: '/api/modules/mod_1/activities',
         payload: { settings: { title: 'Hello' }, assetIds: ['ast_video'] },
       },
@@ -464,6 +470,18 @@ describe('module and activity routes', () => {
       const res = await app.inject(request);
       expect(res.statusCode, request.url).toBe(200);
       expect(res.json()).toEqual(TREE_SHOWN);
+    }
+    for (const payload of [
+      { moduleId: 'mod_2', position: -1 },
+      { moduleId: 'mod_2', position: 1.5 },
+      { position: 0 },
+    ]) {
+      const refused = await app.inject({
+        method: 'POST',
+        url: '/api/activities/act_1/move',
+        payload,
+      });
+      expect(refused.statusCode).toBe(400);
     }
     for (const settings of ['Hello', 42, ['a']]) {
       const refused = await app.inject({
@@ -485,6 +503,8 @@ describe('module and activity routes', () => {
       ['deleteModule', 'mod_2'],
       read,
       ['reorderActivities', 'mod_1', ['act_1']],
+      read,
+      ['moveActivity', 'act_1', { moduleId: 'mod_2', position: 0 }],
       read,
       ['createActivity', 'mod_1', { settings: { title: 'Hello' }, assetIds: ['ast_video'] }],
       read,

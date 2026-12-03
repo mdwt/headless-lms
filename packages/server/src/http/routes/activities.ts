@@ -7,6 +7,7 @@ import {
   CourseIdPathParam,
   CreateModule,
   ModuleList,
+  MoveActivity,
   ModulePathParam,
   ReorderInput,
   SaveActivity,
@@ -179,6 +180,26 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
         actor,
       );
       return queries.listModules(module.courseId, actor);
+    },
+  });
+
+  r.route({
+    method: 'POST',
+    url: '/api/activities/:activityId/move',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'moveActivity',
+      tags,
+      summary: 'Move an activity to another module',
+      description: `Requires \`courses:write\` on the activity's course (403 otherwise). Puts the activity in the module sent at the position sent and numbers the activities of the module it left and of the module it joined again without gaps. The activity keeps its id, its settings, its files, its comments and learners' progress. The module may be the activity's own, which reorders it. Emits \`content.course.activities.reordered\` for each module changed. ${TREE} 404 when the activity or the module does not exist; 409 when the module is in another course.`,
+      params: ActivityPathParam,
+      body: MoveActivity,
+      response: { 200: ModuleList, ...refusals(403, 404, 409) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      const activity = await content.moveActivity(req.params.activityId, req.body, actor);
+      return queries.listModules(activity.courseId, actor);
     },
   });
 
