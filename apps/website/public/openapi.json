@@ -41026,7 +41026,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps comments whose text contains this, ignoring case."
+            "description": "Keeps comments whose text, or whose author's first name, last name, full name or display name, contains this, ignoring case."
           },
           {
             "schema": {

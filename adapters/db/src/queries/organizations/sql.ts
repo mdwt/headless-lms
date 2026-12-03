@@ -9,6 +9,7 @@ import {
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
 import type { OrgUserStatus, Permission } from "@headless-lms/core/types";
+import { contains } from "../../sql/contains.js";
 import { textArray } from "../../sql/values.js";
 
 export function defaultRoleCte(roles: OrgRoleSet): SQL {
@@ -42,6 +43,15 @@ export function profileColumns(person: SQL, user: SQL, profile: SQL): SQL {
       case when ${active} then ${profile}.bio end as bio,
       case when ${active} and ${profile}.image_asset_org_id = ${person}.org_id
         then ${profile}.image_asset_id end as image_asset_id`;
+}
+
+export function personNameMatches(person: SQL, search: string): SQL {
+  return sql`(
+    ${contains(sql`${person}.first_name`, search)}
+    or ${contains(sql`${person}.last_name`, search)}
+    or ${contains(sql`concat_ws(' ', ${person}.first_name, ${person}.last_name)`, search)}
+    or ${contains(sql`${person}.display_name`, search)}
+  )`;
 }
 
 export function personCtes(orgId: string): SQL {

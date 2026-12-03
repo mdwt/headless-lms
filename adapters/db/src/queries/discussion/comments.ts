@@ -29,7 +29,12 @@ import type {
 import { contains } from "../../sql/contains.js";
 import type { QueryDb } from "../db.js";
 import { grantOpensLesson } from "../lessons.js";
-import { personBadge, personCtes, type PersonBadgeRecord } from "../organizations/sql.js";
+import {
+  personBadge,
+  personCtes,
+  personNameMatches,
+  type PersonBadgeRecord,
+} from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pageBounds, pagedSelect, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlag, type FlagRecord } from "./badge.js";
@@ -394,7 +399,13 @@ async function listComments(
     within.push(sql`l.org_user_id = ${query.orgUserId}`);
   }
   if (search) {
-    within.push(contains(sql`l.body`, search));
+    within.push(sql`(
+      ${contains(sql`l.body`, search)}
+      or exists (
+        select 1 from person author_match
+        where author_match.id = l.org_user_id and ${personNameMatches(sql`author_match`, search)}
+      )
+    )`);
   }
   const kept: SQL[] = [];
   if (query.status) {
