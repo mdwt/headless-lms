@@ -955,7 +955,7 @@ describe('chats', () => {
     expect(chats.find((row) => row.id === chat.id)?.status).toBe('closed');
     expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.chat.updated']);
     expect(dataOf(calls.at(-1)![0]!)).toMatchObject({ id: chat.id, status: 'closed' });
-    expect(calls.at(-1)?.[0]?.metadata).toEqual({ actorId: other.id });
+    expect(calls.at(-1)?.[0]?.metadata).toEqual({ actorId: other.id, previousStatus: 'pending' });
     const before = calls.length;
     await expect(svc.startDirect(input, member)).rejects.toThrow('You cannot send in this chat');
     await expect(svc.send(chat.id, messageInput('Please'), member)).rejects.toThrow(
