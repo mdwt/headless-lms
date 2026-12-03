@@ -132,6 +132,17 @@ describe('NotificationReadOnAction', () => {
     ]);
   });
 
+  it('marks the message request read when the recipient declines it', async () => {
+    const { handler, markReadAbout } = build();
+    await handler.handle(accepted('closed', 'pending'));
+    expect(markReadAbout).toHaveBeenCalledWith(
+      ORG,
+      'usr_sarah',
+      { type: 'chat.request', subject: { type: 'chat', id: 'cht_1' } },
+      NOW,
+    );
+  });
+
   it('marks the space invitation read when the person accepts it', async () => {
     const { handler, markReadAbout } = build();
     await handler.handle(joined('invited'));
