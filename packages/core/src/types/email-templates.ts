@@ -58,7 +58,7 @@ export interface EventEmailParams {
 /** Template id → params. Adding an email = adding a row here. */
 export interface EmailTemplateParams {
   magicLink: { url: string };
-  studentInvite: { inviteUrl: string; studentName: string };
+  studentInvite: { inviteUrl: string; studentName: string | null };
   memberInvite: { inviteUrl: string; inviterName: string; role: string };
   passwordReset: { resetUrl: string };
   passwordChanged: Record<string, never>;

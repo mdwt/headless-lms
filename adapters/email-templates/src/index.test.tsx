@@ -275,6 +275,17 @@ describe("ReactEmailTemplateRenderer", () => {
     expect(content.text).toContain("http://localhost:8002/welcome?token=t");
   });
 
+  it("greets an invited student by name, and without one when no name is stored", async () => {
+    const named = await renderer.render("studentInvite", CTX, SAMPLE_PARAMS.studentInvite);
+    expect(named.text).toContain("Hi Sam, you've been invited to Acme");
+    const unnamed = await renderer.render("studentInvite", CTX, {
+      ...SAMPLE_PARAMS.studentInvite,
+      studentName: null,
+    });
+    expect(unnamed.text).toContain("You've been invited to Acme");
+    expect(unnamed.text).not.toContain("Hi ");
+  });
+
   it("links passwordReset to the reset url", async () => {
     const resetUrl =
       "http://localhost:8000/api/auth/reset-password/t?callbackURL=http%3A%2F%2Flocalhost%3A8001%2Freset-password";
