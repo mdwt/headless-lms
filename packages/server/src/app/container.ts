@@ -523,7 +523,7 @@ export async function buildContainer(
     declarations: NOTIFICATION_TYPES,
     defaults: { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES },
     mailer: options?.adapters?.email ? mailer : null,
-    emailOf: async (_orgId, userId) => (await identity.getUserById(userId))?.email ?? null,
+    emailOf: (orgId, userId) => organizations.notificationEmailOf(orgId, userId),
     orgUserIdOf: async (orgId, userId) =>
       (await organizations.getOrgUsersByUserIds(orgId, [userId]))[0]?.id ?? null,
     push: pushSender

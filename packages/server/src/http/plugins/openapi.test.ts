@@ -48,6 +48,7 @@ const STAFFLESS = new Set([
   'createPlatformOrganization',
   'createPlatformApiKey',
   'getPlatformOrganization',
+  'updatePlatformOrganization',
 ]);
 
 const PUBLIC = new Set(['getInvite', 'getApp']);

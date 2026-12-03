@@ -31,6 +31,7 @@ export type {
   PlatformOrganization,
   PlatformOrganizationDetails,
   PlatformOrganizationInput,
+  UpdatePlatformOrganizationInput,
   GrantReader,
   TransferOwnershipInput,
   CreateApiKeyInput,

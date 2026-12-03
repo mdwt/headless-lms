@@ -4,6 +4,7 @@
   "pages": [
     "getPlatformOrganization",
     "createPlatformOrganization",
+    "updatePlatformOrganization",
     "createPlatformApiKey"
   ]
 }

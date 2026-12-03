@@ -10,6 +10,7 @@ import {
   PlatformOrganizationQuery,
   PlatformOrgIdParam,
   refusals,
+  UpdatePlatformOrganization,
 } from '../schemas/index.js';
 
 export async function platformRoutes(app: FastifyInstance, container: Container): Promise<void> {
@@ -25,7 +26,7 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
       operationId: 'createPlatformOrganization',
       tags,
       summary: 'Create an organization and its first API key',
-      description: `Requires the platform key as \`Authorization: Bearer <platform key>\`. Creates the organization, owned by the platform account, with its metadata, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with \`POST /api/apps\` and the returned key. 409 when the slug is in use.`,
+      description: `Requires the platform key as \`Authorization: Bearer <platform key>\`. Creates the organization, owned by the platform account, with its metadata and the address the platform account's notification emails for it go to, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with \`POST /api/apps\` and the returned key. 409 when the slug is in use.`,
       body: CreatePlatformOrganization,
       response: { 201: PlatformOrganization, ...refusals(400, 409) },
     },
@@ -38,6 +39,7 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
           slug: created.organization.slug,
           createdAt: created.organization.createdAt,
           metadata: created.organization.metadata,
+          notificationEmail: created.organization.notificationEmail,
         },
         apiKey: created.apiKey,
       });
@@ -64,6 +66,33 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
         slug: org.slug,
         createdAt: org.createdAt,
         metadata: org.metadata,
+        notificationEmail: org.notificationEmail,
+      };
+    },
+  });
+
+  r.route({
+    method: 'PATCH',
+    url: '/api/platform/organizations/:orgId',
+    preHandler: app.requirePlatform,
+    schema: {
+      operationId: 'updatePlatformOrganization',
+      tags,
+      summary: "Change where an organization's notification emails go",
+      description: `Requires the platform key as \`Authorization: Bearer <platform key>\`. Sets the address the platform account's notification emails for the organization go to, or null to send none, and returns the organization. 404 when the organization was not created with the platform key.`,
+      params: PlatformOrgIdParam,
+      body: UpdatePlatformOrganization,
+      response: { 200: PlatformOrganizationDetails, ...refusals(400, 404) },
+    },
+    handler: async (req) => {
+      const org = await organizations.updatePlatformOrganization(req.params.orgId, req.body);
+      return {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        createdAt: org.createdAt,
+        metadata: org.metadata,
+        notificationEmail: org.notificationEmail,
       };
     },
   });

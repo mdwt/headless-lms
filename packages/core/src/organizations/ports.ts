@@ -56,10 +56,16 @@ export interface PlatformOrganizationInput {
   name: string;
   slug?: string | undefined;
   metadata?: OrganizationMetadata | undefined;
+  notificationEmail?: string | null | undefined;
+}
+
+export interface UpdatePlatformOrganizationInput {
+  notificationEmail: string | null;
 }
 
 export type PlatformOrganizationDetails = AuthOrganization & {
   metadata: OrganizationMetadata;
+  notificationEmail: string | null;
 };
 
 export type SessionOrganization = { refused: true } | { refused: false; orgId: string | null };
@@ -169,7 +175,12 @@ export interface OrganizationService {
   createPlatformOrganization(input: PlatformOrganizationInput): Promise<PlatformOrganization>;
   createPlatformApiKey(orgId: string, name: string): Promise<CreatedApiKey>;
   getPlatformOrganization(slug: string): Promise<PlatformOrganizationDetails>;
+  updatePlatformOrganization(
+    orgId: string,
+    input: UpdatePlatformOrganizationInput,
+  ): Promise<PlatformOrganizationDetails>;
   isPlatformAccount(email: string): boolean;
+  notificationEmailOf(orgId: string, userId: string): Promise<string | null>;
 }
 
 export interface ActorFacts {

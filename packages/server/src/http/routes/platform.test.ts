@@ -25,6 +25,7 @@ const YOGA = {
   name: "Sarah's Yoga",
   slug: 'sarahs-yoga',
   metadata: { plan: 'pro' },
+  notificationEmail: 'team@sarahsyoga.example',
 };
 
 let calls: unknown[][] = [];
@@ -43,6 +44,7 @@ const container = {
           name: "Sarah's Yoga",
           slug: 'sarahs-yoga',
           metadata: { plan: 'pro' },
+          notificationEmail: 'team@sarahsyoga.example',
           createdAt: NOW,
         },
         apiKey: API_KEY,
@@ -65,6 +67,24 @@ const container = {
         name: "Sarah's Yoga",
         slug: 'sarahs-yoga',
         metadata: { plan: 'pro' },
+        notificationEmail: 'team@sarahsyoga.example',
+        createdAt: NOW,
+      };
+    },
+    updatePlatformOrganization: async (
+      orgId: string,
+      input: { notificationEmail: string | null },
+    ) => {
+      calls.push(['updatePlatformOrganization', orgId, input]);
+      if (failure) {
+        throw failure;
+      }
+      return {
+        id: orgId,
+        name: "Sarah's Yoga",
+        slug: 'sarahs-yoga',
+        metadata: { plan: 'pro' },
+        notificationEmail: input.notificationEmail,
         createdAt: NOW,
       };
     },
@@ -112,6 +132,7 @@ describe('platform routes', () => {
         name: "Sarah's Yoga",
         slug: 'sarahs-yoga',
         metadata: { plan: 'pro' },
+        notificationEmail: 'team@sarahsyoga.example',
         createdAt: NOW.toISOString(),
       },
       apiKey: { ...API_KEY, createdAt: NOW.toISOString() },
@@ -175,9 +196,61 @@ describe('platform routes', () => {
       name: "Sarah's Yoga",
       slug: 'sarahs-yoga',
       metadata: { plan: 'pro' },
+      notificationEmail: 'team@sarahsyoga.example',
       createdAt: NOW.toISOString(),
     });
     expect(calls).toEqual([['getPlatformOrganization', 'sarahs-yoga']]);
+  });
+
+  it("changes where an organization's notification emails go, or stops them", async () => {
+    for (const notificationEmail of ['studio@sarahsyoga.example', null]) {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: '/api/platform/organizations/org_1',
+        headers: auth,
+        payload: { notificationEmail },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ id: 'org_1', notificationEmail });
+    }
+    expect(calls).toEqual([
+      ['updatePlatformOrganization', 'org_1', { notificationEmail: 'studio@sarahsyoga.example' }],
+      ['updatePlatformOrganization', 'org_1', { notificationEmail: null }],
+    ]);
+  });
+
+  it('refuses a notification email that is not an address, and maps an unknown org to 404', async () => {
+    for (const payload of [{}, { notificationEmail: 'nobody' }]) {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: '/api/platform/organizations/org_1',
+        headers: auth,
+        payload,
+      });
+      expect(res.statusCode).toBe(400);
+    }
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/platform/organizations',
+      headers: auth,
+      payload: { ...YOGA, notificationEmail: 'nobody' },
+    });
+    expect(create.statusCode).toBe(400);
+    const noKey = await app.inject({
+      method: 'PATCH',
+      url: '/api/platform/organizations/org_1',
+      payload: { notificationEmail: null },
+    });
+    expect(noKey.statusCode).toBe(401);
+    expect(calls).toEqual([]);
+    failure = new NotFoundError('Organization', 'org_9');
+    const missing = await app.inject({
+      method: 'PATCH',
+      url: '/api/platform/organizations/org_9',
+      headers: auth,
+      payload: { notificationEmail: null },
+    });
+    expect(missing.statusCode).toBe(404);
   });
 
   it('refuses a lookup without a slug or without the platform key, and maps an unknown slug to 404', async () => {
