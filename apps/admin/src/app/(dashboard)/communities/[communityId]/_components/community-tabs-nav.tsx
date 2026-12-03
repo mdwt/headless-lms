@@ -11,6 +11,7 @@ const TABS: { segment: string; label: string; needs: Permission[] }[] = [
   { segment: "spaces", label: "Spaces", needs: ["communities:read", "communities:moderate"] },
   { segment: "members", label: "Members", needs: ["communities:read", "communities:moderate"] },
   { segment: "moderation", label: "Moderation", needs: ["communities:moderate"] },
+  { segment: "analytics", label: "Analytics", needs: ["communities:moderate"] },
   { segment: "people", label: "People", needs: ["people:read"] },
   { segment: "settings", label: "Settings", needs: ["communities:write"] },
 ];

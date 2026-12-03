@@ -14,6 +14,7 @@ import type {
   ListCommentsResponse,
   GetBundleResponse,
   GetCommunityNotificationCategoriesResponse,
+  GetCommunityAnalyticsResponse,
   GetCommunityResponse,
   GetDownloadResponse,
   GetEventAnalyticsResponse,
@@ -84,6 +85,8 @@ export type EventsPage = ListEventsResponse;
 export type EventAttendeesPage = ListEventAttendeesResponse;
 export type EventAttendee = EventAttendeesPage["rows"][number];
 export type EventAnalytics = GetEventAnalyticsResponse;
+
+export type CommunityAnalytics = GetCommunityAnalyticsResponse;
 
 export type Bundle = GetBundleResponse;
 /** A bundle as the list serves it, with what it contains. */
