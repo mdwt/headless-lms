@@ -5,15 +5,29 @@ import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Eye, EyeOff, FileText, GripVertical, SlidersHorizontal, Trash2 } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  FileText,
+  GripVertical,
+  MoveRight,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 
 import { toast } from "sonner";
 
 import { RowActions } from "@/components/data-table/row-actions";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
-import type { ActivityNode } from "@/lib/api/types";
+import type { ActivityNode, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import { deleteActivityAction, setActivityPublishedAction } from "../actions";
@@ -30,10 +44,16 @@ export function ItemRow({
   item,
   courseId,
   canEdit,
+  moduleId,
+  modules,
+  onMove,
 }: {
   item: ActivityNode;
   courseId: string;
   canEdit: boolean;
+  moduleId: string;
+  modules: ModuleTree[];
+  onMove: (activityId: string, moduleId: string) => void;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -41,7 +61,9 @@ export function ItemRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !canEdit,
+    data: { type: "item" },
   });
+  const otherModules = modules.filter((m) => m.id !== moduleId);
 
   const published = item.published;
   const title = item.title ?? "Untitled activity";
@@ -130,6 +152,21 @@ export function ItemRow({
             {published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             {published ? "Unpublish" : "Publish"}
           </DropdownMenuItem>
+          {otherModules.length > 0 ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <MoveRight className="mr-2 size-4" />
+                Move to module
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {otherModules.map((m) => (
+                  <DropdownMenuItem key={m.id} onClick={() => onMove(item.id, m.id)}>
+                    {m.title}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="danger" onClick={() => setConfirmOpen(true)}>
             <Trash2 className="size-4" />

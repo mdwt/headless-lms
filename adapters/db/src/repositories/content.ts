@@ -629,34 +629,98 @@ export class DrizzleContentRepository implements ContentRepository {
   ): Promise<Module[]> {
     return this.tx(async (tx) => {
       await this.assertModule(tx, orgId, courseId, moduleId);
-      // Two-phase to dodge the unique(org_id, module_id, seq) constraint mid-swap:
-      // park rows at negative seqs, then assign the final 0..n-1.
-      for (let i = 0; i < orderedIds.length; i++) {
-        await tx
-          .update(activities)
-          .set({ seq: -(i + 1) })
-          .where(
-            and(
-              eq(activities.orgId, orgId),
-              eq(activities.moduleId, moduleId),
-              eq(activities.id, orderedIds[i]!),
-            ),
-          );
-      }
-      for (let i = 0; i < orderedIds.length; i++) {
-        await tx
-          .update(activities)
-          .set({ seq: i })
-          .where(
-            and(
-              eq(activities.orgId, orgId),
-              eq(activities.moduleId, moduleId),
-              eq(activities.id, orderedIds[i]!),
-            ),
-          );
-      }
+      await this.resequenceActivities(tx, orgId, moduleId, orderedIds);
       return this.listModules(tx, orgId, courseId);
     });
+  }
+
+  moveActivity(
+    orgId: string,
+    courseId: string,
+    activityId: string,
+    targetModuleId: string,
+    position: number,
+  ): Promise<Module[]> {
+    return this.tx(async (tx) => {
+      await this.assertModule(tx, orgId, courseId, targetModuleId);
+      const [activity] = await tx
+        .select({ moduleId: activities.moduleId })
+        .from(activities)
+        .where(
+          and(
+            eq(activities.orgId, orgId),
+            eq(activities.id, activityId),
+            eq(activities.courseId, courseId),
+          ),
+        )
+        .limit(1);
+      if (!activity) {
+        throw new NotFoundError("Activity", activityId);
+      }
+      const orderedIn = async (moduleId: string): Promise<string[]> =>
+        (
+          await tx
+            .select({ id: activities.id })
+            .from(activities)
+            .where(and(eq(activities.orgId, orgId), eq(activities.moduleId, moduleId)))
+            .orderBy(activities.seq)
+        )
+          .map((row) => row.id)
+          .filter((id) => id !== activityId);
+
+      const targetIds = await orderedIn(targetModuleId);
+      const at = Math.max(0, Math.min(position, targetIds.length));
+      targetIds.splice(at, 0, activityId);
+
+      if (activity.moduleId !== targetModuleId) {
+        const [{ top } = { top: 0 }] = await tx
+          .select({ top: sql<number>`coalesce(max(${activities.seq}), 0) + 1` })
+          .from(activities)
+          .where(and(eq(activities.orgId, orgId), eq(activities.moduleId, targetModuleId)));
+        const sourceIds = await orderedIn(activity.moduleId);
+        await tx
+          .update(activities)
+          .set({ moduleId: targetModuleId, seq: top })
+          .where(and(eq(activities.orgId, orgId), eq(activities.id, activityId)));
+        await this.resequenceActivities(tx, orgId, activity.moduleId, sourceIds);
+      }
+      await this.resequenceActivities(tx, orgId, targetModuleId, targetIds);
+      return this.listModules(tx, orgId, courseId);
+    });
+  }
+
+  // Two-phase to dodge the unique(org_id, module_id, seq) constraint mid-swap:
+  // park rows at negative seqs, then assign the final 0..n-1.
+  private async resequenceActivities(
+    tx: Tx,
+    orgId: string,
+    moduleId: string,
+    orderedIds: string[],
+  ): Promise<void> {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await tx
+        .update(activities)
+        .set({ seq: -(i + 1) })
+        .where(
+          and(
+            eq(activities.orgId, orgId),
+            eq(activities.moduleId, moduleId),
+            eq(activities.id, orderedIds[i]!),
+          ),
+        );
+    }
+    for (let i = 0; i < orderedIds.length; i++) {
+      await tx
+        .update(activities)
+        .set({ seq: i })
+        .where(
+          and(
+            eq(activities.orgId, orgId),
+            eq(activities.moduleId, moduleId),
+            eq(activities.id, orderedIds[i]!),
+          ),
+        );
+    }
   }
 
   saveActivity(

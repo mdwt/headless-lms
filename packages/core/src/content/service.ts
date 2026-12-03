@@ -587,6 +587,55 @@ export class ContentService
     return module;
   }
 
+  async moveActivity(
+    activityId: string,
+    target: { moduleId: string; position: number },
+    actor: Actor,
+  ): Promise<Activity> {
+    const activity = await this.writableActivity(activityId, actor);
+    const targetModule = await this.writableModule(target.moduleId, actor);
+    const orgId = actor.orgId;
+    const courseId = activity.courseId;
+    if (targetModule.courseId !== courseId) {
+      this.logger.warn('activity move rejected — module of another course', {
+        orgId,
+        activityId,
+        moduleId: target.moduleId,
+      });
+      throw new ConflictError("The module is not in the activity's course");
+    }
+    const moved = await this.uow.run(async ({ content, outbox }) => {
+      const all = await content.moveActivity(
+        orgId,
+        courseId,
+        activityId,
+        target.moduleId,
+        target.position,
+      );
+      const affected = [...new Set([activity.moduleId, target.moduleId])].map((id) => {
+        const found = all.find((m) => m.id === id);
+        if (!found) {
+          throw new NotFoundError('Module', id);
+        }
+        return found;
+      });
+      await outbox.append(
+        affected.map((data) => contentEvents.activitiesReordered.make({ orgId, data })),
+      );
+      return { ...activity, moduleId: target.moduleId };
+    });
+    this.logger.info('activity moved', {
+      orgId,
+      courseId,
+      activityId,
+      fromModuleId: activity.moduleId,
+      toModuleId: target.moduleId,
+      position: target.position,
+      actorId: actor.id,
+    });
+    return moved;
+  }
+
   async createActivity(
     moduleId: string,
     input: SaveActivityInput,

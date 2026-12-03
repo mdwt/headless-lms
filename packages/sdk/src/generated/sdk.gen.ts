@@ -324,6 +324,8 @@ import type {
   MarkChatReadResponses,
   MarkMemberNotificationReadErrors,
   MarkMemberNotificationReadResponses,
+  MoveActivityErrors,
+  MoveActivityResponses,
   OpenPostCommentsErrors,
   OpenPostCommentsResponses,
   PinPostErrors,
@@ -3513,6 +3515,49 @@ export class Content {
     >({
       responseStyle: "data",
       url: "/api/modules/{moduleId}/activities/reorder",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Move an activity to another module
+   *
+   * Requires `courses:write` on the activity's course (403 otherwise). Puts the activity in the module sent at the position sent and numbers the activities of the module it left and of the module it joined again without gaps. The activity keeps its id, its settings, its files, its comments and learners' progress. The module may be the activity's own, which reorders it. Emits `content.course.activities.reordered` for each module changed. Returns the course's modules with their activities, as `listModules` reads them. 404 when the activity or the module does not exist; 409 when the module is in another course.
+   */
+  public static moveActivity<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+      moduleId: string;
+      position: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<MoveActivityResponses, MoveActivityErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "activityId" },
+            { in: "body", key: "moduleId" },
+            { in: "body", key: "position" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      MoveActivityResponses,
+      MoveActivityErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/activities/{activityId}/move",
       ...options,
       ...params,
       headers: {
