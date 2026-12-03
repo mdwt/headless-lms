@@ -395,6 +395,58 @@ describe('NotificationProcessor', () => {
     });
   });
 
+  it('files a reply to the post author own comment as a reply', async () => {
+    const { processor, repo } = build({
+      lists: [commentList([who('ou_sarah', 'post_author', 'comment_author')])],
+    });
+    await processor.process(EVENT);
+    expect(stored(repo, 'usr_sarah')).toEqual([
+      expect.objectContaining({
+        category: 'replies_to_my_comments',
+        matchedReason: 'comment_author',
+        reasons: ['post_author', 'comment_author'],
+      }),
+    ]);
+  });
+
+  it('files a reply as a reply whatever order the stored categories are in', async () => {
+    const replies = DEFAULT_COMMUNITY_CATEGORIES.find((c) => c.key === 'replies_to_my_comments')!;
+    const comments = DEFAULT_COMMUNITY_CATEGORIES.find((c) => c.key === 'comments_on_my_posts')!;
+    const both: NotificationCategory = {
+      key: 'my_threads',
+      covers: [{ type: 'comment.created', reasons: ['post_author', 'comment_author'] }],
+      channels: { inApp: { default: true, locked: false } },
+    };
+    for (const categories of [[comments, replies], [both]]) {
+      const { processor, repo } = build({
+        categories: { cmy_1: categories },
+        lists: [commentList([who('ou_sarah', 'post_author', 'comment_author')])],
+      });
+      await processor.process(EVENT);
+      expect(stored(repo, 'usr_sarah')[0]).toMatchObject({ matchedReason: 'comment_author' });
+    }
+  });
+
+  it('files a reply on the post author post under comments when replies are fully off', async () => {
+    const { processor, repo } = build({
+      settings: {
+        usr_sarah: [
+          setting('replies_to_my_comments', 'inApp', false),
+          setting('replies_to_my_comments', 'email', false),
+          setting('replies_to_my_comments', 'push', false),
+        ],
+      },
+      lists: [commentList([who('ou_sarah', 'post_author', 'comment_author')])],
+    });
+    await processor.process(EVENT);
+    expect(stored(repo, 'usr_sarah')).toEqual([
+      expect.objectContaining({
+        category: 'comments_on_my_posts',
+        matchedReason: 'post_author',
+      }),
+    ]);
+  });
+
   it('lets the list the rule returned first win when two lists match one category', async () => {
     const both: NotificationCategory = {
       key: 'activity',
