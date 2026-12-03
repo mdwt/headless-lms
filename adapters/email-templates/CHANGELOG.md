@@ -1,5 +1,18 @@
 # @headless-lms/adapter-email-templates
 
+## 0.4.5
+
+### Patch Changes
+
+- [#174](https://github.com/mdwt/headless-lms/pull/174) [`957ae83`](https://github.com/mdwt/headless-lms/commit/957ae83fa3980ac2308d2033b61ddfef33ba306d) Thanks [@mdwt](https://github.com/mdwt)! - The student invitation email greets the person by their stored first and last name, never by their email address. A new person gets the name the invite gives; an existing account keeps its own. With no stored name the greeting carries no name. `studentInvite`'s `studentName` is `null` when there is no name.
+
+- [#183](https://github.com/mdwt/headless-lms/pull/183) [`9dc8077`](https://github.com/mdwt/headless-lms/commit/9dc8077df7f536c06db824ac928bfa0da3742662) Thanks [@mdwt](https://github.com/mdwt)! - The `emailVerification` email template is removed. Every account is created verified, so nothing sends it. It is gone from `EmailTemplateParams`, the template catalog and the React Email templates, and an automation's `sendEmail` action can no longer name it.
+
+- [#177](https://github.com/mdwt/headless-lms/pull/177) [`2421963`](https://github.com/mdwt/headless-lms/commit/24219630f824fb1916fb2168a3c6cc1d92cdbb32) Thanks [@mdwt](https://github.com/mdwt)! - A space invitation names the community as well as the space. The `invitedToSpace` email params and the `space.invited` notification display carry `communityName`, and the email and push read "<community> invited you to <space>".
+
+- Updated dependencies [[`c0fde74`](https://github.com/mdwt/headless-lms/commit/c0fde74e622c7c4b8830680f13f9c5b6aeaec8c3), [`f627319`](https://github.com/mdwt/headless-lms/commit/f627319f8e7c58064896d716bf8ce09cc06c53ff), [`957ae83`](https://github.com/mdwt/headless-lms/commit/957ae83fa3980ac2308d2033b61ddfef33ba306d), [`09a3a60`](https://github.com/mdwt/headless-lms/commit/09a3a600ec8bfd63bb6e1f89d171275b363ecb48), [`9dc8077`](https://github.com/mdwt/headless-lms/commit/9dc8077df7f536c06db824ac928bfa0da3742662), [`2421963`](https://github.com/mdwt/headless-lms/commit/24219630f824fb1916fb2168a3c6cc1d92cdbb32)]:
+  - @headless-lms/core@0.17.0
+
 ## 0.4.4
 
 ### Patch Changes
