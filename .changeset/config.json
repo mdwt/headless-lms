@@ -12,14 +12,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "admin",
-    "student",
-    "website",
-    "@headless-lms/api",
-    "@headless-lms/content-plate",
-    "@headless-lms/adapter-body-markdown",
-    "@headless-lms/adapter-push",
-    "@headless-lms/adapter-pubsub-postgres"
-  ]
+  "ignore": ["admin", "student", "website", "@headless-lms/api", "@headless-lms/content-plate"]
 }
