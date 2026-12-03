@@ -54,7 +54,13 @@ export type CallerLimit = { scopes: readonly Permission[] } | { roleKey: string 
 
 export interface PlatformAccountInOrganization {
   firstName: string;
-  lastName: string;
+  lastName: string | null;
+  email: string;
+}
+
+export interface PlatformAccountInOrganizationInput {
+  firstName: string;
+  lastName?: string | null | undefined;
   email: string;
 }
 
@@ -62,16 +68,16 @@ export interface PlatformOrganizationInput {
   name: string;
   slug?: string | undefined;
   metadata?: OrganizationMetadata | undefined;
-  platformAccount: PlatformAccountInOrganization;
+  platformAccount: PlatformAccountInOrganizationInput;
 }
 
 export interface UpdatePlatformOrganizationInput {
-  platformAccount: PlatformAccountInOrganization;
+  platformAccount: PlatformAccountInOrganizationInput;
 }
 
 export type PlatformOrganizationDetails = AuthOrganization & {
   metadata: OrganizationMetadata;
-  platformAccount: PlatformAccountInOrganization;
+  platformAccount: PlatformAccountInOrganization | null;
 };
 
 export interface PersonInOrganization {

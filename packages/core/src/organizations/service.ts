@@ -18,6 +18,7 @@ import type {
   PersonInOrganization,
   PlatformAccount,
   PlatformAccountInOrganization,
+  PlatformAccountInOrganizationInput,
   PlatformOrganization,
   PlatformOrganizationDetails,
   PlatformOrganizationInput,
@@ -158,18 +159,20 @@ function platformDetails(
   org: Organization,
   settings: Record<string, unknown> | null,
 ): PlatformOrganizationDetails {
-  const platformAccount = platformAccountIn(settings);
-  if (!platformAccount) {
-    throw new Error(`organization ${org.id} has no platform account details`);
-  }
   return {
     id: org.id,
     name: org.name,
     slug: org.slug,
     metadata: org.metadata,
-    platformAccount,
+    platformAccount: platformAccountIn(settings),
     createdAt: org.createdAt,
   };
+}
+
+function storedPlatformAccount(
+  input: PlatformAccountInOrganizationInput,
+): PlatformAccountInOrganization {
+  return { firstName: input.firstName, lastName: input.lastName ?? null, email: input.email };
 }
 
 function platformAccountIn(
@@ -180,8 +183,12 @@ function platformAccountIn(
     return null;
   }
   const { firstName, lastName, email } = stored as Record<string, unknown>;
-  return typeof firstName === 'string' && typeof lastName === 'string' && typeof email === 'string'
-    ? { firstName, lastName, email }
+  return typeof firstName === 'string' && typeof email === 'string'
+    ? {
+        firstName,
+        lastName: typeof lastName === 'string' && lastName !== '' ? lastName : null,
+        email,
+      }
     : null;
 }
 
@@ -426,7 +433,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     }
     const shown = platformAccountIn(await this.repo.findSettings(orgId, orgId));
     return shown
-      ? { userId: org.createdBy, name: `${shown.firstName} ${shown.lastName}`.trim() }
+      ? { userId: org.createdBy, name: [shown.firstName, shown.lastName].filter(Boolean).join(' ') }
       : null;
   }
 
@@ -1616,7 +1623,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     const { org, settings } = await this.uow.run(async ({ organizations, outbox }) => {
       const stored = await organizations.setMetadata(found.id, input.metadata ?? {});
       const settings = await organizations.patchSettings(stored.id, stored.id, {
-        platformAccount: input.platformAccount,
+        platformAccount: storedPlatformAccount(input.platformAccount),
       });
       await outbox.append([
         organizationEvents.organizationUpdated.make({ orgId: stored.id, data: stored }),
@@ -1655,7 +1662,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       throw new NotFoundError('Organization', orgId);
     }
     const settings = await this.repo.patchSettings(org.id, org.id, {
-      platformAccount: input.platformAccount,
+      platformAccount: storedPlatformAccount(input.platformAccount),
     });
     this.logger.info('platform organization updated', { orgId: org.id });
     return platformDetails(org, settings);

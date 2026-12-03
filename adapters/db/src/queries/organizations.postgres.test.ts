@@ -558,6 +558,67 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       expect(plain).toMatchObject({ firstName: "Sarah", lastName: "Lee", email: emailOf("sarah") });
     });
 
+    it("shows a platform account with no last name by its first name alone, and an org without details by the account's own name", async () => {
+      const own = genId("organization");
+      const ownScope: QueryScope = { orgId: own, viewerId: "ou_viewer" };
+      const platform = genId("orgUser");
+      const platformUser = genId("user");
+      await pool.query(
+        "insert into users (id, external_id, email, first_name, last_name) values ($1, $2, $3, 'Platform', 'Account')",
+        [platformUser, `ba_${platformUser}`, emailOf("platform.single")],
+      );
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Yoga', $1, $2)",
+        [own, platformUser],
+      );
+      await pool.query(
+        "insert into org_users (org_id, id, user_id, status) values ($1, $2, $3, 'active')",
+        [own, platform, platformUser],
+      );
+      const badge = () =>
+        drizzle(pool).execute<{
+          first_name: string;
+          last_name: string | null;
+          display_name: string;
+        }>(
+          sql`select * from ${personBadge(orgRoleSet().defaults, sql`${own}`, sql`${platform}`, sql`null`)} b`,
+        );
+
+      const before = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows[0];
+      expect(before).toMatchObject({ firstName: "Platform", lastName: "Account" });
+      expect((await badge()).rows[0]).toMatchObject({ display_name: "Platform Account" });
+
+      await pool.query(
+        "insert into settings (org_id, namespace, scope_id, value) values ($1, $2, $1, $3)",
+        [
+          own,
+          ORGANIZATION_SETTINGS_NAMESPACE,
+          JSON.stringify({
+            platformAccount: {
+              firstName: "Sarahs Yoga",
+              lastName: null,
+              email: emailOf("studio.single"),
+            },
+          }),
+        ],
+      );
+
+      const rows = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows;
+      expect(rows.map((row) => [row.firstName, row.lastName, row.email])).toEqual([
+        ["Sarahs Yoga", null, emailOf("studio.single")],
+      ]);
+      expect(
+        (
+          await queries.listPeople({ page: 1, pageSize: 20, search: "sarahs yoga" }, ownScope)
+        ).rows.map((row) => row.id),
+      ).toEqual([platform]);
+      expect((await badge()).rows[0]).toMatchObject({
+        first_name: "Sarahs Yoga",
+        last_name: null,
+        display_name: "Sarahs Yoga",
+      });
+    });
+
     it("leaves out people an active grant opens the item to, directly or through a bundle", async () => {
       expect(shown((await list({ withoutAccessTo: items.basics })).rows)).toEqual([
         "Emma",

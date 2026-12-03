@@ -51,8 +51,8 @@ export function platformAccountShown(person: SQL, alias: SQL): SQL {
 export function profileColumns(person: SQL, user: SQL, profile: SQL, shown: SQL): SQL {
   const active = sql`${person}.status = 'active'`;
   const platform = sql`${shown}.email is not null`;
-  return sql`case when ${active} then coalesce(${shown}.first_name, ${user}.first_name) end as first_name,
-      case when ${active} then coalesce(${shown}.last_name, ${user}.last_name) end as last_name,
+  return sql`case when ${active} then case when ${platform} then ${shown}.first_name else ${user}.first_name end end as first_name,
+      case when ${active} then case when ${platform} then ${shown}.last_name else ${user}.last_name end end as last_name,
       case when ${active} and ${platform} then
         nullif(concat_ws(' ', nullif(${shown}.first_name, ''), nullif(${shown}.last_name, '')), '')
       when ${active} then coalesce(
