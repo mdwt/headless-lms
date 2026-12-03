@@ -594,7 +594,19 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
         "Emma",
         "James",
         "Sarah",
-        ...invited,
+        invited[1],
+        invited[0],
+        invited[2],
+      ]);
+      expect(await sorted("joinedAt")).toEqual([
+        "Sarah",
+        "James",
+        "Emma",
+        "Oliver",
+        "Liam",
+        invited[0],
+        invited[1],
+        invited[2],
       ]);
       expect((await sorted("invitedAt")).slice(0, 3)).toEqual([invited[0], invited[1], "Emma"]);
       expect((await sorted("-invitedAt")).slice(0, 3)).toEqual(["Emma", invited[1], invited[0]]);
