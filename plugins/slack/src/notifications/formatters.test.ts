@@ -25,6 +25,16 @@ describe("formatMessage", () => {
     });
   });
 
+  it("names a person by first name alone when there is no last name", () => {
+    const message = formatMessage(body("entitlement.created", { lastName: null }));
+    expect(message.text).toBe("✅ Ada enrolled in Calculus 101");
+  });
+
+  it("names a person by email when no name is set", () => {
+    const message = formatMessage(body("entitlement.created", { firstName: null, lastName: null }));
+    expect(message.text).toBe("✅ ada@example.com enrolled in Calculus 101");
+  });
+
   it("uses neutral grant copy for non-course content", () => {
     const message = formatMessage(
       body("entitlement.created", {

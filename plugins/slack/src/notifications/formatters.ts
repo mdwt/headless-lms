@@ -92,7 +92,8 @@ function formatGeneric(body: EventBody): SlackMessage {
 }
 
 function studentName(e: EntitlementEventPayload): string {
-  return `${e.firstName} ${e.lastName}`;
+  const name = [e.firstName, e.lastName].filter(Boolean).join(" ");
+  return name || e.studentEmail;
 }
 
 function header(title: string): unknown {
