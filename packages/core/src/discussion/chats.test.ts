@@ -447,9 +447,13 @@ function harness(options?: {
           orgUserIds.includes(row.blocked),
       );
     },
-    async findMessageFlag(orgId, messageId, orgUserId) {
+    async findOpenMessageFlag(orgId, messageId, orgUserId) {
       const flag = flags.find(
-        (row) => row.orgId === orgId && row.messageId === messageId && row.orgUserId === orgUserId,
+        (row) =>
+          row.orgId === orgId &&
+          row.messageId === messageId &&
+          row.orgUserId === orgUserId &&
+          !row.resolvedAt,
       );
       return flag ? { ...flag } : null;
     },
@@ -466,7 +470,10 @@ function harness(options?: {
     },
     async insertMessageFlag(_orgId, flag) {
       if (
-        flags.some((row) => row.messageId === flag.messageId && row.orgUserId === flag.orgUserId)
+        flags.some(
+          (row) =>
+            row.messageId === flag.messageId && row.orgUserId === flag.orgUserId && !row.resolvedAt,
+        )
       ) {
         return null;
       }
@@ -1567,6 +1574,36 @@ describe('chats', () => {
     expect(again.reason).toBe('spam');
     expect(calls).toHaveLength(before);
     expect(flags).toHaveLength(1);
+  });
+
+  it('records a new flag and emits message.reported when a message is flagged again after a dismissal', async () => {
+    const { svc, calls, flags } = harness({ settings: { firstMessageIsRequest: false } });
+    await svc.startDirect(
+      {
+        communityId: COMMUNITY,
+        orgUserId: other.id,
+        body: 'Hello',
+        assetIds: [],
+      },
+      member,
+    );
+    const messageId = String(dataOf(calls[0]![1]!).id);
+    const first = await svc.flagMessage(messageId, 'spam', other);
+    await svc.resolveMessageFlags(messageId, 'dismissed', staff);
+    const before = calls.length;
+    const again = await svc.flagMessage(messageId, 'still spam', other);
+    expect(again.id).not.toBe(first.id);
+    expect(again).toMatchObject({ reason: 'still spam', resolvedAt: null });
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.message.reported']);
+    expect(flags.map((flag) => [flag.id, flag.resolution])).toEqual([
+      [first.id, 'dismissed'],
+      [again.id, null],
+    ]);
   });
 });
 

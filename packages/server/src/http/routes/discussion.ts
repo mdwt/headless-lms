@@ -247,7 +247,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'flagComment',
       tags,
       summary: 'Flag a comment for the moderators',
-      description: `For anyone who can read the comment. Records your flag with its reason and emits \`discussion.comment.reported\`; the comment's status does not change. A person has one flag per comment: flagging it again changes nothing and emits nothing. Returns ${COMMENT}. A moderator reads the flags through \`listComments\` or \`listFlags\`. 400 when the body is invalid. 403 when discussion is off for the activity. ${REACH}`,
+      description: `For anyone who can read the comment. Records your flag with its reason and emits \`discussion.comment.reported\`; the comment's status does not change. A person has one open flag per comment: flagging it again while theirs is open changes nothing and emits nothing; once theirs is resolved, a new flag is recorded. Returns ${COMMENT}. A moderator reads the flags through \`listComments\` or \`listFlags\`. 400 when the body is invalid. 403 when discussion is off for the activity. ${REACH}`,
       params: CommentIdParam,
       body: FlagComment,
       response: { 200: CommentDetail, ...refusals(400, 403, 404) },

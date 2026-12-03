@@ -415,7 +415,7 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       tags,
       summary: 'Flag a post for the moderators',
       description:
-        "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards.",
+        "For anyone who can read the post (404 otherwise). Raises one open flag per person on a post: it shows in the community's flag list, and emits `discussion.post.reported`. Flagging a post while the caller's flag on it is open changes nothing and emits nothing; once that flag is resolved, a new flag is raised. Returns the post as `getPost` reads it afterwards.",
       params: PostIdParam,
       body: FlagReason,
       response: { 200: PostDetail, ...refusals(403, 404) },

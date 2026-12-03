@@ -157,31 +157,39 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     expect(await repo.isBlocked(org, community, james, emma)).toBe(false);
   });
 
-  it("resolves a message's open flags once and counts them", async () => {
+  it("resolves a message's open flags once and counts them, then takes a new flag from the same person", async () => {
     const group = await chat("group", "open", sarah, [sarah, james, emma]);
     const message = await send(group.id, sarah);
-    for (const orgUserId of [james, emma]) {
+    const flag = (orgUserId: string, reason: string) => {
       const now = tick();
-      await repo.insertMessageFlag(org, {
+      return repo.insertMessageFlag(org, {
         orgId: org,
         id: genId("messageFlag"),
         communityId: community,
         messageId: message.id,
         orgUserId,
-        reason: "spam",
+        reason,
         resolvedAt: null,
         resolution: null,
         resolvedBy: null,
         createdAt: now,
         updatedAt: now,
       });
+    };
+    for (const orgUserId of [james, emma]) {
+      await flag(orgUserId, "spam");
     }
+    await expect(flag(emma, "spam again")).resolves.toBeNull();
     const resolved = { resolvedAt: tick(), resolvedBy: sarah, resolution: "dismissed" as const };
     expect(await repo.resolveMessageFlags(org, message.id, resolved)).toBe(2);
     expect(await repo.resolveMessageFlags(org, message.id, resolved)).toBe(0);
-    expect(await repo.findMessageFlag(org, message.id, emma)).toMatchObject({
-      resolution: "dismissed",
-      resolvedBy: sarah,
+    expect(await repo.findOpenMessageFlag(org, message.id, emma)).toBeNull();
+    const again = await flag(emma, "still spam");
+    expect(again).toMatchObject({ reason: "still spam", resolvedAt: null });
+    await expect(flag(emma, "once more")).resolves.toBeNull();
+    expect(await repo.findOpenMessageFlag(org, message.id, emma)).toMatchObject({
+      id: again!.id,
+      reason: "still spam",
     });
   });
 });

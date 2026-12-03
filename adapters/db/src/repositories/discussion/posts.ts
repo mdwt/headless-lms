@@ -301,7 +301,7 @@ export async function insertPostFlag(
   return row ? toFlag(row) : null;
 }
 
-export async function findPostFlag(
+export async function findOpenPostFlag(
   db: DbExecutor,
   orgId: string,
   postId: string,
@@ -315,6 +315,7 @@ export async function findPostFlag(
         eq(postFlags.orgId, orgId),
         eq(postFlags.postId, postId),
         eq(postFlags.orgUserId, orgUserId),
+        isNull(postFlags.resolvedAt),
       ),
     )
     .limit(1);

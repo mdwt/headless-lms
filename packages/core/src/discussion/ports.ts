@@ -134,7 +134,11 @@ export interface DiscussionRepository {
   ): Promise<boolean>;
   /** Returns null when this person has already flagged this comment. */
   insertCommentFlag(orgId: string, flag: CommentFlag): Promise<CommentFlag | null>;
-  findCommentFlag(orgId: string, commentId: string, orgUserId: string): Promise<CommentFlag | null>;
+  findOpenCommentFlag(
+    orgId: string,
+    commentId: string,
+    orgUserId: string,
+  ): Promise<CommentFlag | null>;
   resolveCommentFlags(
     orgId: string,
     commentId: string,
@@ -167,7 +171,7 @@ export interface DiscussionRepository {
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
-  findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
+  findOpenPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
   resolvePostFlags(
     orgId: string,
     postId: string,
@@ -260,7 +264,11 @@ export interface DiscussionRepository {
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
   insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
-  findMessageFlag(orgId: string, messageId: string, orgUserId: string): Promise<MessageFlag | null>;
+  findOpenMessageFlag(
+    orgId: string,
+    messageId: string,
+    orgUserId: string,
+  ): Promise<MessageFlag | null>;
   chatSummaries(orgId: string, chatIds: string[]): Promise<ChatSummary[]>;
   resolveMessageFlags(
     orgId: string,

@@ -166,7 +166,7 @@ export async function insertCommentFlag(
   return row ?? null;
 }
 
-export async function findCommentFlag(
+export async function findOpenCommentFlag(
   db: DbExecutor,
   orgId: string,
   commentId: string,
@@ -180,6 +180,7 @@ export async function findCommentFlag(
         eq(commentFlags.orgId, orgId),
         eq(commentFlags.commentId, commentId),
         eq(commentFlags.orgUserId, orgUserId),
+        isNull(commentFlags.resolvedAt),
       ),
     )
     .limit(1);

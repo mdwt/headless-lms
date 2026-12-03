@@ -476,7 +476,7 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'flagMessage',
       tags,
       summary: 'Flag a message for the moderators',
-      description: `${PARTICIPANT} Records your flag on the message with its reason and emits \`discussion.message.reported\`. Each person has one flag per message: flagging it again changes nothing and emits nothing. Returns the message as \`getMessage\` reads it afterwards. A moderator reads the flags through \`listFlags\`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
+      description: `${PARTICIPANT} Records your flag on the message with its reason and emits \`discussion.message.reported\`. Each person has one open flag per message: flagging it again while theirs is open changes nothing and emits nothing; once theirs is resolved, a new flag is recorded. Returns the message as \`getMessage\` reads it afterwards. A moderator reads the flags through \`listFlags\`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
       params: MessageIdParam,
       body: FlagReason,
       response: { 200: MessageDetail, ...refusals(400, 403, 404) },

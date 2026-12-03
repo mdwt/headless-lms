@@ -57,7 +57,8 @@ the author made.
 - **Reaction** — one person's reaction of one kind to one comment. No body. One
   per person, per comment, per kind.
 - **Report** — one person's flag against one comment: an optional reason and
-  whether it has been resolved. One per person, per comment.
+  whether it has been resolved. One open report per person, per comment; once
+  it is resolved, the same person can report the comment again.
 
 ### Settings discussion reads
 
@@ -147,6 +148,11 @@ A report never changes a comment's moderation state. Reports accumulate as
 evidence and are resolved by a moderator; the state changes only when a
 moderator or an automation changes it. Reporting has no effect the reporter can
 observe, and no automation is present unless one is configured.
+
+A person reporting an item they already have an open report on changes
+nothing. Once their report is resolved — dismissed, or the item removed and
+later restored — a new report from them is kept as its own report and puts the
+item back in the reported queue. The same holds for posts and messages.
 
 ### Queue scope
 

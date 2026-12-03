@@ -698,7 +698,7 @@ export async function insertMessageFlag(
   return row ? toFlag(row) : null;
 }
 
-export async function findMessageFlag(
+export async function findOpenMessageFlag(
   db: DbExecutor,
   orgId: string,
   messageId: string,
@@ -712,6 +712,7 @@ export async function findMessageFlag(
         eq(messageFlags.orgId, orgId),
         eq(messageFlags.messageId, messageId),
         eq(messageFlags.orgUserId, orgUserId),
+        isNull(messageFlags.resolvedAt),
       ),
     )
     .limit(1);

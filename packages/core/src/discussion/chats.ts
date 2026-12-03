@@ -672,7 +672,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
         updatedAt: now,
       });
       if (!flag) {
-        const existing = await discussion.findMessageFlag(orgId, messageId, actor.id);
+        const existing = await discussion.findOpenMessageFlag(orgId, messageId, actor.id);
         if (!existing) {
           throw new NotFoundError('Message', messageId);
         }

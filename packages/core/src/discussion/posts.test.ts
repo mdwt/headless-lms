@@ -308,14 +308,21 @@ function harness(options?: {
       }
     },
     async insertPostFlag(_orgId, flag) {
-      if (flags.some((row) => row.postId === flag.postId && row.orgUserId === flag.orgUserId)) {
+      if (
+        flags.some(
+          (row) =>
+            row.postId === flag.postId && row.orgUserId === flag.orgUserId && !row.resolvedAt,
+        )
+      ) {
         return null;
       }
       flags.push({ ...flag });
       return { ...flag };
     },
-    async findPostFlag(_orgId, postId, orgUserId) {
-      const flag = flags.find((row) => row.postId === postId && row.orgUserId === orgUserId);
+    async findOpenPostFlag(_orgId, postId, orgUserId) {
+      const flag = flags.find(
+        (row) => row.postId === postId && row.orgUserId === orgUserId && !row.resolvedAt,
+      );
       return flag ? { ...flag } : null;
     },
     async resolvePostFlags(orgId, postId, resolved) {
@@ -847,6 +854,31 @@ describe('posts', () => {
         .map((event) => event.type),
     ).toEqual(['discussion.post.flags.resolved']);
     expect(flags.find((flag) => flag.id === flagged.id)?.resolution).toBe('dismissed');
+  });
+
+  it('takes a new report after the earlier one was dismissed or the post was restored', async () => {
+    const { svc, calls, flags } = harness();
+    const created = await svc.create(draftInput(), member);
+    const first = await svc.flag(created.id, 'spam', other);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    const before = calls.length;
+    const second = await svc.flag(created.id, 'still spam', other);
+    expect(second.id).not.toBe(first.id);
+    expect(second).toMatchObject({ reason: 'still spam', resolvedAt: null });
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.post.reported']);
+    await svc.remove(created.id, moderator);
+    await svc.restore(created.id, moderator);
+    const third = await svc.flag(created.id, 'back again', other);
+    expect(flags.map((flag) => [flag.id, flag.resolution])).toEqual([
+      [first.id, 'dismissed'],
+      [second.id, 'removed'],
+      [third.id, null],
+    ]);
   });
 
   it('refuses a reaction when reactions are off', async () => {

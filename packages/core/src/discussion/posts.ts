@@ -623,7 +623,7 @@ export class PostServiceImpl implements PostService {
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
       const created = await discussion.insertPostFlag(orgId, flag);
       if (!created) {
-        const existing = await discussion.findPostFlag(orgId, postId, actor.id);
+        const existing = await discussion.findOpenPostFlag(orgId, postId, actor.id);
         if (!existing) {
           throw new NotFoundError('Flag', postId);
         }

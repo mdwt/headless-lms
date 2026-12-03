@@ -152,7 +152,7 @@ export function fakeRepo() {
     },
     async insertCommentFlag(_orgId, flag) {
       const dup = flags.some(
-        (f) => f.commentId === flag.commentId && f.orgUserId === flag.orgUserId,
+        (f) => f.commentId === flag.commentId && f.orgUserId === flag.orgUserId && !f.resolvedAt,
       );
       if (dup) {
         return null;
@@ -160,9 +160,13 @@ export function fakeRepo() {
       flags.push({ ...flag });
       return flag;
     },
-    async findCommentFlag(orgId, commentId, orgUserId) {
+    async findOpenCommentFlag(orgId, commentId, orgUserId) {
       const found = flags.find(
-        (f) => f.orgId === orgId && f.commentId === commentId && f.orgUserId === orgUserId,
+        (f) =>
+          f.orgId === orgId &&
+          f.commentId === commentId &&
+          f.orgUserId === orgUserId &&
+          !f.resolvedAt,
       );
       return found ? { ...found } : null;
     },
@@ -843,19 +847,18 @@ describe('flags', () => {
     expect(appended.filter((e) => e.type === 'discussion.comment.reported')).toHaveLength(1);
   });
 
-  it('returns the saved flag when the person flags again after theirs was resolved', async () => {
+  it('records a new open flag and emits comment.reported when the person flags again after theirs was resolved', async () => {
     const { service, appended, flags, commentId } = await seeded();
     const first = await service.flag(commentId, 'spam', other);
     await service.resolveFlags(commentId, 'dismissed', staff);
     const again = await service.flag(commentId, 'still spam', other);
-    expect(again).toMatchObject({
-      id: first.id,
-      reason: 'spam',
-      resolution: 'dismissed',
-      resolvedBy: staff.id,
-    });
-    expect(flags).toHaveLength(1);
-    expect(appended.filter((e) => e.type === 'discussion.comment.reported')).toHaveLength(1);
+    expect(again.id).not.toBe(first.id);
+    expect(again).toMatchObject({ reason: 'still spam', resolvedAt: null, resolution: null });
+    expect(flags.map((f) => [f.id, f.resolution])).toEqual([
+      [first.id, 'dismissed'],
+      [again.id, null],
+    ]);
+    expect(appended.filter((e) => e.type === 'discussion.comment.reported')).toHaveLength(2);
   });
 
   it('refuses a flag on an activity with comments switched off', async () => {

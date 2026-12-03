@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
-import type { Comment, CommentFlag, Post } from "@headless-lms/core/types";
+import type { Comment, CommentFlag, Post, PostFlag } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { DrizzleContentRepository } from "./content.js";
@@ -222,7 +222,7 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
     expect(byId.map((activity) => activity.courseId)).toEqual([otherCourse]);
   });
 
-  it("keeps one flag per person on a comment and finds it by comment and person", async () => {
+  it("keeps one open flag per person on a comment and takes a new one once it is resolved", async () => {
     const question = comment({ activityId: lessons.shaping, body: "Wet clay?" });
     await repo.insertComment(org, question);
     const flag = (orgUserId: string, reason: string): CommentFlag => {
@@ -244,18 +244,53 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
 
     await expect(repo.insertCommentFlag(org, first)).resolves.toMatchObject({ id: first.id });
     await expect(repo.insertCommentFlag(org, flag(james, "Again"))).resolves.toBeNull();
-    await expect(repo.findCommentFlag(org, question.id, sarah)).resolves.toBeNull();
+    await expect(repo.findOpenCommentFlag(org, question.id, sarah)).resolves.toBeNull();
     await repo.resolveCommentFlags(org, question.id, {
       resolvedAt: tick(),
       resolvedBy: sarah,
       resolution: "dismissed",
     });
-    await expect(repo.insertCommentFlag(org, flag(james, "Once more"))).resolves.toBeNull();
-    await expect(repo.findCommentFlag(org, question.id, james)).resolves.toMatchObject({
-      id: first.id,
-      reason: "Off topic",
-      resolution: "dismissed",
+    await expect(repo.findOpenCommentFlag(org, question.id, james)).resolves.toBeNull();
+    const again = flag(james, "Once more");
+    await expect(repo.insertCommentFlag(org, again)).resolves.toMatchObject({ id: again.id });
+    await expect(repo.insertCommentFlag(org, flag(james, "And again"))).resolves.toBeNull();
+    await expect(repo.findOpenCommentFlag(org, question.id, james)).resolves.toMatchObject({
+      id: again.id,
+      reason: "Once more",
+      resolution: null,
+    });
+  });
+
+  it("keeps one open flag per person on a post and takes a new one once it is resolved", async () => {
+    const reported = post();
+    await repo.insertPost(org, reported);
+    const flag = (reason: string): PostFlag => {
+      const at = tick();
+      return {
+        id: genId("postFlag"),
+        orgId: org,
+        postId: reported.id,
+        orgUserId: james,
+        reason,
+        resolvedAt: null,
+        resolution: null,
+        resolvedBy: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+    };
+    const first = flag("Spam");
+    await expect(repo.insertPostFlag(org, first)).resolves.toMatchObject({ id: first.id });
+    await expect(repo.insertPostFlag(org, flag("Again"))).resolves.toBeNull();
+    await repo.resolvePostFlags(org, reported.id, {
+      resolvedAt: tick(),
       resolvedBy: sarah,
+      resolution: "dismissed",
+    });
+    const again = flag("Still spam");
+    await expect(repo.insertPostFlag(org, again)).resolves.toMatchObject({ id: again.id });
+    await expect(repo.findOpenPostFlag(org, reported.id, james)).resolves.toMatchObject({
+      id: again.id,
     });
   });
 });

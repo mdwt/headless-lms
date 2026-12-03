@@ -5839,7 +5839,7 @@ export class Discussion {
   /**
    * Flag a comment for the moderators
    *
-   * For anyone who can read the comment. Records your flag with its reason and emits `discussion.comment.reported`; the comment's status does not change. A person has one flag per comment: flagging it again changes nothing and emits nothing. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. A moderator reads the flags through `listComments` or `listFlags`. 400 when the body is invalid. 403 when discussion is off for the activity. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.
+   * For anyone who can read the comment. Records your flag with its reason and emits `discussion.comment.reported`; the comment's status does not change. A person has one open flag per comment: flagging it again while theirs is open changes nothing and emits nothing; once theirs is resolved, a new flag is recorded. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. A moderator reads the flags through `listComments` or `listFlags`. 400 when the body is invalid. 403 when discussion is off for the activity. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.
    */
   public static flagComment<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6666,7 +6666,7 @@ export class Posts {
   /**
    * Flag a post for the moderators
    *
-   * For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards.
+   * For anyone who can read the post (404 otherwise). Raises one open flag per person on a post: it shows in the community's flag list, and emits `discussion.post.reported`. Flagging a post while the caller's flag on it is open changes nothing and emits nothing; once that flag is resolved, a new flag is raised. Returns the post as `getPost` reads it afterwards.
    */
   public static flagPost<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9037,7 +9037,7 @@ export class Chats {
   /**
    * Flag a message for the moderators
    *
-   * For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one flag per message: flagging it again changes nothing and emits nothing. Returns the message as `getMessage` reads it afterwards. A moderator reads the flags through `listFlags`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   * For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one open flag per message: flagging it again while theirs is open changes nothing and emits nothing; once theirs is resolved, a new flag is recorded. Returns the message as `getMessage` reads it afterwards. A moderator reads the flags through `listFlags`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
    */
   public static flagMessage<ThrowOnError extends boolean = false>(
     parameters: {
