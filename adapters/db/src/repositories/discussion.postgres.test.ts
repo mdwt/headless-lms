@@ -182,6 +182,36 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
     await expect(repo.mentionsOfItem(org, "comment", reply.id)).resolves.toEqual([]);
   });
 
+  it("deletes a post in a listed status with its comments, mentions and follows, and leaves any other post", async () => {
+    const draft = post({ status: "draft", publishedAt: null });
+    const reply = comment({ postId: draft.id, communityId: community });
+    const live = post();
+    await uow.run(async ({ discussion }) => {
+      await discussion.insertPost(org, draft);
+      await discussion.insertPost(org, live);
+      await discussion.insertComment(org, reply);
+      await discussion.syncMentions(org, "post", draft.id, [james], draft.createdAt);
+      await discussion.upsertSubscription(org, {
+        orgId: org,
+        orgUserId: james,
+        itemType: "post",
+        itemId: draft.id,
+        state: "following",
+        mutedUntil: null,
+        createdAt: draft.createdAt,
+      });
+    });
+    await expect(repo.deletePost(org, live.id, ["draft", "scheduled"])).resolves.toBe(false);
+    await expect(repo.findPost(org, live.id)).resolves.toMatchObject({ id: live.id });
+    await expect(
+      uow.run(({ discussion }) => discussion.deletePost(org, draft.id, ["draft", "scheduled"])),
+    ).resolves.toBe(true);
+    await expect(repo.findPost(org, draft.id)).resolves.toBeNull();
+    await expect(repo.findComment(org, reply.id)).resolves.toBeNull();
+    await expect(repo.mentionsOfItem(org, "post", draft.id)).resolves.toEqual([]);
+    await expect(repo.followerIds(org, draft.id)).resolves.toEqual([]);
+  });
+
   it("projects only the asked settings of the asked courses' activities", async () => {
     const outline = await content.listActivities(org, { courseIds: [course] }, ["title"]);
     expect(outline.map((activity) => [activity.id, activity.courseId, activity.settings])).toEqual([

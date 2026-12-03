@@ -173,6 +173,10 @@ const container = {
   posts: {
     create: record('create', { id: 'pst_new', status: 'draft' }),
     ...Object.fromEntries(commands.map((name) => [name, record(name, STORED)])),
+    remove: async (...args: unknown[]) =>
+      args[0] === 'pst_draft'
+        ? (calls.push({ method: 'remove', args }), null)
+        : record('remove', STORED)(...args),
     unschedule: async (...args: unknown[]) => {
       calls.push({ method: 'unschedule', args });
       throw new ConflictError('This post is not scheduled');
@@ -350,6 +354,13 @@ describe('post routes', () => {
       ]);
     },
   );
+
+  it('answers 204 without reading the post when the author’s draft was deleted', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/posts/pst_draft/remove' });
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expect(calls).toEqual([{ method: 'remove', args: ['pst_draft', ACTOR] }]);
+  });
 
   it('does not read the post when the command refuses', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/posts/pst_gone/approve' });

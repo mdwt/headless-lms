@@ -246,6 +246,10 @@ Discussion also owns what members write inside a community.
 - **Scheduled post** — a post with a time to publish. At that time it is
   published, or sent to review when the space requires it. Until then the
   author can move it, publish it now, or unschedule it back to a draft.
+- **Deleting a draft** — only the author can delete their draft or scheduled
+  post. It is deleted for good with its comments, reactions, mentions and
+  follows, its publish time is dropped, and no event is raised since no one
+  else saw it. A published or pending post is removed instead.
 - **Digest ledger** — per community, the latest digest time already handled,
   so a digest goes out once per slot of the community's schedule and never for
   a slot already past.

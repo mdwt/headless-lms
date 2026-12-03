@@ -49,6 +49,7 @@ export type PostServiceParams = {
 type EventMeta = { actorId?: string; previousStatus?: PostStatus | null };
 
 const MAX_BODY_ASSETS = 20;
+const UNPUBLISHED: readonly PostStatus[] = ['draft', 'scheduled'];
 const DRAFT = {
   status: 'draft' as const,
   scheduledAt: null,
@@ -410,7 +411,7 @@ export class PostServiceImpl implements PostService {
     return updated;
   }
 
-  async remove(postId: string, actor: Actor): Promise<Post> {
+  async remove(postId: string, actor: Actor): Promise<Post | null> {
     const orgId = actor.orgId;
     const { post } = await this.loadVisible(actor, postId);
     if (post.orgUserId !== actor.id) {
@@ -419,8 +420,9 @@ export class PostServiceImpl implements PostService {
     if (post.status === 'removed') {
       throw new ConflictError('This post was removed');
     }
-    if (post.status !== 'published' && post.status !== 'pending') {
-      throw new ConflictError('This post cannot be removed');
+    if (post.status === 'draft' || post.status === 'scheduled') {
+      await this.deleteUnpublished(actor, post);
+      return null;
     }
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
       const next = await this.updateFrom(discussion, post, 'This post was removed', {
@@ -464,6 +466,25 @@ export class PostServiceImpl implements PostService {
     this.logger.info('post removed', { orgId, postId, actorId: actor.id });
     await this.syncCover(updated);
     return updated;
+  }
+
+  private async deleteUnpublished(actor: Actor, post: Post): Promise<void> {
+    this.assertAuthor(actor, post);
+    const deleted = await this.uow.run(({ discussion }) =>
+      discussion.deletePost(actor.orgId, post.id, UNPUBLISHED),
+    );
+    if (!deleted) {
+      throw new ConflictError('This post cannot be deleted');
+    }
+    this.logger.info('post deleted', {
+      orgId: actor.orgId,
+      postId: post.id,
+      status: post.status,
+      actorId: actor.id,
+    });
+    if (post.status === 'scheduled') {
+      await this.disarm(actor.orgId, post.id);
+    }
   }
 
   async restore(postId: string, actor: Actor): Promise<Post> {

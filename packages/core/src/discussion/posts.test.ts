@@ -263,6 +263,16 @@ function harness(options?: {
       Object.assign(post, patch, { updatedAt: new Date() });
       return { ...post };
     },
+    async deletePost(orgId, id, statuses) {
+      const index = rows.findIndex(
+        (row) => row.orgId === orgId && row.id === id && statuses.includes(row.status),
+      );
+      if (index < 0) {
+        return false;
+      }
+      rows.splice(index, 1);
+      return true;
+    },
     async findPost(orgId, id) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       return post ? { ...post } : null;
@@ -606,8 +616,8 @@ describe('posts', () => {
     await svc.flag(created.id, 'spam', other);
     await expect(svc.remove(created.id, other)).rejects.toBeInstanceOf(ForbiddenError);
     const removed = await svc.remove(created.id, member);
-    expect(removed.status).toBe('removed');
-    expect(removed.removedBy).toBe(member.id);
+    expect(removed?.status).toBe('removed');
+    expect(removed?.removedBy).toBe(member.id);
     expect(flags[0]).toMatchObject({ resolvedAt: null, resolution: null, resolvedBy: null });
     expect(calls.at(-1)?.[0]).toMatchObject({
       type: 'discussion.post.removed',
@@ -672,17 +682,35 @@ describe('posts', () => {
     );
   });
 
-  it('refuses to remove a draft or a scheduled post', async () => {
-    const { svc, calls } = harness();
+  it('deletes the author’s draft and scheduled post for good, cancels the timer and emits nothing', async () => {
+    const { svc, calls, rows, scheduler } = harness();
     const draft = await svc.create(draftInput({ mode: 'draft' }), member);
     const scheduled = await svc.create(
       draftInput({ mode: 'schedule', scheduledAt: new Date(Date.now() + 24 * 60 * 60_000) }),
       member,
     );
     calls.length = 0;
-    await expect(svc.remove(draft.id, member)).rejects.toBeInstanceOf(ConflictError);
-    await expect(svc.remove(scheduled.id, member)).rejects.toBeInstanceOf(ConflictError);
+    await expect(svc.remove(draft.id, member)).resolves.toBeNull();
+    expect(scheduler.cancel).not.toHaveBeenCalled();
+    await expect(svc.remove(scheduled.id, member)).resolves.toBeNull();
+    expect(scheduler.cancel).toHaveBeenCalledWith('discussion.post.publish', scheduled.id);
+    expect(rows).toHaveLength(0);
     expect(calls).toHaveLength(0);
+    await expect(svc.remove(draft.id, member)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('lets no one but the author delete a draft or scheduled post', async () => {
+    const { svc, rows } = harness();
+    const draft = await svc.create(draftInput({ mode: 'draft' }), member);
+    const scheduled = await svc.create(
+      draftInput({ mode: 'schedule', scheduledAt: new Date(Date.now() + 24 * 60 * 60_000) }),
+      member,
+    );
+    for (const actor of [other, moderator, staff]) {
+      await expect(svc.remove(draft.id, actor)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(svc.remove(scheduled.id, actor)).rejects.toBeInstanceOf(NotFoundError);
+    }
+    expect(rows).toHaveLength(2);
   });
 
   it('refuses to schedule a post that is awaiting review', async () => {
@@ -698,8 +726,8 @@ describe('posts', () => {
   it('restores a removed post to published', async () => {
     const { svc } = harness();
     const created = await svc.create(draftInput(), member);
-    const removed = await svc.remove(created.id, member);
-    const restored = await svc.restore(removed.id, staff);
+    await svc.remove(created.id, member);
+    const restored = await svc.restore(created.id, staff);
     expect(restored.status).toBe('published');
     expect(restored.removedBy).toBeNull();
     expect(restored.publishedAt).toBeInstanceOf(Date);
@@ -709,8 +737,8 @@ describe('posts', () => {
     const { svc, calls, setSpaces } = harness();
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
     const created = await svc.create(draftInput(), member);
-    const removed = await svc.remove(created.id, member);
-    const restored = await svc.restore(removed.id, moderator);
+    await svc.remove(created.id, member);
+    const restored = await svc.restore(created.id, moderator);
     expect(restored.status).toBe('pending');
     expect(restored.publishedAt).toBeNull();
     expect(calls.at(-1)?.[0]).toMatchObject({
@@ -718,8 +746,8 @@ describe('posts', () => {
       metadata: { actorId: moderator.id, previousStatus: 'removed' },
     });
     const staffPost = await svc.create(draftInput({ title: 'Staff' }), staff);
-    const staffRemoved = await svc.remove(staffPost.id, staff);
-    const staffRestored = await svc.restore(staffRemoved.id, moderator);
+    await svc.remove(staffPost.id, staff);
+    const staffRestored = await svc.restore(staffPost.id, moderator);
     expect(staffRestored.status).toBe('published');
   });
 

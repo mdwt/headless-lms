@@ -88,15 +88,15 @@ export const communityModerationTools: Tool[] = [
     name: 'remove_post',
     title: 'Remove post',
     description:
-      "Take a published or pending post down. Needs communities:moderate on its community, or to be its author; removing someone else's post resolves its open flags as removed. restore_post brings it back. Returns the post as get_post reads it afterwards.",
+      "Take a published or pending post down. Needs communities:moderate on its community, or to be its author; removing someone else's post resolves its open flags as removed. restore_post brings it back. Returns the post as get_post reads it afterwards. The caller's own draft or scheduled post is deleted for good instead and nothing is returned.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
     input: PostIdParam,
     output: PostDetail,
     call: async ({ postId }, { container, caller }) => {
-      await container.posts.remove(postId, caller.actor);
-      return container.queries.posts.getPost(postId, caller.actor);
+      const removed = await container.posts.remove(postId, caller.actor);
+      return removed ? container.queries.posts.getPost(postId, caller.actor) : undefined;
     },
   }),
   defineTool({

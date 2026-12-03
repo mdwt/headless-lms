@@ -147,6 +147,7 @@ export interface DiscussionRepository {
   insertPost(orgId: string, post: Post): Promise<Post>;
   updatePost(orgId: string, id: string, patch: PostPatch): Promise<Post | null>;
   updatePostIf(orgId: string, id: string, guard: PostGuard, patch: PostPatch): Promise<Post | null>;
+  deletePost(orgId: string, id: string, statuses: readonly PostStatus[]): Promise<boolean>;
   findPost(orgId: string, id: string): Promise<Post | null>;
   findPosts(orgId: string, ids: string[]): Promise<Post[]>;
   publishedPostsBetween(
@@ -390,7 +391,7 @@ export interface PostService {
   unschedule(postId: string, actor: Actor): Promise<Post>;
   publishScheduled(orgId: string, postId: string, now: Date): Promise<void>;
   approve(postId: string, actor: Actor): Promise<Post>;
-  remove(postId: string, actor: Actor): Promise<Post>;
+  remove(postId: string, actor: Actor): Promise<Post | null>;
   restore(postId: string, actor: Actor): Promise<Post>;
   pin(postId: string, actor: Actor): Promise<Post>;
   unpin(postId: string, actor: Actor): Promise<Post>;
