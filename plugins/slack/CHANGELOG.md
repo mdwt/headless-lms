@@ -1,5 +1,14 @@
 # @headless-lms/plugin-slack
 
+## 0.2.6
+
+### Patch Changes
+
+- [#194](https://github.com/mdwt/headless-lms/pull/194) [`5ba8509`](https://github.com/mdwt/headless-lms/commit/5ba8509d6eefb74956744becb1387c6598d55baf) Thanks [@mdwt](https://github.com/mdwt)! - Slack messages name a person without a last name by their first name alone, and a person with no name set by their email, instead of printing "null".
+
+- Updated dependencies [[`5954a1f`](https://github.com/mdwt/headless-lms/commit/5954a1f8fbc7d3be514eee10c3febca30f122216), [`30ae624`](https://github.com/mdwt/headless-lms/commit/30ae624529bb0429c5c3809f20c9dfd75c88433f), [`d37b3a4`](https://github.com/mdwt/headless-lms/commit/d37b3a48d250c5bfc85f5d268d23f18ef64b3e1f), [`ca38bde`](https://github.com/mdwt/headless-lms/commit/ca38bded9ff622cfc084c6f17d0a46ddca7455bf)]:
+  - @headless-lms/core@0.19.0
+
 ## 0.2.5
 
 ### Patch Changes

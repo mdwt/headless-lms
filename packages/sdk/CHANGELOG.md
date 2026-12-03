@@ -1,5 +1,15 @@
 # @headless-lms/sdk
 
+## 0.15.0
+
+### Minor Changes
+
+- [#197](https://github.com/mdwt/headless-lms/pull/197) [`5954a1f`](https://github.com/mdwt/headless-lms/commit/5954a1f8fbc7d3be514eee10c3febca30f122216) Thanks [@mdwt](https://github.com/mdwt)! - Comment lists and the comment detail no longer carry the author's email. Only the moderation comment list returns `authorEmail`.
+
+- [#201](https://github.com/mdwt/headless-lms/pull/201) [`30ae624`](https://github.com/mdwt/headless-lms/commit/30ae624529bb0429c5c3809f20c9dfd75c88433f) Thanks [@mdwt](https://github.com/mdwt)! - A comment now carries `editedAt`: the time its author last changed the text, or null when it was never edited. Editing a comment with the same text leaves it null. Comment reads, the `editComment` response and the `discussion.comment.*` events return it. Adds a nullable `edited_at` column to `comments`.
+
+- [#202](https://github.com/mdwt/headless-lms/pull/202) [`ca38bde`](https://github.com/mdwt/headless-lms/commit/ca38bded9ff622cfc084c6f17d0a46ddca7455bf) Thanks [@mdwt](https://github.com/mdwt)! - An invited person is shown in the organization by the first and last name given on their invite, before they accept: in the people list and search, on learners, members, attendees and comment authors. Only the invite's name is shown, never a name the person set on an existing account. Resending an invite keeps its name, and a new invite with a name replaces it. Once the person is active, their own profile name applies. Adds the nullable `first_name` and `last_name` columns to `invites` (migration `0031_invite_name`).
+
 ## 0.14.1
 
 ### Patch Changes
