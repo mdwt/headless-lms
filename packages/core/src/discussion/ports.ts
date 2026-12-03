@@ -225,6 +225,7 @@ export interface DiscussionRepository {
   ): Promise<Message | null>;
   findMessage(orgId: string, id: string): Promise<Message | null>;
   latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
+  messageHasAttachments(orgId: string, messageId: string): Promise<boolean>;
   attachToMessage(
     orgId: string,
     communityId: string,

@@ -194,7 +194,11 @@ function fakeReads(world: World = {}) {
       })),
     }),
     message: async (_o, messageId) =>
-      messageId === 'msg_1' ? { orgUserId: 'ou_sarah', chatId: 'cht_1', body: 'See you' } : null,
+      messageId === 'msg_1'
+        ? { orgUserId: 'ou_sarah', chatId: 'cht_1', body: 'See you' }
+        : messageId === 'msg_photo'
+          ? { orgUserId: 'ou_sarah', chatId: 'cht_1', body: '' }
+          : null,
     latestMessageBody: async () => 'Can we practise? <@ou_sarah>',
     postsPublished: async () =>
       (world.posts ?? []).map((post) => ({
@@ -885,6 +889,19 @@ describe('chat events', () => {
     });
   });
 
+  it('says a message of only a photo was a photo', async () => {
+    const { lists } = await run(
+      ready(
+        discussionEvents.messageSent.make({
+          orgId: ORG,
+          data: { ...MESSAGE, body: '', mentionedOrgUserIds: [] },
+        }),
+        { actorId: 'ou_james', chatStatus: 'open' },
+      ),
+    );
+    expect(lists[0]?.display.excerpt).toBe('sent a photo');
+  });
+
   it('notifies nobody about a message in a pending chat', async () => {
     expect((await run(sent('pending'))).lists).toEqual([]);
   });
@@ -922,6 +939,24 @@ describe('chat events', () => {
     });
     expect(people(lists[0])).toEqual({ ou_sarah: ['message_author'] });
     expect((await run(reacted, { muted: { 'chat:cht_1': ['ou_sarah'] } })).lists).toEqual([]);
+  });
+
+  it('names a photo reacted to as a photo', async () => {
+    const { lists } = await run(
+      ready(
+        discussionEvents.messageReactionAdded.make({
+          orgId: ORG,
+          data: {
+            messageId: 'msg_photo',
+            chatId: 'cht_1',
+            communityId: 'cmy_1',
+            orgUserId: 'ou_james',
+            reaction: '👍',
+          },
+        }),
+      ),
+    );
+    expect(lists[0]?.display.excerpt).toBe('a photo');
   });
 
   const chat = (kind: 'direct' | 'group', status: 'pending' | 'open') =>

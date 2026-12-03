@@ -1,7 +1,8 @@
 import { nameMentions } from '../../../discussion/index.js';
 import type { DomainEvent } from '../../../shared/ports.js';
 import type { Reason, RecipientList, SubjectRef } from '../../../types/index.js';
-import { actorOf, excerpt } from '../../community-mail.js';
+import { actorOf, excerpt, MESSAGE_EXCERPT } from '../../community-mail.js';
+import { SENT_PHOTO_EXCERPT } from '../excerpt.js';
 import type { NotificationReads } from '../../ports.js';
 
 export type Recipient = NonNullable<RecipientList['recipients']>[number];
@@ -100,6 +101,15 @@ export async function textExcerpt(
   max: number,
 ): Promise<string> {
   return excerpt(await nameMentions(text, (orgUserId) => reads.displayName(orgId, orgUserId)), max);
+}
+
+export async function messageTextExcerpt(
+  reads: NotificationReads,
+  orgId: string,
+  text: string,
+  photo = SENT_PHOTO_EXCERPT,
+): Promise<string> {
+  return (await textExcerpt(reads, orgId, text, MESSAGE_EXCERPT)) || photo;
 }
 
 export async function participantNames(

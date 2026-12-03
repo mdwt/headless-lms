@@ -275,6 +275,10 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.latestMessageBody(this.db, orgId, chatId);
   }
 
+  messageHasAttachments(orgId: string, messageId: string): Promise<boolean> {
+    return chatQueries.messageHasAttachments(this.db, orgId, messageId);
+  }
+
   attachToMessage(
     orgId: string,
     communityId: string,

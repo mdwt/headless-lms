@@ -17,8 +17,9 @@ _openapi:
           deleted ones included, each as the message with its sender (name,
           profile photo and team role on the community), signed links to its
           ready attachments, the reaction counts with your own reaction, and the
-          people it mentions by name. A deleted message has an empty body, no
-          attachments and no mentions, for every caller; a moderator reads a
+          people it mentions by name. A deleted message has `deletedAt` set, an
+          empty body, no attachments and no mentions, for every caller; a
+          message of only attachments has an empty body too; a moderator reads a
           flagged deleted message through `listFlags`. There are no filters, and
           the list has one order, newest first. 400 when a query parameter is
           invalid. 403 when you are not an active person of the organization.

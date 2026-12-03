@@ -91,16 +91,18 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     if (actor.id === input.orgUserId) {
       throw new InvalidInputError('You cannot message yourself');
     }
-    if (input.body === null && input.assetIds.length > 0) {
-      throw new InvalidInputError('An attachment needs a message');
+    const first: SendMessageInput | null =
+      input.body === null && input.assetIds.length === 0
+        ? null
+        : { body: input.body ?? '', replyToId: null, assetIds: input.assetIds };
+    if (first) {
+      this.assertContent(first.body, first.assetIds);
     }
     const settings = await this.requireSettings(orgId, input.communityId);
     await this.requireActor(actor, input.communityId);
     const targetTeam = await this.requirePerson(orgId, input.communityId, input.orgUserId);
     const actorTeam = isTeam(actor.permissions, input.communityId);
     this.assertMayMessage(settings, actorTeam, targetTeam);
-    const first: SendMessageInput | null =
-      input.body === null ? null : { body: input.body, replyToId: null, assetIds: input.assetIds };
     await this.requireOwnedImages(orgId, actor.id, input.assetIds);
     const teams: Teams = {
       asked: new Set([input.orgUserId]),
@@ -370,6 +372,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
 
   async send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message> {
     const orgId = actor.orgId;
+    this.assertContent(input.body, input.assetIds);
     const preview = await this.mustChat(this.repo, orgId, chatId);
     await this.requireActor(actor, preview.communityId);
     const settings = await this.requireSettings(orgId, preview.communityId);
@@ -444,6 +447,9 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     }
     if (message.body === body) {
       return message;
+    }
+    if (body.trim() === '' && !(await this.repo.messageHasAttachments(orgId, messageId))) {
+      throw new InvalidInputError('A message needs text or an attachment');
     }
     const now = new Date();
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
@@ -1021,6 +1027,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     const mentioned = this.mentionable(input.body, users);
     await discussion.syncMentions(orgId, 'message', message.id, mentioned, message.createdAt);
     return { chat: current, message, opened, mentioned };
+  }
+
+  private assertContent(body: string, assetIds: string[]): void {
+    if (body.trim() === '' && assetIds.length === 0) {
+      throw new InvalidInputError('A message needs text or an attachment');
+    }
   }
 
   private assertMayMessage(settings: DmSettings, actorTeam: boolean, targetTeam: boolean): void {

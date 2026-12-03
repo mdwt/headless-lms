@@ -447,6 +447,23 @@ describe('community email audiences', () => {
     ]);
   });
 
+  it('says a message of only a photo was a photo', async () => {
+    const event = ready(
+      discussionEvents.messageSent.make({
+        orgId: 'org-1',
+        data: { ...message, body: '', mentionedOrgUserIds: [] },
+      }),
+    );
+    expect(
+      await COMMUNITY_DERIVATIONS.newMessage!.derive(event, chatDeps('open', ['ou_3'])),
+    ).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_3',
+        params: expect.objectContaining({ excerpt: 'sent a photo' }),
+      }),
+    ]);
+  });
+
   it('sends no message request to a recipient no longer in the community', async () => {
     const event = ready(
       discussionEvents.chatCreated.make({

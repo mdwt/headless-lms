@@ -10,6 +10,10 @@ const EXCERPT_LENGTH: Partial<Record<SubjectRef['type'], number>> = {
 
 export const MENTION_PATTERN = MENTION.source;
 
+export const SENT_PHOTO_EXCERPT = 'sent a photo';
+
+export const PHOTO_EXCERPT = 'a photo';
+
 export function notificationExcerpt(
   type: SubjectRef['type'],
   body: string | null,
@@ -21,5 +25,8 @@ export function notificationExcerpt(
   }
   const named = body.replace(MENTION, (_, id: string) => `@${names[id] ?? UNNAMED}`);
   const flat = named.replace(/\s+/g, ' ').trim();
+  if (type === 'message' && flat === '') {
+    return PHOTO_EXCERPT;
+  }
   return flat.length <= max ? flat : flat.slice(0, max);
 }

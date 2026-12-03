@@ -11,6 +11,7 @@ import { PERMISSIONS, withImplied } from '../organizations/index.js';
 import type { Mailer, MailerLookups } from '../shared/mailer.js';
 import type { CredentialStore, DomainEvent, Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
+import { SENT_PHOTO_EXCERPT } from './notifications/excerpt.js';
 import type { WebhookSender } from './ports.js';
 
 export const MESSAGE_EXCERPT = 140;
@@ -221,6 +222,10 @@ export function previousStatusOf(event: DomainEvent): string | undefined {
 export function excerpt(value: string, max: number): string {
   const flat = value.replace(/\s+/g, ' ').trim();
   return flat.length <= max ? flat : flat.slice(0, max);
+}
+
+export function messageExcerpt(value: string): string {
+  return excerpt(value, MESSAGE_EXCERPT) || SENT_PHOTO_EXCERPT;
 }
 
 export function seededCommunityId(deps: ActionDeps): string | null {

@@ -465,6 +465,19 @@ export async function latestMessageBody(
   return row?.body ?? null;
 }
 
+export async function messageHasAttachments(
+  db: DbExecutor,
+  orgId: string,
+  messageId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ messageId: messageAttachments.messageId })
+    .from(messageAttachments)
+    .where(and(eq(messageAttachments.orgId, orgId), eq(messageAttachments.messageId, messageId)))
+    .limit(1);
+  return row !== undefined;
+}
+
 export async function attachToMessage(
   db: DbExecutor,
   orgId: string,

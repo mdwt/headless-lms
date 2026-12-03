@@ -363,6 +363,9 @@ function harness(options?: {
         .sort(newest);
       return latest?.body ?? null;
     },
+    async messageHasAttachments(_orgId, messageId) {
+      return attachments.some((row) => row.messageId === messageId && row.assetIds.length > 0);
+    },
     async attachToMessage(_orgId, _communityId, messageId, assetIds) {
       attachments.push({ messageId, assetIds: [...assetIds] });
     },
@@ -1399,20 +1402,66 @@ describe('chats', () => {
     expect(flags[0]).toMatchObject({ resolution: 'locked' });
   });
 
-  it('refuses attachments on a direct chat started without a message', async () => {
-    const { svc, chats } = harness();
+  it('sends a message request of only a photo', async () => {
+    const { svc, chats, messages, attachments } = harness();
+    const chat = await svc.startDirect(
+      {
+        communityId: COMMUNITY,
+        orgUserId: other.id,
+        body: null,
+        assetIds: ['ast_1'],
+      },
+      member,
+    );
+    expect(chat.status).toBe('pending');
+    expect(chats).toHaveLength(1);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ body: '', deletedAt: null });
+    expect(attachments).toEqual([{ messageId: messages[0]!.id, assetIds: ['ast_1'] }]);
+  });
+
+  it('refuses a message with neither text nor attachments', async () => {
+    const { svc, chats } = harness({ settings: { firstMessageIsRequest: false } });
     await expect(
       svc.startDirect(
-        {
-          communityId: COMMUNITY,
-          orgUserId: other.id,
-          body: null,
-          assetIds: ['ast_1'],
-        },
+        { communityId: COMMUNITY, orgUserId: other.id, body: '', assetIds: [] },
         member,
       ),
-    ).rejects.toThrow('An attachment needs a message');
+    ).rejects.toThrow('A message needs text or an attachment');
     expect(chats).toHaveLength(0);
+    const chat = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: null, assetIds: [] },
+      member,
+    );
+    await expect(svc.send(chat.id, messageInput(''), member)).rejects.toThrow(
+      'A message needs text or an attachment',
+    );
+    const photo = await svc.send(
+      chat.id,
+      { body: '', replyToId: null, assetIds: ['ast_1'] },
+      member,
+    );
+    expect(photo.body).toBe('');
+  });
+
+  it('clears the text of a message only when it has attachments', async () => {
+    const { svc } = harness({ settings: { firstMessageIsRequest: false } });
+    const chat = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: null, assetIds: [] },
+      member,
+    );
+    const text = await svc.send(chat.id, messageInput('Hello'), member);
+    await expect(svc.editMessage(text.id, '', member)).rejects.toThrow(
+      'A message needs text or an attachment',
+    );
+    const photo = await svc.send(
+      chat.id,
+      { body: 'Look', replyToId: null, assetIds: ['ast_1'] },
+      member,
+    );
+    const cleared = await svc.editMessage(photo.id, '', member);
+    expect(cleared).toMatchObject({ id: photo.id, body: '' });
+    expect(cleared.editedAt).toBeInstanceOf(Date);
   });
 
   it('checks the other person in a direct chat they left', async () => {
