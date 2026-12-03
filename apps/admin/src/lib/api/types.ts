@@ -25,6 +25,7 @@ import type {
   GrantEntitlementResponse,
   GetActivityResponse,
   ListAssetsResponse,
+  ListAssetUsesResponse,
   ListAutomationActionsResponse,
   ListAutomationRunsResponse,
   ListAutomationTriggersResponse,
@@ -181,6 +182,7 @@ export type AutomationTriggerInfo = ListAutomationTriggersResponse["triggers"][n
 export type Asset = GetAssetResponse;
 export type AssetKind = Asset["kind"];
 export type AssetStatus = Asset["status"];
+export type AssetUse = ListAssetUsesResponse[number];
 export type UploadTicket = RequestUploadResponse;
 
 // Page envelopes (shape: { rows, total, page, pageSize }).

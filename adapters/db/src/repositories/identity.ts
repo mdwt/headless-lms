@@ -11,6 +11,7 @@ import type {
   SettingKey,
 } from "@headless-lms/core/identity";
 import type {
+  AssetUse,
   CreateUserInput,
   DeviceView,
   Logger,
@@ -22,7 +23,7 @@ import type {
 import { userProfiles, users } from "../schema/identity.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "../sql/pg-errors.js";
-import { assetsInUse } from "./identity/users.js";
+import { assetUses, assetsInUse } from "./identity/users.js";
 import { applySettings, findSettings, findSwitchedOn } from "./identity/settings.js";
 import {
   deleteDevices,
@@ -107,6 +108,10 @@ export class DrizzleIdentityRepository implements IdentityRepository {
 
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetsInUse(this.db, orgId, assetIds);
+  }
+
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return assetUses(this.db, orgId, assetId);
   }
 
   async findProfile(userId: string): Promise<UserProfile | null> {

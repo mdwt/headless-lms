@@ -252,6 +252,78 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
     ]);
   });
 
+  it("content reports each use of a file with the item's id and title", async () => {
+    await pool.query(
+      "insert into download_assets (org_id, id, download_id, asset_id) values ($1, $2, $3, $4)",
+      [org, genId("asset"), download, file.courseThumb],
+    );
+    await pool.query("update activities set settings = $3 where org_id = $1 and id = $2", [
+      org,
+      activity,
+      JSON.stringify({ title: "Week 1" }),
+    ]);
+    expect(await content.assetUses(org, file.courseThumb)).toEqual([
+      { kind: "thumbnail", item: { type: "course", id: course, title: "Wheel", parentId: null } },
+      { kind: "file", item: { type: "download", id: download, title: "Glazes", parentId: null } },
+    ]);
+    expect(await content.assetUses(org, file.activityFile)).toEqual([
+      { kind: "file", item: { type: "activity", id: activity, title: "Week 1", parentId: course } },
+    ]);
+    expect(await content.assetUses(org, file.eventFile)).toEqual([
+      { kind: "file", item: { type: "event", id: event, title: "Open studio", parentId: null } },
+    ]);
+    expect(await content.assetUses(org, file.communityThumb)).toEqual([
+      {
+        kind: "thumbnail",
+        item: { type: "community", id: community, title: "Potters", parentId: null },
+      },
+    ]);
+    const spaceItem = { type: "space", id: space, title: "General", parentId: community };
+    expect(await content.assetUses(org, file.spaceBackground)).toEqual([
+      { kind: "background", item: spaceItem },
+    ]);
+    expect(await content.assetUses(org, file.spaceIcon)).toEqual([
+      { kind: "icon", item: spaceItem },
+    ]);
+    expect(await content.assetUses(org, file.unused)).toEqual([]);
+    expect(await content.assetUses(otherOrg, file.courseThumb)).toEqual([]);
+  });
+
+  it("discussion reports posts by title and message attachments by kind only", async () => {
+    expect(await discussion.assetUses(org, file.postCover)).toEqual([
+      {
+        kind: "cover",
+        item: { type: "post", id: expect.any(String), title: "Kiln day", parentId: community },
+      },
+    ]);
+    expect(await discussion.assetUses(org, file.bodyImage)).toEqual([
+      {
+        kind: "body",
+        item: { type: "post", id: expect.any(String), title: "Glazes", parentId: community },
+      },
+    ]);
+    const second = genId("message");
+    await pool.query(
+      "insert into messages (org_id, id, community_id, chat_id, org_user_id, body) values ($1, $2, $3, $4, $5, 'again')",
+      [org, second, community, chat, sarah],
+    );
+    await pool.query(
+      "insert into message_attachments (org_id, community_id, message_id, asset_id) values ($1, $2, $3, $4)",
+      [org, community, second, file.attachment],
+    );
+    expect(await discussion.assetUses(org, file.attachment)).toEqual([
+      { kind: "attachment", item: null },
+    ]);
+    expect(await discussion.assetUses(org, file.unused)).toEqual([]);
+  });
+
+  it("identity reports a profile photo by kind only, in its own org", async () => {
+    expect(await identity.assetUses(org, file.photo)).toEqual([
+      { kind: "profile_photo", item: null },
+    ]);
+    expect(await identity.assetUses(org, otherOrgPhoto)).toEqual([]);
+  });
+
   it("the sweep removes only the old member upload nothing uses", async () => {
     const storage: ObjectStorage = {
       uploadExpirySeconds: 300,

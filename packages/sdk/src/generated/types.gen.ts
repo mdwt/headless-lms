@@ -25393,6 +25393,113 @@ export type GetAssetResponses = {
 
 export type GetAssetResponse = GetAssetResponses[keyof GetAssetResponses];
 
+export type ListAssetUsesData = {
+  body?: never;
+  path: {
+    /**
+     * The asset id.
+     */
+    assetId: string;
+  };
+  query?: never;
+  url: "/api/assets/{assetId}/uses";
+};
+
+export type ListAssetUsesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListAssetUsesError = ListAssetUsesErrors[keyof ListAssetUsesErrors];
+
+export type ListAssetUsesResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    /**
+     * How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover` of a space or post; `background` or `icon` of a space; `body` when a post shows it in its body; `attachment` of a chat message; `profile_photo` of a person.
+     */
+    kind:
+      | "thumbnail"
+      | "file"
+      | "cover"
+      | "background"
+      | "icon"
+      | "body"
+      | "attachment"
+      | "profile_photo";
+    /**
+     * The item that uses the file. Null for a chat message attachment and a profile photo, which are reported by kind only.
+     */
+    item: {
+      /**
+       * What the item is. `activity` is a lesson.
+       */
+      type: "course" | "download" | "community" | "event" | "space" | "activity" | "post";
+      /**
+       * The id of the item.
+       */
+      id: string;
+      /**
+       * The title of the item, or the name of a space.
+       */
+      title: string;
+      /**
+       * The course a lesson belongs to, the community a space or post belongs to. Null for a course, download, community or event.
+       */
+      parentId: string | null;
+    } | null;
+  }>;
+};
+
+export type ListAssetUsesResponse = ListAssetUsesResponses[keyof ListAssetUsesResponses];
+
 export type ListAvailableIntegrationsData = {
   body?: never;
   path?: never;

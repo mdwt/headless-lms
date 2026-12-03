@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type { PostGuard, PostPatch, PublishedPost } from "@headless-lms/core/discussion";
 import type {
+  AssetUse,
   Logger,
   Post,
   PostFlag,
@@ -384,4 +385,41 @@ export async function assetsInUse(
     where a.org_id = ${orgId}
   `);
   return result.rows.map((row) => row.asset_id);
+}
+
+export async function assetUses(
+  db: DbExecutor,
+  orgId: string,
+  assetId: string,
+): Promise<AssetUse[]> {
+  const result = await db.execute<{
+    kind: AssetUse["kind"];
+    id: string | null;
+    title: string | null;
+    parent_id: string | null;
+  }>(sql`
+    select kind, id, title, parent_id from (
+      select 1 as seq, 'cover' as kind, p.id, p.title, p.community_id as parent_id
+        from posts p
+        where p.org_id = ${orgId} and p.cover_asset_id = ${assetId}
+      union all
+      select 2, 'body', p.id, p.title, p.community_id
+        from posts p
+        where p.org_id = ${orgId}
+          and strpos(p.body, ${assetId}) > 0
+          and ${assetId} = any(regexp_split_to_array(p.body, '[^A-Za-z0-9_]+'))
+      union all
+      select distinct 3, 'attachment', null, null, null
+        from message_attachments a
+        where a.org_id = ${orgId} and a.asset_id = ${assetId}
+    ) uses
+    order by seq, title, id
+  `);
+  return result.rows.map((row) => ({
+    kind: row.kind,
+    item:
+      row.id === null
+        ? null
+        : { type: "post" as const, id: row.id, title: row.title ?? "", parentId: row.parent_id },
+  }));
 }

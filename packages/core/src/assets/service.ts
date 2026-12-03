@@ -8,7 +8,7 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetSource } from '../types/index.js';
+import type { AssetSource, AssetUse } from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 import type { Asset, AssetKind, RequestUploadInput } from './model.js';
 import type {
@@ -24,6 +24,7 @@ import type {
 import { publicImageKey, publicImagePrefix } from './file-urls.js';
 import { noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
+import { inUseMessage } from './uses.js';
 
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
 
@@ -349,13 +350,36 @@ export class AssetsServiceImpl implements AssetsService {
     if (!own) {
       actor.permissions.require('media:delete');
     }
-    if (asset && (await this.inUse(orgId, asset.id))) {
-      throw new ConflictError('This file is still in use');
+    if (!asset) {
+      throw new NotFoundError('Asset', id);
     }
-    if (!asset || !(await this.discard(orgId, asset))) {
+    await this.refuseInUse(orgId, asset.id);
+    let deleted: boolean;
+    try {
+      deleted = await this.discard(orgId, asset);
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        await this.refuseInUse(orgId, asset.id);
+      }
+      throw err;
+    }
+    if (!deleted) {
       throw new NotFoundError('Asset', id);
     }
     this.logger.info('asset removed', { orgId, assetId: id, actorId: actor.id });
+  }
+
+  private async refuseInUse(orgId: string, assetId: string): Promise<void> {
+    const uses = await this.assetUses(orgId, assetId);
+    if (uses.length > 0) {
+      throw new ConflictError(inUseMessage(uses));
+    }
+  }
+
+  async assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return (
+      await Promise.all(this.usage().map((reader) => reader.assetUses(orgId, assetId)))
+    ).flat();
   }
 
   private async requireReach(asset: Asset, actor: Actor): Promise<void> {
@@ -423,13 +447,6 @@ export class AssetsServiceImpl implements AssetsService {
       });
     }
     return removed + stray + orphans.length;
-  }
-
-  private async inUse(orgId: string, assetId: string): Promise<boolean> {
-    const used = await Promise.all(
-      this.usage().map((reader) => reader.assetsInUse(orgId, [assetId])),
-    );
-    return used.some((ids) => ids.includes(assetId));
   }
 
   private async unreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]> {

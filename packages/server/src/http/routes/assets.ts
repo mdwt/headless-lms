@@ -9,6 +9,7 @@ import {
   AssetIdParam,
   AssetsPage,
   AssetsQuery,
+  AssetUseList,
   RequestUpload,
   UploadTicket,
   refusals,
@@ -92,6 +93,22 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
   });
 
   r.route({
+    method: 'GET',
+    url: '/api/assets/:assetId/uses',
+    schema: {
+      operationId: 'listAssetUses',
+      tags,
+      summary: 'List where a file is used',
+      description:
+        "Returns every place that uses the asset, the places that refuse its deletion: the thumbnail of a course, download, community or event; a file of a lesson, download or event; the cover, background or icon of a space; the cover of a post or a file shown in its body, each with the item's id and title; a chat message attachment and a profile photo, by kind only. Empty when nothing uses it. Read with the same permissions as `getAsset`. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.",
+      params: AssetIdParam,
+      response: { 200: AssetUseList, ...refusals(403, 404) },
+    },
+    handler: async (req) =>
+      queries.listAssetUses(req.params.assetId, await resolveActor(container, req)),
+  });
+
+  r.route({
     method: 'DELETE',
     url: '/api/assets/:assetId',
     schema: {
@@ -99,7 +116,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       tags,
       summary: 'Delete an asset nothing references',
       description:
-        'Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.',
+        'Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it, with a message that names where it is used; `listAssetUses` lists every use.',
       params: AssetIdParam,
       response: { 204: z.void(), ...refusals(403, 404, 409) },
     },

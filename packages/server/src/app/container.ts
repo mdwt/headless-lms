@@ -693,7 +693,7 @@ export async function buildContainer(
   );
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
-      new DrizzleAssetsQueries(db, { links: assetLinks }),
+      new DrizzleAssetsQueries(db, { links: assetLinks, uses: assets }),
       assetsQueryAccess,
     ),
     automations: guardQueries<AutomationsQueries>(

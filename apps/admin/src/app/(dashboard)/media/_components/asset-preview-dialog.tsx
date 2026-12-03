@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 
+import { AssetUses } from "./asset-uses";
+
 function isImage(a: Asset) {
   return a.contentType.startsWith("image/");
 }
@@ -88,6 +90,10 @@ export function AssetPreviewDialog({
                 <dd className="text-ink-2">{formatBytes(asset.size)}</dd>
                 <dt className="text-ink-3">Uploaded</dt>
                 <dd className="text-ink-2">{formatDate(asset.createdAt)}</dd>
+                <dt className="text-ink-3">Used in</dt>
+                <dd className="min-w-0">
+                  <AssetUses assetId={asset.id} />
+                </dd>
                 <dt className="text-ink-3">Asset ID</dt>
                 <dd className="truncate font-mono text-xs text-ink-3">{asset.id}</dd>
               </dl>

@@ -8,7 +8,7 @@ import { Assets } from "@headless-lms/sdk";
 import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import { assetsQuery } from "@/lib/api/shared";
-import type { Asset, ListParams, Paginated, UploadTicket } from "@/lib/api/types";
+import type { Asset, AssetUse, ListParams, Paginated, UploadTicket } from "@/lib/api/types";
 
 /**
  * Client-callable asset list. The media *page* reads through `serverApi` during
@@ -22,6 +22,10 @@ export async function listAssetsAction(
   return refusableValue(async () =>
     Assets.listAssets({ ...assetsQuery(params), contentId }, await authHeaders()),
   );
+}
+
+export async function listAssetUsesAction(id: string): Promise<AssetUse[] | Refusal> {
+  return refusableValue(async () => Assets.listAssetUses({ assetId: id }, await authHeaders()));
 }
 
 export async function deleteAssetAction(id: string): Promise<Refusal | null> {

@@ -24,7 +24,7 @@ import type {
   Space,
   SpaceAggregate,
 } from './model.js';
-import type { AssetKind } from '../types/index.js';
+import type { AssetKind, AssetUse } from '../types/index.js';
 import type {
   AddDownloadAssetInput,
   AddEventAssetInput,
@@ -61,6 +61,7 @@ export interface ContentService
   ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   findBundleItems(
     orgId: string,
     query: { bundleIds?: string[]; contentIds?: string[] },
@@ -212,6 +213,7 @@ export interface BundlesService {
 export interface ContentRepository {
   contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   listContentTitles(
     orgId: string,
     query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },

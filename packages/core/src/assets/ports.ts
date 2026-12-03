@@ -1,7 +1,7 @@
 import type { Asset, RequestUploadInput } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetKind, ContentType } from '../types/index.js';
+import type { AssetKind, AssetUse, ContentType } from '../types/index.js';
 
 export interface MemberImageReader {
   ownsImage(orgId: string, assetId: string, orgUserId: string): Promise<boolean>;
@@ -52,6 +52,7 @@ export interface AssetsService
   requestUpload(input: RequestUploadInput, actor: Actor): Promise<PendingUpload>;
   confirm(id: string, actor: Actor): Promise<Asset>;
   remove(id: string, actor: Actor): Promise<void>;
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
 }
 
@@ -61,6 +62,7 @@ export interface ContentTypeReader {
 
 export interface AssetUsageReader {
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
 }
 
 export interface OrgDirectory {

@@ -48,7 +48,7 @@ import type {
   UpdateDownloadInput,
   UpdateSpaceInput,
 } from "@headless-lms/core/content";
-import type { ContentType } from "@headless-lms/core/types";
+import type { AssetUse, ContentType } from "@headless-lms/core/types";
 import {
   communitySettingsDefaults,
   courseSettingsDefaults,
@@ -108,7 +108,6 @@ function topicInUse(err: unknown): ConflictError | undefined {
     cause: err,
   });
 }
-
 
 const courseSettingsJoin = and(
   eq(settings.orgId, courses.orgId),
@@ -235,6 +234,59 @@ export class DrizzleContentRepository implements ContentRepository {
       union select ids.id from spaces t join ids on ids.id in (t.cover_asset_id, t.background_asset_id, t.icon_asset_id) where t.org_id = ${orgId}
     `);
     return (result.rows as { asset_id: string }[]).map((row) => row.asset_id);
+  }
+
+  async assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    const result = await this.db.execute<{
+      kind: AssetUse["kind"];
+      type: NonNullable<AssetUse["item"]>["type"];
+      id: string;
+      title: string | null;
+      parent_id: string | null;
+    }>(sql`
+      select kind, type, id, title, parent_id from (
+        select 1 as seq, 'thumbnail' as kind, 'course' as type, t.id, t.title, null as parent_id
+          from courses t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 2, 'thumbnail', 'download', t.id, t.title, null
+          from downloads t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 3, 'thumbnail', 'community', t.id, t.title, null
+          from communities t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 4, 'thumbnail', 'event', t.id, t.title, null
+          from events t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 5, 'file', 'activity', a.id, a.settings ->> 'title', a.course_id
+          from activity_assets t
+          join activities a on a.org_id = t.org_id and a.id = t.activity_id
+          where t.org_id = ${orgId} and t.asset_id = ${assetId}
+        union all
+        select 6, 'file', 'download', d.id, d.title, null
+          from download_assets t
+          join downloads d on d.org_id = t.org_id and d.id = t.download_id
+          where t.org_id = ${orgId} and t.asset_id = ${assetId}
+        union all
+        select 7, 'file', 'event', e.id, e.title, null
+          from event_assets t
+          join events e on e.org_id = t.org_id and e.id = t.event_id
+          where t.org_id = ${orgId} and t.asset_id = ${assetId}
+        union all
+        select 8, 'cover', 'space', t.id, t.name, t.community_id
+          from spaces t where t.org_id = ${orgId} and t.cover_asset_id = ${assetId}
+        union all
+        select 9, 'background', 'space', t.id, t.name, t.community_id
+          from spaces t where t.org_id = ${orgId} and t.background_asset_id = ${assetId}
+        union all
+        select 10, 'icon', 'space', t.id, t.name, t.community_id
+          from spaces t where t.org_id = ${orgId} and t.icon_asset_id = ${assetId}
+      ) uses
+      order by seq, title, id
+    `);
+    return result.rows.map((row) => ({
+      kind: row.kind,
+      item: { type: row.type, id: row.id, title: row.title ?? "", parentId: row.parent_id },
+    }));
   }
 
   async listContentTitles(

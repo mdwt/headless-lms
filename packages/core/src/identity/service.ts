@@ -2,6 +2,7 @@ import type { IdentityRepository, IdentityService, IdentityUnitOfWork } from './
 import type { User } from './model.js';
 import type { MemberActor, RequestedOn, SessionAdmin, UpdateProfileInput } from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
+import type { AssetUse } from '../types/index.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import { genId } from '../shared/id.js';
@@ -103,6 +104,10 @@ export class IdentityServiceImpl implements IdentityService {
 
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
+  }
+
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return this.repo.assetUses(orgId, assetId);
   }
 
   async displayNames(userIds: string[]): Promise<Record<string, string>> {
