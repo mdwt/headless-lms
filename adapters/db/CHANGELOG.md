@@ -1,5 +1,14 @@
 # @headless-lms/adapter-db
 
+## 0.13.1
+
+### Patch Changes
+
+- [#192](https://github.com/mdwt/headless-lms/pull/192) [`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb) Thanks [@mdwt](https://github.com/mdwt)! - `platformAccount.lastName` is optional and can be null when the platform account is a business with a single name; it is then shown by its first name alone wherever a person is named, and responses return `lastName: null`. `GET /api/platform/organizations?slug=` returns `platformAccount: null` for an organization created before `platformAccount` was recorded, where it used to fail, and the platform account shows under its own name there.
+
+- Updated dependencies [[`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb)]:
+  - @headless-lms/core@0.18.1
+
 ## 0.13.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/adapter-storage-minio",
-  "version": "0.4.9",
+  "version": "0.4.10",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
