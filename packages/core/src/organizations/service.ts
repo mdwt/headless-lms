@@ -98,6 +98,8 @@ const SYSTEM_ID = 'system';
 
 type NewOrganizationEvent = NewDomainEvent<OrganizationEvent>;
 
+type InvitedPerson = { firstName: string | null; lastName: string | null };
+
 export interface InviteUrls {
   adminAppUrl: string;
 }
@@ -1232,7 +1234,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     });
     if (sendEmail) {
       try {
-        await this.sendInviteEmail(invite, orgUserId, token, role, domain);
+        await this.sendInviteEmail(invite, orgUserId, token, role, domain, person);
       } catch (err) {
         this.logger.error('failed to send invite email', {
           orgId,
@@ -1261,7 +1263,7 @@ export class OrganizationServiceImpl implements OrganizationService {
   ): Promise<void> {
     actor.permissions.require('people:write');
     const orgId = actor.orgId;
-    const { invite, role } = await this.pendingInviteOf(orgId, orgUserId);
+    const { invite, role, person } = await this.pendingInviteOf(orgId, orgUserId);
     this.assertHolds(actor, role.permissions);
     const inviteDomain = await this.inviteDomain(orgId, domain, role, true);
     const { token, tokenHash } = generateInviteToken();
@@ -1286,7 +1288,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       ]);
       return next;
     });
-    await this.sendInviteEmail(refreshed, orgUserId, token, role, inviteDomain);
+    await this.sendInviteEmail(refreshed, orgUserId, token, role, inviteDomain, person);
     this.logger.info('invite resent', {
       orgId,
       orgUserId,
@@ -1771,7 +1773,7 @@ export class OrganizationServiceImpl implements OrganizationService {
   private async pendingInviteOf(
     orgId: string,
     orgUserId: string,
-  ): Promise<{ invite: Invite; role: OrgRole; orgUser: OrgUser }> {
+  ): Promise<{ invite: Invite; role: OrgRole; orgUser: OrgUser; person: InvitedPerson | null }> {
     const orgUser = await this.repo.findOrgUserById(orgId, orgUserId);
     if (!orgUser) {
       throw new NotFoundError('Person', orgUserId);
@@ -1786,7 +1788,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (!role) {
       throw new NotFoundError('Role', invite.roleKey);
     }
-    return { invite, role, orgUser };
+    return { invite, role, orgUser, person };
   }
 
   private async deleteOrgUserRow(orgId: string, orgUser: OrgUser): Promise<OrgUser | null> {
@@ -1854,6 +1856,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     token: string,
     role: OrgRole,
     domain: string | null,
+    person: InvitedPerson | null,
   ): Promise<void> {
     if (!this.mailer || !this.inviteUrls) {
       throw new Error('invite delivery is not configured (mailer / invite urls missing)');
@@ -1871,7 +1874,10 @@ export class OrganizationServiceImpl implements OrganizationService {
       await this.mailer.send(
         { email: invite.email, orgUserId },
         'studentInvite',
-        { inviteUrl, studentName: invite.email },
+        {
+          inviteUrl,
+          studentName: [person?.firstName, person?.lastName].filter(Boolean).join(' ') || null,
+        },
         invite.orgId,
       );
     } else {

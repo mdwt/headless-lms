@@ -10,8 +10,8 @@ export default function StudentInvite({ ctx, params }: { ctx: TemplateContext; p
   return (
     <Layout ctx={ctx} heading="Welcome">
       <Paragraph>
-        {params.studentName}, you've been invited to {senderName(ctx)}. Create your account to get
-        started.
+        {params.studentName ? `Hi ${params.studentName}, you've` : "You've"} been invited to{" "}
+        {senderName(ctx)}. Create your account to get started.
       </Paragraph>
       <EmailButton href={params.inviteUrl}>Create your account</EmailButton>
       <Paragraph>This invitation link is personal — please don't forward it.</Paragraph>

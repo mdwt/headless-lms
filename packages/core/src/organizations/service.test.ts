@@ -1374,6 +1374,42 @@ describe('invites', () => {
     );
   });
 
+  it('greets an invited student by the name they were invited with, on the invite and its resend', async () => {
+    const liam = await w.actor(s.liam.orgUser.id);
+    const invite = await w.service.createInvite(
+      { email: 'ivy@example.com', firstName: 'Ivy', lastName: 'Hale' },
+      liam,
+      s.liam.person.id,
+    );
+    expect(w.send).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'studentInvite',
+      expect.objectContaining({ studentName: 'Ivy Hale' }),
+      ORG,
+    );
+    await w.service.resendInvite(invite.orgUserId, liam, s.liam.person.id);
+    expect(w.send).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'studentInvite',
+      expect.objectContaining({ studentName: 'Ivy Hale' }),
+      ORG,
+    );
+  });
+
+  it('greets an invited student without a name when none is stored, never by the email address', async () => {
+    await w.service.createInvite(
+      { email: 'ivy@example.com' },
+      await w.actor(s.liam.orgUser.id),
+      s.liam.person.id,
+    );
+    expect(w.send).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'studentInvite',
+      expect.objectContaining({ studentName: null }),
+      ORG,
+    );
+  });
+
   it("returns the person's org user, the same one when they are invited again", async () => {
     const liam = await w.actor(s.liam.orgUser.id);
     const first = await w.service.createInvite(

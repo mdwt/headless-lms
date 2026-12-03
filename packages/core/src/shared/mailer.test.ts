@@ -189,7 +189,7 @@ describe('Mailer', () => {
     await mailer.send(
       { email: 'new@example.com', orgUserId: 'ou_invited' },
       'studentInvite',
-      { inviteUrl: 'http://x/welcome', studentName: 'new@example.com' },
+      { inviteUrl: 'http://x/welcome', studentName: 'Sarah Smith' },
       ACME.id,
     );
     await mailer.send(
