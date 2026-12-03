@@ -89,7 +89,7 @@ function build(marked = 1, unread: string[] = ['msg_later', 'msg_early', 'msg_re
   return { handler, markReadAbout, appended };
 }
 
-const accepted = (status: 'open' | 'pending', previousStatus?: string) =>
+const accepted = (status: 'open' | 'pending' | 'closed', previousStatus?: string) =>
   ready(
     discussionEvents.chatUpdated.make({ orgId: ORG, data: { ...CHAT, status } }),
     previousStatus ? { actorId: 'ou_sarah', previousStatus } : { actorId: 'ou_sarah' },
