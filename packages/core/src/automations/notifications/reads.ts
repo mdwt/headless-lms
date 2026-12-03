@@ -31,7 +31,10 @@ async function titleOf(
 }
 
 export type CommunityMailDeps = {
-  content: Pick<ContentService, 'lookupSpace' | 'lookupSpaces' | 'listContentTitles'>;
+  content: Pick<
+    ContentService,
+    'lookupSpace' | 'lookupSpaces' | 'listContentTitles' | 'findBundleItems'
+  >;
   entitlements: Pick<
     EntitlementsService,
     | 'communitiesOpenedBy'
@@ -124,6 +127,10 @@ export function communityMailReads(deps: CommunityMailDeps): {
       return spaces.map((space) => space.name);
     },
     communitiesOpenedBy: (orgId, grant) => deps.entitlements.communitiesOpenedBy(orgId, grant),
+    async bundleContentIds(orgId, bundleId) {
+      const items = await deps.content.findBundleItems(orgId, { bundleIds: [bundleId] });
+      return items.map((item) => item.contentId);
+    },
     communityMembersAmong: (orgId, communityId, ids) =>
       deps.entitlements.communityMembersAmong(orgId, communityId, ids),
     spaceOpenersAmong: (orgId, spaceId, ids) =>

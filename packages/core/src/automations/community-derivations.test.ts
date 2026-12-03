@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { entitlementEvents } from '../entitlements/index.js';
 import { organizationEvents } from '../organizations/index.js';
 import { discussionEvents } from '../discussion/index.js';
-import { executeAction } from './actions.js';
+import { executeAction, SEND_EMAIL_DERIVATIONS } from './actions.js';
 import { COMMUNITY_DERIVATIONS } from './community-derivations.js';
 import { emptyCommunityMail, type ActionDeps } from './community-mail.js';
 import type { DomainEvent } from '../shared/ports.js';
@@ -82,6 +82,34 @@ describe('community email derivations', () => {
           communityTitle: 'Founders',
           spaceNames: ['Announcements'],
         }),
+      }),
+    ]);
+  });
+
+  it('sends no access email for a grant to a community it opens, only the welcome', async () => {
+    const event = ready(
+      entitlementEvents.entitlementCreated.make({ orgId: 'org-1', data: ENTITLEMENT }),
+    );
+    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, deps())).toEqual([]);
+  });
+
+  it('sends the access email for a grant to a course', async () => {
+    const event = ready(
+      entitlementEvents.entitlementCreated.make({
+        orgId: 'org-1',
+        data: { ...ENTITLEMENT, contentId: 'crs_1' },
+      }),
+    );
+    const course = deps({
+      lookups: {
+        ...deps().lookups,
+        contentInfo: vi.fn(async () => ({ id: 'crs_1', title: 'Basics', type: 'course' as const })),
+      },
+    });
+    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, course)).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_1',
+        params: { contentTitle: 'Basics', contentId: 'crs_1', contentType: 'course' },
       }),
     ]);
   });

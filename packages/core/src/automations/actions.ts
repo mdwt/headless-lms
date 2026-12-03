@@ -31,6 +31,10 @@ export const SEND_EMAIL_DERIVATIONS: SendEmailDerivations = {
       if (!entitlement.contentId) {
         return [];
       }
+      const communities = await deps.mail.communitiesOpenedBy(entitlement.orgId, entitlement);
+      if (communities.includes(entitlement.contentId)) {
+        return [];
+      }
       const content = await deps.lookups.contentInfo(entitlement.orgId, entitlement.contentId);
       if (!content) {
         return undefined;

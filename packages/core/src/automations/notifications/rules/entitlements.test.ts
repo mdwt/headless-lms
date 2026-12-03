@@ -42,6 +42,7 @@ const MEMBER = {
 
 type World = {
   opened?: string[];
+  bundle?: string[];
   held?: string[];
   lost?: string[];
   capacity?: number | null;
@@ -81,6 +82,7 @@ function fakeReads(world: World = {}): NotificationReads {
     spaceOpenersAmong: async (_o, _s, ids) =>
       ids.filter((id) => (world.openers ?? ['ou_mia', 'ou_olivia']).includes(id)),
     communitiesOpenedBy: async () => world.opened ?? [],
+    bundleContentIds: async () => world.bundle ?? [],
     memberCommunityIds: async () => world.held ?? [],
     communityTitle: async (_o, id) => TITLES[id] ?? null,
     openSpaceNames: async (_o, _u, communityId) =>
@@ -261,6 +263,66 @@ describe('entitlement.created', () => {
       subject: { type: 'bundle', id: 'bnd_1' },
       display: { contentTitle: 'All access', contentType: 'bundle' },
     });
+  });
+
+  it('only welcomes the person for a grant to a community it opens', async () => {
+    const lists = await run(
+      ready(
+        entitlementEvents.entitlementCreated.make({
+          orgId: ORG,
+          data: { ...GRANT, contentId: 'cmy_1' },
+        }),
+      ),
+      { opened: ['cmy_1'] },
+    );
+    expect(lists.map((list) => [list.type, list.communityId])).toEqual([
+      ['community.welcome', 'cmy_1'],
+    ]);
+  });
+
+  it('grants access for a community grant that opens no community', async () => {
+    const lists = await run(
+      ready(
+        entitlementEvents.entitlementCreated.make({
+          orgId: ORG,
+          data: { ...GRANT, contentId: 'cmy_draft' },
+        }),
+      ),
+      { opened: [] },
+    );
+    expect(lists.map((list) => list.type)).toEqual(['access.granted']);
+  });
+
+  it('grants access to a bundle with a course and welcomes the person to its community', async () => {
+    const lists = await run(
+      ready(
+        entitlementEvents.entitlementCreated.make({
+          orgId: ORG,
+          data: { ...GRANT, contentId: null, bundleId: 'bnd_1' },
+        }),
+      ),
+      { opened: ['cmy_1'], bundle: ['crs_1', 'cmy_1'] },
+    );
+    expect(lists.map((list) => [list.type, list.communityId])).toEqual([
+      ['access.granted', null],
+      ['community.welcome', 'cmy_1'],
+    ]);
+  });
+
+  it('only welcomes the person for a bundle of communities it opens', async () => {
+    const lists = await run(
+      ready(
+        entitlementEvents.entitlementCreated.make({
+          orgId: ORG,
+          data: { ...GRANT, contentId: null, bundleId: 'bnd_1' },
+        }),
+      ),
+      { opened: ['cmy_1', 'cmy_2'], bundle: ['cmy_1', 'cmy_2'] },
+    );
+    expect(lists.map((list) => [list.type, list.communityId])).toEqual([
+      ['community.welcome', 'cmy_1'],
+      ['community.welcome', 'cmy_2'],
+    ]);
   });
 });
 
