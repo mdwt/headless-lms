@@ -25,6 +25,7 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
       lookupSpace: reject,
       lookupSpaces: reject,
       listContentTitles: reject,
+      findBundleItems: reject,
     },
     entitlements: {
       communitiesOpenedBy: reject,

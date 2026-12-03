@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { entitlementEvents } from '../entitlements/index.js';
 import { organizationEvents } from '../organizations/index.js';
 import { discussionEvents } from '../discussion/index.js';
-import { executeAction } from './actions.js';
+import { executeAction, SEND_EMAIL_DERIVATIONS } from './actions.js';
 import { COMMUNITY_DERIVATIONS } from './community-derivations.js';
 import { emptyCommunityMail, type ActionDeps } from './community-mail.js';
 import type { DomainEvent } from '../shared/ports.js';
@@ -82,6 +82,28 @@ describe('community email derivations', () => {
           communityTitle: 'Founders',
           spaceNames: ['Announcements'],
         }),
+      }),
+    ]);
+  });
+
+  it("keeps an accessGranted automation's email for a grant to a community it opens", async () => {
+    const event = ready(
+      entitlementEvents.entitlementCreated.make({ orgId: 'org-1', data: ENTITLEMENT }),
+    );
+    const community = deps({
+      lookups: {
+        ...deps().lookups,
+        contentInfo: vi.fn(async () => ({
+          id: 'cmy_1',
+          title: 'Founders',
+          type: 'community' as const,
+        })),
+      },
+    });
+    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, community)).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_1',
+        params: { contentTitle: 'Founders', contentId: 'cmy_1', contentType: 'community' },
       }),
     ]);
   });
