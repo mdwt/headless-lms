@@ -35185,7 +35185,7 @@ export type DeclineChatResponses = {
        */
       orgUserId: string | null;
       /**
-       * The text. Empty for a deleted message.
+       * The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart.
        */
       body: string;
       /**

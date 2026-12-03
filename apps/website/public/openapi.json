@@ -82237,7 +82237,7 @@
                         },
                         "body": {
                           "type": "string",
-                          "description": "The text. Empty for a deleted message."
+                          "description": "The text. Empty for a message of only attachments, and for a deleted message: `deletedAt` tells them apart."
                         },
                         "createdAt": {
                           "description": "When it was sent.",
