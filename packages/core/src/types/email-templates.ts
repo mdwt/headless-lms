@@ -62,7 +62,6 @@ export interface EmailTemplateParams {
   memberInvite: { inviteUrl: string; inviterName: string; role: string };
   passwordReset: { resetUrl: string };
   passwordChanged: Record<string, never>;
-  emailVerification: { verifyUrl: string };
   accessGranted: { contentTitle: string; contentId: string; contentType: ContentType | 'bundle' };
   accessRevoked: { contentTitle: string };
   courseCompleted: { courseTitle: string };

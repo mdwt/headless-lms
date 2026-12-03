@@ -43,7 +43,6 @@ const SAMPLE_PARAMS: { [K in EmailTemplateId]: EmailTemplateParams[K] } = {
   },
   passwordReset: { resetUrl: "http://localhost:8002/reset?token=t" },
   passwordChanged: {},
-  emailVerification: { verifyUrl: "http://localhost:8002/verify?token=t" },
   accessGranted: { contentTitle: "Fly Tying 101", contentId: "c1", contentType: "course" },
   accessRevoked: { contentTitle: "Fly Tying 101" },
   courseCompleted: { courseTitle: "Fly Tying 101" },
