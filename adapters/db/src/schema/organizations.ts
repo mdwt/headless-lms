@@ -83,6 +83,8 @@ export const invites = pgTable(
       .notNull()
       .$defaultFn(() => genId("invite")),
     email: text("email").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     roleKey: text("role").notNull().default("member"),
     status: text("status", {
       enum: ["pending", "accepted", "rejected", "canceled"],

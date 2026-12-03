@@ -40,8 +40,18 @@ export type Entitlement = z.output<typeof entitlementSchema>;
 export type EntitlementInput = z.input<typeof entitlementSchema>;
 
 const holderFields = {
-  firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
-  lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+  firstName: z
+    .string()
+    .nullable()
+    .describe(
+      "For an invited person, the first name on the organization's own invite. Null when not set.",
+    ),
+  lastName: z
+    .string()
+    .nullable()
+    .describe(
+      "For an invited person, the last name on the organization's own invite. Null when not set.",
+    ),
   email: z
     .string()
     .nullable()
@@ -290,13 +300,23 @@ export type SpaceMember = z.output<typeof spaceMemberSchema>;
 
 const communityPersonFields = {
   orgUserId: idSchema.describe('The org user id: the person in this organization.'),
-  firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
-  lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+  firstName: z
+    .string()
+    .nullable()
+    .describe(
+      "For an invited person, the first name on the organization's own invite. Null when not set.",
+    ),
+  lastName: z
+    .string()
+    .nullable()
+    .describe(
+      "For an invited person, the last name on the organization's own invite. Null when not set.",
+    ),
   displayName: z
     .string()
     .nullable()
     .describe(
-      'The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.',
+      "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
     ),
   headline: z
     .string()

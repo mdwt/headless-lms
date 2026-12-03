@@ -1388,7 +1388,7 @@ export type ListPeopleData = {
      */
     pageSize?: number;
     /**
-     * Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.
+     * Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite.
      */
     search?: string;
     /**
@@ -1494,11 +1494,11 @@ export type ListPeopleResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
@@ -1750,11 +1750,11 @@ export type GetPersonResponses = {
      */
     id: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -1936,11 +1936,11 @@ export type SetOrgRoleResponses = {
      */
     id: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -2113,11 +2113,11 @@ export type UnassignRoleResponses = {
      */
     id: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -2303,11 +2303,11 @@ export type AssignRoleResponses = {
      */
     id: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -2483,11 +2483,11 @@ export type ListRoleHoldersResponses = {
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
@@ -2518,7 +2518,13 @@ export type CreateInviteData = {
      * The org role the invite gives; `member` when left out.
      */
     roleKey?: string;
+    /**
+     * The first name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.
+     */
     firstName?: string;
+    /**
+     * The last name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.
+     */
     lastName?: string;
     /**
      * Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles.
@@ -2620,11 +2626,11 @@ export type CreateInviteResponses = {
      */
     id: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -8191,15 +8197,15 @@ export type ListCommunityMembersResponses = {
        */
       orgUserId: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+       * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
        */
       displayName: string | null;
       /**
@@ -8340,15 +8346,15 @@ export type ListSpaceMembersResponses = {
        */
       orgUserId: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+       * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
        */
       displayName: string | null;
       /**
@@ -8513,15 +8519,15 @@ export type AddSpaceMemberResponses = {
      */
     orgUserId: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
-     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
      */
     displayName: string | null;
     /**
@@ -8673,15 +8679,15 @@ export type InviteSpaceMemberResponses = {
      */
     orgUserId: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
-     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
      */
     displayName: string | null;
     /**
@@ -8836,15 +8842,15 @@ export type ApproveSpaceRequestResponses = {
      */
     orgUserId: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
-     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
      */
     displayName: string | null;
     /**
@@ -9098,15 +9104,15 @@ export type RemoveSpaceMemberResponses = {
      */
     orgUserId: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
-     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
      */
     displayName: string | null;
     /**
@@ -9258,15 +9264,15 @@ export type RequestSpaceMembershipResponses = {
      */
     orgUserId: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
-     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
      */
     displayName: string | null;
     /**
@@ -9417,15 +9423,15 @@ export type AcceptSpaceInviteResponses = {
      */
     orgUserId: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
-     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
      */
     displayName: string | null;
     /**
@@ -11314,7 +11320,7 @@ export type ListEventsResponses = {
          */
         orgUserId: string;
         /**
-         * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+         * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
          */
         name: string;
         /**
@@ -11589,7 +11595,7 @@ export type CreateEventResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -11890,7 +11896,7 @@ export type GetEventResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -12217,7 +12223,7 @@ export type UpdateEventResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -12528,7 +12534,7 @@ export type CancelEventResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -12775,7 +12781,7 @@ export type AddEventAssetResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -13018,7 +13024,7 @@ export type ReorderEventAssetsResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -13253,7 +13259,7 @@ export type RemoveEventAssetResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -13492,7 +13498,7 @@ export type RenameEventAssetResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -13610,7 +13616,7 @@ export type ListEventAttendeesResponses = {
        */
       orgUserId: string;
       /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       * The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.
        */
       name: string;
       /**
@@ -16844,15 +16850,15 @@ export type ListCommentsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -16893,15 +16899,15 @@ export type ListCommentsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -16975,15 +16981,15 @@ export type ListCommentsResponses = {
            */
           id: string;
           /**
-           * Null for an invited person and when not set.
+           * For an invited person, the first name on the organization's own invite. Null when not set.
            */
           firstName: string | null;
           /**
-           * Null for an invited person and when not set.
+           * For an invited person, the last name on the organization's own invite. Null when not set.
            */
           lastName: string | null;
           /**
-           * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+           * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
            */
           displayName: string | null;
           /**
@@ -17185,15 +17191,15 @@ export type ListActivityCommentsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -17234,15 +17240,15 @@ export type ListActivityCommentsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -17480,15 +17486,15 @@ export type CreateActivityCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -17529,15 +17535,15 @@ export type CreateActivityCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -17734,15 +17740,15 @@ export type ListPostCommentsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -17783,15 +17789,15 @@ export type ListPostCommentsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -18014,15 +18020,15 @@ export type CreatePostCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18063,15 +18069,15 @@ export type CreatePostCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18279,15 +18285,15 @@ export type EditCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18328,15 +18334,15 @@ export type EditCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18538,15 +18544,15 @@ export type RemoveCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18587,15 +18593,15 @@ export type RemoveCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18797,15 +18803,15 @@ export type RestoreCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -18846,15 +18852,15 @@ export type RestoreCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19056,15 +19062,15 @@ export type ApproveCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19105,15 +19111,15 @@ export type ApproveCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19316,15 +19322,15 @@ export type ClearCommentReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19365,15 +19371,15 @@ export type ClearCommentReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19581,15 +19587,15 @@ export type SetCommentReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19630,15 +19636,15 @@ export type SetCommentReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19846,15 +19852,15 @@ export type FlagCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -19895,15 +19901,15 @@ export type FlagCommentResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -20110,15 +20116,15 @@ export type ResolveCommentFlagsResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -20159,15 +20165,15 @@ export type ResolveCommentFlagsResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -21732,11 +21738,11 @@ export type ListEntitlementsResponses = {
       createdAt: string;
       updatedAt: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
@@ -21918,11 +21924,11 @@ export type GrantEntitlementResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -22176,11 +22182,11 @@ export type RevokeEntitlementResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the first name on the organization's own invite. Null when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person and when not set.
+     * For an invited person, the last name on the organization's own invite. Null when not set.
      */
     lastName: string | null;
     /**
@@ -24434,7 +24440,7 @@ export type ListCourseLearnersData = {
      */
     pageSize?: number;
     /**
-     * Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.
+     * Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite.
      */
     search?: string;
     /**
@@ -24520,11 +24526,11 @@ export type ListCourseLearnersResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
@@ -27191,15 +27197,15 @@ export type ListPostsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -27491,15 +27497,15 @@ export type CreatePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -27727,15 +27733,15 @@ export type GetPostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -28008,15 +28014,15 @@ export type UpdatePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -28268,15 +28274,15 @@ export type SubmitPostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -28547,15 +28553,15 @@ export type SchedulePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -28807,15 +28813,15 @@ export type UnschedulePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -29067,15 +29073,15 @@ export type ApprovePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -29327,15 +29333,15 @@ export type RemovePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -29591,15 +29597,15 @@ export type RestorePostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -29851,15 +29857,15 @@ export type PinPostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -30111,15 +30117,15 @@ export type UnpinPostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -30371,15 +30377,15 @@ export type ClosePostCommentsResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -30632,15 +30638,15 @@ export type OpenPostCommentsResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -30898,15 +30904,15 @@ export type SetPostReactionPolicyResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -31151,15 +31157,15 @@ export type ClearPostReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -31409,15 +31415,15 @@ export type SetPostReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -31940,15 +31946,15 @@ export type FlagPostResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -32197,15 +32203,15 @@ export type ResolvePostFlagsResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -32453,15 +32459,15 @@ export type ListFlagsResponses = {
                */
               id: string;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the first name on the organization's own invite. Null when not set.
                */
               firstName: string | null;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the last name on the organization's own invite. Null when not set.
                */
               lastName: string | null;
               /**
-               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
                */
               displayName: string | null;
               /**
@@ -32518,15 +32524,15 @@ export type ListFlagsResponses = {
                */
               id: string;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the first name on the organization's own invite. Null when not set.
                */
               firstName: string | null;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the last name on the organization's own invite. Null when not set.
                */
               lastName: string | null;
               /**
-               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
                */
               displayName: string | null;
               /**
@@ -32593,15 +32599,15 @@ export type ListFlagsResponses = {
                */
               id: string;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the first name on the organization's own invite. Null when not set.
                */
               firstName: string | null;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the last name on the organization's own invite. Null when not set.
                */
               lastName: string | null;
               /**
-               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
                */
               displayName: string | null;
               /**
@@ -32658,15 +32664,15 @@ export type ListFlagsResponses = {
                */
               id: string;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the first name on the organization's own invite. Null when not set.
                */
               firstName: string | null;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the last name on the organization's own invite. Null when not set.
                */
               lastName: string | null;
               /**
-               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
                */
               displayName: string | null;
               /**
@@ -32744,15 +32750,15 @@ export type ListFlagsResponses = {
                */
               id: string;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the first name on the organization's own invite. Null when not set.
                */
               firstName: string | null;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the last name on the organization's own invite. Null when not set.
                */
               lastName: string | null;
               /**
-               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
                */
               displayName: string | null;
               /**
@@ -32823,15 +32829,15 @@ export type ListFlagsResponses = {
                */
               id: string;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the first name on the organization's own invite. Null when not set.
                */
               firstName: string | null;
               /**
-               * Null for an invited person and when not set.
+               * For an invited person, the last name on the organization's own invite. Null when not set.
                */
               lastName: string | null;
               /**
-               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
                */
               displayName: string | null;
               /**
@@ -33024,15 +33030,15 @@ export type ListChatsResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -33255,15 +33261,15 @@ export type StreamChatEventsResponses = {
              */
             id: string;
             /**
-             * Null for an invited person and when not set.
+             * For an invited person, the first name on the organization's own invite. Null when not set.
              */
             firstName: string | null;
             /**
-             * Null for an invited person and when not set.
+             * For an invited person, the last name on the organization's own invite. Null when not set.
              */
             lastName: string | null;
             /**
-             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
              */
             displayName: string | null;
             /**
@@ -33370,15 +33376,15 @@ export type StreamChatEventsResponses = {
              */
             id: string;
             /**
-             * Null for an invited person and when not set.
+             * For an invited person, the first name on the organization's own invite. Null when not set.
              */
             firstName: string | null;
             /**
-             * Null for an invited person and when not set.
+             * For an invited person, the last name on the organization's own invite. Null when not set.
              */
             lastName: string | null;
             /**
-             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
              */
             displayName: string | null;
             /**
@@ -33493,15 +33499,15 @@ export type StreamChatEventsResponses = {
              */
             id: string;
             /**
-             * Null for an invited person and when not set.
+             * For an invited person, the first name on the organization's own invite. Null when not set.
              */
             firstName: string | null;
             /**
-             * Null for an invited person and when not set.
+             * For an invited person, the last name on the organization's own invite. Null when not set.
              */
             lastName: string | null;
             /**
-             * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+             * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
              */
             displayName: string | null;
             /**
@@ -33770,15 +33776,15 @@ export type StartDirectChatResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -33988,15 +33994,15 @@ export type StartGroupChatResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -34157,15 +34163,15 @@ export type ListBlocksResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -34492,15 +34498,15 @@ export type GetChatResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -34710,15 +34716,15 @@ export type AddChatParticipantResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -35011,15 +35017,15 @@ export type AcceptChatResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -35224,15 +35230,15 @@ export type DeclineChatResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -35518,15 +35524,15 @@ export type ListMessagesResponses = {
          */
         id: string;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the first name on the organization's own invite. Null when not set.
          */
         firstName: string | null;
         /**
-         * Null for an invited person and when not set.
+         * For an invited person, the last name on the organization's own invite. Null when not set.
          */
         lastName: string | null;
         /**
-         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
          */
         displayName: string | null;
         /**
@@ -35746,15 +35752,15 @@ export type SendChatMessageResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -36316,15 +36322,15 @@ export type DeleteChatMessageResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -36529,15 +36535,15 @@ export type EditChatMessageResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -36729,15 +36735,15 @@ export type ClearMessageReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -36934,15 +36940,15 @@ export type SetMessageReactionResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -37139,15 +37145,15 @@ export type FlagMessageResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**
@@ -37343,15 +37349,15 @@ export type ResolveMessageFlagsResponses = {
        */
       id: string;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the first name on the organization's own invite. Null when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person and when not set.
+       * For an invited person, the last name on the organization's own invite. Null when not set.
        */
       lastName: string | null;
       /**
-       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       * The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.
        */
       displayName: string | null;
       /**

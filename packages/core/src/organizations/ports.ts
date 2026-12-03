@@ -248,6 +248,8 @@ export interface Invitee {
 
 export interface NewInviteRow {
   email: string;
+  firstName: string | null;
+  lastName: string | null;
   roleKey: string;
   invitedBy: string;
   tokenHash: string;

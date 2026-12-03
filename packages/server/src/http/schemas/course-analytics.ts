@@ -19,7 +19,7 @@ export const CourseLearnersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.",
+      "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite.",
     ),
   status: grantStatusSchema
     .optional()

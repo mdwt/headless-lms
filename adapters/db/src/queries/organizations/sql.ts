@@ -48,17 +48,27 @@ export function platformAccountShown(person: SQL, alias: SQL): SQL {
   ) ${alias} on true`;
 }
 
-export function profileColumns(person: SQL, user: SQL, profile: SQL, shown: SQL): SQL {
+export function profileColumns(
+  person: SQL,
+  user: SQL,
+  profile: SQL,
+  shown: SQL,
+  invited: SQL,
+): SQL {
   const active = sql`${person}.status = 'active'`;
   const platform = sql`${shown}.email is not null`;
-  return sql`case when ${active} then case when ${platform} then ${shown}.first_name else ${user}.first_name end end as first_name,
-      case when ${active} then case when ${platform} then ${shown}.last_name else ${user}.last_name end end as last_name,
+  return sql`case when ${active} then case when ${platform} then ${shown}.first_name else ${user}.first_name end
+        else ${invited}.first_name end as first_name,
+      case when ${active} then case when ${platform} then ${shown}.last_name else ${user}.last_name end
+        else ${invited}.last_name end as last_name,
       case when ${active} and ${platform} then
         nullif(concat_ws(' ', nullif(${shown}.first_name, ''), nullif(${shown}.last_name, '')), '')
       when ${active} then coalesce(
         nullif(regexp_replace(${profile}.display_name, '^\\s+|\\s+$', '', 'g'), ''),
         nullif(concat_ws(' ', nullif(${user}.first_name, ''), nullif(${user}.last_name, '')), '')
-      ) end as display_name,
+      )
+      else nullif(concat_ws(' ', nullif(${invited}.first_name, ''), nullif(${invited}.last_name, '')), '')
+      end as display_name,
       case when ${active} then ${profile}.headline end as headline,
       case when ${active} then ${profile}.bio end as bio,
       case when ${active} and ${profile}.image_asset_org_id = ${person}.org_id
@@ -77,7 +87,7 @@ export function personNameMatches(person: SQL, search: string): SQL {
 export function personCtes(orgId: string): SQL {
   return sql`invite as (
     select distinct on (lower(i.email))
-      lower(i.email) as email_key, i.email, i.role, i.status, i.created_at
+      lower(i.email) as email_key, i.email, i.first_name, i.last_name, i.role, i.status, i.created_at
     from invites i
     where i.org_id = ${orgId}
     order by lower(i.email), (i.status = 'pending') desc, i.created_at desc, i.id desc
@@ -85,7 +95,7 @@ export function personCtes(orgId: string): SQL {
   person as (
     select ou.id, ou.status,
       case when ou.status = 'active' then ou.updated_at end as joined_at,
-      ${profileColumns(sql`ou`, sql`u`, sql`up`, sql`pa`)},
+      ${profileColumns(sql`ou`, sql`u`, sql`up`, sql`pa`, sql`inv`)},
       case when ou.status = 'active' then coalesce(pa.email, u.email) else inv.email end as email,
       case when inv.status = 'pending' then inv.created_at end as invited_at,
       held.role_key as assigned_role_key,
@@ -274,7 +284,7 @@ export function personBadges(
   const team = sql`(coalesce(pb_item.team, false) or coalesce(pb_org.team, pb_member.team, false))`;
   return sql`(
     select pb_person.id, pb_person.status,
-      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`, sql`pb_shown`)},
+      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`, sql`pb_shown`, sql`pb_invite`)},
       (${contentId}::text is not null and ${team}) as team,
       case when ${contentId}::text is not null and ${team}
         then coalesce(pb_item.name, pb_org.name, pb_member.name, 'Member') end as role_name
@@ -282,6 +292,14 @@ export function personBadges(
     join users pb_user on pb_user.id = pb_person.user_id
     left join user_profiles pb_profile on pb_profile.user_id = pb_user.id
     ${platformAccountShown(sql`pb_person`, sql`pb_shown`)}
+    left join lateral (
+      select pb_invited.first_name, pb_invited.last_name
+      from invites pb_invited
+      where pb_invited.org_id = pb_person.org_id
+        and lower(pb_invited.email) = lower(pb_user.email)
+      order by (pb_invited.status = 'pending') desc, pb_invited.created_at desc, pb_invited.id desc
+      limit 1
+    ) pb_invite on true
     left join lateral (
       select pb_role.name, pb_role.team
       from role_assignments pb_held

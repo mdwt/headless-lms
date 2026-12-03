@@ -1256,6 +1256,8 @@ export class OrganizationServiceImpl implements OrganizationService {
       }
       const row = await organizations.upsertPendingInvite(orgId, {
         email,
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
         roleKey,
         invitedBy: inviterUserId,
         tokenHash,

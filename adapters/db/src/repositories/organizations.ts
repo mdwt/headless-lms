@@ -63,6 +63,8 @@ function toInvite(row: typeof invites.$inferSelect): Invite {
     id: row.id,
     orgId: row.orgId,
     email: row.email,
+    firstName: row.firstName,
+    lastName: row.lastName,
     roleKey: row.roleKey,
     status: row.status,
     invitedBy: row.invitedBy,
@@ -175,6 +177,8 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
       .values({
         orgId,
         email: input.email,
+        firstName: input.firstName,
+        lastName: input.lastName,
         roleKey: input.roleKey,
         status: "pending",
         invitedBy: input.invitedBy,
@@ -185,6 +189,10 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
         target: [invites.orgId, invites.email],
         targetWhere: sql`${invites.status} = 'pending'`,
         set: {
+          ...((input.firstName !== null || input.lastName !== null) && {
+            firstName: input.firstName,
+            lastName: input.lastName,
+          }),
           roleKey: input.roleKey,
           invitedBy: input.invitedBy,
           tokenHash: input.tokenHash,

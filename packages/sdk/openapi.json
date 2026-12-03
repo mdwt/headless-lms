@@ -3058,7 +3058,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
+        "description": "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the name, the email and the role on the organization's own invite; their photo is null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -3092,7 +3092,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
+            "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite."
           },
           {
             "schema": {
@@ -3223,12 +3223,12 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "email": {
@@ -3549,12 +3549,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -4148,12 +4148,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -4582,12 +4582,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -4992,12 +4992,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -5421,12 +5421,12 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "email": {
@@ -5664,10 +5664,12 @@
                     "pattern": "^[a-z][a-zA-Z0-9_]*$"
                   },
                   "firstName": {
+                    "description": "The first name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.",
                     "type": "string",
                     "minLength": 1
                   },
                   "lastName": {
+                    "description": "The last name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.",
                     "type": "string",
                     "minLength": 1
                   },
@@ -5703,12 +5705,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -20026,7 +20028,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
+        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the name and the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -20150,17 +20152,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                            "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -20498,17 +20500,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                            "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -20856,17 +20858,17 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "displayName": {
                       "nullable": true,
-                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                       "type": "string"
                     },
                     "headline": {
@@ -21234,17 +21236,17 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "displayName": {
                       "nullable": true,
-                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                       "type": "string"
                     },
                     "headline": {
@@ -21601,17 +21603,17 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "displayName": {
                       "nullable": true,
-                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                       "type": "string"
                     },
                     "headline": {
@@ -22230,17 +22232,17 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "displayName": {
                       "nullable": true,
-                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                       "type": "string"
                     },
                     "headline": {
@@ -22588,17 +22590,17 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "displayName": {
                       "nullable": true,
-                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                       "type": "string"
                     },
                     "headline": {
@@ -22946,17 +22948,17 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "displayName": {
                       "nullable": true,
-                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
                       "type": "string"
                     },
                     "headline": {
@@ -27588,7 +27590,7 @@
                                 },
                                 "name": {
                                   "type": "string",
-                                  "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                                  "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                                 },
                                 "avatarUrl": {
                                   "nullable": true,
@@ -28211,7 +28213,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -28775,7 +28777,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -29510,7 +29512,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -30529,7 +30531,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -31168,7 +31170,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -31807,7 +31809,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -32452,7 +32454,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -33048,7 +33050,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "avatarUrl": {
                             "nullable": true,
@@ -33376,7 +33378,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name, email and photo, `source` and `grantedAt`; an invited person shows only the email of the organization's invite. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.",
+        "description": "Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name, email and photo, `source` and `grantedAt`; an invited person shows only the name and the email of the organization's invite. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.",
         "parameters": [
           {
             "schema": {
@@ -33432,7 +33434,7 @@
                           },
                           "name": {
                             "type": "string",
-                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
+                            "description": "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`."
                           },
                           "email": {
                             "nullable": true,
@@ -41212,17 +41214,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -41289,17 +41291,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -41419,17 +41421,17 @@
                                     },
                                     "firstName": {
                                       "nullable": true,
-                                      "description": "Null for an invited person and when not set.",
+                                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                       "type": "string"
                                     },
                                     "lastName": {
                                       "nullable": true,
-                                      "description": "Null for an invited person and when not set.",
+                                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                       "type": "string"
                                     },
                                     "displayName": {
                                       "nullable": true,
-                                      "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                      "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                       "type": "string"
                                     },
                                     "headline": {
@@ -41846,17 +41848,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -41924,17 +41926,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -42394,17 +42396,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -42472,17 +42474,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -42941,17 +42943,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -43019,17 +43021,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -43459,17 +43461,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -43537,17 +43539,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -44024,17 +44026,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -44102,17 +44104,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -44542,17 +44544,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -44620,17 +44622,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -45060,17 +45062,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -45138,17 +45140,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -45578,17 +45580,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -45656,17 +45658,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -46118,17 +46120,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -46196,17 +46198,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -46634,17 +46636,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -46712,17 +46714,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -47171,17 +47173,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -47249,17 +47251,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -47712,17 +47714,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -47790,17 +47792,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -51936,12 +51938,12 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "email": {
@@ -52304,12 +52306,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -52929,12 +52931,12 @@
                     },
                     "firstName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "lastName": {
                       "nullable": true,
-                      "description": "Null for an invited person and when not set.",
+                      "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                       "type": "string"
                     },
                     "email": {
@@ -58449,7 +58451,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.",
+        "description": "Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the name and the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.",
         "parameters": [
           {
             "schema": {
@@ -58483,7 +58485,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
+            "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite."
           },
           {
             "schema": {
@@ -58548,12 +58550,12 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "email": {
@@ -64683,17 +64685,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -65316,17 +65318,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -65908,17 +65910,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -66487,17 +66489,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -67072,17 +67074,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -67679,17 +67681,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -68296,17 +68298,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -68881,17 +68883,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -69466,17 +69468,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -70059,17 +70061,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -70644,17 +70646,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -71229,17 +71231,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -71814,17 +71816,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -72399,17 +72401,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -73004,17 +73006,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -73611,17 +73613,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -74169,17 +74171,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -75499,17 +75501,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -76082,17 +76084,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -76697,17 +76699,17 @@
                                       },
                                       "firstName": {
                                         "nullable": true,
-                                        "description": "Null for an invited person and when not set.",
+                                        "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                         "type": "string"
                                       },
                                       "lastName": {
                                         "nullable": true,
-                                        "description": "Null for an invited person and when not set.",
+                                        "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                         "type": "string"
                                       },
                                       "displayName": {
                                         "nullable": true,
-                                        "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                        "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                         "type": "string"
                                       },
                                       "headline": {
@@ -76826,17 +76828,17 @@
                                         },
                                         "firstName": {
                                           "nullable": true,
-                                          "description": "Null for an invited person and when not set.",
+                                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                           "type": "string"
                                         },
                                         "lastName": {
                                           "nullable": true,
-                                          "description": "Null for an invited person and when not set.",
+                                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                           "type": "string"
                                         },
                                         "displayName": {
                                           "nullable": true,
-                                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                           "type": "string"
                                         },
                                         "headline": {
@@ -76963,17 +76965,17 @@
                                       },
                                       "firstName": {
                                         "nullable": true,
-                                        "description": "Null for an invited person and when not set.",
+                                        "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                         "type": "string"
                                       },
                                       "lastName": {
                                         "nullable": true,
-                                        "description": "Null for an invited person and when not set.",
+                                        "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                         "type": "string"
                                       },
                                       "displayName": {
                                         "nullable": true,
-                                        "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                        "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                         "type": "string"
                                       },
                                       "headline": {
@@ -77093,17 +77095,17 @@
                                         },
                                         "firstName": {
                                           "nullable": true,
-                                          "description": "Null for an invited person and when not set.",
+                                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                           "type": "string"
                                         },
                                         "lastName": {
                                           "nullable": true,
-                                          "description": "Null for an invited person and when not set.",
+                                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                           "type": "string"
                                         },
                                         "displayName": {
                                           "nullable": true,
-                                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                           "type": "string"
                                         },
                                         "headline": {
@@ -77243,17 +77245,17 @@
                                       },
                                       "firstName": {
                                         "nullable": true,
-                                        "description": "Null for an invited person and when not set.",
+                                        "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                         "type": "string"
                                       },
                                       "lastName": {
                                         "nullable": true,
-                                        "description": "Null for an invited person and when not set.",
+                                        "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                         "type": "string"
                                       },
                                       "displayName": {
                                         "nullable": true,
-                                        "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                        "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                         "type": "string"
                                       },
                                       "headline": {
@@ -77392,17 +77394,17 @@
                                         },
                                         "firstName": {
                                           "nullable": true,
-                                          "description": "Null for an invited person and when not set.",
+                                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                           "type": "string"
                                         },
                                         "lastName": {
                                           "nullable": true,
-                                          "description": "Null for an invited person and when not set.",
+                                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                           "type": "string"
                                         },
                                         "displayName": {
                                           "nullable": true,
-                                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                           "type": "string"
                                         },
                                         "headline": {
@@ -77831,17 +77833,17 @@
                                 },
                                 "firstName": {
                                   "nullable": true,
-                                  "description": "Null for an invited person and when not set.",
+                                  "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                   "type": "string"
                                 },
                                 "lastName": {
                                   "nullable": true,
-                                  "description": "Null for an invited person and when not set.",
+                                  "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                   "type": "string"
                                 },
                                 "displayName": {
                                   "nullable": true,
-                                  "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                  "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                   "type": "string"
                                 },
                                 "headline": {
@@ -78309,17 +78311,17 @@
                                 },
                                 "firstName": {
                                   "nullable": true,
-                                  "description": "Null for an invited person and when not set.",
+                                  "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                   "type": "string"
                                 },
                                 "lastName": {
                                   "nullable": true,
-                                  "description": "Null for an invited person and when not set.",
+                                  "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                   "type": "string"
                                 },
                                 "displayName": {
                                   "nullable": true,
-                                  "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                  "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                   "type": "string"
                                 },
                                 "headline": {
@@ -78534,17 +78536,17 @@
                                 },
                                 "firstName": {
                                   "nullable": true,
-                                  "description": "Null for an invited person and when not set.",
+                                  "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                   "type": "string"
                                 },
                                 "lastName": {
                                   "nullable": true,
-                                  "description": "Null for an invited person and when not set.",
+                                  "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                   "type": "string"
                                 },
                                 "displayName": {
                                   "nullable": true,
-                                  "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                  "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                   "type": "string"
                                 },
                                 "headline": {
@@ -78828,17 +78830,17 @@
                                   },
                                   "firstName": {
                                     "nullable": true,
-                                    "description": "Null for an invited person and when not set.",
+                                    "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                     "type": "string"
                                   },
                                   "lastName": {
                                     "nullable": true,
-                                    "description": "Null for an invited person and when not set.",
+                                    "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                     "type": "string"
                                   },
                                   "displayName": {
                                     "nullable": true,
-                                    "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                    "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                     "type": "string"
                                   },
                                   "headline": {
@@ -79482,17 +79484,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -79983,17 +79985,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -80432,17 +80434,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -81237,17 +81239,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -81656,17 +81658,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -82359,17 +82361,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -82834,17 +82836,17 @@
                           },
                           "firstName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
-                            "description": "Null for an invited person and when not set.",
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                             "type": "string"
                           },
                           "displayName": {
                             "nullable": true,
-                            "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                            "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                             "type": "string"
                           },
                           "headline": {
@@ -83571,17 +83573,17 @@
                               },
                               "firstName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "lastName": {
                                 "nullable": true,
-                                "description": "Null for an invited person and when not set.",
+                                "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                                 "type": "string"
                               },
                               "displayName": {
                                 "nullable": true,
-                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                                 "type": "string"
                               },
                               "headline": {
@@ -84017,17 +84019,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -85477,17 +85479,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -85931,17 +85933,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -86409,17 +86411,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -86838,17 +86840,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -87291,17 +87293,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {
@@ -87745,17 +87747,17 @@
                         },
                         "firstName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "lastName": {
                           "nullable": true,
-                          "description": "Null for an invited person and when not set.",
+                          "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
                           "type": "string"
                         },
                         "displayName": {
                           "nullable": true,
-                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "description": "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
                           "type": "string"
                         },
                         "headline": {

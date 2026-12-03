@@ -49,13 +49,23 @@ export type CommentInput = z.input<typeof commentSchema>;
 export const commentAuthorSchema = z
   .object({
     id: idSchema.describe('The org user id: the person in this organization.'),
-    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
-    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    firstName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the first name on the organization's own invite. Null when not set.",
+      ),
+    lastName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the last name on the organization's own invite. Null when not set.",
+      ),
     displayName: z
       .string()
       .nullable()
       .describe(
-        'The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.',
+        "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
       ),
     headline: z
       .string()
@@ -701,10 +711,14 @@ export const chatStateSchema = z
   .object({
     chatId: idSchema,
     unread: z.number().int().min(0).describe("The caller's unread messages in the chat."),
-    lastReadMessageId: idSchema.nullable().describe('The last message the caller read. Null before the first.'),
+    lastReadMessageId: idSchema
+      .nullable()
+      .describe('The last message the caller read. Null before the first.'),
     subscription: subscriptionDetailSchema
       .nullable()
-      .describe("The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed."),
+      .describe(
+        "The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed.",
+      ),
   })
   .strict();
 export type ChatState = z.output<typeof chatStateSchema>;
@@ -712,7 +726,9 @@ export type ChatState = z.output<typeof chatStateSchema>;
 export const chatStatesSchema = z
   .object({
     unread: chatUnreadSummarySchema,
-    chats: z.array(chatStateSchema).describe("The caller's state in each chat they are in in the community, by chat id."),
+    chats: z
+      .array(chatStateSchema)
+      .describe("The caller's state in each chat they are in in the community, by chat id."),
   })
   .strict();
 export type ChatStates = z.output<typeof chatStatesSchema>;

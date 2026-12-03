@@ -1850,6 +1850,8 @@ describe('AutomationsService permissions', () => {
       id: 'ivt_1',
       orgId: 'org-1',
       email: 'ivy@example.com',
+      firstName: null,
+      lastName: null,
       roleKey: 'admin',
       status: 'pending' as const,
       invitedBy: 'usr_2',

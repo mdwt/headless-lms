@@ -619,6 +619,73 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       });
     });
 
+    it("shows an invited person by the name on their invite only, and an active person by their own name", async () => {
+      const own = genId("organization");
+      const ownScope: QueryScope = { orgId: own, viewerId: "ou_viewer" };
+      const grace = genId("orgUser");
+      const noah = genId("orgUser");
+      const ella = genId("orgUser");
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Pottery', $1, $2)",
+        [own, owner],
+      );
+      const graceUser = await person(own, grace, "grace.pottery", ["Grace", "Hall"], "invited");
+      await pool.query("insert into user_profiles (user_id, display_name) values ($1, 'Gee')", [
+        graceUser,
+      ]);
+      await person(own, noah, "noah.pottery", ["Noah", "Hill"], "invited");
+      await person(own, ella, "ella.pottery", ["Ella", "Stone"]);
+      const invited = async (
+        email: string,
+        names: [string | null, string | null],
+        status: "pending" | "accepted",
+      ) =>
+        pool.query(
+          "insert into invites (org_id, id, email, first_name, last_name, role, status, invited_by) values ($1, $2, $3, $4, $5, 'member', $6, $7)",
+          [own, genId("invite"), email, names[0], names[1], status, owner],
+        );
+      await invited(emailOf("grace.pottery"), ["Gracie", "Lane"], "pending");
+      await invited(emailOf("noah.pottery"), [null, null], "pending");
+      await invited(emailOf("ella.pottery"), ["Ellie", "Brook"], "accepted");
+      const badge = async (orgUserId: string) =>
+        (
+          await drizzle(pool).execute<{
+            first_name: string | null;
+            last_name: string | null;
+            display_name: string | null;
+          }>(
+            sql`select * from ${personBadge(orgRoleSet().defaults, sql`${own}`, sql`${orgUserId}`, sql`null`)} b`,
+          )
+        ).rows[0];
+      const search = async (text: string) =>
+        (await queries.listPeople({ page: 1, pageSize: 20, search: text }, ownScope)).rows.map(
+          (row) => row.id,
+        );
+
+      const rows = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows;
+      expect(rows.map((row) => [row.id, row.firstName, row.lastName])).toEqual([
+        [ella, "Ella", "Stone"],
+        [grace, "Gracie", "Lane"],
+        [noah, null, null],
+      ]);
+      expect(await badge(grace)).toMatchObject({
+        first_name: "Gracie",
+        last_name: "Lane",
+        display_name: "Gracie Lane",
+      });
+      expect(await badge(noah)).toMatchObject({
+        first_name: null,
+        last_name: null,
+        display_name: null,
+      });
+      expect(await badge(ella)).toMatchObject({ first_name: "Ella", display_name: "Ella Stone" });
+      expect(await search("gracie lane")).toEqual([grace]);
+      expect(await search("hall")).toEqual([]);
+      expect(await search("gee")).toEqual([]);
+      expect(await search("hill")).toEqual([]);
+      expect(await search("brook")).toEqual([]);
+    });
+
     it("leaves out people an active grant opens the item to, directly or through a bundle", async () => {
       expect(shown((await list({ withoutAccessTo: items.basics })).rows)).toEqual([
         "Emma",

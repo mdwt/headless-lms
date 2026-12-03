@@ -1041,7 +1041,7 @@ export const eventAttendeeSchema = z
     name: z
       .string()
       .describe(
-        'The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.',
+        "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.",
       ),
     email: z
       .string()
