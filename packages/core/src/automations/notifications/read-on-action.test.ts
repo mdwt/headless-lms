@@ -89,7 +89,7 @@ function build(marked = 1, unread: string[] = ['msg_later', 'msg_early', 'msg_re
   return { handler, markReadAbout, appended };
 }
 
-const accepted = (status: 'open' | 'pending', previousStatus?: string) =>
+const accepted = (status: 'open' | 'pending' | 'closed', previousStatus?: string) =>
   ready(
     discussionEvents.chatUpdated.make({ orgId: ORG, data: { ...CHAT, status } }),
     previousStatus ? { actorId: 'ou_sarah', previousStatus } : { actorId: 'ou_sarah' },
@@ -130,6 +130,17 @@ describe('NotificationReadOnAction', () => {
         data: { userId: 'usr_sarah', notificationId: null, marked: 1 },
       }),
     ]);
+  });
+
+  it('marks the message request read when the recipient declines it', async () => {
+    const { handler, markReadAbout } = build();
+    await handler.handle(accepted('closed', 'pending'));
+    expect(markReadAbout).toHaveBeenCalledWith(
+      ORG,
+      'usr_sarah',
+      { type: 'chat.request', subject: { type: 'chat', id: 'cht_1' } },
+      NOW,
+    );
   });
 
   it('marks the space invitation read when the person accepts it', async () => {
