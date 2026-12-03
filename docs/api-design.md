@@ -43,15 +43,16 @@ CQRS doesn't replace or add to the architecture. It is a named pattern used insi
 
 | Layer | Answers | In Headless LMS |
 | --- | --- | --- |
-| **DDD** | How is the system split? | Bounded contexts: identity, organizations, content, entitlements, progress, discussion, assets, automations, integrations and reporting. Each context owns a fixed set of Postgres tables and its aggregates. |
-| **Hexagonal** | How does each context connect to the outside? | The core defines **ports**, which are TypeScript interfaces. **Adapters** implement them or call them. **Driving adapters** call into the core: HTTP routes, the CLI, MCP and workers. **Driven adapters** are called by the core: the database adapter (repositories and queries), Better Auth, storage and email. |
+| **DDD** | How is the system split? | Bounded contexts: identity, organizations, content, entitlements, progress, discussion, assets, automations, integrations and reporting. Each context owns a fixed set of Postgres tables and its aggregates. Three stores are shared: the settings table, the credential store and the event outbox. |
+| **Hexagonal** | How does each context connect to the outside? | The core defines **ports**, which are TypeScript interfaces. **Adapters** implement them or call them. **Driving adapters** call into the core: HTTP routes, MCP tools and workers. The CLI runs the database migrations and calls neither. **Driven adapters** are called by the core: the database adapter (repositories and queries), Better Auth, storage and email. |
 | **CQRS (light)** | How do reads and writes work inside a context? | **Commands** go through the domain: service → repository port → aggregate → save. **Queries** go straight to SQL through a query port and return DTOs. Both use the same database and the same tables. |
 
 ```mermaid
 flowchart LR
   subgraph DRIVING["Driving adapters"]
     HTTP["HTTP routes"]
-    CLI["CLI / MCP / workers"]
+    MCP["MCP tools"]
+    WRK["Workers"]
   end
   subgraph CORE["Core: one bounded context, e.g. organizations"]
     direction TB
@@ -69,10 +70,11 @@ flowchart LR
     BA["Auth adapter"]
   end
   PG[("Database")]
-  HTTP -->|"POST / PATCH / DELETE"| SVC
+  HTTP -->|"POST / PUT / PATCH / DELETE"| SVC
   HTTP -->|GET| QP
-  CLI --> SVC
-  CLI --> QP
+  MCP --> SVC
+  MCP --> QP
+  WRK --> SVC
   RP -.implemented by.-> DBR
   QP -.implemented by.-> DBQ
   DBR --> PG
@@ -84,7 +86,7 @@ flowchart LR
 
 **Commands** change state, like "invite member" or "complete lesson". They go through the domain: they load the aggregate, check the rules, save, and maybe emit an event. They're where the invariants live, so they stay strictly inside one context.
 
-**Queries** only read, like "list team members with names". They have no rules to protect, so they don't need aggregates. They can be one SQL statement that joins whatever it needs and returns a flat DTO shaped for the caller.
+**Queries** only read, like "list team members with names". They have no rules to protect, so they don't need aggregates. A query is one SQL statement that joins whatever it needs and returns a flat DTO shaped for the caller.
 
 In practice, the light version is just that split in the same database, with the same tables.
 
@@ -131,6 +133,8 @@ INSERT INTO users (id, email) VALUES ($1, $2);
 UPDATE org_users SET status = 'active' WHERE org_id = $1 AND id = $2;
 ```
 
+**Shared stores.** Three tables belong to no single context. The settings table holds one row per organization, namespace and scope, and a context writes only the rows of its own namespace. The credential store holds secrets that integrations and automations write through the credential store port and reference by id. The event outbox receives every context's events, appended in the command's own transaction. A context writes a shared store only through its port and only its own rows.
+
 ### Rule 2: contexts refer to each other's records by ID
 
 **Rule.** When a record refers to a record that belongs to another context, it stores that record's ID and nothing else. It never holds the other record itself or a copy of it. Domain code never reads another context's data through that context's repository or tables.
@@ -161,6 +165,8 @@ Reads are allowed to cross the boundary that writes can't. A query that returns 
 Because the join happens in the database, a query doesn't have to fetch IDs and look the rest up through another context's service just to respect a context boundary, and the database can filter, sort and page the complete result. A list or a page of data for a caller is always a query, never a repository method.
 
 Like every other statement in the API, a query reads the rows of one org only.
+
+A query is one SQL statement. Every join, filter, search, sort and the page are in it, and the total of a list comes from the same statement or from a count over the same matched rows. Nothing is filtered, sorted, merged or paged after the rows come back, and a query makes no second read to fill in a row. What SQL cannot produce, such as a signed file link, is applied to the columns the statement already returned.
 
 **Allowed.** A list of grants with each course's title, in one statement:
 
@@ -231,8 +237,9 @@ What the foreign key should do depends on what the row means without its parent.
 
 > Commands stay inside one context and go through its domain. Queries may join across contexts, but they never write and hold no business rules.
 
-- A POST, PATCH or DELETE calls one context's command. That command writes only its own context's tables.
-- A GET calls one query. The query may join any context's tables in SQL.
+- A POST, PUT, PATCH or DELETE route, and an MCP tool that writes, calls one context's command. That command writes only its own context's tables.
+- A GET route, and an MCP tool that reads, calls one query and no service. The query may join any context's tables in SQL.
+- `pnpm lint` checks both, and names each route or tool that is an exception with its reason.
 - Queries contain no INSERT, UPDATE or DELETE.
 
 ## How this looks in the API
@@ -241,7 +248,7 @@ Giving every context a query side raises a few practical questions. How does a r
 
 ### One version of each resource
 
-There aren't two versions of each resource. The split follows the HTTP method instead: a GET goes to a query, and a POST, PATCH or DELETE goes to the service. Each GET endpoint returns whatever shape that resource should have for API callers, which is the enriched one, with the related data already joined in. So there's no separate "raw" list next to an "enriched" list.
+There aren't two versions of each resource. The split follows the HTTP method instead: a GET goes to a query, and a POST, PUT, PATCH or DELETE goes to the service. An MCP tool follows the same split by whether it reads or writes. Each GET endpoint returns whatever shape that resource should have for API callers, which is the enriched one, with the related data already joined in. So there's no separate "raw" list next to an "enriched" list.
 
 Here's how it looks for the people in an org:
 
@@ -254,11 +261,35 @@ DELETE /api/organizations/people/:orgUserId  → route → organizations service
 
 A command usually returns just the ID, or the result of a query read afterwards.
 
+### A read is whole or refused
+
+A read is either allowed or refused: 403 for a missing permission, 404 for an item the caller cannot see. When it is allowed it returns every field of its shape with its real value. A field is null only when the value itself is absent. Data some callers may see and others not is a different read with its own permission, for example moderation flags through the flags list or a person's email through the people reads, never a nullable field on a shared shape.
+
 ### Who calls a query
 
-Queries aren't only for front ends. Anything outside the core that reads goes through queries, including the web app, the native apps, the SDK, the CLI and MCP.
+Queries aren't only for front ends. Anything that reads data to show it goes through queries: the web apps and the SDK through the HTTP API, MCP tools, and the live chat stream, which reads each chat and message it pushes through the chats queries as the stream's viewer.
 
 The one thing that never uses them is domain code making a decision. If `removePerson` needs to check whether the person is the owner, it loads the aggregate through the repository, not a query's DTO. So the line isn't front end versus back end. It's reading to show versus reading to decide.
+
+### Who may call a query
+
+Each query port has an access table with one entry per query. The entry receives the caller and the query's arguments, checks the permission on the caller, and returns the scope the SQL filters on: the organization, the caller, and what this caller may see, such as the content items they hold a read permission on. The query runs with that scope and nothing else about the caller. The permission is decided in the access entry only; the SQL, the route and the MCP tool decide nothing about it. A port method without an access entry does not compile, and routes and tools reach a query only through its guarded form, which takes the caller where the port takes the scope.
+
+### Not visible is not found
+
+A permission the caller lacks outright is a 403 from the access entry. Inside the permission, what the caller may see is a condition in the SQL. A single item that fails it is answered as not found, the same as an item that does not exist. A list leaves such rows out, and a list read under one parent, such as a community's chats, answers not found when the caller may not see the parent. The answer never says whether a hidden item exists.
+
+### Whose permission a read evaluates
+
+The caller's permissions come from the actor through the scope; the SQL only compares ids against what the scope says the caller holds. Another person's standing, when a count or a list needs it, such as who counts as a member of a community, is computed in SQL by shared fragments. These fragments, and the ones that decide which items an active grant opens, mirror the rules of the organizations and entitlements contexts. They are the only core rules written a second time on the query side, and a Postgres test holds each fragment to the same answers as the core.
+
+### What a query implementation is given
+
+A query implementation takes the database and a small set of core ports for what SQL cannot produce: a signed or public file link for a key the statement returned, the post file links built on those, a code catalog such as the role definitions or the notification categories, and a parser for a stored body. It applies them to the columns the statement already returned. It never takes a service, a repository or another query, and never reads the database through them.
+
+### Reads that are not queries
+
+A GET that returns no stored data of an organization is not a query, and the lint rule names it as an exception with its reason. These are: a code catalog (the permissions, the automation actions and triggers, the notification types); the caller's own permissions as resolved for the request; the installation's configuration (the integrations and notification channels it is set up with, the push providers); data that lives in the auth provider or the credential store, which no query reads (connected apps, API keys, a webhook secret); a lookup before sign-in or without an organization caller (an app by its domain, an invite by its token, the platform's organization lookup); and a stream. A write that returns a secret once (a new API key, a rotated webhook secret), a write with no organization caller to read the result as (creating an organization, the platform creating one), and a write that returns an outcome rather than a resource (an acceptance, an action's answer, whether a report completed an activity) read nothing back. Anything else that reads an organization's data is a query.
 
 ## In short
 

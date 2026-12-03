@@ -9,6 +9,7 @@ see root level package.json
 ## Architecture
 
 - Read [this](docs/architecture.md)
+- How commands and queries are built is [the API design](docs/api-design.md). That doc is the source of truth for reads and writes.
 - Don't make edits to this file unless explicitly told so.
 
 ### Domain docs
