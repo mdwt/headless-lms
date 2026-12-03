@@ -16,12 +16,7 @@ import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
-import {
-  defaultRoleCte,
-  holdsTeamRole,
-  personCtes,
-  roleCte,
-} from "./sql.js";
+import { defaultRoleCte, holdsTeamRole, personCtes, roleCte } from "./sql.js";
 import type { OrganizationsQueryPorts } from "../organizations.js";
 import { textArray, toDate } from "../../sql/values.js";
 
@@ -111,7 +106,9 @@ function orderingOf(sort: PeopleSort | undefined): Ordering {
     case "status":
       return { by: sql`m.status ${direction}, ${byName}` };
     case "joinedAt":
-      return { by: sql`m.joined_at ${direction} nulls last, ${byName}` };
+      return {
+        by: sql`(m.status = 'invited'), m.joined_at ${direction} nulls last, m.invited_at ${direction} nulls last, ${byName}`,
+      };
     case "invitedAt":
       return { by: sql`m.invited_at ${direction} nulls last, ${byName}` };
     case "entitlementCount":
