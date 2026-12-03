@@ -1,5 +1,11 @@
 # @headless-lms/core
 
+## 0.18.0
+
+### Minor Changes
+
+- [#190](https://github.com/mdwt/headless-lms/pull/190) [`e933c7d`](https://github.com/mdwt/headless-lms/commit/e933c7d35de0a7603e0e593722fff1d8fbfda43a) Thanks [@mdwt](https://github.com/mdwt)! - Creating an organization with the platform key takes `platformAccount`: the first name, last name and email the platform account has in that organization. Inside the organization the platform account is shown by that name wherever a person is named, such as the people list, post and comment authors, chats, notifications and emails, and its emails about the organization go to that address. `PATCH /api/platform/organizations/{orgId}` changes it. `notificationEmail` is removed.
+
 ## 0.17.0
 
 ### Minor Changes
