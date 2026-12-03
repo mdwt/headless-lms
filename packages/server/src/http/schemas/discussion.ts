@@ -176,7 +176,9 @@ export const CommentsQuery = ListQuery.extend({
     .trim()
     .max(200)
     .optional()
-    .describe('Keeps comments whose text contains this, ignoring case.'),
+    .describe(
+      "Keeps comments whose text, or whose author's first name, last name, full name or display name, contains this, ignoring case.",
+    ),
   sort: commentsSortSchema
     .optional()
     .describe(

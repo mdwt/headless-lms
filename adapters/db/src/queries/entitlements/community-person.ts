@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
 import { contains } from "../../sql/contains.js";
-import { personBadges } from "../organizations/sql.js";
+import { personBadges, personNameMatches } from "../organizations/sql.js";
 import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 export type CommunityPersonRecord = {
@@ -55,10 +55,7 @@ export function toCommunityPerson(
 
 export function personMatches(person: SQL, search: string): SQL {
   return sql`(
-    ${contains(sql`${person}.first_name`, search)}
-    or ${contains(sql`${person}.last_name`, search)}
-    or ${contains(sql`concat_ws(' ', ${person}.first_name, ${person}.last_name)`, search)}
-    or ${contains(sql`${person}.display_name`, search)}
+    ${personNameMatches(person, search)}
     or ${contains(sql`${person}.email`, search)}
   )`;
 }

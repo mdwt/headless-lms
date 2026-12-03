@@ -873,6 +873,18 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(basics.total).toBe(11);
     });
 
+    it("matches the author's first, last and full name but not their email", async () => {
+      const first = await moderated(as.sarah, { search: " EMM " });
+      const last = await moderated(as.sarah, { search: "stone" });
+      const full = await moderated(as.sarah, { search: "emma stone" });
+      const email = await moderated(as.sarah, { search: emailOf("emma") });
+
+      expect(labels(first.rows)).toEqual(["c5a", "c4", "c3a", "c2", "c1b"]);
+      expect(labels(last.rows)).toEqual(labels(first.rows));
+      expect(labels(full.rows)).toEqual(labels(first.rows));
+      expect(email.total).toBe(0);
+    });
+
     it("sorts by date, status and the title of what the comment is on", async () => {
       const oldest = await moderated(as.sarah, { sort: "createdAt" });
       const byStatus = await moderated(as.sarah, { sort: "status" });

@@ -16692,7 +16692,7 @@ export type ListCommentsData = {
      */
     pageSize?: number;
     /**
-     * Keeps comments whose text contains this, ignoring case.
+     * Keeps comments whose text, or whose author's first name, last name, full name or display name, contains this, ignoring case.
      */
     search?: string;
     /**
