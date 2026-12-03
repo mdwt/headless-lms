@@ -125,7 +125,7 @@ const cases: ToolCase[] = [
     reads: getPost,
   },
   {
-    tool: 'dismiss_post_flags',
+    tool: 'resolve_post_flags',
     args: { postId: 'pst_1', resolution: 'dismissed' },
     service: 'posts.resolveFlags',
     expected: ['pst_1', 'dismissed', OWNER],
@@ -154,7 +154,7 @@ const cases: ToolCase[] = [
     reads: getPost,
   },
   {
-    tool: 'dismiss_message_flags',
+    tool: 'resolve_message_flags',
     args: { messageId: 'msg_1', resolution: 'dismissed' },
     service: 'chats.resolveMessageFlags',
     expected: ['msg_1', 'dismissed', OWNER],
@@ -190,10 +190,10 @@ describe('community moderation tools', () => {
       ['list_posts', 'read', true, false],
       ['get_post', 'read', true, false],
       ['approve_post', 'write', true, false],
-      ['dismiss_post_flags', 'write', true, false],
+      ['resolve_post_flags', 'write', true, false],
       ['remove_post', 'destructive', true, false],
       ['restore_post', 'write', true, false],
-      ['dismiss_message_flags', 'write', true, false],
+      ['resolve_message_flags', 'write', true, false],
       ['lock_chat', 'destructive', true, false],
       ['unlock_chat', 'write', true, false],
     ]);

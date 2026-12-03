@@ -205,7 +205,7 @@ export const organizationTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'invite_person',
+    name: 'create_invite',
     title: 'Invite person',
     description:
       'Invite someone by email with an org role (default member). Needs people:write and every permission the role holds. They exist as an invited person at once, and are returned as get_person reads them.',

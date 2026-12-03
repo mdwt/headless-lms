@@ -17,7 +17,7 @@ describe('mcp catalogue', () => {
   });
 
   it('describes each input field with its type and whether it is required', () => {
-    const grant = mcpCatalogue().tools.find((tool) => tool.name === 'grant_access');
+    const grant = mcpCatalogue().tools.find((tool) => tool.name === 'grant_entitlement');
     expect(grant?.fields.find((field) => field.name === 'expiresAt')).toMatchObject({
       required: true,
       type: 'date-time | null',
@@ -35,8 +35,8 @@ describe('mcp catalogue', () => {
     for (const field of ['levels', 'team', 'permissions']) {
       expect(described('update_role', field), field).toEqual(expect.any(String));
     }
-    expect(described('invite_person', 'roleKey')).toEqual(expect.any(String));
-    expect(described('invite_person', 'sendEmail')).toEqual(expect.any(String));
+    expect(described('create_invite', 'roleKey')).toEqual(expect.any(String));
+    expect(described('create_invite', 'sendEmail')).toEqual(expect.any(String));
     expect(described('set_org_role', 'roleKey')).toEqual(expect.any(String));
     expect(described('assign_role', 'roleKey')).toEqual(expect.any(String));
   });
