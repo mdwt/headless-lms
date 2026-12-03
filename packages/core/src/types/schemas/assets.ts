@@ -77,16 +77,7 @@ export type AssetListItem = z.infer<typeof assetListItemSchema>;
 export const assetDetailSchema = assetListItemSchema;
 export type AssetDetail = z.infer<typeof assetDetailSchema>;
 
-export const assetUseKindSchema = z.enum([
-  'thumbnail',
-  'file',
-  'cover',
-  'background',
-  'icon',
-  'body',
-  'attachment',
-  'profile_photo',
-]);
+export const assetUseKindSchema = z.enum(['thumbnail', 'file', 'cover', 'background', 'icon']);
 export type AssetUseKind = z.infer<typeof assetUseKindSchema>;
 
 export const assetUseItemTypeSchema = z.enum([
@@ -96,14 +87,13 @@ export const assetUseItemTypeSchema = z.enum([
   'event',
   'space',
   'activity',
-  'post',
 ]);
 export type AssetUseItemType = z.infer<typeof assetUseItemTypeSchema>;
 
 export const assetUseSchema = z
   .object({
     kind: assetUseKindSchema.describe(
-      'How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover` of a space or post; `background` or `icon` of a space; `body` when a post shows it in its body; `attachment` of a chat message; `profile_photo` of a person.',
+      'How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover`, `background` or `icon` of a space.',
     ),
     item: z
       .object({
@@ -113,14 +103,11 @@ export const assetUseSchema = z
         parentId: idSchema
           .nullable()
           .describe(
-            'The course a lesson belongs to, the community a space or post belongs to. Null for a course, download, community or event.',
+            'The course a lesson belongs to, the community a space belongs to. Null for a course, download, community or event.',
           ),
       })
       .strict()
-      .nullable()
-      .describe(
-        'The item that uses the file. Null for a chat message attachment and a profile photo, which are reported by kind only.',
-      ),
+      .describe('The item that uses the file.'),
   })
   .strict();
 export type AssetUse = z.infer<typeof assetUseSchema>;

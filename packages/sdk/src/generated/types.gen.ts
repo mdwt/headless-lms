@@ -25463,25 +25463,17 @@ export type ListAssetUsesResponses = {
    */
   200: Array<{
     /**
-     * How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover` of a space or post; `background` or `icon` of a space; `body` when a post shows it in its body; `attachment` of a chat message; `profile_photo` of a person.
+     * How the file is used: `thumbnail` of a course, download, community or event; `file` of a lesson, download or event; `cover`, `background` or `icon` of a space.
      */
-    kind:
-      | "thumbnail"
-      | "file"
-      | "cover"
-      | "background"
-      | "icon"
-      | "body"
-      | "attachment"
-      | "profile_photo";
+    kind: "thumbnail" | "file" | "cover" | "background" | "icon";
     /**
-     * The item that uses the file. Null for a chat message attachment and a profile photo, which are reported by kind only.
+     * The item that uses the file.
      */
     item: {
       /**
        * What the item is. `activity` is a lesson.
        */
-      type: "course" | "download" | "community" | "event" | "space" | "activity" | "post";
+      type: "course" | "download" | "community" | "event" | "space" | "activity";
       /**
        * The id of the item.
        */
@@ -25491,10 +25483,10 @@ export type ListAssetUsesResponses = {
        */
       title: string;
       /**
-       * The course a lesson belongs to, the community a space or post belongs to. Null for a course, download, community or event.
+       * The course a lesson belongs to, the community a space belongs to. Null for a course, download, community or event.
        */
       parentId: string | null;
-    } | null;
+    };
   }>;
 };
 

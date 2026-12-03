@@ -10,6 +10,7 @@ export { UPLOADS_REMOVE_UNATTACHED_JOB, assetsJobs, assetsRecurringJobs } from '
 export type {
   AssetFiles,
   AssetUsageReader,
+  AssetUseReader,
   AssetsService,
   AssetsRepository,
   ContentTypeReader,

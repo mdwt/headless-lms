@@ -289,41 +289,6 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
     expect(await content.assetUses(otherOrg, file.courseThumb)).toEqual([]);
   });
 
-  it("discussion reports posts by title and message attachments by kind only", async () => {
-    expect(await discussion.assetUses(org, file.postCover)).toEqual([
-      {
-        kind: "cover",
-        item: { type: "post", id: expect.any(String), title: "Kiln day", parentId: community },
-      },
-    ]);
-    expect(await discussion.assetUses(org, file.bodyImage)).toEqual([
-      {
-        kind: "body",
-        item: { type: "post", id: expect.any(String), title: "Glazes", parentId: community },
-      },
-    ]);
-    const second = genId("message");
-    await pool.query(
-      "insert into messages (org_id, id, community_id, chat_id, org_user_id, body) values ($1, $2, $3, $4, $5, 'again')",
-      [org, second, community, chat, sarah],
-    );
-    await pool.query(
-      "insert into message_attachments (org_id, community_id, message_id, asset_id) values ($1, $2, $3, $4)",
-      [org, community, second, file.attachment],
-    );
-    expect(await discussion.assetUses(org, file.attachment)).toEqual([
-      { kind: "attachment", item: null },
-    ]);
-    expect(await discussion.assetUses(org, file.unused)).toEqual([]);
-  });
-
-  it("identity reports a profile photo by kind only, in its own org", async () => {
-    expect(await identity.assetUses(org, file.photo)).toEqual([
-      { kind: "profile_photo", item: null },
-    ]);
-    expect(await identity.assetUses(org, otherOrgPhoto)).toEqual([]);
-  });
-
   it("the sweep removes only the old member upload nothing uses", async () => {
     const storage: ObjectStorage = {
       uploadExpirySeconds: 300,
@@ -342,6 +307,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       uow,
       content: () => content,
       usage: () => [content, discussion, identity],
+      uses: () => content,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
     });

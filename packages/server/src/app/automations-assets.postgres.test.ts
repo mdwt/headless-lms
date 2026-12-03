@@ -624,11 +624,11 @@ describe.skipIf(!url)(
         expect(refused.statusCode).toBe(409);
         expect(refused.json()).toEqual({
           error: 'conflict',
-          message: "This file is used as a profile photo, so it can't be deleted.",
+          message: 'This file is still in use',
         });
         const uses = await call(james, 'GET', `/api/assets/${photo.id}/uses`);
         expect(uses.statusCode).toBe(200);
-        expect(uses.json()).toEqual([{ kind: 'profile_photo', item: null }]);
+        expect(uses.json()).toEqual([]);
         expect((await call(sarah, 'GET', `/api/assets/${photo.id}/uses`)).json()).toEqual(
           uses.json(),
         );

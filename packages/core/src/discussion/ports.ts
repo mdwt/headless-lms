@@ -3,7 +3,6 @@
 // Outbound: the persistence contract the repository fulfils.
 import type {
   Activity,
-  AssetUse,
   Chat,
   ChatDetail,
   ChatLiveEvent,
@@ -78,7 +77,6 @@ export interface DiscussionService {
     target: { postId: string } | { activityId: string },
   ): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
 }
 
 export interface ContentAccessReader {
@@ -172,7 +170,6 @@ export interface DiscussionRepository {
   unbookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
   findOpenPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
   resolvePostFlags(

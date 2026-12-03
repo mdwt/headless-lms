@@ -11,7 +11,6 @@ import type {
   ReactionChange,
 } from "@headless-lms/core/discussion";
 import type {
-  AssetUse,
   Chat,
   ChatUser,
   Comment,
@@ -164,10 +163,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
 
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return postQueries.assetsInUse(this.db, orgId, assetIds);
-  }
-
-  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
-    return postQueries.assetUses(this.db, orgId, assetId);
   }
 
   insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null> {

@@ -417,6 +417,7 @@ export async function buildContainer(
     })),
     content: () => content,
     usage: () => [content, discussion, identity],
+    uses: () => content,
     memberImageMaxBytes: config.memberImageMaxBytes,
     memberFileMaxBytes: config.memberFileMaxBytes,
     logger: assetsLogger,

@@ -239,7 +239,7 @@ export class DrizzleContentRepository implements ContentRepository {
   async assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
     const result = await this.db.execute<{
       kind: AssetUse["kind"];
-      type: NonNullable<AssetUse["item"]>["type"];
+      type: AssetUse["item"]["type"];
       id: string;
       title: string | null;
       parent_id: string | null;

@@ -7,7 +7,6 @@ import type { Comment, CommentFlag, CommentSettings } from './model.js';
 import type {
   Activity,
   ActivitySettings,
-  AssetUse,
   CommentFlagResolution,
   Post,
   SpaceAggregate,
@@ -764,9 +763,5 @@ export class DiscussionServiceImpl implements DiscussionService {
 
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return this.repo.assetsInUse(orgId, assetIds);
-  }
-
-  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
-    return this.repo.assetUses(orgId, assetId);
   }
 }

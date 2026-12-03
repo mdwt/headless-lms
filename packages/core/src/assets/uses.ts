@@ -9,31 +9,19 @@ const ITEM_NOUN: Record<AssetUseItemType, string> = {
   event: 'event',
   space: 'space',
   activity: 'lesson',
-  post: 'post',
 };
 
-function itemPhrase(item: NonNullable<AssetUse['item']>): string {
+function itemPhrase(item: AssetUse['item']): string {
   const noun = ITEM_NOUN[item.type];
   const title = item.title.trim();
   return title ? `the ${noun} "${title}"` : `an untitled ${noun}`;
 }
 
 export function describeUse(use: AssetUse): string {
-  if (use.kind === 'attachment') {
-    return 'in a chat message';
-  }
-  if (use.kind === 'profile_photo') {
-    return 'as a profile photo';
-  }
-  if (!use.item) {
-    return 'elsewhere';
-  }
   const item = itemPhrase(use.item);
   switch (use.kind) {
     case 'file':
       return `as a file in ${item}`;
-    case 'body':
-      return `in the body of ${item}`;
     default:
       return `as the ${use.kind} of ${item}`;
   }

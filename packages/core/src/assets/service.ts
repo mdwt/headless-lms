@@ -13,6 +13,7 @@ import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 import type { Asset, AssetKind, RequestUploadInput } from './model.js';
 import type {
   AssetUsageReader,
+  AssetUseReader,
   AssetsRepository,
   AssetsService,
   AssetsUnitOfWork,
@@ -83,6 +84,7 @@ export type AssetsServiceParams = {
   uow: AssetsUnitOfWork;
   content: () => ContentTypeReader;
   usage: () => AssetUsageReader[];
+  uses: () => AssetUseReader;
   memberImageMaxBytes: number;
   memberFileMaxBytes: number;
   /** Lifetime of a file link, seconds, from when the read signs it. */
@@ -95,6 +97,7 @@ export class AssetsServiceImpl implements AssetsService {
   private readonly uow: AssetsUnitOfWork;
   private readonly content: () => ContentTypeReader;
   private readonly usage: () => AssetUsageReader[];
+  private readonly uses: () => AssetUseReader;
   private readonly memberImageMaxBytes: number;
   private readonly memberFileMaxBytes: number;
   private readonly logger: Logger;
@@ -115,6 +118,7 @@ export class AssetsServiceImpl implements AssetsService {
     this.uow = params.uow;
     this.content = params.content;
     this.usage = params.usage;
+    this.uses = params.uses;
     this.memberImageMaxBytes = params.memberImageMaxBytes;
     this.memberFileMaxBytes = params.memberFileMaxBytes;
     this.logger = params.logger ?? noopLogger;
@@ -370,16 +374,17 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   private async refuseInUse(orgId: string, assetId: string): Promise<void> {
-    const uses = await this.assetUses(orgId, assetId);
-    if (uses.length > 0) {
-      throw new ConflictError(inUseMessage(uses));
+    const used = await Promise.all(
+      this.usage().map((reader) => reader.assetsInUse(orgId, [assetId])),
+    );
+    if (used.some((ids) => ids.includes(assetId))) {
+      const uses = await this.assetUses(orgId, assetId);
+      throw new ConflictError(uses.length > 0 ? inUseMessage(uses) : 'This file is still in use');
     }
   }
 
-  async assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
-    return (
-      await Promise.all(this.usage().map((reader) => reader.assetUses(orgId, assetId)))
-    ).flat();
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return this.uses().assetUses(orgId, assetId);
   }
 
   private async requireReach(asset: Asset, actor: Actor): Promise<void> {

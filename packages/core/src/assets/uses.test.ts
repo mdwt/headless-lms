@@ -24,15 +24,6 @@ describe('the refusal names where a file is used', () => {
     );
   });
 
-  it('names private uses by kind only', () => {
-    expect(
-      inUseMessage([
-        { kind: 'attachment', item: null },
-        { kind: 'profile_photo', item: null },
-      ]),
-    ).toBe("This file is used in a chat message and as a profile photo, so it can't be deleted.");
-  });
-
   it('names the first three and counts the rest', () => {
     expect(
       inUseMessage([
@@ -43,10 +34,13 @@ describe('the refusal names where a file is used', () => {
           item: { type: 'space', id: 'spc_1', title: 'General', parentId: 'cmt_1' },
         },
         {
-          kind: 'body',
-          item: { type: 'post', id: 'pst_1', title: 'Kiln day', parentId: 'cmt_1' },
+          kind: 'background',
+          item: { type: 'space', id: 'spc_1', title: 'General', parentId: 'cmt_1' },
         },
-        { kind: 'attachment', item: null },
+        {
+          kind: 'thumbnail',
+          item: { type: 'event', id: 'evt_1', title: 'Open day', parentId: null },
+        },
       ]),
     ).toBe(
       'This file is used as the thumbnail of the course "Intro to Sales", as a file in the lesson "Week 1", as the cover of the space "General" and 2 other places, so it can\'t be deleted.',
@@ -59,7 +53,10 @@ describe('the refusal names where a file is used', () => {
         course,
         { kind: 'file', item: { type: 'activity', id: 'act_2', title: ' ', parentId: 'crs_1' } },
         { kind: 'icon', item: { type: 'space', id: 'spc_1', title: 'General', parentId: 'cmt_1' } },
-        { kind: 'profile_photo', item: null },
+        {
+          kind: 'thumbnail',
+          item: { type: 'event', id: 'evt_1', title: 'Open day', parentId: null },
+        },
       ]),
     ).toBe(
       'This file is used as the thumbnail of the course "Intro to Sales", as a file in an untitled lesson, as the icon of the space "General" and 1 other place, so it can\'t be deleted.',

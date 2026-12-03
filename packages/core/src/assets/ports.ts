@@ -62,6 +62,9 @@ export interface ContentTypeReader {
 
 export interface AssetUsageReader {
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+}
+
+export interface AssetUseReader {
   assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
 }
 

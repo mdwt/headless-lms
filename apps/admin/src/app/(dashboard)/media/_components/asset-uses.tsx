@@ -9,7 +9,7 @@ import type { AssetUse } from "@/lib/api/types";
 
 import { listAssetUsesAction } from "../actions";
 
-type Item = NonNullable<AssetUse["item"]>;
+type Item = AssetUse["item"];
 
 const ITEM_LABEL: Record<Item["type"], string> = {
   course: "Course",
@@ -18,7 +18,6 @@ const ITEM_LABEL: Record<Item["type"], string> = {
   event: "Event",
   space: "Space",
   activity: "Lesson",
-  post: "Post",
 };
 
 const KIND_LABEL: Record<AssetUse["kind"], string> = {
@@ -27,9 +26,6 @@ const KIND_LABEL: Record<AssetUse["kind"], string> = {
   cover: "cover",
   background: "background",
   icon: "icon",
-  body: "body",
-  attachment: "attachment",
-  profile_photo: "profile photo",
 };
 
 function hrefOf(item: Item): string | null {
@@ -46,19 +42,10 @@ function hrefOf(item: Item): string | null {
       return item.parentId ? `/communities/${item.parentId}/spaces/${item.id}/settings` : null;
     case "activity":
       return item.parentId ? `/courses/${item.parentId}/content/${item.id}` : null;
-    case "post":
-      return null;
   }
 }
 
 function UseRow({ use }: { use: AssetUse }) {
-  if (!use.item) {
-    return (
-      <li className="text-ink-2">
-        {use.kind === "profile_photo" ? "A profile photo" : "A chat message"}
-      </li>
-    );
-  }
   const href = hrefOf(use.item);
   const title = use.item.title.trim() || "Untitled";
   return (
