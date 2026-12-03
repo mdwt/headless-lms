@@ -23,6 +23,7 @@ function toComment(row: CommentRow): Comment {
     body: row.body,
     status: row.status,
     removedBy: row.removedBy ?? null,
+    editedAt: row.editedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -46,6 +47,7 @@ export async function insertComment(
       body: comment.body,
       status: comment.status,
       removedBy: comment.removedBy,
+      editedAt: comment.editedAt,
       createdAt: new Date(comment.createdAt),
       updatedAt: new Date(comment.updatedAt),
     })
@@ -92,7 +94,7 @@ export async function updateComment(
   db: DbExecutor,
   orgId: string,
   id: string,
-  patch: Partial<Pick<Comment, "body" | "status" | "removedBy" | "updatedAt">>,
+  patch: Partial<Pick<Comment, "body" | "status" | "removedBy" | "editedAt" | "updatedAt">>,
   status?: Comment["status"],
 ): Promise<Comment | null> {
   const [row] = await db
@@ -101,6 +103,7 @@ export async function updateComment(
       ...("body" in patch ? { body: patch.body } : {}),
       ...("status" in patch ? { status: patch.status } : {}),
       ...("removedBy" in patch ? { removedBy: patch.removedBy ?? null } : {}),
+      ...("editedAt" in patch ? { editedAt: patch.editedAt ?? null } : {}),
     })
     .where(
       and(

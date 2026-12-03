@@ -96,6 +96,7 @@ export interface Comment {
   body: string;
   status: CommentStatus;
   removedBy: string | null;
+  editedAt: Date | null;
   readonly createdAt: Date;
   updatedAt: Date;
 }

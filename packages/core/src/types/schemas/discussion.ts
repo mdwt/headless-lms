@@ -38,6 +38,7 @@ export const commentSchema = z
     body: z.string(),
     status: commentStatusSchema,
     removedBy: idSchema.nullable(),
+    editedAt: z.coerce.date().nullable(),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })
@@ -222,6 +223,10 @@ export const commentListItemSchema = z
       .describe(
         'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment.',
       ),
+    editedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When the author last edited the text. Null when never.'),
     createdAt: z.coerce.date().describe('When it was written.'),
     updatedAt: z.coerce.date().describe('When it last changed.'),
   })

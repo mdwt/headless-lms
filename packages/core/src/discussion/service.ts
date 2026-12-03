@@ -252,6 +252,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       body,
       status,
       removedBy: null,
+      editedAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -309,6 +310,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       body,
       status: 'published',
       removedBy: null,
+      editedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -437,9 +439,11 @@ export class DiscussionServiceImpl implements DiscussionService {
     }
     const candidates = await this.openersOf(orgId, comment, mentionTokens(body));
     await this.uow.run(async (scope) => {
-      const next = await scope.discussion.updateComment(orgId, commentId, {
-        body,
-      });
+      const next = await scope.discussion.updateComment(
+        orgId,
+        commentId,
+        comment.body === body ? { body } : { body, editedAt: new Date() },
+      );
       if (!next) {
         // getComment() proved it existed; a null here means it vanished mid-write.
         throw new NotFoundError('Comment', commentId);

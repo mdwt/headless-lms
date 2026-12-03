@@ -27,6 +27,7 @@ const COMMENT: CommentListItem = {
   reactions: { '👍': 2 },
   viewerReaction: null,
   mentions: [],
+  editedAt: null,
   createdAt: NOW,
   updatedAt: NOW,
 };

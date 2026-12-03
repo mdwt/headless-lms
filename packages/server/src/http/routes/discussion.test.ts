@@ -64,9 +64,11 @@ const COMMENT: CommentListItem = {
   reactions: { '👍': 2 },
   viewerReaction: '👍',
   mentions: [{ orgUserId: 'ou_emma', name: 'Emma Stone' }],
+  editedAt: null,
   createdAt: AT,
   updatedAt: AT,
 };
+const EDITED: CommentListItem = { ...COMMENT, id: 'cmt_2', editedAt: AT };
 const SHOWN = {
   ...COMMENT,
   createdAt: AT.toISOString(),
@@ -123,6 +125,9 @@ const port: CommentsQueries = {
   },
   getComment: async (commentId, scope) => {
     calls.push(['getComment', commentId, scope]);
+    if (commentId === EDITED.id) {
+      return EDITED;
+    }
     if (commentId !== COMMENT.id) {
       throw new NotFoundError('Comment', commentId);
     }
@@ -295,6 +300,17 @@ describe('comment commands', () => {
       ['postComment', { postId: 'pst_1', parentId: null, body: 'Welcome!' }],
       ['getComment', 'cmt_1', MEMBER_SCOPE],
     ]);
+  });
+
+  it('returns when an edited comment was edited', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/comments/cmt_2',
+      payload: { body: 'Edited' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: 'cmt_2', editedAt: AT.toISOString() });
   });
 
   it('answers every command on a comment with the comment as the query reads it afterwards', async () => {
