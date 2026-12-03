@@ -19,6 +19,7 @@ import type {
   PlatformOrganization,
   PlatformOrganizationDetails,
   PlatformOrganizationInput,
+  UpdatePlatformOrganizationInput,
   ResolvedCaller,
   SessionOrganization,
   StoredApiKey,
@@ -149,14 +150,22 @@ function generatedSlug(name: string): string {
   return base ? `${base}-${ending}` : ending;
 }
 
-function platformDetails(org: Organization): PlatformOrganizationDetails {
+function platformDetails(
+  org: Organization,
+  settings: Record<string, unknown> | null,
+): PlatformOrganizationDetails {
   return {
     id: org.id,
     name: org.name,
     slug: org.slug,
     metadata: org.metadata,
+    notificationEmail: notificationEmailIn(settings),
     createdAt: org.createdAt,
   };
+}
+
+function notificationEmailIn(settings: Record<string, unknown> | null): string | null {
+  return typeof settings?.notificationEmail === 'string' ? settings.notificationEmail : null;
 }
 
 function keySummary(key: StoredApiKey, roles: ReadonlyMap<string, OrgRole>): ApiKeySummary {
@@ -1570,16 +1579,19 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (!found) {
       throw new NotFoundError('Organization', created.id);
     }
-    const org = await this.uow.run(async ({ organizations, outbox }) => {
+    const { org, settings } = await this.uow.run(async ({ organizations, outbox }) => {
       const stored = await organizations.setMetadata(found.id, input.metadata ?? {});
+      const settings = await organizations.patchSettings(stored.id, stored.id, {
+        notificationEmail: input.notificationEmail ?? null,
+      });
       await outbox.append([
         organizationEvents.organizationUpdated.make({ orgId: stored.id, data: stored }),
       ]);
-      return stored;
+      return { org: stored, settings };
     });
     const apiKey = await this.platformKey(org, ownerExternalId, 'Platform');
     this.logger.info('platform organization created', { orgId: org.id, slug: org.slug });
-    return { organization: platformDetails(org), apiKey };
+    return { organization: platformDetails(org, settings), apiKey };
   }
 
   async createPlatformApiKey(orgId: string, name: string): Promise<CreatedApiKey> {
@@ -1593,14 +1605,42 @@ export class OrganizationServiceImpl implements OrganizationService {
   }
 
   async getPlatformOrganization(slug: string): Promise<PlatformOrganizationDetails> {
-    const [org, person] = await Promise.all([
-      this.repo.findBySlug(slug),
-      this.people.getUserByEmail(this.platformAccount().email),
-    ]);
-    if (!org || !person || org.createdBy !== person.id) {
+    const org = await this.platformCreated(await this.repo.findBySlug(slug));
+    if (!org) {
       throw new NotFoundError('Organization', slug);
     }
-    return platformDetails(org);
+    return platformDetails(org, await this.repo.findSettings(org.id, org.id));
+  }
+
+  async updatePlatformOrganization(
+    orgId: string,
+    input: UpdatePlatformOrganizationInput,
+  ): Promise<PlatformOrganizationDetails> {
+    const org = await this.platformCreated(await this.repo.findById(orgId));
+    if (!org) {
+      throw new NotFoundError('Organization', orgId);
+    }
+    const settings = await this.repo.patchSettings(org.id, org.id, {
+      notificationEmail: input.notificationEmail,
+    });
+    this.logger.info('platform organization updated', { orgId: org.id });
+    return platformDetails(org, settings);
+  }
+
+  async notificationEmailOf(orgId: string, userId: string): Promise<string | null> {
+    const person = await this.people.getUserById(userId);
+    if (!person) {
+      return null;
+    }
+    if (!this.isPlatformAccount(person.email)) {
+      return person.email;
+    }
+    return notificationEmailIn(await this.repo.findSettings(orgId, orgId));
+  }
+
+  private async platformCreated(org: Organization | null): Promise<Organization | null> {
+    const person = await this.people.getUserByEmail(this.platformAccount().email);
+    return org && person && org.createdBy === person.id ? org : null;
   }
 
   private async platformMember(

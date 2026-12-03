@@ -473,6 +473,8 @@ import type {
   UpdateModuleResponses,
   UpdateOrganizationErrors,
   UpdateOrganizationResponses,
+  UpdatePlatformOrganizationErrors,
+  UpdatePlatformOrganizationResponses,
   UpdatePostErrors,
   UpdatePostResponses,
   UpdateRoleErrors,
@@ -9149,7 +9151,7 @@ export class Platform {
   /**
    * Create an organization and its first API key
    *
-   * Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.
+   * Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata and the address the platform account's notification emails for it go to, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.
    */
   public static createPlatformOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9158,6 +9160,7 @@ export class Platform {
       metadata?: {
         [key: string]: string;
       };
+      notificationEmail?: string | null;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -9174,6 +9177,7 @@ export class Platform {
             { in: "body", key: "name" },
             { in: "body", key: "slug" },
             { in: "body", key: "metadata" },
+            { in: "body", key: "notificationEmail" },
           ],
         },
       ],
@@ -9186,6 +9190,52 @@ export class Platform {
     >({
       responseStyle: "data",
       url: "/api/platform/organizations",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Change where an organization's notification emails go
+   *
+   * Requires the platform key as `Authorization: Bearer <platform key>`. Sets the address the platform account's notification emails for the organization go to, or null to send none, and returns the organization. 404 when the organization was not created with the platform key.
+   */
+  public static updatePlatformOrganization<ThrowOnError extends boolean = false>(
+    parameters: {
+      orgId: string;
+      notificationEmail: string | null;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    UpdatePlatformOrganizationResponses,
+    UpdatePlatformOrganizationErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "orgId" },
+            { in: "body", key: "notificationEmail" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).patch<
+      UpdatePlatformOrganizationResponses,
+      UpdatePlatformOrganizationErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/platform/organizations/{orgId}",
       ...options,
       ...params,
       headers: {

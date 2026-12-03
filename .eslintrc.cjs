@@ -106,8 +106,14 @@ const READ_EXCEPTIONS = [
     url: "/api/automations/triggers",
     reason: "a code catalog: the triggers the installation registers",
   },
-  { tool: "list_automation_actions", reason: "a code catalog: the actions the installation registers" },
-  { tool: "list_automation_triggers", reason: "a code catalog: the triggers the installation registers" },
+  {
+    tool: "list_automation_actions",
+    reason: "a code catalog: the actions the installation registers",
+  },
+  {
+    tool: "list_automation_triggers",
+    reason: "a code catalog: the triggers the installation registers",
+  },
   {
     method: "GET",
     url: "/api/integrations/available",
@@ -126,7 +132,8 @@ const READ_EXCEPTIONS = [
   {
     method: "GET",
     url: "/api/access/permissions",
-    reason: "the caller's permissions as resolved for the request; nothing is read from the database",
+    reason:
+      "the caller's permissions as resolved for the request; nothing is read from the database",
   },
   {
     method: "GET",
@@ -183,7 +190,14 @@ const WRITE_EXCEPTIONS = [
   {
     method: "POST",
     url: "/api/platform/organizations",
-    reason: "platform key only: returns the new organization and its first API key once, with no organization caller to scope a query to",
+    reason:
+      "platform key only: returns the new organization and its first API key once, with no organization caller to scope a query to",
+  },
+  {
+    method: "PATCH",
+    url: "/api/platform/organizations/:orgId",
+    reason:
+      "platform key only: returns the organization it changed, with no organization caller to scope a query to",
   },
   {
     method: "POST",
@@ -209,7 +223,8 @@ const WRITE_EXCEPTIONS = [
   {
     method: "POST",
     url: "/api/member/progress",
-    reason: "returns whether the report completed the activity, an outcome of the command, not a resource",
+    reason:
+      "returns whether the report completed the activity, an outcome of the command, not a resource",
   },
 ];
 
@@ -288,7 +303,10 @@ function matchesPattern(pattern, file) {
 
 (function assertOneOwnerPerRepositoryFile() {
   const files = repositoryFiles();
-  const patterns = [...REPOSITORY_SCHEMA.flatMap(({ files: owned }) => owned), ...REPOSITORY_HELPERS];
+  const patterns = [
+    ...REPOSITORY_SCHEMA.flatMap(({ files: owned }) => owned),
+    ...REPOSITORY_HELPERS,
+  ];
   for (const pattern of patterns) {
     if (!files.some((file) => matchesPattern(pattern, file))) {
       throw new Error(`.eslintrc.cjs names ${REPOSITORIES}/${pattern}, which no longer exists`);
@@ -481,7 +499,13 @@ module.exports = {
             patterns: [
               ...ADAPTER_RESTRICTED_IMPORTS.patterns,
               {
-                group: ["**/schema/*", "**/repositories/*", "**/repositories/**", "**/queries/*", "**/queries/**"],
+                group: [
+                  "**/schema/*",
+                  "**/repositories/*",
+                  "**/repositories/**",
+                  "**/queries/*",
+                  "**/queries/**",
+                ],
                 message:
                   "a shared SQL helper takes the columns it works on as arguments; it imports neither a schema module nor either side that uses it",
               },

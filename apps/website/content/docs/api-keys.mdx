@@ -51,6 +51,8 @@ The organization starts with no [app](/docs/self-hosting#apps-and-domains). Crea
 
 Every email about that organization reaches your [email templates](/docs/adapters/email/react-email#what-a-template-receives) with the organization and the metadata you stored with it, the password reset, password changed and sign-in link emails included when they are asked for on one of its domains.
 
+Notifications meant for the organization's owner, such as a post awaiting review, a request to join a space or flagged content, go to the platform account. Their emails go to the organization's `notificationEmail`, which you can send when you create it, and change or clear with [`PATCH /api/platform/organizations/{orgId}`](/docs/api/platform/updatePlatformOrganization). Without one, the platform account gets those notifications in the app only. Send the address of the people who run that organization, such as your customer's own.
+
 [`POST /api/platform/organizations/{orgId}/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, with the `name` you send, the Owner role and no expiry, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey).
 
 [`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) finds an organization the platform created by its slug. When the response to creating an organization never arrived, look it up by the slug you sent, then create a key for it.

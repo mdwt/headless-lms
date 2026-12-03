@@ -1,6 +1,13 @@
 import { z } from 'zod';
+import { emailSchema } from '@headless-lms/core/schemas';
 import { ApiKeyName, CreatedApiKey } from './access.js';
 import { Organization } from './organizations.js';
+
+const NotificationEmail = emailSchema
+  .nullable()
+  .describe(
+    "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
+  );
 
 export const CreatePlatformOrganization = z.object({
   name: z.string().trim().min(1).max(100),
@@ -16,12 +23,18 @@ export const CreatePlatformOrganization = z.object({
     .refine((metadata) => Object.keys(metadata).length <= 50, 'At most 50 metadata keys')
     .optional()
     .describe('Key-value pairs stored with the organization'),
+  notificationEmail: NotificationEmail.optional(),
+});
+
+export const UpdatePlatformOrganization = z.object({
+  notificationEmail: NotificationEmail,
 });
 
 export const PlatformOrganizationDetails = Organization.extend({
   metadata: z
     .record(z.string(), z.string())
     .describe('The key-value pairs stored with the organization when it was created'),
+  notificationEmail: NotificationEmail,
 });
 
 export const PlatformOrganization = z.object({

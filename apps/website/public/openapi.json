@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Headless LMS API",
-    "version": "0.12.0",
+    "version": "0.13.1",
     "description": "API documentation for the Headless LMS platform. Every route under /api takes a signed-in session or an API key, sent in the `x-api-key` header or as `Authorization: Bearer <key>`. The platform routes take the platform key as `Authorization: Bearer <platform key>`.",
     "license": {
       "name": "MIT",
@@ -87370,7 +87370,7 @@
         "tags": [
           "Platform"
         ],
-        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.",
+        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata and the address the platform account's notification emails for it go to, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.",
         "requestBody": {
           "required": true,
           "content": {
@@ -87397,6 +87397,13 @@
                       "type": "string",
                       "maxLength": 500
                     }
+                  },
+                  "notificationEmail": {
+                    "nullable": true,
+                    "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
+                    "type": "string",
+                    "format": "email",
+                    "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
                   }
                 },
                 "required": [
@@ -87441,6 +87448,13 @@
                             "type": "string"
                           },
                           "description": "The key-value pairs stored with the organization when it was created"
+                        },
+                        "notificationEmail": {
+                          "nullable": true,
+                          "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
+                          "type": "string",
+                          "format": "email",
+                          "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
                         }
                       },
                       "required": [
@@ -87448,7 +87462,8 @@
                         "name",
                         "slug",
                         "createdAt",
-                        "metadata"
+                        "metadata",
+                        "notificationEmail"
                       ],
                       "additionalProperties": false
                     },
@@ -87755,6 +87770,13 @@
                         "type": "string"
                       },
                       "description": "The key-value pairs stored with the organization when it was created"
+                    },
+                    "notificationEmail": {
+                      "nullable": true,
+                      "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
                     }
                   },
                   "required": [
@@ -87762,7 +87784,8 @@
                     "name",
                     "slug",
                     "createdAt",
-                    "metadata"
+                    "metadata",
+                    "notificationEmail"
                   ],
                   "additionalProperties": false
                 }
@@ -87860,6 +87883,276 @@
                     "error"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/organizations/{orgId}": {
+      "patch": {
+        "operationId": "updatePlatformOrganization",
+        "summary": "Change where an organization's notification emails go",
+        "tags": [
+          "Platform"
+        ],
+        "description": "Requires the platform key as `Authorization: Bearer <platform key>`. Sets the address the platform account's notification emails for the organization go to, or null to send none, and returns the organization. 404 when the organization was not created with the platform key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notificationEmail": {
+                    "nullable": true,
+                    "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
+                    "type": "string",
+                    "format": "email",
+                    "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                  }
+                },
+                "required": [
+                  "notificationEmail"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true,
+            "description": "The organization id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the organization."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The name of the organization."
+                    },
+                    "slug": {
+                      "type": "string",
+                      "description": "The slug of the organization: lowercase letters, digits and hyphens, unique."
+                    },
+                    "createdAt": {
+                      "description": "When the organization was created.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The key-value pairs stored with the organization when it was created"
+                    },
+                    "notificationEmail": {
+                      "nullable": true,
+                      "description": "Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "createdAt",
+                    "metadata",
+                    "notificationEmail"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed."
                 }
               }
             }

@@ -37169,6 +37169,10 @@ export type GetPlatformOrganizationResponses = {
     metadata: {
       [key: string]: string;
     };
+    /**
+     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     */
+    notificationEmail: string | null;
   };
 };
 
@@ -37188,6 +37192,10 @@ export type CreatePlatformOrganizationData = {
     metadata?: {
       [key: string]: string;
     };
+    /**
+     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     */
+    notificationEmail?: string | null;
   };
   path?: never;
   query?: never;
@@ -37283,6 +37291,10 @@ export type CreatePlatformOrganizationResponses = {
       metadata: {
         [key: string]: string;
       };
+      /**
+       * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+       */
+      notificationEmail: string | null;
     };
     apiKey: {
       id: string;
@@ -37317,6 +37329,121 @@ export type CreatePlatformOrganizationResponses = {
 
 export type CreatePlatformOrganizationResponse =
   CreatePlatformOrganizationResponses[keyof CreatePlatformOrganizationResponses];
+
+export type UpdatePlatformOrganizationData = {
+  body: {
+    /**
+     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     */
+    notificationEmail: string | null;
+  };
+  path: {
+    /**
+     * The organization id.
+     */
+    orgId: string;
+  };
+  query?: never;
+  url: "/api/platform/organizations/{orgId}";
+};
+
+export type UpdatePlatformOrganizationErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
+   */
+  413: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * The request has a body in a content type the API does not read, such as `application/xml`. Send the body as `application/json`. Nothing was changed.
+   */
+  415: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UpdatePlatformOrganizationError =
+  UpdatePlatformOrganizationErrors[keyof UpdatePlatformOrganizationErrors];
+
+export type UpdatePlatformOrganizationResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The id of the organization.
+     */
+    id: string;
+    /**
+     * The name of the organization.
+     */
+    name: string;
+    /**
+     * The slug of the organization: lowercase letters, digits and hyphens, unique.
+     */
+    slug: string;
+    /**
+     * When the organization was created.
+     */
+    createdAt: string;
+    /**
+     * The key-value pairs stored with the organization when it was created
+     */
+    metadata: {
+      [key: string]: string;
+    };
+    /**
+     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     */
+    notificationEmail: string | null;
+  };
+};
+
+export type UpdatePlatformOrganizationResponse =
+  UpdatePlatformOrganizationResponses[keyof UpdatePlatformOrganizationResponses];
 
 export type CreatePlatformApiKeyData = {
   body: {

@@ -69,6 +69,7 @@ function store(
   const people = new Map<string, Person>();
   const invites = new Map<string, Invite>();
   const apps = new Map<string, App>();
+  const settings = new Map<string, Record<string, unknown>>();
   const assignments: RoleAssignment[] = [];
   const storedRoles: StoredOrgRole[] = [];
   const content = new Map<string, ContentType>([
@@ -152,8 +153,12 @@ function store(
       orgs.set(id, updated);
       return updated;
     },
-    findSettings: async () => null,
-    patchSettings: async (_orgId, _scopeId, patch) => patch,
+    findSettings: async (orgId, scopeId) => settings.get(`${orgId}:${scopeId}`) ?? null,
+    patchSettings: async (orgId, scopeId, patch) => {
+      const merged = { ...settings.get(`${orgId}:${scopeId}`), ...patch };
+      settings.set(`${orgId}:${scopeId}`, merged);
+      return merged;
+    },
     upsertPendingInvite: async (orgId, input) => {
       const existing = [...invites.values()].find(
         (i) => i.orgId === orgId && i.email === input.email && i.status === 'pending',
@@ -557,6 +562,7 @@ function store(
         orgUsers: new Map(orgUsers),
         invites: new Map(invites),
         apps: new Map(apps),
+        settings: new Map(settings),
         assignments: [...assignments],
       };
       const pending: NewDomainEvent[] = [];
@@ -583,6 +589,7 @@ function store(
         restore(orgUsers, saved.orgUsers);
         restore(invites, saved.invites);
         restore(apps, saved.apps);
+        restore(settings, saved.settings);
         assignments.splice(0, assignments.length, ...saved.assignments);
         throw err;
       } finally {
@@ -680,6 +687,7 @@ function store(
     accounts,
     send,
     apps,
+    settings,
     holdsGrant,
     person,
     actor,
@@ -2185,6 +2193,77 @@ describe('platform', () => {
         expect(JSON.stringify(published)).not.toContain(creator.userId);
       }
     }
+  });
+
+  it('stores where the platform account is emailed for an org, and changes it', async () => {
+    const p = store({ platform: PLATFORM });
+    const { organization } = await p.service.createPlatformOrganization({
+      name: 'Yoga',
+      slug: 'yoga',
+      notificationEmail: 'team@sarahsyoga.example',
+    });
+    expect(organization.notificationEmail).toBe('team@sarahsyoga.example');
+    await expect(p.service.getPlatformOrganization('yoga')).resolves.toEqual(organization);
+
+    await expect(
+      p.service.updatePlatformOrganization(organization.id, {
+        notificationEmail: 'studio@sarahsyoga.example',
+      }),
+    ).resolves.toEqual({ ...organization, notificationEmail: 'studio@sarahsyoga.example' });
+    await expect(
+      p.service.updatePlatformOrganization(organization.id, { notificationEmail: null }),
+    ).resolves.toMatchObject({ notificationEmail: null });
+
+    const { organization: plain } = await p.service.createPlatformOrganization({ name: 'Art' });
+    expect(plain.notificationEmail).toBeNull();
+
+    await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', createdBy: 'usr_x' });
+    await expect(
+      p.service.updatePlatformOrganization('org_other', { notificationEmail: 'a@b.example' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      p.service.updatePlatformOrganization('org_missing', { notificationEmail: 'a@b.example' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('keeps no notification email when the org cannot be saved', async () => {
+    const failing = store({ platform: PLATFORM, failAppendTypes: ['organization.updated'] });
+    await expect(
+      failing.service.createPlatformOrganization({
+        name: 'Yoga',
+        slug: 'yoga',
+        notificationEmail: 'team@sarahsyoga.example',
+      }),
+    ).rejects.toThrow('outbox failed');
+    expect([...failing.settings.values()]).toEqual([]);
+  });
+
+  it("emails the platform account's notifications for an org to the org's notification email", async () => {
+    const p = store({ platform: PLATFORM });
+    const { organization: yoga } = await p.service.createPlatformOrganization({
+      name: 'Yoga',
+      slug: 'yoga',
+      notificationEmail: 'team@sarahsyoga.example',
+    });
+    const { organization: art } = await p.service.createPlatformOrganization({ name: 'Art' });
+    const account = [...p.people.values()].find((x) => x.email === 'platform@example.test')!;
+    p.people.set('usr_james', {
+      id: 'usr_james',
+      email: 'james@example.com',
+      externalId: 'ba_james',
+      firstName: 'James',
+      lastName: null,
+    });
+
+    await expect(p.service.notificationEmailOf(yoga.id, account.id)).resolves.toBe(
+      'team@sarahsyoga.example',
+    );
+    await expect(p.service.notificationEmailOf(art.id, account.id)).resolves.toBeNull();
+    await expect(p.service.notificationEmailOf(yoga.id, 'usr_james')).resolves.toBe(
+      'james@example.com',
+    );
+    await expect(p.service.notificationEmailOf(yoga.id, 'usr_missing')).resolves.toBeNull();
+    await expect(store().service.notificationEmailOf(yoga.id, 'usr_james')).resolves.toBeNull();
   });
 
   it('knows the platform account by email, whatever its case', () => {
