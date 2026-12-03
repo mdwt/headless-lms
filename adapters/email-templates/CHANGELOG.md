@@ -1,5 +1,12 @@
 # @headless-lms/adapter-email-templates
 
+## 0.4.6
+
+### Patch Changes
+
+- Updated dependencies [[`e933c7d`](https://github.com/mdwt/headless-lms/commit/e933c7d35de0a7603e0e593722fff1d8fbfda43a)]:
+  - @headless-lms/core@0.18.0
+
 ## 0.4.5
 
 ### Patch Changes
