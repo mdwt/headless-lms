@@ -21,7 +21,6 @@ const COMMENT: CommentListItem = {
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },
   post: null,
   author: SARAH,
-  authorEmail: 'sarah@example.com',
   body: 'When do we use usted?',
   status: 'published',
   removedBy: null,
@@ -38,6 +37,7 @@ const SHOWN = {
 };
 const MODERATED: CommentModerationItem = {
   ...COMMENT,
+  authorEmail: 'sarah@example.com',
   body: 'When do we use usted?',
   flags: [
     {
@@ -50,6 +50,7 @@ const MODERATED: CommentModerationItem = {
 };
 const SHOWN_MODERATED = {
   ...SHOWN,
+  authorEmail: MODERATED.authorEmail,
   body: MODERATED.body,
   flags: MODERATED.flags.map((flag) => ({ ...flag, createdAt: NOW.toISOString() })),
 };

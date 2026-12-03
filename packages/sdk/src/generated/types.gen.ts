@@ -16877,10 +16877,6 @@ export type ListCommentsResponses = {
         roleName: string | null;
       } | null;
       /**
-       * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-       */
-      authorEmail: string | null;
-      /**
        * The text, also when the comment is removed.
        */
       body: string;
@@ -16954,6 +16950,10 @@ export type ListCommentsResponses = {
        * When it last changed.
        */
       updatedAt: string;
+      /**
+       * The author's email, for moderators only. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+       */
+      authorEmail: string | null;
       /**
        * The open flags on the comment, oldest first. Empty when it has none.
        */
@@ -17213,10 +17213,6 @@ export type ListActivityCommentsResponses = {
          */
         roleName: string | null;
       } | null;
-      /**
-       * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-       */
-      authorEmail: string | null;
       /**
        * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
        */
@@ -17509,10 +17505,6 @@ export type CreateActivityCommentResponses = {
       roleName: string | null;
     } | null;
     /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
-    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -17762,10 +17754,6 @@ export type ListPostCommentsResponses = {
          */
         roleName: string | null;
       } | null;
-      /**
-       * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-       */
-      authorEmail: string | null;
       /**
        * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
        */
@@ -18043,10 +18031,6 @@ export type CreatePostCommentResponses = {
       roleName: string | null;
     } | null;
     /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
-    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -18308,10 +18292,6 @@ export type EditCommentResponses = {
       roleName: string | null;
     } | null;
     /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
-    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -18566,10 +18546,6 @@ export type RemoveCommentResponses = {
        */
       roleName: string | null;
     } | null;
-    /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -18826,10 +18802,6 @@ export type RestoreCommentResponses = {
       roleName: string | null;
     } | null;
     /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
-    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -19084,10 +19056,6 @@ export type ApproveCommentResponses = {
        */
       roleName: string | null;
     } | null;
-    /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -19344,10 +19312,6 @@ export type ClearCommentReactionResponses = {
        */
       roleName: string | null;
     } | null;
-    /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -19610,10 +19574,6 @@ export type SetCommentReactionResponses = {
       roleName: string | null;
     } | null;
     /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
-    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -19875,10 +19835,6 @@ export type FlagCommentResponses = {
       roleName: string | null;
     } | null;
     /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
-    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -20138,10 +20094,6 @@ export type ResolveCommentFlagsResponses = {
        */
       roleName: string | null;
     } | null;
-    /**
-     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
-     */
-    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
