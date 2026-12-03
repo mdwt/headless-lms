@@ -302,8 +302,9 @@ function MediaViewInner({
         title="Delete this file?"
         description={
           <>
-            <span className="font-medium text-ink">{toDelete?.filename}</span> will be permanently
-            removed from storage.
+            This permanently deletes{" "}
+            <span className="font-medium text-ink">{toDelete?.filename}</span> from your media
+            library. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete file"
