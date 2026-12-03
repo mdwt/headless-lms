@@ -167,6 +167,9 @@ function store(
         id: existing?.id ?? next('ivt'),
         orgId,
         email: input.email,
+        ...(input.firstName !== null || input.lastName !== null
+          ? { firstName: input.firstName, lastName: input.lastName }
+          : { firstName: existing?.firstName ?? null, lastName: existing?.lastName ?? null }),
         roleKey: input.roleKey,
         status: 'pending',
         invitedBy: input.invitedBy,
@@ -1396,6 +1399,32 @@ describe('invites', () => {
     );
   });
 
+  it('keeps the name given on the invite on the invite, and no name when none is given', async () => {
+    const liam = await w.actor(s.liam.orgUser.id);
+    const named = await w.service.createInvite(
+      { email: 'ivy@example.com', firstName: 'Ivy', lastName: 'Hale' },
+      liam,
+      s.liam.person.id,
+    );
+    expect(named).toMatchObject({ firstName: 'Ivy', lastName: 'Hale' });
+    const unnamed = await w.service.createInvite(
+      { email: 'noah@example.com' },
+      liam,
+      s.liam.person.id,
+    );
+    expect(unnamed).toMatchObject({ firstName: null, lastName: null });
+  });
+
+  it('keeps the name given on the invite for an existing account', async () => {
+    const outsider = await w.person('Grace', { status: 'invited' });
+    const invite = await w.service.createInvite(
+      { email: outsider.person.email, firstName: 'Gracie', lastName: 'Lane' },
+      await w.actor(s.liam.orgUser.id),
+      s.liam.person.id,
+    );
+    expect(invite).toMatchObject({ firstName: 'Gracie', lastName: 'Lane' });
+  });
+
   it('greets an invited student without a name when none is stored, never by the email address', async () => {
     await w.service.createInvite(
       { email: 'ivy@example.com' },
@@ -1462,6 +1491,8 @@ describe('invites', () => {
     const ivy = await w.person('Ivy', { status: 'invited' });
     await w.repo.upsertPendingInvite(ORG, {
       email: ivy.person.email,
+      firstName: null,
+      lastName: null,
       roleKey: 'instructor',
       invitedBy: s.liam.person.id,
       tokenHash: hashInviteToken('tok'),
@@ -1488,6 +1519,8 @@ describe('invites', () => {
     const ivy = await w.person('Ivy', { status: 'invited' });
     await w.repo.upsertPendingInvite(ORG, {
       email: ivy.person.email,
+      firstName: null,
+      lastName: null,
       roleKey: 'instructor',
       invitedBy: s.james.person.id,
       tokenHash: hashInviteToken('tok'),
@@ -1629,6 +1662,8 @@ describe('review fixes', () => {
     await w.service.setOrgRole(s.emma.orgUser.id, reader.key, owner);
     await w.repo.upsertPendingInvite(ORG, {
       email: ivy.person.email,
+      firstName: null,
+      lastName: null,
       roleKey: 'member',
       invitedBy: s.emma.person.id,
       tokenHash: hashInviteToken('tok'),
@@ -1650,6 +1685,8 @@ describe('review fixes', () => {
     const ivy = await w.person('Ivy', { status: 'invited' });
     await w.repo.upsertPendingInvite(ORG, {
       email: ivy.person.email,
+      firstName: null,
+      lastName: null,
       roleKey: 'member',
       invitedBy: s.liam.person.id,
       tokenHash: hashInviteToken('tok'),
@@ -2566,6 +2603,8 @@ describe('people on a domain', () => {
     it("describes on an app's domain only an invite to that app's organization", async () => {
       await w.repo.upsertPendingInvite(ORG, {
         email: 'ivy@example.com',
+        firstName: null,
+        lastName: null,
         roleKey: 'member',
         invitedBy: s.liam.person.id,
         tokenHash: hashInviteToken('tok'),

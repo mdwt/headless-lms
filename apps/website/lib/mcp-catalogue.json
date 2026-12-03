@@ -2030,7 +2030,7 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
+          "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite."
         },
         {
           "name": "status",
@@ -2251,7 +2251,7 @@
     {
       "name": "list_people",
       "title": "List people",
-      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by email (an exact address, ignoring case), by status, by orgRole (role keys, member included), by team (true: their org role or a role they hold on an item has the team flag set; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
+      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the name, email and role on their invite. Filter by email (an exact address, ignoring case), by status, by orgRole (role keys, member included), by team (true: their org role or a role they hold on an item has the team flag set; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2273,7 +2273,7 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
+          "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the name and the email of the organization's invite."
         },
         {
           "name": "sort",
@@ -2459,13 +2459,13 @@
           "name": "firstName",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "The first name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept."
         },
         {
           "name": "lastName",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "The last name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept."
         },
         {
           "name": "sendEmail",
