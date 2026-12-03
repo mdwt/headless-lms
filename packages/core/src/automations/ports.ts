@@ -193,6 +193,20 @@ export interface AutomationsRepository {
   markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void>;
   markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean>;
   markAllRead(orgId: string, userId: string, filter: NotificationFilter, at: Date): Promise<number>;
+  unreadSubjectIds(orgId: string, userId: string, about: NotificationsAbout): Promise<string[]>;
+  markReadAbout(
+    orgId: string,
+    userId: string,
+    about: NotificationsAbout,
+    at: Date,
+  ): Promise<number>;
+}
+
+export interface NotificationsAbout {
+  type: string;
+  subject?: SubjectRef;
+  parent?: SubjectRef;
+  subjectIds?: string[];
 }
 
 /** Tx-scoped port bundle for this context's mutating use cases — every member

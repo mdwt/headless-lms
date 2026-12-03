@@ -1,5 +1,9 @@
-import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
-import type { NewDelivery, NewNotification } from "@headless-lms/core/automations";
+import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import type {
+  NewDelivery,
+  NewNotification,
+  NotificationsAbout,
+} from "@headless-lms/core/automations";
 import type {
   Delivery,
   NotificationFilter,
@@ -220,6 +224,52 @@ export async function markAllRead(
     .update(n)
     .set({ readAt: at })
     .where(and(...listed(orgId, userId, filter), isNull(n.readAt)))
+    .returning({ id: n.id });
+  return rows.length;
+}
+
+function about(orgId: string, userId: string, about: NotificationsAbout): SQL[] {
+  return [
+    eq(n.orgId, orgId),
+    eq(n.userId, userId),
+    eq(n.inApp, true),
+    isNull(n.readAt),
+    eq(n.type, about.type),
+    ...(about.subject
+      ? [eq(n.subjectType, about.subject.type), eq(n.subjectId, about.subject.id)]
+      : []),
+    ...(about.parent ? [eq(n.parentType, about.parent.type), eq(n.parentId, about.parent.id)] : []),
+    ...(about.subjectIds ? [inArray(n.subjectId, about.subjectIds)] : []),
+  ];
+}
+
+export async function unreadSubjectIds(
+  db: DbExecutor,
+  orgId: string,
+  userId: string,
+  filter: NotificationsAbout,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ subjectId: n.subjectId })
+    .from(n)
+    .where(and(...about(orgId, userId, filter), isNotNull(n.subjectId)));
+  return rows.flatMap((row) => (row.subjectId ? [row.subjectId] : []));
+}
+
+export async function markReadAbout(
+  db: DbExecutor,
+  orgId: string,
+  userId: string,
+  filter: NotificationsAbout,
+  at: Date,
+): Promise<number> {
+  if (filter.subjectIds?.length === 0) {
+    return 0;
+  }
+  const rows = await db
+    .update(n)
+    .set({ readAt: at })
+    .where(and(...about(orgId, userId, filter)))
     .returning({ id: n.id });
   return rows.length;
 }

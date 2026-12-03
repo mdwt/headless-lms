@@ -172,6 +172,8 @@ function fakeRepo(over?: Partial<AutomationsRepository>): AutomationsRepository 
     markDeliveryFailed: vi.fn().mockResolvedValue(undefined),
     markRead: vi.fn().mockResolvedValue(true),
     markAllRead: vi.fn().mockResolvedValue(0),
+    unreadSubjectIds: vi.fn().mockResolvedValue([]),
+    markReadAbout: vi.fn().mockResolvedValue(0),
     ...over,
   };
 }
