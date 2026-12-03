@@ -15,7 +15,9 @@ import type {
   OrganizationsRepository,
   OrganizationsUnitOfWork,
   OrganizationsWriteScope,
+  PersonInOrganization,
   PlatformAccount,
+  PlatformAccountInOrganization,
   PlatformOrganization,
   PlatformOrganizationDetails,
   PlatformOrganizationInput,
@@ -156,18 +158,31 @@ function platformDetails(
   org: Organization,
   settings: Record<string, unknown> | null,
 ): PlatformOrganizationDetails {
+  const platformAccount = platformAccountIn(settings);
+  if (!platformAccount) {
+    throw new Error(`organization ${org.id} has no platform account details`);
+  }
   return {
     id: org.id,
     name: org.name,
     slug: org.slug,
     metadata: org.metadata,
-    notificationEmail: notificationEmailIn(settings),
+    platformAccount,
     createdAt: org.createdAt,
   };
 }
 
-function notificationEmailIn(settings: Record<string, unknown> | null): string | null {
-  return typeof settings?.notificationEmail === 'string' ? settings.notificationEmail : null;
+function platformAccountIn(
+  settings: Record<string, unknown> | null,
+): PlatformAccountInOrganization | null {
+  const stored = settings?.platformAccount;
+  if (typeof stored !== 'object' || stored === null) {
+    return null;
+  }
+  const { firstName, lastName, email } = stored as Record<string, unknown>;
+  return typeof firstName === 'string' && typeof lastName === 'string' && typeof email === 'string'
+    ? { firstName, lastName, email }
+    : null;
 }
 
 function keySummary(key: StoredApiKey, roles: ReadonlyMap<string, OrgRole>): ApiKeySummary {
@@ -389,13 +404,30 @@ export class OrganizationServiceImpl implements OrganizationService {
     const active = (await this.getOrgUsersByIds(orgId, orgUserIds)).filter(
       (orgUser) => orgUser.status === 'active',
     );
-    const names = await this.people.displayNames(active.map((orgUser) => orgUser.userId));
+    const [names, shown] = await Promise.all([
+      this.people.displayNames(active.map((orgUser) => orgUser.userId)),
+      this.shownPlatformAccount(orgId, active),
+    ]);
     return Object.fromEntries(
       active.flatMap((orgUser) => {
-        const name = names[orgUser.userId];
+        const name = shown && orgUser.userId === shown.userId ? shown.name : names[orgUser.userId];
         return name === undefined ? [] : [[orgUser.id, name]];
       }),
     );
+  }
+
+  private async shownPlatformAccount(
+    orgId: string,
+    orgUsers: OrgUser[],
+  ): Promise<{ userId: string; name: string } | null> {
+    const org = await this.repo.findById(orgId);
+    if (!org || !orgUsers.some((orgUser) => orgUser.userId === org.createdBy)) {
+      return null;
+    }
+    const shown = platformAccountIn(await this.repo.findSettings(orgId, orgId));
+    return shown
+      ? { userId: org.createdBy, name: `${shown.firstName} ${shown.lastName}`.trim() }
+      : null;
   }
 
   orgIds(): Promise<string[]> {
@@ -1584,7 +1616,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     const { org, settings } = await this.uow.run(async ({ organizations, outbox }) => {
       const stored = await organizations.setMetadata(found.id, input.metadata ?? {});
       const settings = await organizations.patchSettings(stored.id, stored.id, {
-        notificationEmail: input.notificationEmail ?? null,
+        platformAccount: input.platformAccount,
       });
       await outbox.append([
         organizationEvents.organizationUpdated.make({ orgId: stored.id, data: stored }),
@@ -1623,21 +1655,30 @@ export class OrganizationServiceImpl implements OrganizationService {
       throw new NotFoundError('Organization', orgId);
     }
     const settings = await this.repo.patchSettings(org.id, org.id, {
-      notificationEmail: input.notificationEmail,
+      platformAccount: input.platformAccount,
     });
     this.logger.info('platform organization updated', { orgId: org.id });
     return platformDetails(org, settings);
   }
 
-  async notificationEmailOf(orgId: string, userId: string): Promise<string | null> {
+  async personIn(orgId: string, userId: string): Promise<PersonInOrganization | null> {
     const person = await this.people.getUserById(userId);
     if (!person) {
       return null;
     }
-    if (!this.isPlatformAccount(person.email)) {
-      return person.email;
+    const shown = await this.platformAccountShownIn(orgId, userId);
+    return shown ?? { email: person.email, firstName: person.firstName, lastName: person.lastName };
+  }
+
+  private async platformAccountShownIn(
+    orgId: string,
+    userId: string,
+  ): Promise<PlatformAccountInOrganization | null> {
+    const org = await this.repo.findById(orgId);
+    if (!org || org.createdBy !== userId) {
+      return null;
     }
-    return notificationEmailIn(await this.repo.findSettings(orgId, orgId));
+    return platformAccountIn(await this.repo.findSettings(orgId, orgId));
   }
 
   private async platformCreated(org: Organization | null): Promise<Organization | null> {

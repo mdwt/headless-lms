@@ -2073,6 +2073,7 @@ describe('creating an organization', () => {
 
 describe('platform', () => {
   const PLATFORM = { email: 'Platform@Example.test', name: 'Shop' };
+  const SHOWN = { firstName: 'Sarah', lastName: 'Lee', email: 'sarah@sarahsyoga.example' };
 
   it('creates the platform account once, an org it owns, and an Owner key for it', async () => {
     const p = store({ platform: PLATFORM });
@@ -2080,6 +2081,7 @@ describe('platform', () => {
       name: "Sarah's Yoga",
       slug: 'sarahs-yoga',
       metadata: { plan: 'pro' },
+      platformAccount: SHOWN,
     });
     expect(await p.repo.listApps(first.organization.id)).toEqual([]);
     expect(p.accounts.createAccount).toHaveBeenCalledWith({
@@ -2109,7 +2111,10 @@ describe('platform', () => {
     );
     expect(owner?.permissions.isOwner()).toBe(true);
 
-    const second = await p.service.createPlatformOrganization({ name: 'Emma Art' });
+    const second = await p.service.createPlatformOrganization({
+      name: 'Emma Art',
+      platformAccount: SHOWN,
+    });
     expect(second.organization.slug).toMatch(/^emma-art-[a-z0-9]{6}$/);
     expect(p.accounts.createAccount).toHaveBeenCalledTimes(1);
     expect(second.apiKey.name).toBe('Platform');
@@ -2122,6 +2127,7 @@ describe('platform', () => {
       name: 'Yoga',
       slug: 'yoga',
       metadata: { plan: 'pro' },
+      platformAccount: SHOWN,
     });
     expect(p.events.filter((event) => event.type === 'organization.updated')).toEqual([
       expect.objectContaining({
@@ -2136,6 +2142,7 @@ describe('platform', () => {
         name: 'Yoga',
         slug: 'yoga',
         metadata: { plan: 'pro' },
+        platformAccount: SHOWN,
       }),
     ).rejects.toThrow('outbox failed');
     expect([...failing.orgs.values()].map((org) => org.metadata)).toEqual([{}]);
@@ -2147,6 +2154,7 @@ describe('platform', () => {
     const { organization } = await p.service.createPlatformOrganization({
       name: 'Yoga',
       slug: 'yoga',
+      platformAccount: SHOWN,
     });
     await expect(p.service.createPlatformApiKey(organization.id, 'Rotated')).resolves.toMatchObject(
       { name: 'Rotated', role: { key: 'owner' } },
@@ -2166,6 +2174,7 @@ describe('platform', () => {
       name: 'Yoga',
       slug: 'yoga',
       metadata: { plan: 'pro' },
+      platformAccount: SHOWN,
     });
     await expect(p.service.getPlatformOrganization('yoga')).resolves.toEqual(organization);
     await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', createdBy: 'usr_x' });
@@ -2183,6 +2192,7 @@ describe('platform', () => {
     const { organization } = await p.service.createPlatformOrganization({
       name: 'Yoga',
       slug: 'yoga',
+      platformAccount: SHOWN,
     });
     const creator = [...p.orgUsers.values()].find((user) => user.orgId === organization.id)!;
     const jamesId = 'usr_james';
@@ -2231,57 +2241,56 @@ describe('platform', () => {
     }
   });
 
-  it('stores where the platform account is emailed for an org, and changes it', async () => {
+  it('stores how the platform account appears in an org, and changes it', async () => {
     const p = store({ platform: PLATFORM });
     const { organization } = await p.service.createPlatformOrganization({
       name: 'Yoga',
       slug: 'yoga',
-      notificationEmail: 'team@sarahsyoga.example',
+      platformAccount: SHOWN,
     });
-    expect(organization.notificationEmail).toBe('team@sarahsyoga.example');
+    expect(organization.platformAccount).toEqual(SHOWN);
     await expect(p.service.getPlatformOrganization('yoga')).resolves.toEqual(organization);
 
+    const moved = { firstName: 'Emma', lastName: 'Stone', email: 'emma@sarahsyoga.example' };
     await expect(
-      p.service.updatePlatformOrganization(organization.id, {
-        notificationEmail: 'studio@sarahsyoga.example',
-      }),
-    ).resolves.toEqual({ ...organization, notificationEmail: 'studio@sarahsyoga.example' });
-    await expect(
-      p.service.updatePlatformOrganization(organization.id, { notificationEmail: null }),
-    ).resolves.toMatchObject({ notificationEmail: null });
-
-    const { organization: plain } = await p.service.createPlatformOrganization({ name: 'Art' });
-    expect(plain.notificationEmail).toBeNull();
+      p.service.updatePlatformOrganization(organization.id, { platformAccount: moved }),
+    ).resolves.toEqual({ ...organization, platformAccount: moved });
+    await expect(p.service.getPlatformOrganization('yoga')).resolves.toMatchObject({
+      platformAccount: moved,
+    });
 
     await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', createdBy: 'usr_x' });
     await expect(
-      p.service.updatePlatformOrganization('org_other', { notificationEmail: 'a@b.example' }),
+      p.service.updatePlatformOrganization('org_other', { platformAccount: moved }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      p.service.updatePlatformOrganization('org_missing', { notificationEmail: 'a@b.example' }),
+      p.service.updatePlatformOrganization('org_missing', { platformAccount: moved }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('keeps no notification email when the org cannot be saved', async () => {
+  it('keeps nothing about the platform account when the org cannot be saved', async () => {
     const failing = store({ platform: PLATFORM, failAppendTypes: ['organization.updated'] });
     await expect(
       failing.service.createPlatformOrganization({
         name: 'Yoga',
         slug: 'yoga',
-        notificationEmail: 'team@sarahsyoga.example',
+        platformAccount: SHOWN,
       }),
     ).rejects.toThrow('outbox failed');
     expect([...failing.settings.values()]).toEqual([]);
   });
 
-  it("emails the platform account's notifications for an org to the org's notification email", async () => {
+  it('gives the platform account the name and email it has in each org', async () => {
     const p = store({ platform: PLATFORM });
     const { organization: yoga } = await p.service.createPlatformOrganization({
       name: 'Yoga',
       slug: 'yoga',
-      notificationEmail: 'team@sarahsyoga.example',
+      platformAccount: SHOWN,
     });
-    const { organization: art } = await p.service.createPlatformOrganization({ name: 'Art' });
+    const { organization: art } = await p.service.createPlatformOrganization({
+      name: 'Art',
+      platformAccount: { firstName: 'Emma', lastName: 'Stone', email: 'emma@art.example' },
+    });
     const account = [...p.people.values()].find((x) => x.email === 'platform@example.test')!;
     p.people.set('usr_james', {
       id: 'usr_james',
@@ -2291,15 +2300,29 @@ describe('platform', () => {
       lastName: null,
     });
 
-    await expect(p.service.notificationEmailOf(yoga.id, account.id)).resolves.toBe(
-      'team@sarahsyoga.example',
-    );
-    await expect(p.service.notificationEmailOf(art.id, account.id)).resolves.toBeNull();
-    await expect(p.service.notificationEmailOf(yoga.id, 'usr_james')).resolves.toBe(
-      'james@example.com',
-    );
-    await expect(p.service.notificationEmailOf(yoga.id, 'usr_missing')).resolves.toBeNull();
-    await expect(store().service.notificationEmailOf(yoga.id, 'usr_james')).resolves.toBeNull();
+    await expect(p.service.personIn(yoga.id, account.id)).resolves.toEqual(SHOWN);
+    await expect(p.service.personIn(art.id, account.id)).resolves.toEqual({
+      firstName: 'Emma',
+      lastName: 'Stone',
+      email: 'emma@art.example',
+    });
+    await expect(p.service.personIn(yoga.id, 'usr_james')).resolves.toEqual({
+      email: 'james@example.com',
+      firstName: 'James',
+      lastName: null,
+    });
+    await expect(p.service.personIn(yoga.id, 'usr_missing')).resolves.toBeNull();
+    await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', createdBy: 'usr_x' });
+    await expect(p.service.personIn('org_other', account.id)).resolves.toMatchObject({
+      email: 'platform@example.test',
+    });
+
+    const accountIn = [...p.orgUsers.values()].find(
+      (user) => user.orgId === yoga.id && user.userId === account.id,
+    )!;
+    await expect(p.service.displayNames(yoga.id, [accountIn.id])).resolves.toEqual({
+      [accountIn.id]: 'Sarah Lee',
+    });
   });
 
   it('knows the platform account by email, whatever its case', () => {

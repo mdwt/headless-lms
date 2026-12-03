@@ -6,11 +6,7 @@ import type {
   SubscriptionService,
 } from '../../discussion/index.js';
 import type { EntitlementsService } from '../../entitlements/index.js';
-import {
-  UNNAMED_MEMBER,
-  type IdentityService,
-  type NotificationSettingsService,
-} from '../../identity/index.js';
+import { UNNAMED_MEMBER, type NotificationSettingsService } from '../../identity/index.js';
 import type { OrganizationService } from '../../organizations/index.js';
 import type { MailerLookups } from '../../shared/mailer.js';
 import type { BodyParser } from '../../shared/ports.js';
@@ -73,8 +69,7 @@ export type NotificationReadsDeps = CommunityMailDeps & {
 
 export type MailerLookupsDeps = {
   content: Pick<ContentService, 'listContentTitles'>;
-  organizations: Pick<OrganizationService, 'getOrgUsersByIds'>;
-  identity: Pick<IdentityService, 'getUserById'>;
+  organizations: Pick<OrganizationService, 'getOrgUsersByIds' | 'personIn'>;
 };
 
 async function contentItemInfo(
@@ -98,8 +93,8 @@ export function mailerLookups(deps: MailerLookupsDeps): MailerLookups {
       if (!orgUser) {
         return null;
       }
-      const user = await deps.identity.getUserById(orgUser.userId);
-      return user ? { userId: orgUser.userId, email: user.email } : null;
+      const person = await deps.organizations.personIn(orgId, orgUser.userId);
+      return person ? { userId: orgUser.userId, email: person.email } : null;
     },
     contentInfo: (orgId, contentId) => contentItemInfo(deps.content, orgId, contentId),
   };

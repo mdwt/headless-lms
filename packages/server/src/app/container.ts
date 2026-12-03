@@ -398,7 +398,7 @@ export async function buildContainer(
     apps: (orgId) => apps.of(orgId),
     person: (address) => identity.getUserByEmail(address),
     orgUser: (orgId, orgUserId) => organizations.getOrgUserById(orgId, orgUserId),
-    user: (userId) => identity.getUserById(userId),
+    personIn: (orgId, userId) => organizations.personIn(orgId, userId),
   });
   const mailer = new Mailer(
     templates,
@@ -525,7 +525,7 @@ export async function buildContainer(
     declarations: NOTIFICATION_TYPES,
     defaults: { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES },
     mailer: options?.adapters?.email ? mailer : null,
-    emailOf: (orgId, userId) => organizations.notificationEmailOf(orgId, userId),
+    emailOf: async (orgId, userId) => (await organizations.personIn(orgId, userId))?.email ?? null,
     orgUserIdOf: async (orgId, userId) =>
       (await organizations.getOrgUsersByUserIds(orgId, [userId]))[0]?.id ?? null,
     push: pushSender
@@ -801,7 +801,7 @@ export async function buildContainer(
 
   // Emails triggered by row-shaped events resolve their recipient and content
   // details at send time — the event carries ids only.
-  const lookups: MailerLookups = mailerLookups({ content, organizations, identity });
+  const lookups: MailerLookups = mailerLookups({ content, organizations });
   const wired = communityMailReads({
     content,
     entitlements,

@@ -37492,9 +37492,16 @@ export type GetPlatformOrganizationResponses = {
       [key: string]: string;
     };
     /**
-     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
      */
-    notificationEmail: string | null;
+    platformAccount: {
+      firstName: string;
+      lastName: string;
+      /**
+       * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+       */
+      email: string;
+    };
   };
 };
 
@@ -37515,9 +37522,16 @@ export type CreatePlatformOrganizationData = {
       [key: string]: string;
     };
     /**
-     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
      */
-    notificationEmail?: string | null;
+    platformAccount: {
+      firstName: string;
+      lastName: string;
+      /**
+       * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+       */
+      email: string;
+    };
   };
   path?: never;
   query?: never;
@@ -37614,9 +37628,16 @@ export type CreatePlatformOrganizationResponses = {
         [key: string]: string;
       };
       /**
-       * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+       * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
        */
-      notificationEmail: string | null;
+      platformAccount: {
+        firstName: string;
+        lastName: string;
+        /**
+         * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+         */
+        email: string;
+      };
     };
     apiKey: {
       id: string;
@@ -37655,9 +37676,16 @@ export type CreatePlatformOrganizationResponse =
 export type UpdatePlatformOrganizationData = {
   body: {
     /**
-     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
      */
-    notificationEmail: string | null;
+    platformAccount: {
+      firstName: string;
+      lastName: string;
+      /**
+       * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+       */
+      email: string;
+    };
   };
   path: {
     /**
@@ -37758,9 +37786,16 @@ export type UpdatePlatformOrganizationResponses = {
       [key: string]: string;
     };
     /**
-     * Where the platform account's notification emails for this organization are sent, such as a post awaiting review or a flagged message. Null sends none.
+     * How the platform account appears in this organization: the name shown wherever a person is named, such as the team list, post and comment authors, chats, notifications and emails, and the address its emails about the organization go to.
      */
-    notificationEmail: string | null;
+    platformAccount: {
+      firstName: string;
+      lastName: string;
+      /**
+       * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+       */
+      email: string;
+    };
   };
 };
 
