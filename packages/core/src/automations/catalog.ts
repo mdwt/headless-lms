@@ -20,7 +20,6 @@ export const ALL_EMAIL_TEMPLATE_IDS: Record<EmailTemplateId, true> = {
   memberInvite: true,
   passwordReset: true,
   passwordChanged: true,
-  emailVerification: true,
   accessGranted: true,
   accessRevoked: true,
   courseCompleted: true,
