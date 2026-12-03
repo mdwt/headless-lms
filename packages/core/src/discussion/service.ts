@@ -739,7 +739,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     return this.uow.run(async (scope) => {
       const saved = await scope.discussion.insertCommentFlag(orgId, flag);
       if (!saved) {
-        const existing = await scope.discussion.findCommentFlag(orgId, commentId, actor.id);
+        const existing = await scope.discussion.findOpenCommentFlag(orgId, commentId, actor.id);
         if (!existing) {
           throw new NotFoundError('Flag', commentId);
         }

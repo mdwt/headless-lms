@@ -82,12 +82,12 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return commentQueries.insertCommentFlag(this.db, orgId, flag);
   }
 
-  findCommentFlag(
+  findOpenCommentFlag(
     orgId: string,
     commentId: string,
     orgUserId: string,
   ): Promise<CommentFlag | null> {
-    return commentQueries.findCommentFlag(this.db, orgId, commentId, orgUserId);
+    return commentQueries.findOpenCommentFlag(this.db, orgId, commentId, orgUserId);
   }
 
   resolveCommentFlags(
@@ -169,8 +169,8 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.insertPostFlag(this.db, orgId, flag);
   }
 
-  findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null> {
-    return postQueries.findPostFlag(this.db, orgId, postId, orgUserId);
+  findOpenPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null> {
+    return postQueries.findOpenPostFlag(this.db, orgId, postId, orgUserId);
   }
 
   resolvePostFlags(
@@ -347,12 +347,12 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.insertMessageFlag(this.db, orgId, flag);
   }
 
-  findMessageFlag(
+  findOpenMessageFlag(
     orgId: string,
     messageId: string,
     orgUserId: string,
   ): Promise<MessageFlag | null> {
-    return chatQueries.findMessageFlag(this.db, orgId, messageId, orgUserId);
+    return chatQueries.findOpenMessageFlag(this.db, orgId, messageId, orgUserId);
   }
 
   chatSummaries(

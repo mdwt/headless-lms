@@ -209,7 +209,9 @@ export const postFlags = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
-    reporterUq: unique().on(t.orgId, t.postId, t.orgUserId),
+    openReporterUq: uniqueIndex("post_flags_open_reporter_uq")
+      .on(t.orgId, t.postId, t.orgUserId)
+      .where(sql`${t.resolvedAt} is null`),
     postFk: foreignKey({
       columns: [t.orgId, t.postId],
       foreignColumns: [posts.orgId, posts.id],
@@ -346,7 +348,9 @@ export const commentFlags = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
-    reporterUq: unique().on(t.orgId, t.commentId, t.orgUserId),
+    openReporterUq: uniqueIndex("comment_flags_open_reporter_uq")
+      .on(t.orgId, t.commentId, t.orgUserId)
+      .where(sql`${t.resolvedAt} is null`),
     commentFk: foreignKey({
       columns: [t.orgId, t.commentId],
       foreignColumns: [comments.orgId, comments.id],
@@ -565,7 +569,9 @@ export const messageFlags = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
-    reporterUq: unique().on(t.orgId, t.messageId, t.orgUserId),
+    openReporterUq: uniqueIndex("message_flags_open_reporter_uq")
+      .on(t.orgId, t.messageId, t.orgUserId)
+      .where(sql`${t.resolvedAt} is null`),
     messageFk: foreignKey({
       columns: [t.orgId, t.messageId, t.communityId],
       foreignColumns: [messages.orgId, messages.id, messages.communityId],
