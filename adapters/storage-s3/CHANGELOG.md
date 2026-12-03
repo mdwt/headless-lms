@@ -1,5 +1,12 @@
 # @headless-lms/adapter-storage-s3
 
+## 0.4.10
+
+### Patch Changes
+
+- Updated dependencies [[`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb)]:
+  - @headless-lms/core@0.18.1
+
 ## 0.4.9
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @headless-lms/adapter-defaults
 
+## 0.5.14
+
+### Patch Changes
+
+- Updated dependencies [[`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb)]:
+  - @headless-lms/core@0.18.1
+  - @headless-lms/adapter-db@0.13.1
+
 ## 0.5.13
 
 ### Patch Changes
