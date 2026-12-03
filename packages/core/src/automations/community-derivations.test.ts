@@ -86,30 +86,24 @@ describe('community email derivations', () => {
     ]);
   });
 
-  it('sends no access email for a grant to a community it opens, only the welcome', async () => {
+  it("keeps an accessGranted automation's email for a grant to a community it opens", async () => {
     const event = ready(
       entitlementEvents.entitlementCreated.make({ orgId: 'org-1', data: ENTITLEMENT }),
     );
-    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, deps())).toEqual([]);
-  });
-
-  it('sends the access email for a grant to a course', async () => {
-    const event = ready(
-      entitlementEvents.entitlementCreated.make({
-        orgId: 'org-1',
-        data: { ...ENTITLEMENT, contentId: 'crs_1' },
-      }),
-    );
-    const course = deps({
+    const community = deps({
       lookups: {
         ...deps().lookups,
-        contentInfo: vi.fn(async () => ({ id: 'crs_1', title: 'Basics', type: 'course' as const })),
+        contentInfo: vi.fn(async () => ({
+          id: 'cmy_1',
+          title: 'Founders',
+          type: 'community' as const,
+        })),
       },
     });
-    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, course)).toEqual([
+    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, community)).toEqual([
       expect.objectContaining({
         orgUserId: 'ou_1',
-        params: { contentTitle: 'Basics', contentId: 'crs_1', contentType: 'course' },
+        params: { contentTitle: 'Founders', contentId: 'cmy_1', contentType: 'community' },
       }),
     ]);
   });
