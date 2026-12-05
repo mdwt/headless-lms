@@ -815,6 +815,17 @@ export class DrizzleContentRepository implements ContentRepository {
             eq(activities.moduleId, moduleId),
           ),
         );
+      const remaining = await tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(and(eq(activities.orgId, orgId), eq(activities.moduleId, moduleId)))
+        .orderBy(activities.seq);
+      await this.resequenceActivities(
+        tx,
+        orgId,
+        moduleId,
+        remaining.map((row) => row.id),
+      );
 
       return this.listModules(tx, orgId, courseId);
     });
