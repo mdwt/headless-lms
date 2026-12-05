@@ -328,7 +328,9 @@ tester.run("get-calls-one-query", plugin.rules["get-calls-one-query"], {
         "/api/things/:id",
         "async (req) => queries.getThing(req.params.id, await resolveActor(container, req)).then(container.things.touch)",
       ),
-      errors: [{ messageId: "service", data: { endpoint: "GET /api/things/:id", name: "things.touch" } }],
+      errors: [
+        { messageId: "service", data: { endpoint: "GET /api/things/:id", name: "things.touch" } },
+      ],
     },
   ],
 });
@@ -410,6 +412,38 @@ tester.run("command-not-query", plugin.rules["command-not-query"], {
         "(input, { container, caller }) => container.things.create(input, caller.actor)",
       ),
       errors: [{ messageId: "noReadBack", data: { endpoint: "tool a_tool" } }],
+    },
+  ],
+});
+
+tester.run("rethrow-redirect", plugin.rules["rethrow-redirect"], {
+  valid: [
+    `try {
+      await save();
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't create course", { description: UNREACHABLE });
+    }`,
+    `try { JSON.parse(text); } catch { setRaw(text); }`,
+    `try { await save(); } catch (e) { log(e); }`,
+  ],
+  invalid: [
+    {
+      code: `try {
+        await save();
+      } catch {
+        toast.error("Couldn't create course", { description: UNREACHABLE });
+      }`,
+      errors: [{ messageId: "swallowed", data: { binding: "error" } }],
+    },
+    {
+      code: `try {
+        await save();
+      } catch (e) {
+        toast.error("Couldn't save", { description: UNREACHABLE });
+        unstable_rethrow(e);
+      }`,
+      errors: [{ messageId: "swallowed" }],
     },
   ],
 });
