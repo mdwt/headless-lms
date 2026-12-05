@@ -1,5 +1,11 @@
 # @headless-lms/adapter-db
 
+## 0.15.1
+
+### Patch Changes
+
+- [#206](https://github.com/mdwt/headless-lms/pull/206) [`dde01d7`](https://github.com/mdwt/headless-lms/commit/dde01d7ffceefefd4585fe54f64e32e0b2401150) Thanks [@mdwt](https://github.com/mdwt)! - Deleting an activity renumbers the remaining activities in its module, so their positions stay 0..n-1.
+
 ## 0.15.0
 
 ### Minor Changes

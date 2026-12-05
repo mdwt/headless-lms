@@ -1,5 +1,12 @@
 # @headless-lms/cli
 
+## 0.2.21
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @headless-lms/server@0.18.1
+
 ## 0.2.20
 
 ### Patch Changes
