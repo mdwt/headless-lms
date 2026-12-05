@@ -116,6 +116,24 @@ describe.skipIf(!url)("activities and modules keyed by their own id", () => {
     await expect(service.updateModule(module.id, "Gone", owner())).rejects.toThrow(NotFoundError);
   });
 
+  it("renumbers the module's activities after one is deleted", async () => {
+    const module = await service.createModule(course, "Week 3", owner());
+    const a = await service.createActivity(module.id, { settings: { title: "A" } }, owner());
+    const b = await service.createActivity(module.id, { settings: { title: "B" } }, owner());
+    const c = await service.createActivity(module.id, { settings: { title: "C" } }, owner());
+
+    await service.deleteActivity(b.id, owner());
+
+    const { rows } = await pool.query<{ id: string; seq: number }>(
+      "select id, seq from activities where org_id = $1 and module_id = $2 order by seq",
+      [org, module.id],
+    );
+    expect(rows).toEqual([
+      { id: a.id, seq: 0 },
+      { id: c.id, seq: 1 },
+    ]);
+  });
+
   it("moves an activity between modules keeping both gap-free, its comments and progress", async () => {
     const from = await service.createModule(course, "From", owner());
     const to = await service.createModule(course, "To", owner());
