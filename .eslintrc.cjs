@@ -450,6 +450,7 @@ module.exports = {
           "a repository reads only its own context's tables; import its context's schema module, never the schema index",
         ),
         "api-design/sql-tables": sqlTablesRule([], REPOSITORY_SQL_REASON),
+        "api-design/translate-db-errors": "error",
       },
     },
     ...REPOSITORY_SCHEMA.map(({ files, schema, owner, message }) => ({
@@ -493,6 +494,7 @@ module.exports = {
         ],
         "api-design/sql-tables": sqlTablesRule(QUERY_SCHEMA, QUERY_SECRETS_REASON),
         "api-design/no-writes": "error",
+        "api-design/translate-db-errors": "error",
       },
     },
     {

@@ -21,6 +21,19 @@ const tables = {
   credentials: "credentials",
 };
 
+tester.run("translate-db-errors", plugin.rules["translate-db-errors"], {
+  valid: [
+    "export class DrizzleAssetsQueries { list() { return this.db.select(); } }\ntranslateDbErrors(DrizzleAssetsQueries);",
+    "export class DrizzleOutboxAppender { append() {} }\nexport class DrizzleOutboxStore { claim() {} }\ntranslateDbErrors(DrizzleOutboxAppender);\ntranslateDbErrors(DrizzleOutboxStore);",
+  ],
+  invalid: [
+    {
+      code: "export class DrizzleAssetsQueries { list() { return this.db.select(); } }",
+      errors: [{ messageId: "missing", data: { name: "DrizzleAssetsQueries" } }],
+    },
+  ],
+});
+
 tester.run("sql-tables in a repository", plugin.rules["sql-tables"], {
   valid: [
     {

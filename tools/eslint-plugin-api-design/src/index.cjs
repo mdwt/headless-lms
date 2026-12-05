@@ -10,5 +10,6 @@ module.exports = {
     "get-calls-one-query": getCallsOneQuery,
     "command-not-query": commandNotQuery,
     "rethrow-redirect": require("./rethrow-redirect.cjs"),
+    "translate-db-errors": require("./translate-db-errors.cjs"),
   },
 };
