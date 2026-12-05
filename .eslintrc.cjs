@@ -322,6 +322,13 @@ function matchesPattern(pattern, file) {
   }
 })();
 
+const COERCE_NUMBER = {
+  selector:
+    "CallExpression[callee.object.object.name='z'][callee.object.property.name='coerce'][callee.property.name='number']",
+  message:
+    "Use queryNumber() from packages/server/src/http/schemas/shared.ts. z.coerce.number() turns the boolean true into 1, so ?page=true is accepted as page 1.",
+};
+
 module.exports = {
   root: true,
   parser: "@typescript-eslint/parser",
@@ -551,6 +558,12 @@ module.exports = {
       rules: {
         "api-design/get-calls-one-query": ["error", { exceptions: READ_EXCEPTIONS }],
         "api-design/command-not-query": ["error", { exceptions: WRITE_EXCEPTIONS }],
+      },
+    },
+    {
+      files: ["packages/server/src/http/schemas/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": ["error", ...NO_ROLE_LITERALS.slice(1), COERCE_NUMBER],
       },
     },
     {
