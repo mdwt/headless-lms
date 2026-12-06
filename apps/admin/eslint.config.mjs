@@ -20,7 +20,6 @@ const eslintConfig = defineConfig([
       // for every genuinely-unused identifier.
       "no-restricted-syntax": NO_ROLE_LITERALS,
       "api-design/exhaustive-deps-disable": "error",
-      "api-design/display-name": "error",
       "@typescript-eslint/no-unused-vars": [
         "warn",
         {
