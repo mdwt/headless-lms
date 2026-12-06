@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,6 +12,7 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetWhen } from "@/lib/use-reset-form";
 import type { AutomationTriggerInfo, Webhook } from "@/lib/api/types";
 
 import { updateWebhookAction } from "../../../actions";
@@ -45,10 +46,7 @@ export function WebhookSettingsForm({
     defaultValues: valuesOf(webhook),
   });
 
-  useEffect(() => {
-    reset(valuesOf(webhook));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webhook.id, webhook.updatedAt]);
+  useResetWhen(reset, () => valuesOf(webhook), webhook.id, webhook.updatedAt);
 
   function onValid(values: WebhookFormValues) {
     startTransition(async () => {

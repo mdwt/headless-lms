@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { OrgApp } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -119,21 +120,17 @@ export function AppFormDialog({
     defaultValues: { name: "", slug: "", domain: "", courses: false, community: false },
   });
 
-  useEffect(() => {
-    if (!open) return;
-    reset(
-      app
-        ? {
-            name: app.name,
-            slug: app.slug,
-            domain: shown(app.domain),
-            courses: app.courses,
-            community: app.community,
-          }
-        : { name: "", slug: "", domain: "", courses: coursesFree, community: communityFree },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, app?.id]);
+  useResetOnOpen(open, app?.id, reset, () =>
+    app
+      ? {
+          name: app.name,
+          slug: app.slug,
+          domain: shown(app.domain),
+          courses: app.courses,
+          community: app.community,
+        }
+      : { name: "", slug: "", domain: "", courses: coursesFree, community: communityFree },
+  );
 
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
