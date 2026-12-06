@@ -25,7 +25,9 @@ describe("repository write classification", () => {
 
   it("allows only the writes that raise no outbox event", () => {
     expect([...NO_EVENT].sort()).toEqual(["bookmarkPost", "patchSettings", "unbookmarkPost"]);
-    for (const name of NO_EVENT) expect(WRITES.has(name)).toBe(true);
+    for (const name of NO_EVENT) {
+      expect(WRITES.has(name)).toBe(true);
+    }
     const eslintrc = readFileSync(
       fileURLToPath(new URL("../../../.eslintrc.cjs", import.meta.url)),
       "utf8",
