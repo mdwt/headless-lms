@@ -92,26 +92,28 @@ export type PageQuery = z.infer<typeof PageQuery>;
  * Common list query for page-based collections. `queryNumber` because query-string
  * values arrive as strings; defaults make the params optional for callers.
  */
-export const ListQuery = z.object({
-  page: queryNumber(z.number().int().min(1).default(1)).describe(
-    'The page to return, counted from 1.',
-  ),
-  pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
-    'Rows per page, 1 to 100; 20 unless given.',
-  ),
-  search: z
-    .string()
-    .trim()
-    .max(200)
-    .optional()
-    .describe('Keeps the rows whose text fields contain this, ignoring case.'),
-  sort: z
-    .string()
-    .optional()
-    .describe(
-      'The field to sort by, with `-` in front for descending, such as `-updatedAt`; the route lists its keys.',
+export const ListQuery = z
+  .object({
+    page: queryNumber(z.number().int().min(1).default(1)).describe(
+      'The page to return, counted from 1.',
     ),
-});
+    pageSize: queryNumber(z.number().int().min(1).max(100).default(20)).describe(
+      'Rows per page, 1 to 100; 20 unless given.',
+    ),
+    search: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .describe('Keeps the rows whose text fields contain this, ignoring case.'),
+    sort: z
+      .string()
+      .optional()
+      .describe(
+        'The field to sort by, with `-` in front for descending, such as `-updatedAt`; the route lists its keys.',
+      ),
+  })
+  .strict();
 export type ListQuery = z.infer<typeof ListQuery>;
 
 /** A filter that keeps several values: repeat the parameter, or separate the values with commas. */
