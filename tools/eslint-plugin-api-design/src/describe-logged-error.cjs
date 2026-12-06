@@ -41,28 +41,38 @@ function isErrorType(type) {
   );
 }
 
+function unwrap(node) {
+  return node?.type === "ChainExpression" ? node.expression : node;
+}
+
 function messageOf(node) {
+  const expr = unwrap(node);
   return (
-    node.type === "MemberExpression" &&
-    !node.computed &&
-    node.property.type === "Identifier" &&
-    node.property.name === "message"
+    expr?.type === "MemberExpression" &&
+    !expr.computed &&
+    expr.property.type === "Identifier" &&
+    expr.property.name === "message"
   );
 }
 
 function dropsCause(node) {
-  if (messageOf(node)) {
-    if (node.object.type === "TSAsExpression") {
-      return isErrorType(node.object.typeAnnotation);
+  const expr = unwrap(node);
+  if (messageOf(expr)) {
+    const object = unwrap(expr.object);
+    if (object.type === "TSAsExpression") {
+      return isErrorType(object.typeAnnotation);
     }
-    return node.object.type === "Identifier" && CAUGHT.has(node.object.name);
+    return object.type === "Identifier" && CAUGHT.has(object.name);
   }
   if (
-    node.type === "CallExpression" &&
-    node.callee.type === "Identifier" &&
-    node.callee.name === "String"
+    expr.type === "CallExpression" &&
+    expr.callee.type === "Identifier" &&
+    expr.callee.name === "String"
   ) {
-    return true;
+    const arg = expr.arguments[0];
+    if (!arg) return false;
+    if (arg.type === "Identifier") return CAUGHT.has(arg.name);
+    return dropsCause(arg);
   }
   return (
     node.type === "ConditionalExpression" &&
@@ -83,7 +93,7 @@ module.exports = {
     schema: [],
     messages: {
       cause:
-        "Log `describeError(err)` from `@headless-lms/core/shared/logger` in this `error` field. `(err as Error).message`, `err.message` and `String(err)` drop the cause: a refused connection is an AggregateError whose own message is empty, so the log line never says why it failed.",
+        "Log `describeError(err)` from `@headless-lms/core/shared/logger` in this `error` field. `(err as Error).message`, `err.message`, `err?.message` and `String(err)` drop the cause: a refused connection is an AggregateError whose own message is empty, so the log line never says why it failed.",
     },
   },
   create(context) {

@@ -455,6 +455,7 @@ tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
     "request.log.error({ err: error }, 'unhandled error');",
     "return { accepted: false, deadDeviceIds: [], error: err.message };",
     "console.error((error as Error).message);",
+    "logger.warn('upstream rejected the request', { error: String(status) });",
   ],
   invalid: [
     {
@@ -475,6 +476,10 @@ tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
     },
     {
       code: "log.error('delivery failed', { error: err instanceof Error ? err.message : String(err) });",
+      errors: [{ messageId: "cause" }],
+    },
+    {
+      code: "logger.error('outbox poll failed', { error: err?.message });",
       errors: [{ messageId: "cause" }],
     },
   ],
