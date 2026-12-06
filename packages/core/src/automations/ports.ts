@@ -1,6 +1,6 @@
-// automations context — ports. AutomationDispatch/Executor/Engine and the
-// WebhookSender contract are owned by @headless-lms/core/types and re-exported
-// here so every adapter implementation shares one definition.
+// AutomationDispatch/Executor/Engine and the WebhookSender contract are owned
+// by @headless-lms/core/types and re-exported here so every adapter
+// implementation shares one definition.
 import type { Automation, AutomationKind, AutomationRun, WebhookSecret } from './model.js';
 import type {
   AvailableActions,

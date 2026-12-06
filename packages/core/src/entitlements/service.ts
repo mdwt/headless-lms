@@ -1,5 +1,3 @@
-// entitlements context — service implementation (inbound port).
-//
 // Mutations run inside the context's UnitOfWork: the domain write and the
 // outbox append commit in ONE transaction (transactional outbox). This
 // service never publishes — the outbox relay republishes committed events to

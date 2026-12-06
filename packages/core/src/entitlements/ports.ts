@@ -1,4 +1,3 @@
-// entitlements context — ports.
 import type {
   Entitlement,
   GrantEntitlementInput,

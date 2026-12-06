@@ -1,4 +1,4 @@
-// progress context — public surface. Re-export only what other contexts may use.
+// Re-export only what other contexts may use.
 export { ProgressServiceImpl } from './service.js';
 export { progressEvents } from './events.js';
 export { progressQueryAccess } from './queries.js';

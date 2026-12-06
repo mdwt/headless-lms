@@ -1,4 +1,4 @@
-// automations context — public surface. Re-export only what other contexts may use.
+// Re-export only what other contexts may use.
 export { AutomationsServiceImpl } from './service.js';
 export { automationsQueryAccess } from './queries.js';
 export type { AutomationsQueries, NotificationsScope, RunsScope } from './queries.js';

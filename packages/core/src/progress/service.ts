@@ -1,4 +1,3 @@
-// progress context — service implementation (inbound port).
 // The frontend only reports usage; this service makes every completion
 // decision. One report batch runs in one UoW transaction: ensure the record,
 // merge item payloads into the per-subject state map, evaluate the activity's
