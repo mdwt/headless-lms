@@ -360,6 +360,7 @@ module.exports = {
             ],
           },
         ],
+        "api-design/describe-logged-error": "error",
       },
     },
     {
