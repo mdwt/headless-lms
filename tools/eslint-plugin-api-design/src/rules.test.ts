@@ -501,3 +501,47 @@ tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
     },
   ],
 });
+
+tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
+  valid: [
+    {
+      code: "class S { save() { return this.uow.run(({ discussion }) => discussion.updateComment(id, patch)); } }",
+      options: [{ allow: ["patchSettings"] }],
+    },
+    {
+      code: "class S { save() { return this.repo.patchSettings(id, patch); } }",
+      options: [{ allow: ["patchSettings"] }],
+    },
+    {
+      code: "class S { read() { return this.repo.findComment(id); } }",
+      options: [{ allow: [] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "class S { save() { return this.repo.updateComment(id, patch); } }",
+      options: [{ allow: ["patchSettings"] }],
+      errors: [{ messageId: "outside", data: { method: "updateComment" } }],
+    },
+    {
+      code: "class S { save() { return this.uow.run(() => this.repo.resolveMessageFlags(id)); } }",
+      options: [{ allow: [] }],
+      errors: [{ messageId: "outside", data: { method: "resolveMessageFlags" } }],
+    },
+    {
+      code: "class S { save() { return this.repo.setPostReaction(orgId, postId, userId, emoji); } }",
+      options: [{ allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] }],
+      errors: [{ messageId: "outside", data: { method: "setPostReaction" } }],
+    },
+    {
+      code: "class S { save() { return this.repo.createCourse(orgId, input, slug); } }",
+      options: [{ allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] }],
+      errors: [{ messageId: "outside", data: { method: "createCourse" } }],
+    },
+    {
+      code: "class S { save() { return this.repo.bookmarkPost(orgId, postId, userId); } }",
+      options: [{ allow: [] }],
+      errors: [{ messageId: "outside", data: { method: "bookmarkPost" } }],
+    },
+  ],
+});
