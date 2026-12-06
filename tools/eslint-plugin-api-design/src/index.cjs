@@ -14,5 +14,6 @@ module.exports = {
     "translate-db-errors": require("./translate-db-errors.cjs"),
     "exhaustive-deps-disable": require("./exhaustive-deps-disable.cjs"),
     "display-name": require("./display-name.cjs"),
+    "write-in-unit-of-work": require("./write-in-unit-of-work.cjs"),
   },
 };
