@@ -56,6 +56,7 @@ import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { AuthHeaders, IdentityService, SessionAdmin } from '../identity/index.js';
 import type { AssetFiles } from '../assets/index.js';
 import { genId, prefixId } from '../shared/id.js';
+import { displayName } from '../shared/person-name.js';
 import { levelSchema } from '../types/schemas/organizations.js';
 import type {
   ApiKeySummary,
@@ -432,9 +433,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       return null;
     }
     const shown = platformAccountIn(await this.repo.findSettings(orgId, orgId));
-    return shown
-      ? { userId: org.createdBy, name: [shown.firstName, shown.lastName].filter(Boolean).join(' ') }
-      : null;
+    return shown ? { userId: org.createdBy, name: displayName(shown) } : null;
   }
 
   orgIds(): Promise<string[]> {
@@ -1926,7 +1925,7 @@ export class OrganizationServiceImpl implements OrganizationService {
         'studentInvite',
         {
           inviteUrl,
-          studentName: [person?.firstName, person?.lastName].filter(Boolean).join(' ') || null,
+          studentName: displayName(person ?? {}) || null,
         },
         invite.orgId,
       );

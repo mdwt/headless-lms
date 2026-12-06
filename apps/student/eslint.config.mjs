@@ -5,13 +5,16 @@ import nextTs from "eslint-config-next/typescript";
 
 const require = createRequire(import.meta.url);
 const { NO_ROLE_LITERALS } = require("../../tools/eslint/no-role-literals.cjs");
+const apiDesign = require("../../tools/eslint-plugin-api-design/src/index.cjs");
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    plugins: { "api-design": apiDesign },
     rules: {
       "no-restricted-syntax": NO_ROLE_LITERALS,
+      "api-design/display-name": "error",
     },
   },
   // Override default ignores of eslint-config-next.
