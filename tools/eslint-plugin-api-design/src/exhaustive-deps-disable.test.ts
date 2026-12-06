@@ -1,4 +1,3 @@
-import { execSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -41,18 +40,18 @@ describe("disabling react-hooks/exhaustive-deps", () => {
     ).toEqual([1]);
   });
 
-  it("rejects the copied disable on the course form before it was removed", async () => {
-    const code = execSync(
-      "git show 'main:apps/admin/src/app/(dashboard)/courses/_components/course-form-dialog.tsx'",
-      { encoding: "utf8" },
-    );
-    const eslint = new ESLint({ cwd: admin });
-    const [result] = await eslint.lintText(code, {
-      filePath: `${admin}src/app/(dashboard)/courses/_components/course-form-dialog.tsx`,
-    });
-    const hits = result!.messages.filter(
-      (message) => message.ruleId === "api-design/exhaustive-deps-disable",
-    );
-    expect(hits.map((message) => message.line)).toEqual([70]);
+  it("rejects the disable the course form used to copy", async () => {
+    expect(
+      await lines(`useEffect(() => {
+  if (!open) return;
+  reset({
+    title: course?.title ?? "",
+    category: course?.category ?? "",
+    description: course?.description ?? "",
+  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [open, course?.id]);
+`),
+    ).toEqual([8]);
   });
 });
