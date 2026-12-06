@@ -1,5 +1,5 @@
-// `executeAction` maps one
-// AutomationAction against the DomainEvent that triggered its run.
+// `executeAction` maps one AutomationAction against the DomainEvent that
+// triggered its run.
 //
 // SEND_EMAIL_DERIVATIONS is the sendEmail runner's internal derivation table:
 // which (trigger, template) pairings are derivable. A template with no entry

@@ -1,10 +1,10 @@
-// Owns the
-// connection lifecycle; credentials live in the shared secure credential store
-// (this service holds only the ref). The integrations the system supports are
-// declared at startup via the IntegrationsRegistry: connect/configure reject
-// unknown integration ids and validate config with the integration's own
-// validator. The domain never calls the external service — consumers take the
-// connection, reveal the credential at point of use, and build their own adapter.
+// Owns the connection lifecycle; credentials live in the shared secure
+// credential store (this service holds only the ref). The integrations the
+// system supports are declared at startup via the IntegrationsRegistry:
+// connect/configure reject unknown integration ids and validate config with
+// the integration's own validator. The domain never calls the external
+// service — consumers take the connection, reveal the credential at point of
+// use, and build their own adapter.
 //
 // Mutations run inside the context's UnitOfWork: credential writes, connection
 // writes, and the outbox append commit in ONE transaction (transactional

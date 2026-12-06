@@ -1,3 +1,5 @@
+// Inbound: the use-case interface the service implements.
+// Outbound: the persistence contract the repository fulfils.
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import type { CourseManagementService } from '../content/index.js';

@@ -1,6 +1,6 @@
-// The set of available integrations is
-// declared once at startup (composition passes the modules in); the service
-// consults it to reject unknown integration ids and to validate config.
+// The set of available integrations is declared once at startup (composition
+// passes the modules in); the service consults it to reject unknown
+// integration ids and to validate config.
 import type { Integration, IntegrationsRegistry } from './ports.js';
 
 export function createIntegrationsRegistry(integrations: Integration[]): IntegrationsRegistry {

@@ -1,6 +1,6 @@
-// The code-owned catalogs `availableActions()` and
-// `availableTriggers()` serve: built-in action definitions and the domain
-// event types automations may react to.
+// The code-owned catalogs `availableActions()` and `availableTriggers()`
+// serve: built-in action definitions and the domain event types automations
+// may react to.
 import type { z } from 'zod';
 import type { EmailTemplateId } from '../types/index.js';
 import { assetEvents } from '../assets/index.js';

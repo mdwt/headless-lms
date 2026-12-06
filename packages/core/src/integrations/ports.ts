@@ -1,7 +1,7 @@
-// The integration contract itself (Integration,
-// Action, ActionContext, Validation) is owned by @headless-lms/core/types so
-// integration packages and the platform share one definition; the context
-// re-exports it as part of its public surface.
+// The integration contract itself (Integration, Action, ActionContext,
+// Validation) is owned by @headless-lms/core/types so integration packages and
+// the platform share one definition; the context re-exports it as part of its
+// public surface.
 import type { Integration } from '../types/index.js';
 import type { ConfigureInput, ConnectInput, Connection } from './model.js';
 import type { CredentialStore, OutboxAppender, UnitOfWork } from '../shared/ports.js';
