@@ -510,6 +510,9 @@ tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transact
     {
       code: "class Chat { async mustChat(repo) { return repo.find(); } async send() { await this.uow.run(async ({ chats }) => this.mustChat(chats)); } }",
     },
+    {
+      code: "class Chat { async send() { await this.hatchet.run(async () => { await this.access.members(); }); } }",
+    },
   ],
   invalid: [
     {
@@ -527,6 +530,24 @@ tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transact
           },
         },
       ],
+    },
+    {
+      code: "class Chat { async send() { await this.uow.run(async () => { await this.access.members(); }); } }",
+      errors: [
+        { messageId: "pool", data: { name: "this.access.members", via: "this.access.members" } },
+      ],
+    },
+    {
+      code: "class Chat { h() { return this.access.x(); } async send() { await this.uow.run(async () => { await this.h(); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.h", via: "this.access.x" } }],
+    },
+    {
+      code: "class Chat { async send() { await this.uow.run(async () => { await Promise.all([this.access.x()]); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.access.x", via: "this.access.x" } }],
+    },
+    {
+      code: "class Chat { members = async () => { await this.access.members(); }; async send() { await this.uow.run(async () => { await this.members(); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.members", via: "this.access.members" } }],
     },
   ],
 });
