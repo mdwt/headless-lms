@@ -31,6 +31,10 @@ tester.run("translate-db-errors", plugin.rules["translate-db-errors"], {
       code: "export class DrizzleAssetsQueries { list() { return this.db.select(); } }",
       errors: [{ messageId: "missing", data: { name: "DrizzleAssetsQueries" } }],
     },
+    {
+      code: "export class DrizzleAssetsQueries { list() { return this.db.select(); } }\nexport class DrizzleOutboxStore { claim() {} }\ntranslateDbErrors(DrizzleAssetsQueries);",
+      errors: [{ messageId: "missing", data: { name: "DrizzleOutboxStore" } }],
+    },
   ],
 });
 
