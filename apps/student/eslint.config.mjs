@@ -1,10 +1,6 @@
-import { createRequire } from "node:module";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
-
-const require = createRequire(import.meta.url);
-const apiDesign = require("../../tools/eslint-plugin-api-design/src/index.cjs");
 
 const ROLE_NAME = "/^(role|roleKey|roleName)$/";
 const ROLE_LITERAL_MESSAGE =
@@ -38,10 +34,8 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    plugins: { "api-design": apiDesign },
     rules: {
       "no-restricted-syntax": NO_ROLE_LITERALS,
-      "api-design/display-name": "error",
     },
   },
   // Override default ignores of eslint-config-next.

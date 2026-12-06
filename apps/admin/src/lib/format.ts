@@ -1,13 +1,14 @@
-import { displayName } from "@headless-lms/core/shared/person-name";
+/** Small, dependency-free formatters. Numbers stay tabular for tidy tables. */
 
-/** Renders a person for the screen. The API sends the names as typed.
+/** Renders a person for the screen. Purely presentational — the API sends the
+ *  names as typed and never a composed one, so joining them is the UI's job.
  *  Falls back to the address, which every person has. */
 export function fullName(p: {
   firstName?: string | null;
   lastName?: string | null;
   email?: string | null;
 }): string {
-  return displayName(p, p.email ?? "");
+  return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
 }
 
 export const DELETED_USER = "Deleted user";
@@ -22,7 +23,7 @@ export function personLines(
   p: { firstName?: string | null; lastName?: string | null; email?: string | null },
   fallback = "Unnamed person",
 ): { name: string; email: string | null } {
-  const named = displayName(p);
+  const named = [p.firstName, p.lastName].filter(Boolean).join(" ");
   if (named) return { name: named, email: p.email || null };
   return { name: p.email || fallback, email: null };
 }

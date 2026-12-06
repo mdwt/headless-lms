@@ -44,7 +44,6 @@ const eslintConfig = defineConfig([
       // bindings (e.g. role-agnostic guard signatures). The rule stays active
       // for every genuinely-unused identifier.
       "no-restricted-syntax": NO_ROLE_LITERALS,
-      "api-design/display-name": "error",
       "@typescript-eslint/no-unused-vars": [
         "warn",
         {

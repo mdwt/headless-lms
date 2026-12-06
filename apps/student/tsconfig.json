@@ -19,8 +19,7 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@headless-lms/core/shared/*": ["../../packages/core/src/shared/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": [
