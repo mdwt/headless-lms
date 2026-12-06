@@ -501,3 +501,27 @@ tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
     },
   ],
 });
+
+tester.run("display-name", plugin.rules["display-name"], {
+  valid: [
+    {
+      code: "import { displayName } from '@headless-lms/core/shared/person-name'; export const name = displayName(person, person.email);",
+    },
+    {
+      code: "export const classes = inputs.filter(Boolean).join(' ');",
+    },
+    {
+      code: "export const label = `${person.firstName}'s course`;",
+    },
+  ],
+  invalid: [
+    {
+      code: "function studentName(e) { return `${e.firstName} ${e.lastName}`; }",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = [e.firstName, e.lastName].filter(Boolean).join(' ');",
+      errors: [{ messageId: "handRolled" }],
+    },
+  ],
+});

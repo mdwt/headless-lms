@@ -3,6 +3,7 @@
 // string; `blocks` is the Block Kit layout. Unknown event types get a generic
 // post of the event's metadata rather than an error.
 import { EntitlementEventBody, type EntitlementEventPayload, type EventBody } from "./schema.js";
+import { displayName } from "@headless-lms/core/shared/person-name";
 
 export interface SlackMessage {
   text: string;
@@ -92,8 +93,7 @@ function formatGeneric(body: EventBody): SlackMessage {
 }
 
 function studentName(e: EntitlementEventPayload): string {
-  const name = [e.firstName, e.lastName].filter(Boolean).join(" ");
-  return name || e.studentEmail;
+  return displayName(e, e.studentEmail);
 }
 
 function header(title: string): unknown {
