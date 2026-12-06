@@ -18,6 +18,7 @@ import type { NewDomainEvent } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import type { App, ContentType, Permission, RoleAssignment } from '../types/index.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js';
+import { displayName } from '../shared/person-name.js';
 import { InviteError, OrganizationRuleError } from './members.js';
 import { hashInviteToken } from '../shared/invite-token.js';
 import { createCapturingLogger } from '../shared/logger.js';
@@ -456,7 +457,7 @@ function store(
       Object.fromEntries(
         userIds.flatMap((id) => {
           const p = people.get(id);
-          const name = [p?.firstName, p?.lastName].filter(Boolean).join(' ');
+          const name = displayName(p ?? {});
           return name ? [[id, name]] : [];
         }),
       ),

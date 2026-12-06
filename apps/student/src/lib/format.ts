@@ -1,3 +1,5 @@
+import { displayName } from "@headless-lms/core/shared/person-name";
+
 // Display formatting helpers.
 
 /** "Friday · Jun 28" */
@@ -19,14 +21,13 @@ export function firstName(name: string): string {
   return name.split(" ")[0] ?? name;
 }
 
-/** Renders a person for the screen. Purely presentational — the API sends the
- *  names as typed and never a composed one, so joining them is the UI's job. */
+/** Renders a person for the screen. The API sends the names as typed. */
 export function fullName(p: {
   firstName?: string | null;
   lastName?: string | null;
   email?: string;
 }): string {
-  return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
+  return displayName(p, p.email ?? "");
 }
 
 /** Up-to-two-letter initials from a display name. */

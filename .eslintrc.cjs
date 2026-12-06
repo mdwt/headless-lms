@@ -347,6 +347,11 @@ module.exports = {
   },
   overrides: [
     {
+      files: ["packages/**/*.ts", "adapters/**/*.ts", "plugins/**/*.ts"],
+      excludedFiles: ["packages/core/src/shared/person-name.ts"],
+      rules: { "api-design/display-name": "error" },
+    },
+    {
       files: ["packages/server/**/*.ts", "packages/core/**/*.ts", "adapters/*/src/**/*.ts"],
       rules: {
         "no-restricted-imports": [
