@@ -528,5 +528,20 @@ tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
       options: [{ allow: [] }],
       errors: [{ messageId: "outside", data: { method: "resolveMessageFlags" } }],
     },
+    {
+      code: "class S { save() { return this.repo.setPostReaction(orgId, postId, userId, emoji); } }",
+      options: [{ allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] }],
+      errors: [{ messageId: "outside", data: { method: "setPostReaction" } }],
+    },
+    {
+      code: "class S { save() { return this.repo.createCourse(orgId, input, slug); } }",
+      options: [{ allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] }],
+      errors: [{ messageId: "outside", data: { method: "createCourse" } }],
+    },
+    {
+      code: "class S { save() { return this.repo.bookmarkPost(orgId, postId, userId); } }",
+      options: [{ allow: [] }],
+      errors: [{ messageId: "outside", data: { method: "bookmarkPost" } }],
+    },
   ],
 });

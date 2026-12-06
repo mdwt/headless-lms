@@ -1,7 +1,6 @@
 "use strict";
 
-const WRITE =
-  /^(insert|update|delete|remove|restore|patch|save|resolve|block|unblock|bookmark|unbookmark)/;
+const { WRITES } = require("./repository-writes.cjs");
 
 module.exports = {
   meta: {
@@ -39,7 +38,7 @@ module.exports = {
           return;
         }
         const method = callee.property.name;
-        if (!WRITE.test(method) || allow.has(method)) return;
+        if (!WRITES.has(method) || allow.has(method)) return;
         context.report({ node, messageId: "outside", data: { method } });
       },
     };
