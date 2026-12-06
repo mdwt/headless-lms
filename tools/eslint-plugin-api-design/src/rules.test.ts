@@ -464,3 +464,40 @@ tester.run("rethrow-redirect", plugin.rules["rethrow-redirect"], {
     },
   ],
 });
+
+tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
+  valid: [
+    "logger.error('outbox poll failed', { error: describeError(err) });",
+    "this.logger.warn('pubsub connect failed', { error: describeError(error) });",
+    "request.log.error({ err: error }, 'unhandled error');",
+    "return { accepted: false, deadDeviceIds: [], error: err.message };",
+    "console.error((error as Error).message);",
+    "logger.warn('upstream rejected the request', { error: String(status) });",
+  ],
+  invalid: [
+    {
+      code: "logger.error('outbox poll failed', { error: String(err) });",
+      errors: [{ messageId: "cause" }],
+    },
+    {
+      code: "logger.warn('pubsub connect failed', { error: (error as Error).message });",
+      errors: [{ messageId: "cause" }],
+    },
+    {
+      code: "this.logger.error('pubsub handler failed', { channel, error: (error as Error).message });",
+      errors: [{ messageId: "cause" }],
+    },
+    {
+      code: "logger.warn('database connection lost', { error: error.message });",
+      errors: [{ messageId: "cause" }],
+    },
+    {
+      code: "log.error('delivery failed', { error: err instanceof Error ? err.message : String(err) });",
+      errors: [{ messageId: "cause" }],
+    },
+    {
+      code: "logger.error('outbox poll failed', { error: err?.message });",
+      errors: [{ messageId: "cause" }],
+    },
+  ],
+});
