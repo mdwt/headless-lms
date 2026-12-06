@@ -1,5 +1,16 @@
 # @headless-lms/server
 
+## 0.18.2
+
+### Patch Changes
+
+- [#210](https://github.com/mdwt/headless-lms/pull/210) [`61a69ff`](https://github.com/mdwt/headless-lms/commit/61a69ff3e9373e9fbb61391d937d0e32a9ef09b3) Thanks [@mdwt](https://github.com/mdwt)! - Every list built on `ListQuery` refuses a query parameter it does not declare. Courses, content, bundles, downloads, events, communities and comments were still stripping unknown parameters, so a typo such as `stauts` was ignored. `z.coerce.number()` is rejected by lint; `queryNumber()` is what reads `page`, `pageSize` and `days`, and it refuses a boolean.
+
+- Updated dependencies [[`7ad4b1b`](https://github.com/mdwt/headless-lms/commit/7ad4b1bd561421bd2d56a56713c46d9a759a00fb)]:
+  - @headless-lms/adapter-db@0.15.2
+  - @headless-lms/adapter-auth@0.6.11
+  - @headless-lms/adapter-defaults@0.5.18
+
 ## 0.18.1
 
 ### Patch Changes

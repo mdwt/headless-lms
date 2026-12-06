@@ -1,5 +1,11 @@
 # @headless-lms/adapter-db
 
+## 0.15.2
+
+### Patch Changes
+
+- [#208](https://github.com/mdwt/headless-lms/pull/208) [`7ad4b1b`](https://github.com/mdwt/headless-lms/commit/7ad4b1bd561421bd2d56a56713c46d9a759a00fb) Thanks [@mdwt](https://github.com/mdwt)! - A pooled database connection that fails, and a pub/sub handler that throws, are logged with `describeError`, so an `AggregateError` keeps the cause of the failure instead of an empty message.
+
 ## 0.15.1
 
 ### Patch Changes
