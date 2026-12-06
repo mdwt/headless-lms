@@ -569,3 +569,32 @@ tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
     },
   ],
 });
+
+tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transaction"], {
+  valid: [
+    {
+      code: "class Chat { async owned() { await this.images.ownsImage(); } async send() { await this.owned(); await this.uow.run(async ({ chats }) => chats.insert()); } }",
+    },
+    {
+      code: "class Chat { async mustChat(repo) { return repo.find(); } async send() { await this.uow.run(async ({ chats }) => this.mustChat(chats)); } }",
+    },
+  ],
+  invalid: [
+    {
+      code: "class Chat { async owned() { await this.images.ownsImage(); } async send() { await this.uow.run(async () => { await this.owned(); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.owned", via: "this.images.ownsImage" } }],
+    },
+    {
+      code: "class Chat { async members() { await this.access.communityMembersAmong(); } async assertMaySend() { await this.members(); } async send() { await this.uow.run(async () => { await this.assertMaySend(); }); } }",
+      errors: [
+        {
+          messageId: "pool",
+          data: {
+            name: "this.assertMaySend",
+            via: "this.members, which reaches this.access.communityMembersAmong",
+          },
+        },
+      ],
+    },
+  ],
+});

@@ -335,6 +335,11 @@ module.exports = {
       },
     },
     {
+      files: ["packages/core/src/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: { "api-design/no-pool-read-in-transaction": "error" },
+    },
+    {
       files: ["packages/server/**/*.ts", "packages/core/**/*.ts", "adapters/*/src/**/*.ts"],
       rules: {
         "no-restricted-imports": [
