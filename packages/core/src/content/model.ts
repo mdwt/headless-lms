@@ -1,4 +1,3 @@
-// content context — domain entities, owned by @headless-lms/core/types.
 export type {
   Activity,
   ActivityAsset,

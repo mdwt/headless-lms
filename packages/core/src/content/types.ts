@@ -1,4 +1,3 @@
-// content context — DTOs, owned by @headless-lms/core/types.
 export type {
   ListCoursesQuery,
   ListContentQuery,

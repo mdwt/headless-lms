@@ -1,4 +1,4 @@
-// automations context — action runners. `executeAction` maps one
+// `executeAction` maps one
 // AutomationAction against the DomainEvent that triggered its run.
 //
 // SEND_EMAIL_DERIVATIONS is the sendEmail runner's internal derivation table:

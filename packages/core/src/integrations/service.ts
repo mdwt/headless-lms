@@ -1,4 +1,4 @@
-// integrations context — service implementation (inbound port). Owns the
+// Owns the
 // connection lifecycle; credentials live in the shared secure credential store
 // (this service holds only the ref). The integrations the system supports are
 // declared at startup via the IntegrationsRegistry: connect/configure reject

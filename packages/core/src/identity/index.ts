@@ -1,4 +1,3 @@
-// identity context — public surface.
 export { IdentityServiceImpl, UNNAMED_MEMBER } from './service.js';
 export { NotificationSettingsServiceImpl } from './notification-settings.js';
 export { DevicesServiceImpl } from './devices.js';

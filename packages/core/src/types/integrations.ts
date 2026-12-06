@@ -1,4 +1,4 @@
-// integrations context — the integration contract, connection entities, and
+// The integration contract, connection entities, and
 // events. The contract (Integration, Action, ActionContext, Validation) is what
 // an integration package implements to be loaded by the platform; Connection is
 // an org's authenticated link to one external service.

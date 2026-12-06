@@ -1,6 +1,3 @@
-// discussion context — ports.
-// Inbound: the use cases the service implements.
-// Outbound: the persistence contract the repository fulfils.
 import type {
   Activity,
   Chat,

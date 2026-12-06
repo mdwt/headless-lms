@@ -1,4 +1,3 @@
-// discussion context — DTOs, owned by @headless-lms/core/types.
 export type {
   ActivityCommentsPage,
   CommentActivity,

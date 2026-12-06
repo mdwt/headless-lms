@@ -1,4 +1,4 @@
-// automations context — the code-owned catalogs `availableActions()` and
+// The code-owned catalogs `availableActions()` and
 // `availableTriggers()` serve: built-in action definitions and the domain
 // event types automations may react to.
 import type { z } from 'zod';

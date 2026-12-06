@@ -1,5 +1,4 @@
-// automations context — domain entities, owned by @headless-lms/core/types; the
-// domain errors below are runtime code and stay in core.
+// Domain errors below are runtime code and stay in core.
 import type { AutomationKind } from '../types/index.js';
 
 export type {

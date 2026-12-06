@@ -1,4 +1,4 @@
-// integrations context — ports. The integration contract itself (Integration,
+// The integration contract itself (Integration,
 // Action, ActionContext, Validation) is owned by @headless-lms/core/types so
 // integration packages and the platform share one definition; the context
 // re-exports it as part of its public surface.

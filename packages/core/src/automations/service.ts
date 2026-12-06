@@ -1,6 +1,3 @@
-// automations context — service implementation (inbound port) and the
-// AutomationExecutor the engine drives.
-//
 // `handle` is subscribed to all events on the EventBus: it matches an event
 // against enabled automations for its trigger, opens one run per match, and
 // hands it to the injected AutomationEngine, which calls back into
