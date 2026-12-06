@@ -9,5 +9,6 @@ module.exports = {
     "no-paged-repository": require("./no-paged-repository.cjs"),
     "get-calls-one-query": getCallsOneQuery,
     "command-not-query": commandNotQuery,
+    "rethrow-redirect": require("./rethrow-redirect.cjs"),
   },
 };
