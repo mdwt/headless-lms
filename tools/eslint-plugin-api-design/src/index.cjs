@@ -12,5 +12,6 @@ module.exports = {
     "rethrow-redirect": require("./rethrow-redirect.cjs"),
     "describe-logged-error": require("./describe-logged-error.cjs"),
     "translate-db-errors": require("./translate-db-errors.cjs"),
+    "no-pool-read-in-transaction": require("./no-pool-read-in-transaction.cjs"),
   },
 };

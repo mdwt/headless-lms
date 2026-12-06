@@ -501,3 +501,53 @@ tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
     },
   ],
 });
+
+tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transaction"], {
+  valid: [
+    {
+      code: "class Chat { async owned() { await this.images.ownsImage(); } async send() { await this.owned(); await this.uow.run(async ({ chats }) => chats.insert()); } }",
+    },
+    {
+      code: "class Chat { async mustChat(repo) { return repo.find(); } async send() { await this.uow.run(async ({ chats }) => this.mustChat(chats)); } }",
+    },
+    {
+      code: "class Chat { async send() { await this.hatchet.run(async () => { await this.access.members(); }); } }",
+    },
+  ],
+  invalid: [
+    {
+      code: "class Chat { async owned() { await this.images.ownsImage(); } async send() { await this.uow.run(async () => { await this.owned(); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.owned", via: "this.images.ownsImage" } }],
+    },
+    {
+      code: "class Chat { async members() { await this.access.communityMembersAmong(); } async assertMaySend() { await this.members(); } async send() { await this.uow.run(async () => { await this.assertMaySend(); }); } }",
+      errors: [
+        {
+          messageId: "pool",
+          data: {
+            name: "this.assertMaySend",
+            via: "this.members, which reaches this.access.communityMembersAmong",
+          },
+        },
+      ],
+    },
+    {
+      code: "class Chat { async send() { await this.uow.run(async () => { await this.access.members(); }); } }",
+      errors: [
+        { messageId: "pool", data: { name: "this.access.members", via: "this.access.members" } },
+      ],
+    },
+    {
+      code: "class Chat { h() { return this.access.x(); } async send() { await this.uow.run(async () => { await this.h(); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.h", via: "this.access.x" } }],
+    },
+    {
+      code: "class Chat { async send() { await this.uow.run(async () => { await Promise.all([this.access.x()]); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.access.x", via: "this.access.x" } }],
+    },
+    {
+      code: "class Chat { members = async () => { await this.access.members(); }; async send() { await this.uow.run(async () => { await this.members(); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.members", via: "this.access.members" } }],
+    },
+  ],
+});
