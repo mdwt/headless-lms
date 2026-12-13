@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { createCourseAction, updateCourseAction } from "../actions";
 import { CategoryInput } from "./category-input";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { Course } from "@/lib/api/types";
 
 const schema = z.object({
@@ -56,19 +57,11 @@ export function CourseFormDialog({
     },
   });
 
-  // Re-seed the form whenever the dialog opens (for the active course or a blank
-  // create). Key on the stable `course?.id`, NOT the whole `course` object — a
-  // list revalidation while the dialog is open streams a new `course` reference
-  // with identical data, and depending on it would wipe in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    reset({
-      title: course?.title ?? "",
-      category: course?.category ?? "",
-      description: course?.description ?? "",
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, course?.id]);
+  useResetOnOpen(open, course?.id, reset, () => ({
+    title: course?.title ?? "",
+    category: course?.category ?? "",
+    description: course?.description ?? "",
+  }));
 
   const onSubmit = handleSubmit((values) => {
     const input = {

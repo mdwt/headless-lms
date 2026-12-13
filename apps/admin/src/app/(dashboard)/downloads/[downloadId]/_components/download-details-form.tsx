@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetWhen } from "@/lib/use-reset-form";
 import type { Download } from "@/lib/api/types";
 
 import { uploadToLibrary } from "../../../media/upload-to-storage";
@@ -47,15 +48,18 @@ export function DownloadDetailsForm({ download }: { download: Download }) {
     },
   });
 
-  // Re-sync when the server sends a fresh download (after a save revalidates).
-  useEffect(() => {
-    reset({
+  useResetWhen(
+    reset,
+    () => ({
       title: download.title,
       category: download.category,
       description: download.description,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [download.id, download.title, download.category, download.description]);
+    }),
+    download.id,
+    download.title,
+    download.category,
+    download.description,
+  );
 
   function onValid(values: FormValues) {
     startTransition(async () => {

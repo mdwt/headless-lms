@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetWhen } from "@/lib/use-reset-form";
 import type { Course } from "@/lib/api/types";
 
 import { updateCourseDetailsAction } from "../../actions";
@@ -44,11 +45,14 @@ export function BasicsForm({ course, categories }: { course: Course; categories:
     },
   });
 
-  // Re-sync when the server sends a fresh course (after a save revalidates).
-  useEffect(() => {
-    reset({ title: course.title, category: course.category, description: course.description });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [course.id, course.title, course.category, course.description]);
+  useResetWhen(
+    reset,
+    () => ({ title: course.title, category: course.category, description: course.description }),
+    course.id,
+    course.title,
+    course.category,
+    course.description,
+  );
 
   function onValid(values: FormValues) {
     startTransition(async () => {
