@@ -4,7 +4,6 @@ import { unstable_rethrow } from "next/navigation";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
@@ -14,17 +13,12 @@ import { toast } from "sonner";
 
 import { createCourseAction, updateCourseAction } from "../actions";
 import { CategoryInput } from "./category-input";
+import { courseFormSchema, type CourseFormValues } from "./course-form-schema";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { Course } from "@/lib/api/types";
 
-const schema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(120, "Keep it under 120 characters"),
-  category: z.string().trim().min(1, "Enter a category").max(100, "Keep it under 100 characters"),
-  description: z.string().trim().max(600, "Keep it under 600 characters").optional(),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = CourseFormValues;
 
 const FORM_ID = "course-form";
 
@@ -49,7 +43,7 @@ export function CourseFormDialog({
     reset,
     formState: { errors },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(courseFormSchema),
     defaultValues: {
       title: "",
       category: "",
@@ -117,7 +111,7 @@ export function CourseFormDialog({
           />
         </Field>
 
-        <Field id="category" label="Category" required error={errors.category?.message}>
+        <Field id="category" label="Category" error={errors.category?.message}>
           <CategoryInput
             id="category"
             categories={categories}
