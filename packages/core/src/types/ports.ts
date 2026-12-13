@@ -16,6 +16,8 @@ export interface EmailMessage {
   /** Optional rendered HTML body; transports fall back to text when absent. */
   html?: string;
   fromName?: string;
+  /** Stable per delivery. Transports that can deduplicate a retry send it. */
+  idempotencyKey?: string;
 }
 
 export interface EmailSender {
