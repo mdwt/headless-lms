@@ -126,6 +126,7 @@ const WRITES = [
   "attachToMessage",
   "blockMember",
   "bookmarkPost",
+  "claimDelivery",
   "claimNotice",
   "create",
   "createApp",
@@ -248,7 +249,7 @@ const WRITES = [
   "upsertSubscription",
 ];
 
-const NO_EVENT = ["bookmarkPost", "patchSettings", "unbookmarkPost"];
+const NO_EVENT = ["bookmarkPost", "claimDelivery", "patchSettings", "unbookmarkPost"];
 
 function repositoryMethodNames(coreSrc) {
   const names = new Set();
