@@ -96,11 +96,13 @@ type _RoleHoldersQueryMatches = Matches<DomainRoleHoldersQuery, z.infer<typeof R
 export const RoleHoldersPage = paginated(RoleHolderListItem);
 export type RoleHoldersPage = z.infer<typeof RoleHoldersPage>;
 
-export const SetRole = z.object({
-  roleKey: roleKeySchema.describe(
-    'The key of the role to give, such as `member`, `instructor` or a role the organization added.',
-  ),
-});
+export const SetRole = z
+  .object({
+    roleKey: roleKeySchema.describe(
+      'The key of the role to give, such as `member`, `instructor` or a role the organization added.',
+    ),
+  })
+  .strict();
 
 export const RoleDetail = roleDetailSchema;
 export type RoleDetail = z.infer<typeof RoleDetail>;

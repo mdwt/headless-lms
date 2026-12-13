@@ -78,10 +78,10 @@ export type AutomationsPage = z.infer<typeof AutomationsPage>;
 export const AutomationDetail = automationDetailSchema;
 export type AutomationDetail = z.infer<typeof AutomationDetail>;
 
-export const CreateAutomationBody = createAutomationInputSchema;
+export const CreateAutomationBody = createAutomationInputSchema.strict();
 export type CreateAutomationBody = z.infer<typeof CreateAutomationBody>;
 
-export const UpdateAutomationBody = updateAutomationInputSchema;
+export const UpdateAutomationBody = updateAutomationInputSchema.strict();
 export type UpdateAutomationBody = z.infer<typeof UpdateAutomationBody>;
 
 export const AutomationIdParam = z.object({
@@ -177,10 +177,10 @@ export type WebhookDetail = z.infer<typeof WebhookDetail>;
 export const CreatedWebhook = createdWebhookSchema;
 export type CreatedWebhook = z.infer<typeof CreatedWebhook>;
 
-export const CreateWebhookBody = createWebhookInputSchema;
+export const CreateWebhookBody = createWebhookInputSchema.strict();
 export type CreateWebhookBody = z.infer<typeof CreateWebhookBody>;
 
-export const UpdateWebhookBody = updateWebhookInputSchema;
+export const UpdateWebhookBody = updateWebhookInputSchema.strict();
 export type UpdateWebhookBody = z.infer<typeof UpdateWebhookBody>;
 
 export const WebhookSecret = webhookSecretSchema;
