@@ -443,10 +443,10 @@ export class DiscussionServiceImpl implements DiscussionService {
         orgId,
         commentId,
         comment.body === body ? { body } : { body, editedAt: new Date() },
+        comment.status,
       );
       if (!next) {
-        // getComment() proved it existed; a null here means it vanished mid-write.
-        throw new NotFoundError('Comment', commentId);
+        throw new ConflictError('This comment was changed');
       }
       const added = await scope.discussion.syncMentions(
         orgId,
