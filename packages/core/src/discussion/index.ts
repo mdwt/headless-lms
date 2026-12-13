@@ -1,4 +1,4 @@
-// discussion context — public surface. Re-export only what other layers may use.
+// Re-export only what other layers may use.
 export { DiscussionServiceImpl, DEFAULT_SETTINGS } from './service.js';
 export { PostServiceImpl } from './posts.js';
 export { DigestServiceImpl, latestDueAt } from './digests.js';

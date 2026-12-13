@@ -1,5 +1,3 @@
-// identity context — the person.
-//
 // One row per human, global, mirroring a Better Auth account via `externalId`.
 // A person's link to an organization, and the roles they hold there, are the
 // organizations context's OrgUser and role assignments, not a second identity. See ./organizations.ts.
