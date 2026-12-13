@@ -1601,6 +1601,24 @@ describe('AutomationsService.runAction deliverWebhook', () => {
     await expect(svc.runAction(dispatch, 0)).rejects.toThrow(/responded 500/);
   });
 
+  it('sends the same body id and webhook-id when a failed delivery is retried', async () => {
+    let attempts = 0;
+    const webhooks: WebhookSender = {
+      send: vi.fn(async () => {
+        attempts += 1;
+        return { status: attempts === 1 ? 500 : 204 };
+      }),
+    };
+    const { svc } = buildWith(webhooks);
+
+    await expect(svc.runAction(dispatch, 0)).rejects.toThrow(/responded 500/);
+    await svc.runAction(dispatch, 0);
+
+    const sent = vi.mocked(webhooks.send).mock.calls.map(([request]) => request);
+    expect(sent.map((request) => JSON.parse(request.body).id)).toEqual(['evt_1', 'evt_1']);
+    expect(sent.map((request) => request.headers['webhook-id'])).toEqual(['evt_1', 'evt_1']);
+  });
+
   it('records an unreachable endpoint without the transport error', async () => {
     const webhooks: WebhookSender = {
       send: vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:5432')),
