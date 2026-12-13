@@ -88,4 +88,34 @@ describe("createRootLogger / PinoLogger", () => {
       remoteAddress: "127.0.0.1",
     });
   });
+
+  it("truncates a logged string past 256 characters", () => {
+    const out = collector();
+    const { logger } = createRootLogger("info", out.stream);
+    logger.info("saved", { name: "n".repeat(200_000) });
+    const line = JSON.stringify(out.lines()[0]);
+    expect(line.length).toBeLessThan(1000);
+    expect(line).not.toContain("n".repeat(300));
+    expect(out.lines()[0]?.name).toBe(`${"n".repeat(255)}…`);
+  });
+
+  it("records method and route on a completed request", () => {
+    const out = collector();
+    const { instance } = createRootLogger("info", out.stream);
+    instance.info(
+      {
+        res: {
+          statusCode: 204,
+          request: { method: "DELETE", routeOptions: { url: "/api/modules/:moduleId" } },
+        },
+        responseTime: 3,
+      },
+      "request completed",
+    );
+    expect(out.lines()[0]).toMatchObject({
+      msg: "request completed",
+      res: { statusCode: 204, method: "DELETE", route: "/api/modules/:moduleId" },
+      responseTime: 3,
+    });
+  });
 });

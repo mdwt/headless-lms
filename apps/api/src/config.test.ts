@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  loadHatchetClientToken,
   loadPlatformConfig,
   loadPushConfig,
   parseList,
   parseMemberImageMaxBytes,
 } from "./config.js";
+import { workflowsFor } from "./hatchet.js";
 
 const original = process.env.MEMBER_IMAGE_MAX_BYTES;
 const PUSH_VARS = [
@@ -55,6 +57,30 @@ describe("parseMemberImageMaxBytes", () => {
       process.env.MEMBER_IMAGE_MAX_BYTES = raw;
       expect(() => parseMemberImageMaxBytes()).toThrow("invalid MEMBER_IMAGE_MAX_BYTES");
     }
+  });
+});
+
+describe("loadHatchetClientToken", () => {
+  const original = process.env.HATCHET_CLIENT_TOKEN;
+
+  afterEach(() => {
+    if (original === undefined) {
+      delete process.env.HATCHET_CLIENT_TOKEN;
+    } else {
+      process.env.HATCHET_CLIENT_TOKEN = original;
+    }
+  });
+
+  it("is unset when the token is missing or blank, and set when one is present", () => {
+    delete process.env.HATCHET_CLIENT_TOKEN;
+    expect(loadHatchetClientToken()).toBeUndefined();
+    expect(workflowsFor(undefined, () => "engine")).toBeUndefined();
+    process.env.HATCHET_CLIENT_TOKEN = "   ";
+    expect(loadHatchetClientToken()).toBeUndefined();
+    process.env.HATCHET_CLIENT_TOKEN = "hatchet-token";
+    const token = loadHatchetClientToken();
+    const create = () => "engine";
+    expect(workflowsFor(token, create)).toBe(create);
   });
 });
 
