@@ -325,6 +325,16 @@ module.exports = {
       rules: { "api-design/display-name": "error" },
     },
     {
+      files: ["packages/core/src/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "api-design/write-in-unit-of-work": [
+          "error",
+          { allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] },
+        ],
+      },
+    },
+    {
       files: ["packages/server/**/*.ts", "packages/core/**/*.ts", "adapters/*/src/**/*.ts"],
       rules: {
         "no-restricted-imports": [
