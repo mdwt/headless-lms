@@ -85,7 +85,7 @@ describe("DrizzleContentRepository.setSpaceTopics", () => {
     });
 
     const names = statements
-      .filter((s) => s.text.startsWith('update "space_topics"'))
+      .filter((s) => s.text.startsWith('update "space_topics"') && s.text.includes('"name"'))
       .map((s) => s.params[0]);
     expect(names).toEqual(["Wins", "Help"]);
     for (const statement of statements) {
@@ -112,6 +112,7 @@ describe("DrizzleContentRepository.setSpaceTopics", () => {
     expect(writes.map(({ text }) => text.split(" ")[0])).toEqual([
       "select",
       "delete",
+      "update",
       "update",
       "insert",
     ]);
