@@ -486,6 +486,27 @@ describe('a cookie-authenticated state change', () => {
     }
   });
 
+  it('accepts a cookie write that carries the admin origin and refuses any other', async () => {
+    const admin = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: {
+        cookie: COOKIE,
+        origin: 'https://admin.example.com',
+        'x-request-id': '11111111-1111-1111-1111-111111111111',
+      },
+    });
+    expect(admin.statusCode).toBe(200);
+    expect(admin.json()).toEqual({ ok: true });
+    const other = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE, origin: 'https://evil.example' },
+    });
+    expect(other.statusCode).toBe(403);
+    expect(other.json().message).toBe('The request origin is not allowed');
+  });
+
   it('accepts the origin from Referer when Origin is missing', async () => {
     const res = await guarded.inject({
       method: 'POST',
