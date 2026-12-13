@@ -21,13 +21,7 @@ function clipLogValue(value: unknown, depth: number): unknown {
     return clipLogString(value);
   }
   if (value instanceof Error) {
-    if (value.message.length <= MAX_LOG_STRING && (value.stack?.length ?? 0) <= 1024) {
-      return value;
-    }
-    const err = new Error(clipLogString(value.message));
-    err.name = value.name;
-    err.stack = value.stack && value.stack.length > 1024 ? `${value.stack.slice(0, 1023)}…` : value.stack;
-    return err;
+    return value;
   }
   if (depth <= 0 || value === null || typeof value !== "object") {
     return value;
@@ -91,8 +85,40 @@ function responseSerializer(reply: LoggedReply): Record<string, unknown> {
   };
 }
 
+const HTTP_TRANSPORT_KEYS = ["config", "request", "response", "headers"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
+function stripHttpTransport(value: Record<string, unknown>): void {
+  for (const key of HTTP_TRANSPORT_KEYS) {
+    delete value[key];
+  }
+}
+
+function httpStatus(err: object): number | undefined {
+  const response = (err as { response?: { status?: unknown } }).response;
+  return typeof response?.status === "number" ? response.status : undefined;
+}
+
+function serializeError(err: Error): Record<string, unknown> {
+  const status = httpStatus(err);
+  const out = stdSerializers.err(err) as Record<string, unknown>;
+  stripHttpTransport(out);
+  if (isRecord(out.cause)) {
+    const cause = { ...out.cause };
+    stripHttpTransport(cause);
+    out.cause = cause;
+  }
+  if (status !== undefined) {
+    out.status = status;
+  }
+  return out;
+}
+
 function errorSerializer(err: Error): Record<string, unknown> {
-  const serialized = stdSerializers.err(err) as Record<string, unknown>;
+  const serialized = serializeError(err);
   return {
     ...serialized,
     ...(typeof serialized.message === "string" && { message: clipLogString(serialized.message) }),
