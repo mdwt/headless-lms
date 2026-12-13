@@ -132,6 +132,30 @@ describe('the workflow and webhook lists', () => {
     expect(calls).toEqual([]);
   });
 
+  it('answers 400 for an oversized workflow name or webhook description', async () => {
+    const workflow = await app.inject({
+      method: 'POST',
+      url: '/api/automations',
+      payload: {
+        name: 'n'.repeat(201),
+        triggers: ['entitlement.created'],
+        actions: [{ type: 'sendEmail', input: {} }],
+      },
+    });
+    const webhook = await app.inject({
+      method: 'POST',
+      url: '/api/automations/webhooks',
+      payload: {
+        url: 'https://hooks.example.com/in',
+        events: ['entitlement.created'],
+        description: 'd'.repeat(1001),
+      },
+    });
+    expect(workflow.statusCode).toBe(400);
+    expect(webhook.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
   it('answers 400 for an empty or oversized webhook url', async () => {
     for (const url of ['', `${'a'.repeat(200_000)}`]) {
       const res = await app.inject({

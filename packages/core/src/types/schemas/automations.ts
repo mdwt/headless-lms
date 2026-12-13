@@ -52,8 +52,8 @@ export type AutomationInput = z.input<typeof automationSchema>;
 
 export const createAutomationInputSchema = z
   .object({
-    name: z.string(),
-    description: z.string().optional(),
+    name: z.string().max(200),
+    description: z.string().max(1000).optional(),
     triggers: automationTriggersSchema.describe(
       'What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped.',
     ),
@@ -391,7 +391,7 @@ export const createWebhookInputSchema = z
       .min(1)
       .max(MAX_WEBHOOK_EVENTS)
       .describe('The event types to deliver, from the trigger list. Duplicates are dropped.'),
-    description: z.string().optional(),
+    description: z.string().max(1000).optional(),
   })
   .strict();
 export type CreateWebhookInput = z.infer<typeof createWebhookInputSchema>;

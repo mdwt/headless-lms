@@ -323,6 +323,34 @@ describe('post routes', () => {
     expect(last('getPost')).toEqual(['pst_new', ACTOR]);
   });
 
+  it('creates a draft when topic, cover and schedule are omitted', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/communities/cmy_1/posts',
+      payload: {
+        spaceId: 'spc_1',
+        title: 'Welcome',
+        body: 'Hola',
+        mode: 'draft',
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(last('create')).toEqual([
+      {
+        communityId: 'cmy_1',
+        spaceId: 'spc_1',
+        title: 'Welcome',
+        body: 'Hola',
+        topicId: null,
+        extra: {},
+        coverAssetId: null,
+        mode: 'draft',
+        scheduledAt: null,
+      },
+      ACTOR,
+    ]);
+  });
+
   it.each([
     ['PATCH', '/api/posts/pst_1', { title: 'Hi' }, 'update', ['pst_1', { title: 'Hi' }, ACTOR]],
     ['POST', '/api/posts/pst_1/submit', undefined, 'submit', ['pst_1', ACTOR]],
