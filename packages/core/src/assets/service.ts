@@ -35,6 +35,18 @@ export function isMemberImageType(contentType: string): boolean {
   return MEMBER_IMAGE_TYPE.test(contentType.trim());
 }
 
+export function singleContentType(value: string): string | null {
+  const types = [
+    ...new Set(
+      value
+        .split(',')
+        .map((part) => part.trim().toLowerCase())
+        .filter((part) => part.length > 0),
+    ),
+  ];
+  return types.length === 1 ? (types[0] ?? null) : null;
+}
+
 export function memberKindOf(contentType: string): AssetKind {
   if (isMemberImageType(contentType)) {
     return 'image';
@@ -176,12 +188,15 @@ export class AssetsServiceImpl implements AssetsService {
       contentId: string | null;
     },
   ): Promise<PendingUpload> {
+    const contentType = singleContentType(input.contentType);
+    if (!contentType) {
+      throw new InvalidInputError('Send one content type');
+    }
     const id = genId('asset');
-    const kind =
-      input.source === 'member' ? memberKindOf(input.contentType) : kindOf(input.contentType);
+    const kind = input.source === 'member' ? memberKindOf(contentType) : kindOf(contentType);
     const folder = input.source === 'member' ? 'uploads' : kind;
     const key = storedKey(orgId, folder, id, input.filename);
-    const presigned = await this.storage.presignUpload({ key, contentType: input.contentType });
+    const presigned = await this.storage.presignUpload({ key, contentType });
     const now = new Date();
     const asset = await this.uow.run(async ({ assets, outbox }) => {
       const asset = await assets.insert(orgId, {
@@ -191,7 +206,7 @@ export class AssetsServiceImpl implements AssetsService {
         kind,
         source: input.source,
         filename: input.filename,
-        contentType: input.contentType,
+        contentType,
         size: 0,
         status: 'pending',
         uploadedBy: input.uploadedBy,
@@ -508,7 +523,10 @@ export class AssetsServiceImpl implements AssetsService {
       this.logger.debug('asset not yet uploaded', { orgId, assetId: asset.id });
       return asset;
     }
-    const contentType = stat.contentType ?? asset.contentType;
+    const contentType = singleContentType(stat.contentType ?? asset.contentType);
+    if (!contentType) {
+      throw new InvalidInputError('The uploaded file is not the declared type');
+    }
     const ready = await this.markReady(orgId, asset, {
       key: asset.key,
       kind: kindOf(contentType),
@@ -529,20 +547,22 @@ export class AssetsServiceImpl implements AssetsService {
     if (!stat) {
       throw new Error('copied upload not found');
     }
-    const contentType = asset.contentType;
-    const kind = memberKindOf(contentType);
+    const contentType = singleContentType(asset.contentType);
+    const stored = stat.contentType === undefined ? contentType : singleContentType(stat.contentType);
+    const kind = memberKindOf(contentType ?? asset.contentType);
     const limit = kind === 'image' ? this.memberImageMaxBytes : this.memberFileMaxBytes;
     const reason =
-      stat.contentType !== undefined && stat.contentType !== contentType
+      contentType === null || stored !== contentType
         ? 'The uploaded file is not the declared type'
         : stat.size > limit
           ? `This ${kind === 'image' ? 'image' : 'file'} is over the ${sizeLabel(limit)} limit`
           : null;
-    if (reason) {
+    if (reason || contentType === null) {
+      const message = reason ?? 'The uploaded file is not the declared type';
       await this.removeObject(orgId, asset.id, key);
       await this.discard(orgId, asset);
-      this.logger.info('member upload refused', { orgId, assetId: asset.id, reason });
-      throw new InvalidInputError(reason);
+      this.logger.info('member upload refused', { orgId, assetId: asset.id, reason: message });
+      throw new InvalidInputError(message);
     }
     const ready = await this.markReady(orgId, asset, { key, kind, size: stat.size, contentType });
     if (!ready) {

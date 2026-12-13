@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { actorWith } from '@headless-lms/core/organizations';
+import { NotFoundError } from '@headless-lms/core/shared/errors';
 import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
@@ -45,6 +46,13 @@ const container = {
       },
       listWebhooks: async (query: unknown, actor: unknown) => {
         calls.push(['listWebhooks', query, actor]);
+        return { ...emptyPage, ...(query as object) };
+      },
+      listAutomationRuns: async (id: string, query: unknown, actor: unknown) => {
+        calls.push(['listAutomationRuns', id, query, actor]);
+        if (id === 'atm_missing') {
+          throw new NotFoundError('Automation', id);
+        }
         return { ...emptyPage, ...(query as object) };
       },
     },
@@ -122,5 +130,31 @@ describe('the workflow and webhook lists', () => {
 
     expect(res.statusCode).toBe(400);
     expect(calls).toEqual([]);
+  });
+
+  it('answers 400 for an empty or oversized webhook url', async () => {
+    for (const url of ['', `${'a'.repeat(200_000)}`]) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/automations/webhooks',
+        payload: { url, events: ['entitlement.created'] },
+      });
+      expect(res.statusCode, url.length.toString()).toBe(400);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('answers 404 when the automation has no runs because it does not exist', async () => {
+    const missing = await app.inject({
+      method: 'GET',
+      url: '/api/automations/atm_missing/runs',
+    });
+    expect(missing.statusCode).toBe(404);
+    const present = await app.inject({
+      method: 'GET',
+      url: '/api/automations/atm_1/runs',
+    });
+    expect(present.statusCode).toBe(200);
+    expect(present.json()).toMatchObject({ rows: [], total: 0 });
   });
 });

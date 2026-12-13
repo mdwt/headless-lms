@@ -59,7 +59,9 @@ export async function organizationsRoutes(
       summary: 'Create an organization and make it active',
       description:
         'For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.',
-      body: CreateOrganization,
+      body: CreateOrganization.extend({
+        name: CreateOrganization.shape.name.max(100),
+      }),
       response: { 201: Organization, ...refusals(400) },
     },
     handler: async (req, reply) => {

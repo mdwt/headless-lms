@@ -493,6 +493,14 @@ describe('module and activity routes', () => {
       expect(refused.json().message).toMatch(/^body\.settings: /);
     }
     const read = ['listModules', 'crs_1', ALL];
+    const tooLong = 'm'.repeat(200_000);
+    for (const request of [
+      { method: 'POST' as const, url: '/api/courses/crs_1/modules', payload: { title: tooLong } },
+      { method: 'PATCH' as const, url: '/api/modules/mod_1', payload: { title: tooLong } },
+    ]) {
+      const refused = await app.inject(request);
+      expect(refused.statusCode, request.url).toBe(400);
+    }
     expect(calls).toEqual([
       ['createModule', 'crs_1', 'Week 1'],
       read,

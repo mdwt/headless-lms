@@ -396,6 +396,16 @@ describe('role routes', () => {
 });
 
 describe('organization route', () => {
+  it('refuses an organization name past 100 characters', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/organizations',
+      payload: { name: 'n'.repeat(200_000), slug: 'too-long' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
   it('reads the active organization for any member', async () => {
     actor = MEMBER;
 

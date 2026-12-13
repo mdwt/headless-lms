@@ -47,6 +47,15 @@ describe('webhook bodies', () => {
     expect(UpdateWebhookBody.safeParse({ url }).success).toBe(false);
   });
 
+  it('rejects an empty or oversized url instead of throwing', () => {
+    for (const url of ['', 'not a url', `${'https://hooks.example.com/'}${'a'.repeat(200_000)}`]) {
+      expect(() => CreateWebhookBody.safeParse({ url, events: ['entitlement.created'] })).not.toThrow();
+      expect(CreateWebhookBody.safeParse({ url, events: ['entitlement.created'] }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it.each(['https://hooks.example.com/in', 'http://8.8.8.8/hooks'])('accept %s', (url) => {
     expect(CreateWebhookBody.safeParse({ url, events: ['entitlement.created'] }).success).toBe(
       true,

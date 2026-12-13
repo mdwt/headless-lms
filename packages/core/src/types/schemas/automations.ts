@@ -11,6 +11,7 @@ import {
 export const MAX_AUTOMATION_TRIGGERS = 20;
 export const MAX_AUTOMATION_ACTIONS = 20;
 export const MAX_WEBHOOK_EVENTS = 100;
+export const MAX_WEBHOOK_URL_LENGTH = 2048;
 
 export const automationTriggerSchema = z.string().trim().min(1);
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
@@ -337,11 +338,29 @@ export const deliverWebhookInputSchema = z
   .strict();
 export type DeliverWebhookInput = z.infer<typeof deliverWebhookInputSchema>;
 
-export const webhookUrlSchema = z
-  .url({ protocol: /^https?$/ })
-  .refine((value) => isPublicHostname(new URL(value).hostname), {
-    message: 'Webhook URL must be a public address, not localhost or a private network address',
-  });
+export const webhookUrlSchema = z.string().superRefine((value, ctx) => {
+  if (value.length > MAX_WEBHOOK_URL_LENGTH) {
+    ctx.addIssue({ code: 'custom', message: 'Webhook URL is too long' });
+    return;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'Webhook URL must be an http(s) URL' });
+    return;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    ctx.addIssue({ code: 'custom', message: 'Webhook URL must be an http(s) URL' });
+    return;
+  }
+  if (!isPublicHostname(url.hostname)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Webhook URL must be a public address, not localhost or a private network address',
+    });
+  }
+});
 
 export const webhookListItemSchema = z
   .object({
