@@ -89,6 +89,30 @@ describe("createRootLogger / PinoLogger", () => {
     });
   });
 
+  it("clips a refusal field written on the pino instance Fastify uses", () => {
+    const out = collector();
+    const { instance } = createRootLogger("info", out.stream);
+    const huge = "x".repeat(200_000);
+    instance.child({ reqId: "req-1" }).info(
+      {
+        status: 400,
+        error: "validation",
+        message: huge,
+        issues: [{ path: "body.name", message: huge }],
+      },
+      "POST /api/integrations refused",
+    );
+    const [line] = out.lines();
+    const text = JSON.stringify(line);
+    expect(text).not.toContain("x".repeat(300));
+    expect(text.length).toBeLessThan(2000);
+    expect(line?.msg).toBe("POST /api/integrations refused");
+    expect(String(line?.message).length).toBeLessThanOrEqual(256);
+    const issues = line?.issues as { message: string }[];
+    expect(issues[0]?.message.length).toBeLessThanOrEqual(256);
+    expect(line?.message).toBe(`${"x".repeat(255)}…`);
+  });
+
   it("truncates a logged string past 256 characters", () => {
     const out = collector();
     const { logger } = createRootLogger("info", out.stream);

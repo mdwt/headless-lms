@@ -41,6 +41,39 @@ function clipMeta(meta: Record<string, unknown> | undefined): Record<string, unk
   return (clipLogValue(meta ?? {}, 6) ?? {}) as Record<string, unknown>;
 }
 
+function clipLoggedField(key: string, item: unknown, depth: number): unknown {
+  if (
+    (key === "err" || key === "req" || key === "res") &&
+    item !== null &&
+    typeof item === "object"
+  ) {
+    return item;
+  }
+  return clipLogged(item, depth);
+}
+
+function clipLogged(value: unknown, depth: number): unknown {
+  if (typeof value === "string") {
+    return clipLogString(value);
+  }
+  if (value instanceof Error || depth <= 0 || value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => clipLogged(item, depth - 1));
+  }
+  const record = value as Record<string, unknown>;
+  if (typeof record.setHeader === "function") {
+    return value;
+  }
+  if (record.method && record.headers && record.socket) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(record).map(([key, item]) => [key, clipLoggedField(key, item, depth - 1)]),
+  );
+}
+
 export class PinoLogger implements Logger {
   constructor(private readonly instance: PinoInstance) {}
 
@@ -137,6 +170,14 @@ export function createRootLogger(
     {
       level,
       serializers: { err: errorSerializer, req: requestSerializer, res: responseSerializer },
+      hooks: {
+        logMethod(args, method) {
+          method.apply(
+            this,
+            args.map((arg) => clipLogged(arg, 6)) as typeof args,
+          );
+        },
+      },
       // Ambient request correlation (reqId/orgId); call-site meta wins on clash.
       mixin: (_object, _level, logger) => {
         const context = requestLogContext.current();
