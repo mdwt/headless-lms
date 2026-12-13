@@ -188,6 +188,7 @@ export const modules = pgTable(
     }).onDelete("cascade"),
     // FK target for the course-pinned reference from activities.
     courseUq: unique().on(t.orgId, t.id, t.courseId),
+    seqUq: unique().on(t.orgId, t.courseId, t.seq),
   }),
 );
 
@@ -349,6 +350,7 @@ export const downloadAssets = pgTable(
     }),
     // Lets delivery key on asset_id rather than the link row id.
     downloadAssetUq: unique().on(t.orgId, t.downloadId, t.assetId),
+    seqUq: unique().on(t.orgId, t.downloadId, t.seq),
     assetIdx: index("download_assets_asset_idx").on(t.orgId, t.assetId),
   }),
 );
@@ -432,6 +434,7 @@ export const eventAssets = pgTable(
       foreignColumns: [assets.orgId, assets.id],
     }),
     eventAssetUq: unique().on(t.orgId, t.eventId, t.assetId),
+    seqUq: unique().on(t.orgId, t.eventId, t.seq),
     assetIdx: index("event_assets_asset_idx").on(t.orgId, t.assetId),
   }),
 );
@@ -519,6 +522,7 @@ export const spaces = pgTable(
       sql`${t.capacity} is null or ${t.accessRule} <> 'all_members'`,
     ),
     orderIdx: index("spaces_order_idx").on(t.orgId, t.communityId, t.seq),
+    seqUq: unique().on(t.orgId, t.communityId, t.seq),
     coverAssetFk: foreignKey({
       columns: [t.orgId, t.coverAssetId],
       foreignColumns: [assets.orgId, assets.id],
@@ -559,6 +563,7 @@ export const spaceTopics = pgTable(
     pk: primaryKey({ columns: [t.orgId, t.id] }),
     nameUq: unique().on(t.orgId, t.spaceId, t.name),
     spaceUq: unique().on(t.orgId, t.spaceId, t.id),
+    seqUq: unique().on(t.orgId, t.spaceId, t.seq),
     spaceFk: foreignKey({
       columns: [t.orgId, t.spaceId],
       foreignColumns: [spaces.orgId, spaces.id],
@@ -587,6 +592,7 @@ export const spaceLinks = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
     contentUq: unique().on(t.orgId, t.spaceId, t.contentId),
+    seqUq: unique().on(t.orgId, t.spaceId, t.seq),
     spaceFk: foreignKey({
       columns: [t.orgId, t.spaceId],
       foreignColumns: [spaces.orgId, spaces.id],
