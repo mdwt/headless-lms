@@ -188,6 +188,8 @@ export interface AutomationsRepository {
     orgId: string,
     deliveryId: string,
   ): Promise<{ delivery: Delivery; notification: StoredNotification } | null>;
+  /** Pending → sending. False when another attempt already claimed the row. */
+  claimDelivery(orgId: string, deliveryId: string): Promise<boolean>;
   markDeliverySent(orgId: string, deliveryId: string, at: Date): Promise<void>;
   recordDeliveryError(orgId: string, deliveryId: string, error: string): Promise<void>;
   markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void>;

@@ -105,7 +105,7 @@ export function emailChannel(deps: {
       const email = await deps.emailOf(orgId, userId);
       return email ? { email } : null;
     },
-    deliver: async (notification, to) => {
+    deliver: async (notification, to, options) => {
       const declaration = deps.types.get(notification.type);
       const template = declaration ? emailTemplateFor(declaration, notification) : null;
       if (!to.email) {
@@ -120,12 +120,24 @@ export function emailChannel(deps: {
       }
       try {
         const orgUserId = await deps.orgUserIdOf(notification.orgId, notification.userId);
-        await deps.mailer.send(
-          { email: to.email, orgUserId },
-          template,
-          emailParams(notification) as unknown as EmailTemplateParams[typeof template],
-          notification.orgId,
-        );
+        const params = emailParams(notification) as unknown as EmailTemplateParams[typeof template];
+        if (options?.idempotencyKey) {
+          await deps.mailer.send(
+            { email: to.email, orgUserId },
+            template,
+            params,
+            notification.orgId,
+            undefined,
+            { idempotencyKey: options.idempotencyKey },
+          );
+        } else {
+          await deps.mailer.send(
+            { email: to.email, orgUserId },
+            template,
+            params,
+            notification.orgId,
+          );
+        }
       } catch (err) {
         if (isEmailRejected(err) || isEmailRenderError(err)) {
           return { accepted: false, deadDeviceIds: [], error: err.message };
