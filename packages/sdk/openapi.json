@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Headless LMS API",
-    "version": "0.18.0",
+    "version": "0.18.1",
     "description": "API documentation for the Headless LMS platform. Every route under /api takes a signed-in session or an API key, sent in the `x-api-key` header or as `Authorization: Bearer <key>`. The platform routes take the platform key as `Authorization: Bearer <platform key>`.",
     "license": {
       "name": "MIT",
@@ -95,7 +95,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -316,7 +317,8 @@
                 "required": [
                   "name",
                   "slug"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -4117,7 +4119,8 @@
                 },
                 "required": [
                   "roleKey"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -4542,7 +4545,8 @@
                 },
                 "required": [
                   "roleKey"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -5685,7 +5689,8 @@
                 },
                 "required": [
                   "email"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -6734,7 +6739,8 @@
                 },
                 "required": [
                   "token"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -8387,7 +8393,8 @@
                   "domain",
                   "courses",
                   "community"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -8678,7 +8685,8 @@
                     "description": "Whether the app serves communities and events",
                     "type": "boolean"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -9969,7 +9977,8 @@
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -10769,7 +10778,8 @@
                     },
                     "additionalProperties": false
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -24180,7 +24190,8 @@
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -24910,7 +24921,8 @@
                     "type": "string",
                     "minLength": 1
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -26417,7 +26429,8 @@
                 },
                 "required": [
                   "displayName"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -27959,7 +27972,8 @@
                   "startsAt",
                   "endsAt",
                   "timeZone"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -29247,7 +29261,8 @@
                     },
                     "additionalProperties": false
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -32180,7 +32195,8 @@
                 },
                 "required": [
                   "displayName"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -34231,7 +34247,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -34769,7 +34786,8 @@
                     "minLength": 1,
                     "maxLength": 200
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -35308,7 +35326,8 @@
                 },
                 "required": [
                   "contentId"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -48400,7 +48419,8 @@
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -49991,7 +50011,8 @@
                 },
                 "required": [
                   "orderedIds"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -50325,7 +50346,8 @@
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -50977,7 +50999,8 @@
                 },
                 "required": [
                   "orderedIds"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -51344,7 +51367,8 @@
                 "required": [
                   "moduleId",
                   "position"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -52594,7 +52618,8 @@
                 "required": [
                   "orgUserId",
                   "expiresAt"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -53219,7 +53244,8 @@
                 },
                 "required": [
                   "orgUserId"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -61711,7 +61737,8 @@
                 "required": [
                   "integrationId",
                   "secrets"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -62221,7 +62248,8 @@
                     "description": "An inactive connection runs no action.",
                     "type": "boolean"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -62745,7 +62773,8 @@
                 },
                 "required": [
                   "secrets"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -63040,7 +63069,8 @@
                       "$ref": "#/components/schemas/JsonValueInput"
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -64339,7 +64369,8 @@
                 "required": [
                   "name",
                   "role"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -88515,7 +88546,8 @@
                 "required": [
                   "name",
                   "platformAccount"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -89106,7 +89138,8 @@
                 },
                 "required": [
                   "platformAccount"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -89393,7 +89426,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }

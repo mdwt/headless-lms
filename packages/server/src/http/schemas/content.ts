@@ -34,28 +34,32 @@ export type CourseListItem = z.infer<typeof CourseListItem>;
 export const CourseDetail = courseDetailSchema;
 export type CourseDetail = z.infer<typeof CourseDetail>;
 
-export const CreateCourse = z.object({
-  title: z.string().trim().min(1).max(200),
-  description: z.string().max(5_000).default(''),
-  category: z.string().trim().max(100).default(''),
-});
+export const CreateCourse = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(5_000).default(''),
+    category: z.string().trim().max(100).default(''),
+  })
+  .strict();
 export type CreateCourse = z.infer<typeof CreateCourse>;
 
-export const UpdateCourse = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(5_000).optional(),
-  category: z.string().trim().max(100).optional(),
-  status: CourseStatus.optional().describe(
-    '`published` publishes the course, `draft` unpublishes it.',
-  ),
-  thumbnailAssetId: idSchema
-    .nullable()
-    .optional()
-    .describe('A ready library image to use as the cover; null clears it.'),
-  settings: PatchCourseSettings.optional().describe(
-    'Merged into the current settings; settings left out keep their value.',
-  ),
-});
+export const UpdateCourse = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(5_000).optional(),
+    category: z.string().trim().max(100).optional(),
+    status: CourseStatus.optional().describe(
+      '`published` publishes the course, `draft` unpublishes it.',
+    ),
+    thumbnailAssetId: idSchema
+      .nullable()
+      .optional()
+      .describe('A ready library image to use as the cover; null clears it.'),
+    settings: PatchCourseSettings.optional().describe(
+      'Merged into the current settings; settings left out keep their value.',
+    ),
+  })
+  .strict();
 export type UpdateCourse = z.infer<typeof UpdateCourse>;
 
 export const CoursesQuery = ListQuery.extend({

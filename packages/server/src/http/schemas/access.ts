@@ -48,15 +48,17 @@ export const CreatedApiKey = ApiKey.extend({
   key: z.string().describe('The key itself. Returned once, never again'),
 });
 export const ApiKeyName = z.string().trim().min(1).max(80);
-export const CreateApiKey = z.object({
-  name: ApiKeyName,
-  role: z.string().min(1).describe("The key of one of the organization's roles"),
-  expiresInDays: z
-    .number()
-    .int()
-    .min(1)
-    .max(365)
-    .optional()
-    .describe('Days until the key stops working. Leave out for a key that does not expire'),
-});
+export const CreateApiKey = z
+  .object({
+    name: ApiKeyName,
+    role: z.string().min(1).describe("The key of one of the organization's roles"),
+    expiresInDays: z
+      .number()
+      .int()
+      .min(1)
+      .max(365)
+      .optional()
+      .describe('Days until the key stops working. Leave out for a key that does not expire'),
+  })
+  .strict();
 export const ApiKeyIdParam = z.object({ apiKeyId: z.string().describe('The API key id.') });

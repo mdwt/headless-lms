@@ -17,19 +17,23 @@ export type BundleListItem = z.infer<typeof BundleListItem>;
 export const BundleDetail = bundleDetailSchema;
 export type BundleDetail = z.infer<typeof BundleDetail>;
 
-export const CreateBundle = z.object({
-  name: z.string().trim().min(1).max(200),
-  contentIds: z
-    .array(idSchema)
-    .max(500)
-    .optional()
-    .describe('The courses, downloads, communities and events the bundle starts with.'),
-});
+export const CreateBundle = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    contentIds: z
+      .array(idSchema)
+      .max(500)
+      .optional()
+      .describe('The courses, downloads, communities and events the bundle starts with.'),
+  })
+  .strict();
 export type CreateBundle = z.infer<typeof CreateBundle>;
 
-export const UpdateBundle = z.object({
-  name: z.string().trim().min(1).max(200).optional(),
-});
+export const UpdateBundle = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict();
 export type UpdateBundle = z.infer<typeof UpdateBundle>;
 
 export const BundlesQuery = ListQuery.extend({
@@ -51,9 +55,11 @@ type _BundlesQueryMatches = Matches<DomainListBundlesQuery, BundlesQuery>;
 export const BundlesPage = paginated(BundleListItem);
 export type BundlesPage = z.infer<typeof BundlesPage>;
 
-export const AddBundleItem = z.object({
-  contentId: idSchema.describe('A course, download, community or event of the organization.'),
-});
+export const AddBundleItem = z
+  .object({
+    contentId: idSchema.describe('A course, download, community or event of the organization.'),
+  })
+  .strict();
 export type AddBundleItem = z.infer<typeof AddBundleItem>;
 
 export const BundleIdParam = z.object({ bundleId: z.string().describe('The bundle id.') });
