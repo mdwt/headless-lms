@@ -253,6 +253,42 @@ describe("the session cookie", () => {
     }
   });
 
+  it("stops working the moment the session is signed out, even if its cookies are replayed", async () => {
+    const w = world();
+    await w.signUp("sarah@example.com");
+    const signedIn = await w.signIn("sarah@example.com", ACME);
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    expect(cookie).toContain("session_token=");
+    const live = await w.auth.api.getSession({ headers: new Headers({ cookie }) });
+    expect(live?.user.email).toBe("sarah@example.com");
+
+    const signedOut = await w.auth.handler(
+      new Request(`${API}/api/auth/sign-out`, {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: ACME,
+          "content-type": "application/json",
+          "sec-fetch-site": "same-origin",
+          "sec-fetch-mode": "cors",
+          "sec-fetch-dest": "empty",
+        },
+      }),
+    );
+    expect(signedOut.status).toBe(200);
+
+    const replayed = cookie.includes("session_data=")
+      ? cookie
+      : `${cookie}; better-auth.session_data=replayed`;
+    expect(replayed).toContain("session_data=");
+    const session = await w.auth.api.getSession({ headers: new Headers({ cookie: replayed }) });
+    expect(session).toBeNull();
+    expect(await w.adapter.verify({ cookie: replayed })).toBeNull();
+  });
+
   it("carries the cookie domain when one is set", async () => {
     const w = world({ cookieDomain: ".platform.test" });
     await w.signUp("sarah@example.com");

@@ -3,6 +3,7 @@
 //   - the `requireSession` / `requireOrgSession` decorators routes guard with
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Container } from '../../app/container.js';
+import { webOrigin } from '@headless-lms/core/shared/network';
 import { isPermission } from '@headless-lms/core/organizations';
 import type { CallerLimit } from '@headless-lms/core/organizations';
 import { ForbiddenError } from '@headless-lms/core/shared/errors';
@@ -20,6 +21,23 @@ export class UnauthorizedError extends Error {
 
 function carriesKey(request: FastifyRequest): boolean {
   return request.headers['x-api-key'] !== undefined || request.headers.authorization !== undefined;
+}
+
+const UNSAFE_METHOD = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function hasSessionCookie(cookie: string | undefined): boolean {
+  return (
+    typeof cookie === 'string' &&
+    (cookie.includes('session_token=') || cookie.includes('session_data='))
+  );
+}
+
+function browserOrigin(request: FastifyRequest): string | null {
+  const origin = request.headers.origin;
+  if (origin === 'null') {
+    return webOrigin(request.headers.referer);
+  }
+  return webOrigin(origin) ?? webOrigin(request.headers.referer);
 }
 
 const ANOTHER_ORGANIZATION = 'This session is for another organization';
@@ -45,10 +63,37 @@ export function registerAuth(app: FastifyInstance, appServer: Container): void {
     method: ['GET', 'POST'],
     url: '/api/auth/*',
     async handler(request, reply) {
+      await assertCookieOrigin(request);
       await refuseSessionUse(request);
       await bridgeWebResponse(await auth.handler(toWebRequest(request, origin)), reply);
     },
   });
+
+  async function originAllowed(origin: string): Promise<boolean> {
+    const trusted = appServer.trustedOrigins ?? [];
+    if (trusted.some((item) => (webOrigin(item) ?? item) === origin)) {
+      return true;
+    }
+    if (!appServer.apps) {
+      return false;
+    }
+    return (await appServer.apps.at(origin)) !== null;
+  }
+
+  async function assertCookieOrigin(request: FastifyRequest): Promise<void> {
+    if (
+      !UNSAFE_METHOD.has(request.method) ||
+      carriesKey(request) ||
+      !hasSessionCookie(request.headers.cookie)
+    ) {
+      return;
+    }
+    const origin = browserOrigin(request);
+    if (origin && (await originAllowed(origin))) {
+      return;
+    }
+    throw new ForbiddenError('The request origin is not allowed');
+  }
 
   async function refuseSessionUse(request: FastifyRequest): Promise<void> {
     const use = auth.sessionUse(request.method, request.url, request.body);
@@ -104,6 +149,7 @@ export function registerAuth(app: FastifyInstance, appServer: Container): void {
   // *before* they have an org: creating their first organization, and accepting
   // an invitation (which is what stamps the active org onto the session).
   app.decorate('requireSession', async (request: FastifyRequest) => {
+    await assertCookieOrigin(request);
     if (carriesKey(request)) {
       throw new UnauthorizedError('Sign in to continue; an API key is not accepted here');
     }
@@ -130,6 +176,7 @@ export function registerAuth(app: FastifyInstance, appServer: Container): void {
 
   // Requires a valid API key, or a valid session with an active org set — every org-scoped route.
   app.decorate('requireOrgSession', async (request: FastifyRequest) => {
+    await assertCookieOrigin(request);
     if (request.resolvedCaller && request.orgId) {
       return;
     }
