@@ -154,7 +154,6 @@ describe('email channel', () => {
         commentId: 'cmt_1',
         postId: 'pst_1',
         communityId: 'cmy_1',
-        spaceId: 'spc_2',
         postTitle: 'My first recording',
         commenterName: 'James',
         excerpt: 'Nice',
@@ -231,6 +230,7 @@ describe('email channel', () => {
   it('takes the content id from a content subject', () => {
     expect(
       emailParams(
+        'accessGranted',
         notification({
           type: 'access.granted',
           scope: 'org',
@@ -242,7 +242,6 @@ describe('email channel', () => {
         }),
       ),
     ).toEqual({
-      courseId: 'crs_1',
       contentId: 'crs_1',
       contentTitle: 'Spanish in 90 Days',
       contentType: 'course',
