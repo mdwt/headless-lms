@@ -704,6 +704,32 @@ describe('AssetsService', () => {
     expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
   });
 
+  it('stores one content type when the request repeats it', async () => {
+    const { svc } = service();
+    const ticket = await svc.requestUpload(
+      { filename: 'a.png', contentType: 'image/png, image/png' },
+      admin('ou_1'),
+    );
+    expect(ticket.asset.contentType).toBe('image/png');
+    await expect(
+      svc.requestUpload(
+        { filename: 'a.png', contentType: 'image/png, text/plain' },
+        admin('ou_1'),
+      ),
+    ).rejects.toThrow('Send one content type');
+  });
+
+  it('accepts a stored object whose type is the declared type repeated', async () => {
+    const storage = fakeStorage({ size: 10, contentType: 'image/png, image/png' });
+    const { svc } = service({ storage });
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
+      uploader('ou_1'),
+    );
+    const confirmed = await svc.confirm(ticket.asset.id, uploader('ou_1'));
+    expect(confirmed?.contentType).toBe('image/png');
+  });
+
   it('refuses a stored object whose type is not the declared one', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png,text/plain' });
     const { svc, repo } = service({ storage });

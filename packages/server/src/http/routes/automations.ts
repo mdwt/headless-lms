@@ -168,10 +168,10 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: 'List the runs of a workflow or the deliveries of a webhook',
       description:
-        'Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.',
+        'Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. 404 when the organization has no workflow or webhook with that id. A single run stays readable through `GET /api/automations/runs/{runId}` after its automation is deleted. 400 when a query parameter is invalid.',
       params: AutomationIdParam,
       querystring: AutomationRunsQuery,
-      response: { 200: AutomationRunsPage, ...refusals(400, 403) },
+      response: { 200: AutomationRunsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) =>
       queries.listAutomationRuns(

@@ -747,7 +747,7 @@ export class BetterAuth
 
   async revokeConnectedApp(orgId: string, userExternalId: string, clientId: string): Promise<void> {
     if (!this.mcp.oauthEnabled) {
-      return;
+      throw new NotFoundError("Connected app", clientId);
     }
     const ctx = await this.auth.$context;
     const where = [
@@ -755,6 +755,10 @@ export class BetterAuth
       { field: "userId", value: userExternalId },
       { field: "referenceId", value: orgId },
     ];
+    const consent = await ctx.adapter.findOne({ model: "oauthConsent", where });
+    if (!consent) {
+      throw new NotFoundError("Connected app", clientId);
+    }
     await ctx.adapter.deleteMany({ model: "oauthAccessToken", where });
     await ctx.adapter.deleteMany({ model: "oauthRefreshToken", where });
     await ctx.adapter.deleteMany({ model: "oauthConsent", where });

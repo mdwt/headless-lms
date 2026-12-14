@@ -472,19 +472,11 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
       expect(JSON.stringify(page.rows[0])).not.toContain("never shown");
     });
 
-    it("answers an empty page for an unknown automation and keeps to the organization", async () => {
-      await expect(listRuns({}, "atm_missing")).resolves.toEqual({
-        rows: [],
-        total: 0,
-        page: 1,
-        pageSize: 20,
-      });
-      const elsewhereRuns = await queries.listAutomationRuns(
-        welcome,
-        { page: 1, pageSize: 20 },
-        outsideRuns,
-      );
-      expect(elsewhereRuns.total).toBe(1);
+    it("is not found when the organization has no automation with that id", async () => {
+      await expect(listRuns({}, "atm_missing")).rejects.toThrow(NotFoundError);
+      await expect(
+        queries.listAutomationRuns(welcome, { page: 1, pageSize: 20 }, outsideRuns),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 

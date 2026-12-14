@@ -1904,7 +1904,7 @@
           "name": "expiresAt",
           "type": "date-time | null",
           "required": true,
-          "description": "When access ends; null never expires. Not used when a person registers themselves for an event."
+          "description": "When access ends; null never expires. A time in the past is rejected. Not used when a person registers themselves for an event."
         },
         {
           "name": "contentId",

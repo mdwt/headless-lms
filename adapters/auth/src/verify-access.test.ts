@@ -6,6 +6,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { deriveDpopAth, deriveDpopJkt } from "better-auth/oauth2";
 import { signJWT } from "better-auth/plugins";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { type Auth, BetterAuth, buildAuthOptions } from "./better-auth.js";
 import type { CreateAuthOptions } from "./types.js";
 
@@ -477,6 +478,21 @@ describe("api keys", () => {
   it("refuses a bearer value that is neither a token nor a valid key", async () => {
     const { verify } = await setup();
     expect(await verify("Bearer not-a-key")).toBeNull();
+  });
+
+  it("is not found when that person has not connected the app", async () => {
+    const { verifier } = await setup();
+    await expect(verifier.revokeConnectedApp("org_1", "usr_1", "missing")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    expect((await verifier.listConnectedApps("org_1", "usr_1")).map((app) => app.clientId)).toEqual(
+      ["client_1"],
+    );
+    await verifier.revokeConnectedApp("org_1", "usr_1", "client_1");
+    expect(await verifier.listConnectedApps("org_1", "usr_1")).toEqual([]);
+    await expect(
+      verifier.revokeConnectedApp("org_1", "usr_1", "client_1"),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("still verifies a bearer api key when mcp oauth is off", async () => {

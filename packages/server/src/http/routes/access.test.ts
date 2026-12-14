@@ -75,7 +75,12 @@ const container = {
         connectedAt: NOW,
       },
     ]),
-    revokeConnectedApp: record('revokeConnectedApp', undefined),
+    revokeConnectedApp: async (clientId: string, who: Actor) => {
+      calls.push(['revokeConnectedApp', clientId, who]);
+      if (clientId === 'missing') {
+        throw new NotFoundError('Connected app', clientId);
+      }
+    },
     listApiKeys: record('listApiKeys', [KEY]),
     createApiKey: record('createApiKey', { ...KEY, key: 'secret' }),
     deleteApiKey: record('deleteApiKey', undefined),
@@ -151,6 +156,11 @@ describe('access routes', () => {
       ['listConnectedApps', actor],
       ['revokeConnectedApp', 'client_1', actor],
     ]);
+    const missing = await app.inject({
+      method: 'DELETE',
+      url: '/api/access/connected-apps/missing',
+    });
+    expect(missing.statusCode).toBe(404);
   });
 
   it('lists, creates and revokes api keys through organizations', async () => {

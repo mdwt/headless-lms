@@ -447,6 +447,39 @@ describe('grant and revoke routes', () => {
     ]);
   });
 
+  it('answers 400 when expiresAt is in the past and grants a future time', async () => {
+    const past = await app.inject({
+      method: 'POST',
+      url: '/api/entitlements',
+      payload: {
+        orgUserId: 'ou_james',
+        contentId: 'crs_1',
+        expiresAt: '2020-01-01T00:00:00.000Z',
+      },
+    });
+    expect(past.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+
+    const future = await app.inject({
+      method: 'POST',
+      url: '/api/entitlements',
+      payload: {
+        orgUserId: 'ou_james',
+        contentId: 'crs_1',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+      },
+    });
+    expect(future.statusCode).toBe(201);
+    expect(calls[0]).toEqual([
+      'grant',
+      {
+        orgUserId: 'ou_james',
+        contentId: 'crs_1',
+        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+      },
+    ]);
+  });
+
   it('refuses a body that names both a content item and a bundle', async () => {
     const both = await app.inject({
       method: 'POST',
