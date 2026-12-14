@@ -21930,7 +21930,7 @@ export type GrantEntitlementData = {
      */
     bundleId?: string | null;
     /**
-     * When access ends; null never expires. Not used when a person registers themselves for an event.
+     * When access ends; null never expires. A time in the past is rejected. Not used when a person registers themselves for an event.
      */
     expiresAt: string | null;
   };
@@ -23209,6 +23209,14 @@ export type ListAutomationRunsErrors = {
    * Default Response
    */
   403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
     error: string;
     message?: string;
     requestId?: string;
@@ -26883,6 +26891,14 @@ export type RevokeConnectedAppErrors = {
     requestId?: string;
   };
   /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
    */
   413: {
@@ -27492,25 +27508,25 @@ export type CreatePostData = {
      */
     body: string;
     /**
-     * One of the space's topics, or null to put the post under no topic.
+     * One of the space's topics. Leave out, or null, to put the post under no topic.
      */
-    topicId: string | null;
+    topicId?: string | null;
     /**
      * Free-form JSON, at most 16 KB once serialized
      */
     extra?: JsonValueInput | null;
     /**
-     * A ready image the caller uploaded through `requestUpload` with `source: member`, or null for no cover.
+     * A ready image the caller uploaded through `requestUpload` with `source: member`. Leave out, or null, for no cover.
      */
-    coverAssetId: string | null;
+    coverAssetId?: string | null;
     /**
      * `draft` keeps the post to yourself. `submit` publishes it, or holds it for review when the space requires review and you do not moderate the community. `schedule` submits it at `scheduledAt`.
      */
     mode: "draft" | "submit" | "schedule";
     /**
-     * When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`; ignored otherwise.
+     * When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`. Leave out otherwise.
      */
-    scheduledAt: string | null;
+    scheduledAt?: string | null;
   };
   path: {
     /**
