@@ -1,5 +1,11 @@
 # @headless-lms/sdk
 
+## 0.16.1
+
+### Patch Changes
+
+- [#232](https://github.com/mdwt/headless-lms/pull/232) [`a74ea52`](https://github.com/mdwt/headless-lms/commit/a74ea5248a2797e24beef499459b0ae7df155093) Thanks [@mdwt](https://github.com/mdwt)! - The SDK and its OpenAPI document are generated again from the API. `createPost` takes `topicId`, `coverAssetId` and `scheduledAt` as optional. The document carries the length limits the API enforces: an organization name of at most 100 characters, a module title and an automation name of at most 200, and a webhook description of at most 1000. A webhook `url` is no longer marked `format: uri`; the API checks it itself. `listAutomationRuns` and `revokeConnectedApp` document their 404.
+
 ## 0.16.0
 
 ### Minor Changes
