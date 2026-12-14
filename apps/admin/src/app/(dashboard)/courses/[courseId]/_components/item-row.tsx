@@ -115,7 +115,7 @@ export function ItemRow({
         <button
           type="button"
           aria-label="Reorder item"
-          className="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-md text-ink-4 outline-none transition-colors hover:bg-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring/40 active:cursor-grabbing"
+          className="grid size-7 shrink-0 cursor-grab pointer-coarse:size-11 touch-none place-items-center rounded-md text-ink-4 outline-none transition-colors hover:bg-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring/40 active:cursor-grabbing"
           {...attributes}
           {...listeners}
         >
