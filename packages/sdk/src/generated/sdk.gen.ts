@@ -6122,11 +6122,11 @@ export class Posts {
       spaceId: string;
       title: string;
       body: string;
-      topicId: string | null;
+      topicId?: string | null;
       extra?: JsonValueInput | null;
-      coverAssetId: string | null;
+      coverAssetId?: string | null;
       mode: "draft" | "submit" | "schedule";
-      scheduledAt: string | null;
+      scheduledAt?: string | null;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError, "data"> {
@@ -7324,7 +7324,7 @@ export class Automations {
   /**
    * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. 404 when the organization has no workflow or webhook with that id. A single run stays readable through `GET /api/automations/runs/{runId}` after its automation is deleted. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8230,7 +8230,7 @@ export class Access {
   /**
    * Disconnect an app
    *
-   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.
+   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused. 404 when you have no connection to that app.
    */
   public static revokeConnectedApp<ThrowOnError extends boolean = false>(
     parameters: {
