@@ -222,7 +222,7 @@ export function CommentItem({
             <button
               type="button"
               onClick={() => setReplying((v) => !v)}
-              className="text-[12px] font-medium text-ink-3 transition-colors hover:text-ink"
+              className="text-[12px] font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3 pointer-coarse:px-1 pointer-coarse:py-3"
             >
               Reply
             </button>
