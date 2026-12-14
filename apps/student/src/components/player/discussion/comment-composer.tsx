@@ -52,7 +52,7 @@ export function CommentComposer({
         }}
         placeholder={placeholder}
         rows={rows}
-        className="w-full resize-none rounded-card border border-line bg-surface px-3.5 py-2.5 text-[14px] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-4 focus:border-line-hover"
+        className="w-full resize-none rounded-card border border-line bg-surface px-3.5 py-2.5 text-[14px] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-4 focus:border-line-hover focus-visible:ring-2 focus-visible:ring-brand"
       />
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11.5px] text-ink-4">Press ⌘↵ to post</span>

@@ -50,6 +50,7 @@ export function PlayerHeader({
           type="button"
           onClick={onToggleSidebar}
           aria-label="Toggle curriculum"
+          aria-expanded={sidebarActive}
           title="Toggle curriculum"
           className={`flex size-9 flex-none items-center justify-center rounded-[9px] hover:bg-hover-surface-2 ${sidebarActive ? "text-brand" : "text-ink-2"}`}
         >
