@@ -10,6 +10,7 @@ import { errorHandler, frameworkErrorHandler, notFoundHandler } from './plugins/
 import { registerRoutes } from './routes.js';
 import { registerMcp } from './mcp/route.js';
 import { trackEventStreams } from './sse.js';
+import { requestIdFrom } from './request-id.js';
 import { validatorCompiler } from './validation.js';
 
 const STREAMS_CLOSE_MS = 2000;
@@ -34,9 +35,7 @@ export async function buildServer(
     // Fastify's own request/response pair per call — noisy in a dev console,
     // useful as an access log in production. Our own logs are unaffected.
     disableRequestLogging: config.requestLogging === false,
-    // Adopt the caller's correlation id when it sends one, so one id joins
-    // the client's log line to this process's.
-    requestIdHeader: 'x-request-id',
+    genReqId: (req) => requestIdFrom(req.headers['x-request-id']),
     frameworkErrors: frameworkErrorHandler,
   });
 

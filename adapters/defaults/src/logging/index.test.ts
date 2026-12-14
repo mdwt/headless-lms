@@ -88,4 +88,93 @@ describe("createRootLogger / PinoLogger", () => {
       remoteAddress: "127.0.0.1",
     });
   });
+
+  it("clips a refusal field written on the pino instance Fastify uses", () => {
+    const out = collector();
+    const { instance } = createRootLogger("info", out.stream);
+    const huge = "x".repeat(200_000);
+    instance.child({ reqId: "req-1" }).info(
+      {
+        status: 400,
+        error: "validation",
+        message: huge,
+        issues: [{ path: "body.name", message: huge }],
+      },
+      "POST /api/integrations refused",
+    );
+    const [line] = out.lines();
+    const text = JSON.stringify(line);
+    expect(text).not.toContain("x".repeat(300));
+    expect(text.length).toBeLessThan(2000);
+    expect(line?.msg).toBe("POST /api/integrations refused");
+    expect(String(line?.message).length).toBeLessThanOrEqual(256);
+    const issues = line?.issues as { message: string }[];
+    expect(issues[0]?.message.length).toBeLessThanOrEqual(256);
+    expect(line?.message).toBe(`${"x".repeat(255)}…`);
+  });
+
+  it("truncates a logged string past 256 characters", () => {
+    const out = collector();
+    const { logger } = createRootLogger("info", out.stream);
+    logger.info("saved", { name: "n".repeat(200_000) });
+    const line = JSON.stringify(out.lines()[0]);
+    expect(line.length).toBeLessThan(1000);
+    expect(line).not.toContain("n".repeat(300));
+    expect(out.lines()[0]?.name).toBe(`${"n".repeat(255)}…`);
+  });
+
+  it("omits HTTP client transport fields from a serialized error", () => {
+    const out = collector();
+    const { logger } = createRootLogger("error", out.stream);
+    const err = new Error("request failed") as Error & {
+      code: string;
+      config: { headers: { Authorization: string } };
+      request: { _header: string };
+      response: { status: number; headers: { "set-cookie": string } };
+      cause: {
+        config: { headers: { Authorization: string } };
+        request: { _header: string };
+        response: { headers: { "set-cookie": string } };
+      };
+    };
+    err.code = "ECONNRESET";
+    err.config = { headers: { Authorization: "Bearer super-secret-token" } };
+    err.request = { _header: "Authorization: Bearer super-secret-token" };
+    err.response = { status: 401, headers: { "set-cookie": "session=super-secret-cookie" } };
+    err.cause = {
+      config: { headers: { Authorization: "Bearer super-secret-token" } },
+      request: { _header: "Authorization: Bearer super-secret-token" },
+      response: { headers: { "set-cookie": "session=super-secret-cookie" } },
+    };
+    logger.error("upstream failed", { err });
+    const line = JSON.stringify(out.lines()[0]);
+    expect(line).not.toContain("super-secret-token");
+    expect(line).not.toContain("super-secret-cookie");
+    expect(line).not.toContain("set-cookie");
+    expect(out.lines()[0]?.err).toMatchObject({
+      message: "request failed",
+      code: "ECONNRESET",
+      status: 401,
+    });
+  });
+
+  it("records method and route on a completed request", () => {
+    const out = collector();
+    const { instance } = createRootLogger("info", out.stream);
+    instance.info(
+      {
+        res: {
+          statusCode: 204,
+          request: { method: "DELETE", routeOptions: { url: "/api/modules/:moduleId" } },
+        },
+        responseTime: 3,
+      },
+      "request completed",
+    );
+    expect(out.lines()[0]).toMatchObject({
+      msg: "request completed",
+      res: { statusCode: 204, method: "DELETE", route: "/api/modules/:moduleId" },
+      responseTime: 3,
+    });
+  });
 });

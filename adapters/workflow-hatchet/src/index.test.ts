@@ -285,6 +285,23 @@ describe("HatchetAutomationEngine", () => {
     ]);
   });
 
+  it("logs a connection failure as an Error and skips repeats inside 30 seconds", () => {
+    const { logger, entries } = createCapturingLogger();
+    let now = 1_000;
+    const log = sdkLogger(logger, () => now)("Engine");
+    const refused = "connect ECONNREFUSED 127.0.0.1:7077";
+
+    log.error("Could not connect", refused as unknown as Error);
+    log.error("Could not connect", refused as unknown as Error);
+    now += 30_000;
+    log.error("Could not connect", refused as unknown as Error);
+
+    expect(entries).toHaveLength(2);
+    expect(entries[0]?.meta.err).toBeInstanceOf(Error);
+    expect((entries[0]?.meta.err as Error).message).toBe(refused);
+    expect(entries.map((entry) => entry.level)).toEqual(["error", "error"]);
+  });
+
   it("records a generic message for an unclassified error on the last attempt and logs it", async () => {
     const fake = fakeHatchetClient();
     const { logger, entries } = createCapturingLogger();

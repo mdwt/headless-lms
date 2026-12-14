@@ -175,19 +175,63 @@ function withoutStack(err: ActionFailedError): ActionFailedError {
   return retried;
 }
 
-export function sdkLogger(logger: Logger): LogConstructor {
+const CONNECTION_FAILURE =
+  /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|EHOSTUNREACH|connect|unavailable|socket hang up/i;
+const CONNECTION_LOG_INTERVAL_MS = 30_000;
+
+function asError(error: unknown): Error | undefined {
+  if (!error) {
+    return undefined;
+  }
+  if (error instanceof Error) {
+    return error;
+  }
+  return new Error(typeof error === "string" ? error : "Hatchet reported an error");
+}
+
+function connectionText(message: string, error: unknown): string {
+  const detail = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return `${message} ${detail}`;
+}
+
+export function sdkLogger(logger: Logger, now: () => number = Date.now): LogConstructor {
+  const lastConnectionLog = new Map<string, number>();
   return (context) => {
     const log = logger.child({ hatchet: context });
-    const failure = (error?: Error, extra?: object) => ({ ...extra, ...(error && { err: error }) });
+    const failure = (error?: unknown, extra?: object) => {
+      const err = asError(error);
+      return { ...extra, ...(err && { err }) };
+    };
+    const allow = (message: string, error?: unknown) => {
+      if (!CONNECTION_FAILURE.test(connectionText(message, error))) {
+        return true;
+      }
+      const at = now();
+      const previous = lastConnectionLog.get(message);
+      if (previous !== undefined && at - previous < CONNECTION_LOG_INTERVAL_MS) {
+        return false;
+      }
+      lastConnectionLog.set(message, at);
+      return true;
+    };
     return {
       debug: (message, extra) => log.debug(message, extra),
       info: (message, extra) => log.info(message, extra),
       green: (message, extra) => log.info(message, extra),
-      warn: (message, error, extra) => log.warn(message, failure(error, extra)),
-      error: (message, error, extra) =>
-        isActionRunFailure(message)
-          ? log.debug(message, failure(error, extra))
-          : log.error(message, failure(error, extra)),
+      warn: (message, error, extra) => {
+        if (allow(message, error)) {
+          log.warn(message, failure(error, extra));
+        }
+      },
+      error: (message, error, extra) => {
+        if (isActionRunFailure(message)) {
+          log.debug(message, failure(error, extra));
+          return;
+        }
+        if (allow(message, error)) {
+          log.error(message, failure(error, extra));
+        }
+      },
       util: (key, message, extra) => log.debug(message, { ...extra, key }),
     };
   };
