@@ -41,7 +41,7 @@ export function Toolbar(params: DashboardParams) {
       />
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-[7px] text-[13px] text-ink-3">
-          <span>Sort</span>
+          <span className="max-sm:sr-only">Sort</span>
           <select
             value={view.sort}
             onChange={(e) => go({ sort: e.target.value as SortValue })}
