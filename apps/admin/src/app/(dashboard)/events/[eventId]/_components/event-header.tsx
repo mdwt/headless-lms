@@ -116,7 +116,7 @@ export function EventHeader({
     <div className="flex flex-col gap-5">
       <Link
         href="/events"
-        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 pointer-coarse:-my-3 pointer-coarse:py-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronLeft className="size-4" />
         Events
@@ -136,7 +136,7 @@ export function EventHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Button variant="ghost" asChild>
             <a href={`${API_URL}/api/events/${event.id}/calendar`} download>
               <CalendarPlus />

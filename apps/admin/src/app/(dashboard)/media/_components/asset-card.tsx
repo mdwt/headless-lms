@@ -81,7 +81,7 @@ export function AssetCard({
 
       {/* floating actions */}
       {!selecting && (onCopyLink || onDelete) && (
-        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
           {onCopyLink && (
             <CardAction label="Copy link" onClick={() => onCopyLink(asset)} disabled={pending}>
               <Copy />
