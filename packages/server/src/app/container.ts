@@ -355,6 +355,7 @@ export interface Container {
   requestContext: RequestLogContext;
   /** Identity's session-write port; the auth adapter fulfils it. */
   sessions: SessionAdmin;
+  trustedOrigins: readonly string[];
 }
 
 export async function buildContainer(
@@ -1077,5 +1078,6 @@ export async function buildContainer(
     requestContext: requestLogContext,
     // Better Auth owns the session store; the same instance fulfils SessionAdmin.
     sessions: auth,
+    trustedOrigins: config.trustedOrigins,
   };
 }

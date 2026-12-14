@@ -292,13 +292,11 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       log: authLog(opts.logger),
     },
     session: {
-      // Signed short-lived cookie cache: avoids a Postgres session lookup on
-      // every request. The BFF verifies the session per request (each API call
-      // + every SSR getSession), so without this each one is a DB round-trip.
-      // The cache holds for maxAge; sign-out / expiry still invalidate it.
+      // No cookie cache. better-auth's `session_data` cookie is a signed copy of
+      // the session that stays valid for its Max-Age after the session row is
+      // deleted, so a replayed cookie pair would keep working after sign-out.
       cookieCache: {
-        enabled: true,
-        maxAge: 5 * 60,
+        enabled: false,
       },
     },
     advanced: {
@@ -805,9 +803,8 @@ export class BetterAuth
     };
   }
 
-  /** Stamps the org onto the caller's session row. The 5-minute cookie cache
-   *  still holds the pre-stamp session, so callers refresh it client-side with
-   *  `getSession({ disableCookieCache: true })`. */
+  /** Stamps the org onto the caller's session row. The next request reads that
+   *  row; there is no cookie cache to refresh. */
   async stampActiveOrganization(headers: AuthHeaders, orgId: string): Promise<boolean> {
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const token = (session?.session as { token?: string } | undefined)?.token;

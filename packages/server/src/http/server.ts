@@ -14,6 +14,14 @@ import { validatorCompiler } from './validation.js';
 
 const STREAMS_CLOSE_MS = 2000;
 
+export function applySecurityHeaders(reply: {
+  header: (name: string, value: string) => unknown;
+}): void {
+  reply.header('X-Content-Type-Options', 'nosniff');
+  reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  reply.header('X-Frame-Options', 'DENY');
+}
+
 export async function buildServer(
   config: ServerConfig,
   container: Container,
@@ -38,6 +46,7 @@ export async function buildServer(
   // quote it when reporting a failure.
   app.addHook('onRequest', (request, reply, done) => {
     reply.header('x-request-id', request.id);
+    applySecurityHeaders(reply);
     container.requestContext.run({ reqId: request.id }, done);
   });
 

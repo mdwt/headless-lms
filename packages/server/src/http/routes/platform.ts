@@ -14,6 +14,7 @@ import {
 } from '../schemas/index.js';
 
 export async function platformRoutes(app: FastifyInstance, container: Container): Promise<void> {
+  app.addHook('onRequest', app.requirePlatform);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const tags = ['Platform'];
   const organizations = container.organizations;
