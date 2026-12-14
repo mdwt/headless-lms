@@ -24,7 +24,7 @@ export default async function DownloadDetailPage({
     <div className="mx-auto max-w-[860px] px-7 pb-[70px] pt-[30px]">
       <Link
         href="/downloads"
-        className="mb-6 inline-flex items-center gap-1.5 text-[13.5px] text-ink-2 hover:text-ink"
+        className="mb-6 inline-flex items-center gap-1.5 text-[13.5px] text-ink-2 hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3"
       >
         <ArrowLeft className="size-4" strokeWidth={1.7} />
         All downloads

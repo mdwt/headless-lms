@@ -71,16 +71,16 @@ export function LoginView({ orgName }: { orgName: string }) {
               </Alert>
             )}
             <SignInForm orgName={orgName} onDone={() => router.replace(next)} />
-            <p className="mt-6 flex flex-col gap-2 text-center text-sm text-ink-3">
+            <p className="mt-3 flex flex-col text-center text-sm text-ink-3">
               <Link
                 href={withNext("/forgot-password", requested)}
-                className="font-medium text-brand underline-offset-4 hover:underline"
+                className="py-3 font-medium text-brand underline-offset-4 hover:underline"
               >
                 Forgot your password?
               </Link>
               <Link
                 href={withNext("/sign-in-link", requested)}
-                className="font-medium text-brand underline-offset-4 hover:underline"
+                className="py-3 font-medium text-brand underline-offset-4 hover:underline"
               >
                 Email me a sign-in link
               </Link>
@@ -192,7 +192,7 @@ function SignInForm({ orgName, onDone }: { orgName: string; onDone: () => void }
 }
 
 const inputClass = cn(
-  "h-9 w-full rounded-md border border-line-btn bg-surface px-3 text-sm text-ink",
+  "h-9 w-full rounded-md border border-line-btn bg-surface px-3 text-sm text-ink max-sm:text-base pointer-coarse:text-base",
   "placeholder:text-ink-faint transition-colors outline-none",
   "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30",
 );
