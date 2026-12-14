@@ -1,5 +1,12 @@
 # @headless-lms/adapter-email-resend
 
+## 0.1.18
+
+### Patch Changes
+
+- Updated dependencies [[`41737ea`](https://github.com/mdwt/headless-lms/commit/41737ea0f1ee5b1b40665e3385f2f74b31fa1325)]:
+  - @headless-lms/core@0.20.1
+
 ## 0.1.17
 
 ### Patch Changes

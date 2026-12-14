@@ -1,5 +1,11 @@
 # @headless-lms/core
 
+## 0.20.1
+
+### Patch Changes
+
+- [#214](https://github.com/mdwt/headless-lms/pull/214) [`41737ea`](https://github.com/mdwt/headless-lms/commit/41737ea0f1ee5b1b40665e3385f2f74b31fa1325) Thanks [@mdwt](https://github.com/mdwt)! - Add displayName, the one way to join a person's first and last name. Slack uses it for the student name in a notification. Callers that already joined those parts with empty ones omitted produce the same text.
+
 ## 0.20.0
 
 ### Minor Changes
