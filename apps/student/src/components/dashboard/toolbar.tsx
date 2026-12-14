@@ -45,7 +45,7 @@ export function Toolbar(params: DashboardParams) {
           <select
             value={view.sort}
             onChange={(e) => go({ sort: e.target.value as SortValue })}
-            className="cursor-pointer rounded-[9px] border border-line bg-surface px-3 py-[7px] text-[13px] text-ink-btn"
+            className="cursor-pointer rounded-[9px] border border-line bg-surface px-3 py-[7px] text-[13px] text-ink-btn max-sm:text-base pointer-coarse:text-base"
           >
             <option value="recent">Recently accessed</option>
             <option value="progress">Progress</option>
