@@ -7,7 +7,6 @@ import {
   parseList,
   parseMemberImageMaxBytes,
 } from "./config.js";
-import { workflowsFor } from "./hatchet.js";
 
 const original = process.env.MEMBER_IMAGE_MAX_BYTES;
 const PUSH_VARS = [
@@ -71,16 +70,16 @@ describe("loadHatchetClientToken", () => {
     }
   });
 
-  it("is unset when the token is missing or blank, and set when one is present", () => {
+  it("refuses a missing or blank token", () => {
     delete process.env.HATCHET_CLIENT_TOKEN;
-    expect(loadHatchetClientToken()).toBeUndefined();
-    expect(workflowsFor(undefined, () => "engine")).toBeUndefined();
+    expect(() => loadHatchetClientToken()).toThrow("HATCHET_CLIENT_TOKEN is not set");
     process.env.HATCHET_CLIENT_TOKEN = "   ";
-    expect(loadHatchetClientToken()).toBeUndefined();
-    process.env.HATCHET_CLIENT_TOKEN = "hatchet-token";
-    const token = loadHatchetClientToken();
-    const create = () => "engine";
-    expect(workflowsFor(token, create)).toBe(create);
+    expect(() => loadHatchetClientToken()).toThrow("HATCHET_CLIENT_TOKEN is not set");
+  });
+
+  it("returns the token when one is set", () => {
+    process.env.HATCHET_CLIENT_TOKEN = " hatchet-token ";
+    expect(loadHatchetClientToken()).toBe("hatchet-token");
   });
 });
 

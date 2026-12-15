@@ -17,13 +17,12 @@ import {
   loadServerConfig,
   loadStorageConfig,
 } from "./config.js";
-import { HATCHET_UNCONFIGURED, workflowsFor } from "./hatchet.js";
 
 const config = loadServerConfig();
 const emailConfig = loadEmailConfig();
 const emailSinkDir = loadEmailSinkDir();
 const pushConfig = loadPushConfig();
-const hatchetToken = loadHatchetClientToken();
+loadHatchetClientToken();
 const container = await createContainer(config, {
   pluginsDir: fileURLToPath(new URL("./plugins/", import.meta.url)),
   adapters: {
@@ -32,16 +31,13 @@ const container = await createContainer(config, {
       : emailConfig && new ResendEmailAdapter(emailConfig),
     storage: new MinioStorageAdapter(loadStorageConfig()),
     templates: new ReactEmailTemplateRenderer(),
-    workflows: workflowsFor(hatchetToken, (logger) => new HatchetAutomationEngine(undefined, logger)),
+    workflows: (logger) => new HatchetAutomationEngine(undefined, logger),
     push: pushConfig,
     pushSender: new PushAdapter(pushConfig),
     pubsub: (logger) => new PostgresPubSub({ connectionString: config.pubsubDatabaseUrl, logger }),
     bodyParser: new MarkdownBodyParser(),
   },
 });
-if (!hatchetToken) {
-  container.logger.info(HATCHET_UNCONFIGURED);
-}
 const app = await buildServer(config, container);
 
 try {
@@ -60,8 +56,12 @@ container.organizations.auditRoleKeys().catch((err) => {
     err: err instanceof Error ? err : new Error(String(err)),
   });
 });
-container.automationEngine.start().catch((err) => {
+try {
+  await container.automationEngine.start();
+} catch (err) {
   container.logger.error("automation engine failed to start", {
     err: err instanceof Error ? err : new Error(String(err)),
   });
-});
+  await app.close();
+  process.exit(1);
+}

@@ -5,11 +5,14 @@ import type { ServerConfig, ContainerConfig, PushConfig } from "@headless-lms/se
 import type { ResendEmailConfig } from "@headless-lms/adapter-email-resend";
 import type { MinioStorageConfig } from "@headless-lms/adapter-storage-minio";
 
-export function loadHatchetClientToken(
-  env: NodeJS.ProcessEnv = process.env,
-): string | undefined {
+export function loadHatchetClientToken(env: NodeJS.ProcessEnv = process.env): string {
   const token = env.HATCHET_CLIENT_TOKEN?.trim();
-  return token ? token : undefined;
+  if (!token) {
+    throw new Error(
+      "HATCHET_CLIENT_TOKEN is not set: the API runs automations and scheduled jobs on Hatchet and will not start without a tenant token",
+    );
+  }
+  return token;
 }
 
 /** EMAIL_SINK_DIR wins over RESEND_API_KEY: development writes every email there. */
