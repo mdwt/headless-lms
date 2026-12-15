@@ -16,6 +16,25 @@ export function clipLogString(value: string): string {
   return value.length <= MAX_LOG_STRING ? value : `${value.slice(0, MAX_LOG_STRING - 1)}…`;
 }
 
+function loggableObject(value: object): unknown {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
+  }
+  if (value instanceof URL) {
+    return clipLogString(value.href);
+  }
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+    return `[${value.byteLength} bytes]`;
+  }
+  if (value instanceof Map) {
+    return Object.fromEntries([...value.entries()].map(([key, item]) => [String(key), item]));
+  }
+  if (value instanceof Set) {
+    return [...value];
+  }
+  return value;
+}
+
 function clipLogValue(value: unknown, depth: number): unknown {
   if (typeof value === "string") {
     return clipLogString(value);
@@ -25,6 +44,10 @@ function clipLogValue(value: unknown, depth: number): unknown {
   }
   if (depth <= 0 || value === null || typeof value !== "object") {
     return value;
+  }
+  const loggable = loggableObject(value);
+  if (loggable !== value) {
+    return clipLogValue(loggable, depth);
   }
   if (Array.isArray(value)) {
     return value.map((item) => clipLogValue(item, depth - 1));
@@ -58,6 +81,10 @@ function clipLogged(value: unknown, depth: number): unknown {
   }
   if (value instanceof Error || depth <= 0 || value === null || typeof value !== "object") {
     return value;
+  }
+  const loggable = loggableObject(value);
+  if (loggable !== value) {
+    return clipLogged(loggable, depth);
   }
   if (Array.isArray(value)) {
     return value.map((item) => clipLogged(item, depth - 1));
@@ -118,6 +145,17 @@ function responseSerializer(reply: LoggedReply): Record<string, unknown> {
   };
 }
 
+const SECRET_KEYS = ["authorization", "cookie", "token", "password"] as const;
+
+const REDACTED_PATHS = SECRET_KEYS.flatMap((key) => [
+  key,
+  `*.${key}`,
+  `headers.${key}`,
+  `*.headers.${key}`,
+  `details[*].${key}`,
+  `details[*].headers.${key}`,
+]);
+
 const HTTP_TRANSPORT_KEYS = ["config", "request", "response", "headers"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -169,6 +207,7 @@ export function createRootLogger(
   const instance = pino(
     {
       level,
+      redact: { paths: [...REDACTED_PATHS], censor: "[redacted]" },
       serializers: { err: errorSerializer, req: requestSerializer, res: responseSerializer },
       hooks: {
         logMethod(args, method) {
