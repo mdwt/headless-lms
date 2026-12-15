@@ -460,6 +460,11 @@ tester.run("rethrow-redirect", plugin.rules["rethrow-redirect"], {
     });`,
     `signOut().catch(onFailure);`,
     `Promise.all(pending).catch(() => {});`,
+    `poll().catch(() => {
+      setTimeout(retry, 1000);
+    });`,
+    `poll().catch(() => setInterval(tick, 1000));`,
+    `poll().catch(() => setImmediate(retry));`,
   ],
   invalid: [
     {
@@ -508,6 +513,18 @@ tester.run("rethrow-redirect", plugin.rules["rethrow-redirect"], {
         unstable_rethrow(e);
       });`,
       errors: [{ messageId: "swallowedPromise", data: { binding: "e" } }],
+    },
+    {
+      code: `save().catch(({ message }) => toast.error(message));`,
+      errors: [{ messageId: "destructuredPromise" }],
+    },
+    {
+      code: `try {
+        await save();
+      } catch ({ message }) {
+        toast.error(message);
+      }`,
+      errors: [{ messageId: "destructured" }],
     },
   ],
 });

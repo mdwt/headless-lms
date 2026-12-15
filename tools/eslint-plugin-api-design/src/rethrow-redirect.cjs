@@ -42,11 +42,14 @@ function isRethrow(node, binding) {
   );
 }
 
+const TIMERS = new Set(["setTimeout", "setInterval", "setImmediate"]);
+
 function isStateSetter(node) {
   return (
     node.type === "CallExpression" &&
     node.callee.type === "Identifier" &&
-    /^set[A-Z]/.test(node.callee.name)
+    /^set[A-Z]/.test(node.callee.name) &&
+    !TIMERS.has(node.callee.name)
   );
 }
 
@@ -79,9 +82,12 @@ function calleeName(callee) {
   return callee.type === "Identifier" ? callee.name : null;
 }
 
-function bindingOf(clause) {
-  const param = clause.param;
+function bindingOf(param) {
   return param && param.type === "Identifier" ? param.name : null;
+}
+
+function isDestructured(param) {
+  return param?.type === "ObjectPattern" || param?.type === "ArrayPattern";
 }
 
 module.exports = {
@@ -96,6 +102,10 @@ module.exports = {
         "Call `unstable_rethrow({{binding}})` first in this `.catch`. An expired admin session rejects the server action with a redirect, and handling it here shows an error instead of sending the person to sign-in. Import `unstable_rethrow` from `next/navigation`.",
       swallowed:
         'Call `unstable_rethrow({{binding}})` before `toast.error`. An expired admin session rejects the server action with a redirect, and catching it here shows "We couldn\'t reach the server" instead of sending the person to sign-in. Import `unstable_rethrow` from `next/navigation`.',
+      destructuredPromise:
+        "Take the error as a named parameter instead of destructuring it, and call `unstable_rethrow` on it first in this `.catch`. An expired admin session rejects the server action with a redirect, and handling it here shows an error instead of sending the person to sign-in. Import `unstable_rethrow` from `next/navigation`.",
+      destructured:
+        'Take the error as a named binding instead of destructuring it, and call `unstable_rethrow` on it before `toast.error`. An expired admin session rejects the server action with a redirect, and catching it here shows "We couldn\'t reach the server" instead of sending the person to sign-in. Import `unstable_rethrow` from `next/navigation`.',
     },
   },
   create(context) {
@@ -104,7 +114,7 @@ module.exports = {
         const callback = promiseCatchCallback(node);
         if (!callback) return;
         const param = callback.params[0];
-        const binding = param?.type === "Identifier" ? param.name : null;
+        const binding = bindingOf(param);
         let handledAt = Infinity;
         let rethrowAt = Infinity;
         walk(callback.body, (child) => {
@@ -115,15 +125,19 @@ module.exports = {
           }
         });
         if (handledAt !== Infinity && rethrowAt > handledAt) {
-          context.report({
-            node: callback,
-            messageId: "swallowedPromise",
-            data: { binding: binding ?? "error" },
-          });
+          context.report(
+            isDestructured(param)
+              ? { node: callback, messageId: "destructuredPromise" }
+              : {
+                  node: callback,
+                  messageId: "swallowedPromise",
+                  data: { binding: binding ?? "error" },
+                },
+          );
         }
       },
       CatchClause(clause) {
-        const binding = bindingOf(clause);
+        const binding = bindingOf(clause.param);
         const toasts = [];
         let rethrowAt = Infinity;
         walk(clause.body, (node) => {
@@ -135,11 +149,11 @@ module.exports = {
         });
         const firstToast = toasts[0];
         if (firstToast && rethrowAt > firstToast.range[0]) {
-          context.report({
-            node: clause,
-            messageId: "swallowed",
-            data: { binding: binding ?? "error" },
-          });
+          context.report(
+            isDestructured(clause.param)
+              ? { node: clause, messageId: "destructured" }
+              : { node: clause, messageId: "swallowed", data: { binding: binding ?? "error" } },
+          );
         }
       },
     };
