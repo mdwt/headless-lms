@@ -605,8 +605,49 @@ tester.run("display-name", plugin.rules["display-name"], {
     {
       code: "export const line = [person.firstName, person.email].join(', ');",
     },
+    {
+      code: "export const greeting = 'Hi ' + displayName({ firstName, lastName });",
+    },
+    {
+      code: "export const greeting = `Hi ${displayName({ firstName: a.firstName, lastName: a.lastName })}`;",
+    },
+    {
+      code: "export const size = a.firstName.length + a.lastName.length;",
+    },
+    {
+      code: "rows.sort((a, b) => a.firstName.localeCompare(b.firstName) + a.lastName.localeCompare(b.lastName));",
+    },
+    {
+      code: "export const row = [p.firstName, p.lastName, p.email].join(',');",
+    },
+    {
+      code: "export const row = [p.firstName, p.lastName].join(',');",
+    },
+    {
+      code: "export const order = sql<string>`${members.firstName} || ' ' || ${members.lastName}`;",
+    },
   ],
   invalid: [
+    {
+      code: "const name = html`<b>${a.firstName} ${a.lastName}</b>`;",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = 'Hi ' + a.firstName + ' ' + a.lastName;",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = `${a.firstName + ' ' + a.lastName}`;",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = [a.firstName?.trim(), a.lastName?.trim()].filter(Boolean).join('');",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = [a.firstName, a.lastName].join();",
+      errors: [{ messageId: "handRolled" }],
+    },
     {
       code: "function studentName(e) { return `${e.firstName} ${e.lastName}`; }",
       errors: [{ messageId: "handRolled" }],
