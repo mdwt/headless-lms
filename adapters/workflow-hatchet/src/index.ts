@@ -176,8 +176,14 @@ function withoutStack(err: ActionFailedError): ActionFailedError {
 }
 
 const CONNECTION_FAILURE =
-  /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|EHOSTUNREACH|connect|unavailable|socket hang up/i;
+  /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|EHOSTUNREACH|socket hang up|\b(?:could not|failed to|unable to) connect\b/i;
+const GRPC_UNAVAILABLE = /\bUNAVAILABLE\b/;
 const CONNECTION_LOG_INTERVAL_MS = 30_000;
+const CONNECTION_LOG_KEYS = 100;
+
+function isConnectionFailure(text: string): boolean {
+  return CONNECTION_FAILURE.test(text) || GRPC_UNAVAILABLE.test(text);
+}
 
 function asError(error: unknown): Error | undefined {
   if (!error) {
@@ -203,13 +209,20 @@ export function sdkLogger(logger: Logger, now: () => number = Date.now): LogCons
       return { ...extra, ...(err && { err }) };
     };
     const allow = (message: string, error?: unknown) => {
-      if (!CONNECTION_FAILURE.test(connectionText(message, error))) {
+      if (!isConnectionFailure(connectionText(message, error))) {
         return true;
       }
       const at = now();
       const previous = lastConnectionLog.get(message);
       if (previous !== undefined && at - previous < CONNECTION_LOG_INTERVAL_MS) {
         return false;
+      }
+      lastConnectionLog.delete(message);
+      if (lastConnectionLog.size >= CONNECTION_LOG_KEYS) {
+        const oldest = lastConnectionLog.keys().next().value;
+        if (oldest !== undefined) {
+          lastConnectionLog.delete(oldest);
+        }
       }
       lastConnectionLog.set(message, at);
       return true;
