@@ -145,16 +145,35 @@ function responseSerializer(reply: LoggedReply): Record<string, unknown> {
   };
 }
 
-const SECRET_KEYS = ["authorization", "cookie", "token", "password"] as const;
+const SECRET_KEYS = [
+  "authorization",
+  "Authorization",
+  "cookie",
+  "Cookie",
+  '["set-cookie"]',
+  '["Set-Cookie"]',
+  '["x-api-key"]',
+  '["X-Api-Key"]',
+  "apiKey",
+  "token",
+  "accessToken",
+  "refreshToken",
+  "idToken",
+  "password",
+  "clientSecret",
+] as const;
 
-const REDACTED_PATHS = SECRET_KEYS.flatMap((key) => [
-  key,
-  `*.${key}`,
-  `headers.${key}`,
-  `*.headers.${key}`,
-  `details[*].${key}`,
-  `details[*].headers.${key}`,
-]);
+const REDACTED_PATHS = SECRET_KEYS.flatMap((key) => {
+  const field = key.startsWith("[") ? key : `.${key}`;
+  return [
+    key,
+    `*${field}`,
+    `headers${field}`,
+    `*.headers${field}`,
+    `details[*]${field}`,
+    `details[*].headers${field}`,
+  ];
+});
 
 const HTTP_TRANSPORT_KEYS = ["config", "request", "response", "headers"] as const;
 
@@ -211,10 +230,7 @@ export function createRootLogger(
       serializers: { err: errorSerializer, req: requestSerializer, res: responseSerializer },
       hooks: {
         logMethod(args, method) {
-          method.apply(
-            this,
-            args.map((arg) => clipLogged(arg, 6)) as typeof args,
-          );
+          method.apply(this, args.map((arg) => clipLogged(arg, 6)) as typeof args);
         },
       },
       // Ambient request correlation (reqId/orgId); call-site meta wins on clash.

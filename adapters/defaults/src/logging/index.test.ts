@@ -151,11 +151,25 @@ describe("createRootLogger / PinoLogger", () => {
       token: "secret-token",
       headers: { authorization: "Bearer secret-bearer", cookie: "session=secret-cookie" },
       details: [{ password: "secret-password", headers: { cookie: "session=secret-detail" } }],
-      user: { token: "secret-nested" },
+      user: {
+        token: "secret-nested",
+        accessToken: "secret-access",
+        refreshToken: "secret-refresh",
+      },
+      request: {
+        headers: {
+          "x-api-key": "secret-key",
+          Authorization: "Bearer secret-capital",
+          "set-cookie": "session=secret-set",
+        },
+      },
+      provider: { clientSecret: "secret-client", idToken: "secret-id" },
+      keep: "visible",
     });
     const line = JSON.stringify(out.lines()[0]);
     expect(line).not.toContain("secret-");
     expect(out.lines()[0]?.token).toBe("[redacted]");
+    expect(out.lines()[0]?.keep).toBe("visible");
   });
 
   it("omits HTTP client transport fields from a serialized error", () => {
