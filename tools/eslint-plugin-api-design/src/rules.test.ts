@@ -621,6 +621,15 @@ tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transact
     {
       code: "class Chat { async send() { await this.hatchet.run(async () => { await this.access.members(); }); } }",
     },
+    {
+      code: "class Chat { async send() { await this.uow.run(async () => this.now().getTime()); } }",
+    },
+    {
+      code: "class Chat { scope(tx) { return tx; } async send() { await this.uow.run(async (tx) => { await this.scope(tx).insert(); }); } }",
+    },
+    {
+      code: "class Chat { async send() { const kind = await this.content().contentTypeOf(id); await this.uow.run(async ({ chats }) => chats.insert(kind)); } }",
+    },
   ],
   invalid: [
     {
@@ -656,6 +665,41 @@ tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transact
     {
       code: "class Chat { members = async () => { await this.access.members(); }; async send() { await this.uow.run(async () => { await this.members(); }); } }",
       errors: [{ messageId: "pool", data: { name: "this.members", via: "this.access.members" } }],
+    },
+    {
+      code: "class Chat { async send() { await this.uow.run(async () => { await this.content().contentTypeOf(id); }); } }",
+      errors: [
+        {
+          messageId: "pool",
+          data: { name: "this.content().contentTypeOf", via: "this.content().contentTypeOf" },
+        },
+      ],
+    },
+    {
+      code: "class Chat { apiKeys() { if (!this.port) { throw new Error('off'); } return this.port(); } async send() { await this.uow.run(async () => { await this.apiKeys().list(); }); } }",
+      errors: [
+        { messageId: "pool", data: { name: "this.apiKeys().list", via: "this.apiKeys().list" } },
+      ],
+    },
+    {
+      code: "class Chat { kind(id) { return this.content().contentTypeOf(id); } async send() { await this.uow.run(async () => { await this.kind(id); }); } }",
+      errors: [
+        { messageId: "pool", data: { name: "this.kind", via: "this.content().contentTypeOf" } },
+      ],
+    },
+    {
+      code: "class Chat { async owned(ids) { await Promise.all(ids.map((id) => this.images.ownsImage(id))); } async send() { await this.uow.run(async () => { await this.owned(ids); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.owned", via: "this.images.ownsImage" } }],
+    },
+    {
+      code: "class Chat { async owned(ids) { const reads = ids.map(async (id) => { await this.images.ownsImage(id); }); await Promise.all(reads); } async send() { await this.uow.run(async () => { await this.owned(ids); }); } }",
+      errors: [{ messageId: "pool", data: { name: "this.owned", via: "this.images.ownsImage" } }],
+    },
+    {
+      code: "class Outer { make() { return class Inner { async send() { await this.uow.run(async () => { await this.access.members(); }); } }; } }",
+      errors: [
+        { messageId: "pool", data: { name: "this.access.members", via: "this.access.members" } },
+      ],
     },
   ],
 });

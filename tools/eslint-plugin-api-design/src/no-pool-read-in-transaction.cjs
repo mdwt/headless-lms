@@ -1,6 +1,18 @@
 "use strict";
 
-function walk(node, visit) {
+function isClass(node) {
+  return node?.type === "ClassDeclaration" || node?.type === "ClassExpression";
+}
+
+function isFunction(node) {
+  return (
+    node?.type === "ArrowFunctionExpression" ||
+    node?.type === "FunctionExpression" ||
+    node?.type === "FunctionDeclaration"
+  );
+}
+
+function walkClass(node, visit) {
   if (!node || typeof node !== "object") return;
   visit(node);
   for (const key of Object.keys(node)) {
@@ -8,7 +20,8 @@ function walk(node, visit) {
     const value = node[key];
     const children = Array.isArray(value) ? value : [value];
     for (const child of children) {
-      if (child && typeof child.type === "string") walk(child, visit);
+      if (!child || typeof child.type !== "string" || isClass(child)) continue;
+      walkClass(child, visit);
     }
   }
 }
@@ -22,14 +35,7 @@ function walkOwn(node, visit) {
     const children = Array.isArray(value) ? value : [value];
     for (const child of children) {
       if (!child || typeof child.type !== "string") continue;
-      if (
-        child !== node &&
-        (child.type === "ArrowFunctionExpression" ||
-          child.type === "FunctionExpression" ||
-          child.type === "FunctionDeclaration")
-      ) {
-        continue;
-      }
+      if (child !== node && (isFunction(child) || isClass(child))) continue;
       walkOwn(child, visit);
     }
   }
@@ -75,52 +81,119 @@ function awaitedOrReturned(node) {
   return false;
 }
 
-function collaboratorCall(node, methodNames) {
-  if (node?.type !== "CallExpression") return null;
-  const callee = node.callee;
-  if (callee?.type !== "MemberExpression" || callee.computed) return null;
-  const object = callee.object;
+const BUILT_INS = new Set([
+  "at",
+  "catch",
+  "concat",
+  "entries",
+  "every",
+  "filter",
+  "finally",
+  "find",
+  "findIndex",
+  "flatMap",
+  "forEach",
+  "getTime",
+  "has",
+  "includes",
+  "indexOf",
+  "join",
+  "keys",
+  "map",
+  "reduce",
+  "slice",
+  "some",
+  "then",
+  "toISOString",
+  "toString",
+  "values",
+]);
+
+function thisMember(node) {
   if (
-    object?.type !== "MemberExpression" ||
-    object.computed ||
-    object.object?.type !== "ThisExpression" ||
-    object.property?.type !== "Identifier"
+    node?.type !== "MemberExpression" ||
+    node.computed ||
+    node.object?.type !== "ThisExpression" ||
+    node.property?.type !== "Identifier"
   ) {
     return null;
   }
-  const prop = object.property.name;
-  if (prop === "logger" || prop === "uow" || methodNames.has(prop)) return null;
-  const method = callee.property?.type === "Identifier" ? callee.property.name : "()";
-  return `this.${prop}.${method}`;
+  return node.property.name;
 }
 
-function searchCall(node, methodNames) {
+function collaboratorCall(node, scope) {
+  if (node?.type !== "CallExpression") return null;
+  const callee = node.callee;
+  if (callee?.type !== "MemberExpression" || callee.computed) return null;
+  const method = callee.property?.type === "Identifier" ? callee.property.name : "()";
+  const object = callee.object;
+  const field = thisMember(object);
+  if (field) {
+    if (field === "logger" || field === "uow" || scope.methods.has(field)) return null;
+    return `this.${field}.${method}`;
+  }
+  if (object?.type !== "CallExpression") return null;
+  const resolver = thisMember(object.callee);
+  if (!resolver || resolver === "logger" || resolver === "uow" || BUILT_INS.has(method)) {
+    return null;
+  }
+  if (scope.methods.has(resolver) && !scope.resolvers.has(resolver)) return null;
+  return `this.${resolver}().${method}`;
+}
+
+function searchCall(node, scope) {
   let found = null;
   walkOwn(node, (child) => {
-    if (!found) found = collaboratorCall(child, methodNames);
+    if (found) return;
+    found = collaboratorCall(child, scope) ?? callbackReach(child, scope);
   });
   return found;
 }
 
-function reach(fn, methodNames) {
+function callbackReach(node, scope) {
+  if (node?.type !== "CallExpression") return null;
+  for (const argument of node.arguments) {
+    if (!isFunction(argument)) continue;
+    const found = reach(argument, scope);
+    if (found) return found;
+  }
+  return null;
+}
+
+function reach(fn, scope) {
   if (fn.type === "ArrowFunctionExpression" && fn.expression) {
-    return returnedCollaborator(fn.body, methodNames);
+    return returnedCollaborator(fn.body, scope) ?? searchCall(fn.body, scope);
   }
   let found = null;
   walkOwn(fn.body, (node) => {
     if (found) return;
-    if (node.type === "AwaitExpression") found = searchCall(node.argument, methodNames);
-    else if (node.type === "ReturnStatement" && node.argument)
-      found = returnedCollaborator(node.argument, methodNames);
+    if (node.type === "AwaitExpression") found = searchCall(node.argument, scope);
+    else if (node.type === "ReturnStatement" && node.argument) {
+      found = returnedCollaborator(node.argument, scope);
+    } else found = callbackReach(node, scope);
   });
   return found;
 }
 
-function returnedCollaborator(node, methodNames) {
-  const direct = collaboratorCall(node, methodNames);
+function returnedCollaborator(node, scope) {
+  const direct = collaboratorCall(node, scope);
   if (direct) return direct;
-  if (node?.type === "AwaitExpression") return collaboratorCall(node.argument, methodNames);
+  if (node?.type === "AwaitExpression") return collaboratorCall(node.argument, scope);
   return null;
+}
+
+function returnsThisField(fn, methods) {
+  if (fn.async || fn.params.length > 0) return false;
+  const field = (node) => {
+    const name = thisMember(node) ?? thisMember(node?.type === "CallExpression" && node.callee);
+    return Boolean(name) && !methods.has(name);
+  };
+  if (fn.type === "ArrowFunctionExpression" && fn.expression) return field(fn.body);
+  let found = false;
+  walkOwn(fn.body, (node) => {
+    if (!found && node.type === "ReturnStatement") found = field(node.argument);
+  });
+  return found;
 }
 
 function isThisCall(node, name) {
@@ -202,9 +275,14 @@ module.exports = {
           }
         }
         const names = new Set(methods.keys());
+        const resolvers = new Set(
+          [...methods].filter(([, fn]) => returnsThisField(fn, names)).map(([name]) => name),
+        );
+        const scope = { methods: names, resolvers };
         const reason = new Map();
         for (const [name, fn] of methods) {
-          const hit = reach(fn, names);
+          if (resolvers.has(name)) continue;
+          const hit = reach(fn, scope);
           if (hit) reason.set(name, hit);
         }
         let grew = true;
@@ -220,12 +298,12 @@ module.exports = {
             }
           }
         }
-        walk(node, (call) => {
+        walkClass(node.body, (call) => {
           if (call.type !== "CallExpression" || !insideUowRun(call) || !awaitedOrReturned(call)) {
             return;
           }
-          const direct = collaboratorCall(call, names);
-          if (direct && awaitedOrReturned(call)) {
+          const direct = collaboratorCall(call, scope);
+          if (direct) {
             context.report({ node: call, messageId: "pool", data: { name: direct, via: direct } });
             return;
           }
