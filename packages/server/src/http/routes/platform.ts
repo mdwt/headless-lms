@@ -22,7 +22,6 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
   r.route({
     method: 'POST',
     url: '/api/platform/organizations',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'createPlatformOrganization',
       tags,
@@ -50,7 +49,6 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
   r.route({
     method: 'GET',
     url: '/api/platform/organizations',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'getPlatformOrganization',
       tags,
@@ -75,7 +73,6 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
   r.route({
     method: 'PATCH',
     url: '/api/platform/organizations/:orgId',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'updatePlatformOrganization',
       tags,
@@ -101,7 +98,6 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
   r.route({
     method: 'POST',
     url: '/api/platform/organizations/:orgId/api-keys',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'createPlatformApiKey',
       tags,
