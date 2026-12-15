@@ -554,7 +554,7 @@ export class Organizations {
   /**
    * Create an organization and make it active
    *
-   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
+   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
    */
   public static createOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1270,7 +1270,7 @@ export class People {
   /**
    * Accept an invite with the signed-in account
    *
-   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
+   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
    */
   public static acceptInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5792,7 +5792,7 @@ export class Discussion {
   /**
    * Publish a comment awaiting review
    *
-   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 403 also when the comment is not awaiting review. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.
+   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it. 409 when the comment is not awaiting review.
    */
   public static approveComment<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7324,7 +7324,7 @@ export class Automations {
   /**
    * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. 404 when the organization has no workflow or webhook with that id. A single run stays readable through `GET /api/automations/runs/{runId}` after its automation is deleted. 400 when a query parameter is invalid.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. The runs of a deleted workflow or webhook stay listed. 404 when the organization has neither a workflow or webhook with that id nor any run of one. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
