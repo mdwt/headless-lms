@@ -25,7 +25,7 @@ async function getInvite(token: string): Promise<{ email: string } | null> {
   return (await res.json()) as { email: string };
 }
 
-/** Claims the invite for the fresh session, then refreshes the cookie cache. */
+/** Claims the invite for the fresh session. */
 async function acceptInvite(token: string): Promise<boolean> {
   const res = await fetch(`${API_URL}/api/organizations/invites/accept`, {
     method: "POST",
@@ -33,9 +33,7 @@ async function acceptInvite(token: string): Promise<boolean> {
     credentials: "include",
     body: JSON.stringify({ token }),
   });
-  if (!res.ok) return false;
-  await authClient.getSession({ query: { disableCookieCache: true } });
-  return true;
+  return res.ok;
 }
 
 const signUpSchema = z.object({

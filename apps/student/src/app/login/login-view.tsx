@@ -137,9 +137,7 @@ function SignInForm({ orgName, onDone }: { orgName: string; onDone: () => void }
         ? "Invalid email or password."
         : (error.message ?? "Invalid email or password.");
     }
-    const { data: session } = await authClient.getSession({
-      query: { disableCookieCache: true },
-    });
+    const { data: session } = await authClient.getSession();
     if (!inOrganization(session)) {
       await signOut();
       return `You have an invitation to ${orgName} that you haven't accepted yet. Open the link in your invitation email to accept it. Can't find it? Ask ${orgName} to send it again.`;
