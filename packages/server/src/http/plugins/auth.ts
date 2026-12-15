@@ -8,7 +8,7 @@ import { isPermission } from '@headless-lms/core/organizations';
 import type { CallerLimit } from '@headless-lms/core/organizations';
 import { ForbiddenError } from '@headless-lms/core/shared/errors';
 import type { CredentialLimit } from '@headless-lms/core/types';
-import { requestApp } from '../request-domain.js';
+import { requestApp, requestDomain } from '../request-domain.js';
 import { bridgeWebResponse, toWebRequest } from '../web-bridge.js';
 
 /** The request carries no session. The central error handler maps this to 401. */
@@ -33,11 +33,7 @@ function hasSessionCookie(cookie: string | undefined): boolean {
 }
 
 function browserOrigin(request: FastifyRequest): string | null {
-  const origin = request.headers.origin;
-  if (origin === 'null') {
-    return webOrigin(request.headers.referer);
-  }
-  return webOrigin(origin) ?? webOrigin(request.headers.referer);
+  return request.headers.origin === 'null' ? null : requestDomain(request);
 }
 
 const ANOTHER_ORGANIZATION = 'This session is for another organization';
@@ -69,7 +65,7 @@ export function registerAuth(app: FastifyInstance, appServer: Container): void {
     },
   });
 
-  async function originAllowed(origin: string): Promise<boolean> {
+  async function originAllowed(request: FastifyRequest, origin: string): Promise<boolean> {
     const trusted = appServer.trustedOrigins ?? [];
     if (trusted.some((item) => (webOrigin(item) ?? item) === origin)) {
       return true;
@@ -77,7 +73,7 @@ export function registerAuth(app: FastifyInstance, appServer: Container): void {
     if (!appServer.apps) {
       return false;
     }
-    return (await appServer.apps.at(origin)) !== null;
+    return (await requestApp(appServer, request)) !== null;
   }
 
   async function assertCookieOrigin(request: FastifyRequest): Promise<void> {
@@ -89,7 +85,7 @@ export function registerAuth(app: FastifyInstance, appServer: Container): void {
       return;
     }
     const origin = browserOrigin(request);
-    if (origin && (await originAllowed(origin))) {
+    if (origin && (await originAllowed(request, origin))) {
       return;
     }
     throw new ForbiddenError('The request origin is not allowed');

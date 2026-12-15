@@ -292,9 +292,6 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       log: authLog(opts.logger),
     },
     session: {
-      // No cookie cache. better-auth's `session_data` cookie is a signed copy of
-      // the session that stays valid for its Max-Age after the session row is
-      // deleted, so a replayed cookie pair would keep working after sign-out.
       cookieCache: {
         enabled: false,
       },
@@ -807,8 +804,6 @@ export class BetterAuth
     };
   }
 
-  /** Stamps the org onto the caller's session row. The next request reads that
-   *  row; there is no cookie cache to refresh. */
   async stampActiveOrganization(headers: AuthHeaders, orgId: string): Promise<boolean> {
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const token = (session?.session as { token?: string } | undefined)?.token;

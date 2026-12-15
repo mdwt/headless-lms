@@ -435,6 +435,7 @@ describe('better-auth catch-all', () => {
 describe('a cookie-authenticated state change', () => {
   const COOKIE = 'better-auth.session_token=abc; better-auth.session_data=cached';
   let guarded: FastifyInstance;
+  let forwarded = 0;
 
   beforeAll(async () => {
     guarded = Fastify();
@@ -442,6 +443,13 @@ describe('a cookie-authenticated state change', () => {
     registerAuth(guarded, {
       ...container,
       trustedOrigins: ['https://admin.example.com', 'https://lms.example.com'],
+      auth: {
+        ...container.auth,
+        handler: async () => {
+          forwarded += 1;
+          return new Response(null);
+        },
+      },
       apps: {
         at: async (domain: string) =>
           domain === 'https://learn.acme.test'
@@ -457,6 +465,9 @@ describe('a cookie-authenticated state change', () => {
       ok: true,
     }));
     guarded.delete('/org-scoped', { preHandler: guarded.requireOrgSession }, async () => ({
+      ok: true,
+    }));
+    guarded.post('/session-only', { preHandler: guarded.requireSession }, async () => ({
       ok: true,
     }));
     await guarded.ready();
@@ -514,6 +525,46 @@ describe('a cookie-authenticated state change', () => {
       headers: { cookie: COOKIE, referer: 'https://admin.example.com/courses' },
     });
     expect(res.statusCode).toBe(200);
+  });
+
+  it('refuses a cookie write whose Origin is `null`, whatever the Referer says', async () => {
+    const res = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE, origin: 'null', referer: 'https://admin.example.com/courses' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().message).toBe('The request origin is not allowed');
+  });
+
+  it('guards the routes that need a session but no organization', async () => {
+    const write = (origin: string) =>
+      guarded.inject({
+        method: 'POST',
+        url: '/session-only',
+        headers: { cookie: COOKIE, origin },
+      });
+    expect((await write('https://evil.example')).statusCode).toBe(403);
+    expect((await write('null')).statusCode).toBe(403);
+    expect((await write('https://admin.example.com')).statusCode).toBe(200);
+  });
+
+  it('refuses a cookie write to the better-auth routes before better-auth sees it', async () => {
+    forwarded = 0;
+    const signOut = (headers: Record<string, string>) =>
+      guarded.inject({
+        method: 'POST',
+        url: '/api/auth/sign-out',
+        headers: { cookie: COOKIE, ...headers },
+        payload: {},
+      });
+    const refused = await signOut({ origin: 'https://evil.example' });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().message).toBe('The request origin is not allowed');
+    expect((await signOut({ origin: 'null' })).statusCode).toBe(403);
+    expect(forwarded).toBe(0);
+    expect((await signOut({ origin: 'https://learn.acme.test' })).statusCode).toBe(200);
+    expect(forwarded).toBe(1);
   });
 
   it('refuses a cookie write that names no origin', async () => {
