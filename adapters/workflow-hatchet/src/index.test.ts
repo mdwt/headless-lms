@@ -324,18 +324,32 @@ describe("HatchetAutomationEngine", () => {
     expect(entries).toHaveLength(1);
   });
 
+  it("throttles reconnect notices and attempts that differ only in their number", () => {
+    const { logger, entries } = createCapturingLogger();
+    const log = sdkLogger(logger, () => 1_000)("Worker");
+
+    log.warn("durable event listener disconnected (EOF), reconnecting in 3000ms...");
+    log.warn("durable event listener disconnected (EOF), reconnecting in 3000ms...");
+    log.error("Attempt 1: Failed to connect", "connect ECONNREFUSED" as unknown as Error);
+    log.error("Attempt 2: Failed to connect", "connect ECONNREFUSED" as unknown as Error);
+
+    expect(entries).toHaveLength(2);
+  });
+
   it("keeps a bounded number of throttled messages", () => {
     const { logger, entries } = createCapturingLogger();
     let now = 1_000;
     const log = sdkLogger(logger, () => now)("Engine");
 
-    log.error("Could not connect to node-0", "connect ECONNREFUSED" as unknown as Error);
+    const host = (i: number) =>
+      `Could not connect to ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}.hatchet`;
+    log.error(host(0), "connect ECONNREFUSED" as unknown as Error);
     for (let i = 1; i <= 100; i += 1) {
       now += 1;
-      log.error(`Could not connect to node-${i}`, "connect ECONNREFUSED" as unknown as Error);
+      log.error(host(i), "connect ECONNREFUSED" as unknown as Error);
     }
     now += 1;
-    log.error("Could not connect to node-0", "connect ECONNREFUSED" as unknown as Error);
+    log.error(host(0), "connect ECONNREFUSED" as unknown as Error);
 
     expect(entries).toHaveLength(102);
   });
