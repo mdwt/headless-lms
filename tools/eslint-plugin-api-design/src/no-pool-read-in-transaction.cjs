@@ -81,33 +81,71 @@ function awaitedOrReturned(node) {
   return false;
 }
 
-const BUILT_INS = new Set([
-  "at",
-  "catch",
-  "concat",
-  "entries",
-  "every",
-  "filter",
-  "finally",
-  "find",
-  "findIndex",
-  "flatMap",
-  "forEach",
-  "getTime",
-  "has",
-  "includes",
-  "indexOf",
-  "join",
-  "keys",
-  "map",
-  "reduce",
-  "slice",
-  "some",
-  "then",
-  "toISOString",
-  "toString",
-  "values",
+const BUILT_IN_TYPES = [Array, Date, Map, Set, String, Promise];
+
+const BUILT_INS = new Set(
+  BUILT_IN_TYPES.flatMap((type) => Object.getOwnPropertyNames(type.prototype)).filter(
+    (name) => name !== "constructor",
+  ),
+);
+
+const BUILT_IN_NAMES = new Set([
+  "Array",
+  "Date",
+  "Map",
+  "ReadonlyArray",
+  "ReadonlyMap",
+  "ReadonlySet",
+  "Set",
+  "WeakMap",
+  "WeakSet",
 ]);
+
+function isBuiltInType(annotation) {
+  const type = annotation?.type === "TSTypeAnnotation" ? annotation.typeAnnotation : annotation;
+  if (!type) return false;
+  if (type.type === "TSArrayType" || type.type === "TSStringKeyword") return true;
+  if (type.type === "TSTypeOperator") return isBuiltInType(type.typeAnnotation);
+  return (
+    type.type === "TSTypeReference" &&
+    type.typeName?.type === "Identifier" &&
+    BUILT_IN_NAMES.has(type.typeName.name)
+  );
+}
+
+function isBuiltInValue(value) {
+  if (!value) return false;
+  if (value.type === "ArrayExpression") return true;
+  if (value.type === "Literal" && typeof value.value === "string") return true;
+  return (
+    value.type === "NewExpression" &&
+    value.callee.type === "Identifier" &&
+    BUILT_IN_NAMES.has(value.callee.name)
+  );
+}
+
+function builtInFields(classNode) {
+  const fields = new Set();
+  for (const element of classNode.body.body) {
+    if (element.static) continue;
+    if (element.type === "PropertyDefinition" && element.key?.type === "Identifier") {
+      if (isBuiltInType(element.typeAnnotation) || isBuiltInValue(element.value)) {
+        fields.add(element.key.name);
+      }
+    }
+    if (element.type === "MethodDefinition" && element.kind === "constructor") {
+      for (const param of element.value.params) {
+        if (param.type !== "TSParameterProperty") continue;
+        const target =
+          param.parameter.type === "AssignmentPattern" ? param.parameter.left : param.parameter;
+        if (target.type === "Identifier" && isBuiltInType(target.typeAnnotation)) {
+          fields.add(target.name);
+        }
+      }
+    }
+  }
+  return fields;
+}
 
 function thisMember(node) {
   if (
@@ -129,7 +167,14 @@ function collaboratorCall(node, scope) {
   const object = callee.object;
   const field = thisMember(object);
   if (field) {
-    if (field === "logger" || field === "uow" || scope.methods.has(field)) return null;
+    if (
+      field === "logger" ||
+      field === "uow" ||
+      scope.methods.has(field) ||
+      scope.builtIns.has(field)
+    ) {
+      return null;
+    }
     return `this.${field}.${method}`;
   }
   if (object?.type !== "CallExpression") return null;
@@ -161,10 +206,11 @@ function callbackReach(node, scope) {
 }
 
 function reach(fn, scope) {
-  if (fn.type === "ArrowFunctionExpression" && fn.expression) {
-    return returnedCollaborator(fn.body, scope) ?? searchCall(fn.body, scope);
-  }
-  let found = null;
+  let found =
+    fn.type === "ArrowFunctionExpression" && fn.expression
+      ? returnedCollaborator(fn.body, scope)
+      : null;
+  if (found) return found;
   walkOwn(fn.body, (node) => {
     if (found) return;
     if (node.type === "AwaitExpression") found = searchCall(node.argument, scope);
@@ -278,7 +324,7 @@ module.exports = {
         const resolvers = new Set(
           [...methods].filter(([, fn]) => returnsThisField(fn, names)).map(([name]) => name),
         );
-        const scope = { methods: names, resolvers };
+        const scope = { methods: names, resolvers, builtIns: builtInFields(node) };
         const reason = new Map();
         for (const [name, fn] of methods) {
           if (resolvers.has(name)) continue;
