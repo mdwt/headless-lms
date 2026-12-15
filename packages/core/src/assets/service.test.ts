@@ -744,6 +744,22 @@ describe('AssetsService', () => {
     expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
   });
 
+  it('removes a library upload whose stored type is not a single type, and its pending asset', async () => {
+    const storage = fakeStorage({ size: 10, contentType: 'image/png,text/plain' });
+    const { svc, repo, appended } = service({ storage });
+    const ticket = await svc.requestUpload(
+      { filename: 'a.png', contentType: 'image/png' },
+      admin('ou_1'),
+    );
+
+    await expect(svc.confirm(ticket.asset.id, admin())).rejects.toThrow(
+      'The uploaded file is not the declared type',
+    );
+    expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
+    expect(storage.remove).toHaveBeenCalledWith(ticket.asset.key);
+    expect(appended.map((e) => e.type)).toEqual(['asset.created', 'asset.deleted']);
+  });
+
   it('keeps a pending upload pending without copying when nothing was uploaded', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png' });
     const { svc } = service({ storage });
