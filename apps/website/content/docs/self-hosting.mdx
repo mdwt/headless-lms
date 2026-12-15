@@ -26,6 +26,8 @@ pnpm dev                    # api :8000 · admin :8001 · student :8002
 
 `.env.example` holds the local value of each variable a development run needs, and the command that mints a Hatchet token for the local `hatchet` container.
 
+The API runs automations, notification deliveries and scheduled jobs on Hatchet. It does not start while `HATCHET_CLIENT_TOKEN` is empty, and it exits at startup if it cannot register its worker with Hatchet, so mint the token before `pnpm dev`.
+
 Sign up in the admin at `http://localhost:8001`, create an organization, and create an app with the domain `http://localhost:8002` in **Settings → Apps**. The student app then answers at `http://localhost:8002`.
 
 ### Files

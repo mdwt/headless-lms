@@ -5,7 +5,7 @@ description: Run automations, notification deliveries and scheduled jobs durably
 
 `@headless-lms/adapter-workflow-hatchet` implements the `AutomationEngine` and `Scheduler` ports with [Hatchet](https://hatchet.run), giving dispatched automations, notification deliveries and scheduled jobs durable execution. One object implements both ports.
 
-Without it, the container falls back to the in-process `InlineAutomationEngine`: automations and deliveries run immediately in the API process, with one attempt and no recovery if the process dies mid-run, and scheduled jobs are in-process timers that a restart loses. That's fine for development; use Hatchet in production.
+When an embedding injects no `workflows` adapter, `createContainer` uses the in-process `InlineAutomationEngine`: automations and deliveries run immediately in the process, with one attempt and no recovery if it dies mid-run, and scheduled jobs are in-process timers that a restart loses. The shipped API (`apps/api`) always injects this adapter and refuses to start without a working Hatchet.
 
 A third-party workflow adapter must implement `Scheduler` as well as `AutomationEngine` — `registerJobs`, `at` and `cancel` beside `deliver` — to fill the `workflows` slot.
 
@@ -57,4 +57,4 @@ The SDK supports further `HATCHET_CLIENT_*` variables (host/port, TLS, namespace
 
 ## Worker lifecycle
 
-The engine embeds a Hatchet worker in the API process. Your installation's entry point starts it after the server begins listening (`container.automationEngine.start()`); `buildServer` stops it on close. See `apps/api/src/main.ts` for the reference wiring.
+The engine embeds a Hatchet worker in the API process. Your installation's entry point starts it before the server begins listening (`container.automationEngine.start()`) and exits if it throws, so the API never serves or relays events without its engine; `buildServer` stops it on close. See `apps/api/src/main.ts` for the reference wiring.

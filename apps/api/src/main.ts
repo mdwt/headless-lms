@@ -1,4 +1,4 @@
-// Process entry point: env → config → container → server → listen → pubsub → relay.
+// Process entry point: env → config → container → automation engine → server → listen → pubsub → relay.
 import { fileURLToPath } from "node:url";
 import { buildServer, closeOnSignals, createContainer } from "@headless-lms/server";
 import { MarkdownBodyParser } from "@headless-lms/adapter-body-markdown";
@@ -38,6 +38,14 @@ const container = await createContainer(config, {
     bodyParser: new MarkdownBodyParser(),
   },
 });
+try {
+  await container.automationEngine.start();
+} catch (err) {
+  container.logger.error("automation engine failed to start", {
+    err: err instanceof Error ? err : new Error(String(err)),
+  });
+  process.exit(1);
+}
 const app = await buildServer(config, container);
 
 try {
@@ -56,12 +64,3 @@ container.organizations.auditRoleKeys().catch((err) => {
     err: err instanceof Error ? err : new Error(String(err)),
   });
 });
-try {
-  await container.automationEngine.start();
-} catch (err) {
-  container.logger.error("automation engine failed to start", {
-    err: err instanceof Error ? err : new Error(String(err)),
-  });
-  await app.close();
-  process.exit(1);
-}
