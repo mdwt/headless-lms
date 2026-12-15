@@ -90,9 +90,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       summary: 'Add a module',
       description: `Requires \`courses:write\` on the course (403 otherwise). Adds an empty module after the last one and emits \`content.course.module.created\`. ${TREE} 404 when the course does not exist.`,
       params: CourseIdPathParam,
-      body: CreateModule.extend({
-        title: CreateModule.shape.title.max(200),
-      }),
+      body: CreateModule,
       response: { 200: ModuleList, ...refusals(403, 404) },
     },
     handler: async (req) => {
@@ -132,9 +130,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       summary: 'Rename a module',
       description: `Requires \`courses:write\` on the module's course (403 otherwise). Changes the module's title and emits \`content.course.module.updated\`. ${TREE} 404 when the module does not exist.`,
       params: ModulePathParam,
-      body: UpdateModule.extend({
-        title: UpdateModule.shape.title.max(200),
-      }),
+      body: UpdateModule,
       response: { 200: ModuleList, ...refusals(403, 404) },
     },
     handler: async (req) => {

@@ -59,9 +59,7 @@ export async function organizationsRoutes(
       summary: 'Create an organization and make it active',
       description:
         'For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.',
-      body: CreateOrganization.extend({
-        name: CreateOrganization.shape.name.max(100),
-      }),
+      body: CreateOrganization,
       response: { 201: Organization, ...refusals(400) },
     },
     handler: async (req, reply) => {
