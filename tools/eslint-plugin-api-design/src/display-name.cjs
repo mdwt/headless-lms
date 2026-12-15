@@ -56,9 +56,15 @@ module.exports = {
   create(context) {
     return {
       TemplateLiteral(node) {
+        if (node.parent?.type === "TaggedTemplateExpression" && node.parent.quasi === node) return;
         if (node.expressions.length > 0 && hasBoth(node)) {
           context.report({ node, messageId: "handRolled" });
         }
+      },
+      BinaryExpression(node) {
+        if (node.operator !== "+") return;
+        if (node.parent?.type === "BinaryExpression" && node.parent.operator === "+") return;
+        if (hasBoth(node)) context.report({ node, messageId: "handRolled" });
       },
       CallExpression(node) {
         const callee = node.callee;
@@ -69,17 +75,19 @@ module.exports = {
         ) {
           return;
         }
-        const filter = callee.object;
-        if (filter.type !== "CallExpression") return;
-        const filterCallee = filter.callee;
-        if (
-          filterCallee.type !== "MemberExpression" ||
-          filterCallee.computed ||
-          filterCallee.property.name !== "filter"
+        let parts = callee.object;
+        let chained = false;
+        while (
+          parts.type === "CallExpression" &&
+          parts.callee.type === "MemberExpression" &&
+          !parts.callee.computed &&
+          (parts.callee.property.name === "filter" || parts.callee.property.name === "map")
         ) {
-          return;
+          parts = parts.callee.object;
+          chained = true;
         }
-        if (!hasBoth(filterCallee.object)) return;
+        if (!chained && parts.type !== "ArrayExpression") return;
+        if (!hasBoth(parts)) return;
         context.report({ node, messageId: "handRolled" });
       },
     };

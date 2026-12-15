@@ -513,6 +513,15 @@ tester.run("display-name", plugin.rules["display-name"], {
     {
       code: "export const label = `${person.firstName}'s course`;",
     },
+    {
+      code: "export const order = sql`${members.firstName} asc, ${members.lastName} asc`;",
+    },
+    {
+      code: "export const total = person.firstName + ' (owner)';",
+    },
+    {
+      code: "export const line = [person.firstName, person.email].join(', ');",
+    },
   ],
   invalid: [
     {
@@ -521,6 +530,22 @@ tester.run("display-name", plugin.rules["display-name"], {
     },
     {
       code: "const name = [e.firstName, e.lastName].filter(Boolean).join(' ');",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = a.firstName + ' ' + a.lastName;",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = (a.firstName ?? '') + ' ' + (a.lastName ?? '');",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = [a.firstName, a.lastName].join(' ');",
+      errors: [{ messageId: "handRolled" }],
+    },
+    {
+      code: "const name = [a.firstName, a.lastName].map((part) => part?.trim()).filter(Boolean).join(' ');",
       errors: [{ messageId: "handRolled" }],
     },
   ],
