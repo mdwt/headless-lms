@@ -86,6 +86,8 @@ People sign in on an app's domain: the API trusts the domain of every app, besid
 - Anyone else is refused there, whatever other organization they are in.
 - On an origin in `CLIENT_ORIGIN`, such as the admin app, or with no origin at all, a person in exactly one organization gets a session for it. A sign-in from any other origin answers `403`.
 - A session for another organization is answered `401` on an app's domain.
+- A `POST`, `PUT`, `PATCH` or `DELETE` that carries the session cookie answers `403` unless its `Origin`, or else its `Referer`, is an app's domain or an origin in `CLIENT_ORIGIN`. An `Origin` of `null`, or none at all, is refused. A frontend whose server forwards the session cookie to the API, such as the admin app's server actions, sends the visitor's domain as `Origin`. A request with an API key is not checked.
+- Every request reads the session from the database, so a sign-out or a change of organization applies from the next request.
 - A password reset link or sign-in link that returns to an app's domain is sent only to a person who is active in that app's organization. The link opens at that domain under `/api`, so the cookie of a sign-in link belongs to the domain the person lands on.
 
 | Variable             | Required | Default | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
