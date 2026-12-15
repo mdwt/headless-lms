@@ -27,9 +27,6 @@ export async function acceptInvite(token: string): Promise<AcceptInviteState> {
     if (!(e instanceof ApiError)) throw e;
     return { error: messageFor(e) };
   }
-  // No redirect from here: accepting stamps the session's active org, and the
-  // browser's cached session still predates that stamp. The caller refreshes it
-  // before navigating, or the first portal read 401s.
   return null;
 }
 
