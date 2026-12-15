@@ -168,7 +168,7 @@ describe('the workflow and webhook lists', () => {
     expect(calls).toEqual([]);
   });
 
-  it('answers 404 when the automation has no runs because it does not exist', async () => {
+  it('answers 404 when the organization has neither the automation nor a run of it', async () => {
     const missing = await app.inject({
       method: 'GET',
       url: '/api/automations/atm_missing/runs',
