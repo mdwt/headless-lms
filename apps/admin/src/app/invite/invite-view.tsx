@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { unstable_rethrow, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -85,7 +85,8 @@ export function InviteView() {
         setEmail(invite.email);
         setStage("create");
       })
-      .catch(() => {
+      .catch((e: unknown) => {
+        unstable_rethrow(e);
         setError("This invitation link is invalid or has expired.");
         setStage("invalid");
       });

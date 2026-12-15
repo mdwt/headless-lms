@@ -443,6 +443,23 @@ tester.run("rethrow-redirect", plugin.rules["rethrow-redirect"], {
     }`,
     `try { JSON.parse(text); } catch { setRaw(text); }`,
     `try { await save(); } catch (e) { log(e); }`,
+    `void listAction(id)
+      .then((res) => setResult(res))
+      .catch((e) => {
+        unstable_rethrow(e);
+        if (cancelled) return;
+        setResult({ error: UNREACHABLE });
+      });`,
+    `upload(file).catch((err) => {
+      unstable_rethrow(err);
+      throw new Error(UNREACHABLE);
+    });`,
+    `getCommunity(id).catch((err) => {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    });`,
+    `signOut().catch(onFailure);`,
+    `Promise.all(pending).catch(() => {});`,
   ],
   invalid: [
     {
@@ -461,6 +478,36 @@ tester.run("rethrow-redirect", plugin.rules["rethrow-redirect"], {
         unstable_rethrow(e);
       }`,
       errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: `save().catch(() => {
+        toast.error("Couldn't save", { description: UNREACHABLE });
+      });`,
+      errors: [{ messageId: "swallowedPromise", data: { binding: "error" } }],
+    },
+    {
+      code: `void listAction(id).catch((e) => {
+        if (cancelled) return;
+        setResult({ error: UNREACHABLE });
+      });`,
+      errors: [{ messageId: "swallowedPromise", data: { binding: "e" } }],
+    },
+    {
+      code: `save().catch((e) => setFailed(true));`,
+      errors: [{ messageId: "swallowedPromise", data: { binding: "e" } }],
+    },
+    {
+      code: `upload(file).catch((err) => {
+        throw new Error(UNREACHABLE);
+      });`,
+      errors: [{ messageId: "swallowedPromise", data: { binding: "err" } }],
+    },
+    {
+      code: `save().catch((e) => {
+        setError(UNREACHABLE);
+        unstable_rethrow(e);
+      });`,
+      errors: [{ messageId: "swallowedPromise", data: { binding: "e" } }],
     },
   ],
 });

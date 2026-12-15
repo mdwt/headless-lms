@@ -42,6 +42,39 @@ function isRethrow(node, binding) {
   );
 }
 
+function isStateSetter(node) {
+  return (
+    node.type === "CallExpression" &&
+    node.callee.type === "Identifier" &&
+    /^set[A-Z]/.test(node.callee.name)
+  );
+}
+
+function isNewThrow(node) {
+  return node.type === "ThrowStatement" && node.argument?.type === "NewExpression";
+}
+
+function handlesError(node) {
+  return isToastError(node) || isStateSetter(node) || isNewThrow(node);
+}
+
+function promiseCatchCallback(node) {
+  const callee = node.callee;
+  if (
+    callee.type !== "MemberExpression" ||
+    callee.computed ||
+    callee.property.type !== "Identifier" ||
+    callee.property.name !== "catch"
+  ) {
+    return null;
+  }
+  const callback = node.arguments[0];
+  if (callback?.type !== "ArrowFunctionExpression" && callback?.type !== "FunctionExpression") {
+    return null;
+  }
+  return callback;
+}
+
 function calleeName(callee) {
   return callee.type === "Identifier" ? callee.name : null;
 }
@@ -55,16 +88,40 @@ module.exports = {
   meta: {
     type: "problem",
     docs: {
-      description: "a catch that shows toast.error rethrows Next's redirect first",
+      description: "a catch that shows an error rethrows Next's redirect first",
     },
     schema: [],
     messages: {
+      swallowedPromise:
+        "Call `unstable_rethrow({{binding}})` first in this `.catch`. An expired admin session rejects the server action with a redirect, and handling it here shows an error instead of sending the person to sign-in. Import `unstable_rethrow` from `next/navigation`.",
       swallowed:
         'Call `unstable_rethrow({{binding}})` before `toast.error`. An expired admin session rejects the server action with a redirect, and catching it here shows "We couldn\'t reach the server" instead of sending the person to sign-in. Import `unstable_rethrow` from `next/navigation`.',
     },
   },
   create(context) {
     return {
+      CallExpression(node) {
+        const callback = promiseCatchCallback(node);
+        if (!callback) return;
+        const param = callback.params[0];
+        const binding = param?.type === "Identifier" ? param.name : null;
+        let handledAt = Infinity;
+        let rethrowAt = Infinity;
+        walk(callback.body, (child) => {
+          if (handlesError(child)) {
+            handledAt = Math.min(handledAt, child.range[0]);
+          } else if (isRethrow(child, binding)) {
+            rethrowAt = Math.min(rethrowAt, child.range[0]);
+          }
+        });
+        if (handledAt !== Infinity && rethrowAt > handledAt) {
+          context.report({
+            node: callback,
+            messageId: "swallowedPromise",
+            data: { binding: binding ?? "error" },
+          });
+        }
+      },
       CatchClause(clause) {
         const binding = bindingOf(clause);
         const toasts = [];
