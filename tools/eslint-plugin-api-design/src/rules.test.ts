@@ -540,6 +540,22 @@ tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
       code: "class S { read() { return this.repo.findComment(id); } }",
       options: [{ allow: [] }],
     },
+    {
+      code: "class S { must(repo, id) { return repo.findComment(id); } read() { return this.must(this.repo, id); } }",
+      options: [{ allow: [] }],
+    },
+    {
+      code: "class S { write(repo) { return repo.updateComment(id, patch); } save() { return this.uow.run(({ discussion }) => this.write(discussion)); } }",
+      options: [{ allow: [] }],
+    },
+    {
+      code: "class S { mark(repo) { return repo.patchSettings(id, patch); } save() { return this.mark(this.repo); } }",
+      options: [{ allow: ["patchSettings"] }],
+    },
+    {
+      code: "class S { log(id, repo) { return repo.updateComment(id, patch); } save() { return this.log(this.repo, id); } }",
+      options: [{ allow: [] }],
+    },
   ],
   invalid: [
     {
@@ -566,6 +582,30 @@ tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
       code: "class S { save() { return this.repo.bookmarkPost(orgId, postId, userId); } }",
       options: [{ allow: [] }],
       errors: [{ messageId: "outside", data: { method: "bookmarkPost" } }],
+    },
+    {
+      code: "class S { async write(repo, id) { if (id) { await repo.removeSubscription(id); return; } await repo.upsertSubscription(id); } async setPost(id) { await this.write(this.repo, id); } }",
+      options: [{ allow: [] }],
+      errors: [
+        { messageId: "passed", data: { callee: "this.write", method: "removeSubscription" } },
+      ],
+    },
+    {
+      code: "class S { inner(r) { return r.upsertSubscription(id); } outer(repo) { return this.inner(repo); } save() { return this.outer(this.repo); } }",
+      options: [{ allow: [] }],
+      errors: [
+        { messageId: "passed", data: { callee: "this.outer", method: "upsertSubscription" } },
+      ],
+    },
+    {
+      code: "function persist(repo) { return repo.updateComment(id, patch); } class S { save() { return persist(this.repo); } }",
+      options: [{ allow: [] }],
+      errors: [{ messageId: "passed", data: { callee: "persist", method: "updateComment" } }],
+    },
+    {
+      code: "class S { write = (repo) => repo.updateComment(id, patch); save() { return this.uow.run(async () => this.write(this.repo)); } }",
+      options: [{ allow: [] }],
+      errors: [{ messageId: "passed", data: { callee: "this.write", method: "updateComment" } }],
     },
   ],
 });
