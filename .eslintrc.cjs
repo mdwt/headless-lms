@@ -340,7 +340,12 @@ module.exports = {
       rules: { "api-design/no-pool-read-in-transaction": "error" },
     },
     {
-      files: ["packages/server/**/*.ts", "packages/core/**/*.ts", "adapters/*/src/**/*.ts"],
+      files: [
+        "packages/server/**/*.ts",
+        "packages/core/**/*.ts",
+        "adapters/*/src/**/*.ts",
+        "apps/api/src/**/*.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",
