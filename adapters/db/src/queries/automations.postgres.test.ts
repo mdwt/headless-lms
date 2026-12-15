@@ -505,6 +505,9 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
       expect(page.rows[0]).toMatchObject({ id: kept, automationId: deleted, orgId: org });
       expect(elsewhereRuns.total).toBe(1);
       expect(elsewhereRuns.rows[0]).toMatchObject({ orgId: elsewhere, automationId: welcome });
+      await expect(
+        queries.listAutomationRuns(deleted, { page: 1, pageSize: 20 }, outsideRuns),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
