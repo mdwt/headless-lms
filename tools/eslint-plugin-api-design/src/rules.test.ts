@@ -502,6 +502,42 @@ tester.run("describe-logged-error", plugin.rules["describe-logged-error"], {
   ],
 });
 
+tester.defineRule("react-hooks/exhaustive-deps", { create: () => ({}) });
+tester.defineRule("react-hooks/exhaustive-deps-extra", { create: () => ({}) });
+tester.defineRule("no-console", { create: () => ({}) });
+
+tester.run("exhaustive-deps-disable", plugin.rules["exhaustive-deps-disable"], {
+  valid: [
+    "useEffect(() => report(id), [id]); // eslint-disable-next-line react-hooks/exhaustive-deps -- report on change only",
+    "useEffect(() => report(id), [id]); // eslint-disable-next-line react-hooks/exhaustive-deps, no-console -- report on change only",
+    "useEffect(() => report(id), [id]); // eslint-disable-next-line no-console -- react-hooks/exhaustive-deps",
+    "useEffect(() => report(id), [id]); // eslint-disable-next-line react-hooks/exhaustive-deps-extra",
+  ],
+  invalid: [
+    {
+      code: "useEffect(() => reset(form), [open]); // eslint-disable-next-line react-hooks/exhaustive-deps",
+      errors: [{ messageId: "suppressed", line: 1 }],
+    },
+    {
+      code: "useEffect(() => reset(form), [open]); // eslint-disable-next-line no-console,react-hooks/exhaustive-deps",
+      errors: [{ messageId: "suppressed", line: 1 }],
+    },
+    {
+      code: "useEffect(() => reset(form), [open]); // eslint-disable-next-line react-hooks/exhaustive-deps, no-console",
+      errors: [{ messageId: "suppressed", line: 1 }],
+    },
+    {
+      code: "useEffect(() => reset(form), [open]); // eslint-disable-next-line react-hooks/exhaustive-deps -- ",
+      errors: [{ messageId: "suppressed", line: 1 }],
+    },
+    {
+      code: "useEffect(() => reset(form), [open]); // eslint-disable-next-line react-hooks/exhaustive-deps",
+      options: [{ resetHelpers: true }],
+      errors: [{ messageId: "resetHelpers", line: 1 }],
+    },
+  ],
+});
+
 tester.run("display-name", plugin.rules["display-name"], {
   valid: [
     {
