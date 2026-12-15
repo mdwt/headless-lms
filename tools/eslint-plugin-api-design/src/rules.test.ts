@@ -722,6 +722,18 @@ tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
       code: "class S { log(id, repo) { return repo.updateComment(id, patch); } save() { return this.log(this.repo, id); } }",
       options: [{ allow: [] }],
     },
+    {
+      code: "class S { write(repo) { return this.uow.run(({ discussion: repo }) => repo.upsertSubscription(id)); } save() { return this.write(this.repo); } }",
+      options: [{ allow: [] }],
+    },
+    {
+      code: "class S { write(repo) { return items.map((repo) => repo.upsertSubscription(id)); } save() { return this.write(this.repo); } }",
+      options: [{ allow: [] }],
+    },
+    {
+      code: "class S { inner(r) { return r.upsertSubscription(id); } write(repo) { return this.uow.run(({ discussion: repo }) => this.inner(repo)); } save() { return this.write(this.repo); } }",
+      options: [{ allow: [] }],
+    },
   ],
   invalid: [
     {
@@ -754,6 +766,13 @@ tester.run("write-in-unit-of-work", plugin.rules["write-in-unit-of-work"], {
       options: [{ allow: [] }],
       errors: [
         { messageId: "passed", data: { callee: "this.write", method: "removeSubscription" } },
+      ],
+    },
+    {
+      code: "class S { write(repo) { return this.uow.run(({ discussion }) => repo.upsertSubscription(id)); } save() { return this.write(this.repo); } }",
+      options: [{ allow: [] }],
+      errors: [
+        { messageId: "passed", data: { callee: "this.write", method: "upsertSubscription" } },
       ],
     },
     {

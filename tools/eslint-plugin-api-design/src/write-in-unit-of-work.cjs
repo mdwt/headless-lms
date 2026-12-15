@@ -141,6 +141,11 @@ module.exports = {
       seen.set(fn, visited);
       const name = paramName(fn.params[index]);
       if (!name) return null;
+      const variable = sourceCode.scopeManager
+        .getDeclaredVariables(fn)
+        .find((declared) => declared.name === name);
+      if (!variable) return null;
+      const uses = new Set(variable.references.map((reference) => reference.identifier));
       let found = null;
       walk(fn.body, (node) => {
         if (found || node.type !== "CallExpression") return;
@@ -148,8 +153,7 @@ module.exports = {
         if (
           callee.type === "MemberExpression" &&
           !callee.computed &&
-          callee.object.type === "Identifier" &&
-          callee.object.name === name &&
+          uses.has(callee.object) &&
           callee.property.type === "Identifier" &&
           WRITES.has(callee.property.name) &&
           !allow.has(callee.property.name)
@@ -158,7 +162,7 @@ module.exports = {
           return;
         }
         node.arguments.forEach((argument, position) => {
-          if (found || argument.type !== "Identifier" || argument.name !== name) return;
+          if (found || !uses.has(argument)) return;
           const target = resolve(node);
           if (target) found = writesThrough(target.fn, position, seen);
         });
