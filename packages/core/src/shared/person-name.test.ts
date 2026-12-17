@@ -15,4 +15,11 @@ describe('displayName', () => {
     );
     expect(displayName({ firstName: null, lastName: null })).toBe('');
   });
+
+  it('trims each part and treats a blank one as missing', () => {
+    expect(displayName({ firstName: ' Ada ', lastName: ' Lovelace ' })).toBe('Ada Lovelace');
+    expect(displayName({ firstName: ' ', lastName: 'Lovelace' })).toBe('Lovelace');
+    expect(displayName({ firstName: ' ' }, 'ada@example.com')).toBe('ada@example.com');
+    expect(displayName({ firstName: '\t', lastName: ' ' })).toBe('');
+  });
 });

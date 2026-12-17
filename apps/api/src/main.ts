@@ -1,4 +1,4 @@
-// Process entry point: env → config → container → server → listen → pubsub → relay.
+// Process entry point: env → config → container → automation engine → server → listen → pubsub → relay.
 import { fileURLToPath } from "node:url";
 import { buildServer, closeOnSignals, createContainer } from "@headless-lms/server";
 import { MarkdownBodyParser } from "@headless-lms/adapter-body-markdown";
@@ -17,13 +17,12 @@ import {
   loadServerConfig,
   loadStorageConfig,
 } from "./config.js";
-import { HATCHET_UNCONFIGURED, workflowsFor } from "./hatchet.js";
 
 const config = loadServerConfig();
 const emailConfig = loadEmailConfig();
 const emailSinkDir = loadEmailSinkDir();
 const pushConfig = loadPushConfig();
-const hatchetToken = loadHatchetClientToken();
+loadHatchetClientToken();
 const container = await createContainer(config, {
   pluginsDir: fileURLToPath(new URL("./plugins/", import.meta.url)),
   adapters: {
@@ -32,15 +31,20 @@ const container = await createContainer(config, {
       : emailConfig && new ResendEmailAdapter(emailConfig),
     storage: new MinioStorageAdapter(loadStorageConfig()),
     templates: new ReactEmailTemplateRenderer(),
-    workflows: workflowsFor(hatchetToken, (logger) => new HatchetAutomationEngine(undefined, logger)),
+    workflows: (logger) => new HatchetAutomationEngine(undefined, logger),
     push: pushConfig,
     pushSender: new PushAdapter(pushConfig),
     pubsub: (logger) => new PostgresPubSub({ connectionString: config.pubsubDatabaseUrl, logger }),
     bodyParser: new MarkdownBodyParser(),
   },
 });
-if (!hatchetToken) {
-  container.logger.info(HATCHET_UNCONFIGURED);
+try {
+  await container.automationEngine.start();
+} catch (err) {
+  container.logger.error("automation engine failed to start", {
+    err: err instanceof Error ? err : new Error(String(err)),
+  });
+  process.exit(1);
 }
 const app = await buildServer(config, container);
 
@@ -57,11 +61,6 @@ await container.chatHub?.start();
 container.outboxRelay.start();
 container.organizations.auditRoleKeys().catch((err) => {
   container.logger.error("role key audit failed", {
-    err: err instanceof Error ? err : new Error(String(err)),
-  });
-});
-container.automationEngine.start().catch((err) => {
-  container.logger.error("automation engine failed to start", {
     err: err instanceof Error ? err : new Error(String(err)),
   });
 });

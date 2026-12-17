@@ -123,6 +123,55 @@ describe("createRootLogger / PinoLogger", () => {
     expect(out.lines()[0]?.name).toBe(`${"n".repeat(255)}…`);
   });
 
+  it("logs dates, maps, sets, URLs and buffers by value, not as empty objects", () => {
+    const out = collector();
+    const { logger } = createRootLogger("info", out.stream);
+    logger.info("shapes", {
+      at: new Date("2026-12-15T05:00:00.000Z"),
+      counts: new Map([["a", 1]]),
+      ids: new Set(["x", "y"]),
+      url: new URL("https://example.com/path"),
+      body: Buffer.alloc(4096, 1),
+    });
+    const line = out.lines()[0];
+    expect(line).toMatchObject({
+      at: "2026-12-15T05:00:00.000Z",
+      counts: { a: 1 },
+      ids: ["x", "y"],
+      url: "https://example.com/path",
+      body: "[4096 bytes]",
+    });
+    expect(JSON.stringify(line).length).toBeLessThan(1000);
+  });
+
+  it("redacts credentials in logged meta, headers and better-auth details", () => {
+    const out = collector();
+    const { logger } = createRootLogger("info", out.stream);
+    logger.info("auth", {
+      token: "secret-token",
+      headers: { authorization: "Bearer secret-bearer", cookie: "session=secret-cookie" },
+      details: [{ password: "secret-password", headers: { cookie: "session=secret-detail" } }],
+      user: {
+        token: "secret-nested",
+        accessToken: "secret-access",
+        refreshToken: "secret-refresh",
+      },
+      request: {
+        headers: {
+          "x-api-key": "secret-key",
+          Authorization: "Bearer secret-capital",
+          "set-cookie": "session=secret-set",
+        },
+      },
+      provider: { clientSecret: "secret-client", idToken: "secret-id" },
+      keep: "visible",
+    });
+    const line = JSON.stringify(out.lines()[0]);
+    expect(line).not.toContain("secret-");
+    expect(out.lines()[0]?.token).toBe("[redacted]");
+    expect(out.lines()[0]?.keep).toBe("visible");
+  });
+
   it("omits HTTP client transport fields from a serialized error", () => {
     const out = collector();
     const { logger } = createRootLogger("error", out.stream);

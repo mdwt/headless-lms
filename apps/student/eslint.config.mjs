@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import apiDesign from "../../tools/eslint-plugin-api-design/src/index.cjs";
 
 const require = createRequire(import.meta.url);
 const { NO_ROLE_LITERALS } = require("../../tools/eslint/no-role-literals.cjs");
@@ -10,8 +11,10 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    plugins: { "api-design": apiDesign },
     rules: {
       "no-restricted-syntax": NO_ROLE_LITERALS,
+      "api-design/exhaustive-deps-disable": "error",
     },
   },
   // Override default ignores of eslint-config-next.

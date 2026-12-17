@@ -4,7 +4,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { commentsQueryAccess, type CommentsQueries } from '@headless-lms/core/discussion';
 import { actorWith } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
-import { NotFoundError } from '@headless-lms/core/shared/errors';
+import { ConflictError, NotFoundError } from '@headless-lms/core/shared/errors';
 import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { CommentModerationItem, CommentListItem } from '@headless-lms/core/types';
 import type { Container } from '../../app/container.js';
@@ -165,7 +165,12 @@ const container = {
     edit: command('edit'),
     remove: command('remove'),
     restore: command('restore'),
-    approve: command('approve'),
+    approve: async (commentId: string, ...rest: unknown[]) => {
+      if (commentId === 'cmt_published') {
+        throw new ConflictError('Only a comment awaiting review can be approved');
+      }
+      return command('approve')(commentId, ...rest);
+    },
     setReaction: command('setReaction'),
     flag: command('flag', { id: 'crp_1' }),
     resolveFlags: command('resolveFlags'),
@@ -353,6 +358,13 @@ describe('comment commands', () => {
       ['resolveFlags', 'cmt_1', 'dismissed'],
       read,
     ]);
+  });
+
+  it('answers 409 when approving a comment that is not awaiting review', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/comments/cmt_published/approve' });
+
+    expect(res.statusCode).toBe(409);
+    expect(calls).toEqual([]);
   });
 
   it.each([

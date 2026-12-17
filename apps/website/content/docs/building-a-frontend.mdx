@@ -11,6 +11,8 @@ A frontend runs on the domain of one of an organization's [apps](/docs/self-host
 
 - **Reach the API under `/api` on your own domain.** Forward `/api` to the API, unchanged. The browser's calls, the session cookie and the links in sign-in emails then all use the domain the person is on.
 - **A browser request carries its domain** in the `Origin` header, or else the `Referer`. A call your server makes for a visitor has neither: send the visitor's domain as `Origin`.
+- **Send an `Origin` on every write that carries the session cookie.** A `POST`, `PUT`, `PATCH` or `DELETE` with the session cookie answers `403` unless its `Origin`, or else its `Referer`, is an app's domain or an origin in `CLIENT_ORIGIN`. An `Origin` of `null` is refused. A server that forwards the visitor's session cookie to the API sends the visitor's domain as `Origin`. A call with an API key is not checked.
+- **Send only the query parameters a list declares.** A list answers `400` to any other, such as a misspelt `pageSize`.
 - **Send the visitor's IP address** as `X-Forwarded-For` on what you forward and on what your server calls. The API's rate limits count it. See [Behind a proxy](/docs/self-hosting#behind-a-proxy).
 
 ### Which organization is this domain?
@@ -39,8 +41,8 @@ curl https://<your-api-host>/api/app \
 - A member signs in with email and password, or with a sign-in link, through Better Auth (`/api/auth/*`). The session is a cookie on your domain.
 - The organization comes from the session. The API sets it when the session is created, from the domain the person signed in on. A frontend never sends an organization id.
 - A person who is not in the organization of your domain is refused: sign-in answers `401` with the code `FAILED_TO_CREATE_SESSION`.
-- A sign-in from a domain that is no app's answers `403` with the code `INVALID_ORIGIN`.
-- A person with an open invite to the organization gets a session with no organization. [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) sets it. The session cookie keeps a cached copy of the session for up to five minutes, so read the session once with `GET /api/auth/get-session?disableCookieCache=true` afterwards to refresh it.
+- A sign-in from a domain that is no app's and not in `CLIENT_ORIGIN` answers `403`. Without a session cookie, Better Auth answers it with the code `INVALID_ORIGIN`. With a session cookie, the API refuses it first, with the error `forbidden` and the message `The request origin is not allowed`.
+- A person with an open invite to the organization gets a session with no organization. [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) sets it. The next request reads the session from the database and sees the organization.
 - The routes a member reads, such as `/api/courses`, `/api/communities` and everything under `/api/member`, answer `401` without a session, and with a session for another organization. Sign the person out and ask them to sign in again.
 
 ### Password reset and sign-in links

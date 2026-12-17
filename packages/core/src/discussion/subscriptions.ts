@@ -73,14 +73,18 @@ export class SubscriptionServiceImpl implements SubscriptionService {
 
   async setPost(postId: string, input: SubscriptionInput, actor: Actor): Promise<void> {
     await this.posts.visible(postId, actor);
-    await this.write(this.repo, actor.orgId, actor, 'post', postId, input);
+    await this.uow.run(({ discussion }) =>
+      this.write(discussion, actor.orgId, actor, 'post', postId, input),
+    );
   }
 
   async setSpace(spaceId: string, input: MuteInput, actor: Actor): Promise<void> {
     if (!(await this.access.canOpenSpace(spaceId, actor))) {
       throw new NotFoundError('Space', spaceId);
     }
-    await this.write(this.repo, actor.orgId, actor, 'space', spaceId, input);
+    await this.uow.run(({ discussion }) =>
+      this.write(discussion, actor.orgId, actor, 'space', spaceId, input),
+    );
   }
 
   async setChat(chatId: string, input: MuteInput, actor: Actor): Promise<void> {

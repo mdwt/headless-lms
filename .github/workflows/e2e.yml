@@ -1,0 +1,188 @@
+name: E2E
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: headless_lms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d headless_lms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      E2E_API_URL: http://localhost:8000
+      E2E_ADMIN_ORIGIN: http://localhost:8001
+      E2E_STUDENT_ORIGIN: http://localhost:8002
+      E2E_RESULTS_DIR: ${{ github.workspace }}/e2e/results
+      E2E_SEED_FILE: /tmp/e2e/seed.json
+      E2E_CHECK_STORAGE: "1"
+      EMAIL_SINK_DIR: /tmp/e2e/emails
+      LOG_DIR: ${{ github.workspace }}/e2e/results/logs
+      HATCHET_TENANT_ID: 707d0855-80ab-4e1f-a156-f1c4546cbf52
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Prepare directories
+        run: mkdir -p "$LOG_DIR" "$EMAIL_SINK_DIR" "$E2E_RESULTS_DIR"
+
+      - name: Create the hatchet database
+        run: docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE DATABASE hatchet"
+
+      - name: Start S3 storage
+        run: |
+          docker run -d --name s3 -p 8333:8333 chrislusf/seaweedfs:latest server -s3 -dir=/data
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://localhost:8333/ && exit 0
+            sleep 2
+          done
+          docker logs s3
+          exit 1
+
+      - name: Start Hatchet Lite
+        run: |
+          docker run -d --name hatchet -p 8008:7077 -p 8009:8888 \
+            --add-host=host.docker.internal:host-gateway \
+            -e DATABASE_URL="postgresql://postgres:postgres@host.docker.internal:5432/hatchet?sslmode=disable" \
+            -e SERVER_AUTH_COOKIE_DOMAIN=localhost \
+            -e SERVER_AUTH_COOKIE_INSECURE=t \
+            -e SERVER_GRPC_BIND_ADDRESS=0.0.0.0 \
+            -e SERVER_GRPC_INSECURE=t \
+            -e SERVER_GRPC_BROADCAST_ADDRESS=localhost:8008 \
+            -e SERVER_GRPC_PORT=7077 \
+            -e SERVER_URL=http://localhost:8009 \
+            -e SERVER_AUTH_SET_EMAIL_VERIFIED=t \
+            ghcr.io/hatchet-dev/hatchet/hatchet-lite:latest
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build packages, API and apps
+        run: |
+          pnpm build:packages
+          pnpm --filter @headless-lms/api build
+          pnpm --filter admin --filter student build
+
+      - name: Mint a Hatchet token
+        run: |
+          token=""
+          for i in $(seq 1 90); do
+            if out="$(docker exec hatchet /hatchet-admin token create --config /config --tenant-id "$HATCHET_TENANT_ID" 2>"$LOG_DIR/hatchet-token.err")"; then
+              token="$(printf '%s\n' "$out" | grep -E '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' | tail -n 1 || true)"
+              [ -n "$token" ] && break
+            fi
+            sleep 2
+          done
+          if [ -z "$token" ]; then
+            cat "$LOG_DIR/hatchet-token.err" || true
+            docker logs hatchet
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          echo "HATCHET_CLIENT_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Write .env
+        run: |
+          cat > .env <<EOF
+          PORT=8000
+          DATABASE_URL=postgres://postgres:postgres@localhost:5432/headless_lms
+          BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+          BETTER_AUTH_URL=http://localhost:8000
+          CLIENT_ORIGIN=http://localhost:8001
+          ADMIN_APP_URL=http://localhost:8001
+          MCP_LOGIN_PAGE=http://localhost:8001/login
+          CREDENTIAL_STORE_KEY=$(openssl rand -base64 32)
+          PLATFORM_KEY=$(openssl rand -base64 48)
+          PLATFORM_ACCOUNT_EMAIL=platform@example.com
+          EMAIL_SINK_DIR=$EMAIL_SINK_DIR
+          EMAIL_FROM=e2e@example.com
+          STORAGE_ENDPOINT=localhost
+          STORAGE_PORT=8333
+          STORAGE_USE_SSL=false
+          STORAGE_ACCESS_KEY=minioadmin
+          STORAGE_SECRET_KEY=minioadmin
+          STORAGE_BUCKET=headless-lms
+          STORAGE_REGION=us-east-1
+          HATCHET_CLIENT_TOKEN=$HATCHET_CLIENT_TOKEN
+          HATCHET_CLIENT_TLS_STRATEGY=none
+          EOF
+
+      - run: pnpm db:migrate
+
+      - name: The API refuses to start without a Hatchet token
+        working-directory: apps/api
+        run: |
+          if env -u HATCHET_CLIENT_TOKEN node dist/main.js > "$LOG_DIR/api-no-token.log" 2>&1; then
+            echo "the API started without HATCHET_CLIENT_TOKEN"
+            exit 1
+          fi
+          grep -q "HATCHET_CLIENT_TOKEN is not set" "$LOG_DIR/api-no-token.log"
+
+      - name: Start the API and both apps
+        run: |
+          (cd apps/api && nohup node --env-file=../../.env dist/main.js > "$LOG_DIR/api.log" 2>&1 &)
+          (cd apps/admin && API_URL=http://localhost:8000 ADMIN_APP_URL=http://localhost:8001 \
+            nohup pnpm start > "$LOG_DIR/admin.log" 2>&1 &)
+          (cd apps/student && API_URL=http://localhost:8000 \
+            nohup pnpm start > "$LOG_DIR/student.log" 2>&1 &)
+          wait_for() {
+            for i in $(seq 1 90); do
+              code="$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)"
+              case "$code" in 2*|3*) echo "$1 answered $code"; return 0 ;; esac
+              sleep 2
+            done
+            echo "$1 did not come up"
+            return 1
+          }
+          wait_for http://localhost:8000/health
+          wait_for http://localhost:8001/login
+          wait_for http://localhost:8002/
+
+      - name: API end-to-end checks
+        run: node e2e/api.e2e.mjs
+
+      - name: Install agent-browser
+        run: |
+          npm i -g agent-browser@0.45.1
+          agent-browser install --with-deps
+
+      - name: Browser end-to-end checks
+        run: bash e2e/browser.sh
+
+      - name: Collect service logs
+        if: always()
+        run: |
+          docker logs hatchet > "$LOG_DIR/hatchet.log" 2>&1 || true
+          docker logs s3 > "$LOG_DIR/s3.log" 2>&1 || true
+          cp -r "$EMAIL_SINK_DIR" "$E2E_RESULTS_DIR/emails" 2>/dev/null || true
+
+      - name: Upload results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/results
+          if-no-files-found: warn
+          retention-days: 14

@@ -210,9 +210,12 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     query: AutomationRunsQuery,
     scope: RunsScope,
   ): Promise<Page<AutomationRunListItem>> {
-    const found = await this.db.execute<{ id: string }>(sql`
-      select id from automations
+    const found = await this.db.execute<{ found: number }>(sql`
+      select 1 as found from automations
       where org_id = ${scope.orgId} and id = ${automationId}
+      union all
+      select 1 as found from automation_runs
+      where org_id = ${scope.orgId} and automation_id = ${automationId}
       limit 1
     `);
     if (found.rows.length === 0) {

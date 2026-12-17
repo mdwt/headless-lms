@@ -525,7 +525,10 @@ export class AssetsServiceImpl implements AssetsService {
     }
     const contentType = singleContentType(stat.contentType ?? asset.contentType);
     if (!contentType) {
-      throw new InvalidInputError('The uploaded file is not the declared type');
+      const message = 'The uploaded file is not the declared type';
+      await this.discard(orgId, asset);
+      this.logger.info('upload refused', { orgId, assetId: asset.id, reason: message });
+      throw new InvalidInputError(message);
     }
     const ready = await this.markReady(orgId, asset, {
       key: asset.key,

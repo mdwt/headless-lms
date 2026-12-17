@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,6 +22,7 @@ import type {
   NotificationReason,
   NotificationTypeInfo,
 } from "@/lib/api/types";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 
 import { channelLabel, reasonLabel } from "./labels";
 
@@ -185,9 +185,7 @@ export function CategoryDialog({
     defaultValues: valuesOf(category, channels, spaces ?? []),
   });
 
-  useEffect(() => {
-    if (open) reset(valuesOf(category, channels, spaces ?? []));
-  }, [open, category, channels, spaces, reset]);
+  useResetOnOpen(open, category?.key, reset, () => valuesOf(category, channels, spaces ?? []));
 
   const covers = useWatch({ control, name: "covers" });
   const offered = useWatch({ control, name: "channels" });

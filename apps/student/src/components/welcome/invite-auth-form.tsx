@@ -4,7 +4,6 @@ import { Info } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthHeading } from "@/components/auth/auth-heading";
-import { authClient } from "@/lib/auth/client";
 import { acceptInvite } from "@/app/welcome/actions";
 import { CreateAccountForm, type CreateAccountOutcome } from "./create-account-form";
 import { SignInForm } from "./sign-in-form";
@@ -37,8 +36,6 @@ export function InviteAuthForm({
   const accept = useCallback(async () => {
     const failure = await acceptInvite(token);
     if (failure) return failure.error;
-    // The cached session predates the org the accept just stamped.
-    await authClient.getSession({ query: { disableCookieCache: true } });
     router.replace("/");
     return null;
   }, [token, router]);
