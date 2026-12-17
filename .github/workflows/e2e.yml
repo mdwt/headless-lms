@@ -52,16 +52,14 @@ jobs:
       - name: Create the hatchet database
         run: docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE DATABASE hatchet"
 
-      - name: Start MinIO
+      - name: Start S3 storage
         run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            quay.io/minio/minio server /data
+          docker run -d --name s3 -p 8333:8333 chrislusf/seaweedfs:latest server -s3 -dir=/data
           for i in $(seq 1 60); do
-            curl -fsS http://localhost:9000/minio/health/live && exit 0
+            curl -fsS -o /dev/null http://localhost:8333/ && exit 0
             sleep 2
           done
-          docker logs minio
+          docker logs s3
           exit 1
 
       - name: Start Hatchet Lite
@@ -121,7 +119,7 @@ jobs:
           EMAIL_SINK_DIR=$EMAIL_SINK_DIR
           EMAIL_FROM=e2e@example.com
           STORAGE_ENDPOINT=localhost
-          STORAGE_PORT=9000
+          STORAGE_PORT=8333
           STORAGE_USE_SSL=false
           STORAGE_ACCESS_KEY=minioadmin
           STORAGE_SECRET_KEY=minioadmin
@@ -177,7 +175,7 @@ jobs:
         if: always()
         run: |
           docker logs hatchet > "$LOG_DIR/hatchet.log" 2>&1 || true
-          docker logs minio > "$LOG_DIR/minio.log" 2>&1 || true
+          docker logs s3 > "$LOG_DIR/s3.log" 2>&1 || true
           cp -r "$EMAIL_SINK_DIR" "$E2E_RESULTS_DIR/emails" 2>/dev/null || true
 
       - name: Upload results and logs
