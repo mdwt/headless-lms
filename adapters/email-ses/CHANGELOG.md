@@ -1,5 +1,12 @@
 # @headless-lms/adapter-email-ses
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/core@0.20.2
+
 ## 0.1.18
 
 ### Patch Changes

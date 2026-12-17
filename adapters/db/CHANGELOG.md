@@ -1,5 +1,14 @@
 # @headless-lms/adapter-db
 
+## 0.15.3
+
+### Patch Changes
+
+- [#233](https://github.com/mdwt/headless-lms/pull/233) [`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b) Thanks [@mdwt](https://github.com/mdwt)! - `displayName` trims each name part and treats a blank part as missing, so a name of spaces falls back like an empty one. Post and space subscriptions are written through the unit of work. A library upload refused at finalize because its stored type is not a single content type is discarded with its stored object. The runs of a deleted automation can be listed again.
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/core@0.20.2
+
 ## 0.15.2
 
 ### Patch Changes

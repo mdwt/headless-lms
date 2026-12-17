@@ -1,5 +1,15 @@
 # @headless-lms/adapter-workflow-hatchet
 
+## 0.3.10
+
+### Patch Changes
+
+- [#233](https://github.com/mdwt/headless-lms/pull/233) [`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b) Thanks [@mdwt](https://github.com/mdwt)! - Logs show a `Date` as its ISO string, a `URL` as its address, a `Map` or `Set` by its entries and a buffer as its byte count, where they used to become `{}` or one field per byte. Credentials are redacted from logged meta, headers and better-auth details: `authorization`, `cookie`, `set-cookie`, `x-api-key`, `apiKey`, `token`, `accessToken`, `refreshToken`, `idToken`, `password` and `clientSecret`. The Hatchet SDK logger throttles only connection failures and reconnect notices, treats messages that differ only in numbers as one, and keeps at most 100 throttled messages.
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b), [`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/core@0.20.2
+  - @headless-lms/adapter-defaults@0.5.19
+
 ## 0.3.9
 
 ### Patch Changes
