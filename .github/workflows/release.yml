@@ -48,3 +48,23 @@ jobs:
         run: |
           gh workflow run ci.yml --ref changeset-release/main
           gh workflow run e2e.yml --ref changeset-release/main
+
+      - name: Delete the held pull_request runs on the release PR
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pullRequestNumber }}
+        run: |
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.sha)"
+          deleted=0
+          for i in $(seq 1 24); do
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=pull_request&head_sha=$head_sha&per_page=20" \
+              --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id'); do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id"
+              echo "deleted held run $id"
+              deleted=$((deleted + 1))
+            done
+            [ "$deleted" -ge 2 ] && exit 0
+            sleep 5
+          done
+          echo "deleted $deleted held runs"
