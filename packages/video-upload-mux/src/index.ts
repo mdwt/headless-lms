@@ -120,7 +120,7 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
         break;
       }
       if (status === 308) {
-        offset = storedBytes(range) ?? (asking ? 0 : end);
+        offset = storedBytes(range) ?? 0;
         const moved = asking || offset > start;
         lost = false;
         if (offset > furthest) {

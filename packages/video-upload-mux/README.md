@@ -20,7 +20,7 @@ await upload(file, ticket, { onProgress });
 { protocol: "chunked-put", uploadUrl: string, chunkSize: number }
 ```
 
-The file is sent in order, in PUTs of `chunkSize` bytes, each with a `Content-Range` header, using `XMLHttpRequest`. Each chunk goes on from the last byte Mux reports it holds. After a failed chunk the package asks Mux how much it holds and resumes from there. It gives up after five failed attempts in a row; an answer that does not move the upload forward counts as one.
+The file is sent in order, in PUTs of `chunkSize` bytes, each with a `Content-Range` header, using `XMLHttpRequest`. Each chunk goes on from the last byte Mux reports it holds, and from the first byte when the answer reports none; a chunk is never taken as stored because it was sent. After a failed chunk the package asks Mux how much it holds and resumes from there. It gives up after five failed attempts in a row; an answer that does not move the upload forward counts as one.
 
 ## Options
 
