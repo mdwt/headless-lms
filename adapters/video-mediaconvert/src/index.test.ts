@@ -103,6 +103,7 @@ class FakeMediaConvert {
   readonly jobs = new Map<string, Job>();
   readonly templates = new Map<string, JobTemplate>();
   readonly throttles = new Set<unknown>();
+  readonly refusals = new Map<unknown, Error>();
   listError: Error | null = null;
   cancelStops = true;
   probed: Container | Error | undefined = source({ Width: 1920, Height: 1080 });
@@ -113,7 +114,11 @@ class FakeMediaConvert {
 
   async send(command: unknown, _options?: { abortSignal?: AbortSignal }): Promise<unknown> {
     this.commands.push(command);
-    this.spend((command as object).constructor);
+    const operation = (command as object).constructor;
+    this.spend(operation);
+    if (this.refusals.has(operation)) {
+      throw this.refusals.get(operation);
+    }
     if (command instanceof CreateJobCommand) {
       const token = command.input.ClientRequestToken!;
       if (token.length > 64) {
@@ -1011,6 +1016,69 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.client.jobs.size).toBe(1);
   });
 
+  it("names a refused CreateJob and starts nothing", async () => {
+    const refusal = refusedRequest();
+    ctx.client.refusals.set(CreateJobCommand, refusal);
+    const error = await started().catch((e: unknown) => e);
+    expect(error).toHaveProperty("message", `MediaConvert refused CreateJob: ${refusal.message}`);
+    expect(error).toHaveProperty("cause", refusal);
+    expect(ctx.client.jobs.size).toBe(0);
+  });
+
+  it("names every other operation AWS refused", async () => {
+    const key = await started();
+    const denied = awsError("AccessDeniedException", 403);
+    const named = (operation: string) => `MediaConvert refused ${operation}: AccessDeniedException`;
+
+    ctx.client.refusals.set(GetJobCommand, denied);
+    const unread = await ctx.host.status(video(key)).catch((e: unknown) => e);
+    expect(unread).toHaveProperty("message", named("GetJob"));
+    expect(unread).toHaveProperty("cause", denied);
+    ctx.client.refusals.clear();
+
+    ctx.client.refusals.set(CancelJobCommand, denied);
+    const uncanceled = await ctx.host.remove(key).catch((e: unknown) => e);
+    expect(uncanceled).toHaveProperty(
+      "message",
+      `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job ${key.split("#")[1]} is still running, so it may write output back to ${PREFIX}hls/. ${named("CancelJob")}`,
+    );
+    expect(uncanceled).toHaveProperty("cause.message", named("CancelJob"));
+    expect(uncanceled).toHaveProperty("cause.cause", denied);
+    ctx.client.refusals.clear();
+
+    const others = build();
+    others.client.refusals.set(ProbeCommand, denied);
+    await expect(started(others)).rejects.toThrow(named("Probe"));
+    others.client.refusals.set(ListJobsCommand, denied);
+    await expect(started(others)).rejects.toThrow(named("ListJobs"));
+    const templated = build({ jobTemplate: "lms" });
+    templated.client.refusals.set(GetJobTemplateCommand, denied);
+    await expect(templated.host.check()).rejects.toThrow(named("GetJobTemplate"));
+  });
+
+  it("keeps its own answers to the refusals it knows, and an error that is no answer", async () => {
+    const key = await started();
+    jobOf(key).Status = "PROGRESSING";
+    const running = await ctx.host.remove(key).catch((e: unknown) => e);
+    expect(running).toHaveProperty(
+      "message",
+      `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job ${key.split("#")[1]} is still running, so it may write output back to ${PREFIX}hls/`,
+    );
+    expect(running).toHaveProperty("cause.name", "ConflictException");
+
+    ctx.client.refusals.set(ListJobsCommand, awsError("ForbiddenException", 403));
+    await expect(ctx.host.check()).rejects.toThrow(
+      /^The API's AWS credentials may not call mediaconvert:ListJobs$/,
+    );
+    await expect(build({ jobTemplate: "gone" }).host.check()).rejects.toThrow(
+      /^The MediaConvert job template "gone" does not exist in eu-west-1$/,
+    );
+
+    const offline = new Error("getaddrinfo ENOTFOUND");
+    ctx.client.refusals.set(GetJobCommand, offline);
+    await expect(ctx.host.status(video(key))).rejects.toBe(offline);
+  });
+
   it("names every other operation whose request rate was exceeded", async () => {
     const context = build({ jobTemplate: "lms" });
     context.client.templates.set("lms", template(["HLS_GROUP_SETTINGS"]));
@@ -1298,6 +1366,52 @@ describe("MediaConvertVideoHost", () => {
     await started();
     ctx.client.listError = awsError("InternalServerErrorException", 500);
     await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("InternalServerErrorException");
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove says what a failed or throttled lookup left behind", async () => {
+    const left = `The files of ${STORAGE_KEY} were deleted, but the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${PREFIX}hls/.`;
+    for (const [fail, reason] of [
+      [
+        (client: FakeMediaConvert) => client.throttles.add(ListJobsCommand),
+        "MediaConvert's request rate was exceeded: ListJobs",
+      ],
+      [
+        (client: FakeMediaConvert) =>
+          client.refusals.set(ListJobsCommand, awsError("AccessDeniedException", 403)),
+        "MediaConvert refused ListJobs: AccessDeniedException",
+      ],
+      [
+        (client: FakeMediaConvert) =>
+          client.refusals.set(ListJobsCommand, new Error("getaddrinfo ENOTFOUND")),
+        "getaddrinfo ENOTFOUND",
+      ],
+    ] as const) {
+      const context = build();
+      await started(context);
+      writeHls(context.storage);
+      fail(context.client);
+      const error = await context.host.remove(STORAGE_KEY).catch((e: unknown) => e);
+      expect(error).toHaveProperty("message", `${left} ${reason}`);
+      expect(error).toHaveProperty("cause.message", reason);
+      expect(context.storage.objects.size).toBe(0);
+    }
+  });
+
+  it("remove says so too when a job it found cannot be read", async () => {
+    const key = await started();
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      if (command instanceof ListJobsCommand && command.input.Status === "PROGRESSING") {
+        throw throttled();
+      }
+      return send(command);
+    };
+    ctx.client.throttles.add(GetJobCommand);
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow(
+      /could not be ruled out.*request rate was exceeded: ListJobs$/,
+    );
+    expect(jobOf(key).Status).toBe("CANCELED");
     expect(ctx.storage.objects.size).toBe(0);
   });
 

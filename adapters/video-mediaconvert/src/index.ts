@@ -75,6 +75,7 @@ interface RunningJob {
 interface StoppedJobs {
   running: RunningJob[];
   ruledOut: boolean;
+  lookupError?: unknown;
 }
 
 export class MediaConvertVideoHost implements VideoHost {
@@ -226,12 +227,20 @@ export class MediaConvertVideoHost implements VideoHost {
     if (stopped.status === "rejected") {
       throw stopped.reason;
     }
-    const { running, ruledOut } = stopped.value;
+    const { running, ruledOut, lookupError } = stopped.value;
     if (running.length > 0) {
       const ids = running.map((job) => job.id).join(", ");
+      const { cause } = running[0]!;
+      const refusal = cause && !isConflict(cause) ? `. ${messageOf(cause)}` : "";
       throw new Error(
-        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} is still running, so it may write output back to ${folder}hls/`,
-        { cause: running[0]!.cause },
+        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} is still running, so it may write output back to ${folder}hls/${refusal}`,
+        { cause },
+      );
+    }
+    if (lookupError !== undefined) {
+      throw new Error(
+        `The files of ${storageKey} were deleted, but the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${folder}hls/. ${messageOf(lookupError)}`,
+        { cause: lookupError },
       );
     }
     if (!ruledOut) {
@@ -244,7 +253,7 @@ export class MediaConvertVideoHost implements VideoHost {
   async check(): Promise<void> {
     await this.template();
     try {
-      await this.send("ListJobs", new ListJobsCommand({ MaxResults: 1 }));
+      await this.send("ListJobs", new ListJobsCommand({ MaxResults: 1 }), { handles: isRefused });
     } catch (cause) {
       if (!isRefused(cause)) {
         throw cause;
@@ -298,6 +307,7 @@ export class MediaConvertVideoHost implements VideoHost {
       const { ProbeResults } = await this.send<ProbeCommandOutput>(
         "Probe",
         new ProbeCommand({ InputFiles: [{ FileUrl: fileUrl }] }),
+        { handles: isUnreadableFile },
       );
       return videoSource(ProbeResults?.[0]?.Container);
     } catch (error) {
@@ -339,7 +349,7 @@ export class MediaConvertVideoHost implements VideoHost {
               ...(queue ? { Queue: queue } : {}),
               ...(nextToken ? { NextToken: nextToken } : {}),
             }),
-            signal,
+            { abortSignal: signal },
           );
         } catch (error) {
           if (answered && signal.aborted) {
@@ -372,15 +382,15 @@ export class MediaConvertVideoHost implements VideoHost {
         ? this.cancel(jobId, cancels).then(() => ({ readAll: true }))
         : this.cancelRunning(storageKey, cancels),
     ]);
+    if (lookup.status === "rejected") {
+      return { running: [], ruledOut: false, lookupError: lookup.reason };
+    }
     const running: RunningJob[] = [];
     for (const [id, cause] of cancels) {
       const job = await this.job(id);
       if (job && !hasEnded(job)) {
         running.push({ id, cause });
       }
-    }
-    if (lookup.status === "rejected") {
-      throw lookup.reason;
     }
     return { running, ruledOut: lookup.value.readAll || cancels.size > 0 };
   }
@@ -411,7 +421,7 @@ export class MediaConvertVideoHost implements VideoHost {
 
   private async cancel(id: string, cancels: Map<string, unknown>): Promise<void> {
     try {
-      await this.send("CancelJob", new CancelJobCommand({ Id: id }));
+      await this.send("CancelJob", new CancelJobCommand({ Id: id }), { handles: isConflict });
       cancels.set(id, undefined);
     } catch (cause) {
       cancels.set(id, cause);
@@ -421,7 +431,10 @@ export class MediaConvertVideoHost implements VideoHost {
   private async send<T>(
     operation: string,
     command: unknown,
-    abortSignal?: AbortSignal,
+    {
+      abortSignal,
+      handles,
+    }: { abortSignal?: AbortSignal; handles?: (error: unknown) => boolean } = {},
   ): Promise<T> {
     try {
       return (await (abortSignal
@@ -434,13 +447,16 @@ export class MediaConvertVideoHost implements VideoHost {
       if (isThrottled(cause)) {
         throw new Error(`MediaConvert's request rate was exceeded: ${operation}`, { cause });
       }
+      if (isAwsAnswer(cause) && !handles?.(cause)) {
+        throw new Error(`MediaConvert refused ${operation}: ${messageOf(cause)}`, { cause });
+      }
       throw cause;
     }
   }
 
   private async find<T>(operation: string, command: unknown): Promise<T | null> {
     try {
-      return await this.send<T>(operation, command);
+      return await this.send<T>(operation, command, { handles: isNotFound });
     } catch (error) {
       if (isNotFound(error)) {
         return null;
@@ -536,6 +552,10 @@ function isNotFound(error: unknown): boolean {
   return isAwsError(error, "NotFoundException", 404);
 }
 
+function isConflict(error: unknown): boolean {
+  return isAwsError(error, "ConflictException", 409);
+}
+
 function isRefused(error: unknown): boolean {
   return isAwsError(error, "ForbiddenException", 403);
 }
@@ -546,6 +566,15 @@ function isThrottled(error: unknown): boolean {
 
 function isUnreadableFile(error: unknown): boolean {
   return isAwsError(error, "UnprocessableEntityException", 422);
+}
+
+function isAwsAnswer(error: unknown): boolean {
+  const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+  return status !== undefined && status >= 400;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message || error.name : String(error);
 }
 
 function isAwsError(error: unknown, name: string, httpStatusCode: number): boolean {

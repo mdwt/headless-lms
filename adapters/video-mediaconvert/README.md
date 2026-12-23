@@ -178,8 +178,8 @@ AWS cancels only a job that still waits in the queue. Deleting a video while it
 is transcoded removes its files and then reports an error that names the job:
 once that job has ended, delete what it wrote to the video's `hls/` folder. When
 the video's job is not recorded and the account has more jobs than the lookup
-reads, the files are removed too, and the error says that a running job could not
-be ruled out.
+reads, or the lookup fails, the files are removed too, and the error says that a
+running job could not be ruled out.
 
 ### 4. The token function
 
@@ -302,16 +302,32 @@ AWS limits how often each operation may be called, per account and region:
 | `Probe`          | 5                 | 100   |
 
 Confirming or refreshing a video whose job is not known yet costs two `ListJobs`
-requests on an account with at most 20 waiting and 20 running jobs, and never
-more than ten. If it finds no job, one `CreateJob` follows, and one `Probe` when
-there is no job template. With a template each such call also costs one
-`GetJobTemplate`. A video whose job is known costs one `GetJob` for each refresh,
+calls on an account with at most 20 waiting and 20 running jobs, and at most ten.
+The AWS SDK may send each call up to three times, because it tries a throttled
+one again. If it finds no job, one `CreateJob` follows, and one `Probe` when
+there is no job template. With a template each such confirm or refresh also costs
+one `GetJobTemplate`. A video whose job is known costs one `GetJob` for each refresh,
 and one whose stream is found in the bucket costs nothing.
 
-When a rate is exceeded, the AWS SDK tries again first. If that fails too, the
-video stays as it is for the admin, the refresh job asks again later, and the
-API's log has `MediaConvert's request rate was exceeded: <operation>`. All six
-quotas can be raised: see "AWS Elemental MediaConvert endpoints and quotas" in the
+**Heavy throttling can lead to a second encode of one video.** The lookup ends
+after 10 seconds. When its pages are throttled and succeed only on a later try,
+it can end before it has reached the video's running job, and another job starts.
+
+When a call is still throttled after the SDK's tries, the API's log has
+`MediaConvert's request rate was exceeded: <operation>`. What follows depends on
+what asked:
+
+- **Confirm or refresh:** the video stays as it is, and the refresh job asks again.
+- **Delete:** the asset is already gone and nothing asks again, so the error is
+  logged once. The files are deleted. When the lookup of the video's job was
+  throttled, the error names the video's storage key and says that a running job
+  could not be ruled out. Such a job can write output back: remove the folder
+  `org/<orgId>/video/<assetId>/` by hand once it has ended.
+- **Startup:** the server does not start. It reads the job template, if there is
+  one, and calls `ListJobs` once, and any failure of either stops it: a refusal, a
+  timeout or an exceeded rate.
+
+All six quotas can be raised: see "AWS Elemental MediaConvert endpoints and quotas" in the
 [AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/mediaconvert.html).
 
 ## Troubleshooting
@@ -328,6 +344,12 @@ message of the job.
 answer a request within 10 seconds, or did not accept a connection within 5. The
 AWS SDK tries again before the error is logged. A `client` that you pass to the
 host yourself keeps its own timeouts.
+
+`MediaConvert refused <operation>: <message>` means that AWS answered the request
+with an error, and gives AWS's own message. After `MediaConvert refused CreateJob`
+the video stays waiting after its upload. The admin sees no reason, only the API's
+log has it. The refresh job asks again every 15 minutes, so the video recovers by
+itself once the role, the queue or the job template is corrected.
 
 `The API's AWS credentials may not call mediaconvert:ListJobs` at startup means
 that the policy in [step 3](#3-the-apis-credentials) is not in place.
