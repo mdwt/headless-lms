@@ -54,6 +54,7 @@ interface Read {
   operation: string;
   deadline: number;
   budget?: ReadBudget;
+  reread?: boolean;
 }
 
 interface ListPage<T> {
@@ -61,13 +62,25 @@ interface ListPage<T> {
   last: boolean;
 }
 
+interface OrgFigures {
+  deliveredSeconds: number;
+  storedBytes: number | null;
+  videos: number;
+  unread: boolean;
+  unlisted: boolean;
+}
+
 interface CollectionJob {
-  figures: { deliveredSeconds: number; videos: number; unread: boolean; unlisted: boolean };
+  guid: string;
+  figures: OrgFigures;
   pages: AsyncGenerator<ListPage<Video>, void>;
-  listing: boolean;
-  listed: boolean;
-  videos: string[];
+  list: "open" | "reading" | "complete" | "failed";
+  listed: Set<string>;
+  waiting: string[];
   next: number;
+  asked: Set<string>;
+  failed: Set<string>;
+  seconds: Map<string, number>;
 }
 
 interface Judge<T> {
@@ -89,6 +102,12 @@ const FAILED_READS_LIMIT = 10;
 const ERROR_LEVEL = 3;
 
 class ReadStopped extends Error {}
+
+class IncompleteList extends Error {
+  constructor(operation: string) {
+    super(`Bunny Stream answered a list that is not complete: ${operation}`);
+  }
+}
 
 function delay(ms: number, stopped?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -233,8 +252,15 @@ export class BunnyStreamVideoHost implements VideoHost {
     const deadline = this.now().getTime() + USAGE_DEADLINE_MS - this.requestTimeoutMs;
     const budget = new ReadBudget(FAILED_READS_LIMIT);
     const read = { operation: "read usage", deadline, budget };
+    const listCollections = (reread: boolean) =>
+      collect(this.pages<Collection>("/collections", {}, { ...read, reread }));
     const collections = await unlessStopped(() =>
-      collect(this.pages<Collection>("/collections", {}, read)),
+      listCollections(false).catch((error: unknown) => {
+        if (error instanceof IncompleteList) {
+          return listCollections(true);
+        }
+        throw error;
+      }),
     ).catch((error: unknown) => {
       throw error instanceof ReadFailed ? error.reason : error;
     });
@@ -248,7 +274,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
 
     const usage = new Map(
-      input.orgIds.map((orgId) => [
+      input.orgIds.map((orgId): [string, OrgFigures] => [
         orgId,
         { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false, unlisted: false },
       ]),
@@ -259,40 +285,76 @@ export class BunnyStreamVideoHost implements VideoHost {
       .sort((a, b) => position.get(a.name)! - position.get(b.name)!)
       .map(({ guid, name, totalSize }): CollectionJob => {
         const figures = usage.get(name)!;
-        figures.storedBytes += totalSize;
-        const pages = this.pages<Video>("/videos", { collection: guid }, read);
-        return { figures, pages, listing: false, listed: false, videos: [], next: 0 };
+        figures.storedBytes =
+          figures.storedBytes === null || typeof totalSize !== "number"
+            ? null
+            : figures.storedBytes + totalSize;
+        return {
+          guid,
+          figures,
+          pages: this.pages("/videos", { collection: guid }, read),
+          list: "open",
+          listed: new Set(),
+          waiting: [],
+          next: 0,
+          asked: new Set(),
+          failed: new Set(),
+          seconds: new Map(),
+        };
       });
 
     const listPage = async (job: CollectionJob) => {
-      job.listing = true;
+      const { figures } = job;
+      job.list = "reading";
       try {
         const page = await job.pages.next();
         for (const { guid } of page.value?.items ?? []) {
-          job.videos.push(guid);
-          job.figures.videos += 1;
+          job.listed.add(guid);
+          if (!job.asked.has(guid)) {
+            job.waiting.push(guid);
+          }
         }
-        job.listed = page.value?.last ?? true;
+        job.list = (page.value?.last ?? true) ? "complete" : "open";
+        if (job.list === "complete") {
+          figures.unread ||= [...job.failed].some((guid) => job.listed.has(guid));
+          job.failed.clear();
+        }
       } catch (error) {
-        job.figures.unlisted ||= error instanceof ReadFailed;
-        job.listed = true;
-        job.next = job.videos.length;
+        if (error instanceof IncompleteList) {
+          job.pages = this.pages("/videos", { collection: job.guid }, { ...read, reread: true });
+          job.listed = new Set();
+          job.waiting = [];
+          job.next = 0;
+          job.list = "open";
+          return;
+        }
+        job.list = "failed";
+        figures.unread = true;
+        figures.unlisted ||= error instanceof ReadFailed;
         throw error;
-      } finally {
-        job.listing = false;
       }
     };
     const readStatistics = async (job: CollectionJob) => {
-      const guid = job.videos[job.next++]!;
-      const seconds = await this.watchedSeconds(guid, input.from, input.to, read);
-      job.figures.deliveredSeconds += seconds;
+      const guid = job.waiting[job.next++]!;
+      job.asked.add(guid);
+      try {
+        job.seconds.set(guid, await this.watchedSeconds(guid, input.from, input.to, read));
+      } catch (error) {
+        if (job.list === "complete") {
+          job.figures.unread ||= job.listed.has(guid);
+        } else {
+          job.failed.add(guid);
+        }
+        throw error;
+      }
     };
-    const canList = ({ listing, listed }: CollectionJob) => !listing && !listed;
-    const canRead = ({ next, videos }: CollectionJob) => next < videos.length;
+    const canList = ({ list }: CollectionJob) => list === "open";
+    const canRead = ({ figures, failed, next, waiting }: CollectionJob) =>
+      !figures.unread && failed.size === 0 && next < waiting.length;
     const work = async () => {
       while (!budget.stopped.aborted && this.now().getTime() < deadline) {
         const job = jobs.find((other) => canList(other) || canRead(other));
-        if (!job && !jobs.some(({ listing }) => listing)) {
+        if (!job && !jobs.some(({ list }) => list === "reading")) {
           return;
         }
         if (!job || !budget.tryOpen()) {
@@ -302,7 +364,6 @@ export class BunnyStreamVideoHost implements VideoHost {
         try {
           await (canList(job) ? listPage(job) : readStatistics(job));
         } catch (error) {
-          job.figures.unread = true;
           if (!(error instanceof ReadFailed || error instanceof ReadStopped)) {
             budget.stop();
             throw error;
@@ -313,8 +374,17 @@ export class BunnyStreamVideoHost implements VideoHost {
       }
     };
     await Promise.all(Array.from({ length: USAGE_READS_IN_FLIGHT }, work));
-    for (const job of jobs) {
-      job.figures.unread ||= !job.listed || canRead(job);
+    for (const { figures, list, listed, seconds } of jobs) {
+      figures.unread ||= list !== "complete";
+      for (const guid of figures.unread ? [] : listed) {
+        const watched = seconds.get(guid);
+        if (watched === undefined) {
+          figures.unread = true;
+          break;
+        }
+        figures.videos += 1;
+        figures.deliveredSeconds += watched;
+      }
     }
 
     return Object.fromEntries(
@@ -383,27 +453,46 @@ export class BunnyStreamVideoHost implements VideoHost {
     filter: Record<string, string>,
     read: Read,
   ): AsyncGenerator<ListPage<T>, void> {
-    const yielded = new Set<string>();
+    const ids = new Set<string>();
     let seen = 0;
+    let count: number | undefined;
+    const wholeSoFar = (body: unknown): { items: T[]; totalItems: number } => {
+      const { items: answered, totalItems } = body as Page<T>;
+      if (!read.budget) {
+        return { items: listItems<T>(answered, read.operation), totalItems };
+      }
+      if (typeof totalItems !== "number") {
+        throw new Error(`Bunny Stream answered a list without a count: ${read.operation}`);
+      }
+      const changed = count !== undefined && totalItems !== count;
+      const missing = answered === undefined && (changed || ids.size < totalItems);
+      const items = missing ? [] : listItems<T>(answered, read.operation);
+      const fresh = new Set(items.map(({ guid }) => guid).filter((guid) => !ids.has(guid)));
+      const listed = ids.size + fresh.size;
+      if (
+        changed ||
+        fresh.size < items.length ||
+        listed > totalItems ||
+        (items.length === 0 && listed < totalItems)
+      ) {
+        throw new IncompleteList(read.operation);
+      }
+      return { items, totalItems };
+    };
     for (let page = 1; ; page += 1) {
       const query = new URLSearchParams({
         page: String(page),
         itemsPerPage: String(PAGE_SIZE),
         ...filter,
       });
-      const { items, totalItems } = await this.throttled(`${path}?${query}`, read, (body) => {
-        const { items: answered, totalItems } = body as Page<T>;
-        const items = listItems<T>(answered, read.operation);
-        const short = items.length === 0 && seen < totalItems;
-        if (read.budget && (typeof totalItems !== "number" || short)) {
-          throw new Error(`Bunny Stream answered a list without all its items: ${read.operation}`);
-        }
-        return { items, totalItems };
-      });
-      const unseen = items.filter(({ guid }) => !yielded.has(guid) && yielded.add(guid));
+      const { items, totalItems } = await this.throttled(`${path}?${query}`, read, wholeSoFar);
+      count = totalItems;
       seen += items.length;
+      for (const { guid } of items) {
+        ids.add(guid);
+      }
       const last = items.length === 0 || seen >= totalItems;
-      yield { items: unseen, last };
+      yield { items, last };
       if (last) {
         return;
       }
@@ -411,7 +500,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   private async throttled<T>(path: string, read: Read, parse: (body: unknown) => T): Promise<T> {
-    const { operation, deadline, budget } = read;
+    const { operation, deadline, budget, reread } = read;
     const failuresBefore = budget?.failures ?? 0;
     const judge: Judge<Verdict<T>> = {
       status: (response) => {
@@ -436,7 +525,7 @@ export class BunnyStreamVideoHost implements VideoHost {
         if (budget?.stopped.aborted || this.now().getTime() >= deadline) {
           throw new ReadStopped();
         }
-        if (budget && !lastAttempt && (retried || throttles === THROTTLE_RETRIES)) {
+        if (budget && !lastAttempt && (reread || retried || throttles === THROTTLE_RETRIES)) {
           if (!budget.tryLastAttempt()) {
             await budget.changed();
             continue;
@@ -449,6 +538,9 @@ export class BunnyStreamVideoHost implements VideoHost {
         } catch (error) {
           if (!budget) {
             throw error;
+          }
+          if (error instanceof IncompleteList) {
+            throw reread ? budget.fail(error) : error;
           }
           if (retried) {
             throw budget.fail(error);
@@ -481,7 +573,11 @@ export class BunnyStreamVideoHost implements VideoHost {
         throw budget ? budget.fail(refused) : refused;
       }
     } catch (error) {
-      if (!(error instanceof ReadFailed || error instanceof ReadStopped)) {
+      if (!(
+        error instanceof ReadFailed ||
+        error instanceof ReadStopped ||
+        error instanceof IncompleteList
+      )) {
         budget?.stop();
       }
       throw error;

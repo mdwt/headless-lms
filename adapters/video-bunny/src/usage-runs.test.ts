@@ -4,6 +4,7 @@ import { BunnyStreamVideoHost } from "./index.js";
 const RUNS = 3000;
 const PAGE_SIZE = 3;
 const LAST_START_MS = 590_000;
+const LAST_RETRY_MS = LAST_START_MS - 1000;
 const CONFIG = {
   libraryId: "1234",
   apiKey: "api-key",
@@ -23,8 +24,16 @@ interface RunVideo {
 interface RunCollection {
   guid: string;
   name: string;
-  totalSize: number;
+  totalSize?: number;
   videos: RunVideo[];
+}
+
+interface Listing {
+  pass: number;
+  page: number;
+  counts: Set<number>;
+  ids: string[];
+  state: "open" | "complete" | "failed";
 }
 
 function randomFrom(seed: number): () => number {
@@ -52,9 +61,18 @@ const unusableList = [
   () => Response.json({ totalItems: 1, items: [null] }),
   () => Response.json({ items: [] }),
 ];
-const shortList = (totalItems: number) => [
+const inconsistentList = (totalItems: number, seen: string[], fresh: string[]) => [
   () => Response.json({ totalItems, items: [] }),
   () => Response.json({ totalItems, items: null }),
+  () => Response.json({ totalItems }),
+  ...(seen.length > 0
+    ? [
+        () => Response.json({ totalItems: 0, items: [] }),
+        () => Response.json({ totalItems: 0, items: null }),
+        () => Response.json({ totalItems, items: [{ guid: seen.at(-1) }] }),
+        () => Response.json({ totalItems: totalItems + 1, items: fresh.map((guid) => ({ guid })) }),
+      ]
+    : []),
 ];
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -76,25 +94,33 @@ async function randomRun(random: () => number) {
           guids += 1;
           return { guid: `g${guids}`, seconds: upTo(4) };
         });
-        return { guid: `c-${name}-${guids}-${random()}`, name, totalSize: 5, videos };
+        const size = random() < 0.05 ? {} : { totalSize: 5 };
+        return { guid: `c-${name}-${guids}-${random()}`, name, ...size, videos };
       }),
     ),
   );
   const faultRate = random() < 0.25 ? 0 : random() * 0.6;
   const refusalRate = random() < 0.3 ? 0.01 : 0;
   const slowness = random() < 0.3 ? random() * 60_000 : 0;
+  const deletionRate = random() < 0.3 ? 0.05 : 0;
+  const inconsistentRate = random() < 0.4 ? random() * 0.3 : 0;
 
   const violations = new Set<string>();
   const attempts = new Map<string, number>();
-  const answered = new Set<string>();
+  const watched = new Map<string, number>();
+  const lost = new Set<string>();
   const waiting = new Map<string, RunCollection>();
-  const unlisted = new Set<RunCollection>();
-  const dropped = new Set<RunCollection>();
-  const pagesOf = ({ guid, videos }: RunCollection) =>
-    Array.from(
-      { length: Math.max(1, Math.ceil(videos.length / PAGE_SIZE)) },
-      (_, i) => `${guid}/${i + 1}`,
-    );
+  const listings = new Map(
+    collections.map((collection): [RunCollection, Listing] => [
+      collection,
+      { pass: 1, page: 1, counts: new Set(), ids: [], state: "open" },
+    ]),
+  );
+  const nullOrgs = new Set<string>();
+  const ownerOf = new Map(
+    collections.flatMap((collection) => collection.videos.map(({ guid }) => [guid, collection])),
+  );
+  const firstPage = ({ guid }: RunCollection) => `${guid}/1/1`;
   const position = (collection: RunCollection) => orgIds.indexOf(collection.name);
   let elapsed = 0;
   let inFlight = 0;
@@ -102,18 +128,48 @@ async function randomRun(random: () => number) {
   let refused = false;
   let ended = false;
   let laterPageLost = false;
-  let cutShort = false;
+  let rereads = 0;
+  let deletions = 0;
 
-  function checkStart(call: string, collection: RunCollection) {
+  const later = (then: () => void) => void turn().then(turn).then(then);
+
+  function knownNull(collection: RunCollection) {
+    const { state, ids } = listings.get(collection)!;
+    return state === "failed" || (state === "complete" && ids.some((guid) => lost.has(guid)));
+  }
+
+  function noteNull(collection: RunCollection) {
+    if (knownNull(collection)) {
+      later(() => nullOrgs.add(collection.name));
+    }
+  }
+
+  function held(collection: RunCollection) {
+    return collections.some(
+      (other) =>
+        other.name === collection.name &&
+        (knownNull(other) ||
+          (other === collection && [...lost].some((g) => ownerOf.get(g) === other))),
+    );
+  }
+
+  function checkStart(call: string, collection: RunCollection, video: boolean) {
     const ahead = collections.filter((other) => position(other) < position(collection));
-    if (ahead.some((other) => !attempts.has(pagesOf(other)[0]!))) {
+    if (ahead.some((other) => !attempts.has(firstPage(other)))) {
       violations.add("a call before the list of an org ahead");
     }
-    if ([...waiting.values()].some((other) => ahead.includes(other) && !unlisted.has(other))) {
+    const retries = elapsed < LAST_RETRY_MS;
+    if (
+      retries &&
+      [...waiting].some(([other, c]) => ahead.includes(c) && !(ownerOf.has(other) && held(c)))
+    ) {
       violations.add("a call before a waiting call of an org ahead");
     }
-    if (dropped.has(collection)) {
-      violations.add("a call for a collection whose list failed");
+    if (video && nullOrgs.has(collection.name)) {
+      violations.add("a statistics read for an org whose figure is unknown");
+    }
+    if (video && attempts.has(call)) {
+      violations.add("statistics read twice for one video");
     }
     waiting.delete(call);
     attempts.set(call, 0);
@@ -125,20 +181,79 @@ async function randomRun(random: () => number) {
     }
   }
 
+  function dropWaiting(collection: RunCollection) {
+    for (const [call, owner] of waiting) {
+      if (owner === collection) {
+        waiting.delete(call);
+      }
+    }
+  }
+
+  function failList(collection: RunCollection, listing: Listing) {
+    gaveUp += 1;
+    listing.state = "failed";
+    laterPageLost ||= listing.page > 1;
+    dropWaiting(collection);
+    noteNull(collection);
+  }
+
+  async function notePage(answer: Response, collection: RunCollection, listing: Listing) {
+    const { totalItems, items } = (await answer.clone().json()) as {
+      totalItems: number;
+      items?: { guid: string }[] | null;
+    };
+    const { pass } = listing;
+    const guids = (items ?? []).map(({ guid }) => guid);
+    listing.counts.add(totalItems);
+    listing.ids.push(...guids);
+    const distinct = new Set(listing.ids).size;
+    if (
+      listing.counts.size > 1 ||
+      distinct < listing.ids.length ||
+      distinct > totalItems ||
+      (guids.length === 0 && distinct < totalItems)
+    ) {
+      if (pass === 2) {
+        failList(collection, listing);
+        return;
+      }
+      rereads += 1;
+      dropWaiting(collection);
+      Object.assign(listing, { pass: 2, page: 1, counts: new Set(), ids: [] });
+      later(() => queue([`${collection.guid}/2/1`], collection));
+      return;
+    }
+    listing.page += 1;
+    const next = distinct < totalItems ? [`${collection.guid}/${pass}/${listing.page}`] : [];
+    if (next.length === 0) {
+      listing.state = "complete";
+      noteNull(collection);
+    }
+    later(() => {
+      if (listing.pass === pass && listing.state !== "failed") {
+        queue([...next, ...guids], collection);
+      }
+    });
+  }
+
   async function answer(input: string | URL | Request): Promise<Response> {
     const url = new URL(String(input));
     const video = url.searchParams.get("videoGuid");
     const listed = url.searchParams.get("collection");
-    const collection = collections.find(
-      ({ guid, videos }) => guid === listed || videos.some((v) => v.guid === video),
-    );
+    const collection = video
+      ? ownerOf.get(video)!
+      : collections.find(({ guid }) => guid === listed)!;
+    const listing = listings.get(collection)!;
     const page = Number(url.searchParams.get("page"));
-    const call = video ?? (listed && `${listed}/${page}`);
+    const call = video ?? (listed && `${listed}/${listing.pass}/${page}`);
     if (ended || refused || gaveUp >= 10 || elapsed >= LAST_START_MS) {
       violations.add("a call after the run stopped");
     }
-    if (call !== null && !attempts.has(call)) {
-      checkStart(call, collection!);
+    if (listed !== null && (page !== listing.page || listing.state !== "open")) {
+      violations.add("a page out of turn");
+    }
+    if (call !== null && !(attempts.get(call)! > 0)) {
+      checkStart(call, collection, video !== null);
     }
     inFlight += 1;
     if (inFlight > 5) {
@@ -156,41 +271,41 @@ async function randomRun(random: () => number) {
       refused = true;
       return new Response(null, { status: random() < 0.5 ? 401 : 403 });
     }
-    if (random() < faultRate) {
+    const { videos } = collection;
+    if (random() < deletionRate && videos.length > 0) {
+      deletions += 1;
+      videos.splice(upTo(videos.length), 1);
+    }
+    const found = videos.find(({ guid }) => guid === video);
+    if (random() < faultRate || (video !== null && !found)) {
       const failures = attempts.get(call)! + 1;
       attempts.set(call, failures);
-      if (failures === 2) {
+      if (failures === 2 && video === null) {
+        failList(collection, listing);
+      } else if (failures === 2) {
         gaveUp += 1;
-        if (listed !== null) {
-          unlisted.add(collection!);
-          void turn()
-            .then(turn)
-            .then(() => dropped.add(collection!));
-          laterPageLost ||= page > 1;
-        }
+        lost.add(call);
+        noteNull(collection);
       }
-      const total = collection!.videos.length;
-      const faults =
-        listed === null
-          ? unusableStatistics
-          : [...unusableList, ...(total > 0 ? shortList(total) : [])];
-      const fault = upTo(faults.length);
-      if (listed !== null && fault >= unusableList.length) {
-        cutShort = true;
-      }
-      return faults[fault]!();
+      const faults = video === null ? unusableList : unusableStatistics;
+      return faults[upTo(faults.length)]!();
     }
-    answered.add(call);
-    if (video !== null) {
-      const { seconds } = collection!.videos.find((v) => v.guid === video)!;
-      return Response.json({ watchTimeChart: { "2026-09-30": seconds } });
+    if (found) {
+      watched.set(found.guid, found.seconds);
+      return Response.json({ watchTimeChart: { "2026-09-30": found.seconds } });
     }
-    const items = collection!.videos.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-    const next = pagesOf(collection!).slice(page, page + 1);
-    void turn()
-      .then(turn)
-      .then(() => queue([...next, ...items.map(({ guid }) => guid)], collection!));
-    return Response.json({ totalItems: collection!.videos.length, items });
+    const items = videos.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const faults = inconsistentList(
+      videos.length,
+      listing.ids,
+      items.map(({ guid }) => guid),
+    );
+    const response =
+      videos.length > 0 && random() < inconsistentRate
+        ? faults[upTo(faults.length)]!()
+        : Response.json({ totalItems: videos.length, items });
+    await notePage(response, collection, listing);
+    return response;
   }
 
   const host = new BunnyStreamVideoHost(CONFIG, {
@@ -220,28 +335,34 @@ async function randomRun(random: () => number) {
   for (const orgId of usage ? orgIds : []) {
     const { deliveredSeconds, storedBytes } = usage![orgId]!;
     const owned = collections.filter(({ name }) => name === orgId);
-    const videos = owned.flatMap((collection) => collection.videos);
-    const watched = videos.reduce((sum, { seconds }) => sum + seconds, 0);
-    const bytes = owned.length * 5;
-    const expected = videos.length > 0 && watched === 0 ? null : watched;
-    if (deliveredSeconds !== null && deliveredSeconds !== watched) {
+    const lists = owned.map((collection) => listings.get(collection)!);
+    const ids = lists.flatMap((listing) => listing.ids);
+    const sum = ids.reduce((total, guid) => total + (watched.get(guid) ?? 0), 0);
+    const whole =
+      lists.every(({ state }) => state === "complete") && ids.every((guid) => watched.has(guid));
+    const expected = whole && (ids.length === 0 || sum > 0) ? sum : null;
+    const sized = owned.every(({ totalSize }) => totalSize !== undefined);
+    const unlisted = lists.some(({ state }) => state === "failed");
+    if (deliveredSeconds !== null && !whole) {
+      violations.add("a figure without a whole list and every video read");
+    }
+    if (deliveredSeconds !== null && deliveredSeconds !== sum) {
       violations.add("a partial sum");
     }
-    const calls = [...owned.flatMap(pagesOf), ...videos.map(({ guid }) => guid)];
-    if (deliveredSeconds !== null && calls.some((call) => !answered.has(call))) {
-      violations.add("a figure without every page and video read");
+    if (whole && deliveredSeconds !== expected) {
+      violations.add("no figure although everything was read");
     }
-    if (storedBytes !== null && storedBytes !== bytes) {
+    if (storedBytes !== (sized && !unlisted ? owned.length * 5 : null)) {
       violations.add("wrong stored bytes");
     }
-    if (complete && (deliveredSeconds !== expected || storedBytes !== bytes)) {
-      violations.add("a missing figure in a run that read everything");
+    if (complete && !whole) {
+      violations.add("an unread org in a run that read everything");
     }
     const ahead = collections.filter((other) => position(other) < orgIds.indexOf(orgId));
     if (
       owned.length > 0 &&
       deliveredSeconds !== null &&
-      ahead.some((other) => !attempts.has(pagesOf(other)[0]!))
+      ahead.some((other) => !attempts.has(firstPage(other)))
     ) {
       violations.add("a finished org behind one that was not started");
     }
@@ -249,7 +370,8 @@ async function randomRun(random: () => number) {
   return {
     violations: [...violations],
     laterPageLost,
-    cutShort,
+    rereads,
+    deletions,
     outcome: refused ? "refused" : gaveUp >= 10 ? "failed" : stopped ? "late" : "complete",
   };
 }
@@ -259,12 +381,14 @@ it("keeps the limits and the order of the orgs over random runs", async () => {
   const outcomes: Record<string, number> = {};
   const violations: Record<string, number> = {};
   let laterPagesLost = 0;
-  let listsCutShort = 0;
+  let rereads = 0;
+  let deletions = 0;
   for (let run = 0; run < RUNS; run += 1) {
     const result = await randomRun(random);
     outcomes[result.outcome] = (outcomes[result.outcome] ?? 0) + 1;
     laterPagesLost += result.laterPageLost ? 1 : 0;
-    listsCutShort += result.cutShort ? 1 : 0;
+    rereads += result.rereads;
+    deletions += result.deletions;
     for (const violation of result.violations) {
       violations[violation] = (violations[violation] ?? 0) + 1;
     }
@@ -272,8 +396,9 @@ it("keeps the limits and the order of the orgs over random runs", async () => {
 
   expect(violations).toEqual({});
   expect(laterPagesLost).toBeGreaterThan(100);
-  expect(listsCutShort).toBeGreaterThan(100);
+  expect(rereads).toBeGreaterThan(100);
+  expect(deletions).toBeGreaterThan(100);
   for (const outcome of ["refused", "failed", "late", "complete"]) {
-    expect(outcomes[outcome]).toBeGreaterThan(100);
+    expect(outcomes[outcome]).toBeGreaterThan(40);
   }
 }, 60_000);

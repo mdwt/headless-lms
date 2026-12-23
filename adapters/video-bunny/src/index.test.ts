@@ -293,6 +293,22 @@ describe("BunnyStreamVideoHost", () => {
     }
   });
 
+  it("createUpload creates nothing when the collection search answers no items", async () => {
+    const { bunny } = setup();
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      fetch: (async (input: string | URL | Request, init?: RequestInit) =>
+        new URL(String(input)).searchParams.has("search")
+          ? json({ totalItems: 1 })
+          : bunny.fetch(input, init)) as typeof fetch,
+    });
+
+    await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow(
+      "Bunny Stream answered a list that cannot be read: create upload",
+    );
+    expect(bunny.collections).toEqual([]);
+    expect(bunny.requests).toEqual([]);
+  });
+
   it("createUpload creates the video and returns a tus creation ticket", async () => {
     const { bunny, host } = setup();
     const collection = bunny.addCollection("org_1");
@@ -672,6 +688,8 @@ describe("BunnyStreamVideoHost usage", () => {
     return context;
   }
 
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
   const statisticsGuid = (url: URL) =>
     url.pathname.endsWith("/statistics")
       ? Number(url.searchParams.get("videoGuid")!.slice(1))
@@ -746,31 +764,153 @@ describe("BunnyStreamVideoHost usage", () => {
     });
   });
 
-  it("counts a collection or video repeated across pages once", async () => {
-    const collection = (guid: string, totalSize: number) => ({ guid, name: "org_1", totalSize });
-    const lists: Record<string, unknown[][]> = {
-      collections: [[collection("c1", 100)], [collection("c1", 100), collection("c2", 1)]],
-      c1: [[{ guid: "g1" }], [{ guid: "g1" }, { guid: "g2" }]],
-      c2: [[]],
-    };
-    const read: string[] = [];
+  type Answer = { totalItems: number; items?: unknown };
+  const listOf = (totalItems: number, ...ids: string[]): Answer => ({
+    totalItems,
+    items: ids.map((guid) => ({ guid })),
+  });
+
+  function scripted(videoPages: Answer[], options: { collections?: Answer[]; gone?: string } = {}) {
+    const secondsOf: Record<string, number> = { v0: 1, v1: 2, v2: 4, v3: 8 };
+    const c1 = { guid: "c1", name: "org_1", totalSize: 100 };
+    const collections = options.collections ?? [{ totalItems: 1, items: [c1] }];
+    const videos = [...videoPages];
+    const asked: string[] = [];
+    const statistics: string[] = [];
     const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep: async () => {},
       fetch: (async (input: string | URL | Request) => {
         const url = new URL(String(input));
-        if (url.pathname.endsWith("/statistics")) {
-          read.push(url.searchParams.get("videoGuid")!);
-          return json({ watchTimeChart: { "2026-09-30T00:00:00Z": 10 } });
+        const guid = url.searchParams.get("videoGuid");
+        if (guid !== null) {
+          statistics.push(guid);
+          return guid === options.gone
+            ? new Response(null, { status: 404 })
+            : json({ watchTimeChart: { "2026-09-30T00:00:00Z": secondsOf[guid] } });
         }
-        const pages = lists[url.searchParams.get("collection") ?? "collections"]!;
-        const items = pages[Number(url.searchParams.get("page")) - 1] ?? [];
-        return json({ totalItems: pages.flat().length, items });
+        asked.push(url.searchParams.get("page")!);
+        for (let turns = 0; turns < 5; turns += 1) {
+          await settled();
+        }
+        return json((url.pathname.endsWith("/collections") ? collections : videos).shift());
       }) as typeof fetch,
     });
+    const usage = (orgIds = ["org_1"]) => host.usage({ orgIds, ...period });
+    return { usage, asked, statistics };
+  }
 
-    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({
-      org_1: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 101 },
+  const twice = (...pages: Answer[]) => [...pages, ...pages];
+  const incomplete: Record<string, Answer[]> = {
+    "a repeated video": [listOf(4, "v0", "v1"), listOf(4, "v1", "v2")],
+    "the same page twice": [listOf(4, "v0", "v1"), listOf(4, "v0", "v1")],
+    "a video twice on one page": [listOf(4, "v0", "v1"), listOf(4, "v2", "v2")],
+    "a count that drops to zero": [listOf(4, "v0", "v1"), listOf(0)],
+    "a count that drops to zero and null items": [
+      listOf(4, "v0", "v1"),
+      { totalItems: 0, items: null },
+    ],
+    "a count that drops": [listOf(4, "v0", "v1"), listOf(3, "v3")],
+    "a count that grows": [listOf(4, "v0", "v1"), listOf(5, "v2", "v3")],
+    "an empty page before the count": [listOf(4, "v0", "v1"), listOf(4)],
+    "missing items before the count": [listOf(4, "v0", "v1"), { totalItems: 4 }],
+    "more videos than the count": [listOf(3, "v0", "v1"), listOf(3, "v2", "v3")],
+  };
+
+  for (const [name, pages] of Object.entries(incomplete)) {
+    it(`reads a list again from the start after ${name}`, async () => {
+      const whole = [listOf(4, "v0", "v1"), listOf(4, "v2", "v3")];
+      const { usage, asked, statistics } = scripted([...pages, ...whole]);
+
+      expect(await usage()).toEqual({
+        org_1: { deliveredSeconds: 15, storedSeconds: null, storedBytes: 100 },
+      });
+      expect(asked).toEqual(["1", "1", "2", "1", "2"]);
+      expect(statistics.sort()).toEqual(["v0", "v1", "v2", "v3"]);
     });
-    expect(read.sort()).toEqual(["g1", "g2"]);
+
+    it(`gives both figures of an org up after ${name} in both passes`, async () => {
+      const { usage, asked } = scripted(twice(...pages));
+
+      expect(await usage()).toEqual({
+        org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: null },
+      });
+      expect(asked).toEqual(["1", "1", "2", "1", "2"]);
+    });
+  }
+
+  for (const gone of [undefined, "v0"]) {
+    it(`leaves out a video deleted while its list was read, its statistics ${gone ? "gone" : "read"}`, async () => {
+      const { usage, statistics } = scripted(
+        [listOf(3, "v0", "v1"), listOf(2), listOf(2, "v1", "v2")],
+        { gone },
+      );
+
+      expect(await usage()).toEqual({
+        org_1: { deliveredSeconds: 6, storedSeconds: null, storedBytes: 100 },
+      });
+      expect(new Set(statistics)).toEqual(new Set(["v0", "v1", "v2"]));
+    });
+  }
+
+  it("gives the delivered figure up when a video still listed in the second pass was not read", async () => {
+    const { usage } = scripted(
+      [listOf(4, "v0", "v1"), listOf(3, "v3"), listOf(3, "v0", "v1"), listOf(3, "v3")],
+      { gone: "v0" },
+    );
+
+    expect(await usage()).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
+    });
+  });
+
+  const collectionPage = (...ids: string[]): Answer => ({
+    totalItems: 2,
+    items: ids.map((id) => ({ guid: `c${id}`, name: `org_${id}`, totalSize: 100 })),
+  });
+
+  it("fails when the list of collections repeats a collection in both passes", async () => {
+    const { usage, asked } = scripted([], {
+      collections: twice(collectionPage("1"), collectionPage("1")),
+    });
+
+    await expect(usage(["org_1", "org_2"])).rejects.toThrow(
+      "Bunny Stream answered a list that is not complete: read usage",
+    );
+    expect(asked).toEqual(["1", "2", "1", "2"]);
+  });
+
+  it("reads the list of collections again when it repeats a collection once", async () => {
+    const { usage } = scripted([listOf(1, "v0"), listOf(1, "v1")], {
+      collections: [
+        collectionPage("1"),
+        collectionPage("1"),
+        collectionPage("1"),
+        collectionPage("2"),
+      ],
+    });
+
+    expect(await usage(["org_1", "org_2"])).toEqual({
+      org_1: { deliveredSeconds: 1, storedSeconds: null, storedBytes: 100 },
+      org_2: { deliveredSeconds: 2, storedSeconds: null, storedBytes: 100 },
+    });
+  });
+
+  it("reports an unknown stored figure for a collection without a size", async () => {
+    const items = [
+      { guid: "c1", name: "org_1", totalSize: 100 },
+      { guid: "c2", name: "org_1" },
+      { guid: "c3", name: "org_2", totalSize: "7" },
+      { guid: "c4", totalSize: 5 },
+    ];
+    const { usage } = scripted([listOf(1, "v0"), listOf(1, "v1"), listOf(1, "v2")], {
+      collections: [{ totalItems: 4, items }],
+    });
+
+    expect(await usage(["org_1", "org_2", "org_3"])).toEqual({
+      org_1: { deliveredSeconds: 3, storedSeconds: null, storedBytes: null },
+      org_2: { deliveredSeconds: 4, storedSeconds: null, storedBytes: null },
+      org_3: { deliveredSeconds: 0, storedSeconds: null, storedBytes: 0 },
+    });
   });
 
   it("usage waits and retries when Bunny answers 429", async () => {
@@ -1085,6 +1225,76 @@ describe("BunnyStreamVideoHost usage", () => {
     return { bunny, orgs, sleep, sent, statistics, lists };
   }
 
+  const singles = (prefix: string, count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`${prefix}_${i + 1}`, 1]));
+  const askedTwice = (guids: string[]) =>
+    [...new Set(guids)].filter((guid) => guids.indexOf(guid) !== guids.lastIndexOf(guid));
+
+  it("reads no further statistics for an org whose delivered figure is unknown", async () => {
+    const { orgs, statistics } = faulty((url) => {
+      const guid = statisticsGuid(url);
+      return guid !== undefined && guid <= 20 ? 404 : undefined;
+    });
+
+    expect(await orgs({ org_1: 20, org_2: 20 })).toEqual({
+      org_1: figures(null),
+      org_2: figures(200),
+    });
+    const ofFirst = statistics().filter((guid) => Number(guid.slice(1)) <= 20);
+    expect(new Set(ofFirst).size).toBeLessThanOrEqual(5);
+  });
+
+  it("holds an org's reads after a failed one until its list shows whether the video remains", async () => {
+    let failed = () => {};
+    const readsFailed = new Promise<void>((resolve) => (failed = resolve));
+    const statistics: string[] = [];
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep: async () => {},
+      fetch: (async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        const guid = url.searchParams.get("videoGuid");
+        if (guid !== null) {
+          statistics.push(guid);
+          if (askedTwice(statistics).length === 4) {
+            void settled().then(settled).then(failed);
+          }
+          return guid.startsWith("a")
+            ? new Response(null, { status: 404 })
+            : json({ watchTimeChart: { "2026-09-30T00:00:00Z": 10 } });
+        }
+        if (url.pathname.endsWith("/collections")) {
+          const items = ["a", "b"].map((id) => ({ guid: id, name: `org_${id}`, totalSize: 100 }));
+          return json({ totalItems: 2, items });
+        }
+        const collection = url.searchParams.get("collection")!;
+        const page = Number(url.searchParams.get("page"));
+        if (collection === "a" && page === 2) {
+          await readsFailed;
+        }
+        const items = Array.from({ length: 20 }, (_, i) => ({ guid: `${collection}${page}-${i}` }));
+        return json({ totalItems: collection === "a" ? 40 : 20, items });
+      }) as typeof fetch,
+    });
+
+    expect(await host.usage({ orgIds: ["org_a", "org_b"], ...period })).toEqual({
+      org_a: figures(null),
+      org_b: figures(200),
+    });
+    expect(new Set(statistics.filter((guid) => guid.startsWith("a"))).size).toBeLessThanOrEqual(5);
+  });
+
+  it("reads no statistics of an org's second collection once its first cannot be listed", async () => {
+    const { bunny, orgs, statistics } = faulty((url) =>
+      url.searchParams.get("collection") === "col-1" ? 500 : undefined,
+    );
+    const first = bunny.addCollection("org_1", 100);
+    bunny.addVideo({ collectionId: first.guid });
+    const usage = orgs({ org_1: 30, org_2: 1 });
+
+    expect(await usage).toEqual({ org_1: figures(null, null), org_2: figures(10) });
+    expect(statistics().length).toBeLessThan(30);
+  });
+
   const figures = (deliveredSeconds: number | null, storedBytes: number | null = 100) => ({
     deliveredSeconds,
     storedSeconds: null,
@@ -1254,11 +1464,14 @@ describe("BunnyStreamVideoHost usage", () => {
   const unreadablePages: Record<string, () => Response> = {
     ...refusedReads,
     "no count": () => json({ items: [{ guid: "g9" }] }),
+  };
+  const shortPages: Record<string, () => Response> = {
     "an empty page before the count is reached": () => json({ totalItems: 5, items: [] }),
     "items that are null before the count is reached": () => json({ totalItems: 5, items: null }),
+    "missing items before the count is reached": () => json({ totalItems: 5 }),
   };
 
-  for (const [name, answer] of Object.entries(unreadablePages)) {
+  for (const [name, answer] of Object.entries({ ...unreadablePages, ...shortPages })) {
     for (const page of ["1", "2"]) {
       it(`gives both figures of an org up for ${name} on page ${page} of its videos`, async () => {
         const { orgs, sent, sleep } = faulty(
@@ -1276,9 +1489,9 @@ describe("BunnyStreamVideoHost usage", () => {
         });
         const asked = sent.filter((url) => url.searchParams.get("collection") === "col-2");
         expect(asked.map((url) => url.searchParams.get("page"))).toEqual(
-          page === "1" ? ["1", "1"] : ["1", "2", "2"],
+          page === "1" ? ["1", "1"] : name in shortPages ? ["1", "2", "1", "2"] : ["1", "2", "2"],
         );
-        expect(sleep.mock.calls).toEqual([[1000]]);
+        expect(sleep.mock.calls).toEqual(name in shortPages ? [] : [[1000]]);
       });
     }
 
@@ -1319,18 +1532,15 @@ describe("BunnyStreamVideoHost usage", () => {
         : undefined;
     });
 
-    expect(await orgs({ org_1: 1, org_2: 5, org_3: 30, org_4: 2 })).toEqual({
-      org_1: figures(10),
-      org_2: figures(null, null),
-      org_3: figures(null),
-      org_4: figures(null),
-    });
-    expect(lists().length).toBeLessThanOrEqual(5);
-    const times = new Map<string, number>();
-    for (const guid of statistics()) {
-      times.set(guid, (times.get(guid) ?? 0) + 1);
+    const usage = await orgs({ org_1: 1, org_2: 5, ...singles("bad", 30), org_4: 2 });
+
+    expect(usage.org_1).toEqual(figures(10));
+    expect(usage.org_2).toEqual(figures(null, null));
+    for (const org of [...Object.keys(singles("bad", 30)), "org_4"]) {
+      expect(usage[org]).toEqual(figures(null));
     }
-    expect([...times.values()].filter((count) => count === 2)).toHaveLength(9);
+    expect(lists().length).toBeLessThan(25);
+    expect(askedTwice(statistics())).toHaveLength(9);
   });
 
   it("fails when the list of collections cannot be read, after one retry", async () => {
@@ -1382,33 +1592,33 @@ describe("BunnyStreamVideoHost usage", () => {
         : undefined,
     );
 
-    expect(await orgs({ org_1: 1, org_2: 30, org_3: 2, org_4: 0 })).toEqual({
-      org_1: figures(10),
-      org_2: figures(null),
-      org_3: figures(null),
-      org_4: figures(0),
-    });
-    expect(new Set(statistics()).size).toBe(11);
-    expect(statistics()).toHaveLength(21);
+    const usage = await orgs({ org_1: 1, ...singles("bad", 40), org_2: 2 });
+
+    expect(usage.org_1).toEqual(figures(10));
+    for (const org of [...Object.keys(singles("bad", 40)), "org_2"]) {
+      expect(usage[org]).toEqual(figures(null));
+    }
+    expect(askedTwice(statistics())).toHaveLength(10);
+    expect(new Set(statistics()).size).toBeLessThanOrEqual(15);
   });
 
   it("reads the first orgs of the given order before the tenth failed read", async () => {
-    const readBeforeFailures = (orgIds: string[]) => {
+    const counts = { org_1: 2, ...singles("bad", 30), org_3: 2 };
+    const readBeforeFailures = async (orgIds: string[]) => {
       const { orgs } = faulty((url) => {
         const guid = statisticsGuid(url);
         return guid !== undefined && guid > 2 && guid <= 32 ? 500 : undefined;
       });
-      return orgs({ org_1: 2, org_2: 30, org_3: 2 }, orgIds);
+      const { org_1, org_3 } = await orgs(counts, orgIds);
+      return { org_1, org_3 };
     };
 
-    expect(await readBeforeFailures(["org_1", "org_2", "org_3"])).toEqual({
+    expect(await readBeforeFailures(Object.keys(counts))).toEqual({
       org_1: figures(20),
-      org_2: figures(null),
       org_3: figures(null),
     });
-    expect(await readBeforeFailures(["org_3", "org_2", "org_1"])).toEqual({
+    expect(await readBeforeFailures(Object.keys(counts).reverse())).toEqual({
       org_1: figures(null),
-      org_2: figures(null),
       org_3: figures(20),
     });
   });
@@ -1461,10 +1671,13 @@ describe("BunnyStreamVideoHost usage", () => {
         return guid !== undefined && guid % 2 === 0 && guid <= failures * 2 ? 500 : undefined;
       });
 
-      expect(await orgs({ org_1: 20, org_2: 60 })).toEqual({
-        org_1: figures(null),
-        org_2: figures(600),
-      });
+      const usage = await orgs({ ...singles("org", 20), big: 60 });
+
+      expect(usage.big).toEqual(figures(600));
+      for (let org = 1; org <= 20; org += 1) {
+        const failed = org % 2 === 0 && org <= failures * 2;
+        expect(usage[`org_${org}`]).toEqual(figures(failed ? null : 10));
+      }
       expect(bunny.inFlight.max).toBe(5);
       expect(statistics()).toHaveLength(80 + failures);
     });
@@ -1476,17 +1689,14 @@ describe("BunnyStreamVideoHost usage", () => {
       return guid !== undefined && (guid <= 9 || guid > 30) ? 500 : undefined;
     });
 
-    expect(await orgs({ org_1: 9, org_2: 21, org_3: 30 })).toEqual({
-      org_1: figures(null),
-      org_2: figures(210),
-      org_3: figures(null),
-    });
-    const times = new Map<string, number>();
-    for (const guid of statistics()) {
-      times.set(guid, (times.get(guid) ?? 0) + 1);
+    const usage = await orgs({ ...singles("bad", 9), org_2: 21, ...singles("late", 30) });
+
+    expect(usage.org_2).toEqual(figures(210));
+    for (const org of Object.keys({ ...singles("bad", 9), ...singles("late", 30) })) {
+      expect(usage[org]).toEqual(figures(null));
     }
-    expect([...times.values()].filter((count) => count === 2)).toHaveLength(10);
-    expect(times.size).toBeLessThanOrEqual(35);
+    expect(askedTwice(statistics())).toHaveLength(10);
+    expect(new Set(statistics()).size).toBeLessThanOrEqual(35);
   });
 
   it("repeats a read that waited for another read's last attempt to succeed", async () => {
@@ -1501,11 +1711,13 @@ describe("BunnyStreamVideoHost usage", () => {
       return guid <= 9 || first ? 500 : undefined;
     });
 
-    expect(await orgs({ org_1: 9, org_2: 21, org_3: 20 })).toEqual({
-      org_1: figures(null),
-      org_2: figures(210),
-      org_3: figures(200),
-    });
+    const usage = await orgs({ ...singles("bad", 9), org_2: 21, org_3: 20 });
+
+    expect(usage.org_2).toEqual(figures(210));
+    expect(usage.org_3).toEqual(figures(200));
+    for (const org of Object.keys(singles("bad", 9))) {
+      expect(usage[org]).toEqual(figures(null));
+    }
     expect(statistics()).toHaveLength(18 + 21 + 40);
   });
 
@@ -1542,8 +1754,6 @@ describe("BunnyStreamVideoHost usage", () => {
     const usage = host.usage({ orgIds: ["org_1"], ...period });
     return { sent, usage, refuse: () => refuse(), failLate: () => failLate() };
   }
-
-  const settled = () => new Promise((resolve) => setImmediate(resolve));
 
   it("sends nothing more once a read was refused, not even for a read waiting to retry", async () => {
     const wakes: (() => void)[] = [];
@@ -1611,16 +1821,23 @@ describe("BunnyStreamVideoHost usage", () => {
           await new Promise<void>((resolve) => (respond = resolve));
           return answer();
         }
+        const first = guid - ((guid - 1) % 3);
+        while (guid <= 9 && ![first, first + 1, first + 2].every((other) => sent.includes(other))) {
+          await settled();
+        }
         return guid <= 9 || guid >= holder
           ? new Response(null, { status: 500 })
           : bunny.fetch(input, init);
       }) as typeof fetch,
     });
-    const collection = bunny.addCollection("org_1", 100);
-    for (let i = 0; i < videos; i += 1) {
-      bunny.addVideo({ collectionId: collection.guid });
+    const counts = { bad_1: 3, bad_2: 3, bad_3: 3, org_1: videos - 9 };
+    for (const [name, count] of Object.entries(counts)) {
+      const collection = bunny.addCollection(name, 100);
+      for (let i = 0; i < count; i += 1) {
+        bunny.addVideo({ collectionId: collection.guid });
+      }
     }
-    const usage = host.usage({ orgIds: ["org_1"], ...period });
+    const usage = host.usage({ orgIds: Object.keys(counts), ...period });
     usage.catch(() => {});
     await vi.waitFor(() => expect(sent.filter((guid) => guid === holder)).toHaveLength(2));
     for (let i = 0; i < 20; i += 1) {
@@ -1660,7 +1877,7 @@ describe("BunnyStreamVideoHost usage", () => {
       const { sent, usage, respond } = await answeredOnLastAttempt(22, 21, answer);
 
       respond();
-      expect(await usage).toEqual({ org_1: figures(null) });
+      expect((await usage).org_1).toEqual(figures(null));
       await settled();
 
       expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);

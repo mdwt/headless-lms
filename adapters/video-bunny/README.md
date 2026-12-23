@@ -94,10 +94,10 @@ not wired fails.
 ## Usage figures
 
 Each org's videos sit in a collection named for the org id. Stored bytes are the
-total size of the org's collections. Delivered seconds are the `watchTimeChart`
-of each video's statistics, summed over the reported days. Bunny's API reference
-gives no unit for the chart; it is read as seconds until the live suite says
-otherwise.
+total size of the org's collections. They are `null` when Bunny gives no size
+for one of them. Delivered seconds are the `watchTimeChart` of each video's
+statistics, summed over the reported days. Bunny's API reference gives no unit
+for the chart; it is read as seconds until the live suite says otherwise.
 
 Bunny documents that each Bunny Player session feeds its statistics. It does not
 say that playing the HLS playlist in another player, which is what the LMS does,
@@ -115,12 +115,17 @@ time, and waits at most 5 seconds before repeating a request.
 
 A `null` figure means unknown, not zero, and a partial sum is never reported.
 A read fails with a network error, a timeout, a 5xx, or an answer that cannot be
-used: a 4xx other than 401, 403 and 429, a body that is not JSON or has an
-unexpected shape, or a list that ends before the count Bunny gave. It is repeated
-once, and one Bunny answers with 429 up to five times. When it still fails:
+used: a 4xx other than 401, 403 and 429, or a body that is not JSON or has an
+unexpected shape. It is repeated once, and one Bunny answers with 429 up to five
+times. A list is complete when every page gives the same count and the number of
+different entries equals it. One that is not, because an entry repeats, the count
+changes or the list ends early, is read once more from the start, and fails when
+it is still not complete. After a read has failed:
 
 - a video's statistics: the org that owns the video gets `deliveredSeconds`
-  `null`, and the other orgs keep their figures;
+  `null`, and no further statistics are read for it. The other orgs keep their
+  figures. A video that is no longer in the list when it is read again does not
+  count;
 - the video list of an org's collection: that org gets `null` for both figures;
 - the list of the library's collections: `usage` fails, and the day has no
   figures for this host.
