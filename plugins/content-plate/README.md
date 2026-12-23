@@ -46,8 +46,8 @@ this package). The contract entry files live at `src/*.ts[x]`.
 
 Uploads go through the **host app's media API**, not the package: the contract's
 `PageEditorProps.uploadFile` is provided by the host (the admin app wires it to
-`POST /api/assets` → presigned PUT to storage → `POST /api/assets/:id/confirm`)
-and `hooks/use-upload-file.tsx` exposes it to the media components via
+`POST /api/assets` → the bytes, sent the way the ticket says: a PUT to object
+storage, or the video host's own protocol → `POST /api/assets/:id/confirm`) and `hooks/use-upload-file.tsx` exposes it to the media components via
 `UploadProvider`. Without a handler, files fall back to non-persistent local
 object URLs.
 
@@ -62,6 +62,10 @@ error's message, sends the author to the library and never asks for the file
 again. `upload_processing` says to add it from there when it is ready,
 `upload_unconfirmed` to check it there again first
 (`lib/upload-not-ready.ts`).
+
+Each upload gets an `AbortSignal` of its own. When the author deletes the block
+that is uploading, the editor aborts it and shows no error. An undo brings back
+an empty placeholder. Moving the block or closing the editor does not abort it.
 
 The editor sets no limit on the size or the number of videos: the host decides
 what it accepts, and each video gets its own block. Other files that are
@@ -96,7 +100,7 @@ editor's toolbar offers no "Original".
 An asset-backed video plays through `ui/media-video-player.tsx` (Vidstack), in
 the editing surface and in the rendered content. An `hls` video plays with
 `hls.js`, which is bundled with the package and loaded only when an `hls` video
-is shown. A video with no link, one that fails to load, and one the browser
+comes into view. A video with no link, one that fails to load, and one the browser
 cannot play show a message in place of the player.
 
 ## Styling
