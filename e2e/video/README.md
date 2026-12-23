@@ -50,6 +50,9 @@ Starts the fake inside its own process and prints `ok cloudflare`, `ok mux`, `ok
 seven source sizes, a source file that cannot be read, and that a delete leaves nothing in the video's
 folder.
 
+Only this script checks Cloudflare Stream's failure code: the API returns a failure's reason on the asset and
+not its code.
+
 ## upload-packages.sh
 
 ```bash
@@ -178,8 +181,8 @@ The fake refuses:
   under 32 or over 4096 pixels. A job with an odd output side ends in error 1040, and one whose source is not
   an MP4 or QuickTime file in error 1010.
 
-It also refuses a MediaConvert job that is not the one the adapter's built-in ladder makes. AWS would take
-some of these. Job templates are not modelled. It checks:
+It also checks a MediaConvert job against the adapter's built-in ladder, and refuses one that fails a check.
+AWS would take some of these. Job templates are not modelled. It checks:
 
 - the input: `fileInput` is an S3 file and `videoSelector.rotate` is `AUTO`.
 - the output group: `type` is `HLS_GROUP_SETTINGS`, `destination` is in S3, `segmentControl` is
