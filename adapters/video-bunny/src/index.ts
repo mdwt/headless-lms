@@ -221,19 +221,26 @@ export class BunnyStreamVideoHost implements VideoHost {
       );
     }
 
-    const usage = new Map(
-      input.orgIds.map((orgId) => [
-        orgId,
-        { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false, unlisted: false },
-      ]),
-    );
-    const position = new Map([...usage.keys()].map((orgId, index) => [orgId, index]));
-    const asked = collections
-      .filter(({ name }) => usage.has(name))
-      .sort((a, b) => position.get(a.name)! - position.get(b.name)!);
-    const videos: { orgId: string; guid: string }[] = [];
-    for (const collection of asked) {
-      const figures = usage.get(collection.name)!;
+    const collectionsOf = new Map(input.orgIds.map((orgId) => [orgId, [] as Collection[]]));
+    for (const collection of collections) {
+      collectionsOf.get(collection.name)?.push(collection);
+    }
+    const usage: [string, VideoUsage][] = [];
+    for (const [orgId, owned] of collectionsOf) {
+      usage.push([orgId, await this.orgUsage(owned, input, read)]);
+    }
+    return Object.fromEntries(usage);
+  }
+
+  private async orgUsage(
+    collections: Collection[],
+    { from, to }: { from: Date; to: Date },
+    read: Read & { budget: ReadBudget },
+  ): Promise<VideoUsage> {
+    const { budget } = read;
+    const figures = { deliveredSeconds: 0, storedBytes: 0, unread: false, unlisted: false };
+    const videos: string[] = [];
+    for (const collection of collections) {
       figures.storedBytes += collection.totalSize;
       const search = { collection: collection.guid };
       const listed = await unlessStopped(() =>
@@ -249,8 +256,7 @@ export class BunnyStreamVideoHost implements VideoHost {
         figures.unread = true;
         continue;
       }
-      figures.videos += listed.length;
-      videos.push(...listed.map(({ guid }) => ({ orgId: collection.name, guid })));
+      videos.push(...listed.map(({ guid }) => guid));
     }
 
     let next = 0;
@@ -260,12 +266,9 @@ export class BunnyStreamVideoHost implements VideoHost {
           await budget.changed();
           continue;
         }
-        const video = videos[next++]!;
-        const figures = usage.get(video.orgId)!;
+        const guid = videos[next++]!;
         try {
-          const seconds = await unlessStopped(() =>
-            this.watchedSeconds(video.guid, input.from, input.to, read),
-          );
+          const seconds = await unlessStopped(() => this.watchedSeconds(guid, from, to, read));
           if (seconds === undefined) {
             figures.unread = true;
           } else {
@@ -282,24 +285,15 @@ export class BunnyStreamVideoHost implements VideoHost {
       }
     };
     await Promise.all(Array.from({ length: STATISTICS_IN_FLIGHT }, readStatistics));
-    for (const { orgId } of videos.slice(next)) {
-      usage.get(orgId)!.unread = true;
-    }
 
-    return Object.fromEntries(
-      [...usage].map(([orgId, figures]) => {
-        const { deliveredSeconds, storedBytes, videos, unread, unlisted } = figures;
-        const unknown = unread || (videos > 0 && deliveredSeconds === 0);
-        return [
-          orgId,
-          {
-            deliveredSeconds: unknown ? null : deliveredSeconds,
-            storedSeconds: null,
-            storedBytes: unlisted ? null : storedBytes,
-          },
-        ];
-      }),
-    );
+    const { deliveredSeconds, storedBytes, unlisted } = figures;
+    const unread = figures.unread || next < videos.length;
+    const unknown = unread || (videos.length > 0 && deliveredSeconds === 0);
+    return {
+      deliveredSeconds: unknown ? null : deliveredSeconds,
+      storedSeconds: null,
+      storedBytes: unlisted ? null : storedBytes,
+    };
   }
 
   private watchedSeconds(guid: string, from: Date, to: Date, read: Read): Promise<number> {

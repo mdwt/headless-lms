@@ -130,4 +130,8 @@ both figures of every org. Close to that limit it reads fewer videos at a time
 until one succeeds, then five again. `deliveredSeconds` is also `null` for an
 org with videos whose watch time sums to zero, as described above.
 
+The orgs are read one at a time, so an org with more videos than one run can
+read never gets a `deliveredSeconds` figure. On a day when that org comes first,
+the orgs after it that have a collection get none either.
+
 Every request to Bunny is given up after 10 seconds.
