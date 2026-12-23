@@ -150,6 +150,22 @@ describe("the header of the tray", () => {
   });
 });
 
+describe("a failure while the tray is collapsed", () => {
+  const failed = upload({ id: "u1", name: "b.mp4", status: "error", reason: "Too large" });
+
+  it.each([
+    [[upload(), upload({ id: "u2" }), failed], "Uploading 2, 1 failed"],
+    [[upload({ status: "processing" }), failed], "Processing 1, 1 failed"],
+    [[failed, { ...failed, id: "u2" }], "2 failed"],
+    [[upload({ status: "done" })], "Uploads"],
+  ])("is counted in the header beside the rest (%#)", async (uploads, text) => {
+    await show(...uploads);
+    await press();
+    expect(header().textContent).toBe(text);
+    expect(header().getAttribute("aria-label")).toBeNull();
+  });
+});
+
 describe("the room the page keeps for the tray", () => {
   it("is as high as the tray and the gap below it, and goes with it", async () => {
     trayHeight = 180;

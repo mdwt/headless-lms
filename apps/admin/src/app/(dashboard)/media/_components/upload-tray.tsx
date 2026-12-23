@@ -26,7 +26,7 @@ export function UploadTray({
   const isOnline = useIsOnline();
   const listId = useId();
   if (uploads.length === 0) return null;
-  const { kind, text } = summaryOf(uploads, isOnline);
+  const { kind, text, failed } = summaryOf(uploads, isOnline);
   const sending = uploads.filter((u) => u.status === "uploading");
   const sent = sending.reduce((sum, u) => sum + u.progress, 0) / (sending.length || 1);
   const Chevron = isCollapsed ? ChevronUp : ChevronDown;
@@ -47,7 +47,11 @@ export function UploadTray({
         className="flex min-h-9 w-full items-center gap-2.5 px-3 text-left text-xs font-medium text-ink-3 outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset pointer-coarse:min-h-11"
       >
         {isCollapsed && <StateIcon kind={kind} />}
-        <span className="flex-1 tabular-nums">{text}</span>
+        <span className="flex-1 tabular-nums">
+          {text}
+          {text && failed && ", "}
+          {failed && <span className="text-danger">{failed}</span>}
+        </span>
         <Chevron aria-hidden="true" className="size-4 shrink-0" />
       </button>
       {isCollapsed && sending.length > 0 && <ProgressBar fraction={sent} />}
@@ -82,15 +86,15 @@ function kindOf(upload: UploadItem, isOnline: boolean): StateKind {
   return isPaused(upload, isOnline) ? "paused" : "busy";
 }
 
-function summaryOf(uploads: UploadItem[], isOnline: boolean): { kind: StateKind; text: string } {
+function summaryOf(uploads: UploadItem[], isOnline: boolean) {
   const count = (status: UploadItem["status"]) => uploads.filter((u) => u.status === status).length;
   const kinds = uploads.map((upload) => kindOf(upload, isOnline));
   const order: StateKind[] = ["busy", "paused", "error", "later", "done"];
   const kind = order.find((k) => kinds.includes(k)) ?? "done";
-  if (count("uploading") > 0) return { kind, text: `Uploading ${count("uploading")}` };
-  if (count("processing") > 0) return { kind, text: `Processing ${count("processing")}` };
-  if (kind === "error") return { kind, text: `${count("error")} failed` };
-  return { kind, text: "Uploads" };
+  const failed = count("error") > 0 ? `${count("error")} failed` : null;
+  if (count("uploading") > 0) return { kind, text: `Uploading ${count("uploading")}`, failed };
+  if (count("processing") > 0) return { kind, text: `Processing ${count("processing")}`, failed };
+  return { kind, text: failed ? null : "Uploads", failed };
 }
 
 function StateIcon({ kind }: { kind: StateKind }) {
