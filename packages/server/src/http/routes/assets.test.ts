@@ -1,0 +1,173 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import type { Container } from '../../app/container.js';
+import { registerAuth } from '../plugins/auth.js';
+import { errorHandler } from '../plugins/error-handler.js';
+import { assetsRoutes } from './assets.js';
+import { mcpEndpoints } from '../../app/mcp-endpoints.js';
+import { actorWith } from '@headless-lms/core/organizations';
+import { uploadTicketSchema } from '@headless-lms/core/schemas';
+import { InvalidInputError } from '@headless-lms/core/shared/errors';
+import type { AssetsService, PendingUpload } from '@headless-lms/core/assets';
+import type { Asset, AssetDetail } from '@headless-lms/core/types';
+import { resolvedCaller } from '../test-caller.js';
+
+const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
+const JAMES = actorWith({ id: 'ou_james', orgId: ORG.id });
+const NOW = new Date('2026-12-23T12:00:00Z');
+const DETAIL: AssetDetail = {
+  orgId: ORG.id,
+  id: 'ast_1',
+  kind: 'video',
+  source: 'library',
+  filename: 'lesson-1.mp4',
+  contentType: 'video/mp4',
+  size: 1503238553,
+  status: 'pending',
+  uploadedBy: JAMES.id,
+  contentId: null,
+  url: null,
+  downloadUrl: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+const { url: _url, downloadUrl: _downloadUrl, ...REGISTERED } = DETAIL;
+const ASSET: Asset = {
+  ...REGISTERED,
+  key: 'uid_1',
+  host: 'cloudflare',
+  durationSeconds: null,
+  failureReason: null,
+  processingPercent: null,
+  uploadExpiresAt: NOW,
+  checkedAt: null,
+};
+const UPLOAD = { filename: 'lesson-1.mp4', contentType: 'video/mp4', size: 1503238553 };
+
+const assets = { requestUpload: vi.fn<AssetsService['requestUpload']>() };
+const queries = { getAsset: vi.fn(async () => DETAIL) };
+
+const container = {
+  mcp: mcpEndpoints({
+    authBaseURL: 'https://lms.example.com',
+    adminAppUrl: 'https://admin.example.com',
+  }),
+  auth: {
+    verify: async () => ({
+      user: { id: 'usr_1', email: 'a@b.c' },
+      session: { activeOrganizationId: ORG.id },
+    }),
+  },
+  organizations: {
+    getByExternalId: async () => ORG,
+    getById: async () => ORG,
+    getOrgUser: async () => ({ id: JAMES.id, orgId: ORG.id }),
+    actorFor: async () => JAMES,
+    resolveCaller: async () =>
+      resolvedCaller(ORG, { id: 'usr_1' }, { id: JAMES.id, orgId: ORG.id }, JAMES),
+  },
+  identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
+  requestContext: { set: () => {} },
+  assets,
+  queries: { assets: queries },
+  entitlements: {},
+} as unknown as Container;
+
+let app: FastifyInstance;
+
+beforeAll(async () => {
+  app = Fastify();
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.setErrorHandler(errorHandler);
+  registerAuth(app, container);
+  app.addHook('onRequest', app.requireOrgSession);
+  await assetsRoutes(app, container);
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+async function register(pending: PendingUpload) {
+  assets.requestUpload.mockResolvedValueOnce(pending);
+  const res = await app.inject({ method: 'POST', url: '/api/assets', payload: UPLOAD });
+  expect(res.statusCode).toBe(201);
+  expect(uploadTicketSchema.parse(res.json())).toEqual({ ...pending, asset: DETAIL });
+  expect(queries.getAsset).toHaveBeenCalledWith('ast_1', JAMES);
+  return res.json();
+}
+
+describe('POST /api/assets', () => {
+  it('returns the put ticket with method and headers', async () => {
+    const ticket = await register({
+      asset: ASSET,
+      protocol: 'put',
+      method: 'PUT',
+      uploadUrl: 'https://storage.test/put',
+      headers: { 'Content-Type': 'video/mp4' },
+      expiresInSeconds: 300,
+    });
+
+    expect(ticket).toMatchObject({
+      protocol: 'put',
+      method: 'PUT',
+      headers: { 'Content-Type': 'video/mp4' },
+    });
+  });
+
+  it('returns the chunked-put ticket with its chunk size', async () => {
+    const ticket = await register({
+      asset: ASSET,
+      protocol: 'chunked-put',
+      uploadUrl: 'https://upload.test/upl_1',
+      chunkSize: 16777216,
+      expiresInSeconds: 21600,
+    });
+
+    expect(ticket).toMatchObject({ protocol: 'chunked-put', chunkSize: 16777216 });
+  });
+
+  it('returns the tus ticket', async () => {
+    const ticket = await register({
+      asset: ASSET,
+      protocol: 'tus',
+      uploadUrl: 'https://upload.test/uid_1',
+      create: false,
+      headers: {},
+      metadata: {},
+      chunkSize: 52428800,
+      expiresInSeconds: 21600,
+    });
+
+    expect(ticket).toMatchObject({ protocol: 'tus', create: false, chunkSize: 52428800 });
+  });
+
+  it('answers 400 for a library video without a size', async () => {
+    assets.requestUpload.mockRejectedValueOnce(new InvalidInputError('Send the size'));
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/assets',
+      payload: { filename: 'lesson-1.mp4', contentType: 'video/mp4' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ message: 'Send the size' });
+    expect(queries.getAsset).not.toHaveBeenCalled();
+  });
+
+  it('passes size and asFile to the command', async () => {
+    assets.requestUpload.mockRejectedValueOnce(new InvalidInputError('stop'));
+
+    await app.inject({ method: 'POST', url: '/api/assets', payload: { ...UPLOAD, asFile: true } });
+
+    expect(assets.requestUpload).toHaveBeenCalledWith({ ...UPLOAD, asFile: true }, JAMES);
+  });
+});

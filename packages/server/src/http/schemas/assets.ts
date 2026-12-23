@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PendingUpload } from '@headless-lms/core/assets';
 import type {
   AssetsQuery as DomainAssetsQuery,
   RequestUploadInput as DomainRequestUploadInput,
@@ -100,6 +101,20 @@ export const RequestUpload = z
       .describe(
         'The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.',
       ),
+    size: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'The size of the file in bytes. Required, and more than 0, for a library video. Ignored for every other file.',
+      ),
+    asFile: z
+      .boolean()
+      .optional()
+      .describe(
+        'True keeps a library video as a plain file people can save, such as a video in the File block of a lesson, instead of sending it to the video host that streams it. False when absent. A video uploaded for a download or an event is always kept as a file. Ignored for every other file.',
+      ),
   })
   .strict();
 export type RequestUpload = z.infer<typeof RequestUpload>;
@@ -107,3 +122,8 @@ type _RequestUploadMatches = Matches<DomainRequestUploadInput, RequestUpload>;
 
 export const UploadTicket = uploadTicketSchema;
 export type UploadTicket = z.infer<typeof UploadTicket>;
+type UploadInstruction<T> = T extends unknown ? Omit<T, 'asset'> : never;
+type _UploadTicketMatches = Matches<
+  UploadInstruction<UploadTicket>,
+  UploadInstruction<PendingUpload>
+>;

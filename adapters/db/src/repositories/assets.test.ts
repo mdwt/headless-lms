@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, it, expect } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { ConflictError } from "@headless-lms/core/shared/errors";
-import { genId } from "@headless-lms/core/shared/id";
+import { genId, prefixId } from "@headless-lms/core/shared/id";
 import type { Asset } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAssetsRepository } from "./assets.js";
@@ -134,5 +134,39 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       uploadExpiresAt: null,
       checkedAt: null,
     });
+  });
+
+  it("hostCounts counts the assets of every org per host", async () => {
+    const otherOrg = genId("organization");
+    await pool.query(
+      `insert into organizations (id, name, slug, created_by)
+       select $1, 'French in 90 Days', $1, created_by from organizations where id = $2`,
+      [otherOrg, org],
+    );
+    const files = prefixId("storage");
+    const mux = prefixId("mux");
+    for (const [orgId, host] of [
+      [org, files],
+      [org, files],
+      [otherOrg, files],
+      [otherOrg, mux],
+    ]) {
+      const id = genId("asset");
+      await pool.query(
+        `insert into assets (org_id, id, key, kind, filename, content_type, uploaded_by, host)
+         values ($1, $2, $2, 'video', 'lesson-1.mp4', 'video/mp4', $3, $4)`,
+        [orgId, id, genId("orgUser"), host],
+      );
+    }
+
+    const counts = (await repo.hostCounts()).filter(({ host }) => [files, mux].includes(host));
+
+    expect(counts).toHaveLength(2);
+    expect(counts).toEqual(
+      expect.arrayContaining([
+        { host: mux, count: 1 },
+        { host: files, count: 3 },
+      ]),
+    );
   });
 });

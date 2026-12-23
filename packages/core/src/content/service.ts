@@ -217,8 +217,9 @@ export class ContentService
     requested: (string | null | undefined)[],
     attached: () => Promise<(string | null)[]>,
     user: string,
-    images = false,
+    rule?: 'image' | { savedFor: 'download' | 'event' },
   ): Promise<void> {
+    const images = rule === 'image';
     const ids = [...new Set(requested.filter((id): id is string => typeof id === 'string'))];
     if (ids.length === 0) {
       return;
@@ -250,6 +251,19 @@ export class ContentService
       throw new ConflictError(
         `${user} can only use an image from the media library here. Not an image: ${notImages.join(', ')}`,
       );
+    }
+    if (typeof rule === 'object') {
+      const unsavable = checked.filter((id) => found.get(id)?.downloadable !== true);
+      if (unsavable.length > 0) {
+        this.logger.warn('library assets refused — not downloadable', {
+          orgId,
+          contentId: itemId,
+          assetIds: unsavable,
+        });
+        throw new ConflictError(
+          `${user} cannot use a video that has no file to save. Upload the video for this ${rule.savedFor}. Not downloadable: ${unsavable.join(', ')}`,
+        );
+      }
     }
     if (added.length === 0 || actor.permissions.has('media:read')) {
       return;
@@ -364,7 +378,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.courseAssetIds(orgId, id),
       'A course',
-      true,
+      'image',
     );
     const { settings, ...fields } = patch;
     const course = await this.uow.run(async ({ content, outbox }) => {
@@ -753,7 +767,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.downloadAssetIds(orgId, id),
       'A download',
-      true,
+      'image',
     );
     const download = await this.uow.run(async ({ content, outbox }) => {
       const updated = await content.updateDownload(orgId, id, patch);
@@ -813,6 +827,7 @@ export class ContentService
       [input.assetId],
       () => this.downloadAssetIds(orgId, downloadId),
       'A download',
+      { savedFor: 'download' },
     );
     await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.addDownloadAsset(orgId, downloadId, input);
@@ -924,7 +939,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.eventAssetIds(orgId, id),
       'An event',
-      true,
+      'image',
     );
     const { settings, ...fields } = patch;
     const { previous, event } = await this.uow.run(async ({ content, outbox }) => {
@@ -1109,6 +1124,7 @@ export class ContentService
       [input.assetId],
       () => this.eventAssetIds(orgId, eventId),
       'An event',
+      { savedFor: 'event' },
     );
     await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.addEventAsset(orgId, eventId, input);
@@ -1383,7 +1399,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       async () => [(await this.repo.findCommunityById(orgId, id))?.thumbnailAssetId ?? null],
       'A community',
-      true,
+      'image',
     );
     const { settings, ...fields } = patch;
     const community = await this.uow.run(async ({ content, outbox }) => {
@@ -1517,7 +1533,7 @@ export class ContentService
         return current ? spaceImageIds(current) : [];
       },
       'A space',
-      true,
+      'image',
     );
     const space = await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);

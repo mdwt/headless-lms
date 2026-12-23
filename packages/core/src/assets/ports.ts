@@ -24,7 +24,7 @@ export interface LibraryAssetReader {
   libraryAssetsFor(
     orgId: string,
     assetIds: string[],
-  ): Promise<{ id: string; contentId: string | null }[]>;
+  ): Promise<{ id: string; contentId: string | null; downloadable: boolean }[]>;
 }
 
 export interface ReadyFile {
@@ -39,13 +39,17 @@ export interface AssetFiles {
   syncPublicImages(orgId: string, ownerId: string, assetIds: readonly string[]): Promise<void>;
 }
 
-export interface PendingUpload {
-  asset: Asset;
-  uploadUrl: string;
-  method: 'PUT';
-  expiresInSeconds: number;
-  headers: Record<string, string>;
-}
+export type PendingUpload = { asset: Asset; uploadUrl: string; expiresInSeconds: number } & (
+  | { protocol: 'put'; method: 'PUT'; headers: Record<string, string> }
+  | { protocol: 'chunked-put'; chunkSize: number }
+  | {
+      protocol: 'tus';
+      create: boolean;
+      headers: Record<string, string>;
+      metadata: Record<string, string>;
+      chunkSize: number | null;
+    }
+);
 
 export interface AssetsService
   extends MemberImageReader, MemberUploadReader, LibraryAssetReader, AssetFiles {
@@ -54,6 +58,7 @@ export interface AssetsService
   remove(id: string, actor: Actor): Promise<void>;
   assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
+  auditVideoHosts(): Promise<void>;
 }
 
 export interface ContentTypeReader {
@@ -84,6 +89,7 @@ export interface AssetsRepository {
   delete(orgId: string, id: string): Promise<boolean>;
   listMemberUploadsBefore(orgId: string, before: Date): Promise<Asset[]>;
   heldKeys(orgId: string, keys: string[]): Promise<string[]>;
+  hostCounts(): Promise<{ host: string; count: number }[]>;
 }
 
 export interface AssetsWriteScope {

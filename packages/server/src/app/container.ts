@@ -45,6 +45,7 @@ import {
   type RequestLogContext,
 } from '@headless-lms/adapter-defaults/logging';
 import { StorageAdapter } from '@headless-lms/adapter-defaults/storage';
+import { StorageVideoHost } from '@headless-lms/adapter-defaults/video';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { BetterAuth } from '@headless-lms/adapter-auth';
 
@@ -409,8 +410,11 @@ export async function buildContainer(
   );
 
   const fileUrls = createFileUrls((key) => storage.publicUrl(key));
+  const storageHost = new StorageVideoHost(storage);
   const assets: AssetsServiceImpl = new AssetsServiceImpl({
     storage,
+    hosts: [storageHost],
+    activeHost: 'storage',
     repo: new DrizzleAssetsRepository(db, assetsLogger),
     uow: new DrizzleUnitOfWork(db, (tx) => ({
       assets: new DrizzleAssetsRepository(tx, assetsLogger),

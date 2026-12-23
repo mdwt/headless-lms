@@ -1,20 +1,33 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createFileUrls } from './file-urls.js';
 import { AssetsServiceImpl, kindOf } from './service.js';
 import type { AssetsRepository, AssetsUnitOfWork } from './ports.js';
 import type { Asset } from './model.js';
-import type { NewDomainEvent, ObjectStorage, OutboxAppender } from '../shared/ports.js';
+import {
+  VideoUploadRefusedError,
+  type NewDomainEvent,
+  type ObjectStorage,
+  type OutboxAppender,
+  type VideoHost,
+} from '../shared/ports.js';
 import { createCapturingLogger } from '../shared/logger.js';
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
+  UnavailableError,
 } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
 import type { AssetUse, ContentType } from '../types/index.js';
 
-const ITEMS: Record<string, ContentType> = { crs_1: 'course', crs_2: 'course', dl_1: 'download' };
+const ITEMS: Record<string, ContentType> = {
+  crs_1: 'course',
+  crs_2: 'course',
+  dl_1: 'download',
+  cmy_1: 'community',
+  evn_1: 'event',
+};
 
 const onStorage = {
   host: 'storage',
@@ -56,6 +69,31 @@ function fakeStorage(
   return storage;
 }
 
+function storageHost(storage: ObjectStorage) {
+  return {
+    id: 'storage',
+    createUpload: vi.fn(async ({ storageKey, contentType }) => {
+      const { url, headers, expiresInSeconds } = await storage.presignUpload({
+        key: storageKey,
+        contentType,
+      });
+      return {
+        key: storageKey,
+        upload: { protocol: 'put' as const, url, headers, expiresInSeconds },
+      };
+    }),
+    uploaded: vi.fn(async () => ({ state: 'awaiting-upload' as const })),
+    status: vi.fn(async () => ({ state: 'awaiting-upload' as const })),
+    playback: vi.fn(async () => ({ url: 'https://storage/play', delivery: 'file' as const })),
+    download: vi.fn(async () => 'https://storage/download'),
+    remove: vi.fn(async (key: string) => storage.remove(key)),
+  } satisfies VideoHost;
+}
+
+function onStorageHost(storage: ObjectStorage) {
+  return { storage, hosts: [storageHost(storage)], activeHost: 'storage' };
+}
+
 function fakeRepo(referenced: Set<string> = new Set()) {
   const assets: Asset[] = [];
   const repo: AssetsRepository = {
@@ -94,6 +132,13 @@ function fakeRepo(referenced: Set<string> = new Set()) {
     },
     async heldKeys(_orgId, keys) {
       return keys.filter((key) => assets.some((a) => a.key === key));
+    },
+    async hostCounts() {
+      const counts = new Map<string, number>();
+      for (const { host } of assets) {
+        counts.set(host, (counts.get(host) ?? 0) + 1);
+      }
+      return [...counts].map(([host, count]) => ({ host, count }));
     },
   };
   const content = {
@@ -134,8 +179,8 @@ function service(overrides: Partial<ConstructorParameters<typeof AssetsServiceIm
     ...readers,
     memberImageMaxBytes: 1000,
     memberFileMaxBytes: 4000,
+    ...onStorageHost(storage),
     ...overrides,
-    storage,
   });
   return { svc, repo, assets, appended, storage };
 }
@@ -157,7 +202,7 @@ describe('AssetsService', () => {
     const { svc, appended } = service({ logger });
 
     const ticket = await svc.requestUpload(
-      { filename: 'a.mp4', contentType: 'video/mp4' },
+      { filename: 'a.mp4', contentType: 'video/mp4', size: 42 },
       admin('ou_1'),
     );
     expect(ticket.asset.kind).toBe('video');
@@ -175,14 +220,18 @@ describe('AssetsService', () => {
       id: ticket.asset.id,
       status: 'pending',
       ...onStorage,
+      uploadExpiresAt: expect.any(Date),
     });
   });
 
   it('registers a library upload by default and a member upload on request', async () => {
     const { svc, assets } = service();
-    await svc.requestUpload({ filename: 'a.mp4', contentType: 'video/mp4' }, admin('ou_1'));
     await svc.requestUpload(
-      { source: 'library', filename: 'b.mp4', contentType: 'video/mp4' },
+      { filename: 'a.mp4', contentType: 'video/mp4', size: 42 },
+      admin('ou_1'),
+    );
+    await svc.requestUpload(
+      { source: 'library', filename: 'b.mp4', contentType: 'video/mp4', size: 42 },
       admin('ou_1'),
     );
     await svc.requestUpload(
@@ -248,7 +297,7 @@ describe('AssetsService', () => {
   it('owns only a ready member image uploaded by that org user', async () => {
     const { svc } = service({ storage: fakeStorage({ size: 10, contentType: 'image/png' }) });
     const video = await svc.requestUpload(
-      { filename: 'a.mp4', contentType: 'video/mp4' },
+      { filename: 'a.mp4', contentType: 'video/mp4', size: 42 },
       admin('ou_1'),
     );
     const image = await svc.requestUpload(
@@ -296,7 +345,7 @@ describe('AssetsService', () => {
       uploader('ou_1'),
     );
     const library = await svc.requestUpload(
-      { filename: 'a.mp4', contentType: 'video/mp4' },
+      { filename: 'a.mp4', contentType: 'video/mp4', size: 42 },
       admin('ou_1'),
     );
     expect(await svc.memberUploads('org-1', [video.asset.id])).toEqual([]);
@@ -349,7 +398,7 @@ describe('AssetsService', () => {
     const { uow } = fakeUow(repo);
     const storage = fakeStorage();
     const svc = new AssetsServiceImpl({
-      storage,
+      ...onStorageHost(storage),
       repo,
       uow,
       ...readers,
@@ -388,7 +437,7 @@ describe('AssetsService', () => {
     const storage = fakeStorage();
     const photo = { assetsInUse: vi.fn(async (_o: string, ids: string[]) => ids) };
     const svc = new AssetsServiceImpl({
-      storage,
+      ...onStorageHost(storage),
       repo,
       uow,
       content: () => ({ contentTypeOf: async () => null }),
@@ -442,7 +491,7 @@ describe('AssetsService', () => {
     const { uow, appended } = fakeUow(repo);
     const storage = fakeStorage();
     const svc = new AssetsServiceImpl({
-      storage,
+      ...onStorageHost(storage),
       repo,
       uow,
       ...readers,
@@ -489,7 +538,7 @@ describe('AssetsService', () => {
     const { uow } = fakeUow(repo);
     const storage = fakeStorage();
     const svc = new AssetsServiceImpl({
-      storage,
+      ...onStorageHost(storage),
       repo,
       uow,
       ...readers,
@@ -526,7 +575,7 @@ describe('AssetsService', () => {
     const { uow } = fakeUow(repo);
     const { logger, entries } = createCapturingLogger();
     const svc = new AssetsServiceImpl({
-      storage: fakeStorage(),
+      ...onStorageHost(fakeStorage()),
       repo,
       uow,
       ...readers,
@@ -585,7 +634,7 @@ describe('AssetsService', () => {
       order.push('object');
     });
     const ticket = await svc.requestUpload(
-      { filename: 'a.mp4', contentType: 'video/mp4' },
+      { filename: 'a.mp4', contentType: 'video/mp4', size: 42 },
       admin('ou_1'),
     );
 
@@ -687,8 +736,8 @@ describe('AssetsService', () => {
         first.asset.id,
       ]),
     ).toEqual([
-      { id: second.asset.id, contentId: null, kind: 'image' },
-      { id: first.asset.id, contentId: null, kind: 'image' },
+      { id: second.asset.id, contentId: null, kind: 'image', downloadable: true },
+      { id: first.asset.id, contentId: null, kind: 'image', downloadable: true },
     ]);
   });
 
@@ -730,10 +779,7 @@ describe('AssetsService', () => {
     );
     expect(ticket.asset.contentType).toBe('image/png');
     await expect(
-      svc.requestUpload(
-        { filename: 'a.png', contentType: 'image/png, text/plain' },
-        admin('ou_1'),
-      ),
+      svc.requestUpload({ filename: 'a.png', contentType: 'image/png, text/plain' }, admin('ou_1')),
     ).rejects.toThrow('Send one content type');
   });
 
@@ -1073,7 +1119,7 @@ describe('AssetsService permissions', () => {
   it('lets James upload and confirm for crs_1 and records the item on the asset', async () => {
     const { svc } = service();
     const ticket = await svc.requestUpload(
-      { filename: 'a.mp4', contentType: 'video/mp4', contentId: 'crs_1' },
+      { filename: 'a.mp4', contentType: 'video/mp4', size: 42, contentId: 'crs_1' },
       james,
     );
     expect(ticket.asset.contentId).toBe('crs_1');
@@ -1155,7 +1201,7 @@ describe('the sweep asks the contexts that use files', () => {
     const byDiscussion = { assetsInUse: vi.fn(async () => ['asset_cover']) };
     const byIdentity = { assetsInUse: vi.fn(async (): Promise<string[]> => []) };
     const svc = new AssetsServiceImpl({
-      storage: fakeStorage(),
+      ...onStorageHost(fakeStorage()),
       repo,
       uow,
       content: () => ({ contentTypeOf: async () => null }),
@@ -1201,7 +1247,7 @@ describe('the sweep asks the contexts that use files', () => {
     const { repo } = fakeRepo();
     const usage = { assetsInUse: vi.fn(async (): Promise<string[]> => []) };
     const svc = new AssetsServiceImpl({
-      storage: fakeStorage(),
+      ...onStorageHost(fakeStorage()),
       repo,
       uow: fakeUow(repo).uow,
       content: () => ({ contentTypeOf: async () => null }),
@@ -1231,7 +1277,7 @@ describe('the refusal names where a file is used', () => {
     const storage = fakeStorage();
     const reads = [...opts.uses];
     const svc = new AssetsServiceImpl({
-      storage,
+      ...onStorageHost(storage),
       repo,
       uow,
       content: () => ({ contentTypeOf: async () => null }),
@@ -1287,5 +1333,379 @@ describe('the refusal names where a file is used', () => {
     const { svc, storage } = withUses({ inUse: false, uses: [] });
     await svc.remove('asset_lib', admin());
     expect(storage.remove).toHaveBeenCalled();
+  });
+});
+
+describe('library videos and their hosts', () => {
+  const NOW = new Date('2026-12-23T12:00:00Z');
+  const LESSON = { filename: 'lesson-1.mp4', contentType: 'video/mp4', size: 1503238553 };
+  const owner = admin('ou_1', 'org_1');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function cloudflareHost() {
+    return {
+      id: 'cloudflare',
+      createUpload: vi.fn<VideoHost['createUpload']>(async () => ({
+        key: 'uid_1',
+        upload: {
+          protocol: 'tus',
+          url: 'https://upload.test/uid_1',
+          create: false,
+          headers: {},
+          metadata: {},
+          chunkSize: 52428800,
+          expiresInSeconds: 21600,
+        },
+      })),
+      uploaded: vi.fn<VideoHost['uploaded']>(async () => ({ state: 'awaiting-upload' })),
+      status: vi.fn<VideoHost['status']>(async () => ({ state: 'processing' })),
+      playback: vi.fn<VideoHost['playback']>(async () => ({
+        url: 'https://play.test/uid_1.m3u8',
+        delivery: 'hls',
+      })),
+      remove: vi.fn<VideoHost['remove']>(async () => {}),
+    };
+  }
+
+  function wired() {
+    const { logger, entries } = createCapturingLogger();
+    const storage = fakeStorage();
+    const files = storageHost(storage);
+    const cloudflare = cloudflareHost();
+    const built = service({
+      storage,
+      hosts: [files, cloudflare],
+      activeHost: 'cloudflare',
+      logger,
+    });
+    return { ...built, storage, files, cloudflare, entries };
+  }
+
+  function video(over: Partial<Asset> = {}): Asset {
+    return {
+      orgId: 'org_1',
+      id: 'asset_1',
+      key: 'uid_1',
+      kind: 'video',
+      source: 'library',
+      filename: 'lesson-1.mp4',
+      contentType: 'video/mp4',
+      size: 1503238553,
+      status: 'ready',
+      uploadedBy: 'ou_1',
+      contentId: null,
+      ...onStorage,
+      host: 'cloudflare',
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...over,
+    };
+  }
+
+  it('a library video for a course goes to the active host', async () => {
+    const { svc, assets, cloudflare, storage } = wired();
+
+    const { asset, ...ticket } = await svc.requestUpload({ ...LESSON, contentId: 'crs_1' }, owner);
+
+    expect(cloudflare.createUpload.mock.calls).toEqual([
+      [
+        {
+          orgId: 'org_1',
+          assetId: asset.id,
+          filename: 'lesson-1.mp4',
+          contentType: 'video/mp4',
+          size: 1503238553,
+          storageKey: `org/org_1/video/${asset.id}/lesson-1.mp4`,
+        },
+      ],
+    ]);
+    expect(assets).toEqual([asset]);
+    expect(asset).toMatchObject({
+      host: 'cloudflare',
+      key: 'uid_1',
+      status: 'pending',
+      kind: 'video',
+      contentType: 'video/mp4',
+      size: 1503238553,
+      contentId: 'crs_1',
+      uploadExpiresAt: new Date('2026-12-23T18:00:00Z'),
+    });
+    expect(ticket).toEqual({
+      protocol: 'tus',
+      uploadUrl: 'https://upload.test/uid_1',
+      create: false,
+      headers: {},
+      metadata: {},
+      chunkSize: 52428800,
+      expiresInSeconds: 21600,
+    });
+    expect(storage.presignUpload).not.toHaveBeenCalled();
+  });
+
+  it('a library video for a community or for no item goes to the active host', async () => {
+    const { svc } = wired();
+
+    const forCommunity = await svc.requestUpload({ ...LESSON, contentId: 'cmy_1' }, owner);
+    const forNoItem = await svc.requestUpload(LESSON, owner);
+
+    expect([forCommunity.asset.host, forNoItem.asset.host]).toEqual(['cloudflare', 'cloudflare']);
+  });
+
+  it('a library video registered with asFile goes to the storage host', async () => {
+    const { svc, cloudflare } = wired();
+
+    const { asset, ...ticket } = await svc.requestUpload(
+      { ...LESSON, asFile: true, contentId: 'crs_1' },
+      owner,
+    );
+
+    const key = `org/org_1/video/${asset.id}/lesson-1.mp4`;
+    expect(asset).toMatchObject({
+      host: 'storage',
+      key,
+      size: 1503238553,
+      uploadExpiresAt: new Date('2026-12-23T12:05:00Z'),
+    });
+    expect(ticket).toEqual({
+      protocol: 'put',
+      method: 'PUT',
+      uploadUrl: `https://storage/${key}`,
+      headers: {},
+      expiresInSeconds: 300,
+    });
+    expect(cloudflare.createUpload).not.toHaveBeenCalled();
+  });
+
+  it('a library video uploaded for a download or an event goes to the storage host', async () => {
+    const { svc, cloudflare } = wired();
+
+    const forDownload = await svc.requestUpload({ ...LESSON, contentId: 'dl_1' }, owner);
+    const forEvent = await svc.requestUpload({ ...LESSON, contentId: 'evn_1' }, owner);
+
+    expect([forDownload.asset.host, forEvent.asset.host]).toEqual(['storage', 'storage']);
+    expect(cloudflare.createUpload).not.toHaveBeenCalled();
+  });
+
+  it('a content type is a video after trimming and lowercasing', async () => {
+    const { svc } = wired();
+
+    const { asset } = await svc.requestUpload({ ...LESSON, contentType: ' Video/MP4 ' }, owner);
+
+    expect(asset).toMatchObject({ host: 'cloudflare', kind: 'video', contentType: 'video/mp4' });
+  });
+
+  it('a library video without a size is refused', async () => {
+    const { svc, assets, cloudflare, files, appended } = wired();
+
+    for (const size of [undefined, 0]) {
+      for (const asFile of [false, true]) {
+        await expect(svc.requestUpload({ ...LESSON, size, asFile }, owner)).rejects.toThrow(
+          InvalidInputError,
+        );
+      }
+    }
+
+    expect(cloudflare.createUpload).not.toHaveBeenCalled();
+    expect(files.createUpload).not.toHaveBeenCalled();
+    expect(assets).toEqual([]);
+    expect(appended).toEqual([]);
+  });
+
+  it('size and asFile are ignored for every other upload', async () => {
+    const { svc, storage, files, cloudflare } = wired();
+
+    const { asset, ...ticket } = await svc.requestUpload(
+      { filename: 'logo.png', contentType: 'image/png', size: 5, asFile: true },
+      owner,
+    );
+
+    const key = `org/org_1/image/${asset.id}/logo.png`;
+    expect(asset).toMatchObject({ host: 'storage', key, size: 0, uploadExpiresAt: null });
+    expect(ticket).toEqual({
+      protocol: 'put',
+      method: 'PUT',
+      uploadUrl: `https://storage/${key}`,
+      headers: {},
+      expiresInSeconds: 300,
+    });
+    expect(storage.presignUpload).toHaveBeenCalledWith({ key, contentType: 'image/png' });
+    expect(files.createUpload).not.toHaveBeenCalled();
+    expect(cloudflare.createUpload).not.toHaveBeenCalled();
+  });
+
+  it('a member video goes to object storage', async () => {
+    const { svc, files, cloudflare } = wired();
+
+    const { asset, protocol } = await svc.requestUpload({ ...LESSON, source: 'member' }, owner);
+
+    expect(asset).toMatchObject({
+      host: 'storage',
+      key: `org/org_1/uploads/${asset.id}/lesson-1.mp4`,
+      size: 0,
+      uploadExpiresAt: null,
+    });
+    expect(protocol).toBe('put');
+    expect(files.createUpload).not.toHaveBeenCalled();
+    expect(cloudflare.createUpload).not.toHaveBeenCalled();
+  });
+
+  it("a refused upload answers the host's reason", async () => {
+    const { svc, assets, appended, cloudflare } = wired();
+    const reason = 'A file over 5 GiB cannot be uploaded in one request';
+    cloudflare.createUpload.mockRejectedValue(new VideoUploadRefusedError(reason));
+
+    await expect(svc.requestUpload(LESSON, owner)).rejects.toThrow(new InvalidInputError(reason));
+    await expect(svc.requestUpload(LESSON, owner)).rejects.toBeInstanceOf(InvalidInputError);
+
+    expect(assets).toEqual([]);
+    expect(appended).toEqual([]);
+  });
+
+  it('a host that fails is logged and answers that it is unavailable', async () => {
+    const { svc, assets, appended, cloudflare, entries } = wired();
+    cloudflare.createUpload.mockRejectedValue(
+      Object.assign(new Error('read failed'), { code: 'ECONNRESET' }),
+    );
+
+    await expect(svc.requestUpload(LESSON, owner)).rejects.toBeInstanceOf(UnavailableError);
+
+    expect(assets).toEqual([]);
+    expect(appended).toEqual([]);
+    expect(entries.filter((e) => e.level === 'error')).toEqual([
+      expect.objectContaining({
+        meta: expect.objectContaining({
+          orgId: 'org_1',
+          host: 'cloudflare',
+          error: 'ECONNRESET: read failed',
+        }),
+      }),
+    ]);
+  });
+
+  it('registering emits asset.created with the host', async () => {
+    const { svc, appended } = wired();
+
+    const { asset } = await svc.requestUpload(LESSON, owner);
+
+    expect(appended.map((e) => e.type)).toEqual(['asset.created']);
+    expect(appended[0]?.data).toMatchObject({ id: asset.id, host: 'cloudflare' });
+  });
+
+  it('deleting a video removes it at its host in every status', async () => {
+    for (const status of ['pending', 'processing', 'ready', 'failed'] as const) {
+      const { svc, assets, appended, cloudflare, storage } = wired();
+      assets.push(video({ status }));
+      cloudflare.remove.mockImplementation(async () => {
+        expect(assets).toEqual([]);
+        expect(appended.map((e) => e.type)).toEqual(['asset.deleted']);
+      });
+
+      await svc.remove('asset_1', owner);
+
+      expect(assets, status).toEqual([]);
+      expect(cloudflare.remove.mock.calls, status).toEqual([['uid_1']]);
+      expect(storage.remove, status).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a failing remove is logged and the delete succeeds', async () => {
+    const { svc, assets, cloudflare, entries } = wired();
+    assets.push(video());
+    cloudflare.remove.mockRejectedValue(new Error('provider down'));
+
+    await expect(svc.remove('asset_1', owner)).resolves.toBeUndefined();
+
+    expect(assets).toEqual([]);
+    expect(entries.filter((e) => e.level === 'error')).toEqual([
+      expect.objectContaining({
+        meta: expect.objectContaining({
+          assetId: 'asset_1',
+          host: 'cloudflare',
+          key: 'uid_1',
+          error: 'provider down',
+        }),
+      }),
+    ]);
+  });
+
+  it('an asset on a host that is not wired is deleted with a warning', async () => {
+    const { svc, assets, appended, storage, entries } = wired();
+    assets.push(video({ host: 'mux', key: 'upl_1' }));
+
+    await svc.remove('asset_1', owner);
+
+    expect(assets).toEqual([]);
+    expect(appended.map((e) => e.type)).toEqual(['asset.deleted']);
+    expect(storage.remove).not.toHaveBeenCalled();
+    expect(entries.filter((e) => e.level === 'warn')).toEqual([
+      expect.objectContaining({ meta: expect.objectContaining({ host: 'mux', key: 'upl_1' }) }),
+    ]);
+  });
+
+  it('libraryAssetsFor says whether a video can be saved as a file', async () => {
+    const { svc, assets } = wired();
+    assets.push(
+      video({ id: 'asset_hosted' }),
+      video({ id: 'asset_unwired', host: 'mux' }),
+      video({ id: 'asset_file', host: 'storage' }),
+      video({ id: 'asset_image', host: 'storage', kind: 'image', contentType: 'image/png' }),
+    );
+
+    const found = await svc.libraryAssetsFor('org_1', [
+      'asset_hosted',
+      'asset_unwired',
+      'asset_file',
+      'asset_image',
+    ]);
+
+    expect(found.map(({ id, downloadable }) => [id, downloadable])).toEqual([
+      ['asset_hosted', false],
+      ['asset_unwired', false],
+      ['asset_file', true],
+      ['asset_image', true],
+    ]);
+  });
+
+  it('auditVideoHosts logs assets on hosts that are not wired and runs every check', async () => {
+    const { logger, entries } = createCapturingLogger();
+    const files = { ...storageHost(fakeStorage()), check: vi.fn(async () => {}) };
+    const cloudflare = { ...cloudflareHost(), check: vi.fn(async () => {}) };
+    const { svc, repo } = service({ hosts: [files, cloudflare], activeHost: 'cloudflare', logger });
+    repo.hostCounts = async () => [
+      { host: 'mux', count: 3 },
+      { host: 'storage', count: 10 },
+    ];
+
+    await svc.auditVideoHosts();
+
+    expect(entries.filter((e) => e.level === 'error').map((e) => e.meta)).toEqual([
+      { host: 'mux', count: 3 },
+    ]);
+    expect(files.check).toHaveBeenCalledTimes(1);
+    expect(cloudflare.check).toHaveBeenCalledTimes(1);
+
+    files.check.mockRejectedValue(new Error('The bucket does not answer'));
+    await expect(svc.auditVideoHosts()).rejects.toThrow('The bucket does not answer');
+    expect(cloudflare.check).toHaveBeenCalledTimes(2);
+  });
+
+  it('two hosts with one id fail construction', () => {
+    expect(() =>
+      service({ hosts: [cloudflareHost(), cloudflareHost()], activeHost: 'cloudflare' }),
+    ).toThrow('two video hosts share the id "cloudflare"');
+  });
+
+  it('an active host that is not wired fails construction', () => {
+    expect(() => service({ activeHost: 'mux' })).toThrow(
+      'the active video host "mux" is not wired',
+    );
   });
 });

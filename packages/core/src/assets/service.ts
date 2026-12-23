@@ -1,14 +1,23 @@
 import { genId } from '../shared/id.js';
-import type { Logger, ObjectStorage } from '../shared/ports.js';
+import {
+  VideoUploadRefusedError,
+  type Logger,
+  type ObjectStorage,
+  type UploadInstruction,
+  type VideoHost,
+  type VideoUploadInput,
+  type VideoUploadPlan,
+} from '../shared/ports.js';
 import { PUBLIC_PREFIX } from '../types/index.js';
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
+  UnavailableError,
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetSource, AssetUse } from '../types/index.js';
+import type { AssetSource, AssetUse, ContentType } from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 import type { Asset, AssetKind, RequestUploadInput } from './model.js';
 import type {
@@ -23,11 +32,13 @@ import type {
   ReadyFile,
 } from './ports.js';
 import { publicImageKey, publicImagePrefix } from './file-urls.js';
-import { noopLogger } from '../shared/logger.js';
+import { describeError, noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
 import { inUseMessage } from './uses.js';
 
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
+
+const STORAGE_HOST = 'storage';
 
 export const MEMBER_IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|avif)$/i;
 
@@ -90,8 +101,25 @@ function graceCutoff(now: Date): Date {
   return new Date(now.getTime() - UNATTACHED_UPLOAD_GRACE_MS);
 }
 
+function isLibraryVideo(asset: Pick<Asset, 'kind' | 'source'>): boolean {
+  return asset.source === 'library' && asset.kind === 'video';
+}
+
+function savedAsFile(type: ContentType | null): boolean {
+  return type === 'download' || type === 'event';
+}
+
+function pendingUpload(asset: Asset, upload: UploadInstruction): PendingUpload {
+  const { url, ...instruction } = upload;
+  return instruction.protocol === 'put'
+    ? { asset, uploadUrl: url, ...instruction, method: 'PUT' }
+    : { asset, uploadUrl: url, ...instruction };
+}
+
 export type AssetsServiceParams = {
   storage: ObjectStorage;
+  hosts: VideoHost[];
+  activeHost: string;
   repo: AssetsRepository;
   uow: AssetsUnitOfWork;
   content: () => ContentTypeReader;
@@ -105,6 +133,8 @@ export type AssetsServiceParams = {
 
 export class AssetsServiceImpl implements AssetsService {
   private readonly storage: ObjectStorage;
+  private readonly hosts: ReadonlyMap<string, VideoHost>;
+  private readonly activeHost: string;
   private readonly repo: AssetsRepository;
   private readonly uow: AssetsUnitOfWork;
   private readonly content: () => ContentTypeReader;
@@ -125,7 +155,19 @@ export class AssetsServiceImpl implements AssetsService {
         `invalid memberFileMaxBytes "${params.memberFileMaxBytes}" (expected a positive integer)`,
       );
     }
+    const hosts = new Map<string, VideoHost>();
+    for (const host of params.hosts) {
+      if (hosts.has(host.id)) {
+        throw new Error(`two video hosts share the id "${host.id}"`);
+      }
+      hosts.set(host.id, host);
+    }
+    if (!hosts.has(params.activeHost)) {
+      throw new Error(`the active video host "${params.activeHost}" is not wired`);
+    }
     this.storage = params.storage;
+    this.hosts = hosts;
+    this.activeHost = params.activeHost;
     this.repo = params.repo;
     this.uow = params.uow;
     this.content = params.content;
@@ -150,10 +192,11 @@ export class AssetsServiceImpl implements AssetsService {
         contentId: null,
       });
     }
+    let type: ContentType | null = null;
     if (input.contentId === undefined) {
       actor.permissions.require('media:write');
     } else {
-      const type = await this.content().contentTypeOf(orgId, input.contentId);
+      type = await this.content().contentTypeOf(orgId, input.contentId);
       if (!type) {
         throw new NotFoundError('Content item', input.contentId);
       }
@@ -175,6 +218,8 @@ export class AssetsServiceImpl implements AssetsService {
       source: 'library',
       uploadedBy: actor.id,
       contentId: input.contentId ?? null,
+      size: input.size,
+      videoHost: input.asFile || savedAsFile(type) ? STORAGE_HOST : this.activeHost,
     });
   }
 
@@ -186,6 +231,8 @@ export class AssetsServiceImpl implements AssetsService {
       source: AssetSource;
       uploadedBy: string;
       contentId: string | null;
+      size?: number;
+      videoHost?: string;
     },
   ): Promise<PendingUpload> {
     const contentType = singleContentType(input.contentType);
@@ -196,26 +243,44 @@ export class AssetsServiceImpl implements AssetsService {
     const kind = input.source === 'member' ? memberKindOf(contentType) : kindOf(contentType);
     const folder = input.source === 'member' ? 'uploads' : kind;
     const key = storedKey(orgId, folder, id, input.filename);
-    const presigned = await this.storage.presignUpload({ key, contentType });
+    const video =
+      input.videoHost !== undefined && isLibraryVideo({ kind, source: input.source })
+        ? { host: input.videoHost, size: input.size ?? 0 }
+        : null;
+    if (video && video.size <= 0) {
+      throw new InvalidInputError('Send the size of the video in bytes');
+    }
+    const plan = video
+      ? await this.planVideo(video.host, {
+          orgId,
+          assetId: id,
+          filename: input.filename,
+          contentType,
+          size: video.size,
+          storageKey: key,
+        })
+      : await this.planObject(key, contentType);
     const now = new Date();
     const asset = await this.uow.run(async ({ assets, outbox }) => {
       const asset = await assets.insert(orgId, {
         orgId,
         id,
-        key,
+        key: plan.key,
         kind,
         source: input.source,
         filename: input.filename,
         contentType,
-        size: 0,
+        size: video?.size ?? 0,
         status: 'pending',
         uploadedBy: input.uploadedBy,
         contentId: input.contentId,
-        host: 'storage',
+        host: video?.host ?? STORAGE_HOST,
         durationSeconds: null,
         failureReason: null,
         processingPercent: null,
-        uploadExpiresAt: null,
+        uploadExpiresAt: video
+          ? new Date(now.getTime() + plan.upload.expiresInSeconds * 1000)
+          : null,
         checkedAt: null,
         createdAt: now,
         updatedAt: now,
@@ -229,14 +294,45 @@ export class AssetsServiceImpl implements AssetsService {
       kind,
       source: input.source,
       contentId: input.contentId,
+      host: asset.host,
     });
-    return {
-      asset,
-      uploadUrl: presigned.url,
-      method: 'PUT',
-      expiresInSeconds: presigned.expiresInSeconds,
-      headers: presigned.headers,
-    };
+    return pendingUpload(asset, plan.upload);
+  }
+
+  private async planObject(key: string, contentType: string): Promise<VideoUploadPlan> {
+    const { url, headers, expiresInSeconds } = await this.storage.presignUpload({
+      key,
+      contentType,
+    });
+    return { key, upload: { protocol: 'put', url, headers, expiresInSeconds } };
+  }
+
+  private async planVideo(hostId: string, input: VideoUploadInput): Promise<VideoUploadPlan> {
+    const host = this.hosts.get(hostId);
+    if (!host) {
+      throw new Error(`the video host "${hostId}" is not wired`);
+    }
+    try {
+      return await host.createUpload(input);
+    } catch (err) {
+      const { orgId, assetId } = input;
+      if (err instanceof VideoUploadRefusedError) {
+        this.logger.info('video upload refused', {
+          orgId,
+          assetId,
+          host: hostId,
+          reason: err.message,
+        });
+        throw new InvalidInputError(err.message);
+      }
+      this.logger.error('video upload not created', {
+        orgId,
+        assetId,
+        host: hostId,
+        error: describeError(err),
+      });
+      throw new UnavailableError('The video host did not take the upload. Try again later.');
+    }
   }
 
   async confirm(id: string, actor: Actor): Promise<Asset> {
@@ -298,7 +394,7 @@ export class AssetsServiceImpl implements AssetsService {
   async libraryAssetsFor(
     orgId: string,
     assetIds: string[],
-  ): Promise<{ id: string; contentId: string | null; kind: AssetKind }[]> {
+  ): Promise<{ id: string; contentId: string | null; kind: AssetKind; downloadable: boolean }[]> {
     if (assetIds.length === 0) {
       return [];
     }
@@ -306,12 +402,25 @@ export class AssetsServiceImpl implements AssetsService {
     const library = new Map(
       rows
         .filter((a) => a.source === 'library' && a.status === 'ready')
-        .map((a) => [a.id, { contentId: a.contentId, kind: a.kind }]),
+        .map((a) => [
+          a.id,
+          { id: a.id, contentId: a.contentId, kind: a.kind, downloadable: this.downloadable(a) },
+        ]),
     );
-    return assetIds.flatMap((id) => {
-      const found = library.get(id);
-      return found ? [{ id, contentId: found.contentId ?? null, kind: found.kind }] : [];
-    });
+    return assetIds.flatMap((id) => library.get(id) ?? []);
+  }
+
+  private downloadable(asset: Asset): boolean {
+    return !isLibraryVideo(asset) || this.hosts.get(asset.host)?.download !== undefined;
+  }
+
+  async auditVideoHosts(): Promise<void> {
+    for (const { host, count } of await this.repo.hostCounts()) {
+      if (!this.hosts.has(host)) {
+        this.logger.error('assets on a video host that is not wired', { host, count });
+      }
+    }
+    await Promise.all([...this.hosts.values()].map((host) => host.check?.()));
   }
 
   async readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>> {
@@ -557,7 +666,8 @@ export class AssetsServiceImpl implements AssetsService {
       throw new Error('copied upload not found');
     }
     const contentType = singleContentType(asset.contentType);
-    const stored = stat.contentType === undefined ? contentType : singleContentType(stat.contentType);
+    const stored =
+      stat.contentType === undefined ? contentType : singleContentType(stat.contentType);
     const kind = memberKindOf(contentType ?? asset.contentType);
     const limit = kind === 'image' ? this.memberImageMaxBytes : this.memberFileMaxBytes;
     const reason =
@@ -616,11 +726,38 @@ export class AssetsServiceImpl implements AssetsService {
       }
       return deleted;
     });
-    if (deleted) {
+    if (deleted && isLibraryVideo(asset)) {
+      await this.removeVideo(orgId, asset);
+    } else if (deleted) {
       await this.removeObject(orgId, asset.id, asset.key);
       await this.removePublicCopies(orgId, asset.id);
     }
     return deleted;
+  }
+
+  private async removeVideo(orgId: string, asset: Asset): Promise<void> {
+    const { id: assetId, host: hostId, key } = asset;
+    const host = this.hosts.get(hostId);
+    if (!host) {
+      this.logger.warn('video left at a host that is not wired', {
+        orgId,
+        assetId,
+        host: hostId,
+        key,
+      });
+      return;
+    }
+    try {
+      await host.remove(key);
+    } catch (err) {
+      this.logger.error('video not removed at its host', {
+        orgId,
+        assetId,
+        host: hostId,
+        key,
+        error: describeError(err),
+      });
+    }
   }
 
   private async removePublicCopies(orgId: string, assetId: string): Promise<void> {

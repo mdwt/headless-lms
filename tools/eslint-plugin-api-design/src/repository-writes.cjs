@@ -75,6 +75,7 @@ const READS = [
   "heldKeys",
   "holdersOf",
   "holdsAnyGrant",
+  "hostCounts",
   "isBlocked",
   "latestMessageBody",
   "listActivities",

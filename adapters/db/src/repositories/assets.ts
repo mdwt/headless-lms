@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, asc } from "drizzle-orm";
+import { and, asc, count, eq, inArray, lt } from "drizzle-orm";
 import type { AssetsRepository } from "@headless-lms/core/assets";
 import type { Asset, AssetKind, AssetSource, AssetStatus, Logger } from "@headless-lms/core/types";
 import { assets } from "../schema/assets.js";
@@ -146,6 +146,10 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .from(assets)
       .where(and(eq(assets.orgId, orgId), inArray(assets.key, keys)));
     return rows.map((r) => r.key);
+  }
+
+  hostCounts(): Promise<{ host: string; count: number }[]> {
+    return this.db.select({ host: assets.host, count: count() }).from(assets).groupBy(assets.host);
   }
 }
 translateDbErrors(DrizzleAssetsRepository);

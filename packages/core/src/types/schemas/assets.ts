@@ -55,7 +55,13 @@ export const assetListItemSchema = z
       .describe(
         'The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.',
       ),
-    size: z.number().int().min(0).describe('The stored size in bytes. 0 while pending.'),
+    size: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'The stored size in bytes. While pending, the size declared for a library video and 0 for any other file.',
+      ),
     status: assetStatusSchema.describe(
       '`pending` from registering the upload until it is confirmed, `ready` afterwards.',
     ),
@@ -127,29 +133,76 @@ export const requestUploadInputSchema = z
     contentType: z.string().trim().min(1).max(255),
     source: assetSourceSchema.optional(),
     contentId: idSchema.optional(),
+    size: z.number().int().min(0).optional(),
+    asFile: z.boolean().optional(),
   })
   .strict();
 export type RequestUploadInput = z.infer<typeof requestUploadInputSchema>;
 
-export const uploadTicketSchema = z
-  .object({
-    asset: assetDetailSchema.describe('The registered file, `pending` until it is confirmed.'),
-    uploadUrl: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('The presigned storage URL to send the bytes of the file to.'),
-    method: z.literal('PUT').describe('The HTTP method to send them with.'),
-    expiresInSeconds: z
-      .number()
-      .int()
-      .positive()
-      .describe('How long `uploadUrl` accepts the upload, in seconds from now.'),
-    headers: z
-      .record(z.string(), z.string())
-      .describe('Headers to send with the upload, exactly as given.'),
-  })
-  .strict();
+const uploadTicketFields = {
+  asset: assetDetailSchema.describe('The registered file, `pending` until it is confirmed.'),
+  uploadUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .describe('The URL to send the bytes of the file to, the way `protocol` says.'),
+  expiresInSeconds: z
+    .number()
+    .int()
+    .positive()
+    .describe('How long `uploadUrl` accepts the upload, in seconds from now.'),
+};
+
+export const uploadTicketSchema = z.discriminatedUnion('protocol', [
+  z
+    .object({
+      ...uploadTicketFields,
+      protocol: z.literal('put').describe('One PUT of the whole file to `uploadUrl`.'),
+      method: z.literal('PUT').describe('The HTTP method to send the bytes with.'),
+      headers: z
+        .record(z.string(), z.string())
+        .describe('Headers to send with the upload, exactly as given.'),
+    })
+    .strict(),
+  z
+    .object({
+      ...uploadTicketFields,
+      protocol: z
+        .literal('chunked-put')
+        .describe(
+          'PUTs of the file in order, in chunks, each with `Content-Range: bytes <first>-<last>/<total>`.',
+        ),
+      chunkSize: z
+        .number()
+        .int()
+        .positive()
+        .describe('The size of every chunk in bytes. The last chunk is whatever remains.'),
+    })
+    .strict(),
+  z
+    .object({
+      ...uploadTicketFields,
+      protocol: z.literal('tus').describe('An upload with the tus 1.0.0 protocol.'),
+      create: z
+        .boolean()
+        .describe(
+          'When true, `uploadUrl` is a creation endpoint: create the upload there with `metadata`. When false, the upload exists: send its bytes to `uploadUrl`.',
+        ),
+      headers: z
+        .record(z.string(), z.string())
+        .describe('Headers to send with every request, exactly as given.'),
+      metadata: z
+        .record(z.string(), z.string())
+        .describe('The tus metadata to create the upload with.'),
+      chunkSize: z
+        .number()
+        .int()
+        .positive()
+        .nullable()
+        .describe('The chunk size to use, in bytes. Null when any size will do.'),
+    })
+    .strict(),
+]);
 export type UploadTicket = z.infer<typeof uploadTicketSchema>;
 
 export const assetSortSchema = z.enum([

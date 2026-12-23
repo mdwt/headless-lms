@@ -22,7 +22,12 @@ const stored = { ...asset, key: 'org/org_1/image/ast_1/me.png' };
 describe('asset wire schemas', () => {
   it('have no place for the storage key', () => {
     expect(AssetDetail.safeParse(stored).success).toBe(false);
-    const ticket = { uploadUrl: 'https://storage/put', method: 'PUT', expiresInSeconds: 300 };
+    const ticket = {
+      protocol: 'put',
+      uploadUrl: 'https://storage/put',
+      method: 'PUT',
+      expiresInSeconds: 300,
+    };
     expect(UploadTicket.safeParse({ ...ticket, headers: {}, asset: stored }).success).toBe(false);
     expect(UploadTicket.safeParse({ ...ticket, headers: {}, asset }).success).toBe(true);
     const page = { total: 1, page: 1, pageSize: 20 };
@@ -52,6 +57,36 @@ describe('asset wire schemas', () => {
     }
     expect(accepts('')).toBe(false);
     expect(accepts('x'.repeat(256))).toBe(false);
+  });
+
+  it('hold a ticket to the fields of its protocol', () => {
+    const shared = { asset, uploadUrl: 'https://upload.test/uid_1', expiresInSeconds: 21600 };
+    const put = { ...shared, protocol: 'put', method: 'PUT', headers: {} };
+    const chunkedPut = { ...shared, protocol: 'chunked-put', chunkSize: 16777216 };
+    const tus = { ...shared, protocol: 'tus', create: true, headers: {}, metadata: {} };
+    const accepts = (ticket: object) => UploadTicket.safeParse(ticket).success;
+
+    expect(accepts(put)).toBe(true);
+    expect(accepts(chunkedPut)).toBe(true);
+    expect(accepts({ ...tus, chunkSize: 52428800 })).toBe(true);
+    expect(accepts({ ...tus, chunkSize: null })).toBe(true);
+    expect(accepts(tus)).toBe(false);
+    expect(accepts({ ...chunkedPut, chunkSize: 0 })).toBe(false);
+    expect(accepts({ ...chunkedPut, headers: {} })).toBe(false);
+    expect(accepts({ ...put, protocol: undefined })).toBe(false);
+    expect(accepts({ ...put, protocol: 'post' })).toBe(false);
+  });
+
+  it('take a size of zero or more whole bytes and an asFile flag', () => {
+    const file = { filename: 'a.mp4', contentType: 'video/mp4' };
+    expect(RequestUpload.parse({ ...file, size: 1503238553, asFile: true })).toEqual({
+      ...file,
+      size: 1503238553,
+      asFile: true,
+    });
+    expect(RequestUpload.safeParse({ ...file, size: 0 }).success).toBe(true);
+    expect(RequestUpload.safeParse({ ...file, size: -1 }).success).toBe(false);
+    expect(RequestUpload.safeParse({ ...file, size: 1.5 }).success).toBe(false);
   });
 
   it('take a library upload for a content item and a source of library or member only', () => {
