@@ -1,7 +1,13 @@
 import type { Asset } from "@/lib/api/types";
 
+import { NOT_READY_TEXT } from "./upload-flow";
+
 export function pendingLabel(wasSent: boolean): string {
   return wasSent ? "Sent, not confirmed yet" : "Waiting for upload";
+}
+
+export function pendingText(wasSent: boolean): string {
+  return wasSent ? NOT_READY_TEXT.upload_unconfirmed : "This file is not confirmed yet.";
 }
 
 export function statusText(
@@ -32,15 +38,6 @@ export function isVideo(asset: Pick<Asset, "kind">): boolean {
 
 export function showsFrame(asset: Pick<Asset, "kind" | "status" | "url" | "delivery">): boolean {
   return isVideo(asset) && isSelectable(asset) && asset.delivery === "file";
-}
-
-export function anyAwaited(
-  assets: Pick<Asset, "id" | "status">[],
-  sent: ReadonlySet<string>,
-): boolean {
-  return assets.some(
-    ({ id, status }) => status === "processing" || (status === "pending" && sent.has(id)),
-  );
 }
 
 export function keepReadyRows(shown: Asset[], fresh: Asset[]): Asset[] {

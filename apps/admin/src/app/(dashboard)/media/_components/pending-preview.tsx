@@ -9,8 +9,8 @@ import { UNREACHABLE } from "@/lib/api/refusal";
 import { Button } from "@/components/ui/button";
 
 import { confirmAssetAction } from "../actions";
+import { pendingText } from "../asset-state";
 import { checkAgain } from "../check-again";
-import { NOT_READY_TEXT } from "../upload-flow";
 
 export function PendingPreview({
   assetId,
@@ -43,9 +43,7 @@ export function PendingPreview({
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-ink-3">
       <CloudUpload className="size-8" />
-      <p className="text-sm text-pretty">
-        {wasSent ? NOT_READY_TEXT.upload_unconfirmed : "This file has not arrived yet."}
-      </p>
+      <p className="text-sm text-pretty">{pendingText(wasSent)}</p>
       <Button
         variant="secondary"
         size="sm"

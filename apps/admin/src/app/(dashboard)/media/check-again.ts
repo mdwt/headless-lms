@@ -15,6 +15,6 @@ export async function checkAgain(
   }
   return {
     asset: answer,
-    note: answer.status === "pending" ? "Checked just now. The file has not arrived yet." : null,
+    note: answer.status === "pending" ? "Checked just now. Still not confirmed." : null,
   };
 }

@@ -15,10 +15,10 @@ describe("checkAgain", () => {
     expect(confirm.mock.calls).toEqual([["ast_1"]]);
   });
 
-  it("says that the file has not arrived when it is still pending", async () => {
+  it("says that the file is not confirmed when it is still pending", async () => {
     expect(await checkAgain("ast_1", async () => asset("pending"))).toEqual({
       asset: asset("pending"),
-      note: "Checked just now. The file has not arrived yet.",
+      note: "Checked just now. Still not confirmed.",
     });
   });
 

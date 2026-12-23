@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { Asset } from "@/lib/api/types";
 
 import {
-  anyAwaited,
   durationText,
   isSelectable,
   isVideo,
   keepReadyRows,
   showsFrame,
+  pendingText,
   statusText,
 } from "./asset-state";
 
@@ -28,6 +28,13 @@ function asset(patch: Partial<Asset> = {}): Asset {
 }
 
 const unready = { url: null, delivery: null } as const;
+
+describe("pendingText", () => {
+  it("claims no more than the library knows", () => {
+    expect(pendingText(true)).toBe("The file was sent, but could not be confirmed yet.");
+    expect(pendingText(false)).toBe("This file is not confirmed yet.");
+  });
+});
 
 describe("asset state", () => {
   it("words each status", () => {
@@ -69,18 +76,6 @@ describe("asset state", () => {
     expect(showsFrame(asset({ ...unready, status: "processing" }))).toBe(false);
     expect(showsFrame(asset(unready))).toBe(false);
     expect(showsFrame(asset({ kind: "document", contentType: "application/pdf" }))).toBe(false);
-  });
-
-  it("the library refreshes while a shown asset is processing or was sent and not confirmed", () => {
-    const none = new Set<string>();
-    const processing = asset({ ...unready, status: "processing" });
-    expect(anyAwaited([asset(), processing], none)).toBe(true);
-    expect(anyAwaited([asset(), asset({ ...unready, status: "failed" })], none)).toBe(false);
-    const pending = asset({ ...unready, status: "pending" });
-    expect(anyAwaited([pending], none)).toBe(false);
-    expect(anyAwaited([pending], new Set(["ast_1"]))).toBe(true);
-    expect(anyAwaited([asset()], new Set(["ast_1"]))).toBe(false);
-    expect(anyAwaited([], new Set(["ast_1"]))).toBe(false);
   });
 
   it("a refresh keeps the link of a ready asset that did not change", () => {
