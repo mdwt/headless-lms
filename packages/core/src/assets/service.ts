@@ -5,6 +5,8 @@ import {
   type ObjectStorage,
   type UploadInstruction,
   type VideoHost,
+  type VideoNotificationRequest,
+  type VideoStatus,
   type VideoUploadInput,
   type VideoUploadPlan,
 } from '../shared/ports.js';
@@ -39,6 +41,10 @@ import { inUseMessage } from './uses.js';
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
 
 const STORAGE_HOST = 'storage';
+
+const DUE_VIDEOS_PER_HOST = 100;
+const REFRESHES_IN_FLIGHT = 5;
+const REFRESH_BUDGET_MS = 40_000;
 
 export const MEMBER_IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|avif)$/i;
 
@@ -105,6 +111,15 @@ function isLibraryVideo(asset: Pick<Asset, 'kind' | 'source'>): boolean {
   return asset.source === 'library' && asset.kind === 'video';
 }
 
+function linkRanOut(asset: Asset, at: Date): boolean {
+  return (
+    asset.status === 'pending' &&
+    asset.host !== STORAGE_HOST &&
+    asset.uploadExpiresAt !== null &&
+    asset.uploadExpiresAt <= at
+  );
+}
+
 function savedAsFile(type: ContentType | null): boolean {
   return type === 'download' || type === 'event';
 }
@@ -115,6 +130,8 @@ function pendingUpload(asset: Asset, upload: UploadInstruction): PendingUpload {
     ? { asset, uploadUrl: url, ...instruction, method: 'PUT' }
     : { asset, uploadUrl: url, ...instruction };
 }
+
+type Refresh = { asset: Asset | null } | { asset: Asset; error: unknown };
 
 export type AssetsServiceParams = {
   storage: ObjectStorage;
@@ -261,33 +278,40 @@ export class AssetsServiceImpl implements AssetsService {
         })
       : await this.planObject(key, contentType);
     const now = new Date();
-    const asset = await this.uow.run(async ({ assets, outbox }) => {
-      const asset = await assets.insert(orgId, {
-        orgId,
-        id,
-        key: plan.key,
-        kind,
-        source: input.source,
-        filename: input.filename,
-        contentType,
-        size: video?.size ?? 0,
-        status: 'pending',
-        uploadedBy: input.uploadedBy,
-        contentId: input.contentId,
-        host: video?.host ?? STORAGE_HOST,
-        durationSeconds: null,
-        failureReason: null,
-        processingPercent: null,
-        uploadExpiresAt: video
-          ? new Date(now.getTime() + plan.upload.expiresInSeconds * 1000)
-          : null,
-        checkedAt: null,
-        createdAt: now,
-        updatedAt: now,
+    const registered: Asset = {
+      orgId,
+      id,
+      key: plan.key,
+      kind,
+      source: input.source,
+      filename: input.filename,
+      contentType,
+      size: video?.size ?? 0,
+      status: 'pending',
+      uploadedBy: input.uploadedBy,
+      contentId: input.contentId,
+      host: video?.host ?? STORAGE_HOST,
+      durationSeconds: null,
+      failureReason: null,
+      processingPercent: null,
+      uploadExpiresAt: video ? new Date(now.getTime() + plan.upload.expiresInSeconds * 1000) : null,
+      checkedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    let asset: Asset;
+    try {
+      asset = await this.uow.run(async ({ assets, outbox }) => {
+        const asset = await assets.insert(orgId, registered);
+        await outbox.append([assetEvents.assetCreated.make({ orgId, data: asset })]);
+        return asset;
       });
-      await outbox.append([assetEvents.assetCreated.make({ orgId, data: asset })]);
-      return asset;
-    });
+    } catch (err) {
+      if (video) {
+        await this.removeVideo(registered);
+      }
+      throw err;
+    }
     this.logger.info('asset upload requested', {
       orgId,
       assetId: id,
@@ -350,7 +374,9 @@ export class AssetsServiceImpl implements AssetsService {
       }
       throw new NotFoundError('Asset', id);
     }
-    const confirmed = await this.finalize(orgId, asset);
+    const confirmed = isLibraryVideo(asset)
+      ? (await this.refreshLogged(asset, new Date())).asset
+      : await this.finalize(orgId, asset);
     if (!confirmed) {
       throw new NotFoundError('Asset', id);
     }
@@ -423,6 +449,211 @@ export class AssetsServiceImpl implements AssetsService {
     await Promise.all([...this.hosts.values()].map((host) => host.check?.()));
   }
 
+  async refreshVideo(orgId: string, assetId: string, hostId?: string): Promise<Asset | null> {
+    const asset = await this.repo.findById(orgId, assetId);
+    if (!asset || (hostId !== undefined && asset.host !== hostId)) {
+      return asset;
+    }
+    return (await this.refreshLogged(asset, new Date())).asset;
+  }
+
+  async videoNotification(hostId: string, request: VideoNotificationRequest): Promise<void> {
+    const host = this.hosts.get(hostId);
+    if (!host?.notification) {
+      throw new NotFoundError('Video host', hostId);
+    }
+    const named = await host.notification(request);
+    if (!named) {
+      return;
+    }
+    const asset =
+      'key' in named
+        ? await this.repo.findByHostKey(hostId, named.key)
+        : await this.repo.findById(named.orgId, named.assetId);
+    if (!asset || asset.host !== hostId) {
+      return;
+    }
+    const refresh = await this.refresh(asset, new Date(), true);
+    if ('error' in refresh) {
+      throw refresh.error;
+    }
+  }
+
+  async refreshDueVideos(now: Date): Promise<{ refreshed: number; failed: number }> {
+    const deadline = Date.now() + REFRESH_BUDGET_MS;
+    const due = await this.repo.dueVideos(now, DUE_VIDEOS_PER_HOST);
+    if (due.length === 0) {
+      return { refreshed: 0, failed: 0 };
+    }
+    let started = 0;
+    let failed = 0;
+    const work = async () => {
+      while (started < due.length && Date.now() < deadline) {
+        const { orgId, id } = due[started++]!;
+        if (!(await this.refreshDue(orgId, id, now))) {
+          failed += 1;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: REFRESHES_IN_FLIGHT }, work));
+    const refreshed = started - failed;
+    this.logger.info('due videos refreshed', { refreshed, failed, left: due.length - started });
+    return { refreshed, failed };
+  }
+
+  private async refreshDue(orgId: string, assetId: string, now: Date): Promise<boolean> {
+    try {
+      const asset = await this.repo.findById(orgId, assetId);
+      return !asset || !('error' in (await this.refreshLogged(asset, now)));
+    } catch (err) {
+      this.logger.error('due video not refreshed', { orgId, assetId, error: describeError(err) });
+      return false;
+    }
+  }
+
+  private async refreshLogged(asset: Asset, at: Date): Promise<Refresh> {
+    const refresh = await this.refresh(asset, at);
+    if ('error' in refresh) {
+      this.logger.error('video not refreshed', {
+        orgId: asset.orgId,
+        assetId: asset.id,
+        host: asset.host,
+        error: describeError(refresh.error),
+      });
+    }
+    return refresh;
+  }
+
+  private async refresh(asset: Asset, at: Date, notified = false): Promise<Refresh> {
+    const { orgId, id: assetId, key, status } = asset;
+    if (!isLibraryVideo(asset) || status === 'failed' || (status === 'ready' && !notified)) {
+      return { asset };
+    }
+    const host = this.hosts.get(asset.host);
+    if (!host) {
+      return { asset, error: new Error(`the video host "${asset.host}" is not wired`) };
+    }
+    await this.uow.run(({ assets }) => assets.markChecked(orgId, assetId, at));
+    const checked: Asset = { ...asset, checkedAt: at };
+    const video = { orgId, assetId, key };
+    let answer: VideoStatus;
+    try {
+      answer = await (status === 'pending' ? host.uploaded(video) : host.status(video));
+    } catch (error) {
+      return { asset: checked, error };
+    }
+    return { asset: await this.applyAnswer(checked, answer, at) };
+  }
+
+  private async applyAnswer(asset: Asset, answer: VideoStatus, at: Date): Promise<Asset | null> {
+    const { orgId, id: assetId } = asset;
+    if (asset.status === 'ready' && !(answer.state === 'failed' && answer.stage === 'missing')) {
+      return asset;
+    }
+    switch (answer.state) {
+      case 'awaiting-upload':
+        return linkRanOut(asset, at)
+          ? this.failVideo(asset, { stage: 'upload', reason: 'The upload link ran out' })
+          : asset;
+      case 'processing':
+        return asset.status === 'pending'
+          ? this.startProcessing(asset, answer)
+          : this.progress(asset, answer);
+      case 'ready': {
+        const ready = await this.uow.run(async ({ assets, outbox }) => {
+          const ready = await assets.markVideoReady(orgId, assetId, {
+            key: answer.key ?? asset.key,
+            size: answer.size ?? asset.size,
+            contentType: singleContentType(answer.contentType ?? '') ?? asset.contentType,
+            durationSeconds: answer.durationSeconds,
+          });
+          if (ready) {
+            await outbox.append([assetEvents.assetReady.make({ orgId, data: ready })]);
+          }
+          return ready;
+        });
+        return this.moved(asset, ready);
+      }
+      case 'failed':
+        return this.failVideo(asset, answer);
+    }
+  }
+
+  private async startProcessing(
+    asset: Asset,
+    answer: { key?: string; percent?: number },
+  ): Promise<Asset | null> {
+    const { orgId, id: assetId } = asset;
+    const processing = await this.uow.run(async ({ assets, outbox }) => {
+      const processing = await assets.startProcessing(orgId, assetId, {
+        key: answer.key ?? asset.key,
+        percent: answer.percent ?? null,
+      });
+      if (processing) {
+        await outbox.append([assetEvents.assetProcessing.make({ orgId, data: processing })]);
+      }
+      return processing;
+    });
+    return this.moved(asset, processing);
+  }
+
+  private async progress(
+    asset: Asset,
+    { key, percent }: { key?: string; percent?: number },
+  ): Promise<Asset | null> {
+    const { orgId, id: assetId, processingPercent } = asset;
+    const replaced = key !== undefined && key !== asset.key;
+    const raised =
+      percent !== undefined && (processingPercent === null || percent > processingPercent);
+    if (!replaced && !raised) {
+      return asset;
+    }
+    await this.uow.run(async ({ assets, outbox }) => {
+      if (replaced) {
+        await assets.replaceKey(orgId, assetId, key);
+      }
+      const progressed = raised ? await assets.raisePercent(orgId, assetId, percent) : null;
+      if (progressed && raised) {
+        await outbox.append([
+          assetEvents.assetProcessingProgressed.make({ orgId, data: { ...progressed, percent } }),
+        ]);
+      }
+    });
+    return this.repo.findById(orgId, assetId);
+  }
+
+  private async failVideo(
+    asset: Asset,
+    failure: { stage: 'upload' | 'processing' | 'missing'; reason: string; code?: string },
+  ): Promise<Asset | null> {
+    const { orgId, id: assetId } = asset;
+    const { stage, reason, code = null } = failure;
+    const failed = await this.uow.run(async ({ assets, outbox }) => {
+      const failed = await assets.markFailed(orgId, assetId, reason, stage === 'missing');
+      if (failed) {
+        await outbox.append([
+          assetEvents.assetFailed.make({ orgId, data: { ...failed, stage, code } }),
+        ]);
+      }
+      return failed;
+    });
+    return this.moved(asset, failed);
+  }
+
+  private async moved(asset: Asset, saved: Asset | null): Promise<Asset | null> {
+    const { orgId, id: assetId, host } = asset;
+    if (!saved) {
+      return this.repo.findById(orgId, assetId);
+    }
+    this.logger.info(`video ${saved.status}`, {
+      orgId,
+      assetId,
+      host,
+      ...(saved.failureReason !== null && { reason: saved.failureReason }),
+    });
+    return saved;
+  }
+
   async readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>> {
     const ready = await this.readyAmong(orgId, assetIds);
     return Object.fromEntries(
@@ -488,7 +719,7 @@ export class AssetsServiceImpl implements AssetsService {
       throw new NotFoundError('Asset', id);
     }
     await this.refuseInUse(orgId, asset.id);
-    let deleted: boolean;
+    let deleted: Asset | null;
     try {
       deleted = await this.discard(orgId, asset);
     } catch (err) {
@@ -718,25 +949,25 @@ export class AssetsServiceImpl implements AssetsService {
     return rows.filter((asset) => asset.orgId === orgId && asset.status === 'ready');
   }
 
-  private async discard(orgId: string, asset: Asset): Promise<boolean> {
+  private async discard(orgId: string, asset: Asset): Promise<Asset | null> {
     const deleted = await this.uow.run(async ({ assets, outbox }) => {
       const deleted = await assets.delete(orgId, asset.id);
       if (deleted) {
-        await outbox.append([assetEvents.assetDeleted.make({ orgId, data: asset })]);
+        await outbox.append([assetEvents.assetDeleted.make({ orgId, data: deleted })]);
       }
       return deleted;
     });
-    if (deleted && isLibraryVideo(asset)) {
-      await this.removeVideo(orgId, asset);
+    if (deleted && isLibraryVideo(deleted)) {
+      await this.removeVideo(deleted);
     } else if (deleted) {
-      await this.removeObject(orgId, asset.id, asset.key);
-      await this.removePublicCopies(orgId, asset.id);
+      await this.removeObject(orgId, deleted.id, deleted.key);
+      await this.removePublicCopies(orgId, deleted.id);
     }
     return deleted;
   }
 
-  private async removeVideo(orgId: string, asset: Asset): Promise<void> {
-    const { id: assetId, host: hostId, key } = asset;
+  private async removeVideo(asset: Asset): Promise<void> {
+    const { orgId, id: assetId, host: hostId, key } = asset;
     const host = this.hosts.get(hostId);
     if (!host) {
       this.logger.warn('video left at a host that is not wired', {

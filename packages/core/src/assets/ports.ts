@@ -1,5 +1,5 @@
 import type { Asset, RequestUploadInput } from './model.js';
-import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
+import type { OutboxAppender, UnitOfWork, VideoNotificationRequest } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import type { AssetKind, AssetUse, ContentType } from '../types/index.js';
 
@@ -59,6 +59,9 @@ export interface AssetsService
   assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
   auditVideoHosts(): Promise<void>;
+  refreshVideo(orgId: string, assetId: string, hostId?: string): Promise<Asset | null>;
+  videoNotification(hostId: string, request: VideoNotificationRequest): Promise<void>;
+  refreshDueVideos(now: Date): Promise<{ refreshed: number; failed: number }>;
 }
 
 export interface ContentTypeReader {
@@ -86,10 +89,26 @@ export interface AssetsRepository {
     id: string,
     patch: Pick<Asset, 'key' | 'kind' | 'size' | 'contentType'>,
   ): Promise<Asset | null>;
-  delete(orgId: string, id: string): Promise<boolean>;
+  delete(orgId: string, id: string): Promise<Asset | null>;
   listMemberUploadsBefore(orgId: string, before: Date): Promise<Asset[]>;
   heldKeys(orgId: string, keys: string[]): Promise<string[]>;
   hostCounts(): Promise<{ host: string; count: number }[]>;
+  markChecked(orgId: string, id: string, at: Date): Promise<void>;
+  startProcessing(
+    orgId: string,
+    id: string,
+    patch: { key: string; percent: number | null },
+  ): Promise<Asset | null>;
+  raisePercent(orgId: string, id: string, percent: number): Promise<Asset | null>;
+  replaceKey(orgId: string, id: string, key: string): Promise<void>;
+  markVideoReady(
+    orgId: string,
+    id: string,
+    patch: Pick<Asset, 'key' | 'size' | 'contentType' | 'durationSeconds'>,
+  ): Promise<Asset | null>;
+  markFailed(orgId: string, id: string, reason: string, fromReady: boolean): Promise<Asset | null>;
+  dueVideos(now: Date, perHost: number): Promise<{ orgId: string; id: string }[]>;
+  findByHostKey(host: string, key: string): Promise<Asset | null>;
 }
 
 export interface AssetsWriteScope {

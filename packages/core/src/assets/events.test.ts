@@ -31,7 +31,7 @@ const publicFields = {
 };
 
 describe('the public shape of an asset event', () => {
-  it.each(Object.values(assetEvents))(
+  it.each([assetEvents.assetCreated, assetEvents.assetReady, assetEvents.assetDeleted])(
     'reads a stored $type event that has no host or video fields',
     ({ publicData }) => {
       expect(publicData.parse(storedData)).toEqual({
@@ -56,6 +56,26 @@ describe('the public shape of an asset event', () => {
     expect(assetEvents.assetReady.publicData.parse({ ...storedData, ...video })).toMatchObject(
       video,
     );
+  });
+
+  it('shows what each new event adds and keeps the defaults', () => {
+    for (const [event, type, added] of [
+      [assetEvents.assetProcessing, 'asset.processing', {}],
+      [assetEvents.assetProcessingProgressed, 'asset.processing.progressed', { percent: 40 }],
+      [assetEvents.assetFailed, 'asset.failed', { stage: 'upload', code: null }],
+    ] as const) {
+      expect(event).toMatchObject({ type, version: 1 });
+      expect(event.publicData.parse({ ...storedData, ...added })).toEqual({
+        ...publicFields,
+        ...added,
+        host: 'storage',
+        durationSeconds: null,
+        failureReason: null,
+        processingPercent: null,
+        createdAt: new Date(storedData.createdAt),
+        updatedAt: new Date(storedData.updatedAt),
+      });
+    }
   });
 
   it('publicRunEvent returns the data of an event stored without them', () => {

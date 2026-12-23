@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCapturingLogger } from '../shared/logger.js';
-import { assetsJobs, assetsRecurringJobs, UPLOADS_REMOVE_UNATTACHED_JOB } from './jobs.js';
+import {
+  assetsJobs,
+  assetsRecurringJobs,
+  UPLOADS_REMOVE_UNATTACHED_JOB,
+  VIDEOS_REFRESH_JOB,
+} from './jobs.js';
+
+const refreshDueVideos = vi.fn(async (_now: Date) => ({ refreshed: 0, failed: 0 }));
 
 describe('assets jobs', () => {
   it('sweeps the unattached uploads of every org at the firing time, every hour', async () => {
     const removeUnattached = vi.fn(async () => 0);
     const [job] = assetsJobs({
-      assets: { removeUnattached },
+      assets: { removeUnattached, refreshDueVideos },
       orgs: { orgIds: async () => ['org_1', 'org_2'] },
     });
     const startedAt = new Date('2026-11-05T07:00:01.000Z');
@@ -18,9 +25,10 @@ describe('assets jobs', () => {
       ['org_1', startedAt],
       ['org_2', startedAt],
     ]);
-    expect(assetsRecurringJobs).toEqual([
-      { job: UPLOADS_REMOVE_UNATTACHED_JOB, cron: '0 * * * *' },
-    ]);
+    expect(assetsRecurringJobs).toContainEqual({
+      job: UPLOADS_REMOVE_UNATTACHED_JOB,
+      cron: '0 * * * *',
+    });
   });
 
   it('keeps going past an org that fails, then fails the run so it is retried', async () => {
@@ -32,7 +40,7 @@ describe('assets jobs', () => {
     });
     const { logger, entries } = createCapturingLogger();
     const [job] = assetsJobs({
-      assets: { removeUnattached },
+      assets: { removeUnattached, refreshDueVideos },
       orgs: { orgIds: async () => ['org_1', 'org_2'] },
       logger,
     });
@@ -44,5 +52,27 @@ describe('assets jobs', () => {
     expect(entries).toContainEqual(
       expect.objectContaining({ level: 'error', msg: 'unattached uploads not swept' }),
     );
+  });
+
+  it('the refresh job passes the fire time to refreshDueVideos', async () => {
+    const orgIds = vi.fn(async () => ['org_1']);
+    const jobs = assetsJobs({
+      assets: { removeUnattached: async () => 0, refreshDueVideos },
+      orgs: { orgIds },
+    });
+    const startedAt = new Date('2026-12-23T12:01:00.400Z');
+
+    await jobs.find(({ job }) => job === VIDEOS_REFRESH_JOB)!.run(null, { id: 'f', startedAt });
+
+    expect(refreshDueVideos.mock.calls).toEqual([[startedAt]]);
+    expect(orgIds).not.toHaveBeenCalled();
+  });
+
+  it('the refresh job runs every minute', () => {
+    expect(assetsRecurringJobs).toContainEqual({
+      job: 'assets.videos.refresh',
+      cron: '* * * * *',
+    });
+    expect(assetsRecurringJobs).toHaveLength(2);
   });
 });

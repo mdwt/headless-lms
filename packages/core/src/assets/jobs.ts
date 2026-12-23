@@ -3,9 +3,10 @@ import { noopLogger } from '../shared/logger.js';
 import type { AssetsService, OrgDirectory } from './ports.js';
 
 export const UPLOADS_REMOVE_UNATTACHED_JOB = 'assets.uploads.removeUnattached';
+export const VIDEOS_REFRESH_JOB = 'assets.videos.refresh';
 
 export interface AssetsJobDeps {
-  assets: Pick<AssetsService, 'removeUnattached'>;
+  assets: Pick<AssetsService, 'removeUnattached' | 'refreshDueVideos'>;
   orgs: OrgDirectory;
   logger?: Logger;
 }
@@ -30,9 +31,16 @@ export function assetsJobs(deps: AssetsJobDeps): ScheduledJob[] {
         }
       },
     },
+    {
+      job: VIDEOS_REFRESH_JOB,
+      async run(_payload, fire) {
+        await deps.assets.refreshDueVideos(fire.startedAt);
+      },
+    },
   ];
 }
 
 export const assetsRecurringJobs: RecurringJob[] = [
   { job: UPLOADS_REMOVE_UNATTACHED_JOB, cron: '0 * * * *' },
+  { job: VIDEOS_REFRESH_JOB, cron: '* * * * *' },
 ];

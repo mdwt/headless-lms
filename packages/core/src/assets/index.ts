@@ -6,7 +6,12 @@ export {
   memberKindOf,
 } from './service.js';
 export { assetEvents } from './events.js';
-export { UPLOADS_REMOVE_UNATTACHED_JOB, assetsJobs, assetsRecurringJobs } from './jobs.js';
+export {
+  UPLOADS_REMOVE_UNATTACHED_JOB,
+  VIDEOS_REFRESH_JOB,
+  assetsJobs,
+  assetsRecurringJobs,
+} from './jobs.js';
 export type {
   AssetFiles,
   AssetUsageReader,
@@ -31,5 +36,13 @@ export {
 export type { AssetLinks, FileUrls } from './file-urls.js';
 export { assetsQueryAccess } from './queries.js';
 export type { AssetReach, AssetScope, AssetsQueries } from './queries.js';
-export type { AssetCreated, AssetDeleted, AssetEvent, AssetReady } from './events.js';
+export type {
+  AssetCreated,
+  AssetDeleted,
+  AssetEvent,
+  AssetFailed,
+  AssetProcessing,
+  AssetProcessingProgressed,
+  AssetReady,
+} from './events.js';
 export type { Asset, AssetKind, AssetSource, AssetStatus, RequestUploadInput } from './model.js';

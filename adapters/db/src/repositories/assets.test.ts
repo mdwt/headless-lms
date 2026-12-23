@@ -36,7 +36,7 @@ describe("DrizzleAssetsRepository", () => {
 
   it("deletes inside the org", async () => {
     const { repo, statements } = repoWith();
-    expect(await repo.delete("org1", "ast_1")).toBe(false);
+    expect(await repo.delete("org1", "ast_1")).toBeNull();
     expect(statements[0]?.text).toMatch(/^delete from "assets" where \("assets"."org_id" = \$1/);
     expect(statements[0]?.params).toEqual(["org1", "ast_1"]);
   });
@@ -168,5 +168,232 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         { host: files, count: 3 },
       ]),
     );
+  });
+
+  describe("refreshing videos", () => {
+    const NOW = new Date("2026-12-23T12:00:00Z");
+    const MINUTE = 60;
+    const otherOrg = genId("organization");
+    const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
+
+    beforeAll(async () => {
+      await pool.query(
+        `insert into organizations (id, name, slug, created_by)
+         select $1, 'Italian in 90 Days', $1, created_by from organizations where id = $2`,
+        [otherOrg, org],
+      );
+    });
+
+    function video(over: Partial<Asset> = {}): Promise<Asset> {
+      const id = genId("asset");
+      return repo.insert(over.orgId ?? org, {
+        orgId: org,
+        id,
+        key: `uid_${id}`,
+        kind: "video",
+        source: "library",
+        filename: "lesson-1.mp4",
+        contentType: "video/mp4",
+        size: 1503238553,
+        status: "pending",
+        uploadedBy: genId("orgUser"),
+        contentId: null,
+        host: "cloudflare",
+        durationSeconds: null,
+        failureReason: null,
+        processingPercent: null,
+        uploadExpiresAt: null,
+        checkedAt: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+        ...over,
+      });
+    }
+
+    it("delete returns the row it deleted, once", async () => {
+      const row = await video({ status: "processing" });
+      await repo.replaceKey(org, row.id, "asset:a1:p1");
+
+      expect(await repo.delete(otherOrg, row.id)).toBeNull();
+      expect(await repo.delete(org, row.id)).toMatchObject({ id: row.id, key: "asset:a1:p1" });
+      expect(await repo.delete(org, row.id)).toBeNull();
+    });
+
+    it("markChecked stamps the check and leaves updated_at alone", async () => {
+      const row = await video();
+
+      await repo.markChecked(org, row.id, NOW);
+
+      expect(await repo.findById(org, row.id)).toEqual({ ...row, checkedAt: NOW });
+    });
+
+    it("startProcessing moves a pending video once", async () => {
+      const row = await video();
+      const patch = { key: "asset:a1:p1", percent: 12 };
+
+      expect(await repo.startProcessing(otherOrg, row.id, patch)).toBeNull();
+      const moved = await repo.startProcessing(org, row.id, patch);
+      expect(moved).toEqual({
+        ...row,
+        status: "processing",
+        key: "asset:a1:p1",
+        processingPercent: 12,
+        updatedAt: expect.any(Date),
+      });
+      expect(await repo.startProcessing(org, row.id, { key: "late", percent: 90 })).toBeNull();
+      expect(await repo.findById(org, row.id)).toEqual(moved);
+    });
+
+    it("raisePercent saves only a higher percent", async () => {
+      const row = await video({ status: "processing", processingPercent: 12 });
+      const unmeasured = await video({ status: "processing" });
+      const ready = await video({ status: "ready" });
+
+      expect(await repo.raisePercent(org, row.id, 40)).toMatchObject({
+        id: row.id,
+        processingPercent: 40,
+      });
+      expect(await repo.raisePercent(org, row.id, 40)).toBeNull();
+      expect(await repo.raisePercent(org, row.id, 30)).toBeNull();
+      expect(await repo.raisePercent(org, unmeasured.id, 0)).toMatchObject({
+        processingPercent: 0,
+      });
+      expect(await repo.raisePercent(org, ready.id, 50)).toBeNull();
+    });
+
+    it("markVideoReady moves a pending or processing video once and clears the percent", async () => {
+      const patch = {
+        key: "asset:a1:p1",
+        size: 1400000000,
+        contentType: "video/quicktime",
+        durationSeconds: 780.5,
+      };
+      for (const status of ["pending", "processing"] as const) {
+        const row = await video({ status, processingPercent: 90 });
+
+        expect(await repo.markVideoReady(org, row.id, patch)).toEqual({
+          ...row,
+          ...patch,
+          status: "ready",
+          processingPercent: null,
+          updatedAt: expect.any(Date),
+        });
+        expect(await repo.markVideoReady(org, row.id, patch)).toBeNull();
+      }
+      const failed = await video({ status: "failed" });
+      expect(await repo.markVideoReady(org, failed.id, patch)).toBeNull();
+    });
+
+    it("markFailed moves a ready video only when asked", async () => {
+      for (const status of ["pending", "processing"] as const) {
+        const row = await video({ status, processingPercent: 5 });
+        expect(await repo.markFailed(org, row.id, "too long", false)).toMatchObject({
+          status: "failed",
+          failureReason: "too long",
+          processingPercent: null,
+        });
+        expect(await repo.markFailed(org, row.id, "again", true)).toBeNull();
+      }
+      const ready = await video({ status: "ready" });
+      expect(await repo.markFailed(org, ready.id, "gone", false)).toBeNull();
+      expect(await repo.markFailed(org, ready.id, "gone", true)).toMatchObject({
+        id: ready.id,
+        status: "failed",
+        failureReason: "gone",
+      });
+    });
+
+    it("replaceKey leaves a ready video alone", async () => {
+      for (const [status, key] of [
+        ["pending", "asset:a1:p1"],
+        ["processing", "asset:a1:p1"],
+        ["ready", "upload:up_1"],
+        ["failed", "upload:up_1"],
+      ] as const) {
+        const row = await video({ status, key: "upload:up_1" });
+        await repo.replaceKey(org, row.id, "asset:a1:p1");
+        expect(await repo.findById(org, row.id)).toMatchObject({ status, key });
+      }
+    });
+
+    it("dueVideos returns the hosted videos that are due, least recently checked first", async () => {
+      const host = prefixId("cloudflare");
+      const added: string[] = [];
+      const add = async (over: Partial<Asset>) => {
+        const { id } = await video({ host, ...over });
+        added.push(id);
+        return id;
+      };
+      const recent = { status: "processing", createdAt: ago(10 * MINUTE) } as const;
+      const old = { status: "processing", createdAt: ago(40 * MINUTE) } as const;
+      const checked61s = await add({ ...recent, checkedAt: ago(61) });
+      await add({ ...recent, checkedAt: ago(30) });
+      const checked6m = await add({ ...old, orgId: otherOrg, checkedAt: ago(6 * MINUTE) });
+      await add({ ...old, checkedAt: ago(4 * MINUTE) });
+      const pending16m = await add({ createdAt: ago(16 * MINUTE) });
+      await add({ createdAt: ago(5 * MINUTE) });
+      await add({ createdAt: ago(60 * MINUTE), checkedAt: ago(14 * MINUTE) });
+      await add({ status: "ready", createdAt: ago(60 * MINUTE) });
+      await add({ status: "failed", createdAt: ago(60 * MINUTE) });
+
+      const due = (await repo.dueVideos(NOW, 1_000_000)).filter(({ id }) => added.includes(id));
+
+      expect(due).toEqual([
+        { orgId: org, id: pending16m },
+        { orgId: otherOrg, id: checked6m },
+        { orgId: org, id: checked61s },
+      ]);
+    });
+
+    it("dueVideos skips the storage host", async () => {
+      const stored = await video({ host: "storage", createdAt: ago(60 * MINUTE) });
+      const hosted = await video({ host: prefixId("mux"), createdAt: ago(60 * MINUTE) });
+
+      const due = (await repo.dueVideos(NOW, 1_000_000)).map(({ id }) => id);
+
+      expect(due).toContain(hosted.id);
+      expect(due).not.toContain(stored.id);
+    });
+
+    it("dueVideos stops at the cap for each host", async () => {
+      const cloudflare = prefixId("cloudflare");
+      const mux = prefixId("mux");
+      const rows = [
+        await video({ host: cloudflare, createdAt: ago(20 * MINUTE) }),
+        await video({ host: cloudflare, createdAt: ago(40 * MINUTE) }),
+        await video({ host: cloudflare, createdAt: ago(30 * MINUTE) }),
+        await video({ host: mux, createdAt: ago(16 * MINUTE) }),
+      ];
+      const added = rows.map(({ id }) => id);
+
+      const due = (await repo.dueVideos(NOW, 2)).filter(({ id }) => added.includes(id));
+
+      expect(due.map(({ id }) => id)).toEqual([added[1], added[2], added[3]]);
+    });
+
+    it("dueVideos reads the refresh index", async () => {
+      const { repo: recorder, statements } = repoWith();
+      await recorder.dueVideos(NOW, 100);
+      expect(statements).toHaveLength(1);
+      const { text, params } = statements[0]!;
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await client.query("set local enable_seqscan = off");
+        const plan = await client.query(`explain ${text}`, params);
+        expect(JSON.stringify(plan.rows)).toContain("assets_video_refresh_idx");
+      } finally {
+        await client.query("rollback");
+        client.release();
+      }
+    });
+
+    it("findByHostKey finds the asset of any org by host and key", async () => {
+      const key = prefixId("upload");
+      const row = await video({ orgId: otherOrg, host: "mux", key });
+
+      expect(await repo.findByHostKey("mux", key)).toEqual(row);
+      expect(await repo.findByHostKey("cloudflare", key)).toBeNull();
+    });
   });
 });

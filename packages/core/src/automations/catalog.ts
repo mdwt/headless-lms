@@ -684,10 +684,28 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'an asset upload was requested',
   },
   {
+    event: assetEvents.assetProcessing,
+    label: 'Video processing',
+    category: 'Assets',
+    description: 'a video arrived at its host and is being encoded',
+  },
+  {
+    event: assetEvents.assetProcessingProgressed,
+    label: 'Video processing progressed',
+    category: 'Assets',
+    description: 'a video was encoded further',
+  },
+  {
     event: assetEvents.assetReady,
     label: 'Upload ready',
     category: 'Assets',
     description: 'an asset was confirmed ready',
+  },
+  {
+    event: assetEvents.assetFailed,
+    label: 'Video failed',
+    category: 'Assets',
+    description: 'a video cannot be played',
   },
   {
     event: assetEvents.assetDeleted,

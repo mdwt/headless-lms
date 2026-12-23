@@ -45,7 +45,10 @@ const ASSET: Asset = {
 };
 const UPLOAD = { filename: 'lesson-1.mp4', contentType: 'video/mp4', size: 1503238553 };
 
-const assets = { requestUpload: vi.fn<AssetsService['requestUpload']>() };
+const assets = {
+  requestUpload: vi.fn<AssetsService['requestUpload']>(),
+  confirm: vi.fn<AssetsService['confirm']>(),
+};
 const queries = { getAsset: vi.fn(async () => DETAIL) };
 
 const container = {
@@ -169,5 +172,18 @@ describe('POST /api/assets', () => {
     await app.inject({ method: 'POST', url: '/api/assets', payload: { ...UPLOAD, asFile: true } });
 
     expect(assets.requestUpload).toHaveBeenCalledWith({ ...UPLOAD, asFile: true }, JAMES);
+  });
+});
+
+describe('POST /api/assets/:assetId/confirm', () => {
+  it('confirm returns a processing asset', async () => {
+    assets.confirm.mockResolvedValueOnce({ ...ASSET, status: 'processing' });
+    queries.getAsset.mockResolvedValueOnce({ ...DETAIL, status: 'processing' });
+
+    const res = await app.inject({ method: 'POST', url: '/api/assets/ast_1/confirm' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: 'ast_1', status: 'processing' });
+    expect(assets.confirm).toHaveBeenCalledWith('ast_1', JAMES);
   });
 });

@@ -199,6 +199,12 @@ const WRITE_EXCEPTIONS = [
     reason:
       "returns whether the report completed the activity, an outcome of the command, not a resource",
   },
+  {
+    method: "POST",
+    url: "/api/video-hosts/:hostId/notifications",
+    reason:
+      "a provider's notification has no organization caller; it only names a video to refresh",
+  },
 ];
 
 const sqlTablesRule = (allow, reason) => ["error", { tables: TABLE_MODULES, allow, reason }];
