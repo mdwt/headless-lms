@@ -35,9 +35,10 @@ _openapi:
           not be shown that header, and Mux's own client takes the chunk as
           stored then. A 308 that does not move the upload forward counts as a
           failed attempt. A 200 or 201 ends the upload. After a failed chunk,
-          ask where the upload stands with an empty PUT and `Content-Range:
-          bytes */<total>`, and go on from the byte after the `Range` of the 308
-          you get back, or from the first byte when it carries none. |
+          ask where the upload stands with an empty PUT whose `Content-Range`
+          has `*` in place of `<first>-<last>`, and go on from the byte after
+          the `Range` of the 308 you get back, or from the first byte when it
+          carries none. |
 
           | `tus` | `create`, `headers`, `metadata`, `chunkSize` | Upload with
           the tus 1.0.0 protocol. When `create` is true, `uploadUrl` is a
