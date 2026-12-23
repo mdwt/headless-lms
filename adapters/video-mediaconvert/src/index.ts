@@ -41,7 +41,7 @@ import {
 const MAX_PUT_BYTES = 5 * 1024 ** 3;
 const REMOVES_AT_ONCE = 25;
 const JOBS_PER_PAGE = 20;
-const LOOKUP_PAGES = 25;
+const LOOKUP_PAGES = 5;
 const TIMEOUT_MS = 10_000;
 const CONNECTION_TIMEOUT_MS = 5_000;
 const CDN_URL = /^https?:\/\/[^/?#]+\/v$/;
@@ -68,6 +68,11 @@ export interface MediaConvertClientLike {
 interface RunningJob {
   id: string;
   cause: unknown;
+}
+
+interface StoppedJobs {
+  running: RunningJob[];
+  ruledOut: boolean;
 }
 
 export class MediaConvertVideoHost implements VideoHost {
@@ -210,12 +215,17 @@ export class MediaConvertVideoHost implements VideoHost {
     if (stopped.status === "rejected") {
       throw stopped.reason;
     }
-    const [running] = stopped.value;
-    if (running) {
-      const ids = stopped.value.map((job) => job.id).join(", ");
+    const { running, ruledOut } = stopped.value;
+    if (running.length > 0) {
+      const ids = running.map((job) => job.id).join(", ");
       throw new Error(
         `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} is still running, so it may write output back to ${folder}hls/`,
-        { cause: running.cause },
+        { cause: running[0]!.cause },
+      );
+    }
+    if (!ruledOut) {
+      throw new Error(
+        `The files of ${storageKey} were deleted, but the lookup of its MediaConvert job ended before it had read every job, so a running job could not be ruled out, and it may write output back to ${folder}hls/`,
       );
     }
   }
@@ -295,17 +305,18 @@ export class MediaConvertVideoHost implements VideoHost {
   private async *runningJobs(
     storageKey: string,
     template: JobTemplate | null,
-  ): AsyncGenerator<string> {
+  ): AsyncGenerator<string, { readAll: boolean }> {
     const [, orgId, , assetId] = storageKey.split("/");
     const queue = lookupQueue(template, this.config.queue);
     const signal = AbortSignal.timeout(this.timeoutMs);
     let answered = false;
+    let readAll = true;
     const deadline = this.now().getTime() + this.timeoutMs;
     for (const status of ["SUBMITTED", "PROGRESSING"] as const) {
       let nextToken: string | undefined;
       for (let page = 0; page < LOOKUP_PAGES; page += 1) {
         if (this.now().getTime() >= deadline) {
-          return;
+          return { readAll: false };
         }
         let answer: ListJobsCommandOutput;
         try {
@@ -322,7 +333,7 @@ export class MediaConvertVideoHost implements VideoHost {
           );
         } catch (error) {
           if (answered && signal.aborted) {
-            return;
+            return { readAll: false };
           }
           throw error;
         }
@@ -337,13 +348,19 @@ export class MediaConvertVideoHost implements VideoHost {
           break;
         }
       }
+      if (nextToken) {
+        readAll = false;
+      }
     }
+    return { readAll };
   }
 
-  private async stopJobs(storageKey: string, jobId: string | null): Promise<RunningJob[]> {
+  private async stopJobs(storageKey: string, jobId: string | null): Promise<StoppedJobs> {
     const cancels = new Map<string, unknown>();
     const [lookup] = await Promise.allSettled([
-      jobId ? this.cancel(jobId, cancels) : this.cancelRunning(storageKey, cancels),
+      jobId
+        ? this.cancel(jobId, cancels).then(() => ({ readAll: true }))
+        : this.cancelRunning(storageKey, cancels),
     ]);
     const running: RunningJob[] = [];
     for (const [id, cause] of cancels) {
@@ -355,15 +372,23 @@ export class MediaConvertVideoHost implements VideoHost {
     if (lookup.status === "rejected") {
       throw lookup.reason;
     }
-    return running;
+    return { running, ruledOut: lookup.value.readAll || cancels.size > 0 };
   }
 
-  private async cancelRunning(storageKey: string, cancels: Map<string, unknown>): Promise<void> {
+  private async cancelRunning(
+    storageKey: string,
+    cancels: Map<string, unknown>,
+  ): Promise<{ readAll: boolean }> {
+    const template = await this.template().catch(() => null);
+    const jobs = this.runningJobs(storageKey, template);
     const ids = new Set<string>();
     try {
-      for await (const id of this.runningJobs(storageKey, await this.template())) {
-        ids.add(id);
+      let next = await jobs.next();
+      while (!next.done) {
+        ids.add(next.value);
+        next = await jobs.next();
       }
+      return next.value;
     } finally {
       for (const id of ids) {
         await this.cancel(id, cancels);
@@ -392,6 +417,9 @@ export class MediaConvertVideoHost implements VideoHost {
     } catch (cause) {
       if (abortSignal?.aborted || (cause as Error | undefined)?.name === "TimeoutError") {
         throw new Error(`MediaConvert timed out: ${operation}`, { cause });
+      }
+      if (isThrottled(cause)) {
+        throw new Error(`MediaConvert's request rate was exceeded: ${operation}`, { cause });
       }
       throw cause;
     }
@@ -497,6 +525,10 @@ function isNotFound(error: unknown): boolean {
 
 function isRefused(error: unknown): boolean {
   return isAwsError(error, "ForbiddenException", 403);
+}
+
+function isThrottled(error: unknown): boolean {
+  return isAwsError(error, "TooManyRequestsException", 429);
 }
 
 function isUnreadableFile(error: unknown): boolean {

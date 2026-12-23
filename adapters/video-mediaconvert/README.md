@@ -176,7 +176,10 @@ names no role, so these credentials need `s3:GetObject` on the originals too.
 
 AWS cancels only a job that still waits in the queue. Deleting a video while it
 is transcoded removes its files and then reports an error that names the job:
-once that job has ended, delete what it wrote to the video's `hls/` folder.
+once that job has ended, delete what it wrote to the video's `hls/` folder. When
+the video's job is not recorded and the account has more jobs than the lookup
+reads, the files are removed too, and the error says that a running job could not
+be ruled out.
 
 ### 4. The token function
 
@@ -256,10 +259,12 @@ With them AWS tells the API at once.
 Without a template the host reads the original's size and tracks, then encodes
 H.264 with AAC audio in 6 second segments. The top quality is the original's own
 size, with its shorter side at most 1080. Below it come 720 and 480, as far as
-they are smaller than the original's shorter side. Nothing is scaled up, so a
-640x360 video gets one quality. A phone video is turned the way it was filmed,
-and a video without sound gets no audio. When the size cannot be read, the host
-asks for one stream at the original's size.
+they are smaller than the top quality. No side is longer than 4096, the most
+MediaConvert encodes in H.264, so a 5760x1080 recording gets a top quality of
+4096x768. Nothing is scaled up, so a 640x360 video gets one quality. A phone
+video is turned the way it was filmed, and a video without sound gets no audio.
+When the size cannot be read, the host asks for one stream at the original's
+size.
 
 With `jobTemplate` the template decides the encoding, the acceleration, the
 priority and the queue, and its outputs are used as they are, whatever the
@@ -278,6 +283,32 @@ organization is written to that same place, and deleting a video never clears it
 ends the job with error 1021, and the admin sees the video as failed with a
 message such as "No audio frames decoded on [selector-(Audio Selector
 1)-track-1-drc]". Leave the template out, or upload the video with an audio track.
+
+## Quotas
+
+AWS limits how often each operation may be called, per account and region:
+
+| Operation        | Requests a second | Burst |
+| ---------------- | ----------------- | ----- |
+| `ListJobs`       | 2                 | 100   |
+| `GetJob`         | 2                 | 100   |
+| `CancelJob`      | 2                 | 100   |
+| `GetJobTemplate` | 2                 | 100   |
+| `CreateJob`      | 5                 | 100   |
+| `Probe`          | 5                 | 100   |
+
+Confirming or refreshing a video whose job is not known yet costs two `ListJobs`
+requests on an account with at most 20 waiting and 20 running jobs, and never
+more than ten. If it finds no job, one `CreateJob` follows, and one `Probe` when
+there is no job template. With a template each such call also costs one
+`GetJobTemplate`. A video whose job is known costs one `GetJob` for each refresh,
+and one whose stream is found in the bucket costs nothing.
+
+When a rate is exceeded, the AWS SDK tries again first. If that fails too, the
+video stays as it is for the admin, the refresh job asks again later, and the
+API's log has `MediaConvert's request rate was exceeded: <operation>`. All six
+quotas can be raised: see "AWS Elemental MediaConvert endpoints and quotas" in the
+[AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/mediaconvert.html).
 
 ## Troubleshooting
 

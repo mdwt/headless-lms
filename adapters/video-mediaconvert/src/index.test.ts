@@ -12,6 +12,7 @@ import {
   type Container,
   type Job,
   type JobTemplate,
+  type Output,
 } from "@aws-sdk/client-mediaconvert";
 import { CONTRACT_UPLOAD, videoHostContract } from "@headless-lms/core/shared/video-host-contract";
 import {
@@ -30,6 +31,15 @@ const STORAGE_KEY = CONTRACT_UPLOAD.storageKey;
 const PREFIX = "org/org_1/video/asset_1/";
 const SECRET = "token-secret";
 const TOKEN_LIFETIME_MS = 60_000;
+const BURST = 100;
+const REQUESTS_A_SECOND = new Map<unknown, number>([
+  [ListJobsCommand, 2],
+  [GetJobCommand, 2],
+  [CancelJobCommand, 2],
+  [GetJobTemplateCommand, 2],
+  [CreateJobCommand, 5],
+  [ProbeCommand, 5],
+]);
 
 const CONFIG: MediaConvertConfig = {
   region: "eu-west-1",
@@ -41,6 +51,25 @@ const CONFIG: MediaConvertConfig = {
 
 function awsError(name: string, httpStatusCode: number): Error {
   return Object.assign(new Error(name), { name, $metadata: { httpStatusCode } });
+}
+
+function throttled(): Error {
+  return Object.assign(awsError("TooManyRequestsException", 429), {
+    message:
+      "Too many requests have been sent in too short of a time. The service limits the rate at which it will accept requests.",
+  });
+}
+
+function fitsH264({ VideoDescription }: Output): boolean {
+  const { Width, Height } = VideoDescription ?? {};
+  if (Width === undefined || Height === undefined) {
+    return true;
+  }
+  return (
+    Math.min(Width, Height) >= 32 &&
+    Math.min(Width, Height) <= 2160 &&
+    Math.max(Width, Height) <= 4096
+  );
 }
 
 function source(
@@ -66,18 +95,25 @@ class FakeMediaConvert {
   readonly commands: unknown[] = [];
   readonly jobs = new Map<string, Job>();
   readonly templates = new Map<string, JobTemplate>();
+  readonly throttles = new Set<unknown>();
   listError: Error | null = null;
   cancelStops = true;
   probed: Container | Error | undefined = source({ Width: 1920, Height: 1080 });
   private readonly tokens = new Map<string, { id: string; at: number }>();
+  private readonly allowances = new Map<unknown, { left: number; at: number }>();
 
   constructor(private readonly clock: { now: Date }) {}
 
   async send(command: unknown, _options?: { abortSignal?: AbortSignal }): Promise<unknown> {
     this.commands.push(command);
+    this.spend((command as object).constructor);
     if (command instanceof CreateJobCommand) {
       const token = command.input.ClientRequestToken!;
       if (token.length > 64) {
+        throw awsError("BadRequestException", 400);
+      }
+      const outputs = command.input.Settings!.OutputGroups!.flatMap(({ Outputs }) => Outputs ?? []);
+      if (!outputs.every(fitsH264)) {
         throw awsError("BadRequestException", 400);
       }
       const at = this.clock.now.getTime();
@@ -150,6 +186,17 @@ class FakeMediaConvert {
 
   sent<T>(type: abstract new (...args: never[]) => T): T[] {
     return this.commands.filter((command): command is T => command instanceof type);
+  }
+
+  private spend(operation: unknown): void {
+    const at = this.clock.now.getTime();
+    const last = this.allowances.get(operation) ?? { left: BURST, at };
+    const earned = ((at - last.at) / 1000) * REQUESTS_A_SECOND.get(operation)!;
+    const left = Math.min(BURST, last.left + earned) - 1;
+    if (left < 0 || this.throttles.has(operation)) {
+      throw throttled();
+    }
+    this.allowances.set(operation, { left, at });
   }
 
   private job(id: string): Job {
@@ -514,17 +561,66 @@ describe("MediaConvertVideoHost", () => {
     }
   });
 
-  it("never scales up and always asks for even sides", async () => {
-    for (let short = 200; short <= 1300; short += 7) {
-      for (const [Width, Height] of [
-        [Math.round(short * 1.777), short],
-        [short, Math.round(short * 2.2)],
-        [short, short],
-      ] as const) {
-        const { sizes } = await outputsFor(source({ Width, Height }));
-        for (const [width, height] of sizes) {
-          expect(width! % 2 || height! % 2, `${Width}x${Height}`).toBe(0);
-          expect(width! <= Width && height! <= Height, `${Width}x${Height}`).toBe(true);
+  it("keeps the longer side within H.264's 4096", async () => {
+    const ladders: [[number, number], [number, number][]][] = [
+      [
+        [5760, 1080],
+        [
+          [4096, 768],
+          [3840, 720],
+          [2560, 480],
+        ],
+      ],
+      [
+        [1080, 4800],
+        [
+          [920, 4096],
+          [720, 3200],
+          [480, 2134],
+        ],
+      ],
+      [
+        [7680, 4320],
+        [
+          [1920, 1080],
+          [1280, 720],
+          [854, 480],
+        ],
+      ],
+      [[7200, 720], [[4096, 408]]],
+      [
+        [4096, 1080],
+        [
+          [4096, 1080],
+          [2730, 720],
+          [1820, 480],
+        ],
+      ],
+    ];
+    for (const [[Width, Height], expected] of ladders) {
+      const { sizes } = await outputsFor(source({ Width, Height }));
+      expect(sizes, `${Width}x${Height}`).toEqual(expected);
+    }
+    const turned = await outputsFor(source({ Width: 4800, Height: 1080, Rotation: 90 }));
+    expect(turned.sizes[0]).toEqual([920, 4096]);
+  });
+
+  it("every rendition of every size stays within its limits", async () => {
+    for (let short = 200; short <= 4400; short += 37) {
+      for (const shape of [1, 4 / 3, 16 / 9, 2.2, 3.7, 4, 5.33, 6]) {
+        const long = Math.round(short * shape);
+        for (const [Width, Height] of [
+          [long, short],
+          [short, long],
+        ] as const) {
+          const { sizes } = await outputsFor(source({ Width, Height }));
+          for (const [width, height] of sizes) {
+            const size = `${Width}x${Height} as ${width}x${height}`;
+            expect(width! % 2 || height! % 2, size).toBe(0);
+            expect(Math.min(width!, height!), size).toBeLessThanOrEqual(1080);
+            expect(Math.max(width!, height!), size).toBeLessThanOrEqual(4096);
+            expect(width! <= Width && height! <= Height, size).toBe(true);
+          }
         }
       }
     }
@@ -538,6 +634,7 @@ describe("MediaConvertVideoHost", () => {
     expect(await bitrates(1920, 1080)).toEqual([5_000_000, 2_800_000, 1_400_000]);
     expect(await bitrates(1920, 1040)).toEqual([4_712_099, 2_800_000, 1_400_000]);
     expect(await bitrates(640, 360)).toEqual([787_500]);
+    expect(await bitrates(5760, 1080)).toEqual([3_042_489, 2_800_000, 1_400_000]);
   });
 
   it("measures a turned phone video as it is shown", async () => {
@@ -674,8 +771,8 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.client.sent(ListJobsCommand).map(({ input }) => input)).toEqual([{ MaxResults: 1 }]);
     ctx.client.listError = awsError("ForbiddenException", 403);
     await expect(ctx.host.check()).rejects.toThrow(/mediaconvert:ListJobs/);
-    ctx.client.listError = awsError("TooManyRequestsException", 429);
-    await expect(ctx.host.check()).rejects.toThrow("TooManyRequestsException");
+    ctx.client.listError = awsError("InternalServerErrorException", 500);
+    await expect(ctx.host.check()).rejects.toThrow("InternalServerErrorException");
   });
 
   it("maps each job status", async () => {
@@ -799,18 +896,39 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.client.sent(CreateJobCommand)).toHaveLength(3);
   });
 
-  it("the lookup reads at most 25 pages of each status, then a job starts", async () => {
-    addOthers(520, "SUBMITTED");
-    addOthers(520, "PROGRESSING");
+  it("the lookup reads at most 5 pages of each status, then a job starts", async () => {
+    addOthers(120, "SUBMITTED");
+    addOthers(120, "PROGRESSING");
     await started();
     const listed = ctx.client.sent(ListJobsCommand).map(({ input }) => input.Status);
-    expect(listed.filter((status) => status === "SUBMITTED")).toHaveLength(25);
-    expect(listed.filter((status) => status === "PROGRESSING")).toHaveLength(25);
+    expect(listed.filter((status) => status === "SUBMITTED")).toHaveLength(5);
+    expect(listed.filter((status) => status === "PROGRESSING")).toHaveLength(5);
     expect(ctx.client.sent(CreateJobCommand)).toHaveLength(1);
   });
 
-  it("the lookup stops after 10 seconds, then a job starts", async () => {
+  it("a lookup on a quiet account costs two ListJobs requests", async () => {
+    await started();
+    expect(ctx.client.sent(ListJobsCommand)).toHaveLength(2);
+  });
+
+  it("five lookups at once stay inside AWS's burst on a busy account", async () => {
     addOthers(520, "SUBMITTED");
+    addOthers(520, "PROGRESSING");
+    const answers = await Promise.all(
+      ["a", "b", "c", "d", "e"].map((letter) => {
+        const assetId = `ast_${letter.repeat(27)}`;
+        const key = `org/org_1/video/${assetId}/lesson-1.mp4`;
+        ctx.storage.objects.add(key);
+        return ctx.host.uploaded({ orgId: "org_1", assetId, key });
+      }),
+    );
+    expect(answers.map(({ state }) => state)).toEqual(Array(5).fill("processing"));
+    expect(ctx.client.sent(ListJobsCommand).length).toBeLessThanOrEqual(50);
+    expect(ctx.client.sent(CreateJobCommand)).toHaveLength(5);
+  });
+
+  it("the lookup stops after 10 seconds, then a job starts", async () => {
+    addOthers(120, "SUBMITTED");
     const send = ctx.client.send.bind(ctx.client);
     ctx.client.send = async (command) => {
       if (command instanceof ListJobsCommand) {
@@ -824,8 +942,48 @@ describe("MediaConvertVideoHost", () => {
   });
 
   it("uploaded starts no job when ListJobs fails", async () => {
-    ctx.client.listError = awsError("TooManyRequestsException", 429);
-    await expect(started()).rejects.toThrow("TooManyRequestsException");
+    ctx.client.listError = awsError("InternalServerErrorException", 500);
+    await expect(started()).rejects.toThrow("InternalServerErrorException");
+    expect(ctx.client.sent(CreateJobCommand)).toEqual([]);
+  });
+
+  it("uploaded starts no job when ListJobs is throttled", async () => {
+    ctx.client.throttles.add(ListJobsCommand);
+    await expect(started()).rejects.toThrow("MediaConvert's request rate was exceeded: ListJobs");
+    expect(ctx.client.sent(CreateJobCommand)).toEqual([]);
+  });
+
+  it("a throttled CreateJob is named, and the next call creates the job", async () => {
+    ctx.client.throttles.add(CreateJobCommand);
+    await expect(started()).rejects.toThrow("MediaConvert's request rate was exceeded: CreateJob");
+    expect(ctx.client.jobs.size).toBe(0);
+    ctx.client.throttles.clear();
+    later();
+    await started();
+    expect(ctx.client.jobs.size).toBe(1);
+  });
+
+  it("names every other operation whose request rate was exceeded", async () => {
+    const context = build({ jobTemplate: "lms" });
+    context.client.templates.set("lms", template(["HLS_GROUP_SETTINGS"]));
+    const key = await started(context);
+    const named = (operation: string) => `MediaConvert's request rate was exceeded: ${operation}`;
+
+    context.client.throttles.add(GetJobTemplateCommand);
+    await expect(context.host.check()).rejects.toThrow(named("GetJobTemplate"));
+    context.client.throttles.add(GetJobCommand);
+    const error = await context.host.status(video(key)).catch((e: unknown) => e);
+    expect(error).toHaveProperty("message", named("GetJob"));
+    expect(error).toHaveProperty("cause.name", "TooManyRequestsException");
+    context.client.throttles.clear();
+    context.client.throttles.add(CancelJobCommand);
+    await expect(context.host.remove(key)).rejects.toHaveProperty(
+      "cause.message",
+      named("CancelJob"),
+    );
+
+    ctx.client.throttles.add(ProbeCommand);
+    await expect(started()).rejects.toThrow(named("Probe"));
     expect(ctx.client.sent(CreateJobCommand)).toEqual([]);
   });
 
@@ -968,9 +1126,9 @@ describe("MediaConvertVideoHost", () => {
   it("an error other than not found is thrown", async () => {
     const key = await started();
     ctx.client.send = async () => {
-      throw awsError("TooManyRequestsException", 429);
+      throw awsError("InternalServerErrorException", 500);
     };
-    await expect(ctx.host.status(video(key))).rejects.toThrow("TooManyRequestsException");
+    await expect(ctx.host.status(video(key))).rejects.toThrow("InternalServerErrorException");
   });
 
   it("playback signs an HS256 token over the HLS prefix", async () => {
@@ -1070,11 +1228,11 @@ describe("MediaConvertVideoHost", () => {
     const send = ctx.client.send.bind(ctx.client);
     ctx.client.send = async (command) => {
       if (command instanceof GetJobCommand || command instanceof CancelJobCommand) {
-        throw awsError("TooManyRequestsException", 429);
+        throw awsError("InternalServerErrorException", 500);
       }
       return send(command);
     };
-    await expect(ctx.host.remove(key)).rejects.toThrow("TooManyRequestsException");
+    await expect(ctx.host.remove(key)).rejects.toThrow("InternalServerErrorException");
     expect(ctx.storage.objects.size).toBe(0);
   });
 
@@ -1090,8 +1248,8 @@ describe("MediaConvertVideoHost", () => {
 
   it("remove deletes the files when ListJobs fails, then throws", async () => {
     await started();
-    ctx.client.listError = awsError("TooManyRequestsException", 429);
-    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("TooManyRequestsException");
+    ctx.client.listError = awsError("InternalServerErrorException", 500);
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("InternalServerErrorException");
     expect(ctx.storage.objects.size).toBe(0);
   });
 
@@ -1100,13 +1258,78 @@ describe("MediaConvertVideoHost", () => {
     const send = ctx.client.send.bind(ctx.client);
     ctx.client.send = async (command) => {
       if (command instanceof ListJobsCommand && command.input.Status === "PROGRESSING") {
-        throw awsError("TooManyRequestsException", 429);
+        throw awsError("InternalServerErrorException", 500);
       }
       return send(command);
     };
-    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("TooManyRequestsException");
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("InternalServerErrorException");
     expect(jobOf(key).Status).toBe("CANCELED");
     expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove says when it could not rule out a running job", async () => {
+    const ended = `The files of ${STORAGE_KEY} were deleted, but the lookup of its MediaConvert job ended before it had read every job, so a running job could not be ruled out, and it may write output back to ${PREFIX}hls/`;
+    for (const status of ["SUBMITTED", "PROGRESSING"] as const) {
+      const context = build();
+      const key = await started(context);
+      context.client.jobs.get(key.split("#")[1]!)!.Status = status;
+      writeHls(context.storage);
+      addOthers(120, status, context);
+      await expect(context.host.remove(STORAGE_KEY)).rejects.toThrow(ended);
+      expect(context.storage.objects.size).toBe(0);
+    }
+  });
+
+  it("remove says so too when the lookup ran out of time", async () => {
+    addOthers(120, "SUBMITTED");
+    ctx.storage.objects.add(STORAGE_KEY);
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      ctx.clock.now = new Date(ctx.clock.now.getTime() + 6_000);
+      return send(command);
+    };
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow(/could not be ruled out/);
+    expect(ctx.client.sent(ListJobsCommand)).toHaveLength(2);
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove succeeds when it stops the job it found before a bound", async () => {
+    addOthers(120, "SUBMITTED");
+    const key = await started();
+    await expect(ctx.host.remove(STORAGE_KEY)).resolves.toBeUndefined();
+    expect(jobOf(key).Status).toBe("CANCELED");
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove finds the job when the template cannot be read", async () => {
+    for (const { queue, looked } of [
+      { queue: undefined, looked: undefined },
+      { queue: queueArn("lms-queue"), looked: "lms-queue" },
+    ]) {
+      for (const lose of [
+        (client: FakeMediaConvert) => client.templates.clear(),
+        (client: FakeMediaConvert) => client.templates.set("lms", template([])),
+        (client: FakeMediaConvert) => client.throttles.add(GetJobTemplateCommand),
+      ]) {
+        const context = build({ jobTemplate: "lms", queue });
+        context.client.templates.set("lms", template(["HLS_GROUP_SETTINGS"]));
+        const key = await started(context);
+        lose(context.client);
+        context.client.commands.length = 0;
+        await expect(context.host.remove(STORAGE_KEY)).resolves.toBeUndefined();
+        expect(context.client.jobs.get(key.split("#")[1]!)!.Status).toBe("CANCELED");
+        expect(context.client.sent(ListJobsCommand)[0]!.input.Queue).toBe(looked);
+        expect(context.storage.objects.size).toBe(0);
+      }
+    }
+  });
+
+  it("remove succeeds without a job when the template cannot be read", async () => {
+    const context = build({ jobTemplate: "gone" });
+    context.storage.objects.add(STORAGE_KEY);
+    await expect(context.host.remove(STORAGE_KEY)).resolves.toBeUndefined();
+    expect(context.client.sent(ListJobsCommand)).toHaveLength(2);
+    expect(context.storage.objects.size).toBe(0);
   });
 
   it("remove names a job that still runs after an accepted cancel", async () => {

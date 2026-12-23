@@ -20,6 +20,7 @@ const STEPS = [
   { side: 480, maxBitrate: 1_400_000 },
 ];
 const TOP = STEPS[0]!;
+const MAX_LONGER_SIDE = 4096;
 const TURNED_CONTAINERS = ["mp4", "quicktime"];
 
 export function videoSource(container: Container | undefined): VideoSource {
@@ -77,9 +78,14 @@ function renditions(source: VideoSource["size"]): Rendition[] {
     return [{ name: "source", size: null, maxBitrate: TOP.maxBitrate }];
   }
   const shorter = Math.min(source.width, source.height);
-  const top = evenAtMost(Math.min(shorter, TOP.side));
+  const longer = Math.max(source.width, source.height);
+  const uncapped = Math.min(shorter, TOP.side);
+  const atLimit = (shorter * MAX_LONGER_SIDE) / longer;
+  const top = evenAtMost(Math.min(uncapped, atLimit));
   const scaled = (side: number, length: number) =>
-    Math.min(2 * Math.round((length * side) / shorter / 2), evenAtMost(length));
+    side === top && atLimit < uncapped && length === longer
+      ? MAX_LONGER_SIDE
+      : Math.min(2 * Math.round((length * side) / shorter / 2), evenAtMost(length));
   return [top, ...STEPS.map(({ side }) => side).filter((side) => side < top)].map((side) => ({
     name: `${side}p`,
     size: { Width: scaled(side, source.width), Height: scaled(side, source.height) },
