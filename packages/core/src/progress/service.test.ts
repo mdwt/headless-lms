@@ -1025,6 +1025,89 @@ describe('video playback events', () => {
     },
   );
 
+  it('a duration of 0 is not known, so the first report does not finish the video', async () => {
+    const { report, videoEvents } = setup();
+    await report(video(0, { duration: 0 }));
+    await report(video(10, { duration: 0 }));
+    expect(videoEvents().map((e) => [e.type, (e.data as { duration: unknown }).duration])).toEqual([
+      ['progress.video.started', null],
+    ]);
+  });
+
+  it.each(['seconds', 'furthest', 'watched', 'duration'])(
+    'an item whose %s is above a year is stored and is not a video',
+    async (field) => {
+      const { report, videoEvents, at, media } = setup();
+      const item = video(10, { [field]: 31_536_001 });
+      const { asset: _asset, ...state } = item;
+
+      const record = await report(item);
+
+      expect(record.position).toEqual({ ast_v1: state });
+      expect(videoEvents()).toEqual([]);
+      expect(at).not.toHaveBeenCalled();
+      expect(await media()).toEqual({});
+    },
+  );
+
+  it('an item at the limit of a year is a video', async () => {
+    const { report, videoEvents } = setup();
+    await report(video(31_536_000, { duration: 31_536_000 }));
+    expect(videoEvents().map((e) => e.type)).toEqual([
+      'progress.video.started',
+      'progress.video.finished',
+    ]);
+  });
+
+  it('a flush after a total no video has does not throw and loses nothing reported before', async () => {
+    const { report, flush, at, runScheduled, videoEvents, added } = setup();
+    await report(video(45));
+    await report(video(45, { watched: 1e306 }));
+    await expect(runScheduled(0)).resolves.toBeUndefined();
+    await expect(flush()).resolves.toBeUndefined();
+    expect(videoEvents().map((e) => e.type)).toEqual(['progress.video.started']);
+
+    await report(video(50));
+
+    expect(at).toHaveBeenCalledTimes(2);
+    await runScheduled(1);
+    expect(added()).toBe(50);
+  });
+
+  it('a video report after a total no video has starts from nothing watched', async () => {
+    const { report, runScheduled, ofType } = setup();
+    await report(video(45, { watched: 1e306 }));
+    await report(video(20));
+    await runScheduled(0);
+    expect(ofType('progress.video.watched')).toMatchObject([
+      { data: { watchedSeconds: 20, addedSeconds: 20 } },
+    ]);
+  });
+
+  it('a record tracks 100 videos and stores the reports of any further one as position', async () => {
+    const { report, videoEvents, at, media } = setup();
+    const videos = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => video(10, { asset: `ast_${from + i}` }));
+    await report(...videos(0, 60));
+
+    const record = await report(...videos(60, 60));
+
+    expect(Object.keys(record.position as object)).toHaveLength(120);
+    expect(Object.keys(await media())).toHaveLength(100);
+    expect(videoEvents()).toHaveLength(100);
+    expect(at).toHaveBeenCalledTimes(100);
+
+    await report(video(20, { asset: 'ast_110', furthest: 780 }));
+    expect(videoEvents()).toHaveLength(100);
+    expect(at).toHaveBeenCalledTimes(100);
+
+    await report(video(20, { asset: 'ast_5', furthest: 780 }));
+    expect(videoEvents().at(-1)).toMatchObject({
+      type: 'progress.video.finished',
+      data: { assetId: 'ast_5', addedSeconds: 20 },
+    });
+  });
+
   it('two videos of one activity are counted apart', async () => {
     const { report, at, videoEvents, svc, flushInput } = setup();
     await report(video(10), video(20, { asset: 'ast_v2' }));

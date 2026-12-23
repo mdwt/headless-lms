@@ -62,6 +62,8 @@ function completionSatisfied(completion: JsonValue | null, claimed: boolean): bo
 
 const FLUSH_DELAY_MS = 60_000;
 const FINISHED_WITHIN_SECONDS = 2;
+const LONGEST_VIDEO_SECONDS = 365 * 24 * 60 * 60;
+const VIDEOS_PER_RECORD = 100;
 
 interface VideoReport {
   assetId: string;
@@ -77,7 +79,7 @@ interface PlannedFlush {
 }
 
 function isSeconds(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  return typeof value === 'number' && value >= 0 && value <= LONGEST_VIDEO_SECONDS;
 }
 
 function isId(value: string | undefined): value is string {
@@ -92,7 +94,11 @@ function videoReport(assetId: string | undefined, state: unknown): VideoReport |
   if (!isSeconds(seconds) || !isSeconds(furthest) || !isSeconds(watched)) {
     return null;
   }
-  return { assetId, seconds, furthest, watched, duration: isSeconds(duration) ? duration : null };
+  if (typeof duration === 'number' && duration > LONGEST_VIDEO_SECONDS) {
+    return null;
+  }
+  const known = isSeconds(duration) && duration > 0;
+  return { assetId, seconds, furthest, watched, duration: known ? duration : null };
 }
 
 function ownEntry<T>(map: Record<string, T>, key: string): T | undefined {
@@ -298,6 +304,9 @@ export class ProgressServiceImpl implements ProgressService {
     for (const report of reports) {
       const { assetId } = report;
       const known = ownEntry(media, assetId);
+      if (!known && Object.keys(media).length >= VIDEOS_PER_RECORD) {
+        continue;
+      }
       let entry = known;
       if (!entry) {
         const emittedWatched = storedWatched(before, assetId);

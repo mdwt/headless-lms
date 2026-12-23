@@ -1,6 +1,6 @@
 // Member resource schemas: the signed-in person's own records.
 import { z } from 'zod';
-import { progressReportItemSchema } from '@headless-lms/core/schemas';
+import { progressReportItemSchema, progressReportsSchema } from '@headless-lms/core/schemas';
 
 export const MemberCourseIdParam = z.object({ courseId: z.string().describe('The course id.') });
 export type MemberCourseIdParam = z.infer<typeof MemberCourseIdParam>;
@@ -23,7 +23,7 @@ export type ProgressReportItem = z.infer<typeof ProgressReportItem>;
 export const ReportProgress = z
   .object({
     activity: z.string(),
-    reports: z.array(ProgressReportItem),
+    reports: progressReportsSchema,
   })
   .strict();
 export type ReportProgress = z.infer<typeof ReportProgress>;

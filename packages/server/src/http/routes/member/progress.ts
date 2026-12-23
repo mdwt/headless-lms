@@ -25,9 +25,9 @@ export async function memberProgressRoutes(
       tags: ['Progress'],
       summary: 'Report usage on an activity',
       description:
-        "For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. Returns `completed` or `in-progress`. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.",
+        "For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. A request holds at most 100 reports, and `asset` at most 128 characters. A report with an `asset` and the numbers `seconds`, `furthest` and `watched` is a video's and raises the video playback events, for at most 100 videos an activity and for figures of at most 31536000 seconds, a year; beyond those its position is stored and nothing is raised. Returns `completed` or `in-progress`. 400 when the body is invalid. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.",
       body: ReportProgress,
-      response: { 200: ProgressStatus, ...refusals(403, 404) },
+      response: { 200: ProgressStatus, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

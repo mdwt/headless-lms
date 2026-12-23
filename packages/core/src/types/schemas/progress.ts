@@ -59,18 +59,22 @@ export const progressTargetSchema = z
   .strict();
 export type ProgressTarget = z.infer<typeof progressTargetSchema>;
 
+const MAX_REPORTED_ASSET_LENGTH = 128;
+
 export const progressReportItemSchema = z
   .object({
-    asset: z.string().optional(),
+    asset: z.string().max(MAX_REPORTED_ASSET_LENGTH).optional(),
     completed: z.boolean().optional(),
   })
   .catchall(jsonValueSchema);
 export type ProgressReportItem = z.infer<typeof progressReportItemSchema>;
 
+export const progressReportsSchema = z.array(progressReportItemSchema).max(100);
+
 export const reportProgressInputSchema = z
   .object({
     activityId: idSchema,
-    reports: z.array(progressReportItemSchema),
+    reports: progressReportsSchema,
   })
   .strict();
 export type ReportProgressInput = z.infer<typeof reportProgressInputSchema>;
