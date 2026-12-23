@@ -126,7 +126,8 @@ one Bunny answers with 429 up to five times. When it still fails:
 A 401 or 403 fails `usage` at once, because the key cannot read the library. A
 run stops early after ten failed reads, or past the deadline: every figure it
 has not finished is `null`, and if the collections were not all listed, that is
-both figures of every org. `deliveredSeconds` is also `null` for an org with
-videos whose watch time sums to zero, as described above.
+both figures of every org. Close to that limit it reads fewer videos at a time
+until one succeeds, then five again. `deliveredSeconds` is also `null` for an
+org with videos whose watch time sums to zero, as described above.
 
 Every request to Bunny is given up after 10 seconds.

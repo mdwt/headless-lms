@@ -11,6 +11,7 @@ import {
   type VideoUploadPlan,
   type VideoUsage,
 } from "@headless-lms/core/types";
+import { ReadBudget, ReadFailed } from "./read-budget.js";
 
 export interface BunnyStreamConfig {
   libraryId: string;
@@ -52,7 +53,7 @@ interface Page<T> {
 interface Read {
   operation: string;
   deadline: number;
-  givesUp: boolean;
+  budget?: ReadBudget;
 }
 
 const PAGE_SIZE = 1000;
@@ -66,19 +67,25 @@ const RETRY_WAIT_MS = 1000;
 const FAILED_READS_LIMIT = 10;
 const ERROR_LEVEL = 3;
 
-class DeadlinePassed extends Error {}
+class ReadStopped extends Error {}
 
-class ReadFailed extends Error {
-  constructor(readonly reason: unknown) {
-    super("read failed");
-  }
+function delay(ms: number, stopped?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const end = () => {
+      clearTimeout(timer);
+      stopped?.removeEventListener("abort", end);
+      resolve();
+    };
+    const timer = setTimeout(end, ms);
+    stopped?.addEventListener("abort", end);
+  });
 }
 
-async function unlessLate<T>(read: () => Promise<T>): Promise<T | undefined> {
+async function unlessStopped<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
     return await read();
   } catch (error) {
-    if (error instanceof DeadlinePassed) {
+    if (error instanceof ReadStopped) {
       return undefined;
     }
     throw error;
@@ -102,7 +109,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   private readonly uploadExpirySeconds: number;
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleep: (ms: number, stopped?: AbortSignal) => Promise<void>;
   private readonly requestTimeoutMs: number;
 
   constructor(config: BunnyStreamConfig, deps: BunnyStreamDeps = {}) {
@@ -111,7 +118,8 @@ export class BunnyStreamVideoHost implements VideoHost {
     this.uploadExpirySeconds = config.uploadExpirySeconds ?? 86400;
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
-    this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    const { sleep } = deps;
+    this.sleep = sleep ? (ms) => sleep(ms) : delay;
     this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     const { webhookKey } = config;
     if (webhookKey) {
@@ -190,8 +198,9 @@ export class BunnyStreamVideoHost implements VideoHost {
     to: Date;
   }): Promise<Record<string, VideoUsage>> {
     const deadline = this.now().getTime() + USAGE_DEADLINE_MS - this.requestTimeoutMs;
-    const read = { operation: "read usage", deadline, givesUp: true };
-    const collections = await unlessLate(() =>
+    const budget = new ReadBudget(FAILED_READS_LIMIT);
+    const read = { operation: "read usage", deadline, budget };
+    const collections = await unlessStopped(() =>
       collect(this.pages<Collection>("/collections", {}, read)),
     ).catch((error: unknown) => {
       throw error instanceof ReadFailed ? error.reason : error;
@@ -211,13 +220,6 @@ export class BunnyStreamVideoHost implements VideoHost {
         { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false, unlisted: false },
       ]),
     );
-    let failed = 0;
-    const giveUpOn = (error: unknown) => {
-      if (!(error instanceof ReadFailed)) {
-        throw error;
-      }
-      failed += 1;
-    };
     const videos: { orgId: string; guid: string }[] = [];
     for (const collection of collections) {
       const figures = usage.get(collection.name);
@@ -225,15 +227,13 @@ export class BunnyStreamVideoHost implements VideoHost {
         continue;
       }
       figures.storedBytes += collection.totalSize;
-      if (failed >= FAILED_READS_LIMIT) {
-        figures.unread = true;
-        continue;
-      }
       const search = { collection: collection.guid };
-      const listed = await unlessLate(() =>
+      const listed = await unlessStopped(() =>
         collect(this.pages<Video>("/videos", search, read)),
       ).catch((error: unknown) => {
-        giveUpOn(error);
+        if (!(error instanceof ReadFailed)) {
+          throw error;
+        }
         figures.unlisted = true;
         return undefined;
       });
@@ -246,14 +246,16 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
 
     let next = 0;
-    let reading = 0;
     const readStatistics = async () => {
-      while (next < videos.length && failed + reading < FAILED_READS_LIMIT) {
+      while (next < videos.length && !budget.stopped.aborted) {
+        if (!budget.tryOpen()) {
+          await budget.changed();
+          continue;
+        }
         const video = videos[next++]!;
         const figures = usage.get(video.orgId)!;
-        reading += 1;
         try {
-          const seconds = await unlessLate(() =>
+          const seconds = await unlessStopped(() =>
             this.watchedSeconds(video.guid, input.from, input.to, read),
           );
           if (seconds === undefined) {
@@ -264,11 +266,11 @@ export class BunnyStreamVideoHost implements VideoHost {
         } catch (error) {
           figures.unread = true;
           if (!(error instanceof ReadFailed)) {
-            next = videos.length;
+            budget.stop();
+            throw error;
           }
-          giveUpOn(error);
         } finally {
-          reading -= 1;
+          budget.close();
         }
       }
     };
@@ -322,7 +324,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     const matches = this.pages<Collection>(
       "/collections",
       { search: orgId },
-      { operation: "create upload", deadline: Infinity, givesUp: false },
+      { operation: "create upload", deadline: Infinity },
     );
     for await (const collection of matches) {
       if (collection.name === orgId) {
@@ -362,56 +364,72 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   private async throttled(path: string, read: Read): Promise<Response> {
-    const { operation, deadline, givesUp } = read;
+    const { operation, deadline, budget } = read;
+    const failuresBefore = budget?.failures ?? 0;
     let throttles = 0;
     let retried = false;
-    for (;;) {
-      if (this.now().getTime() >= deadline) {
-        throw new DeadlinePassed();
-      }
-      let response: Response;
-      try {
-        response = await this.request(operation, "GET", path);
-      } catch (error) {
-        if (!givesUp) {
-          throw error;
+    let lastAttempt = false;
+    try {
+      for (;;) {
+        if (budget?.stopped.aborted || this.now().getTime() >= deadline) {
+          throw new ReadStopped();
         }
-        if (retried) {
-          throw new ReadFailed(error);
+        if (budget && !lastAttempt && (retried || throttles === THROTTLE_RETRIES)) {
+          if (!budget.tryLastAttempt()) {
+            await budget.changed();
+            continue;
+          }
+          lastAttempt = true;
         }
-        retried = true;
-        await this.pause(RETRY_WAIT_MS, deadline);
-        continue;
-      }
-      if (response.status === 401 || response.status === 403) {
-        throw new Error(`Bunny Stream answered ${response.status}: ${operation}`);
-      }
-      if (response.status === 429) {
-        if (throttles < THROTTLE_RETRIES) {
-          const after = Number(response.headers.get("Retry-After"));
-          const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** throttles;
-          throttles += 1;
-          await this.pause(wait, deadline);
+        let response: Response;
+        try {
+          response = await this.request(operation, "GET", path);
+        } catch (error) {
+          if (!budget) {
+            throw error;
+          }
+          if (retried) {
+            throw budget.fail(error);
+          }
+          retried = true;
+          await this.pause(RETRY_WAIT_MS, read);
           continue;
         }
-      } else if (response.status >= 500 && givesUp && !retried) {
-        retried = true;
-        await this.pause(RETRY_WAIT_MS, deadline);
-        continue;
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(`Bunny Stream answered ${response.status}: ${operation}`);
+        }
+        if (response.status === 429) {
+          if (throttles < THROTTLE_RETRIES) {
+            const after = Number(response.headers.get("Retry-After"));
+            const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** throttles;
+            throttles += 1;
+            await this.pause(wait, read);
+            continue;
+          }
+        } else if (response.status >= 500 && budget && !retried) {
+          retried = true;
+          await this.pause(RETRY_WAIT_MS, read);
+          continue;
+        }
+        if (budget && (response.status === 429 || response.status >= 500)) {
+          throw budget.fail(new Error(`Bunny Stream answered ${response.status}`));
+        }
+        budget?.answered(failuresBefore);
+        return response;
       }
-      if (givesUp && (response.status === 429 || response.status >= 500)) {
-        throw new ReadFailed(new Error(`Bunny Stream answered ${response.status}`));
+    } finally {
+      if (lastAttempt) {
+        budget?.endLastAttempt();
       }
-      return response;
     }
   }
 
-  private async pause(asked: number, deadline: number): Promise<void> {
+  private async pause(asked: number, { deadline, budget }: Read): Promise<void> {
     const wait = Math.min(asked, THROTTLE_MAX_WAIT_MS);
-    if (this.now().getTime() + wait >= deadline) {
-      throw new DeadlinePassed();
+    if (budget?.stopped.aborted || this.now().getTime() + wait >= deadline) {
+      throw new ReadStopped();
     }
-    await this.sleep(wait);
+    await this.sleep(wait, budget?.stopped);
   }
 
   private async json<T>(operation: string, path: string, body: unknown): Promise<T> {

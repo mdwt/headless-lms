@@ -1005,4 +1005,143 @@ describe("BunnyStreamVideoHost usage", () => {
     expect(usage.org_11).toEqual(figures(null));
     expect(usage.org_12).toEqual(figures(null));
   });
+
+  const statisticsGuid = (url: URL) =>
+    url.pathname.endsWith("/statistics")
+      ? Number(url.searchParams.get("videoGuid")!.slice(1))
+      : undefined;
+
+  for (const failures of [6, 9]) {
+    it(`reads five at a time again after ${failures} failed reads`, async () => {
+      const { bunny, orgs, statistics } = faulty((url) => {
+        const guid = statisticsGuid(url);
+        if (guid === 30) {
+          bunny.inFlight.max = 0;
+        }
+        return guid !== undefined && guid % 2 === 0 && guid <= failures * 2 ? 500 : undefined;
+      });
+
+      expect(await orgs({ org_1: 20, org_2: 60 })).toEqual({
+        org_1: figures(null),
+        org_2: figures(600),
+      });
+      expect(bunny.inFlight.max).toBe(5);
+      expect(statistics()).toHaveLength(80 + failures);
+    });
+  }
+
+  it("never lets an eleventh read fail when reads fail again after a recovery", async () => {
+    const { orgs, statistics } = faulty((url) => {
+      const guid = statisticsGuid(url);
+      return guid !== undefined && (guid <= 9 || guid > 30) ? 500 : undefined;
+    });
+
+    expect(await orgs({ org_1: 9, org_2: 21, org_3: 30 })).toEqual({
+      org_1: figures(null),
+      org_2: figures(210),
+      org_3: figures(null),
+    });
+    const times = new Map<string, number>();
+    for (const guid of statistics()) {
+      times.set(guid, (times.get(guid) ?? 0) + 1);
+    }
+    expect([...times.values()].filter((count) => count === 2)).toHaveLength(10);
+    expect(times.size).toBeLessThanOrEqual(35);
+  });
+
+  it("repeats a read that waited for another read's last attempt to succeed", async () => {
+    const seen = new Set<number>();
+    const { orgs, statistics } = faulty((url) => {
+      const guid = statisticsGuid(url);
+      if (guid === undefined || (guid > 9 && guid <= 30)) {
+        return undefined;
+      }
+      const first = !seen.has(guid);
+      seen.add(guid);
+      return guid <= 9 || first ? 500 : undefined;
+    });
+
+    expect(await orgs({ org_1: 9, org_2: 21, org_3: 20 })).toEqual({
+      org_1: figures(null),
+      org_2: figures(210),
+      org_3: figures(200),
+    });
+    expect(statistics()).toHaveLength(18 + 21 + 40);
+  });
+
+  function refusedWhileOthersWait(sleep?: (ms: number) => Promise<void>) {
+    const sent: string[] = [];
+    let refuse = () => {};
+    let failLate = () => {};
+    const refused = new Promise<void>((resolve) => (refuse = resolve));
+    const late = new Promise<void>((resolve) => (failLate = resolve));
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      ...(sleep && { sleep }),
+      now: () => NOW,
+      fetch: (async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/collections")) {
+          return json({ totalItems: 1, items: [{ guid: "c1", name: "org_1", totalSize: 1 }] });
+        }
+        if (url.pathname.endsWith("/videos")) {
+          const items = Array.from({ length: 20 }, (_, i) => ({ guid: `g${i + 1}` }));
+          return json({ totalItems: 20, items });
+        }
+        const guid = url.searchParams.get("videoGuid")!;
+        sent.push(guid);
+        if (guid === "g1") {
+          await refused;
+          return new Response(null, { status: 403 });
+        }
+        if (guid === "g2") {
+          await late;
+        }
+        return new Response(null, { status: guid === "g3" ? 429 : 500 });
+      }) as typeof fetch,
+    });
+    const usage = host.usage({ orgIds: ["org_1"], ...period });
+    return { sent, usage, refuse: () => refuse(), failLate: () => failLate() };
+  }
+
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+  it("sends nothing more once a read was refused, not even for a read waiting to retry", async () => {
+    const wakes: (() => void)[] = [];
+    const sleep = vi.fn(() => new Promise<void>((resolve) => wakes.push(resolve)));
+    const { sent, usage, refuse, failLate } = refusedWhileOthersWait(sleep);
+    await vi.waitFor(() => expect(wakes).toHaveLength(3));
+
+    refuse();
+    await expect(usage).rejects.toThrow("answered 403: read usage");
+    failLate();
+    await settled();
+    for (const wake of wakes) {
+      wake();
+    }
+    await settled();
+
+    expect(sent).toEqual(["g1", "g2", "g3", "g4", "g5"]);
+    expect(sleep).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves no retry timer behind once a read was refused", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { sent, usage, refuse, failLate } = refusedWhileOthersWait();
+      const outcome = expect(usage).rejects.toThrow("answered 403: read usage");
+      while (vi.getTimerCount() < 3) {
+        await settled();
+      }
+
+      refuse();
+      await outcome;
+      failLate();
+      await settled();
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(sent).toHaveLength(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
