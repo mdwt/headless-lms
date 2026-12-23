@@ -1,4 +1,7 @@
 import { createHmac } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { inspect } from "node:util";
 import {
   CancelJobCommand,
   CreateJobCommand,
@@ -19,7 +22,7 @@ import {
   type PresignDownloadInput,
   type StoredObjectInfo,
 } from "@headless-lms/core/types";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaConvertVideoHost, type MediaConvertConfig } from "./index.js";
 
 const NOW = new Date("2026-12-23T10:00:00.000Z");
@@ -70,7 +73,7 @@ class FakeMediaConvert {
 
   constructor(private readonly clock: { now: Date }) {}
 
-  async send(command: unknown): Promise<unknown> {
+  async send(command: unknown, _options?: { abortSignal?: AbortSignal }): Promise<unknown> {
     this.commands.push(command);
     if (command instanceof CreateJobCommand) {
       const token = command.input.ClientRequestToken!;
@@ -204,13 +207,14 @@ class MemoryStorage implements ObjectStorage {
   }
 }
 
-function build(config: Partial<MediaConvertConfig> = {}) {
+function build(config: Partial<MediaConvertConfig> = {}, timeoutMs?: number) {
   const clock = { now: NOW };
   const client = new FakeMediaConvert(clock);
   const storage = new MemoryStorage();
   const host = new MediaConvertVideoHost({ ...CONFIG, ...config }, storage, {
     client,
     now: () => clock.now,
+    timeoutMs,
   });
   return { client, storage, host, clock };
 }
@@ -449,45 +453,104 @@ describe("MediaConvertVideoHost", () => {
     }
   });
 
-  it("leaves out the heights above the source's and keeps the lowest", async () => {
-    const sizes = async (Width: number, Height: number) =>
-      (await outputsFor(source({ Width, Height }))).sizes;
-    expect(await sizes(3840, 2160)).toEqual([
-      [1920, 1080],
-      [1280, 720],
-      [854, 480],
-    ]);
-    expect(await sizes(1280, 720)).toEqual([
-      [1280, 720],
-      [854, 480],
-    ]);
-    expect(await sizes(1919, 1079)).toEqual([
-      [1280, 720],
-      [854, 480],
-    ]);
-    expect(await sizes(640, 480)).toEqual([[640, 480]]);
-    expect(await sizes(320, 240)).toEqual([[640, 480]]);
+  it("puts the source's size at the top, then the steps below its shorter side", async () => {
+    const ladders: [[number, number], [number, number][]][] = [
+      [
+        [1920, 1080],
+        [
+          [1920, 1080],
+          [1280, 720],
+          [854, 480],
+        ],
+      ],
+      [
+        [1920, 1040],
+        [
+          [1920, 1040],
+          [1330, 720],
+          [886, 480],
+        ],
+      ],
+      [
+        [1080, 1920],
+        [
+          [1080, 1920],
+          [720, 1280],
+          [480, 854],
+        ],
+      ],
+      [
+        [1280, 720],
+        [
+          [1280, 720],
+          [854, 480],
+        ],
+      ],
+      [[854, 480], [[854, 480]]],
+      [[640, 360], [[640, 360]]],
+      [
+        [3840, 2160],
+        [
+          [1920, 1080],
+          [1280, 720],
+          [854, 480],
+        ],
+      ],
+      [[853, 480], [[852, 480]]],
+      [[853, 481], [[852, 480]]],
+      [
+        [1919, 1079],
+        [
+          [1918, 1078],
+          [1280, 720],
+          [854, 480],
+        ],
+      ],
+    ];
+    for (const [[Width, Height], expected] of ladders) {
+      const { sizes, outputs } = await outputsFor(source({ Width, Height }));
+      expect(sizes, `${Width}x${Height}`).toEqual(expected);
+      expect(new Set(outputs.map(({ NameModifier }) => NameModifier)).size).toBe(expected.length);
+    }
+  });
+
+  it("never scales up and always asks for even sides", async () => {
+    for (let short = 200; short <= 1300; short += 7) {
+      for (const [Width, Height] of [
+        [Math.round(short * 1.777), short],
+        [short, Math.round(short * 2.2)],
+        [short, short],
+      ] as const) {
+        const { sizes } = await outputsFor(source({ Width, Height }));
+        for (const [width, height] of sizes) {
+          expect(width! % 2 || height! % 2, `${Width}x${Height}`).toBe(0);
+          expect(width! <= Width && height! <= Height, `${Width}x${Height}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("gives a size between two steps a bitrate between theirs, by pixel count", async () => {
+    const bitrates = async (Width: number, Height: number) =>
+      (await outputsFor(source({ Width, Height }))).outputs.map(
+        ({ VideoDescription }) => VideoDescription!.CodecSettings!.H264Settings!.MaxBitrate,
+      );
+    expect(await bitrates(1920, 1080)).toEqual([5_000_000, 2_800_000, 1_400_000]);
+    expect(await bitrates(1920, 1040)).toEqual([4_712_099, 2_800_000, 1_400_000]);
+    expect(await bitrates(640, 360)).toEqual([787_500]);
   });
 
   it("measures a turned phone video as it is shown", async () => {
-    const sizes = async (Rotation: number, format: Container["Format"]) =>
-      (await outputsFor(source({ Width: 1920, Height: 1080, Rotation }, { format }))).sizes;
-    const upright = [
-      [608, 1080],
-      [406, 720],
-      [270, 480],
-    ];
-    const level = [
-      [1920, 1080],
-      [1280, 720],
-      [854, 480],
-    ];
-    expect(await sizes(90, "mp4")).toEqual(upright);
-    expect(await sizes(270, "quicktime")).toEqual(upright);
-    expect(await sizes(91, "mp4")).toEqual(upright);
-    expect(await sizes(180, "mp4")).toEqual(level);
-    expect(await sizes(45, "mp4")).toEqual(level);
-    expect(await sizes(90, "matroska")).toEqual(level);
+    const top = async (Rotation: number, format: Container["Format"]) =>
+      (await outputsFor(source({ Width: 1920, Height: 1080, Rotation }, { format }))).sizes[0];
+    const upright = [1080, 1920];
+    const level = [1920, 1080];
+    expect(await top(90, "mp4")).toEqual(upright);
+    expect(await top(270, "quicktime")).toEqual(upright);
+    expect(await top(91, "mp4")).toEqual(upright);
+    expect(await top(180, "mp4")).toEqual(level);
+    expect(await top(45, "mp4")).toEqual(level);
+    expect(await top(90, "matroska")).toEqual(level);
   });
 
   it("asks for no audio when the source has none", async () => {
@@ -831,6 +894,75 @@ describe("MediaConvertVideoHost", () => {
     ]);
     expect(second).toEqual(first);
     expect(ctx.client.jobs.size).toBe(1);
+  });
+
+  describe("a call that gets no answer", () => {
+    const KEY = `${STORAGE_KEY}#1766484000000-job001`;
+    let server: Server;
+
+    beforeEach(async () => {
+      vi.stubEnv("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE");
+      vi.stubEnv("AWS_SECRET_ACCESS_KEY", "aws-secret-example");
+      server = createServer(() => {});
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      server.closeAllConnections();
+      server.close();
+    });
+
+    function silent() {
+      const { port } = server.address() as AddressInfo;
+      const storage = new MemoryStorage();
+      storage.objects.add(STORAGE_KEY);
+      const config = { ...CONFIG, endpoint: `http://127.0.0.1:${port}` };
+      return { storage, host: new MediaConvertVideoHost(config, storage, { timeoutMs: 30 }) };
+    }
+
+    it("is given up and named, without a secret", async () => {
+      const { storage, host } = silent();
+      const errors = [
+        [await host.status(video(KEY)).catch((e: unknown) => e), "GetJob"],
+        [await host.uploaded(video(STORAGE_KEY)).catch((e: unknown) => e), "ListJobs"],
+        [await host.check().catch((e: unknown) => e), "ListJobs"],
+        [await host.remove(KEY).catch((e: unknown) => e), "GetJob"],
+      ] as const;
+      for (const [error, operation] of errors) {
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toBe(`MediaConvert timed out: ${operation}`);
+        const shown = inspect(error, { depth: 10 });
+        for (const secret of ["aws-secret-example", "AKIDEXAMPLE", SECRET]) {
+          expect(shown).not.toContain(secret);
+        }
+      }
+      expect(storage.objects.size).toBe(0);
+    });
+  });
+
+  it("the lookup gives up a page that is not answered in time", async () => {
+    const hanging = build({}, 20);
+    const send = hanging.client.send.bind(hanging.client);
+    let answered = 0;
+    hanging.client.send = async (command, options?: { abortSignal?: AbortSignal }) => {
+      if (!(command instanceof ListJobsCommand)) {
+        return send(command);
+      }
+      if (answered > 0) {
+        answered -= 1;
+        return send(command);
+      }
+      return new Promise((_, reject) => {
+        options!.abortSignal!.addEventListener("abort", () => reject(awsError("AbortError", 0)));
+      });
+    };
+    await expect(started(hanging)).rejects.toThrow("MediaConvert timed out: ListJobs");
+    expect(hanging.client.sent(CreateJobCommand)).toEqual([]);
+
+    answered = 1;
+    await started(hanging);
+    expect(hanging.client.sent(CreateJobCommand)).toHaveLength(1);
   });
 
   it("an error other than not found is thrown", async () => {

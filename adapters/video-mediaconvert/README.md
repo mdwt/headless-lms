@@ -254,11 +254,12 @@ With them AWS tells the API at once.
 ## Job template
 
 Without a template the host reads the original's size and tracks, then encodes
-H.264 with AAC audio at 1080p, 720p and 480p, in 6 second segments. It leaves out
-the heights above the original's and always keeps 480p. The width follows the
-original, a phone video is turned the way it was filmed, and a video without
-sound gets no audio. When the size cannot be read, the host asks for one stream
-at the original's size.
+H.264 with AAC audio in 6 second segments. The top quality is the original's own
+size, with its shorter side at most 1080. Below it come 720 and 480, as far as
+they are smaller than the original's shorter side. Nothing is scaled up, so a
+640x360 video gets one quality. A phone video is turned the way it was filmed,
+and a video without sound gets no audio. When the size cannot be read, the host
+asks for one stream at the original's size.
 
 With `jobTemplate` the template decides the encoding, the acceleration, the
 priority and the queue, and its outputs are used as they are, whatever the
@@ -272,3 +273,26 @@ HLS output group.
 
 **Other output groups keep the template's own destination.** Every video of every
 organization is written to that same place, and deleting a video never clears it.
+
+**A silent video fails on a template whose outputs ask for audio.** MediaConvert
+ends the job with error 1021, and the admin sees the video as failed with a
+message such as "No audio frames decoded on [selector-(Audio Selector
+1)-track-1-drc]". Leave the template out, or upload the video with an audio track.
+
+## Troubleshooting
+
+A video that MediaConvert cannot encode becomes `failed`, with the error code and
+message of the job.
+
+| Error | Means                                                                                                                                                                                                         | Do                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1021  | MediaConvert found no audio in the file, and the job asked for it. This happens with a template that asks for audio, and with a silent file whose tracks could not be read before the job.                    | Upload the video with an audio track, or export it again as an MP4.                                                           |
+| 1040  | The job's settings do not fit the file, for example "Invalid resolution [640 x 1159], only even values are supported". Without a template this happens when the file's size could not be read before the job. | Export the video again as an H.264 MP4 with an even width and height, and upload that. With a template, correct its settings. |
+
+`MediaConvert timed out: <operation>` in the API's log means that AWS did not
+answer a request within 10 seconds, or did not accept a connection within 5. The
+AWS SDK tries again before the error is logged. A `client` that you pass to the
+host yourself keeps its own timeouts.
+
+`The API's AWS credentials may not call mediaconvert:ListJobs` at startup means
+that the policy in [step 3](#3-the-apis-credentials) is not in place.

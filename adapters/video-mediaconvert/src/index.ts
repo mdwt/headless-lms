@@ -42,7 +42,8 @@ const MAX_PUT_BYTES = 5 * 1024 ** 3;
 const REMOVES_AT_ONCE = 25;
 const JOBS_PER_PAGE = 20;
 const LOOKUP_PAGES = 25;
-const LOOKUP_LIMIT_MS = 10_000;
+const TIMEOUT_MS = 10_000;
+const CONNECTION_TIMEOUT_MS = 5_000;
 const CDN_URL = /^https?:\/\/[^/?#]+\/v$/;
 const EVENTS_KEY_HEADER = "x-video-events-key";
 const JOB_EVENT = "MediaConvert Job State Change";
@@ -61,7 +62,7 @@ export interface MediaConvertConfig {
 }
 
 export interface MediaConvertClientLike {
-  send(command: unknown): Promise<unknown>;
+  send(command: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown>;
 }
 
 interface RunningJob {
@@ -74,6 +75,7 @@ export class MediaConvertVideoHost implements VideoHost {
   readonly notification?: (request: VideoNotificationRequest) => Promise<VideoNotification | null>;
   private readonly client: MediaConvertClientLike;
   private readonly now: () => Date;
+  private readonly timeoutMs: number;
   private readonly cdnUrl: string;
 
   constructor(
@@ -82,13 +84,21 @@ export class MediaConvertVideoHost implements VideoHost {
     deps: {
       client?: MediaConvertClientLike;
       now?: () => Date;
+      timeoutMs?: number;
     } = {},
   ) {
+    this.timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
     this.client =
       deps.client ??
       (new MediaConvertClient({
         region: config.region,
         ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+        requestHandler: {
+          connectionTimeout: CONNECTION_TIMEOUT_MS,
+          requestTimeout: this.timeoutMs,
+          socketTimeout: this.timeoutMs,
+          throwOnRequestTimeout: true,
+        },
       }) as MediaConvertClientLike);
     this.now = deps.now ?? (() => new Date());
     this.cdnUrl = config.cdnUrl.replace(/\/+$/, "");
@@ -141,7 +151,8 @@ export class MediaConvertVideoHost implements VideoHost {
     const settings = template
       ? templateSettings(template, files)
       : builtInSettings(await this.probe(files.input), files);
-    const { Job: job } = (await this.client.send(
+    const { Job: job } = await this.send<CreateJobCommandOutput>(
+      "CreateJob",
       new CreateJobCommand({
         ...jobOptions(template, this.config.queue),
         Role: this.config.roleArn,
@@ -149,7 +160,7 @@ export class MediaConvertVideoHost implements VideoHost {
         UserMetadata: { orgId: video.orgId, assetId: video.assetId },
         Settings: settings,
       }),
-    )) as CreateJobCommandOutput;
+    );
     if (!job?.Id) {
       throw new Error(`MediaConvert returned no job id for ${storageKey}`);
     }
@@ -212,7 +223,7 @@ export class MediaConvertVideoHost implements VideoHost {
   async check(): Promise<void> {
     await this.template();
     try {
-      await this.client.send(new ListJobsCommand({ MaxResults: 1 }));
+      await this.send("ListJobs", new ListJobsCommand({ MaxResults: 1 }));
     } catch (cause) {
       if (!isRefused(cause)) {
         throw cause;
@@ -244,6 +255,7 @@ export class MediaConvertVideoHost implements VideoHost {
       return null;
     }
     const answer = await this.find<GetJobTemplateCommandOutput>(
+      "GetJobTemplate",
       new GetJobTemplateCommand({ Name: name }),
     );
     if (!answer?.JobTemplate) {
@@ -262,9 +274,10 @@ export class MediaConvertVideoHost implements VideoHost {
 
   private async probe(fileUrl: string): Promise<VideoSource> {
     try {
-      const { ProbeResults } = (await this.client.send(
+      const { ProbeResults } = await this.send<ProbeCommandOutput>(
+        "Probe",
         new ProbeCommand({ InputFiles: [{ FileUrl: fileUrl }] }),
-      )) as ProbeCommandOutput;
+      );
       return videoSource(ProbeResults?.[0]?.Container);
     } catch (error) {
       if (isUnreadableFile(error)) {
@@ -275,7 +288,7 @@ export class MediaConvertVideoHost implements VideoHost {
   }
 
   private async job(id: string): Promise<Job | null> {
-    const answer = await this.find<GetJobCommandOutput>(new GetJobCommand({ Id: id }));
+    const answer = await this.find<GetJobCommandOutput>("GetJob", new GetJobCommand({ Id: id }));
     return answer?.Job ?? null;
   }
 
@@ -285,31 +298,44 @@ export class MediaConvertVideoHost implements VideoHost {
   ): AsyncGenerator<string> {
     const [, orgId, , assetId] = storageKey.split("/");
     const queue = lookupQueue(template, this.config.queue);
-    const deadline = this.now().getTime() + LOOKUP_LIMIT_MS;
+    const signal = AbortSignal.timeout(this.timeoutMs);
+    let answered = false;
+    const deadline = this.now().getTime() + this.timeoutMs;
     for (const status of ["SUBMITTED", "PROGRESSING"] as const) {
       let nextToken: string | undefined;
       for (let page = 0; page < LOOKUP_PAGES; page += 1) {
         if (this.now().getTime() >= deadline) {
           return;
         }
-        const { Jobs, NextToken } = (await this.client.send(
-          new ListJobsCommand({
-            Status: status,
-            Order: "DESCENDING",
-            MaxResults: JOBS_PER_PAGE,
-            ...(queue ? { Queue: queue } : {}),
-            ...(nextToken ? { NextToken: nextToken } : {}),
-          }),
-        )) as ListJobsCommandOutput;
-        for (const { Id, UserMetadata } of Jobs ?? []) {
+        let answer: ListJobsCommandOutput;
+        try {
+          answer = await this.send<ListJobsCommandOutput>(
+            "ListJobs",
+            new ListJobsCommand({
+              Status: status,
+              Order: "DESCENDING",
+              MaxResults: JOBS_PER_PAGE,
+              ...(queue ? { Queue: queue } : {}),
+              ...(nextToken ? { NextToken: nextToken } : {}),
+            }),
+            signal,
+          );
+        } catch (error) {
+          if (answered && signal.aborted) {
+            return;
+          }
+          throw error;
+        }
+        answered = true;
+        for (const { Id, UserMetadata } of answer.Jobs ?? []) {
           if (Id && UserMetadata?.orgId === orgId && UserMetadata?.assetId === assetId) {
             yield Id;
           }
         }
-        if (!NextToken) {
+        nextToken = answer.NextToken;
+        if (!nextToken) {
           break;
         }
-        nextToken = NextToken;
       }
     }
   }
@@ -347,16 +373,33 @@ export class MediaConvertVideoHost implements VideoHost {
 
   private async cancel(id: string, cancels: Map<string, unknown>): Promise<void> {
     try {
-      await this.client.send(new CancelJobCommand({ Id: id }));
+      await this.send("CancelJob", new CancelJobCommand({ Id: id }));
       cancels.set(id, undefined);
     } catch (cause) {
       cancels.set(id, cause);
     }
   }
 
-  private async find<T>(command: unknown): Promise<T | null> {
+  private async send<T>(
+    operation: string,
+    command: unknown,
+    abortSignal?: AbortSignal,
+  ): Promise<T> {
     try {
-      return (await this.client.send(command)) as T;
+      return (await (abortSignal
+        ? this.client.send(command, { abortSignal })
+        : this.client.send(command))) as T;
+    } catch (cause) {
+      if (abortSignal?.aborted || (cause as Error | undefined)?.name === "TimeoutError") {
+        throw new Error(`MediaConvert timed out: ${operation}`, { cause });
+      }
+      throw cause;
+    }
+  }
+
+  private async find<T>(operation: string, command: unknown): Promise<T | null> {
+    try {
+      return await this.send<T>(operation, command);
     } catch (error) {
       if (isNotFound(error)) {
         return null;

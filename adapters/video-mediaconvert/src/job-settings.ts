@@ -14,12 +14,12 @@ export interface VideoSource {
 }
 
 const AUDIO_SELECTOR = "Audio Selector 1";
-const LADDER = [
-  { height: 1080, maxBitrate: 5_000_000 },
-  { height: 720, maxBitrate: 2_800_000 },
-  { height: 480, maxBitrate: 1_400_000 },
+const STEPS = [
+  { side: 1080, maxBitrate: 5_000_000 },
+  { side: 720, maxBitrate: 2_800_000 },
+  { side: 480, maxBitrate: 1_400_000 },
 ];
-
+const TOP = STEPS[0]!;
 const TURNED_CONTAINERS = ["mp4", "quicktime"];
 
 export function videoSource(container: Container | undefined): VideoSource {
@@ -74,15 +74,28 @@ interface Rendition {
 
 function renditions(source: VideoSource["size"]): Rendition[] {
   if (!source) {
-    return [{ name: "source", size: null, maxBitrate: LADDER[0]!.maxBitrate }];
+    return [{ name: "source", size: null, maxBitrate: TOP.maxBitrate }];
   }
-  return LADDER.filter(
-    ({ height }, index) => height <= source.height || index === LADDER.length - 1,
-  ).map(({ height, maxBitrate }) => ({
-    name: `${height}p`,
-    size: { Width: 2 * Math.round((source.width * height) / source.height / 2), Height: height },
-    maxBitrate,
+  const shorter = Math.min(source.width, source.height);
+  const top = evenAtMost(Math.min(shorter, TOP.side));
+  const scaled = (side: number, length: number) =>
+    Math.min(2 * Math.round((length * side) / shorter / 2), evenAtMost(length));
+  return [top, ...STEPS.map(({ side }) => side).filter((side) => side < top)].map((side) => ({
+    name: `${side}p`,
+    size: { Width: scaled(side, source.width), Height: scaled(side, source.height) },
+    maxBitrate: maxBitrateOf(side),
   }));
+}
+
+function evenAtMost(length: number): number {
+  return 2 * Math.floor(length / 2);
+}
+
+function maxBitrateOf(side: number): number {
+  const above = STEPS.filter((step) => step.side >= side).at(-1) ?? TOP;
+  const below = STEPS.find((step) => step.side < side) ?? { side: 0, maxBitrate: 0 };
+  const share = (side ** 2 - below.side ** 2) / (above.side ** 2 - below.side ** 2);
+  return Math.round(below.maxBitrate + share * (above.maxBitrate - below.maxBitrate));
 }
 
 function output({ name, size, maxBitrate }: Rendition, hasAudio: boolean): Output {
