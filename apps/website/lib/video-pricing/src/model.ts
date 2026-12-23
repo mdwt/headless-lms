@@ -60,7 +60,6 @@ export const SIZE_MODEL = {
   ],
   segmentsPerMinute: 10,
   uploadPartMb: 8,
-  uploadPartsCountedAtMbps: 8,
   originRequestPercent: 10,
 } as const;
 
@@ -236,7 +235,6 @@ interface Usage {
   renditionsGbPerMinute: Exact;
   streamedGbPerMinute: Exact;
   uploadParts: Exact;
-  uploadMbps: number;
   viewers: PricingInputs["viewers"];
 }
 
@@ -283,11 +281,10 @@ function usageOf(inputs: PricingInputs): Usage {
       ),
     ),
     uploadParts: newMinutes
-      .times(gbPerMinute(SIZE_MODEL.uploadPartsCountedAtMbps))
+      .times(uploadGbPerMinute)
       .times(1000)
       .over(SIZE_MODEL.uploadPartMb)
       .roundedUp(),
-    uploadMbps: inputs.uploadMbps,
     viewers: inputs.viewers,
   };
 }
@@ -415,12 +412,10 @@ function perMillionAfterFree(
 function s3Requests(usage: Usage, requests: Exact, segmentWrites: number | Exact): Line {
   const writes = usage.uploadParts.plus(segmentWrites);
   const reads = requests.times(SIZE_MODEL.originRequestPercent).over(100);
-  const { uploadPartsCountedAtMbps: counted } = SIZE_MODEL;
-  const basis = usage.uploadMbps === counted ? "" : `, counted at ${counted} Mbps,`;
   return {
     category: "requests",
     label: "S3 requests",
-    formula: `${count(reads)} reads ÷ 1,000 × ${money(S3.readsPerThousand)} + ${count(writes)} writes${basis} ÷ 1,000 × ${money(S3.writesPerThousand)}`,
+    formula: `${count(reads)} reads ÷ 1,000 × ${money(S3.readsPerThousand)} + ${count(writes)} writes ÷ 1,000 × ${money(S3.writesPerThousand)}`,
     cost: reads
       .over(1000)
       .times(S3.readsPerThousand)
@@ -494,7 +489,7 @@ function finish(usage: Usage, draft: Draft): BackendEstimate {
       plan: totalOf("plan"),
     },
     plan: draft.plan ?? null,
-    perStudent: per(usage.students, 4),
+    perStudent: per(usage.students, 3),
     perThousandMinutesDelivered: per(usage.deliveredMinutes.over(1000), 3),
     steps: lines.map((line) => ({
       label: line.label,
@@ -544,11 +539,28 @@ function s3CloudFront(usage: Usage, billing: PricingInputs["cloudFrontBilling"])
   });
 }
 
+function r2Operations(
+  label: string,
+  unit: string,
+  quantity: Exact,
+  free: number,
+  pricePerMillion: number,
+): Line {
+  const billable = atLeast(0, quantity.minus(free));
+  return {
+    category: "requests",
+    label,
+    formula: billable.isAbove(0)
+      ? `(${count(quantity)} − ${count(free)} free) ÷ 1,000,000, rounded up, × ${money(pricePerMillion)}`
+      : insideFree(quantity, unit, free),
+    cost: billable.over(1_000_000).roundedUp().times(pricePerMillion),
+  };
+}
+
 function r2(usage: Usage): BackendEstimate {
   const { storedMinutes, uploadGbPerMinute, deliveredMinutes: reads } = usage;
   const gb = storedMinutes.times(uploadGbPerMinute).roundedUp();
   const billableGb = atLeast(0, gb.minus(R2.freeStorageGb));
-  const readMillions = atLeast(0, reads.minus(R2.freeReads)).over(1_000_000).roundedUp();
   return finish(usage, {
     id: "r2",
     name: "Cloudflare R2",
@@ -566,14 +578,8 @@ function r2(usage: Usage): BackendEstimate {
           : `${sizeFormula(storedMinutes, uploadGbPerMinute)}, inside the free ${count(R2.freeStorageGb)} GB`,
         cost: billableGb.times(R2.storagePerGbMonth),
       },
-      {
-        category: "requests",
-        label: "Reads",
-        formula: readMillions.isAbove(0)
-          ? `(${count(reads)} − ${count(R2.freeReads)} free) ÷ 1,000,000, rounded up, × ${money(R2.readsPerMillion)}`
-          : insideFree(reads, "reads", R2.freeReads),
-        cost: readMillions.times(R2.readsPerMillion),
-      },
+      r2Operations("Writes", "writes", usage.uploadParts, R2.freeWrites, R2.writesPerMillion),
+      r2Operations("Reads", "reads", reads, R2.freeReads, R2.readsPerMillion),
       {
         category: "delivery",
         label: "Egress",

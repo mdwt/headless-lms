@@ -188,9 +188,9 @@ describe("estimate", () => {
   it("an upload at 4 Mbps", () => {
     const expected: Record<ScenarioId, number[]> = {
       "solo-creator": [0.28, 0.04],
-      "growing-school": [490.18, 2.59],
-      "large-academy": [10320.93, 19.8],
-      "multi-tenant-platform": [22817.42, 167.04],
+      "growing-school": [490.17, 2.59],
+      "large-academy": [10320.91, 19.8],
+      "multi-tenant-platform": [22817.23, 167.04],
     };
     for (const id of SCENARIO_IDS) {
       const rows = byId({ ...inputsOf(id), uploadMbps: 4 });
@@ -198,13 +198,65 @@ describe("estimate", () => {
     }
   });
 
-  it("counts S3 upload parts for an 8 Mbps file at every bitrate and says so in the step", () => {
-    const requestsAt = (uploadMbps: number) =>
-      byId({ ...inputsOf("growing-school"), uploadMbps })["s3-cloudfront"].steps.find(
+  it("counts upload parts at the reader's bitrate for both AWS setups", () => {
+    const writesOf = (id: BackendId, uploadMbps: number) =>
+      byId({ ...inputsOf("growing-school"), uploadMbps })[id].steps.find(
         (step) => step.label === "S3 requests",
-      );
-    expect(requestsAt(4)?.formula).toContain("1,875 writes, counted at 8 Mbps,");
-    expect(requestsAt(8)?.formula).toContain("1,875 writes ÷");
+      )?.formula;
+    expect(writesOf("s3-cloudfront", 8)).toContain("+ 1,875 writes ÷");
+    expect(writesOf("s3-cloudfront", 4)).toContain("+ 938 writes ÷");
+    expect(writesOf("mediaconvert", 8)).toContain("+ 9,375 writes ÷");
+    expect(writesOf("mediaconvert", 4)).toContain("+ 8,438 writes ÷");
+    const atHundred = byId({ ...inputsOf("multi-tenant-platform"), uploadMbps: 100 });
+    expect(atHundred["s3-cloudfront"].total).toBe(258941.69);
+  });
+
+  it("applies CloudFront's published tier above 5 PB a month in every region", () => {
+    const deliveryIn = (viewers: PricingInputs["viewers"]) =>
+      byId({
+        ...inputsOf("growing-school"),
+        students: 500_000,
+        minutesPerStudent: 200,
+        viewers,
+      })["s3-cloudfront"].breakdown.delivery;
+    expect(deliveryIn({ northAmericaEurope: 0, southeastAsia: 100, southAmerica: 0 })).toBe(
+      429140.48,
+    );
+    expect(deliveryIn({ northAmericaEurope: 0, southeastAsia: 0, southAmerica: 100 })).toBe(
+      315397.12,
+    );
+  });
+
+  it("charges R2 writes above the free million and none in the four scenarios", () => {
+    const large = byId({
+      ...inputsOf("growing-school"),
+      videos: 600_000,
+      averageMinutes: 10,
+      newMinutesPerMonth: 300_000,
+    }).r2;
+    expect(large.steps.find((step) => step.label === "Writes")).toEqual({
+      label: "Writes",
+      formula: "(2,250,000 − 1,000,000 free) ÷ 1,000,000, rounded up, × $4.50",
+      amount: 9,
+    });
+    expect(large.total).toBe(6668.82);
+    for (const id of SCENARIO_IDS) {
+      const writes = byId(inputsOf(id)).r2.steps.find((step) => step.label === "Writes");
+      expect(writes?.amount, id).toBe(0);
+      expect(writes?.formula, id).toContain("inside the free 1,000,000");
+    }
+  });
+
+  it("rounds the cost per student once", () => {
+    const row = byId({
+      ...inputsOf("growing-school"),
+      videos: 100,
+      averageMinutes: 10,
+      students: 1_120,
+      minutesPerStudent: 0,
+    }).cloudflare;
+    expect(row.total).toBe(5);
+    expect(row.perStudent).toBe(0.004);
   });
 
   it("cost per 1,000 minutes delivered", () => {

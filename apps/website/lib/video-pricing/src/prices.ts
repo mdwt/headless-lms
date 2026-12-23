@@ -63,6 +63,10 @@ export const CLOUDFRONT = {
       url: "https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/",
     },
     {
+      label: "CloudFront price list",
+      url: "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudFront/current/index.json",
+    },
+    {
       label: "CloudFront flat-rate pricing",
       url: "https://aws.amazon.com/cloudfront/pricing/",
     },
@@ -103,7 +107,8 @@ export const CLOUDFRONT = {
       { upTo: 150 * GB_PER_TB, price: 0.095 },
       { upTo: 500 * GB_PER_TB, price: 0.09 },
       { upTo: 1024 * GB_PER_TB, price: 0.08 },
-      { upTo: null, price: 0.07 },
+      { upTo: 5120 * GB_PER_TB, price: 0.07 },
+      { upTo: null, price: 0.06 },
     ],
     southAmerica: [
       { upTo: 10 * GB_PER_TB, price: 0.11 },
@@ -111,13 +116,17 @@ export const CLOUDFRONT = {
       { upTo: 150 * GB_PER_TB, price: 0.09 },
       { upTo: 500 * GB_PER_TB, price: 0.08 },
       { upTo: 1024 * GB_PER_TB, price: 0.06 },
-      { upTo: null, price: 0.05 },
+      { upTo: 5120 * GB_PER_TB, price: 0.05 },
+      { upTo: null, price: 0.04 },
     ],
     india: [
       { upTo: 10 * GB_PER_TB, price: 0.109 },
       { upTo: 50 * GB_PER_TB, price: 0.085 },
       { upTo: 150 * GB_PER_TB, price: 0.082 },
       { upTo: 500 * GB_PER_TB, price: 0.08 },
+      { upTo: 1024 * GB_PER_TB, price: 0.078 },
+      { upTo: 5120 * GB_PER_TB, price: 0.075 },
+      { upTo: null, price: 0.072 },
     ],
   } satisfies Record<string, Tier[]>,
   requestsPerTenThousand: {
