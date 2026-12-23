@@ -684,6 +684,23 @@ describe("BunnyStreamVideoHost usage", () => {
     });
   });
 
+  it("gives the same figures in any order when it reads everything", async () => {
+    const expected = {
+      org_1: { deliveredSeconds: 120, storedSeconds: null, storedBytes: 1500 },
+      org_10: { deliveredSeconds: 500, storedSeconds: null, storedBytes: 7 },
+      org_2: { deliveredSeconds: 0, storedSeconds: null, storedBytes: 0 },
+    };
+
+    for (const orgIds of [
+      ["org_1", "org_10", "org_2"],
+      ["org_2", "org_10", "org_1"],
+    ]) {
+      const { bunny, host } = seeded();
+      expect(await host.usage({ orgIds, ...period })).toEqual(expected);
+      expect(statisticsOf(bunny.requests)).toHaveLength(13);
+    }
+  });
+
   it("reports unknown watch time when an org's videos sum to zero", async () => {
     const { bunny, host } = setup();
     const unwatched = bunny.addCollection("org_1", 100);
@@ -809,7 +826,7 @@ describe("BunnyStreamVideoHost usage", () => {
         watchTimeChart: { "2026-09-30T00:00:00Z": 10 },
       });
     }
-    const usage = () => host.usage({ orgIds: ["org_1", "org_2", "org_3"], ...period });
+    const usage = (orgIds = ["org_1", "org_2", "org_3"]) => host.usage({ orgIds, ...period });
     return { bunny, sleep, usage };
   }
 
@@ -818,12 +835,36 @@ describe("BunnyStreamVideoHost usage", () => {
   it("reports null, never a partial sum, for an org whose videos were not all read in time", async () => {
     const { bunny, usage } = clocked((url) => url.searchParams.get("videoGuid") === "g3");
 
-    expect(await usage()).toEqual({
+    expect(await usage(["org_2", "org_1", "org_3"])).toEqual({
       org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
       org_2: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 200 },
       org_3: nothing,
     });
     expect(statisticsOf(bunny.requests)).toHaveLength(3);
+  });
+
+  it("reads the first orgs of the given order before the deadline", async () => {
+    const readInTime = async (orgIds: string[]) => {
+      let started = 0;
+      const { bunny, usage } = clocked((url) => {
+        started += url.pathname.endsWith("/statistics") ? 1 : 0;
+        return started === 12;
+      });
+      const answer = await usage(orgIds);
+      expect(statisticsOf(bunny.requests)).toHaveLength(12);
+      return answer;
+    };
+
+    expect(await readInTime(["org_1", "org_2", "org_3"])).toEqual({
+      org_1: { deliveredSeconds: 120, storedSeconds: null, storedBytes: 100 },
+      org_2: { deliveredSeconds: null, storedSeconds: null, storedBytes: 200 },
+      org_3: nothing,
+    });
+    expect(await readInTime(["org_2", "org_1", "org_3"])).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
+      org_2: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 200 },
+      org_3: nothing,
+    });
   });
 
   it("reports unknown watch time when the videos were not all listed in time", async () => {
@@ -887,7 +928,7 @@ describe("BunnyStreamVideoHost usage", () => {
         return broken ? new Response(null, { status: broken }) : bunny.fetch(input, init);
       }) as typeof fetch,
     });
-    const orgs = (counts: Record<string, number>) => {
+    const orgs = (counts: Record<string, number>, orgIds = Object.keys(counts)) => {
       for (const [name, count] of Object.entries(counts)) {
         const collection = bunny.addCollection(name, 100);
         for (let i = 0; i < count; i += 1) {
@@ -897,7 +938,7 @@ describe("BunnyStreamVideoHost usage", () => {
           });
         }
       }
-      return host.usage({ orgIds: Object.keys(counts), ...period });
+      return host.usage({ orgIds, ...period });
     };
     const statistics = () =>
       sent
@@ -989,6 +1030,27 @@ describe("BunnyStreamVideoHost usage", () => {
     });
     expect(new Set(statistics()).size).toBe(11);
     expect(statistics()).toHaveLength(21);
+  });
+
+  it("reads the first orgs of the given order before the tenth failed read", async () => {
+    const readBeforeFailures = (orgIds: string[]) => {
+      const { orgs } = faulty((url) => {
+        const guid = statisticsGuid(url);
+        return guid !== undefined && guid > 2 && guid <= 32 ? 500 : undefined;
+      });
+      return orgs({ org_1: 2, org_2: 30, org_3: 2 }, orgIds);
+    };
+
+    expect(await readBeforeFailures(["org_1", "org_2", "org_3"])).toEqual({
+      org_1: figures(20),
+      org_2: figures(null),
+      org_3: figures(null),
+    });
+    expect(await readBeforeFailures(["org_3", "org_2", "org_1"])).toEqual({
+      org_1: figures(null),
+      org_2: figures(null),
+      org_3: figures(20),
+    });
   });
 
   it("stops listing videos at the tenth failed read", async () => {

@@ -227,12 +227,13 @@ export class BunnyStreamVideoHost implements VideoHost {
         { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false, unlisted: false },
       ]),
     );
+    const position = new Map([...usage.keys()].map((orgId, index) => [orgId, index]));
+    const asked = collections
+      .filter(({ name }) => usage.has(name))
+      .sort((a, b) => position.get(a.name)! - position.get(b.name)!);
     const videos: { orgId: string; guid: string }[] = [];
-    for (const collection of collections) {
-      const figures = usage.get(collection.name);
-      if (!figures) {
-        continue;
-      }
+    for (const collection of asked) {
+      const figures = usage.get(collection.name)!;
       figures.storedBytes += collection.totalSize;
       const search = { collection: collection.guid };
       const listed = await unlessStopped(() =>
