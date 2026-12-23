@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import {
   DEFAULT_STATE,
+  hasEstimate,
   readState,
   writeState,
   type CalculatorState,
@@ -11,21 +12,30 @@ const WRITE_DELAY_MS = 250;
 interface Snapshot {
   state: CalculatorState;
   addressRead: boolean;
+  openedFromLink: boolean;
 }
 
-const BEFORE_ADDRESS: Snapshot = { state: DEFAULT_STATE, addressRead: false };
+const BEFORE_ADDRESS: Snapshot = {
+  state: DEFAULT_STATE,
+  addressRead: false,
+  openedFromLink: false,
+};
 
 function createStore() {
   const listeners = new Set<(snapshot: Snapshot) => void>();
   let state = DEFAULT_STATE;
+  let openedFromLink: boolean | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const show = (next: CalculatorState) => {
     state = next;
-    listeners.forEach((listener) => listener({ state, addressRead: true }));
+    listeners.forEach((listener) =>
+      listener({ state, addressRead: true, openedFromLink: openedFromLink ?? false }),
+    );
   };
 
   const load = () => {
+    openedFromLink ??= hasEstimate(window.location.search);
     show(window.location.search ? readState(window.location.search) : DEFAULT_STATE);
   };
 

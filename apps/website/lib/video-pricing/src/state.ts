@@ -126,6 +126,11 @@ export const PARAM_NAMES: string[] = Object.values(PARAMS);
 
 const FROM_EXAMPLE = "example";
 
+export function hasEstimate(search: string): boolean {
+  const params = new URLSearchParams(search);
+  return PARAM_NAMES.some((name) => params.has(name));
+}
+
 function readNumber(params: URLSearchParams, name: string, limit: Limit, fallback: number): number {
   const raw = params.get(name);
   const value = Number(raw);

@@ -51,7 +51,7 @@ const WEEKS_PER_MONTH = 52 / 12;
 const neverChanges = () => () => {};
 
 export function VideoPricingCalculator() {
-  const { state, addressRead, setState, link } = useCalculatorState();
+  const { state, addressRead, openedFromLink, setState, link } = useCalculatorState();
   const prerendered = useSyncExternalStore(
     neverChanges,
     () => false,
@@ -158,7 +158,10 @@ export function VideoPricingCalculator() {
         <Assumptions state={state} onChange={setState} />
       </div>
 
-      <div className="group-data-waiting/estimate:invisible">
+      <div
+        key={openedFromLink ? "link" : "example"}
+        className="group-data-waiting/estimate:invisible"
+      >
         <noscript>
           <p className="mt-5 text-[14px] leading-[1.5] text-body">
             This is the growing school example. The calculator needs JavaScript to change it or to

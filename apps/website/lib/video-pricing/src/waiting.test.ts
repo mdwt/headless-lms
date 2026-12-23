@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STATE, writeState } from "./state";
+import { DEFAULT_STATE, hasEstimate, writeState } from "./state";
 import { WAIT_FOR_ADDRESS } from "./waiting";
 
 function waitsOn(search: string): boolean {
@@ -19,5 +19,11 @@ describe("WAIT_FOR_ADDRESS", () => {
   it("leaves it on screen for any other address", () => {
     expect(waitsOn("")).toBe(false);
     expect(waitsOn("?utm_source=newsletter")).toBe(false);
+  });
+
+  it("waits on the same addresses the calculator opens as a link", () => {
+    for (const search of ["", "?utm_source=newsletter", "?videos=10", "?utm_source=a&sea=20"]) {
+      expect(hasEstimate(search), search).toBe(waitsOn(search));
+    }
   });
 });
