@@ -75,23 +75,52 @@ export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
 }
 ```
 
-In `main.ts`, add the imports, then construct the storage adapter and load the config above the call to `createContainer`. The host takes the storage adapter and its bucket. `storageConfig` is your [`S3StorageConfig`](/docs/adapters/storage/s3).
+The host also needs the [S3 storage adapter](/docs/adapters/storage/s3), in place of the MinIO adapter a scaffolded project wires. Load its config in `config.ts` too:
+
+```ts title="config.ts"
+import type { S3StorageConfig } from "@headless-lms/adapter-storage-s3";
+
+export function loadS3StorageConfig(): S3StorageConfig {
+  const required = (name: string): string => {
+    const value = process.env[name];
+    if (!value) {
+      throw new Error(`${name} is not set`);
+    }
+    return value;
+  };
+  return {
+    region: required("STORAGE_REGION"),
+    bucket: required("STORAGE_BUCKET"),
+    publicBaseUrl: required("STORAGE_PUBLIC_URL"),
+    accessKeyId: process.env.STORAGE_ACCESS_KEY || undefined,
+    secretAccessKey: process.env.STORAGE_SECRET_KEY || undefined,
+    uploadExpirySeconds: Number(process.env.STORAGE_UPLOAD_EXPIRY || 300),
+  };
+}
+```
+
+A scaffolded project's `.env` holds MinIO values under these names. Set them for your S3 bucket, and remove the two key lines to use the default AWS credential chain. CloudFront links and S3-compatible stores take [more fields](/docs/adapters/storage/s3#environment-variables).
+
+In `main.ts`, add the imports, then construct the storage adapter and load the MediaConvert config above the call to `createContainer`:
 
 ```ts title="main.ts"
 import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
 import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert";
-import { loadMediaConvertConfig } from "./config.js";
+import { loadMediaConvertConfig, loadS3StorageConfig } from "./config.js";
 
-const storage = new S3StorageAdapter(storageConfig);
-const mediaConvert = loadMediaConvertConfig(storageConfig.bucket);
+const s3Config = loadS3StorageConfig();
+const storage = new S3StorageAdapter(s3Config);
+const mediaConvert = loadMediaConvertConfig(s3Config.bucket);
 ```
 
-Then add the `video:` line to the `adapters` of that call, with `storage` as the line beside it:
+In the `adapters` of that call, **replace** the scaffold's `storage: storageConfig && new MinioStorageAdapter(storageConfig),` line with these two:
 
 ```ts title="main.ts"
 storage,
 video: new MediaConvertVideoHost(mediaConvert, storage),
 ```
+
+Do not keep the MinIO line. With two `storage` keys the typecheck fails, but `dev` and `build` do not typecheck: if the MinIO line comes last, the server starts, uploads go to MinIO and MediaConvert reads the S3 bucket. Then delete what the scaffold no longer uses: the `MinioStorageAdapter` import, the `storageConfig` constant and `loadStorageConfig`.
 
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
