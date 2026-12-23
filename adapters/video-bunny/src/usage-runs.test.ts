@@ -35,6 +35,28 @@ function randomFrom(seed: number): () => number {
   };
 }
 
+const unusable = [
+  () => new Response(null, { status: 500 }),
+  () => new Response(null, { status: 400 }),
+  () => new Response(null, { status: 404 }),
+  () => new Response("<html>"),
+  () => Response.json(null),
+];
+const unusableStatistics = [
+  ...unusable,
+  () => Response.json({ watchTimeChart: { "30/09/2026": 1 } }),
+  () => Response.json({ viewsChart: {} }),
+];
+const unusableList = [
+  ...unusable,
+  () => Response.json({ totalItems: 1, items: [null] }),
+  () => Response.json({ items: [] }),
+];
+const shortList = (totalItems: number) => [
+  () => Response.json({ totalItems, items: [] }),
+  () => Response.json({ totalItems, items: null }),
+];
+
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 async function randomRun(random: () => number) {
@@ -80,6 +102,7 @@ async function randomRun(random: () => number) {
   let refused = false;
   let ended = false;
   let laterPageLost = false;
+  let cutShort = false;
 
   function checkStart(call: string, collection: RunCollection) {
     const ahead = collections.filter((other) => position(other) < position(collection));
@@ -131,7 +154,7 @@ async function randomRun(random: () => number) {
     }
     if (random() < refusalRate) {
       refused = true;
-      return new Response(null, { status: 403 });
+      return new Response(null, { status: random() < 0.5 ? 401 : 403 });
     }
     if (random() < faultRate) {
       const failures = attempts.get(call)! + 1;
@@ -146,9 +169,16 @@ async function randomRun(random: () => number) {
           laterPageLost ||= page > 1;
         }
       }
-      return listed !== null && random() < 0.3
-        ? Response.json({ totalItems: 1, items: [null] })
-        : new Response(null, { status: 500 });
+      const total = collection!.videos.length;
+      const faults =
+        listed === null
+          ? unusableStatistics
+          : [...unusableList, ...(total > 0 ? shortList(total) : [])];
+      const fault = upTo(faults.length);
+      if (listed !== null && fault >= unusableList.length) {
+        cutShort = true;
+      }
+      return faults[fault]!();
     }
     answered.add(call);
     if (video !== null) {
@@ -219,6 +249,7 @@ async function randomRun(random: () => number) {
   return {
     violations: [...violations],
     laterPageLost,
+    cutShort,
     outcome: refused ? "refused" : gaveUp >= 10 ? "failed" : stopped ? "late" : "complete",
   };
 }
@@ -228,10 +259,12 @@ it("keeps the limits and the order of the orgs over random runs", async () => {
   const outcomes: Record<string, number> = {};
   const violations: Record<string, number> = {};
   let laterPagesLost = 0;
+  let listsCutShort = 0;
   for (let run = 0; run < RUNS; run += 1) {
     const result = await randomRun(random);
     outcomes[result.outcome] = (outcomes[result.outcome] ?? 0) + 1;
     laterPagesLost += result.laterPageLost ? 1 : 0;
+    listsCutShort += result.cutShort ? 1 : 0;
     for (const violation of result.violations) {
       violations[violation] = (violations[violation] ?? 0) + 1;
     }
@@ -239,6 +272,7 @@ it("keeps the limits and the order of the orgs over random runs", async () => {
 
   expect(violations).toEqual({});
   expect(laterPagesLost).toBeGreaterThan(100);
+  expect(listsCutShort).toBeGreaterThan(100);
   for (const outcome of ["refused", "failed", "late", "complete"]) {
     expect(outcomes[outcome]).toBeGreaterThan(100);
   }

@@ -277,6 +277,22 @@ describe("BunnyStreamVideoHost", () => {
     expect(bunny.requests[1]!.body).toEqual({ name: "org_1" });
   });
 
+  it("createUpload creates the collection when the search ends before its count", async () => {
+    for (const items of [[], null]) {
+      const { bunny } = setup();
+      const host = new BunnyStreamVideoHost(CONFIG, {
+        fetch: (async (input: string | URL | Request, init?: RequestInit) =>
+          new URL(String(input)).searchParams.has("search")
+            ? json({ totalItems: 1, items })
+            : bunny.fetch(input, init)) as typeof fetch,
+      });
+
+      await host.createUpload(CONTRACT_UPLOAD);
+
+      expect(bunny.collections).toHaveLength(1);
+    }
+  });
+
   it("createUpload creates the video and returns a tus creation ticket", async () => {
     const { bunny, host } = setup();
     const collection = bunny.addCollection("org_1");
@@ -656,6 +672,11 @@ describe("BunnyStreamVideoHost usage", () => {
     return context;
   }
 
+  const statisticsGuid = (url: URL) =>
+    url.pathname.endsWith("/statistics")
+      ? Number(url.searchParams.get("videoGuid")!.slice(1))
+      : undefined;
+
   const statisticsOf = (requests: Recorded[]) =>
     requests.filter((r) => r.url.pathname === "/library/1234/statistics");
 
@@ -750,14 +771,6 @@ describe("BunnyStreamVideoHost usage", () => {
       org_1: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 101 },
     });
     expect(read.sort()).toEqual(["g1", "g2"]);
-  });
-
-  it("throws on a watch time key it cannot date", async () => {
-    const { bunny, host } = setup();
-    const collection = bunny.addCollection("org_1");
-    bunny.addVideo({ collectionId: collection.guid, watchTimeChart: { "30/09/2026": 10 } });
-
-    await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow("30/09/2026");
   });
 
   it("usage waits and retries when Bunny answers 429", async () => {
@@ -1031,7 +1044,7 @@ describe("BunnyStreamVideoHost usage", () => {
   });
 
   function faulty(
-    fault: (url: URL) => number | "network" | undefined,
+    fault: (url: URL) => number | "network" | Response | undefined,
     options: { pageSize?: number } = {},
   ) {
     const bunny = fakeBunny(options);
@@ -1045,6 +1058,9 @@ describe("BunnyStreamVideoHost usage", () => {
         const broken = fault(url);
         if (broken === "network") {
           throw new TypeError("fetch failed");
+        }
+        if (broken instanceof Response) {
+          return broken;
         }
         return broken ? new Response(null, { status: broken }) : bunny.fetch(input, init);
       }) as typeof fetch,
@@ -1182,6 +1198,141 @@ describe("BunnyStreamVideoHost usage", () => {
     });
   }
 
+  const refusedReads: Record<string, () => Response> = {
+    "a 400": () => new Response(null, { status: 400 }),
+    "a 404": () => new Response(null, { status: 404 }),
+    "a 422": () => new Response(null, { status: 422 }),
+    "a body that is not JSON": () => new Response("<html>"),
+    "a body that is null": () => json(null),
+  };
+
+  it("gives only the orgs up whose answers cannot be used", async () => {
+    const { orgs, sent } = faulty((url) => {
+      if (url.searchParams.get("collection") === "col-1") {
+        return 400;
+      }
+      const guid = statisticsGuid(url);
+      if (guid === 3) {
+        return new Response("<html>");
+      }
+      return guid === 5 ? json({ watchTimeChart: { "30/09/2026": 10 } }) : undefined;
+    });
+
+    expect(await orgs({ org_1: 2, org_2: 2, org_3: 2, org_4: 2, org_5: 2 })).toEqual({
+      org_1: figures(null, null),
+      org_2: figures(null),
+      org_3: figures(null),
+      org_4: figures(20),
+      org_5: figures(20),
+    });
+    expect(sent).toHaveLength(1 + 5 + 8 + 3);
+  });
+
+  for (const [name, answer] of Object.entries({
+    ...refusedReads,
+    "an unknown watch time key": () => json({ watchTimeChart: { "30/09/2026": 10 } }),
+    "a watch time key that is no date": () => json({ watchTimeChart: { "2026-13-41": 10 } }),
+    "watch time that is no number": () => json({ watchTimeChart: { "2026-09-30": "10" } }),
+    "a watch time chart that is a list": () => json({ watchTimeChart: [] }),
+    "no watch time chart": () => json({ viewsChart: {} }),
+  })) {
+    it(`gives only its org's delivered figure up for statistics with ${name}`, async () => {
+      const { orgs, sleep, statistics } = faulty((url) =>
+        statisticsGuid(url) === 3 ? answer() : undefined,
+      );
+
+      expect(await orgs({ org_1: 2, org_2: 2, org_3: 2 })).toEqual({
+        org_1: figures(20),
+        org_2: figures(null),
+        org_3: figures(20),
+      });
+      expect(statistics().filter((guid) => guid === "g3")).toHaveLength(2);
+      expect(sleep.mock.calls).toEqual([[1000]]);
+    });
+  }
+
+  const unreadablePages: Record<string, () => Response> = {
+    ...refusedReads,
+    "no count": () => json({ items: [{ guid: "g9" }] }),
+    "an empty page before the count is reached": () => json({ totalItems: 5, items: [] }),
+    "items that are null before the count is reached": () => json({ totalItems: 5, items: null }),
+  };
+
+  for (const [name, answer] of Object.entries(unreadablePages)) {
+    for (const page of ["1", "2"]) {
+      it(`gives both figures of an org up for ${name} on page ${page} of its videos`, async () => {
+        const { orgs, sent, sleep } = faulty(
+          (url) =>
+            url.searchParams.get("collection") === "col-2" && url.searchParams.get("page") === page
+              ? answer()
+              : undefined,
+          { pageSize: 3 },
+        );
+
+        expect(await orgs({ org_1: 5, org_2: 5, org_3: 5 })).toEqual({
+          org_1: figures(50),
+          org_2: figures(null, null),
+          org_3: figures(50),
+        });
+        const asked = sent.filter((url) => url.searchParams.get("collection") === "col-2");
+        expect(asked.map((url) => url.searchParams.get("page"))).toEqual(
+          page === "1" ? ["1", "1"] : ["1", "2", "2"],
+        );
+        expect(sleep.mock.calls).toEqual([[1000]]);
+      });
+    }
+
+    it(`fails for ${name} in the list of collections, after one retry`, async () => {
+      const { orgs, sent } = faulty((url) =>
+        url.pathname.endsWith("/collections") ? answer() : undefined,
+      );
+
+      await expect(orgs({ org_1: 1 })).rejects.toThrow();
+      expect(sent).toHaveLength(2);
+    });
+  }
+
+  it("keeps the figures when the retry of an empty page brings its videos", async () => {
+    let empty = 1;
+    const { orgs } = faulty(
+      (url) =>
+        url.searchParams.get("collection") === "col-1" &&
+        url.searchParams.get("page") === "2" &&
+        empty-- > 0
+          ? json({ totalItems: 5, items: [] })
+          : undefined,
+      { pageSize: 3 },
+    );
+
+    expect(await orgs({ org_1: 5 })).toEqual({ org_1: figures(50) });
+  });
+
+  it("stops at the tenth answer that cannot be used", async () => {
+    const answers = Object.values(refusedReads);
+    const { orgs, statistics, lists } = faulty((url) => {
+      const guid = statisticsGuid(url);
+      if (guid !== undefined && guid > 1) {
+        return answers[guid % answers.length]!();
+      }
+      return url.searchParams.get("collection") === "col-2"
+        ? json({ totalItems: 5, items: [] })
+        : undefined;
+    });
+
+    expect(await orgs({ org_1: 1, org_2: 5, org_3: 30, org_4: 2 })).toEqual({
+      org_1: figures(10),
+      org_2: figures(null, null),
+      org_3: figures(null),
+      org_4: figures(null),
+    });
+    expect(lists().length).toBeLessThanOrEqual(5);
+    const times = new Map<string, number>();
+    for (const guid of statistics()) {
+      times.set(guid, (times.get(guid) ?? 0) + 1);
+    }
+    expect([...times.values()].filter((count) => count === 2)).toHaveLength(9);
+  });
+
   it("fails when the list of collections cannot be read, after one retry", async () => {
     const sent: string[] = [];
     const host = new BunnyStreamVideoHost(CONFIG, {
@@ -1207,7 +1358,10 @@ describe("BunnyStreamVideoHost usage", () => {
 
   for (const [path, status] of [
     ["/collections", 401],
+    ["/collections", 403],
+    ["/videos", 401],
     ["/videos", 403],
+    ["/statistics", 401],
     ["/statistics", 403],
   ] as const) {
     it(`throws at once on ${status} from ${path}`, async () => {
@@ -1296,11 +1450,6 @@ describe("BunnyStreamVideoHost usage", () => {
       );
     }
   });
-
-  const statisticsGuid = (url: URL) =>
-    url.pathname.endsWith("/statistics")
-      ? Number(url.searchParams.get("videoGuid")!.slice(1))
-      : undefined;
 
   for (const failures of [6, 9]) {
     it(`reads five at a time again after ${failures} failed reads`, async () => {
@@ -1437,20 +1586,15 @@ describe("BunnyStreamVideoHost usage", () => {
   });
 
   const fatalAnswers: Record<string, { answer: () => Response; error: string }> = {
+    "a 401": { answer: () => new Response(null, { status: 401 }), error: "answered 401" },
     "a 403": { answer: () => new Response(null, { status: 403 }), error: "answered 403" },
     "a 403 whose body never ends": {
       answer: () => new Response(new ReadableStream(), { status: 403 }),
       error: "answered 403",
     },
-    "a 400": { answer: () => new Response(null, { status: 400 }), error: "answered 400" },
-    "a body that is not JSON": { answer: () => new Response("<html>"), error: "JSON" },
-    "an unknown watch time key": {
-      answer: () => json({ watchTimeChart: { "30/09/2026": 10 } }),
-      error: "30/09/2026",
-    },
   };
 
-  async function fatalOnLastAttempt(videos: number, holder: number, answer: () => Response) {
+  async function answeredOnLastAttempt(videos: number, holder: number, answer: () => Response) {
     const sent: number[] = [];
     let respond = () => {};
     const bunny = fakeBunny();
@@ -1487,7 +1631,7 @@ describe("BunnyStreamVideoHost usage", () => {
 
   for (const [name, { answer, error }] of Object.entries(fatalAnswers)) {
     it(`sends no waiting retry after ${name} on a last attempt`, async () => {
-      const { sent, usage, respond } = await fatalOnLastAttempt(22, 21, answer);
+      const { sent, usage, respond } = await answeredOnLastAttempt(22, 21, answer);
       expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
 
       respond();
@@ -1499,7 +1643,7 @@ describe("BunnyStreamVideoHost usage", () => {
     });
 
     it(`starts no waiting video after ${name} on a last attempt`, async () => {
-      const { sent, usage, respond } = await fatalOnLastAttempt(30, 11, answer);
+      const { sent, usage, respond } = await answeredOnLastAttempt(30, 11, answer);
       expect(sent).toHaveLength(9 * 2 + 1 + 2);
 
       respond();
@@ -1508,6 +1652,18 @@ describe("BunnyStreamVideoHost usage", () => {
 
       expect(sent).toHaveLength(9 * 2 + 1 + 2);
       expect(Math.max(...sent)).toBe(11);
+    });
+  }
+
+  for (const [name, answer] of Object.entries(refusedReads)) {
+    it(`counts ${name} on a last attempt as the tenth failed read`, async () => {
+      const { sent, usage, respond } = await answeredOnLastAttempt(22, 21, answer);
+
+      respond();
+      expect(await usage).toEqual({ org_1: figures(null) });
+      await settled();
+
+      expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
     });
   }
 });

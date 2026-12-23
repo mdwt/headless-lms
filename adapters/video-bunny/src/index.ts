@@ -90,12 +90,6 @@ const ERROR_LEVEL = 3;
 
 class ReadStopped extends Error {}
 
-class UnreadableList extends Error {
-  constructor(operation: string) {
-    super(`Bunny Stream answered a list that cannot be read: ${operation}`);
-  }
-}
-
 function delay(ms: number, stopped?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const end = () => {
@@ -134,7 +128,7 @@ function listItems<T>(items: unknown, operation: string): T[] {
     return [];
   }
   if (!Array.isArray(items) || items.some((item) => typeof item?.guid !== "string")) {
-    throw new UnreadableList(operation);
+    throw new Error(`Bunny Stream answered a list that cannot be read: ${operation}`);
   }
   return items as T[];
 }
@@ -347,18 +341,25 @@ export class BunnyStreamVideoHost implements VideoHost {
     });
     const firstDay = from.toISOString().slice(0, 10);
     const sum = (body: unknown) => {
-      const { watchTimeChart } = body as { watchTimeChart?: Record<string, number> | null };
-      return Object.entries(watchTimeChart ?? {})
-        .filter(([bucket]) => {
-          if (!/^\d{4}-\d{2}-\d{2}/.test(bucket)) {
+      const { watchTimeChart: chart } = body as { watchTimeChart?: Record<string, number> | null };
+      if (typeof chart !== "object" || Array.isArray(chart)) {
+        throw new Error("Bunny Stream answered statistics without a watch time chart");
+      }
+      return Object.entries(chart ?? {})
+        .filter(([bucket, seconds]) => {
+          const day = bucket.slice(0, 10);
+          const start = Date.parse(`${day}T00:00:00Z`);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(start)) {
             throw new Error(`Bunny Stream answered the unknown watch time key ${bucket}`);
           }
-          const day = bucket.slice(0, 10);
-          return day >= firstDay && Date.parse(`${day}T00:00:00Z`) < to.getTime();
+          if (typeof seconds !== "number") {
+            throw new Error(`Bunny Stream answered no number for the watch time of ${bucket}`);
+          }
+          return day >= firstDay && start < to.getTime();
         })
         .reduce((total, [, seconds]) => total + seconds, 0);
     };
-    return this.throttled(`/statistics?${query}`, read, sum, 0);
+    return this.throttled(`/statistics?${query}`, read, sum);
   }
 
   private async collectionFor(orgId: string): Promise<string> {
@@ -391,8 +392,13 @@ export class BunnyStreamVideoHost implements VideoHost {
         ...filter,
       });
       const { items, totalItems } = await this.throttled(`${path}?${query}`, read, (body) => {
-        const { items, totalItems } = body as Page<T>;
-        return { items: listItems<T>(items, read.operation), totalItems };
+        const { items: answered, totalItems } = body as Page<T>;
+        const items = listItems<T>(answered, read.operation);
+        const short = items.length === 0 && seen < totalItems;
+        if (read.budget && (typeof totalItems !== "number" || short)) {
+          throw new Error(`Bunny Stream answered a list without all its items: ${read.operation}`);
+        }
+        return { items, totalItems };
       });
       const unseen = items.filter(({ guid }) => !yielded.has(guid) && yielded.add(guid));
       seen += items.length;
@@ -404,41 +410,23 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
   }
 
-  private async throttled<T>(
-    path: string,
-    read: Read,
-    parse: (body: unknown) => T,
-    missing?: T,
-  ): Promise<T> {
+  private async throttled<T>(path: string, read: Read, parse: (body: unknown) => T): Promise<T> {
     const { operation, deadline, budget } = read;
     const failuresBefore = budget?.failures ?? 0;
-    const orFatal = <R>(judge: () => R): R | { fatal: unknown } => {
-      try {
-        return judge();
-      } catch (error) {
-        if (error instanceof UnreadableList) {
-          throw error;
-        }
-        budget?.stop();
-        return { fatal: error };
-      }
-    };
     const judge: Judge<Verdict<T>> = {
-      status: (response) =>
-        orFatal(() => {
-          if (response.status === 429 || (budget && response.status >= 500)) {
-            return { busy: response };
-          }
-          if (response.status === 404 && missing !== undefined) {
-            return { value: missing };
-          }
-          if (response.status === 401 || response.status === 403) {
-            throw new Error(`Bunny Stream answered ${response.status}: ${operation}`);
-          }
-          this.ok(response);
-          return undefined;
-        }),
-      body: (_, text) => orFatal(() => ({ value: parse(JSON.parse(text)) })),
+      status: (response) => {
+        const { status, ok } = response;
+        if (status === 401 || status === 403) {
+          budget?.stop();
+          return { fatal: new Error(`Bunny Stream answered ${status}: ${operation}`) };
+        }
+        if (status === 429 || (budget && !ok)) {
+          return { busy: response };
+        }
+        this.ok(response);
+        return undefined;
+      },
+      body: (_, text) => ({ value: parse(JSON.parse(text)) }),
     };
     let throttles = 0;
     let retried = false;

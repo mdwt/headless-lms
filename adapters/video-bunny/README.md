@@ -114,9 +114,10 @@ returns within 10 minutes: it starts no request in the last 10 seconds of that
 time, and waits at most 5 seconds before repeating a request.
 
 A `null` figure means unknown, not zero, and a partial sum is never reported.
-A read that fails with a network error, a timeout, a 5xx or a list without
-readable items is repeated once, and one Bunny answers with 429 up to five times.
-When it still fails:
+A read fails with a network error, a timeout, a 5xx, or an answer that cannot be
+used: a 4xx other than 401, 403 and 429, a body that is not JSON or has an
+unexpected shape, or a list that ends before the count Bunny gave. It is repeated
+once, and one Bunny answers with 429 up to five times. When it still fails:
 
 - a video's statistics: the org that owns the video gets `deliveredSeconds`
   `null`, and the other orgs keep their figures;
@@ -124,12 +125,13 @@ When it still fails:
 - the list of the library's collections: `usage` fails, and the day has no
   figures for this host.
 
-A 401 or 403 fails `usage` at once, because the key cannot read the library. A
-run stops early after ten failed reads, or past the deadline: every figure it
-has not finished is `null`, and if the collections were not all listed, that is
-both figures of every org. Close to that limit it reads fewer videos at a time
-until one succeeds, then five again. `deliveredSeconds` is also `null` for an
-org with videos whose watch time sums to zero, as described above.
+A 401 or 403 to any request fails `usage` at once, because the key cannot read
+the library. Apart from the list of collections, nothing else fails the whole
+call. A run stops early after ten failed reads, or past the deadline: every
+figure it has not finished is `null`, and if the collections were not all
+listed, that is both figures of every org. Close to that limit it reads fewer
+videos at a time until one succeeds, then five again. `deliveredSeconds` is also
+`null` for an org with videos whose watch time sums to zero, as described above.
 
 The orgs are taken in the order they are given and an earlier org's videos are
 read first, so an org with more videos than one run can read never gets a
