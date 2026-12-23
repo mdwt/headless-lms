@@ -1,20 +1,13 @@
-/**
- * Editor media uploads, wired to the same flow the media library uses: register
- * the asset, send its bytes, confirm, and for a hosted video wait until its host
- * has encoded it. The editor gets the file only once it can be shown.
- *
- * The returned URL is the staff library URL the asset carries, for display in
- * the editing session. The durable reference is the returned asset `id`, which
- * the editor persists on the media node; later reads of the activity serve its
- * URL in `files`.
- */
-
 import { unstable_rethrow } from "next/navigation";
 import type { EditorMediaKind, UploadedEditorFile } from "@headless-lms/editor";
 
-import { uploadToLibrary, waitUntilReady } from "@/app/(dashboard)/media/upload-to-storage";
-import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
+
+import {
+  uploadToLibrary,
+  waitUntilReady,
+} from "../../../../../../(dashboard)/media/upload-to-storage";
+import { isRefusal, UNREACHABLE, type Refusal } from "../../../../../../../lib/api/refusal";
 
 interface EditorUploadOptions {
   kind: EditorMediaKind;
@@ -47,7 +40,7 @@ export async function uploadEditorFile(
     if (opts.signal?.aborted) return new Promise<never>(() => {});
     throw new Error(UNREACHABLE);
   });
-  if (isRefusal(asset)) throw new Error(asset.refused);
+  if (isRefusal(asset)) throw Object.assign(new Error(asset.refused), { code: asset.code });
   if (!asset.url || !asset.delivery) {
     throw new Error(`${file.name} is in the library, but it can't be opened right now`);
   }

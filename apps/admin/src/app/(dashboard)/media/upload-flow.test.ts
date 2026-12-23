@@ -2,7 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
-import { contentTypeOf, sendToLibrary, waitForVideo, type UploadFlowDeps } from "./upload-flow";
+import { ApiError } from "../../../lib/api/http";
+import type { Refusal } from "../../../lib/api/refusal";
+
+import {
+  contentTypeOf,
+  sendFailureText,
+  sendToLibrary,
+  STILL_PROCESSING,
+  waitForVideo,
+  type UploadFlowDeps,
+} from "./upload-flow";
 
 function asset(patch: Partial<Asset> = {}): Asset {
   return {
@@ -43,18 +53,22 @@ function deps(patch: Partial<UploadFlowDeps> = {}) {
     upload: vi.fn(patch.upload ?? (async () => undefined)),
     confirm: vi.fn(patch.confirm ?? (async () => asset({ status: "ready" }))),
     read: vi.fn(patch.read ?? (async () => asset({ status: "ready" }))),
+    remove: vi.fn(patch.remove ?? (async () => null)),
     sleep: vi.fn(patch.sleep ?? (async () => undefined)),
   } satisfies UploadFlowDeps;
 }
 
-function reads(...answers: (Asset | { refused: string } | Error)[]) {
+function answers(...list: (Asset | Refusal | Error)[]) {
   return async () => {
-    const next = answers.shift();
-    if (!next) throw new Error("read more often than expected");
+    const next = list.shift();
+    if (!next) throw new Error("asked more often than expected");
     if (next instanceof Error) throw next;
     return next;
   };
 }
+
+const down: Refusal = { refused: "Bad gateway", status: 502 };
+const busy: Refusal = { refused: "Too many requests", status: 429 };
 
 const clip = new File(["12345"], "clip.mp4", { type: "video/mp4" });
 
@@ -106,14 +120,13 @@ describe("sendToLibrary", () => {
     for (const ticket of [TUS_TICKET, chunked]) {
       const d = deps({ request: async () => ticket });
       const onProgress = vi.fn();
-      const { signal } = new AbortController();
-      await sendToLibrary(clip, { onProgress, signal }, d);
+      await sendToLibrary(clip, { onProgress }, d);
 
       expect(d.upload).toHaveBeenCalledTimes(1);
       const [file, given, options] = d.upload.mock.calls[0]!;
       expect(file).toBe(clip);
       expect(given).toBe(ticket);
-      expect(options).toEqual({ onProgress, signal });
+      expect(options).toEqual({ onProgress });
       expect(d.put).not.toHaveBeenCalled();
     }
   });
@@ -140,70 +153,115 @@ describe("sendToLibrary", () => {
     });
   });
 
-  it("confirms once after the bytes are sent", async () => {
-    for (const ticket of [PUT_TICKET, TUS_TICKET]) {
-      const order: string[] = [];
-      const send = async () => {
+  it("confirms a storage file after its bytes are sent", async () => {
+    const order: string[] = [];
+    const ready = asset({ status: "ready", host: "storage" });
+    const d = deps({
+      put: async () => {
         await new Promise((resolve) => setTimeout(resolve, 1));
         order.push("sent");
-      };
-      const processing = asset({ status: "processing" });
-      const d = deps({
-        request: async () => ticket,
-        put: send,
-        upload: send,
-        confirm: async () => {
-          order.push("confirmed");
-          return processing;
-        },
-      });
-
-      expect(await sendToLibrary(clip, {}, d)).toBe(processing);
-      expect(order).toEqual(["sent", "confirmed"]);
-      expect(d.confirm).toHaveBeenCalledWith("ast_1");
-      expect(d.read).not.toHaveBeenCalled();
-    }
-  });
-
-  it("a refused register and a failed upload come back as a refusal", async () => {
-    const refused = deps({ request: async () => ({ refused: "No room" }) });
-    expect(await sendToLibrary(clip, {}, refused)).toEqual({ refused: "No room" });
-    expect(refused.put).not.toHaveBeenCalled();
-    expect(refused.confirm).not.toHaveBeenCalled();
-
-    const failedPut = deps({ put: async () => Promise.reject(new Error("PUT failed")) });
-    expect(await sendToLibrary(clip, {}, failedPut)).toEqual({ refused: "PUT failed" });
-    expect(failedPut.confirm).not.toHaveBeenCalled();
-
-    const failedTus = deps({
-      request: async () => TUS_TICKET,
-      upload: async () => Promise.reject(new Error("The host refused the upload (413)")),
-    });
-    expect(await sendToLibrary(clip, {}, failedTus)).toEqual({
-      refused: "The host refused the upload (413)",
-    });
-    expect(failedTus.confirm).not.toHaveBeenCalled();
-  });
-
-  it("an upload that was stopped rejects instead of reading as a failure", async () => {
-    const stop = new AbortController();
-    const left = new Error("left");
-    const d = deps({
-      request: async () => TUS_TICKET,
-      upload: async () => {
-        stop.abort(left);
-        throw left;
+      },
+      confirm: async () => {
+        order.push("confirmed");
+        return ready;
       },
     });
-    await expect(sendToLibrary(clip, { signal: stop.signal }, d)).rejects.toBe(left);
+
+    expect(await sendToLibrary(clip, {}, d)).toBe(ready);
+    expect(order).toEqual(["sent", "confirmed"]);
+    expect(d.confirm).toHaveBeenCalledWith("ast_1");
+  });
+
+  it("leaves the confirm of a hosted video to the wait", async () => {
+    const d = deps({ request: async () => TUS_TICKET });
+    expect(await sendToLibrary(clip, {}, d)).toBe(TUS_TICKET.asset);
     expect(d.confirm).not.toHaveBeenCalled();
+  });
+
+  it("confirms a storage file again after a lost confirm, and gives up after three", async () => {
+    const ready = asset({ status: "ready", host: "storage" });
+    const recovers = deps({ confirm: answers(new Error("Failed to fetch"), down, ready) });
+    expect(await sendToLibrary(clip, {}, recovers)).toBe(ready);
+    expect(recovers.sleep.mock.calls.map(([ms]) => ms)).toEqual([5000, 10000]);
+
+    const lost = deps({ confirm: answers(down, busy, down) });
+    expect(await sendToLibrary(clip, {}, lost)).toEqual({
+      refused: "We couldn't reach the server. Try again in a moment.",
+    });
+    expect(lost.remove).not.toHaveBeenCalled();
+  });
+
+  it("returns a refused confirm of a storage file at once", async () => {
+    const forbidden = { refused: "Not allowed", status: 403 };
+    const d = deps({ confirm: answers(forbidden) });
+    expect(await sendToLibrary(clip, {}, d)).toBe(forbidden);
+    expect(d.sleep).not.toHaveBeenCalled();
+  });
+
+  it("returns a refused register and sends nothing", async () => {
+    const d = deps({ request: async () => ({ refused: "No room" }) });
+    expect(await sendToLibrary(clip, {}, d)).toEqual({ refused: "No room" });
+    expect(d.put).not.toHaveBeenCalled();
+    expect(d.confirm).not.toHaveBeenCalled();
+    expect(d.remove).not.toHaveBeenCalled();
+  });
+
+  it("deletes the asset it registered when the bytes could not be sent", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fail = async () => Promise.reject(new Error("internal words"));
+    for (const d of [
+      deps({ put: fail }),
+      deps({ request: async () => TUS_TICKET, upload: fail }),
+      deps({ put: fail, remove: async () => ({ refused: "Not allowed", status: 403 }) }),
+      deps({ put: fail, remove: async () => Promise.reject(new Error("Failed to fetch")) }),
+    ]) {
+      expect(await sendToLibrary(clip, {}, d)).toEqual({
+        refused: "The file could not be sent. Upload it again.",
+      });
+      expect(d.remove.mock.calls).toEqual([["ast_1"]]);
+      expect(d.confirm).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("sendFailureText", () => {
+  it("says the connection was lost when nothing answered", () => {
+    const text = "The connection was lost while the file was being sent. Upload it again.";
+    expect(sendFailureText(new ApiError(0, "Couldn't reach storage"))).toBe(text);
+    expect(
+      sendFailureText(
+        Object.assign(new Error("tus: failed to upload chunk at offset 0"), {
+          originalResponse: null,
+        }),
+      ),
+    ).toBe(text);
+  });
+
+  it("says what to do about a refused upload, without the host's words", () => {
+    const large = "The file is too large to upload. Upload a smaller one.";
+    const refused =
+      "The upload was refused, which can happen when it takes too long. Upload the file again.";
+    expect(sendFailureText(new ApiError(413, "x"))).toBe(large);
+    expect(sendFailureText(new ApiError(403, "x"))).toBe(refused);
+    expect(
+      sendFailureText(new Error("Cloudflare Stream refused the upload (413): Entity too large")),
+    ).toBe(large);
+    expect(sendFailureText(new Error("Cloudflare Stream refused the upload (410): gone"))).toBe(
+      refused,
+    );
+  });
+
+  it("keeps any other error's words to itself", () => {
+    expect(sendFailureText(new Error("the frontend and VIDEO_HOST do not match"))).toBe(
+      "The file could not be sent. Upload it again.",
+    );
   });
 });
 
 describe("waitForVideo", () => {
   it("waits 5 seconds, then 10, then every 15 while the asset is processing", async () => {
     const ready = asset({ status: "ready" });
-    const d = deps({ read: reads(asset(), asset(), asset(), ready) });
+    const d = deps({ read: answers(asset(), asset(), asset(), ready) });
     const { signal } = new AbortController();
 
     expect(await waitForVideo(asset(), { signal }, d)).toBe(ready);
@@ -218,7 +276,7 @@ describe("waitForVideo", () => {
   it("reports the processing stage first and then each new percent", async () => {
     const onStage = vi.fn();
     const d = deps({
-      read: reads(
+      read: answers(
         asset({ processingPercent: 40 }),
         asset({ processingPercent: 40 }),
         asset({ processingPercent: 65 }),
@@ -248,7 +306,7 @@ describe("waitForVideo", () => {
   it("returns the reason when the asset fails", async () => {
     const failed = asset({ status: "failed", failureReason: "The file is not a video" });
     expect(await waitForVideo(failed, {}, deps())).toEqual({ refused: "The file is not a video" });
-    expect(await waitForVideo(asset(), {}, deps({ read: reads(failed) }))).toEqual({
+    expect(await waitForVideo(asset(), {}, deps({ read: answers(failed) }))).toEqual({
       refused: "The file is not a video",
     });
     expect(
@@ -256,15 +314,47 @@ describe("waitForVideo", () => {
     ).toEqual({ refused: "The video could not be processed." });
   });
 
-  it("keeps reading a video its host has not seen yet", async () => {
+  it("confirms while the video is pending and reads once it is processing", async () => {
+    const calls: string[] = [];
     const pending = asset({ status: "pending" });
     const ready = asset({ status: "ready" });
+    const confirms = [pending, pending, asset()];
+    const d = deps({
+      confirm: async () => {
+        calls.push("confirm");
+        return confirms.shift()!;
+      },
+      read: async () => {
+        calls.push("read");
+        return ready;
+      },
+      sleep: async (ms) => {
+        calls.push(`sleep ${ms}`);
+      },
+    });
     const onStage = vi.fn();
-    const d = deps({ read: reads(pending, asset(), ready) });
 
     expect(await waitForVideo(pending, { onStage }, d)).toBe(ready);
+    expect(calls).toEqual([
+      "confirm",
+      "sleep 5000",
+      "confirm",
+      "sleep 10000",
+      "confirm",
+      "sleep 15000",
+      "read",
+    ]);
     expect(onStage.mock.calls).toEqual([["processing", null]]);
-    expect(d.read).toHaveBeenCalledTimes(3);
+  });
+
+  it("confirms a sent video even when its view was left, and then stops", async () => {
+    const left = new Error("left");
+    const d = deps({ confirm: async () => asset() });
+    await expect(
+      waitForVideo(asset({ status: "pending" }), { signal: AbortSignal.abort(left) }, d),
+    ).rejects.toBe(left);
+    expect(d.confirm).toHaveBeenCalledTimes(1);
+    expect(d.sleep).not.toHaveBeenCalled();
   });
 
   it("refuses a file that never reached storage, which only a new upload can move", async () => {
@@ -289,25 +379,56 @@ describe("waitForVideo", () => {
   });
 
   it("passes the status it knows to each read", async () => {
-    const d = deps({ read: reads(asset(), asset({ status: "ready" })) });
-    await waitForVideo(asset({ status: "pending" }), {}, d);
+    const d = deps({ read: answers(asset(), asset({ status: "ready" })) });
+    await waitForVideo(asset(), {}, d);
     expect(d.read.mock.calls).toEqual([
-      ["ast_1", "pending"],
+      ["ast_1", "processing"],
       ["ast_1", "processing"],
     ]);
   });
 
-  it("returns a refused read, and gives up only on the third read in a row that is lost", async () => {
-    expect(await waitForVideo(asset(), {}, deps({ read: reads({ refused: "Gone" }) }))).toEqual({
-      refused: "Gone",
-    });
-
-    const lost = new Error("Failed to fetch");
+  it.each([
+    ["cannot be sent", new Error("Failed to fetch")],
+    ["is answered with a server error", down],
+    ["is answered with 429", busy],
+  ])("tries again after a read or a confirm that %s", async (_, lost) => {
     const ready = asset({ status: "ready" });
-    const recovers = deps({ read: reads(lost, lost, asset(), lost, lost, ready) });
-    expect(await waitForVideo(asset(), {}, recovers)).toBe(ready);
 
-    const down = deps({ read: reads(lost, lost, lost) });
-    await expect(waitForVideo(asset(), {}, down)).rejects.toBe(lost);
+    const reading = deps({ read: answers(lost, lost, asset(), lost, lost, ready) });
+    expect(await waitForVideo(asset(), {}, reading)).toBe(ready);
+
+    const confirming = deps({ confirm: answers(lost, lost, ready) });
+    expect(await waitForVideo(asset({ status: "pending" }), {}, confirming)).toBe(ready);
+    expect(confirming.sleep.mock.calls.map(([ms]) => ms)).toEqual([5000, 10000]);
+  });
+
+  it("after three lost answers in a row says the video is in the library, not that it failed", async () => {
+    const gaveUp = {
+      refused: "The video is in the library and still processing.",
+      code: STILL_PROCESSING,
+    };
+    const lost = new Error("Failed to fetch");
+
+    const reading = deps({ read: answers(lost, down, busy) });
+    expect(await waitForVideo(asset(), {}, reading)).toEqual(gaveUp);
+    expect(reading.read).toHaveBeenCalledTimes(3);
+
+    const confirming = deps({ confirm: answers(down, down, down) });
+    expect(await waitForVideo(asset({ status: "pending" }), {}, confirming)).toEqual(gaveUp);
+    expect(confirming.confirm).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [403, "You no longer have access to this video."],
+    [404, "This video is no longer in the library."],
+  ])("ends at once on a %i", async (status, refused) => {
+    const answer = { refused: "Raw words", status };
+
+    const reading = deps({ read: answers(answer) });
+    expect(await waitForVideo(asset(), {}, reading)).toEqual({ refused });
+
+    const confirming = deps({ confirm: answers(answer) });
+    expect(await waitForVideo(asset({ status: "pending" }), {}, confirming)).toEqual({ refused });
+    expect(confirming.sleep).not.toHaveBeenCalled();
   });
 });

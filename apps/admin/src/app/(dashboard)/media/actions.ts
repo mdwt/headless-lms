@@ -67,11 +67,7 @@ export async function requestUploadAction(meta: UploadMeta): Promise<UploadTicke
   return refusableValue(async () => Assets.requestUpload(meta, await authHeaders()));
 }
 
-/**
- * Step 3 of upload: confirm so the API captures the final size/content-type. A
- * hosted video comes back `processing`, or `pending` when its host has not seen
- * the bytes yet.
- */
+/** Step 3 of upload: confirm so the API captures the final size/content-type. */
 export async function confirmAssetAction(id: string): Promise<Asset | Refusal> {
   return refusableValue(async () => {
     const asset = await Assets.confirmAsset({ assetId: id }, await authHeaders());

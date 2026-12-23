@@ -12,7 +12,12 @@ import { ApiError } from "@/lib/api/http";
 import type { Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
-import { confirmAssetAction, getAssetAction, requestUploadAction } from "./actions";
+import {
+  confirmAssetAction,
+  deleteAssetAction,
+  getAssetAction,
+  requestUploadAction,
+} from "./actions";
 import { sendToLibrary, waitForVideo, type UploadFlowDeps } from "./upload-flow";
 
 /**
@@ -60,6 +65,7 @@ const deps: UploadFlowDeps = {
   upload,
   confirm: confirmAssetAction,
   read: getAssetAction,
+  remove: deleteAssetAction,
   sleep,
 };
 
@@ -69,7 +75,6 @@ export function uploadToLibrary(
     contentId?: string;
     asFile?: boolean;
     onProgress?: (fraction: number) => void;
-    signal?: AbortSignal;
   } = {},
 ): Promise<Asset | Refusal> {
   return sendToLibrary(file, options, deps);

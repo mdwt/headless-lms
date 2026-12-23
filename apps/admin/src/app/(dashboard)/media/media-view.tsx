@@ -11,7 +11,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { CheckCircle2, Loader2, Search, Upload, UploadCloud, X } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Search, Upload, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
@@ -28,9 +28,10 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
-import { deleteAssetAction } from "./actions";
+import { deleteAssetAction, getAssetAction } from "./actions";
+import { copyLink, freshLink } from "./asset-link";
 import { anyProcessing, keepReadyRows } from "./asset-state";
-import { readDelay } from "./upload-flow";
+import { readDelay, STILL_PROCESSING } from "./upload-flow";
 import { uploadToLibrary, waitUntilReady } from "./upload-to-storage";
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
@@ -46,7 +47,8 @@ interface UploadItem {
   name: string;
   progress: number;
   percent: number | null;
-  status: "uploading" | "processing" | "done" | "error";
+  reason: string | null;
+  status: "uploading" | "processing" | "later" | "done" | "error";
 }
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
@@ -124,12 +126,12 @@ function MediaViewInner({
     const id = `u${seq.current++}`;
     const signal = leaveSignal();
     const fail = (description: string) => {
-      patchUpload(id, { status: "error" });
+      patchUpload(id, { status: "error", reason: description });
       toast.error("Upload failed", { description });
     };
     setUploads((list) => [
       ...list,
-      { id, name: file.name, progress: 0, percent: null, status: "uploading" },
+      { id, name: file.name, progress: 0, percent: null, reason: null, status: "uploading" },
     ]);
     try {
       const sent = await uploadToLibrary(file, {
@@ -142,7 +144,11 @@ function MediaViewInner({
             signal,
           });
       if (isRefusal(asset)) {
-        fail(asset.refused);
+        if (asset.code === STILL_PROCESSING) {
+          patchUpload(id, { status: "later", reason: asset.refused });
+        } else {
+          fail(asset.refused);
+        }
         return;
       }
       patchUpload(id, { progress: 1, status: "done" });
@@ -275,12 +281,11 @@ function MediaViewInner({
                 }}
                 onCopyLink={async (a) => {
                   try {
-                    if (!a.url) throw new Error("No link");
-                    await navigator.clipboard.writeText(a.url);
+                    await copyLink(freshLink(a.id, "url", getAssetAction));
                     toast.success("Link copied");
                   } catch (e) {
                     unstable_rethrow(e);
-                    toast.error("Couldn't copy link");
+                    toast.error("Couldn't copy link", { description: (e as Error).message });
                   }
                 }}
                 onDelete={canDelete ? (a) => setToDelete(a) : undefined}
@@ -406,6 +411,8 @@ function UploadTray({
                 <CheckCircle2 className="size-4 text-success" />
               ) : u.status === "error" ? (
                 <X className="size-4 text-danger" />
+              ) : u.status === "later" ? (
+                <Clock className="size-4 text-ink-4" />
               ) : (
                 <Loader2 className="size-4 animate-spin text-ink-4" />
               )}
@@ -425,7 +432,16 @@ function UploadTray({
                   {u.percent === null ? "Processing" : `Processing ${u.percent}%`}
                 </p>
               )}
-              {u.status === "error" && <p className="text-xs text-danger">Failed</p>}
+              {u.reason && (
+                <p
+                  className={cn(
+                    "text-xs text-pretty break-words",
+                    u.status === "error" ? "text-danger" : "text-ink-3",
+                  )}
+                >
+                  {u.reason}
+                </p>
+              )}
             </div>
             {u.status !== "uploading" && (
               <button

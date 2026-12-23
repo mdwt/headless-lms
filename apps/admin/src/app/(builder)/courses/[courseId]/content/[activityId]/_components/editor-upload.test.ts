@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  uploadToLibrary,
+  waitUntilReady,
+} from "../../../../../../(dashboard)/media/upload-to-storage";
+
+import { uploadEditorFile } from "./editor-upload";
+
+vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined }));
+vi.mock("../../../../../../(dashboard)/media/upload-to-storage", () => ({
+  uploadToLibrary: vi.fn(),
+  waitUntilReady: vi.fn(),
+}));
+
+const file = new File([new Uint8Array(4)], "clip.mp4", { type: "video/mp4" });
+const pending = { id: "ast_1", status: "pending" };
+const ready = {
+  id: "ast_1",
+  status: "ready",
+  url: "https://play.test/m.m3u8",
+  delivery: "hls",
+};
+
+const send = vi.mocked(uploadToLibrary);
+const wait = vi.mocked(waitUntilReady);
+
+beforeEach(() => {
+  send.mockReset().mockResolvedValue(pending as never);
+  wait.mockReset().mockResolvedValue(ready as never);
+});
+
+describe("uploadEditorFile", () => {
+  it.each([
+    ["file", true],
+    ["video", false],
+    ["image", false],
+    ["audio", false],
+  ] as const)("sends a %s block's file with asFile %s", async (kind, asFile) => {
+    await uploadEditorFile("crs_1", file, { kind });
+    expect(send.mock.calls[0]![1]).toMatchObject({ contentId: "crs_1", asFile });
+  });
+
+  it("gives the editor the link and the delivery of the ready asset", async () => {
+    expect(await uploadEditorFile("crs_1", file, { kind: "video" })).toEqual({
+      id: "ast_1",
+      name: "clip.mp4",
+      size: 4,
+      type: "video/mp4",
+      url: "https://play.test/m.m3u8",
+      delivery: "hls",
+    });
+  });
+
+  it("reports uploading first and hands the later stages and the signal to the wait", async () => {
+    const onStage = vi.fn();
+    const { signal } = new AbortController();
+    send.mockImplementation(async () => {
+      expect(onStage.mock.calls).toEqual([["uploading"]]);
+      return pending as never;
+    });
+    wait.mockImplementation(async (asset, options) => {
+      expect(asset).toBe(pending);
+      expect(options?.signal).toBe(signal);
+      options?.onStage?.("processing", 37);
+      return ready as never;
+    });
+
+    await uploadEditorFile("crs_1", file, { kind: "video", onStage, signal });
+
+    expect(onStage.mock.calls).toEqual([["uploading"], ["processing", 37]]);
+  });
+
+  it("rejects with the reason of a refused upload and does not wait", async () => {
+    send.mockResolvedValue({ refused: "No room" });
+    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toThrow("No room");
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("carries the code that says the video is in the library", async () => {
+    wait.mockResolvedValue({ refused: "Still processing.", code: "still_processing" });
+    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toMatchObject({
+      message: "Still processing.",
+      code: "still_processing",
+    });
+  });
+
+  it("rejects when the ready asset has no link", async () => {
+    wait.mockResolvedValue({ ...ready, url: null } as never);
+    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toThrow(
+      "clip.mp4 is in the library, but it can't be opened right now",
+    );
+  });
+});
