@@ -67,13 +67,14 @@ export interface MediaConvertClientLike {
   send(command: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown>;
 }
 
-interface RunningJob {
+interface LeftJob {
   id: string;
   cause: unknown;
 }
 
 interface StoppedJobs {
-  running: RunningJob[];
+  running: LeftJob[];
+  unread: LeftJob[];
   ruledOut: boolean;
   lookupError?: unknown;
 }
@@ -222,12 +223,16 @@ export class MediaConvertVideoHost implements VideoHost {
 
   async remove(key: string): Promise<void> {
     const { storageKey, folder, jobId } = parseKey(key);
-    const [stopped] = await Promise.allSettled([this.stopJobs(storageKey, jobId)]);
+    const { running, unread, ruledOut, lookupError } = await this.stopJobs(storageKey, jobId);
     await this.removeFolder(folder);
-    if (stopped.status === "rejected") {
-      throw stopped.reason;
+    if (unread.length > 0) {
+      const ids = [...running, ...unread].map((job) => job.id).join(", ");
+      const { cause } = unread[0]!;
+      throw new Error(
+        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} may still be running and may write output back to ${folder}hls/. ${messageOf(cause)}`,
+        { cause },
+      );
     }
-    const { running, ruledOut, lookupError } = stopped.value;
     if (running.length > 0) {
       const ids = running.map((job) => job.id).join(", ");
       const { cause } = running[0]!;
@@ -383,16 +388,21 @@ export class MediaConvertVideoHost implements VideoHost {
         : this.cancelRunning(storageKey, cancels),
     ]);
     if (lookup.status === "rejected") {
-      return { running: [], ruledOut: false, lookupError: lookup.reason };
+      return { running: [], unread: [], ruledOut: false, lookupError: lookup.reason };
     }
-    const running: RunningJob[] = [];
-    for (const [id, cause] of cancels) {
-      const job = await this.job(id);
-      if (job && !hasEnded(job)) {
-        running.push({ id, cause });
+    const running: LeftJob[] = [];
+    const unread: LeftJob[] = [];
+    for (const [id, refusal] of cancels) {
+      try {
+        const job = await this.job(id);
+        if (job && !hasEnded(job)) {
+          running.push({ id, cause: refusal });
+        }
+      } catch (cause) {
+        unread.push({ id, cause });
       }
     }
-    return { running, ruledOut: lookup.value.readAll || cancels.size > 0 };
+    return { running, unread, ruledOut: lookup.value.readAll || cancels.size > 0 };
   }
 
   private async cancelRunning(

@@ -1201,11 +1201,15 @@ describe("MediaConvertVideoHost", () => {
         [await host.status(video(KEY)).catch((e: unknown) => e), "GetJob"],
         [await host.uploaded(video(STORAGE_KEY)).catch((e: unknown) => e), "ListJobs"],
         [await host.check().catch((e: unknown) => e), "ListJobs"],
-        [await host.remove(KEY).catch((e: unknown) => e), "GetJob"],
+        [
+          await host.remove(KEY).catch((e: unknown) => e),
+          "GetJob",
+          `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job 1766484000000-job001 may still be running and may write output back to ${PREFIX}hls/. `,
+        ],
       ] as const;
-      for (const [error, operation] of errors) {
+      for (const [error, operation, left = ""] of errors) {
         expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toBe(`MediaConvert timed out: ${operation}`);
+        expect((error as Error).message).toBe(`${left}MediaConvert timed out: ${operation}`);
         const shown = inspect(error, { depth: 10 });
         for (const secret of ["aws-secret-example", "AKIDEXAMPLE", SECRET]) {
           expect(shown).not.toContain(secret);
@@ -1366,6 +1370,60 @@ describe("MediaConvertVideoHost", () => {
     await started();
     ctx.client.listError = awsError("InternalServerErrorException", 500);
     await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("InternalServerErrorException");
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove says what it left behind when the job cannot be read", async () => {
+    for (const [fail, reason] of [
+      [
+        (client: FakeMediaConvert) => client.throttles.add(GetJobCommand),
+        "MediaConvert's request rate was exceeded: GetJob",
+      ],
+      [
+        (client: FakeMediaConvert) =>
+          client.refusals.set(GetJobCommand, awsError("TimeoutError", 0)),
+        "MediaConvert timed out: GetJob",
+      ],
+      [
+        (client: FakeMediaConvert) =>
+          client.refusals.set(GetJobCommand, awsError("AccessDeniedException", 403)),
+        "MediaConvert refused GetJob: AccessDeniedException",
+      ],
+    ] as const) {
+      const context = build();
+      const key = await started(context);
+      fail(context.client);
+      for (const removed of [key, STORAGE_KEY]) {
+        context.client.jobs.get(key.split("#")[1]!)!.Status = "PROGRESSING";
+        context.storage.objects.add(STORAGE_KEY);
+        writeHls(context.storage);
+        const error = await context.host.remove(removed).catch((e: unknown) => e);
+        expect(error).toHaveProperty(
+          "message",
+          `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job ${key.split("#")[1]} may still be running and may write output back to ${PREFIX}hls/. ${reason}`,
+        );
+        expect(error).toHaveProperty("cause.message", reason);
+        expect(context.storage.objects.size).toBe(0);
+      }
+    }
+  });
+
+  it("remove names every job it found when one of them cannot be read", async () => {
+    const key = await started();
+    const second = { ...jobOf(key), Id: "1766484000000-second", Status: "PROGRESSING" as const };
+    ctx.client.jobs.set(second.Id, second);
+    jobOf(key).Status = "PROGRESSING";
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      if (command instanceof GetJobCommand && command.input.Id === second.Id) {
+        throw throttled();
+      }
+      return send(command);
+    };
+    const error = await ctx.host.remove(STORAGE_KEY).catch((e: unknown) => e);
+    for (const part of [key.split("#")[1], second.Id, "may still be running"]) {
+      expect(error).toHaveProperty("message", expect.stringContaining(part!));
+    }
     expect(ctx.storage.objects.size).toBe(0);
   });
 

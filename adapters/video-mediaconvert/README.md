@@ -179,7 +179,9 @@ is transcoded removes its files and then reports an error that names the job:
 once that job has ended, delete what it wrote to the video's `hls/` folder. When
 the video's job is not recorded and the account has more jobs than the lookup
 reads, or the lookup fails, the files are removed too, and the error says that a
-running job could not be ruled out.
+running job could not be ruled out. When the job is known and AWS does not say how
+it stands, the files are removed too, and the error names the job and says that it
+may still be running.
 
 ### 4. The token function
 
@@ -319,9 +321,10 @@ what asked:
 
 - **Confirm or refresh:** the video stays as it is, and the refresh job asks again.
 - **Delete:** the asset is already gone and nothing asks again, so the error is
-  logged once. The files are deleted. When the lookup of the video's job was
-  throttled, the error names the video's storage key and says that a running job
-  could not be ruled out. Such a job can write output back: remove the folder
+  logged once. The files are deleted. The error names the video's storage key. When
+  the lookup of the video's job was throttled, it says that a running job could not
+  be ruled out. When reading a known job was throttled, it names the job and says
+  that it may still be running. Such a job can write output back: remove the folder
   `org/<orgId>/video/<assetId>/` by hand once it has ended.
 - **Startup:** the server does not start. It reads the job template, if there is
   one, and calls `ListJobs` once, and any failure of either stops it: a refusal, a
