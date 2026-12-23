@@ -320,6 +320,45 @@ describe("loadVideoConfig", () => {
     expect(() => loadVideoConfig(STORAGE)).toThrow('invalid MUX_UPLOAD_EXPIRY "abc"');
   });
 
+  it("a required value of only spaces is reported as missing", () => {
+    Object.assign(process.env, MUX, { MUX_TOKEN_ID: " ", MUX_SIGNING_KEY: "\n" });
+    expect(() => loadVideoConfig(STORAGE)).toThrow(
+      "incomplete Mux configuration: set MUX_TOKEN_ID, MUX_SIGNING_KEY",
+    );
+  });
+
+  it("a provider whose values are only spaces is not configured", () => {
+    for (const name of Object.keys(MUX)) {
+      process.env[name] = " ";
+    }
+    expect(loadVideoConfig(STORAGE)).toStrictEqual({ active: "storage" });
+  });
+
+  it("values reach their options without the spaces around them", () => {
+    Object.assign(process.env, MUX, {
+      MUX_TOKEN_ID: " token-id ",
+      MUX_CORS_ORIGIN: " https://admin.example.com\n",
+      MUX_UPLOAD_EXPIRY: " 3600 ",
+    });
+    expect(loadVideoConfig(STORAGE).mux).toMatchObject({
+      tokenId: "token-id",
+      corsOrigin: "https://admin.example.com",
+      uploadExpirySeconds: 3600,
+    });
+  });
+
+  it("an optional value of only spaces is left to the adapter", () => {
+    Object.assign(process.env, MUX, { MUX_WEBHOOK_SECRET: " ", MUX_UPLOAD_EXPIRY: " " });
+    const { mux } = loadVideoConfig(STORAGE);
+    expect(mux).not.toHaveProperty("webhookSecret");
+    expect(mux).not.toHaveProperty("uploadExpirySeconds");
+  });
+
+  it("a line break inside a signing key is kept", () => {
+    Object.assign(process.env, MUX, { MUX_SIGNING_KEY: "\nLS0tLS1C\nRUdJTiBQ\n" });
+    expect(loadVideoConfig(STORAGE).mux?.signingKey).toBe("LS0tLS1C\nRUdJTiBQ");
+  });
+
   it("every variable of every provider reaches its option", () => {
     Object.assign(process.env, CLOUDFLARE, MUX, BUNNY, MEDIACONVERT, {
       VIDEO_HOST: "bunny",

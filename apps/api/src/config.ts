@@ -33,8 +33,12 @@ export function loadEmailConfig(): ResendEmailConfig | undefined {
   return { apiKey, from: process.env.EMAIL_FROM ?? "onboarding@resend.dev" };
 }
 
-function providerEnv(provider: string, names: string[]): Record<string, string> | undefined {
-  const values = Object.fromEntries(names.map((name) => [name, process.env[name] ?? ""]));
+function providerEnv(
+  provider: string,
+  names: string[],
+  read = (name: string) => process.env[name] ?? "",
+): Record<string, string> | undefined {
+  const values = Object.fromEntries(names.map((name) => [name, read(name)]));
   const set = names.filter((name) => values[name] !== "");
   if (set.length === 0) {
     return undefined;
@@ -155,15 +159,19 @@ export interface VideoConfig {
   mediaconvert?: MediaConvertConfig;
 }
 
+function videoEnv(name: string): string {
+  return process.env[name]?.trim() ?? "";
+}
+
 function videoProviderEnv(provider: VideoProvider): Record<string, string> | undefined {
   const { name, required } = VIDEO_PROVIDERS[provider];
-  return providerEnv(name, required);
+  return providerEnv(name, required, videoEnv);
 }
 
 function optionalText<K extends string>(names: Record<K, string>): Partial<Record<K, string>> {
   const options: Partial<Record<K, string>> = {};
   for (const option in names) {
-    const value = process.env[names[option]];
+    const value = videoEnv(names[option]);
     if (value) {
       options[option] = value;
     }
@@ -174,7 +182,7 @@ function optionalText<K extends string>(names: Record<K, string>): Partial<Recor
 function optionalCounts<K extends string>(names: Record<K, string>): Partial<Record<K, number>> {
   const options: Partial<Record<K, number>> = {};
   for (const option in names) {
-    const value = parseCount(names[option], 1);
+    const value = videoEnv(names[option]) ? parseCount(names[option], 1) : undefined;
     if (value !== undefined) {
       options[option] = value;
     }
@@ -183,7 +191,7 @@ function optionalCounts<K extends string>(names: Record<K, string>): Partial<Rec
 }
 
 function parseVideoHost(): VideoConfig["active"] | undefined {
-  const raw = process.env.VIDEO_HOST?.trim();
+  const raw = videoEnv("VIDEO_HOST");
   if (!raw) {
     return undefined;
   }
