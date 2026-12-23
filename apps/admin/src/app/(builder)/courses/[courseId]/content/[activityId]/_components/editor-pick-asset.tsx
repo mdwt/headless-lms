@@ -17,15 +17,10 @@ import { toast } from "sonner";
 import type { EditorMediaKind, UploadedEditorFile } from "@headless-lms/editor";
 
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
-import type { Asset, AssetKind } from "@/lib/api/types";
-
-function assetKindFor(kind: EditorMediaKind): AssetKind {
-  if (kind === "file") return "document";
-  return kind;
-}
+import type { Asset } from "@/lib/api/types";
 
 interface PickRequest {
-  kind: AssetKind;
+  kind: EditorMediaKind;
   resolve: (file: UploadedEditorFile | null) => void;
 }
 
@@ -38,7 +33,7 @@ export function useAssetPicker(contentId: string): {
   const pickAsset = useCallback(
     (opts: { kind: EditorMediaKind }) =>
       new Promise<UploadedEditorFile | null>((resolve) => {
-        setRequest({ kind: assetKindFor(opts.kind), resolve });
+        setRequest({ kind: opts.kind, resolve });
       }),
     [],
   );
@@ -53,7 +48,7 @@ export function useAssetPicker(contentId: string): {
 
   const onSelect = useCallback(
     (asset: Asset) => {
-      if (!asset.url) {
+      if (!asset.url || !asset.delivery) {
         toast.error("Couldn't open that file", { description: asset.filename });
         settle(null);
         return;
@@ -64,15 +59,18 @@ export function useAssetPicker(contentId: string): {
         size: asset.size,
         type: asset.contentType,
         url: asset.url,
+        delivery: asset.delivery,
       });
     },
     [settle],
   );
 
+  const kind = request?.kind ?? "image";
   const picker = (
     <AssetPickerDialog
       open={!!request}
-      kind={request?.kind ?? "image"}
+      kind={kind === "file" ? undefined : kind}
+      downloadable={kind === "file" ? true : undefined}
       onOpenChange={(open) => {
         if (!open) settle(null);
       }}

@@ -1,9 +1,10 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   Suspense,
   useCallback,
+  useEffect,
   useRef,
   useState,
   useTransition,
@@ -17,6 +18,7 @@ import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Asset, AssetKind, ListParams } from "@/lib/api/types";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { useLeaveSignal } from "@/lib/use-leave-signal";
 import { cn } from "@/lib/utils";
 
 import { PageHeader } from "@/components/page-header";
@@ -27,7 +29,9 @@ import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
 import { deleteAssetAction } from "./actions";
-import { uploadToLibrary } from "./upload-to-storage";
+import { anyProcessing, keepReadyRows } from "./asset-state";
+import { readDelay } from "./upload-flow";
+import { uploadToLibrary, waitUntilReady } from "./upload-to-storage";
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "All", value: "all" },
@@ -41,7 +45,8 @@ interface UploadItem {
   id: string;
   name: string;
   progress: number;
-  status: "uploading" | "done" | "error";
+  percent: number | null;
+  status: "uploading" | "processing" | "done" | "error";
 }
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
@@ -52,7 +57,7 @@ function sameParams(a: ListParams, b: ListParams): boolean {
 
 // Media view (client): rows come in as props; upload and delete go through server actions.
 function MediaViewInner({
-  rows,
+  rows: serverRows,
   total,
   params,
 }: {
@@ -64,15 +69,20 @@ function MediaViewInner({
   const canUpload = permissions.has("media:write");
   const canDelete = permissions.has("media:delete");
   const state = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
+  const router = useRouter();
+  const leaveSignal = useLeaveSignal();
+  const [rows, setRows] = useState(serverRows);
+  const [syncedRows, setSyncedRows] = useState(serverRows);
+
+  if (serverRows !== syncedRows) {
+    setSyncedRows(serverRows);
+    setRows(keepReadyRows(rows, serverRows));
+  }
 
   // Navigation in flight: URL is ahead of the rows the server rendered.
   const isStale = !sameParams(state.params, params);
 
   const [isDeleting, startDelete] = useTransition();
-  // Uploads run in their own transition so a long-running upload doesn't make
-  // the delete dialog spin or dim pagination; per-file progress lives in the
-  // `uploads` state / UploadTray, so this transition's pending flag is unused.
-  const [, startUpload] = useTransition();
 
   const [preview, setPreview] = useState<Asset | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -82,6 +92,22 @@ function MediaViewInner({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+
+  const shownPreview = preview && (rows.find((row) => row.id === preview.id) ?? preview);
+  const processing = anyProcessing(rows);
+
+  useEffect(() => {
+    if (!processing) return;
+    let timer = 0;
+    const scheduleRead = (readsSoFar: number) => {
+      timer = window.setTimeout(() => {
+        router.refresh();
+        scheduleRead(readsSoFar + 1);
+      }, readDelay(readsSoFar));
+    };
+    scheduleRead(0);
+    return () => window.clearTimeout(timer);
+  }, [processing, router]);
 
   const activeKind =
     (state.columnFilters.find((f) => f.id === "kind")?.value as string[] | undefined)?.[0] ?? "all";
@@ -94,33 +120,44 @@ function MediaViewInner({
     setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...patch } : u)));
   }
 
+  async function sendFile(file: File) {
+    const id = `u${seq.current++}`;
+    const signal = leaveSignal();
+    const fail = (description: string) => {
+      patchUpload(id, { status: "error" });
+      toast.error("Upload failed", { description });
+    };
+    setUploads((list) => [
+      ...list,
+      { id, name: file.name, progress: 0, percent: null, status: "uploading" },
+    ]);
+    try {
+      const sent = await uploadToLibrary(file, {
+        onProgress: (f) => patchUpload(id, { progress: f }),
+      });
+      const asset = isRefusal(sent)
+        ? sent
+        : await waitUntilReady(sent, {
+            onStage: (status, percent) => patchUpload(id, { status, percent }),
+            signal,
+          });
+      if (isRefusal(asset)) {
+        fail(asset.refused);
+        return;
+      }
+      patchUpload(id, { progress: 1, status: "done" });
+      toast.success("Uploaded", { description: file.name });
+      window.setTimeout(() => setUploads((l) => l.filter((u) => u.id !== id)), 2500);
+    } catch (e) {
+      unstable_rethrow(e);
+      if (signal?.aborted) return;
+      fail(UNREACHABLE);
+    }
+  }
+
   function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
-    for (const file of Array.from(files)) {
-      const id = `u${seq.current++}`;
-      setUploads((list) => [...list, { id, name: file.name, progress: 0, status: "uploading" }]);
-      // Presign (server) -> PUT bytes straight to storage over XHR (browser,
-      // with progress) -> confirm (server, revalidates the list).
-      startUpload(async () => {
-        try {
-          const confirmed = await uploadToLibrary(file, {
-            onProgress: (f) => patchUpload(id, { progress: f }),
-          });
-          if (isRefusal(confirmed)) {
-            patchUpload(id, { status: "error" });
-            toast.error("Upload failed", { description: confirmed.refused });
-            return;
-          }
-          patchUpload(id, { progress: 1, status: "done" });
-          toast.success("Uploaded", { description: file.name });
-          window.setTimeout(() => setUploads((l) => l.filter((u) => u.id !== id)), 2500);
-        } catch (e) {
-          unstable_rethrow(e);
-          patchUpload(id, { status: "error" });
-          toast.error("Upload failed", { description: UNREACHABLE });
-        }
-      });
-    }
+    for (const file of Array.from(files)) void sendFile(file);
   }
 
   function onDrop(e: DragEvent) {
@@ -283,7 +320,7 @@ function MediaViewInner({
       />
 
       <AssetPreviewDialog
-        asset={preview}
+        asset={shownPreview}
         open={previewOpen}
         onOpenChange={setPreviewOpen}
         onDelete={
@@ -350,10 +387,16 @@ function UploadTray({
   onDismiss: (id: string) => void;
 }) {
   if (uploads.length === 0) return null;
+  const uploading = uploads.filter((u) => u.status === "uploading").length;
+  const processing = uploads.filter((u) => u.status === "processing").length;
   return (
     <div className="fixed right-4 bottom-4 z-40 w-72 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_16px_40px_-16px_rgba(24,24,27,0.3)]">
       <div className="border-b border-line px-3 py-2 text-xs font-medium text-ink-3">
-        Uploading {uploads.filter((u) => u.status === "uploading").length || ""}
+        {uploading > 0
+          ? `Uploading ${uploading}`
+          : processing > 0
+            ? `Processing ${processing}`
+            : "Uploads"}
       </div>
       <ul role="list" className="max-h-64 divide-y divide-line overflow-y-auto">
         {uploads.map((u) => (
@@ -376,6 +419,11 @@ function UploadTray({
                     style={{ width: `${Math.round(u.progress * 100)}%` }}
                   />
                 </span>
+              )}
+              {u.status === "processing" && (
+                <p className="text-xs text-ink-3 tabular-nums">
+                  {u.percent === null ? "Processing" : `Processing ${u.percent}%`}
+                </p>
               )}
               {u.status === "error" && <p className="text-xs text-danger">Failed</p>}
             </div>

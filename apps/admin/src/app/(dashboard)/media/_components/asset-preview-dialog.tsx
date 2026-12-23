@@ -1,10 +1,21 @@
 "use client";
 
-import { Copy, Download, FileText, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import {
+  CircleAlert,
+  CloudUpload,
+  Copy,
+  Download,
+  FileText,
+  Loader2,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import type { Asset } from "@/lib/api/types";
+import type { Asset, AssetStatus } from "@/lib/api/types";
 import { formatBytes, formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,14 +26,69 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
+import { durationText, isSelectable, isVideo } from "../asset-state";
 import { AssetUses } from "./asset-uses";
+
+const VideoPlayer = dynamic(() => import("./video-player").then((m) => m.VideoPlayer), {
+  ssr: false,
+  loading: () => <Skeleton className="aspect-video w-full rounded-md" />,
+});
 
 function isImage(a: Asset) {
   return a.contentType.startsWith("image/");
 }
-function isVideo(a: Asset) {
-  return a.contentType.startsWith("video/");
+
+const STATUS: Record<
+  AssetStatus,
+  { label: string; variant: "success" | "warning" | "danger" | "neutral" }
+> = {
+  pending: { label: "Waiting for upload", variant: "neutral" },
+  processing: { label: "Processing", variant: "warning" },
+  ready: { label: "Ready", variant: "success" },
+  failed: { label: "Failed", variant: "danger" },
+};
+
+function StatusBadge({ asset }: { asset: Asset }) {
+  const { label, variant } = STATUS[asset.status];
+  const percent = asset.status === "processing" ? asset.processingPercent : null;
+  return (
+    <Badge variant={variant} className="tabular-nums">
+      {percent === null ? label : `${label} ${percent}%`}
+    </Badge>
+  );
+}
+
+function emptyPreview(asset: Asset): { icon: LucideIcon; text: string } {
+  switch (asset.status) {
+    case "pending":
+      return { icon: CloudUpload, text: "This file has not arrived yet." };
+    case "processing":
+      return { icon: Loader2, text: "This video plays here when it is ready." };
+    case "failed":
+      return { icon: CircleAlert, text: "This video can't be played. Upload it again." };
+    case "ready":
+      return asset.url
+        ? { icon: FileText, text: "No inline preview — download to view." }
+        : { icon: CircleAlert, text: "This file can't be opened right now." };
+  }
+}
+
+function EmptyPreview({ asset }: { asset: Asset }) {
+  const { icon: Icon, text } = emptyPreview(asset);
+  return (
+    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-ink-3">
+      <Icon
+        className={cn(
+          "size-8",
+          asset.status === "processing" && "animate-spin",
+          asset.status === "failed" && "text-danger",
+        )}
+      />
+      <p className="text-sm text-pretty">{text}</p>
+    </div>
+  );
 }
 
 /** Modal preview: large media, metadata, and serve/download/delete actions. */
@@ -39,6 +105,7 @@ export function AssetPreviewDialog({
 }) {
   const url = asset?.url ?? null;
   const downloadUrl = asset?.downloadUrl ?? null;
+  const duration = durationText(asset?.durationSeconds ?? null);
 
   async function copyLink() {
     if (!url) return;
@@ -67,27 +134,37 @@ export function AssetPreviewDialog({
                     alt=""
                     className="max-h-[45dvh] w-auto rounded-md object-contain"
                   />
-                ) : isVideo(asset) && url ? (
-                  <video src={url} controls className="max-h-[45dvh] w-full rounded-md" />
+                ) : isVideo(asset) && url && asset.delivery ? (
+                  <VideoPlayer
+                    key={asset.id}
+                    url={url}
+                    delivery={asset.delivery}
+                    contentType={asset.contentType}
+                    title={asset.filename}
+                  />
                 ) : (
-                  <div className="flex flex-col items-center gap-2 py-10 text-ink-3">
-                    <FileText className="size-8" />
-                    <p className="text-sm">No inline preview — download to view.</p>
-                  </div>
+                  <EmptyPreview asset={asset} />
                 )}
               </div>
 
               <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2.5 text-sm">
                 <dt className="text-ink-3">Status</dt>
-                <dd>
-                  <Badge variant={asset.status === "ready" ? "success" : "warning"}>
-                    {asset.status === "ready" ? "Ready" : "Processing"}
-                  </Badge>
+                <dd className="flex min-w-0 flex-col gap-1">
+                  <StatusBadge asset={asset} />
+                  {asset.status === "failed" && asset.failureReason ? (
+                    <p className="text-pretty break-words text-ink-2">{asset.failureReason}</p>
+                  ) : null}
                 </dd>
                 <dt className="text-ink-3">Type</dt>
                 <dd className="text-ink-2">{asset.contentType}</dd>
                 <dt className="text-ink-3">Size</dt>
                 <dd className="text-ink-2">{formatBytes(asset.size)}</dd>
+                {duration ? (
+                  <>
+                    <dt className="text-ink-3">Duration</dt>
+                    <dd className="text-ink-2 tabular-nums">{duration}</dd>
+                  </>
+                ) : null}
                 <dt className="text-ink-3">Uploaded</dt>
                 <dd className="text-ink-2">{formatDate(asset.createdAt)}</dd>
                 <dt className="text-ink-3">Used in</dt>
@@ -111,7 +188,12 @@ export function AssetPreviewDialog({
             <span />
           )}
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={copyLink} disabled={!url}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={copyLink}
+              disabled={!asset || !isSelectable(asset)}
+            >
               <Copy />
               Copy link
             </Button>
@@ -122,10 +204,10 @@ export function AssetPreviewDialog({
                   Download
                 </a>
               ) : (
-                <span>
+                <>
                   <Download />
                   Download
-                </span>
+                </>
               )}
             </Button>
           </div>

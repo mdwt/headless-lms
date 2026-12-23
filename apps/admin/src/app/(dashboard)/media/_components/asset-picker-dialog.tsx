@@ -34,12 +34,14 @@ const KIND_LABEL: Record<AssetKind, string> = {
 export function AssetPickerDialog({
   open,
   kind,
+  downloadable,
   onOpenChange,
   onSelect,
   contentId,
 }: {
   open: boolean;
-  kind: AssetKind;
+  kind?: AssetKind;
+  downloadable?: true;
   onOpenChange: (open: boolean) => void;
   onSelect: (asset: Asset) => void;
   contentId?: string;
@@ -67,7 +69,7 @@ export function AssetPickerDialog({
     }
   }
 
-  const requestKey = `${opening.count}|${kind}|${debounced}|${page}|${pageSize}`;
+  const requestKey = `${opening.count}|${kind}|${downloadable}|${debounced}|${page}|${pageSize}`;
   const loading = open && result?.key !== requestKey;
   const rows = result?.rows ?? [];
   const total = result?.total ?? 0;
@@ -90,9 +92,9 @@ export function AssetPickerDialog({
         page,
         pageSize,
         search: debounced || undefined,
-        filters: { kind: [kind] },
+        filters: kind ? { kind: [kind] } : undefined,
       },
-      contentId,
+      { contentId, downloadable },
     )
       .then((res) => {
         if (cancelled) return;
@@ -111,9 +113,9 @@ export function AssetPickerDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, kind, debounced, page, pageSize, requestKey, contentId]);
+  }, [open, kind, downloadable, debounced, page, pageSize, requestKey, contentId]);
 
-  const noun = KIND_LABEL[kind];
+  const noun = kind ? KIND_LABEL[kind] : "file";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

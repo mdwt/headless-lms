@@ -1,18 +1,19 @@
 /**
- * Client-side upload helpers. The direct-to-storage PUT is irreducibly
- * browser-only — it needs XHR to surface real upload progress and it talks to
- * object storage directly (not through the API). It runs between the two
- * Server Actions in `actions.ts` (`requestUploadAction` → PUT → `confirmAssetAction`).
- *
- * Ported out of `lib/api/sdk.ts` so the media island no longer depends on the
- * react-query client at all.
+ * Client-side upload module. Sending the bytes is irreducibly browser-only: it
+ * talks to object storage or the video host directly (not through the API) and
+ * needs XHR to surface real progress. It runs between the Server Actions in
+ * `actions.ts` (`requestUploadAction` → send → `confirmAssetAction`); the flow
+ * itself lives in `upload-flow.ts`, tested there.
  */
 
+import { upload } from "@headless-lms/video-upload-cloudflare";
+
 import { ApiError } from "@/lib/api/http";
-import { isRefusal, type Refusal } from "@/lib/api/refusal";
+import type { Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
-import { confirmAssetAction, requestUploadAction } from "./actions";
+import { confirmAssetAction, getAssetAction, requestUploadAction } from "./actions";
+import { sendToLibrary, waitForVideo, type UploadFlowDeps } from "./upload-flow";
 
 /**
  * PUT the file straight to object storage using the presigned URL + headers
@@ -41,21 +42,45 @@ export function putToStorage(
   });
 }
 
-export async function uploadToLibrary(
-  file: File,
-  options: { contentId?: string; onProgress?: (fraction: number) => void } = {},
-): Promise<Asset | Refusal> {
-  const ticket = await requestUploadAction({
-    filename: file.name,
-    contentType: file.type || "application/octet-stream",
-    ...(options.contentId && { contentId: options.contentId }),
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const wake = () => {
+      window.clearTimeout(timer);
+      signal?.removeEventListener("abort", wake);
+      resolve();
+    };
+    const timer = window.setTimeout(wake, ms);
+    signal?.addEventListener("abort", wake, { once: true });
   });
-  if (isRefusal(ticket)) return ticket;
-  try {
-    await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file, options.onProgress);
-  } catch (err) {
-    if (err instanceof ApiError) return { refused: err.message };
-    throw err;
-  }
-  return confirmAssetAction(ticket.asset.id);
+}
+
+const deps: UploadFlowDeps = {
+  request: requestUploadAction,
+  put: putToStorage,
+  upload,
+  confirm: confirmAssetAction,
+  read: getAssetAction,
+  sleep,
+};
+
+export function uploadToLibrary(
+  file: File,
+  options: {
+    contentId?: string;
+    asFile?: boolean;
+    onProgress?: (fraction: number) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<Asset | Refusal> {
+  return sendToLibrary(file, options, deps);
+}
+
+export function waitUntilReady(
+  asset: Asset,
+  options: {
+    onStage?: (stage: "processing", percent: number | null) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<Asset | Refusal> {
+  return waitForVideo(asset, options, deps);
 }

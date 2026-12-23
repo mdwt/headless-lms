@@ -40,6 +40,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
+import { useLeaveSignal } from "@/lib/use-leave-signal";
 import { cn } from "@/lib/utils";
 
 import type { BuilderPanel } from "../load-activity";
@@ -147,6 +148,7 @@ export function ActivityBuilder({
   const router = useRouter();
   const isDesktop = useIsDesktop();
   const { pickAsset, picker } = useAssetPicker(course.id);
+  const leaveSignal = useLeaveSignal();
 
   const [panel, setPanel] = useState<BuilderPanel | null>(() => {
     if (initialPanel === "none") return null;
@@ -456,7 +458,9 @@ export function ActivityBuilder({
                 onSave={onEditorSave}
                 pickAsset={pickAsset}
                 assetUrls={assetUrls}
-                uploadFile={(file, opts) => uploadEditorFile(course.id, file, opts)}
+                uploadFile={(file, opts) =>
+                  uploadEditorFile(course.id, file, { ...opts, signal: leaveSignal() })
+                }
                 slots={slots}
               />
             </article>

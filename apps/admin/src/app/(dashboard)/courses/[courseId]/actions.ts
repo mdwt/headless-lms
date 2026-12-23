@@ -11,6 +11,7 @@ import { authHeaders } from "@/lib/api/server-call";
 import type { ActivitySettings, Course, CourseSettings, ModuleTree } from "@/lib/api/types";
 
 import { activityAssetIds } from "./_lib/activity-asset-ids";
+import { copyActivityFiles } from "./_lib/copy-activity-files";
 import { saveRefusal, type SaveRefusal } from "./_lib/save-refusal";
 
 /**
@@ -205,14 +206,15 @@ export async function duplicateCourseAction(courseId: string): Promise<Course | 
       copiedModuleIds.add(newModule.id);
 
       for (const activity of activities.filter((a) => a.moduleId === mod.id)) {
-        const assetIds = activity.files.map((file) => file.assetId);
         const settings =
           activity.settings &&
           typeof activity.settings === "object" &&
           !Array.isArray(activity.settings)
             ? activity.settings
             : null;
-        await Content.createActivity({ moduleId: newModule.id, settings, assetIds }, headers);
+        await copyActivityFiles(editorModule, activity, async (assetIds) => {
+          await Content.createActivity({ moduleId: newModule.id, settings, assetIds }, headers);
+        });
       }
     }
 

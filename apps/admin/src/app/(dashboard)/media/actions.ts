@@ -17,11 +17,23 @@ import type { Asset, AssetUse, ListParams, Paginated, UploadTicket } from "@/lib
  */
 export async function listAssetsAction(
   params: ListParams,
-  contentId?: string,
+  options: { contentId?: string; downloadable?: true } = {},
 ): Promise<Paginated<Asset> | Refusal> {
+  const { contentId, downloadable } = options;
   return refusableValue(async () =>
-    Assets.listAssets({ ...assetsQuery(params), contentId }, await authHeaders()),
+    Assets.listAssets({ ...assetsQuery(params), contentId, downloadable }, await authHeaders()),
   );
+}
+
+export async function getAssetAction(
+  id: string,
+  knownStatus?: Asset["status"],
+): Promise<Asset | Refusal> {
+  return refusableValue(async () => {
+    const asset = await Assets.getAsset({ assetId: id }, await authHeaders());
+    if (knownStatus && asset.status !== knownStatus) revalidatePath("/media");
+    return asset;
+  });
 }
 
 export async function listAssetUsesAction(id: string): Promise<AssetUse[] | Refusal> {
@@ -38,19 +50,25 @@ export async function deleteAssetAction(id: string): Promise<Refusal | null> {
 export interface UploadMeta {
   filename: string;
   contentType: string;
+  size: number;
   contentId?: string;
+  asFile?: boolean;
 }
 
 /**
- * Step 1 of upload: register the asset and mint a presigned PUT ticket. The
- * client PUTs the bytes straight to object storage (XHR, with progress), then
- * calls `confirmAssetAction`.
+ * Step 1 of upload: register the asset and get the ticket that says how to send
+ * its bytes. The client sends them straight to object storage or the video
+ * host, then calls `confirmAssetAction`.
  */
 export async function requestUploadAction(meta: UploadMeta): Promise<UploadTicket | Refusal> {
   return refusableValue(async () => Assets.requestUpload(meta, await authHeaders()));
 }
 
-/** Step 3 of upload: confirm so the API captures the final size/content-type. */
+/**
+ * Step 3 of upload: confirm so the API captures the final size/content-type. A
+ * hosted video comes back `processing`, or `pending` when its host has not seen
+ * the bytes yet.
+ */
 export async function confirmAssetAction(id: string): Promise<Asset | Refusal> {
   return refusableValue(async () => {
     const asset = await Assets.confirmAsset({ assetId: id }, await authHeaders());
