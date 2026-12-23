@@ -69,12 +69,12 @@ export interface MediaConvertClientLike {
 
 interface LeftJob {
   id: string;
-  cause: unknown;
+  cancelError: unknown;
+  readError?: unknown;
 }
 
 interface StoppedJobs {
-  running: LeftJob[];
-  unread: LeftJob[];
+  left: LeftJob[];
   ruledOut: boolean;
   lookupError?: unknown;
 }
@@ -223,35 +223,21 @@ export class MediaConvertVideoHost implements VideoHost {
 
   async remove(key: string): Promise<void> {
     const { storageKey, folder, jobId } = parseKey(key);
-    const { running, unread, ruledOut, lookupError } = await this.stopJobs(storageKey, jobId);
-    await this.removeFolder(folder);
-    if (unread.length > 0) {
-      const ids = [...running, ...unread].map((job) => job.id).join(", ");
-      const { cause } = unread[0]!;
+    const stopped = await this.stopJobs(storageKey, jobId);
+    const leftBehind = describeLeft(stopped, `${folder}hls/`);
+    try {
+      await this.removeFolder(folder);
+    } catch (cause) {
+      const also = leftBehind ? `. Also, ${leftBehind.text}` : "";
       throw new Error(
-        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} may still be running and may write output back to ${folder}hls/. ${messageOf(cause)}`,
+        `The files of ${storageKey} could not all be deleted: ${messageOf(cause)}${also}`,
         { cause },
       );
     }
-    if (running.length > 0) {
-      const ids = running.map((job) => job.id).join(", ");
-      const { cause } = running[0]!;
-      const refusal = cause && !isConflict(cause) ? `. ${messageOf(cause)}` : "";
-      throw new Error(
-        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} is still running, so it may write output back to ${folder}hls/${refusal}`,
-        { cause },
-      );
-    }
-    if (lookupError !== undefined) {
-      throw new Error(
-        `The files of ${storageKey} were deleted, but the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${folder}hls/. ${messageOf(lookupError)}`,
-        { cause: lookupError },
-      );
-    }
-    if (!ruledOut) {
-      throw new Error(
-        `The files of ${storageKey} were deleted, but the lookup of its MediaConvert job ended before it had read every job, so a running job could not be ruled out, and it may write output back to ${folder}hls/`,
-      );
+    if (leftBehind) {
+      throw new Error(`The files of ${storageKey} were deleted, but ${leftBehind.text}`, {
+        cause: leftBehind.cause,
+      });
     }
   }
 
@@ -387,22 +373,20 @@ export class MediaConvertVideoHost implements VideoHost {
         ? this.cancel(jobId, cancels).then(() => ({ readAll: true }))
         : this.cancelRunning(storageKey, cancels),
     ]);
-    if (lookup.status === "rejected") {
-      return { running: [], unread: [], ruledOut: false, lookupError: lookup.reason };
-    }
-    const running: LeftJob[] = [];
-    const unread: LeftJob[] = [];
-    for (const [id, refusal] of cancels) {
+    const left: LeftJob[] = [];
+    for (const [id, cancelError] of cancels) {
       try {
         const job = await this.job(id);
         if (job && !hasEnded(job)) {
-          running.push({ id, cause: refusal });
+          left.push({ id, cancelError });
         }
-      } catch (cause) {
-        unread.push({ id, cause });
+      } catch (readError) {
+        left.push({ id, cancelError, readError });
       }
     }
-    return { running, unread, ruledOut: lookup.value.readAll || cancels.size > 0 };
+    return lookup.status === "rejected"
+      ? { left, ruledOut: false, lookupError: lookup.reason }
+      : { left, ruledOut: lookup.value.readAll || cancels.size > 0 };
   }
 
   private async cancelRunning(
@@ -483,6 +467,45 @@ function parseKey(key: string): { storageKey: string; folder: string; jobId: str
     throw new Error(`"${key}" is not a video key of the MediaConvert host`);
   }
   return { storageKey, folder, jobId: jobId || null };
+}
+
+function describeLeft(
+  { left, ruledOut, lookupError }: StoppedJobs,
+  output: string,
+): { text: string; cause?: unknown } | null {
+  const ids = left.map(({ id }) => id).join(", ");
+  if (lookupError !== undefined) {
+    const found = left.map(({ id, cancelError, readError }) => {
+      const reasons = [cancelError, readError].filter(Boolean).map(messageOf).join("; ");
+      return `the job ${id}, which may still be running${reasons && ` (${reasons})`}`;
+    });
+    const named = found.length > 0 ? `The lookup had found ${found.join(", and ")}. ` : "";
+    return {
+      text: `the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${output}. ${named}${messageOf(lookupError)}`,
+      cause: lookupError,
+    };
+  }
+  const unread = left.find(({ readError }) => readError !== undefined);
+  if (unread) {
+    return {
+      text: `the MediaConvert job ${ids} may still be running and may write output back to ${output}. ${messageOf(unread.readError)}`,
+      cause: unread.readError,
+    };
+  }
+  const [running] = left;
+  if (running) {
+    const { cancelError } = running;
+    const refusal = cancelError && !isConflict(cancelError) ? `. ${messageOf(cancelError)}` : "";
+    return {
+      text: `the MediaConvert job ${ids} is still running, so it may write output back to ${output}${refusal}`,
+      cause: cancelError,
+    };
+  }
+  return ruledOut
+    ? null
+    : {
+        text: `the lookup of its MediaConvert job ended before it had read every job, so a running job could not be ruled out, and it may write output back to ${output}`,
+      };
 }
 
 function hasEnded(job: Job): boolean {
@@ -584,7 +607,17 @@ function isAwsAnswer(error: unknown): boolean {
 }
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message || error.name : String(error);
+  return innerMessage(error) || (error instanceof Error ? error.name : String(error));
+}
+
+function innerMessage(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "";
+  }
+  const several = error instanceof AggregateError ? error.errors.map(innerMessage) : [];
+  return (
+    [...new Set(several.filter(Boolean))].join("; ") || error.message || innerMessage(error.cause)
+  );
 }
 
 function isAwsError(error: unknown, name: string, httpStatusCode: number): boolean {

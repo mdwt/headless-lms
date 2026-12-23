@@ -1473,6 +1473,110 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.storage.objects.size).toBe(0);
   });
 
+  it("remove names the jobs a failed lookup had found", async () => {
+    const key = await started();
+    const id = key.split("#")[1]!;
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      if (command instanceof ListJobsCommand && command.input.Status === "PROGRESSING") {
+        throw throttled();
+      }
+      return send(command);
+    };
+    const left = (found: string) =>
+      `The files of ${STORAGE_KEY} were deleted, but the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${PREFIX}hls/. ${found}MediaConvert's request rate was exceeded: ListJobs`;
+    const removed = async () => {
+      ctx.storage.objects.add(STORAGE_KEY);
+      const error = await ctx.host.remove(STORAGE_KEY).catch((e: unknown) => e);
+      expect(ctx.storage.objects.size).toBe(0);
+      expect(error).toHaveProperty(
+        "cause.message",
+        "MediaConvert's request rate was exceeded: ListJobs",
+      );
+      return (error as Error).message;
+    };
+
+    ctx.client.throttles.add(CancelJobCommand);
+    expect(await removed()).toBe(
+      left(
+        `The lookup had found the job ${id}, which may still be running (MediaConvert's request rate was exceeded: CancelJob). `,
+      ),
+    );
+
+    ctx.client.refusals.set(GetJobCommand, awsError("AccessDeniedException", 403));
+    expect(await removed()).toBe(
+      left(
+        `The lookup had found the job ${id}, which may still be running (MediaConvert's request rate was exceeded: CancelJob; MediaConvert refused GetJob: AccessDeniedException). `,
+      ),
+    );
+
+    ctx.client.throttles.clear();
+    ctx.client.refusals.clear();
+    expect(await removed()).toBe(left(""));
+    expect(jobOf(key).Status).toBe("CANCELED");
+  });
+
+  it("remove says what refused the connection", async () => {
+    const refused = (address: string) => new Error(`connect ECONNREFUSED ${address}:443`);
+    const inner = [refused("10.0.0.1"), refused("10.0.0.2"), refused("10.0.0.1")];
+    const reason = "connect ECONNREFUSED 10.0.0.1:443; connect ECONNREFUSED 10.0.0.2:443";
+    for (const error of [
+      new AggregateError(inner),
+      new AggregateError([new AggregateError(inner)]),
+      new Error("", { cause: new AggregateError(inner) }),
+    ]) {
+      const context = build();
+      context.storage.objects.add(STORAGE_KEY);
+      context.client.refusals.set(ListJobsCommand, error);
+      const thrown = await context.host.remove(STORAGE_KEY).catch((e: unknown) => e);
+      expect((thrown as Error).message.endsWith(`${PREFIX}hls/. ${reason}`)).toBe(true);
+    }
+    ctx.storage.objects.add(STORAGE_KEY);
+    ctx.client.refusals.set(ListJobsCommand, new AggregateError([]));
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow(/hls\/\. AggregateError$/);
+  });
+
+  it("remove keeps what it knows of a job when the storage fails", async () => {
+    const outage = new Error("SlowDown");
+    const failing = async (prepare: (context: typeof ctx, id: string) => void) => {
+      const context = build();
+      const key = await started(context);
+      prepare(context, key.split("#")[1]!);
+      context.storage.remove = async () => {
+        throw outage;
+      };
+      const remove = (each: string) => context.host.remove(each).catch((e: unknown) => e);
+      return { id: key.split("#")[1]!, known: await remove(key), lost: await remove(STORAGE_KEY) };
+    };
+    const failed = `The files of ${STORAGE_KEY} could not all be deleted: SlowDown`;
+
+    const running = await failing(({ client }, id) => {
+      client.jobs.get(id)!.Status = "PROGRESSING";
+    });
+    for (const error of [running.known, running.lost]) {
+      expect(error).toHaveProperty(
+        "message",
+        `${failed}. Also, the MediaConvert job ${running.id} is still running, so it may write output back to ${PREFIX}hls/`,
+      );
+      expect(error).toHaveProperty("cause", outage);
+    }
+
+    const unknown = await failing(({ client }) => client.throttles.add(ListJobsCommand));
+    expect(unknown.lost).toHaveProperty(
+      "message",
+      `${failed}. Also, the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${PREFIX}hls/. MediaConvert's request rate was exceeded: ListJobs`,
+    );
+    expect(unknown.lost).toHaveProperty("cause", outage);
+
+    const ended = await failing(({ client }, id) => {
+      client.jobs.get(id)!.Status = "COMPLETE";
+    });
+    for (const error of [ended.known, ended.lost]) {
+      expect(error).toHaveProperty("message", failed);
+      expect(error).toHaveProperty("cause", outage);
+    }
+  });
+
   it("remove cancels the jobs it found before ListJobs failed", async () => {
     const key = await started();
     const send = ctx.client.send.bind(ctx.client);

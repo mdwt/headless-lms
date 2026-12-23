@@ -9,10 +9,12 @@ in the same bucket, and CloudFront serves the stream. A CloudFront function
 checks a signed token in the path of every request. The original stays in the
 bucket, so the video can also be downloaded.
 
-**The deployment's object storage must be an S3 bucket.** Use
-`@headless-lms/adapter-storage-s3`, or the MinIO adapter with an S3 endpoint.
-The host works on the storage bucket itself, so give it the bucket of the
-storage config.
+**The deployment's object storage must be an S3 bucket, reached through
+`@headless-lms/adapter-storage-s3`.** The MinIO adapter does not work here, not
+even with an S3 endpoint: on first use it replaces the bucket's policy with its
+own, which removes CloudFront's access. The reference API does not start with
+MediaConvert unless `STORAGE_ADAPTER=s3` is set. The host works on the storage
+bucket itself, so give it the bucket of the storage config.
 
 The adapter reads no environment itself. The installation's `config.ts` parses
 env into a `MediaConvertConfig`, and `main.ts` constructs the host with the
@@ -321,11 +323,14 @@ what asked:
 
 - **Confirm or refresh:** the video stays as it is, and the refresh job asks again.
 - **Delete:** the asset is already gone and nothing asks again, so the error is
-  logged once. The files are deleted. The error names the video's storage key. When
-  the lookup of the video's job was throttled, it says that a running job could not
-  be ruled out. When reading a known job was throttled, it names the job and says
-  that it may still be running. Such a job can write output back: remove the folder
-  `org/<orgId>/video/<assetId>/` by hand once it has ended.
+  logged once. The files are deleted, unless the storage itself fails, which the
+  error then says. The error names the video's storage key. When the lookup of the
+  video's job was throttled, it says that a running job could not be ruled out.
+  When reading a known job was throttled, it names the job and says that it may
+  still be running. When cancelling a job was throttled or refused and the job
+  still runs, it names the job and ends with the reason. Such a job can write
+  output back: remove the folder `org/<orgId>/video/<assetId>/` by hand once it
+  has ended.
 - **Startup:** the server does not start. It reads the job template, if there is
   one, and calls `ListJobs` once, and any failure of either stops it: a refusal, a
   timeout or an exceeded rate.
