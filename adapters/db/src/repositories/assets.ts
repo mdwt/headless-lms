@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  between,
   count,
   eq,
   gt,
@@ -331,14 +332,21 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       )
       .groupBy(assets.orgId)
       .as("ready");
+    const daysBefore = (days: number) => sql`${day}::date - ${days}::int`;
     const last = this.db
-      .select({ orgId: assetUsageReports.orgId })
+      .selectDistinct({ orgId: assetUsageReports.orgId })
       .from(assetUsageReports)
       .where(
         and(
           eq(assetUsageReports.host, host),
-          eq(assetUsageReports.day, sql`${day}::date - 1`),
-          or(gt(assetUsageReports.videos, 0), gt(assetUsageReports.providerDeliveredSeconds, 0)),
+          between(assetUsageReports.day, daysBefore(2), daysBefore(1)),
+          or(
+            gt(assetUsageReports.videos, 0),
+            and(
+              eq(assetUsageReports.day, daysBefore(1)),
+              gt(assetUsageReports.providerDeliveredSeconds, 0),
+            ),
+          ),
         ),
       )
       .as("last");

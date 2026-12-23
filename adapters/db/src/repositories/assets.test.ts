@@ -3,10 +3,12 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { ConflictError } from "@headless-lms/core/shared/errors";
 import { genId, prefixId } from "@headless-lms/core/shared/id";
-import type { AssetUsageReport } from "@headless-lms/core/assets";
-import type { Asset } from "@headless-lms/core/types";
+import { AssetsServiceImpl, type AssetUsageReport } from "@headless-lms/core/assets";
+import type { Asset, ObjectStorage, VideoHost } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
+import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { DrizzleAssetsRepository } from "./assets.js";
+import { DrizzleOutboxAppender } from "./outbox.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -468,27 +470,39 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       const noVideo = { orgId: org, videos: 0, storedSeconds: 0, storedBytes: 0 };
       const undelivered = { deliveredSeconds: null, storedSeconds: null, storedBytes: null };
 
-      it("videoUsageByOrg lists an org whose videos are gone for one more day", async () => {
-        const first = report({ day: "2026-12-22", provider: undelivered });
+      it("videoUsageByOrg lists an org without a video while either of its two last reports shows one", async () => {
+        const first = report({ day: "2026-12-21", provider: undelivered });
         await repo.insertUsageReport(first);
 
+        expect(await repo.videoUsageByOrg(first.host, "2026-12-22")).toEqual([noVideo]);
         expect(await repo.videoUsageByOrg(first.host, "2026-12-23")).toEqual([noVideo]);
         expect(await repo.videoUsageByOrg(first.host, "2026-12-24")).toEqual([]);
-        expect(await repo.videoUsageByOrg(prefixId("mux"), "2026-12-23")).toEqual([]);
+        expect(await repo.videoUsageByOrg(prefixId("mux"), "2026-12-22")).toEqual([]);
+      });
 
-        for (const [day, deliveredSeconds] of [
-          ["2026-12-23", null],
-          ["2026-12-25", 0],
-        ] as const) {
-          await repo.insertUsageReport({
-            ...first,
+      it("videoUsageByOrg lists the last morning of an org after a report with no video", async () => {
+        const first = report({ day: "2026-12-21", provider: undelivered });
+        await repo.insertUsageReport(first);
+        await repo.insertUsageReport({ ...first, ...noVideo, day: "2026-12-22" });
+
+        expect(await repo.videoUsageByOrg(first.host, "2026-12-23")).toEqual([noVideo]);
+      });
+
+      it("videoUsageByOrg does not list an org whose two last reports show no video", async () => {
+        const host = prefixId("cloudflare");
+        const save = (day: string, deliveredSeconds: number | null) =>
+          repo.insertUsageReport({
             ...noVideo,
+            host,
             day,
-            provider: { ...undelivered, deliveredSeconds, storedSeconds: 60, storedBytes: 9 },
+            provider: { deliveredSeconds, storedSeconds: 60, storedBytes: 9 },
           });
-        }
-        expect(await repo.videoUsageByOrg(first.host, "2026-12-24")).toEqual([]);
-        expect(await repo.videoUsageByOrg(first.host, "2026-12-26")).toEqual([]);
+
+        await save("2026-12-21", 600);
+        await save("2026-12-22", null);
+        expect(await repo.videoUsageByOrg(host, "2026-12-23")).toEqual([]);
+        await save("2026-12-23", 0);
+        expect(await repo.videoUsageByOrg(host, "2026-12-24")).toEqual([]);
       });
 
       it("videoUsageByOrg lists an org with delivered seconds in its last report and no video", async () => {
@@ -502,9 +516,10 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         expect(await repo.videoUsageByOrg(last.host, "2027-01-01")).toEqual([noVideo]);
       });
 
-      it("videoUsageByOrg lists an org with videos and a last report once, with its videos", async () => {
+      it("videoUsageByOrg lists an org with videos and two earlier reports once, with its videos", async () => {
         const last = report({ day: "2026-12-22", videos: 9 });
         await repo.insertUsageReport(last);
+        await repo.insertUsageReport({ ...last, day: "2026-12-21" });
         await video({ host: last.host, status: "ready", size: 5, durationSeconds: 60 });
 
         expect(await repo.videoUsageByOrg(last.host, "2026-12-23")).toEqual([
@@ -534,6 +549,76 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         await repo.insertUsageReport(report({ host, orgId: gone }));
         expect(await listed()).toEqual([otherOrg]);
       });
+
+      it.each([
+        { delivered: 600, onceMore: [["2026-12-24", 0, 0]] },
+        { delivered: 0, onceMore: [] },
+      ])(
+        "a video removed before the run after a quiet day has its last morning of $delivered seconds reported",
+        async ({ delivered, onceMore }) => {
+          const deliveredOn: Record<string, number> = { "2026-12-23": delivered };
+          const asked: string[] = [];
+          const unused = () => {
+            throw new Error("not used");
+          };
+          const host: VideoHost = {
+            id: prefixId("cloudflare"),
+            createUpload: unused,
+            uploaded: unused,
+            status: unused,
+            playback: unused,
+            remove: async () => {},
+            usage: async ({ orgIds, from }) => {
+              const day = from.toISOString().slice(0, 10);
+              asked.push(day);
+              return Object.fromEntries(
+                orgIds.map((orgId) => [
+                  orgId,
+                  { ...undelivered, deliveredSeconds: deliveredOn[day] ?? 0 },
+                ]),
+              );
+            },
+          };
+          const service = new AssetsServiceImpl({
+            storage: {} as ObjectStorage,
+            hosts: [host],
+            activeHost: host.id,
+            repo,
+            uow: new DrizzleUnitOfWork(drizzle(pool), (tx) => ({
+              assets: new DrizzleAssetsRepository(tx),
+              outbox: new DrizzleOutboxAppender(tx),
+            })),
+            content: unused,
+            usage: unused,
+            uses: unused,
+            memberImageMaxBytes: 1,
+            memberFileMaxBytes: 1,
+          });
+          const run = (day: string) => service.reportVideoUsage(new Date(`${day}T14:00:00Z`));
+          const { id } = await video({ host: host.id, status: "ready", size: 5 });
+
+          await run("2026-12-22");
+          await repo.delete(org, id);
+          for (const day of ["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]) {
+            await run(day);
+          }
+
+          const expected = [
+            ["2026-12-21", 1, 0],
+            ["2026-12-22", 0, 0],
+            ["2026-12-23", 0, delivered],
+            ...onceMore,
+          ];
+          expect(
+            (await saved(host.id)).map((row) => [
+              row.day,
+              row.videos,
+              row.provider_delivered_seconds,
+            ]),
+          ).toEqual(expected);
+          expect(asked).toEqual(expected.map(([day]) => day));
+        },
+      );
 
       it("videoUsageByOrg is one statement", async () => {
         const { repo: recorder, statements } = repoWith();
