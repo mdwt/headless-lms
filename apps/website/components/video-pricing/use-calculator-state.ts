@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   DEFAULT_STATE,
   readState,
@@ -8,14 +8,21 @@ import {
 
 const WRITE_DELAY_MS = 250;
 
+interface Snapshot {
+  state: CalculatorState;
+  addressRead: boolean;
+}
+
+const BEFORE_ADDRESS: Snapshot = { state: DEFAULT_STATE, addressRead: false };
+
 function createStore() {
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(snapshot: Snapshot) => void>();
   let state = DEFAULT_STATE;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const show = (next: CalculatorState) => {
     state = next;
-    listeners.forEach((listener) => listener());
+    listeners.forEach((listener) => listener({ state, addressRead: true }));
   };
 
   const load = () => {
@@ -30,7 +37,6 @@ function createStore() {
   };
 
   return {
-    get: () => state,
     set: (next: CalculatorState) => {
       show(next);
       clearTimeout(timer);
@@ -40,7 +46,7 @@ function createStore() {
       save();
       return window.location.href;
     },
-    subscribe: (listener: () => void) => {
+    subscribe: (listener: (snapshot: Snapshot) => void) => {
       listeners.add(listener);
       load();
       window.addEventListener("popstate", load);
@@ -55,6 +61,7 @@ function createStore() {
 
 export function useCalculatorState() {
   const [store] = useState(createStore);
-  const state = useSyncExternalStore(store.subscribe, store.get, () => DEFAULT_STATE);
-  return { state, setState: store.set, link: store.link };
+  const [snapshot, setSnapshot] = useState(BEFORE_ADDRESS);
+  useLayoutEffect(() => store.subscribe(setSnapshot), [store]);
+  return { ...snapshot, setState: store.set, link: store.link };
 }

@@ -122,6 +122,8 @@ const PARAMS = {
   cloudFrontBilling: "cloudfront",
 } as const;
 
+export const PARAM_NAMES: string[] = Object.values(PARAMS);
+
 const FROM_EXAMPLE = "example";
 
 function readNumber(params: URLSearchParams, name: string, limit: Limit, fallback: number): number {
@@ -171,7 +173,7 @@ export function readState(search: string): CalculatorState {
 
 export function writeState(state: CalculatorState, search: string): string {
   const params = new URLSearchParams(search);
-  for (const name of Object.values(PARAMS)) {
+  for (const name of PARAM_NAMES) {
     params.delete(name);
   }
   params.set(PARAMS.videos, String(state.videos));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Link2 } from "lucide-react";
 import { flatRateOffers, headlineOf, type Headline } from "@/lib/video-pricing/src/headline";
 import { estimate } from "@/lib/video-pricing/src/model";
@@ -18,6 +18,7 @@ import {
   matchingScenario,
   toInputs,
 } from "@/lib/video-pricing/src/state";
+import { WAIT_FOR_ADDRESS } from "@/lib/video-pricing/src/waiting";
 import { useCalculatorState } from "./use-calculator-state";
 
 const VIDEO_STOPS = [
@@ -36,8 +37,16 @@ const WATCHED_STOPS = [
 ];
 const WEEKS_PER_MONTH = 52 / 12;
 
+const neverChanges = () => () => {};
+
 export function VideoPricingCalculator() {
-  const { state, setState, link } = useCalculatorState();
+  const { state, addressRead, setState, link } = useCalculatorState();
+  const prerendered = useSyncExternalStore(
+    neverChanges,
+    () => false,
+    () => true,
+  );
+  const root = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => estimate(toInputs(state)), [state]);
   const offers = useMemo(() => flatRateOffers(toInputs(state), rows), [state, rows]);
   const preset = matchingScenario(state);
@@ -52,9 +61,20 @@ export function VideoPricingCalculator() {
   );
   const applyFlatRate = () => setState({ ...state, cloudFrontBilling: "flat-rate" });
 
+  useLayoutEffect(() => {
+    if (addressRead) {
+      root.current?.removeAttribute("data-waiting");
+    }
+  }, [addressRead]);
+
   return (
-    <div className="not-prose @container mb-8 leading-[1.4]">
-      <div className="rounded-[14px] bg-surface-2 ring-1 ring-line">
+    <div
+      ref={root}
+      suppressHydrationWarning
+      className="group/estimate not-prose @container relative mb-8 leading-[1.4]"
+    >
+      {prerendered && <script dangerouslySetInnerHTML={{ __html: WAIT_FOR_ADDRESS }} />}
+      <div className="rounded-[14px] bg-surface-2 ring-1 ring-line group-data-waiting/estimate:*:invisible">
         <div
           role="group"
           aria-label="Start from an example"
@@ -126,26 +146,37 @@ export function VideoPricingCalculator() {
         <Assumptions state={state} onChange={setState} />
       </div>
 
-      <dl className="mt-7 grid gap-x-12 gap-y-6 @2xl:grid-cols-2">
-        <Answer kind="adaptive host" headline={adaptive} onUseFlatRate={applyFlatRate} />
-        <Answer kind="file storage" headline={file} onUseFlatRate={applyFlatRate} />
-      </dl>
-      <Announcement adaptive={adaptive} file={file} />
+      <div className="group-data-waiting/estimate:invisible">
+        <noscript>
+          <p className="mt-5 text-[14px] leading-[1.5] text-body">
+            This is the growing school example. The calculator needs JavaScript to change it or to
+            open a shared estimate.
+          </p>
+        </noscript>
+        <dl className="mt-7 grid gap-x-12 gap-y-6 @2xl:grid-cols-2">
+          <Answer kind="adaptive host" headline={adaptive} onUseFlatRate={applyFlatRate} />
+          <Answer kind="file storage" headline={file} onUseFlatRate={applyFlatRate} />
+        </dl>
+        <Announcement adaptive={adaptive} file={file} />
 
-      <Results
-        rows={rows}
-        offers={offers}
-        flatRate={state.cloudFrontBilling === "flat-rate"}
-        onUseFlatRate={applyFlatRate}
-      />
+        <Results
+          rows={rows}
+          offers={offers}
+          flatRate={state.cloudFrontBilling === "flat-rate"}
+          onUseFlatRate={applyFlatRate}
+        />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <p className="text-[13px] leading-[1.5] text-pretty text-muted-foreground">
-          Prices as published on <time dateTime={PRICES_AS_OF}>{formatDate(PRICES_AS_OF)}</time>, in
-          US dollars before tax.
-        </p>
-        <CopyLink link={link} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <p className="text-[13px] leading-[1.5] text-pretty text-muted-foreground">
+            Prices as published on <time dateTime={PRICES_AS_OF}>{formatDate(PRICES_AS_OF)}</time>,
+            in US dollars before tax.
+          </p>
+          <CopyLink link={link} />
+        </div>
       </div>
+      <p className="absolute top-4 left-4 text-[14px] text-muted-foreground not-in-data-waiting:hidden motion-safe:animate-in motion-safe:fade-in-0 motion-safe:fill-mode-both motion-safe:delay-500 @2xl:left-6">
+        Reading the estimate in this link.
+      </p>
     </div>
   );
 }
