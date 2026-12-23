@@ -83,12 +83,15 @@ interface CollectionJob {
   seconds: Map<string, number>;
 }
 
-interface Judge<T> {
-  status: (response: Response) => T | undefined;
-  body: (response: Response, text: string) => T;
+interface Answer {
+  operation: string;
+  ok: boolean;
+  status: number;
+  headers: Headers;
+  text: string;
 }
 
-type Verdict<T> = { value: T } | { busy: Response } | { fatal: unknown };
+type Verdict<T> = { value: T } | { busy: Answer } | { fatal: Error };
 
 const PAGE_SIZE = 1000;
 const USAGE_READS_IN_FLIGHT = 5;
@@ -98,6 +101,7 @@ const THROTTLE_MAX_WAIT_MS = 5000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const USAGE_DEADLINE_MS = 10 * 60_000;
 const RETRY_WAIT_MS = 1000;
+const REFUSAL_TEXT_WAIT_MS = 1000;
 const FAILED_READS_LIMIT = 10;
 const ERROR_LEVEL = 3;
 
@@ -230,11 +234,11 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   async status({ key }: HostedVideo): Promise<VideoStatus> {
-    const response = await this.request("read video", "GET", videoPath(key));
-    if (response.status === 404) {
+    const answer = await this.request("read video", "GET", videoPath(key));
+    if (answer.status === 404) {
       return { state: "failed", stage: "missing", reason: "Bunny no longer has the video" };
     }
-    return toStatus((await this.ok(response).json()) as Video);
+    return toStatus(bodyOf<Video>(answer));
   }
 
   async playback(
@@ -254,9 +258,9 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   async remove(key: string): Promise<void> {
-    const response = await this.request("remove video", "DELETE", videoPath(key));
-    if (response.status !== 404) {
-      this.ok(response);
+    const answer = await this.request("remove video", "DELETE", videoPath(key));
+    if (answer.status !== 404 && !answer.ok) {
+      throw refusal(answer);
     }
   }
 
@@ -518,20 +522,20 @@ export class BunnyStreamVideoHost implements VideoHost {
   private async throttled<T>(path: string, read: Read, parse: (body: unknown) => T): Promise<T> {
     const { operation, deadline, budget, reread } = read;
     const failuresBefore = budget?.failures ?? 0;
-    const judge: Judge<Verdict<T>> = {
-      status: (response) => {
-        const { status, ok } = response;
-        if (status === 401 || status === 403) {
+    const isDenied = (status: number) => status === 401 || status === 403;
+    const ask = async (): Promise<Verdict<T>> => {
+      const answer = await this.request(operation, "GET", path, undefined, (status) => {
+        if (isDenied(status)) {
           budget?.stop();
-          return { fatal: new Error(`Bunny Stream answered ${status}: ${operation}`) };
         }
-        if (status === 429 || (budget && !ok)) {
-          return { busy: response };
-        }
-        this.ok(response);
-        return undefined;
-      },
-      body: (_, text) => ({ value: parse(JSON.parse(text)) }),
+      });
+      if (isDenied(answer.status)) {
+        return { fatal: refusal(answer) };
+      }
+      if (answer.status === 429 || (budget && !answer.ok)) {
+        return { busy: answer };
+      }
+      return { value: parse(bodyOf(answer)) };
     };
     let throttles = 0;
     let retried = false;
@@ -550,7 +554,7 @@ export class BunnyStreamVideoHost implements VideoHost {
         }
         let verdict: Verdict<T>;
         try {
-          verdict = await this.exchange(operation, "GET", path, judge);
+          verdict = await ask();
         } catch (error) {
           if (!budget) {
             throw error;
@@ -585,7 +589,7 @@ export class BunnyStreamVideoHost implements VideoHost {
           await this.pause(RETRY_WAIT_MS, read);
           continue;
         }
-        const refused = new Error(`Bunny Stream answered ${status}`);
+        const refused = refusal(verdict.busy);
         throw budget ? budget.fail(refused) : refused;
       }
     } catch (error) {
@@ -613,29 +617,16 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   private async json<T>(operation: string, path: string, body: unknown): Promise<T> {
-    return (await this.ok(await this.request(operation, "POST", path, body)).json()) as T;
+    return bodyOf<T>(await this.request(operation, "POST", path, body));
   }
 
-  private request(
+  private async request(
     operation: string,
     method: string,
     path: string,
     body?: unknown,
-  ): Promise<Response> {
-    const whole: Judge<Response> = {
-      status: () => undefined,
-      body: ({ status, headers }, text) => new Response(text || null, { status, headers }),
-    };
-    return this.exchange(operation, method, path, whole, body);
-  }
-
-  private async exchange<T>(
-    operation: string,
-    method: string,
-    path: string,
-    judge: Judge<T>,
-    body?: unknown,
-  ): Promise<T> {
+    onStatus: (status: number) => void = () => {},
+  ): Promise<Answer> {
     const url = `${this.apiBaseUrl}/library/${encodeURIComponent(this.config.libraryId)}${path}`;
     const signal = AbortSignal.timeout(this.requestTimeoutMs);
     try {
@@ -649,26 +640,19 @@ export class BunnyStreamVideoHost implements VideoHost {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal,
       });
-      const judged = judge.status(response);
-      if (judged !== undefined) {
-        response.body?.cancel().catch(() => {});
-        return judged;
-      }
-      return judge.body(response, await response.text());
-    } catch (error) {
+      const { ok, status, headers } = response;
+      onStatus(status);
+      const text = ok ? await response.text() : await refusalText(response);
+      return { operation, ok, status, headers, text };
+    } catch (cause) {
       if (signal.aborted) {
         const seconds = this.requestTimeoutMs / 1000;
         throw new Error(`Bunny Stream did not answer in ${seconds} s: ${operation}`);
       }
-      throw error;
+      throw new Error(`Bunny Stream could not be reached for ${operation}: ${messageOf(cause)}`, {
+        cause,
+      });
     }
-  }
-
-  private ok(response: Response): Response {
-    if (!response.ok) {
-      throw new Error(`Bunny Stream answered ${response.status}`);
-    }
-    return response;
   }
 
   private readNotification(
@@ -706,6 +690,68 @@ export class BunnyStreamVideoHost implements VideoHost {
   private unixNow(): number {
     return Math.floor(this.now().getTime() / 1000);
   }
+}
+
+async function refusalText(response: Response): Promise<string> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<string>((resolve) => {
+    timer = setTimeout(resolve, REFUSAL_TEXT_WAIT_MS, "");
+  });
+  try {
+    return await Promise.race([response.text().catch(() => ""), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function bodyOf<T>(answer: Answer): T {
+  if (!answer.ok) {
+    throw refusal(answer);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(answer.text);
+  } catch {
+    throw unreadable(answer);
+  }
+  if (typeof body !== "object" || body === null) {
+    throw unreadable(answer);
+  }
+  return body as T;
+}
+
+function unreadable({ operation, status }: Answer): Error {
+  return new Error(`Bunny Stream answered ${status} with a body that cannot be read: ${operation}`);
+}
+
+function refusal({ operation, status, text }: Answer): Error {
+  const reason = reasonIn(text);
+  return new Error(`Bunny Stream answered ${status}: ${operation}${reason && `: ${reason}`}`);
+}
+
+function reasonIn(text: string): string {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return text.trim().slice(0, 200);
+  }
+  const { message, Message } = (body ?? {}) as { message?: unknown; Message?: unknown };
+  const reason = [message, Message].find((each) => typeof each === "string");
+  return typeof reason === "string" ? reason.trim() : "";
+}
+
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const inner =
+    error instanceof AggregateError
+      ? error.errors.map(messageOf).join("; ")
+      : error.cause === undefined
+        ? ""
+        : messageOf(error.cause);
+  return inner || error.message || error.name;
 }
 
 function videoPath(guid: string): string {

@@ -633,6 +633,109 @@ describe("BunnyStreamVideoHost request timeout", () => {
   });
 });
 
+describe("BunnyStreamVideoHost failures", () => {
+  const answering = (answer: () => Promise<Response>) =>
+    new BunnyStreamVideoHost(CONFIG, { fetch: answer as typeof fetch, sleep: async () => {} });
+  const errorOf = (call: Promise<unknown>) =>
+    call.then(
+      () => undefined,
+      (thrown: Error) => thrown,
+    );
+  const usageOf = (host: BunnyStreamVideoHost) =>
+    host.usage({ orgIds: ["org_1"], from: new Date(0), to: new Date(86400000) });
+
+  it("names the operation and the reason of a lost connection", async () => {
+    const refused = (address: string) => new Error(`connect ECONNREFUSED ${address}`);
+    for (const [cause, reason] of [
+      [
+        new TypeError("fetch failed", { cause: refused("127.0.0.1:1") }),
+        "connect ECONNREFUSED 127.0.0.1:1",
+      ],
+      [
+        new TypeError("fetch failed", {
+          cause: new AggregateError([refused("::1:1"), refused("127.0.0.1:1")]),
+        }),
+        "connect ECONNREFUSED ::1:1; connect ECONNREFUSED 127.0.0.1:1",
+      ],
+      [new TypeError("fetch failed"), "fetch failed"],
+    ] as const) {
+      const host = answering(() => Promise.reject(cause));
+      const reading = await errorOf(host.status(hosted("g1")));
+      expect(reading?.message).toBe(`Bunny Stream could not be reached for read video: ${reason}`);
+      expect(reading?.cause).toBe(cause);
+      const creating = await errorOf(host.createUpload(CONTRACT_UPLOAD));
+      expect(creating?.message).toBe(
+        `Bunny Stream could not be reached for create upload: ${reason}`,
+      );
+      const counting = await errorOf(usageOf(host));
+      expect(counting?.message).toBe(`Bunny Stream could not be reached for read usage: ${reason}`);
+    }
+  });
+
+  it("names the operation of an answer that is cut off", async () => {
+    const cut = new TypeError("terminated", { cause: new Error("other side closed") });
+    const host = answering(async () =>
+      Object.assign(new Response("{}"), { text: () => Promise.reject(cut) }),
+    );
+    await expect(host.status(hosted("g1"))).rejects.toThrow(
+      "Bunny Stream could not be reached for read video: other side closed",
+    );
+  });
+
+  it("names the operation of a 200 it cannot read, without its text", async () => {
+    for (const body of ["<html>bad gateway</html>", "", "null"]) {
+      const host = answering(async () => new Response(body));
+      const message = (operation: string) =>
+        `Bunny Stream answered 200 with a body that cannot be read: ${operation}`;
+      expect((await errorOf(host.status(hosted("g1"))))?.message).toBe(message("read video"));
+      expect((await errorOf(host.createUpload(CONTRACT_UPLOAD)))?.message).toBe(
+        message("create upload"),
+      );
+      expect((await errorOf(usageOf(host)))?.message).toBe(message("read usage"));
+    }
+  });
+
+  it("names the operation of a refusal and gives Bunny's own message", async () => {
+    for (const [body, reason] of [
+      [
+        '{"success":false,"message":"The video is locked","statusCode":400}',
+        ": The video is locked",
+      ],
+      ['{"ErrorKey":"video","Field":"","Message":"The video is locked"}', ": The video is locked"],
+      ["The video is locked\n", ": The video is locked"],
+      ["x".repeat(500), `: ${"x".repeat(200)}`],
+      ["{}", ""],
+      ["", ""],
+    ] as const) {
+      for (const status of [400, 401, 503]) {
+        const host = answering(async () => new Response(body, { status }));
+        for (const [call, operation] of [
+          [host.status(hosted("g1")), "read video"],
+          [host.createUpload(CONTRACT_UPLOAD), "create upload"],
+          [host.remove("g1"), "remove video"],
+          [usageOf(host), "read usage"],
+        ] as const) {
+          expect((await errorOf(call))?.message).toBe(
+            `Bunny Stream answered ${status}: ${operation}${reason}`,
+          );
+        }
+      }
+    }
+  });
+
+  it("names a refusal whose body is cut off", async () => {
+    const host = answering(async () =>
+      Object.assign(new Response(null, { status: 403 }), {
+        text: () => Promise.reject(new TypeError("terminated")),
+      }),
+    );
+    await expect(host.status(hosted("g1"))).rejects.toThrow(
+      new Error("Bunny Stream answered 403: read video"),
+    );
+    await expect(usageOf(host)).rejects.toThrow(new Error("Bunny Stream answered 403: read usage"));
+  });
+});
+
 describe("BunnyStreamVideoHost notification", () => {
   function signed(body: string, key = "read-only-key") {
     return {
