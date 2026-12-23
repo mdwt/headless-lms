@@ -15,7 +15,12 @@ describe.skipIf(!url)("DrizzleProgressRepository on Postgres", () => {
   const org = genId("organization");
   const oliver = genId("orgUser");
   const media: ProgressMedia = {
-    ast_1: { emittedWatched: 45.5, flushDueAt: "2026-07-23T10:01:00.000Z", finished: false },
+    ast_1: {
+      highestWatched: 60.25,
+      emittedWatched: 45.5,
+      flushDueAt: "2026-07-23T10:01:00.000Z",
+      finished: false,
+    },
     ast_2: { emittedWatched: 780, flushDueAt: null, finished: true },
   };
 

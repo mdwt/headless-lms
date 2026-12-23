@@ -25,6 +25,7 @@ export const progressMediaSchema = z.record(
   z.string(),
   z
     .object({
+      highestWatched: z.number().min(0).optional(),
       emittedWatched: z.number().min(0),
       flushDueAt: z.string().nullable(),
       finished: z.boolean(),

@@ -22,7 +22,7 @@ import { VIDEO_FLUSH_JOB } from './jobs.js';
 import type { ActivityCourseStructure } from '../content/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { JsonValue } from '../types/index.js';
-import type { ProgressVideoEvent } from '../types/schemas/index.js';
+import { idSchema, type ProgressVideoEvent } from '../types/schemas/index.js';
 import type { Logger, Scheduler } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 
@@ -80,8 +80,12 @@ function isSeconds(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+function isId(value: string | undefined): value is string {
+  return value !== undefined && idSchema.safeParse(value).data === value;
+}
+
 function videoReport(assetId: string | undefined, state: unknown): VideoReport | null {
-  if (!assetId?.trim() || typeof state !== 'object' || state === null) {
+  if (!isId(assetId) || typeof state !== 'object' || state === null) {
     return null;
   }
   const { seconds, furthest, watched, duration } = state as Record<string, unknown>;
@@ -95,10 +99,27 @@ function ownEntry<T>(map: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(map, key) ? map[key] : undefined;
 }
 
+function storedWatched(position: ProgressRecord['position'], assetId: string): number {
+  const state = ownEntry((position ?? {}) as Record<string, JsonValue>, assetId);
+  const watched = (state as { watched?: unknown } | null | undefined)?.watched;
+  return isSeconds(watched) ? watched : 0;
+}
+
+type VideoMedia = ProgressMedia[string];
+
+function highestOf(entry: VideoMedia): number {
+  return entry.highestWatched ?? entry.emittedWatched;
+}
+
+function secondsToEmit(entry: VideoMedia): number {
+  return Math.round((highestOf(entry) - entry.emittedWatched) * 1000) / 1000;
+}
+
 function videoEvent(
   record: ProgressRecord,
   courseId: string,
   report: VideoReport,
+  watchedSeconds: number,
   addedSeconds: number,
 ): { orgId: string; data: ProgressVideoEvent } {
   return {
@@ -111,7 +132,7 @@ function videoEvent(
       assetId: report.assetId,
       seconds: report.seconds,
       furthest: report.furthest,
-      watchedSeconds: report.watched,
+      watchedSeconds,
       addedSeconds,
       duration: report.duration,
     },
@@ -178,11 +199,19 @@ export class ProgressServiceImpl implements ProgressService {
       await scope.progress.findByTargets(orgId, input.orgUserId, lockIds, { forUpdate: true });
       const events: NewProgressEvent[] = [];
       let record = await this.ensureActivityRecord(orgId, input, scope, events);
+      const before = record.position;
       const state = mergeReports(record.position, input.reports);
       if (state.changed) {
         record = (await scope.progress.update(orgId, record.id, { position: state.map })) ?? record;
       }
-      const planned = await this.trackVideos(record, courseId, input.reports, scope, events);
+      const planned = await this.trackVideos(
+        record,
+        before,
+        courseId,
+        input.reports,
+        scope,
+        events,
+      );
       if (!record.completedAt && completionSatisfied(structure.completion, state.claimed)) {
         record =
           (await scope.progress.update(orgId, record.id, {
@@ -220,21 +249,24 @@ export class ProgressServiceImpl implements ProgressService {
       }
       const position = (record.position ?? {}) as Record<string, JsonValue>;
       const report = videoReport(assetId, ownEntry(position, assetId));
-      const added = Math.max(0, (report?.watched ?? 0) - entry.emittedWatched);
-      if (added === 0 && entry.flushDueAt === null) {
+      const added = report ? secondsToEmit(entry) : 0;
+      const highest = highestOf(entry);
+      const wasDue =
+        entry.flushDueAt !== null && new Date(entry.flushDueAt).getTime() <= Date.now();
+      if (added === 0 && !wasDue) {
         return;
       }
       await scope.progress.saveMedia(orgId, recordId, {
         ...media,
         [assetId]: {
           ...entry,
-          emittedWatched: Math.max(entry.emittedWatched, report?.watched ?? 0),
-          flushDueAt: null,
+          emittedWatched: added > 0 ? highest : entry.emittedWatched,
+          flushDueAt: wasDue ? null : entry.flushDueAt,
         },
       });
       if (report && added > 0) {
         await scope.outbox.append([
-          progressEvents.videoWatched.make(videoEvent(record, courseId, report, added)),
+          progressEvents.videoWatched.make(videoEvent(record, courseId, report, highest, added)),
         ]);
       }
     });
@@ -242,6 +274,7 @@ export class ProgressServiceImpl implements ProgressService {
 
   private async trackVideos(
     record: ProgressRecord,
+    before: ProgressRecord['position'],
     courseId: string,
     items: ProgressReportItem[],
     scope: ProgressWriteScope,
@@ -252,36 +285,53 @@ export class ProgressServiceImpl implements ProgressService {
       return [];
     }
     const stored = await scope.progress.readMedia(record.orgId, record.id);
-    let media: ProgressMedia = stored;
+    let media = stored;
     const flushes: PlannedFlush[] = [];
     const now = Date.now();
     for (const report of reports) {
-      let entry = ownEntry(media, report.assetId);
+      const { assetId } = report;
+      const known = ownEntry(media, assetId);
+      let entry = known;
       if (!entry) {
-        entry = { emittedWatched: 0, flushDueAt: null, finished: false };
-        media = { ...media, [report.assetId]: entry };
-        events.push(progressEvents.videoStarted.make(videoEvent(record, courseId, report, 0)));
+        const emittedWatched = storedWatched(before, assetId);
+        entry = {
+          highestWatched: emittedWatched,
+          emittedWatched,
+          flushDueAt: null,
+          finished: false,
+        };
+        events.push(
+          progressEvents.videoStarted.make(videoEvent(record, courseId, report, report.watched, 0)),
+        );
       }
-      const added = Math.max(0, report.watched - entry.emittedWatched);
+      const highestWatched = Math.max(highestOf(entry), report.watched);
+      if (highestWatched > highestOf(entry)) {
+        entry = { ...entry, highestWatched };
+      }
+      const added = secondsToEmit(entry);
       const atEnd =
         report.duration !== null && report.furthest >= report.duration - FINISHED_WITHIN_SECONDS;
       if (atEnd && !entry.finished) {
-        events.push(progressEvents.videoFinished.make(videoEvent(record, courseId, report, added)));
-        media = {
-          ...media,
-          [report.assetId]: {
-            ...entry,
-            emittedWatched: Math.max(entry.emittedWatched, report.watched),
-            finished: true,
-          },
+        events.push(
+          progressEvents.videoFinished.make(
+            videoEvent(record, courseId, report, highestWatched, added),
+          ),
+        );
+        entry = {
+          ...entry,
+          emittedWatched: added > 0 ? highestWatched : entry.emittedWatched,
+          finished: true,
         };
       } else if (
         added > 0 &&
         (entry.flushDueAt === null || new Date(entry.flushDueAt).getTime() < now)
       ) {
         const dueAt = new Date(now + FLUSH_DELAY_MS);
-        flushes.push({ assetId: report.assetId, dueAt });
-        media = { ...media, [report.assetId]: { ...entry, flushDueAt: dueAt.toISOString() } };
+        flushes.push({ assetId, dueAt });
+        entry = { ...entry, flushDueAt: dueAt.toISOString() };
+      }
+      if (entry !== known) {
+        media = { ...media, [assetId]: entry };
       }
     }
     if (media !== stored) {
