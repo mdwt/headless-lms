@@ -32,7 +32,7 @@ Each video carries its organization as Cloudflare's `creator` and `<orgId>/<asse
 | `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | No       |                                        | The secret of the webhook. Without it the host takes no notifications. |
 | `CLOUDFLARE_STREAM_API_URL`              | No       | `https://api.cloudflare.com/client/v4` | The API address.                                                       |
 
-Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a customer code with anything but lowercase letters and digits, a maximum duration or an upload expiry that is not a positive whole number, and an API token with a control character in it. The error names the variable.
+Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a customer code with anything but lowercase letters and digits, a maximum duration or an upload expiry that is not a positive whole number, and an API token that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
 Cloudflare Stream stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
 
@@ -167,6 +167,8 @@ if (ticket.protocol === "put") {
   await upload(file, ticket, { onProgress });
 }
 ```
+
+A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
 After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
 

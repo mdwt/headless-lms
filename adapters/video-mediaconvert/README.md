@@ -340,7 +340,8 @@ what asked:
 
 - **Confirm or refresh:** the video stays as it is, and the refresh job asks again.
 - **Delete:** the asset is already gone and nothing asks again, so the error is
-  logged once. The files are deleted, unless the storage itself fails, which the
+  logged once. Only the job that removes the videos of a deleted organization runs
+  again, on an engine that retries. The files are deleted, unless the storage itself fails, which the
   error then says. The error names the video's storage key. When the lookup of the
   video's job was throttled, it says that a running job could not be ruled out.
   When reading a known job was throttled, it names the job and says that it may

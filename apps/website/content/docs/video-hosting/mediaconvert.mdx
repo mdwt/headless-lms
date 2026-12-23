@@ -37,11 +37,11 @@ The originals and the encoded files of an organization are under `org/<orgId>/vi
 
 The bucket is the storage bucket, `STORAGE_BUCKET`. The server calls MediaConvert with the credentials the storage adapter uses: `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` when both are set, and otherwise the default AWS credential chain (IAM role, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a shared profile). Those credentials need the MediaConvert actions of [step 3](#set-up-the-provider).
 
-Set `VIDEO_HOST=mediaconvert` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup, and so does a token secret shorter than 32 bytes. The error names the variable.
+Set `VIDEO_HOST=mediaconvert` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup, and so does a token secret shorter than 32 bytes or a storage key that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
 AWS MediaConvert stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host, and the storage adapter stays S3. See [changing provider](/docs/video-hosting#changing-provider).
 
-At startup the server reads the job template, when there is one, calls `ListJobs` once, and asks the bucket for an object that does not exist. It does not start when one of these calls fails. The last one shows whether the credentials have `s3:ListBucket`: without it S3 answers 403 for an object that is not there, and no job would ever start.
+At startup the server reads the job template, when there is one, calls `ListJobs` once, and asks the bucket for an object that does not exist. It does not start when one of these calls fails. The last one shows whether the storage adapter's credentials have `s3:ListBucket` on the bucket and `s3:GetObject` on its objects: without either S3 answers 403 for an object that is not there, and no job would ever start. The error names both permissions.
 
 ### Your own installation
 
@@ -273,6 +273,8 @@ await upload(file, ticket, { onProgress });
 A ticket of another protocol means the deployment's `VIDEO_HOST` names another provider.
 
 The admin app in the repository works unchanged with this host. Its videos get `put` tickets, and the app sends those with its own PUT, without an upload package.
+
+A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
 After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
 

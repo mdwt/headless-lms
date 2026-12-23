@@ -228,7 +228,7 @@ These are the variables the reference installation (`apps/api`) maps to the adap
 ## Limits
 
 - **5 GiB for one upload.** The browser sends each file with one presigned PUT, and S3 takes at most 5 GiB in one. The adapter does not check the size, so S3 refuses the upload of a larger file.
-- **10 seconds for a call.** The adapter gives up `stat`, `list` and `remove` after 10 seconds, with an error that names the operation. Copying an object has no such limit.
+- **10 seconds for a call.** The adapter gives up `stat`, `list` and `remove` after 10 seconds, the SDK's retries and every page of a `list` included, with an error that names the operation. Copying an object has no such limit.
 
 ## S3-compatible stores
 
