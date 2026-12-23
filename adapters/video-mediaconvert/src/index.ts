@@ -11,6 +11,7 @@ import {
   type GetJobCommandOutput,
   type GetJobTemplateCommandOutput,
   type Job,
+  type JobSettings,
   type JobTemplate,
   type ListJobsCommandOutput,
   type ProbeCommandOutput,
@@ -34,6 +35,7 @@ import {
   jobOptions,
   lookupQueue,
   templateSettings,
+  tooSmallToEncode,
   videoSource,
   type VideoSource,
 } from "./job-settings.js";
@@ -143,7 +145,8 @@ export class MediaConvertVideoHost implements VideoHost {
       return STREAM_READY;
     }
     const template = await this.template();
-    for await (const id of this.runningJobs(storageKey, template)) {
+    const queue = lookupQueue(template, this.config.queue);
+    for await (const id of this.runningJobs(storageKey, queue)) {
       return { state: "processing", key: `${storageKey}#${id}` };
     }
     if (await this.hasStream(folder)) {
@@ -153,9 +156,17 @@ export class MediaConvertVideoHost implements VideoHost {
       input: this.fileUrl(storageKey),
       hlsDestination: this.fileUrl(`${folder}hls/index`),
     };
-    const settings = template
-      ? templateSettings(template, files)
-      : builtInSettings(await this.probe(files.input), files);
+    let settings: JobSettings;
+    if (template) {
+      settings = templateSettings(template, files);
+    } else {
+      const source = await this.probe(files.input);
+      const reason = tooSmallToEncode(source);
+      if (reason) {
+        return { state: "failed", stage: "processing", reason };
+      }
+      settings = builtInSettings(source, files);
+    }
     const { Job: job } = await this.send<CreateJobCommandOutput>(
       "CreateJob",
       new CreateJobCommand({
@@ -304,10 +315,9 @@ export class MediaConvertVideoHost implements VideoHost {
 
   private async *runningJobs(
     storageKey: string,
-    template: JobTemplate | null,
+    queue: string | undefined,
   ): AsyncGenerator<string, { readAll: boolean }> {
     const [, orgId, , assetId] = storageKey.split("/");
-    const queue = lookupQueue(template, this.config.queue);
     const signal = AbortSignal.timeout(this.timeoutMs);
     let answered = false;
     let readAll = true;
@@ -379,8 +389,11 @@ export class MediaConvertVideoHost implements VideoHost {
     storageKey: string,
     cancels: Map<string, unknown>,
   ): Promise<{ readAll: boolean }> {
-    const template = await this.template().catch(() => null);
-    const jobs = this.runningJobs(storageKey, template);
+    const queue = await this.template().then(
+      (template) => lookupQueue(template, this.config.queue),
+      () => undefined,
+    );
+    const jobs = this.runningJobs(storageKey, queue);
     const ids = new Set<string>();
     try {
       let next = await jobs.next();

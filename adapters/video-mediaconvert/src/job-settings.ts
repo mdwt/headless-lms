@@ -21,6 +21,7 @@ const STEPS = [
 ];
 const TOP = STEPS[0]!;
 const MAX_LONGER_SIDE = 4096;
+const MIN_SIDE = 32;
 const TURNED_CONTAINERS = ["mp4", "quicktime"];
 
 export function videoSource(container: Container | undefined): VideoSource {
@@ -174,6 +175,14 @@ export function templateSettings(
       isHls(group) ? writeTo(group, files.hlsDestination) : group,
     ),
   };
+}
+
+export function tooSmallToEncode({ size }: VideoSource): string | null {
+  const [top] = renditions(size);
+  if (!size || !top?.size || Math.min(top.size.Width, top.size.Height) >= MIN_SIDE) {
+    return null;
+  }
+  return `The video is ${size.width}x${size.height} pixels, which is too small or too narrow to encode. Each side needs at least ${MIN_SIDE} pixels, also after a side over ${MAX_LONGER_SIDE} is scaled down to it.`;
 }
 
 export function builtInSettings(

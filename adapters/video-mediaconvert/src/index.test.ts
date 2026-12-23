@@ -60,6 +60,13 @@ function throttled(): Error {
   });
 }
 
+function refusedRequest(): Error {
+  return Object.assign(awsError("BadRequestException", 400), {
+    message:
+      "The service can't process your request because of a problem in the request. Please check your request form and syntax.",
+  });
+}
+
 function fitsH264({ VideoDescription }: Output): boolean {
   const { Width, Height } = VideoDescription ?? {};
   if (Width === undefined || Height === undefined) {
@@ -114,7 +121,7 @@ class FakeMediaConvert {
       }
       const outputs = command.input.Settings!.OutputGroups!.flatMap(({ Outputs }) => Outputs ?? []);
       if (!outputs.every(fitsH264)) {
-        throw awsError("BadRequestException", 400);
+        throw refusedRequest();
       }
       const at = this.clock.now.getTime();
       const used = this.tokens.get(token);
@@ -605,21 +612,62 @@ describe("MediaConvertVideoHost", () => {
     expect(turned.sizes[0]).toEqual([920, 4096]);
   });
 
+  it("answers a source too small or too narrow to encode as failed, without a job", async () => {
+    for (const [Width, Height] of [
+      [30, 30],
+      [5000, 30],
+      [30, 5000],
+      [8000, 60],
+    ] as const) {
+      const context = build();
+      context.client.probed = source({ Width, Height });
+      context.storage.objects.add(STORAGE_KEY);
+      expect(await context.host.uploaded(video(STORAGE_KEY))).toEqual({
+        state: "failed",
+        stage: "processing",
+        reason: `The video is ${Width}x${Height} pixels, which is too small or too narrow to encode. Each side needs at least 32 pixels, also after a side over 4096 is scaled down to it.`,
+      });
+      expect(context.client.sent(CreateJobCommand)).toEqual([]);
+    }
+  });
+
+  it("encodes a narrow source whose sides reach the smallest size", async () => {
+    expect((await outputsFor(source({ Width: 4096, Height: 40 }))).sizes).toEqual([[4096, 40]]);
+    expect((await outputsFor(source({ Width: 33, Height: 32 }))).sizes).toEqual([[32, 32]]);
+    expect((await outputsFor(source({ Width: 8192, Height: 64 }))).sizes).toEqual([[4096, 32]]);
+  });
+
   it("every rendition of every size stays within its limits", async () => {
+    const shorts = [16, 31, 32, 33, 40, 64, 90, 130];
     for (let short = 200; short <= 4400; short += 37) {
-      for (const shape of [1, 4 / 3, 16 / 9, 2.2, 3.7, 4, 5.33, 6]) {
+      shorts.push(short);
+    }
+    for (const short of shorts) {
+      for (const shape of [1, 4 / 3, 16 / 9, 2.2, 3.7, 4, 5.33, 6, 60, 127, 150]) {
         const long = Math.round(short * shape);
         for (const [Width, Height] of [
           [long, short],
           [short, long],
         ] as const) {
-          const { sizes } = await outputsFor(source({ Width, Height }));
-          for (const [width, height] of sizes) {
+          const context = build();
+          context.client.probed = source({ Width, Height });
+          context.storage.objects.add(STORAGE_KEY);
+          const { state } = await context.host.uploaded(video(STORAGE_KEY));
+          const tooSmall = Math.min(short, (short * 4096) / long) < 32;
+          expect(state, `${Width}x${Height}`).toBe(tooSmall ? "failed" : "processing");
+          const outputs = context.client
+            .sent(CreateJobCommand)
+            .flatMap(({ input }) => input.Settings!.OutputGroups![0]!.Outputs!);
+          expect(outputs.length > 0, `${Width}x${Height}`).toBe(!tooSmall);
+          for (const { VideoDescription } of outputs) {
+            const width = VideoDescription!.Width!;
+            const height = VideoDescription!.Height!;
             const size = `${Width}x${Height} as ${width}x${height}`;
-            expect(width! % 2 || height! % 2, size).toBe(0);
-            expect(Math.min(width!, height!), size).toBeLessThanOrEqual(1080);
-            expect(Math.max(width!, height!), size).toBeLessThanOrEqual(4096);
-            expect(width! <= Width && height! <= Height, size).toBe(true);
+            expect(width % 2 || height % 2, size).toBe(0);
+            expect(Math.min(width, height), size).toBeGreaterThanOrEqual(32);
+            expect(Math.min(width, height), size).toBeLessThanOrEqual(1080);
+            expect(Math.max(width, height), size).toBeLessThanOrEqual(4096);
+            expect(width <= Width && height <= Height, size).toBe(true);
           }
         }
       }
@@ -1301,24 +1349,24 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.storage.objects.size).toBe(0);
   });
 
-  it("remove finds the job when the template cannot be read", async () => {
-    for (const { queue, looked } of [
-      { queue: undefined, looked: undefined },
-      { queue: queueArn("lms-queue"), looked: "lms-queue" },
-    ]) {
+  it("remove looks in every queue when the template cannot be read", async () => {
+    for (const queue of [undefined, "lms-queue"]) {
       for (const lose of [
         (client: FakeMediaConvert) => client.templates.clear(),
         (client: FakeMediaConvert) => client.templates.set("lms", template([])),
         (client: FakeMediaConvert) => client.throttles.add(GetJobTemplateCommand),
       ]) {
         const context = build({ jobTemplate: "lms", queue });
-        context.client.templates.set("lms", template(["HLS_GROUP_SETTINGS"]));
+        context.client.templates.set("lms", {
+          ...template(["HLS_GROUP_SETTINGS"]),
+          HopDestinations: [{ WaitMinutes: 15, Queue: "other" }],
+        });
         const key = await started(context);
+        const job = context.client.jobs.get(key.split("#")[1]!)!;
+        job.Queue = queueArn("other");
         lose(context.client);
-        context.client.commands.length = 0;
         await expect(context.host.remove(STORAGE_KEY)).resolves.toBeUndefined();
-        expect(context.client.jobs.get(key.split("#")[1]!)!.Status).toBe("CANCELED");
-        expect(context.client.sent(ListJobsCommand)[0]!.input.Queue).toBe(looked);
+        expect(job.Status).toBe("CANCELED");
         expect(context.storage.objects.size).toBe(0);
       }
     }

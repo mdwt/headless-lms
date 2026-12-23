@@ -266,6 +266,10 @@ video is turned the way it was filmed, and a video without sound gets no audio.
 When the size cannot be read, the host asks for one stream at the original's
 size.
 
+MediaConvert encodes no side under 32 pixels. Without a template, a video that is
+too small or too narrow for that, such as 30x30 or 5000x30, becomes `failed` with
+a reason that names its size, and no job starts.
+
 With `jobTemplate` the template decides the encoding, the acceleration, the
 priority and the queue, and its outputs are used as they are, whatever the
 original's size and tracks. The host sets the input file, and the destination of
