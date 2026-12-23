@@ -404,6 +404,27 @@ describe("the API token", () => {
   });
 });
 
+describe("the config", () => {
+  it.each<[keyof CloudflareStreamConfig, unknown[]]>([
+    ["apiToken", [""]],
+    ["customerCode", ["", "ABC", "a b", "abc/", "customer-abc.cloudflarestream.com"]],
+    ["maxDurationSeconds", [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]],
+    ["uploadExpirySeconds", [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]],
+  ])("is refused by the name of the option when it cannot work: %s", (option, values) => {
+    for (const value of values) {
+      expect(() => hostAnswering(() => envelope(null), { [option]: value })).toThrow(
+        `Cloudflare Stream ${option} must`,
+      );
+    }
+  });
+
+  it("may give every count its smallest value", () => {
+    expect(() =>
+      hostAnswering(() => envelope(null), { maxDurationSeconds: 1, uploadExpirySeconds: 1 }),
+    ).not.toThrow();
+  });
+});
+
 describe("status", () => {
   const video = { orgId: "org_1", assetId: "asset_1", key: UID };
 

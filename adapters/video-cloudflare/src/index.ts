@@ -96,15 +96,23 @@ export class CloudflareStreamVideoHost implements VideoHost {
   private readonly requestTimeoutMs: number;
 
   constructor(config: CloudflareStreamConfig, deps: CloudflareStreamDeps = {}) {
-    if (/[^\x21-\x7e]/.test(config.apiToken)) {
+    if (!/^[\x21-\x7e]+$/.test(config.apiToken)) {
       throw new Error(
-        "Cloudflare Stream apiToken must hold no whitespace, control or non-ASCII characters",
+        "Cloudflare Stream apiToken must not be empty or hold whitespace, control or non-ASCII characters",
+      );
+    }
+    if (!/^[a-z0-9]+$/.test(config.customerCode)) {
+      throw new Error(
+        "Cloudflare Stream customerCode must be the lower-case letters and digits between customer- and .cloudflarestream.com",
       );
     }
     this.config = config;
     this.signingKey = readSigningKey(config.signingKey);
-    this.maxDurationSeconds = config.maxDurationSeconds ?? 14400;
-    this.uploadExpirySeconds = config.uploadExpirySeconds ?? 21600;
+    this.maxDurationSeconds = readCount("maxDurationSeconds", config.maxDurationSeconds ?? 14400);
+    this.uploadExpirySeconds = readCount(
+      "uploadExpirySeconds",
+      config.uploadExpirySeconds ?? 21600,
+    );
     this.apiBaseUrl = (config.apiBaseUrl ?? "https://api.cloudflare.com/client/v4").replace(
       /\/+$/,
       "",
@@ -424,6 +432,13 @@ function readSigningKey(pem: string): KeyObject {
       { cause },
     );
   }
+}
+
+function readCount(option: string, value: number): number {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`Cloudflare Stream ${option} must be a positive integer`);
+  }
+  return value;
 }
 
 function toStatus({ size, duration, status }: StreamVideo): VideoStatus {
