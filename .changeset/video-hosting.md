@@ -32,6 +32,10 @@ What changed in the editor contract:
 
 - `uploadFile` rejects with an `UploadNotReadyError` when the host has the file, or was sent it, and it cannot be used yet. Its `code` is `upload_processing` or `upload_unconfirmed`. Show its `message` and where to find the file, and do not ask for the file again.
 
+What changed in a project `create-headless-lms` scaffolds:
+
+- `DELIVERY_URL_EXPIRY` must be an integer from 1 to 604800. Any other value stops startup, and the message names the variable.
+
 What changed for an installation with its own container or database adapter:
 
 - `AssetsServiceImpl` takes `hosts` (the video hosts), `activeHost` (the id of the one new library videos go to), `uses` and `scheduler`.
