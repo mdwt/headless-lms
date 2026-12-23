@@ -510,6 +510,24 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a student completed a progress record',
   },
   {
+    event: progressEvents.videoStarted,
+    label: 'Video started',
+    category: 'Progress',
+    description: 'a student started a video in an activity',
+  },
+  {
+    event: progressEvents.videoWatched,
+    label: 'Video watched',
+    category: 'Progress',
+    description: 'a student watched more of a video, at most once a minute',
+  },
+  {
+    event: progressEvents.videoFinished,
+    label: 'Video finished',
+    category: 'Progress',
+    description: 'a student reached the end of a video for the first time',
+  },
+  {
     event: integrationEvents.connectionCreated,
     label: 'Integration connected',
     category: 'Integrations',

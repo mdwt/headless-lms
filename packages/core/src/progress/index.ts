@@ -1,6 +1,7 @@
 // Re-export only what other contexts may use.
 export { ProgressServiceImpl } from './service.js';
 export { progressEvents } from './events.js';
+export { VIDEO_FLUSH_JOB, progressJobs } from './jobs.js';
 export { progressQueryAccess } from './queries.js';
 export type { OwnProgressScope, ProgressQueries } from './queries.js';
 export type {
@@ -18,4 +19,11 @@ export type {
   ProgressReportItem,
   ReportProgressInput,
 } from './types.js';
-export type { ProgressEvent, ProgressStarted, ProgressCompleted } from './events.js';
+export type {
+  ProgressEvent,
+  ProgressStarted,
+  ProgressCompleted,
+  ProgressVideoStarted,
+  ProgressVideoWatched,
+  ProgressVideoFinished,
+} from './events.js';

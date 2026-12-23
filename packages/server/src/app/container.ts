@@ -65,6 +65,7 @@ import {
 } from '@headless-lms/core/entitlements';
 import {
   ProgressServiceImpl,
+  progressJobs,
   progressQueryAccess,
   type ProgressQueries,
 } from '@headless-lms/core/progress';
@@ -624,6 +625,7 @@ export async function buildContainer(
     access: entitlements,
     system: organizations,
     uow: progressUow,
+    scheduler: automationEngine,
     logger: progressLogger,
   });
 
@@ -886,6 +888,7 @@ export async function buildContainer(
       ...discussionJobs({ posts, digests, logger: discussionLogger }),
       ...contentJobs({ events: content, logger: contentLogger }),
       ...entitlementsJobs({ grants: entitlements }),
+      ...progressJobs({ progress, logger: progressLogger }),
       ...assetsJobs({ assets, orgs: organizations, logger: assetsLogger }),
       ...notificationJobs({
         processor: notificationProcessor,

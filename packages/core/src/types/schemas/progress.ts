@@ -33,6 +33,22 @@ export const progressMediaSchema = z.record(
 );
 export type ProgressMedia = z.infer<typeof progressMediaSchema>;
 
+export const progressVideoEventSchema = z
+  .object({
+    orgId: idSchema,
+    orgUserId: idSchema,
+    activityId: idSchema,
+    courseId: idSchema,
+    assetId: idSchema,
+    seconds: z.number().min(0),
+    furthest: z.number().min(0),
+    watchedSeconds: z.number().min(0),
+    addedSeconds: z.number().min(0),
+    duration: z.number().min(0).nullable(),
+  })
+  .strict();
+export type ProgressVideoEvent = z.infer<typeof progressVideoEventSchema>;
+
 export const progressTargetSchema = z
   .object({
     orgUserId: idSchema,

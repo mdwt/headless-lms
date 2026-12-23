@@ -7,7 +7,7 @@
 // Percentage/resume are derived by readers, never stored here.
 import { genId } from '../shared/id.js';
 import { NotFoundError } from '../shared/errors.js';
-import type { ProgressRecord } from './model.js';
+import type { ProgressMedia, ProgressRecord } from './model.js';
 import type {
   ContentAccessReader,
   CourseReader,
@@ -18,10 +18,12 @@ import type {
 } from './ports.js';
 import type { ProgressReportItem, ProgressTarget, ReportProgressInput } from './types.js';
 import { progressEvents, type NewProgressEvent } from './events.js';
+import { VIDEO_FLUSH_JOB } from './jobs.js';
 import type { ActivityCourseStructure } from '../content/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { JsonValue } from '../types/index.js';
-import type { Logger } from '../shared/ports.js';
+import type { ProgressVideoEvent } from '../types/schemas/index.js';
+import type { Logger, Scheduler } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 
 /** Fold a report batch into the record's per-subject state map. Reserved keys
@@ -58,6 +60,64 @@ function completionSatisfied(completion: JsonValue | null, claimed: boolean): bo
   return false;
 }
 
+const FLUSH_DELAY_MS = 60_000;
+const FINISHED_WITHIN_SECONDS = 2;
+
+interface VideoReport {
+  assetId: string;
+  seconds: number;
+  furthest: number;
+  watched: number;
+  duration: number | null;
+}
+
+interface PlannedFlush {
+  assetId: string;
+  dueAt: Date;
+}
+
+function isSeconds(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function videoReport(assetId: string | undefined, state: unknown): VideoReport | null {
+  if (!assetId?.trim() || typeof state !== 'object' || state === null) {
+    return null;
+  }
+  const { seconds, furthest, watched, duration } = state as Record<string, unknown>;
+  if (!isSeconds(seconds) || !isSeconds(furthest) || !isSeconds(watched)) {
+    return null;
+  }
+  return { assetId, seconds, furthest, watched, duration: isSeconds(duration) ? duration : null };
+}
+
+function ownEntry<T>(map: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined;
+}
+
+function videoEvent(
+  record: ProgressRecord,
+  courseId: string,
+  report: VideoReport,
+  addedSeconds: number,
+): { orgId: string; data: ProgressVideoEvent } {
+  return {
+    orgId: record.orgId,
+    data: {
+      orgId: record.orgId,
+      orgUserId: record.orgUserId,
+      activityId: record.targetId,
+      courseId,
+      assetId: report.assetId,
+      seconds: report.seconds,
+      furthest: report.furthest,
+      watchedSeconds: report.watched,
+      addedSeconds,
+      duration: report.duration,
+    },
+  };
+}
+
 type Reporter = ReportProgressInput & { orgUserId: string };
 
 export type ProgressServiceParams = {
@@ -65,6 +125,7 @@ export type ProgressServiceParams = {
   access: ContentAccessReader;
   system: SystemActors;
   uow: ProgressUnitOfWork;
+  scheduler: Pick<Scheduler, 'at'>;
   logger?: Logger;
 };
 
@@ -73,6 +134,7 @@ export class ProgressServiceImpl implements ProgressService {
   private readonly access: ContentAccessReader;
   private readonly system: SystemActors;
   private readonly uow: ProgressUnitOfWork;
+  private readonly scheduler: Pick<Scheduler, 'at'>;
   private readonly logger: Logger;
 
   constructor(params: ProgressServiceParams) {
@@ -80,6 +142,7 @@ export class ProgressServiceImpl implements ProgressService {
     this.access = params.access;
     this.system = params.system;
     this.uow = params.uow;
+    this.scheduler = params.scheduler;
     this.logger = params.logger ?? noopLogger;
   }
 
@@ -104,7 +167,7 @@ export class ProgressServiceImpl implements ProgressService {
       });
       throw new NotFoundError('Activity', input.activityId);
     }
-    return this.uow.run(async (scope) => {
+    const { saved, flushes } = await this.uow.run(async (scope) => {
       // Serializes concurrent reports for this student+course (locks are tx-scoped;
       // both racers lock in the same order, the loser waits and then sees committed state).
       const lockIds = [
@@ -119,6 +182,7 @@ export class ProgressServiceImpl implements ProgressService {
       if (state.changed) {
         record = (await scope.progress.update(orgId, record.id, { position: state.map })) ?? record;
       }
+      const planned = await this.trackVideos(record, courseId, input.reports, scope, events);
       if (!record.completedAt && completionSatisfied(structure.completion, state.claimed)) {
         record =
           (await scope.progress.update(orgId, record.id, {
@@ -131,8 +195,119 @@ export class ProgressServiceImpl implements ProgressService {
       if (events.length > 0) {
         await scope.outbox.append(events);
       }
-      return record;
+      return { saved: record, flushes: planned };
     });
+    await this.scheduleFlushes(saved, courseId, flushes);
+    return saved;
+  }
+
+  async flushVideo(input: {
+    orgId: string;
+    recordId: string;
+    assetId: string;
+    courseId: string;
+  }): Promise<void> {
+    const { orgId, recordId, assetId, courseId } = input;
+    await this.uow.run(async (scope) => {
+      const record = await scope.progress.findById(orgId, recordId, { forUpdate: true });
+      if (!record) {
+        return;
+      }
+      const media = await scope.progress.readMedia(orgId, recordId);
+      const entry = ownEntry(media, assetId);
+      if (!entry) {
+        return;
+      }
+      const position = (record.position ?? {}) as Record<string, JsonValue>;
+      const report = videoReport(assetId, ownEntry(position, assetId));
+      const added = Math.max(0, (report?.watched ?? 0) - entry.emittedWatched);
+      if (added === 0 && entry.flushDueAt === null) {
+        return;
+      }
+      await scope.progress.saveMedia(orgId, recordId, {
+        ...media,
+        [assetId]: {
+          ...entry,
+          emittedWatched: Math.max(entry.emittedWatched, report?.watched ?? 0),
+          flushDueAt: null,
+        },
+      });
+      if (report && added > 0) {
+        await scope.outbox.append([
+          progressEvents.videoWatched.make(videoEvent(record, courseId, report, added)),
+        ]);
+      }
+    });
+  }
+
+  private async trackVideos(
+    record: ProgressRecord,
+    courseId: string,
+    items: ProgressReportItem[],
+    scope: ProgressWriteScope,
+    events: NewProgressEvent[],
+  ): Promise<PlannedFlush[]> {
+    const reports = items.flatMap((item) => videoReport(item.asset, item) ?? []);
+    if (reports.length === 0) {
+      return [];
+    }
+    const stored = await scope.progress.readMedia(record.orgId, record.id);
+    let media: ProgressMedia = stored;
+    const flushes: PlannedFlush[] = [];
+    const now = Date.now();
+    for (const report of reports) {
+      let entry = ownEntry(media, report.assetId);
+      if (!entry) {
+        entry = { emittedWatched: 0, flushDueAt: null, finished: false };
+        media = { ...media, [report.assetId]: entry };
+        events.push(progressEvents.videoStarted.make(videoEvent(record, courseId, report, 0)));
+      }
+      const added = Math.max(0, report.watched - entry.emittedWatched);
+      const atEnd =
+        report.duration !== null && report.furthest >= report.duration - FINISHED_WITHIN_SECONDS;
+      if (atEnd && !entry.finished) {
+        events.push(progressEvents.videoFinished.make(videoEvent(record, courseId, report, added)));
+        media = {
+          ...media,
+          [report.assetId]: {
+            ...entry,
+            emittedWatched: Math.max(entry.emittedWatched, report.watched),
+            finished: true,
+          },
+        };
+      } else if (
+        added > 0 &&
+        (entry.flushDueAt === null || new Date(entry.flushDueAt).getTime() < now)
+      ) {
+        const dueAt = new Date(now + FLUSH_DELAY_MS);
+        flushes.push({ assetId: report.assetId, dueAt });
+        media = { ...media, [report.assetId]: { ...entry, flushDueAt: dueAt.toISOString() } };
+      }
+    }
+    if (media !== stored) {
+      await scope.progress.saveMedia(record.orgId, record.id, media);
+    }
+    return flushes;
+  }
+
+  private async scheduleFlushes(
+    record: ProgressRecord,
+    courseId: string,
+    flushes: PlannedFlush[],
+  ): Promise<void> {
+    const { orgId, id: recordId } = record;
+    for (const { assetId, dueAt } of flushes) {
+      try {
+        await this.scheduler.at(VIDEO_FLUSH_JOB, dueAt, `${recordId}:${assetId}`, {
+          orgId,
+          recordId,
+          assetId,
+          courseId,
+        });
+      } catch (err) {
+        this.logger.error('video flush not scheduled', { orgId, recordId, assetId, err });
+      }
+    }
   }
 
   private async ensureActivityRecord(
