@@ -28,6 +28,11 @@ function editorAt(value: { type: string }[], path: number[]) {
 
 const types = (editor: ReturnType<typeof editorAt>) => editor.children.map((node) => node.type);
 
+function held(editor: ReturnType<typeof editorAt>, path: number[]) {
+  const id = editor.api.node(path)?.[0].id as string;
+  return editor.getApi(PlaceholderPlugin).placeholder.getUploadingFile(id)?.name;
+}
+
 describe("pasteFilesBesideMedia", () => {
   it.each(["video", "img", "audio", "file"])(
     "keeps a selected %s and adds the file after it",
@@ -108,6 +113,50 @@ describe("pasteFilesBesideMedia", () => {
     expect(editor.api.node([0, 0, 0])?.[0].type).toBe("video");
     expect(editor.api.node([0, 1, 0])?.[0].type).toBe("code_block");
     expect(editor.api.node([0, 1, 1])?.[0].type).toBe("placeholder");
+  });
+
+  it("adds a file after a code block that has text", () => {
+    const code = {
+      type: "code_block",
+      children: [
+        { type: "code_line", children: [{ text: "const a = 1;" }] },
+        { type: "code_line", children: [{ text: "" }] },
+      ],
+    };
+
+    for (const line of [0, 1]) {
+      const editor = editorAt([code, text("after")], [0, line, 0]);
+      expect(pasteFilesBesideMedia(editor, clipboard([clip()]))).toBe(true);
+      expect(types(editor)).toEqual(["code_block", "placeholder", "p"]);
+      expect(editor.children[0]).toMatchObject(code);
+      expect(held(editor, [1])).toBe("clip.mp4");
+    }
+
+    const column = (child: object) => ({ type: "column", children: [child] });
+    const group = { type: "column_group", children: [column(text("words")), column(code)] };
+    const editor = editorAt([group, text("after")], [0, 1, 0, 0, 0]);
+    expect(pasteFilesBesideMedia(editor, clipboard([clip()]))).toBe(true);
+    expect(editor.api.node([0, 1, 0])?.[0]).toMatchObject(code);
+    expect(held(editor, [0, 1, 1])).toBe("clip.mp4");
+  });
+
+  it("adds a file after a video or an empty code block beside a column with text", () => {
+    const column = (child: object) => ({ type: "column", children: [child] });
+    const code = {
+      type: "code_block",
+      children: [{ type: "code_line", children: [{ text: "" }] }],
+    };
+
+    for (const [block, start] of [
+      [media("video"), [0, 1, 0, 0]],
+      [code, [0, 1, 0, 0, 0]],
+    ] as const) {
+      const group = { type: "column_group", children: [column(text("words")), column(block)] };
+      const editor = editorAt([group, text("after")], [...start]);
+      expect(pasteFilesBesideMedia(editor, clipboard([clip()]))).toBe(true);
+      expect(editor.api.node([0, 1, 0])?.[0].type).toBe(block.type);
+      expect(held(editor, [0, 1, 1])).toBe("clip.mp4");
+    }
   });
 
   it("fills an empty table cell and keeps the table", () => {
