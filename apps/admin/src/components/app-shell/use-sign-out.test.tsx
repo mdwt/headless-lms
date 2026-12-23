@@ -156,6 +156,22 @@ describe("signing out", () => {
     expect(dialog()!.textContent).not.toContain("finished");
   });
 
+  it("announces once that it stops the upload, in a region that was there before", async () => {
+    await press("Send");
+    await press("Leave");
+    const region = dialog()!.querySelector('[role="status"]')!;
+    expect(region.textContent).toBe("");
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(region.textContent!));
+    watch.observe(region, { childList: true, characterData: true, subtree: true });
+    await press("Sign out", dialog()!);
+    await vi.waitFor(() => expect(steps).toContain("/login"));
+    await act(async () => {});
+    watch.disconnect();
+    expect(dialog()!.querySelector('[role="status"]')).toBe(region);
+    expect(said).toEqual(["Stopping the upload and signing out."]);
+  });
+
   it("warns before the tab closes while a page sends a file, and not after", async () => {
     const isWarned = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     expect(isWarned()).toBe(false);

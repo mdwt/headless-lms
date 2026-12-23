@@ -46,7 +46,12 @@ export function useSignOut(): { ask: () => void; pending: boolean; dialog: React
         open={confirming}
         onOpenChange={setConfirming}
         title="Sign out"
-        description={pending ? leavingWith(stopping) : warningFor(sending)}
+        description={
+          <>
+            {!pending && warningFor(sending)}
+            <span role="status">{pending && leavingWith(stopping)}</span>
+          </>
+        }
         confirmLabel="Sign out"
         pending={pending}
         onConfirm={() => void leave()}
