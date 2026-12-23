@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
+import { unstable_rethrow } from "next/navigation";
 import {
   CircleAlert,
   CloudUpload,
@@ -28,6 +30,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { getAssetAction } from "../actions";
+import { copyLink, freshLink, openDownload } from "../asset-link";
 import { durationText, isSelectable, isVideo } from "../asset-state";
 import { AssetUses } from "./asset-uses";
 
@@ -104,13 +108,31 @@ export function AssetPreviewDialog({
   onDelete?: (asset: Asset) => void;
 }) {
   const url = asset?.url ?? null;
-  const downloadUrl = asset?.downloadUrl ?? null;
+  const [isDownloading, setIsDownloading] = useState(false);
   const duration = durationText(asset?.durationSeconds ?? null);
 
-  async function copyLink() {
-    if (!url) return;
-    await navigator.clipboard.writeText(url);
-    toast.success("Link copied", { description: "Opens only for signed-in staff." });
+  async function onCopyLink() {
+    if (!asset) return;
+    try {
+      await copyLink(freshLink(asset.id, "url", getAssetAction));
+      toast.success("Link copied", { description: "Opens only for signed-in staff." });
+    } catch (err) {
+      unstable_rethrow(err);
+      toast.error("Couldn't copy link", { description: (err as Error).message });
+    }
+  }
+
+  async function onDownload() {
+    if (!asset) return;
+    setIsDownloading(true);
+    try {
+      openDownload(await freshLink(asset.id, "downloadUrl", getAssetAction), asset.filename);
+    } catch (err) {
+      unstable_rethrow(err);
+      toast.error("Couldn't download file", { description: (err as Error).message });
+    } finally {
+      setIsDownloading(false);
+    }
   }
 
   return (
@@ -191,24 +213,20 @@ export function AssetPreviewDialog({
             <Button
               variant="secondary"
               size="sm"
-              onClick={copyLink}
+              onClick={onCopyLink}
               disabled={!asset || !isSelectable(asset)}
             >
               <Copy />
               Copy link
             </Button>
-            <Button variant="primary" size="sm" asChild={!!downloadUrl} disabled={!downloadUrl}>
-              {downloadUrl ? (
-                <a href={downloadUrl} target="_blank" rel="noreferrer" download={asset?.filename}>
-                  <Download />
-                  Download
-                </a>
-              ) : (
-                <>
-                  <Download />
-                  Download
-                </>
-              )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onDownload}
+              disabled={!asset?.downloadUrl || isDownloading}
+            >
+              <Download />
+              Download
             </Button>
           </div>
         </DialogFooter>
