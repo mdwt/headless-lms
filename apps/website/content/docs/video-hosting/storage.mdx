@@ -1,5 +1,5 @@
 ---
-title: Storage
+title: Storage host
 description: The default video host, which keeps videos as files in object storage.
 ---
 
@@ -29,11 +29,11 @@ It has no `notification`, `check` or `usage`.
 
 ## Upload and playback
 
-The client sends the whole file to the presigned link with one PUT. A dropped connection starts it again from the first byte. The upload has to start within `STORAGE_UPLOAD_EXPIRY`, 300 seconds by default.
+The client sends the whole file to the presigned link with one PUT. A dropped connection starts it again from the first byte. On S3 one PUT takes at most 5 GiB. The storage host does not check the size, so a larger video is registered and S3 then refuses the upload. The upload has to start within `STORAGE_UPLOAD_EXPIRY`, 300 seconds by default.
 
 The video becomes `ready` when the client confirms it. The refresh job does not ask the storage host, so a video whose upload never arrives stays `pending`, and an error from storage is the answer to the confirm request.
 
-The storage host does not encode. A learner gets the file that was uploaded, at one bitrate, whatever their connection.
+The storage host does not encode. A student gets the file that was uploaded, at one bitrate, whatever their connection.
 
 ## Downloads
 
@@ -45,4 +45,4 @@ Its videos are counted in [`asset.usage.reported`](/docs/video-hosting#usage-eve
 
 ## When to move to a provider
 
-Move when learners need quality that adapts to their connection, or when the cost of delivering full files grows past what an encoding host costs. The [pricing](/docs/video-hosting/pricing) page compares both with your own numbers. To move, see [changing provider](/docs/video-hosting#changing-provider); videos already in storage keep playing from there.
+Move when students need quality that adapts to their connection, or when the cost of delivering full files grows past what an encoding host costs. The [pricing](/docs/video-hosting/pricing) page compares both with your own numbers. To move, see [changing provider](/docs/video-hosting#changing-provider); videos already in storage keep playing from there.
