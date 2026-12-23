@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { unstable_rethrow } from "next/navigation";
 import {
   CircleAlert,
-  CloudUpload,
   Copy,
   Download,
   FileText,
@@ -32,8 +31,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { getAssetAction } from "../actions";
 import { copyLink, freshLink, openDownload } from "../asset-link";
-import { durationText, isSelectable, isVideo } from "../asset-state";
+import { durationText, isSelectable, isVideo, pendingLabel } from "../asset-state";
 import { AssetUses } from "./asset-uses";
+import { PendingPreview } from "./pending-preview";
 
 const VideoPlayer = dynamic(() => import("./video-player").then((m) => m.VideoPlayer), {
   ssr: false,
@@ -45,16 +45,16 @@ function isImage(a: Asset) {
 }
 
 const STATUS: Record<
-  AssetStatus,
+  Exclude<AssetStatus, "pending">,
   { label: string; variant: "success" | "warning" | "danger" | "neutral" }
 > = {
-  pending: { label: "Waiting for upload", variant: "neutral" },
   processing: { label: "Processing", variant: "warning" },
   ready: { label: "Ready", variant: "success" },
   failed: { label: "Failed", variant: "danger" },
 };
 
-function StatusBadge({ asset }: { asset: Asset }) {
+function StatusBadge({ asset, wasSent }: { asset: Asset; wasSent: boolean }) {
+  if (asset.status === "pending") return <Badge variant="neutral">{pendingLabel(wasSent)}</Badge>;
   const { label, variant } = STATUS[asset.status];
   const percent = asset.status === "processing" ? asset.processingPercent : null;
   return (
@@ -64,10 +64,11 @@ function StatusBadge({ asset }: { asset: Asset }) {
   );
 }
 
-function emptyPreview(asset: Asset): { icon: LucideIcon; text: string } {
-  switch (asset.status) {
-    case "pending":
-      return { icon: CloudUpload, text: "This file has not arrived yet." };
+function emptyPreview(
+  asset: Asset,
+  status: Exclude<AssetStatus, "pending">,
+): { icon: LucideIcon; text: string } {
+  switch (status) {
     case "processing":
       return { icon: Loader2, text: "This video plays here when it is ready." };
     case "failed":
@@ -79,8 +80,21 @@ function emptyPreview(asset: Asset): { icon: LucideIcon; text: string } {
   }
 }
 
-function EmptyPreview({ asset }: { asset: Asset }) {
-  const { icon: Icon, text } = emptyPreview(asset);
+function EmptyPreview({
+  asset,
+  wasSent,
+  onChecked,
+}: {
+  asset: Asset;
+  wasSent: boolean;
+  onChecked: (asset: Asset) => void;
+}) {
+  if (asset.status === "pending") {
+    return (
+      <PendingPreview key={asset.id} assetId={asset.id} wasSent={wasSent} onChecked={onChecked} />
+    );
+  }
+  const { icon: Icon, text } = emptyPreview(asset, asset.status);
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-ink-3">
       <Icon
@@ -98,11 +112,15 @@ function EmptyPreview({ asset }: { asset: Asset }) {
 /** Modal preview: large media, metadata, and serve/download/delete actions. */
 export function AssetPreviewDialog({
   asset,
+  wasSent,
+  onChecked,
   open,
   onOpenChange,
   onDelete,
 }: {
   asset: Asset | null;
+  wasSent: boolean;
+  onChecked: (asset: Asset) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDelete?: (asset: Asset) => void;
@@ -165,14 +183,14 @@ export function AssetPreviewDialog({
                     title={asset.filename}
                   />
                 ) : (
-                  <EmptyPreview asset={asset} />
+                  <EmptyPreview asset={asset} wasSent={wasSent} onChecked={onChecked} />
                 )}
               </div>
 
               <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2.5 text-sm">
                 <dt className="text-ink-3">Status</dt>
                 <dd className="flex min-w-0 flex-col gap-1">
-                  <StatusBadge asset={asset} />
+                  <StatusBadge asset={asset} wasSent={wasSent} />
                   {asset.status === "failed" && asset.failureReason ? (
                     <p className="text-pretty break-words text-ink-2">{asset.failureReason}</p>
                   ) : null}

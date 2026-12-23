@@ -1,11 +1,16 @@
 import type { Asset } from "@/lib/api/types";
 
+export function pendingLabel(wasSent: boolean): string {
+  return wasSent ? "Sent, not confirmed yet" : "Waiting for upload";
+}
+
 export function statusText(
   asset: Pick<Asset, "status" | "processingPercent" | "failureReason">,
+  wasSent = false,
 ): string | null {
   switch (asset.status) {
     case "pending":
-      return "Waiting for upload";
+      return pendingLabel(wasSent);
     case "processing":
       return asset.processingPercent === null
         ? "Processing…"
@@ -29,8 +34,13 @@ export function showsFrame(asset: Pick<Asset, "kind" | "status" | "url" | "deliv
   return isVideo(asset) && isSelectable(asset) && asset.delivery === "file";
 }
 
-export function anyProcessing(assets: Pick<Asset, "status">[]): boolean {
-  return assets.some((asset) => asset.status === "processing");
+export function anyAwaited(
+  assets: Pick<Asset, "id" | "status">[],
+  sent: ReadonlySet<string>,
+): boolean {
+  return assets.some(
+    ({ id, status }) => status === "processing" || (status === "pending" && sent.has(id)),
+  );
 }
 
 export function keepReadyRows(shown: Asset[], fresh: Asset[]): Asset[] {

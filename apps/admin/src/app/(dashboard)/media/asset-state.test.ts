@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Asset } from "@/lib/api/types";
 
 import {
-  anyProcessing,
+  anyAwaited,
   durationText,
   isSelectable,
   isVideo,
@@ -32,6 +32,10 @@ const unready = { url: null, delivery: null } as const;
 describe("asset state", () => {
   it("words each status", () => {
     expect(statusText(asset({ ...unready, status: "pending" }))).toBe("Waiting for upload");
+    expect(statusText(asset({ ...unready, status: "pending" }), true)).toBe(
+      "Sent, not confirmed yet",
+    );
+    expect(statusText(asset({ ...unready, status: "processing" }), true)).toBe("Processing…");
     expect(statusText(asset({ ...unready, status: "processing" }))).toBe("Processing…");
     expect(statusText(asset({ ...unready, status: "processing", processingPercent: 40 }))).toBe(
       "Processing… 40%",
@@ -67,12 +71,16 @@ describe("asset state", () => {
     expect(showsFrame(asset({ kind: "document", contentType: "application/pdf" }))).toBe(false);
   });
 
-  it("the library refreshes while any shown asset is processing", () => {
+  it("the library refreshes while a shown asset is processing or was sent and not confirmed", () => {
+    const none = new Set<string>();
     const processing = asset({ ...unready, status: "processing" });
-    expect(anyProcessing([asset(), processing])).toBe(true);
-    expect(anyProcessing([asset(), asset({ ...unready, status: "failed" })])).toBe(false);
-    expect(anyProcessing([asset({ ...unready, status: "pending" })])).toBe(false);
-    expect(anyProcessing([])).toBe(false);
+    expect(anyAwaited([asset(), processing], none)).toBe(true);
+    expect(anyAwaited([asset(), asset({ ...unready, status: "failed" })], none)).toBe(false);
+    const pending = asset({ ...unready, status: "pending" });
+    expect(anyAwaited([pending], none)).toBe(false);
+    expect(anyAwaited([pending], new Set(["ast_1"]))).toBe(true);
+    expect(anyAwaited([asset()], new Set(["ast_1"]))).toBe(false);
+    expect(anyAwaited([], new Set(["ast_1"]))).toBe(false);
   });
 
   it("a refresh keeps the link of a ready asset that did not change", () => {

@@ -1,8 +1,13 @@
 import { unstable_rethrow } from "next/navigation";
-import type { EditorMediaKind, UploadedEditorFile } from "@headless-lms/editor";
+import type {
+  EditorMediaKind,
+  UploadedEditorFile,
+  UploadNotReadyError,
+} from "@headless-lms/editor";
 
 import type { Asset } from "@/lib/api/types";
 
+import { isNotReady } from "../../../../../../(dashboard)/media/upload-flow";
 import {
   uploadToLibrary,
   waitUntilReady,
@@ -29,6 +34,12 @@ async function sendAndWait(
   return isRefusal(sent) ? sent : waitUntilReady(sent, { onStage, signal });
 }
 
+function rejectionOf(refusal: Refusal): Error {
+  const error = new Error(refusal.refused);
+  if (!isNotReady(refusal)) return error;
+  return Object.assign(error, { code: refusal.code }) satisfies UploadNotReadyError;
+}
+
 export async function uploadEditorFile(
   courseId: string,
   file: File,
@@ -40,7 +51,7 @@ export async function uploadEditorFile(
     if (opts.signal?.aborted) return new Promise<never>(() => {});
     throw new Error(UNREACHABLE);
   });
-  if (isRefusal(asset)) throw Object.assign(new Error(asset.refused), { code: asset.code });
+  if (isRefusal(asset)) throw rejectionOf(asset);
   if (!asset.url || !asset.delivery) {
     throw new Error(`${file.name} is in the library, but it can't be opened right now`);
   }

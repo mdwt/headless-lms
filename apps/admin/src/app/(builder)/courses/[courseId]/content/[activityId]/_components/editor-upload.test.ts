@@ -5,6 +5,8 @@ import {
   waitUntilReady,
 } from "../../../../../../(dashboard)/media/upload-to-storage";
 
+import type { UploadNotReadyError } from "@headless-lms/editor";
+
 import { uploadEditorFile } from "./editor-upload";
 
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined }));
@@ -77,12 +79,30 @@ describe("uploadEditorFile", () => {
     expect(wait).not.toHaveBeenCalled();
   });
 
-  it("carries the code that says the video is in the library", async () => {
-    wait.mockResolvedValue({ refused: "Still processing.", code: "still_processing" });
-    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toMatchObject({
-      message: "Still processing.",
-      code: "still_processing",
-    });
+  it.each([
+    ["upload_processing", "The video is in the library and still processing."],
+    ["upload_unconfirmed", "The file was sent, but could not be confirmed yet."],
+  ] as const)("carries the contract's %s code", async (code, refused) => {
+    const rejection = { message: refused, code } satisfies Partial<UploadNotReadyError>;
+
+    wait.mockResolvedValue({ refused, code });
+    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toMatchObject(
+      rejection,
+    );
+
+    send.mockResolvedValue({ refused, code });
+    await expect(uploadEditorFile("crs_1", file, { kind: "image" })).rejects.toMatchObject(
+      rejection,
+    );
+  });
+
+  it("gives the editor no code from the API", async () => {
+    send.mockResolvedValue({ refused: "Taken", code: "conflict", status: 409 });
+    const rejection = await uploadEditorFile("crs_1", file, { kind: "video" }).catch(
+      (err: unknown) => err,
+    );
+    expect(rejection).toBeInstanceOf(Error);
+    expect(rejection).not.toHaveProperty("code");
   });
 
   it("rejects when the ready asset has no link", async () => {

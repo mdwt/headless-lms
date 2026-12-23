@@ -1,8 +1,10 @@
+import { unstable_rethrow } from "next/navigation";
+import type { UploadNotReadyCode } from "@headless-lms/editor";
 import type { VideoUpload } from "@headless-lms/video-upload-cloudflare";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
-import { isRefusal, UNREACHABLE, type Refusal } from "../../../lib/api/refusal";
+import { isRefusal, type Refusal } from "../../../lib/api/refusal";
 
 export interface UploadFlowDeps {
   request(meta: {
@@ -49,14 +51,40 @@ export function readDelay(readsSoFar: number): number {
 
 const LOST_ANSWERS_ALLOWED = 2;
 
-async function answerOf(ask: () => Promise<Asset | Refusal>): Promise<Asset | Refusal | null> {
+export async function answerOf(
+  ask: () => Promise<Asset | Refusal>,
+): Promise<Asset | Refusal | null> {
   try {
     const answer = await ask();
     const status = isRefusal(answer) ? (answer.status ?? 0) : 0;
     return status === 429 || status >= 500 ? null : answer;
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return null;
   }
+}
+
+export const NOT_READY_TEXT: Record<UploadNotReadyCode, string> = {
+  upload_processing: "The video is in the library and still processing.",
+  upload_unconfirmed: "The file was sent, but could not be confirmed yet.",
+};
+
+export interface NotReady extends Refusal {
+  code: UploadNotReadyCode;
+  assetId: string;
+}
+
+export function isNotReady(refusal: Refusal): refusal is NotReady {
+  return refusal.code !== undefined && Object.hasOwn(NOT_READY_TEXT, refusal.code);
+}
+
+export function uploadFailureTitle(refusal: Refusal): string {
+  return isNotReady(refusal) ? "File not confirmed yet" : "Upload failed";
+}
+
+function notReady({ id, status }: Pick<Asset, "id" | "status">): NotReady {
+  const code = status === "processing" ? "upload_processing" : "upload_unconfirmed";
+  return { refused: NOT_READY_TEXT[code], code, assetId: id };
 }
 
 export function sendFailureText(err: unknown): string {
@@ -76,11 +104,11 @@ export function sendFailureText(err: unknown): string {
   return "The file could not be sent. Upload it again.";
 }
 
-async function confirmStored(id: string, deps: UploadFlowDeps): Promise<Asset | Refusal> {
+async function confirmStored(asset: Asset, deps: UploadFlowDeps): Promise<Asset | Refusal> {
   for (let lost = 0; ; lost++) {
-    const answer = await answerOf(() => deps.confirm(id));
+    const answer = await answerOf(() => deps.confirm(asset.id));
     if (answer) return answer;
-    if (lost === LOST_ANSWERS_ALLOWED) return { refused: UNREACHABLE };
+    if (lost === LOST_ANSWERS_ALLOWED) return notReady(asset);
     await deps.sleep(readDelay(lost));
   }
 }
@@ -114,14 +142,12 @@ export async function sendToLibrary(
     await deps.remove(ticket.asset.id).catch(() => null);
     return { refused: sendFailureText(err) };
   }
-  return ticket.asset.host === "storage" ? confirmStored(ticket.asset.id, deps) : ticket.asset;
+  return ticket.asset.host === "storage" ? confirmStored(ticket.asset, deps) : ticket.asset;
 }
 
-export const STILL_PROCESSING = "still_processing";
-
-const ENDED_BY = new Map([
-  [403, "You no longer have access to this video."],
-  [404, "This video is no longer in the library."],
+export const ENDED_BY = new Map([
+  [403, "You no longer have access to this file."],
+  [404, "This file is no longer in the library."],
 ]);
 
 export async function waitForVideo(
@@ -169,10 +195,7 @@ export async function waitForVideo(
     const ended = answer?.status && ENDED_BY.get(answer.status);
     if (ended) return { refused: ended };
     if (++lost > LOST_ANSWERS_ALLOWED) {
-      return {
-        refused: "The video is in the library and still processing.",
-        code: STILL_PROCESSING,
-      };
+      return notReady(current);
     }
   }
 }

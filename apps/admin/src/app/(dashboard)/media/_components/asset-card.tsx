@@ -31,12 +31,14 @@ function kindMeta(a: Asset): { label: string; icon: ReactNode } {
  */
 export function AssetCard({
   asset,
+  wasSent,
   onPreview,
   onCopyLink,
   onDelete,
   onSelect,
 }: {
   asset: Asset;
+  wasSent?: boolean;
   onPreview?: (asset: Asset) => void;
   onCopyLink?: (asset: Asset) => void;
   onDelete?: (asset: Asset) => void;
@@ -47,7 +49,7 @@ export function AssetCard({
 
   const meta = kindMeta(asset);
   const selectable = isSelectable(asset);
-  const status = statusText(asset);
+  const status = statusText(asset, wasSent);
   const failed = asset.status === "failed";
 
   return (

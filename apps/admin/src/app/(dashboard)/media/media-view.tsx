@@ -1,6 +1,6 @@
 "use client";
 
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
 import {
   Suspense,
   useCallback,
@@ -28,11 +28,12 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
-import { deleteAssetAction, getAssetAction } from "./actions";
+import { deleteAssetAction, getAssetAction, listAssetsAction } from "./actions";
 import { copyLink, freshLink } from "./asset-link";
-import { anyProcessing, keepReadyRows } from "./asset-state";
-import { readDelay, STILL_PROCESSING } from "./upload-flow";
+import { anyAwaited, keepReadyRows } from "./asset-state";
+import { isNotReady, readDelay } from "./upload-flow";
 import { uploadToLibrary, waitUntilReady } from "./upload-to-storage";
+import { followRow, type UploadItem } from "./upload-tray";
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "All", value: "all" },
@@ -41,15 +42,6 @@ const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "Audio", value: "audio" },
   { label: "Files", value: "document" },
 ];
-
-interface UploadItem {
-  id: string;
-  name: string;
-  progress: number;
-  percent: number | null;
-  reason: string | null;
-  status: "uploading" | "processing" | "later" | "done" | "error";
-}
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
  *  the same `parseListParams`, so key order is stable). */
@@ -60,7 +52,7 @@ function sameParams(a: ListParams, b: ListParams): boolean {
 // Media view (client): rows come in as props; upload and delete go through server actions.
 function MediaViewInner({
   rows: serverRows,
-  total,
+  total: serverTotal,
   params,
 }: {
   rows: Asset[];
@@ -71,14 +63,15 @@ function MediaViewInner({
   const canUpload = permissions.has("media:write");
   const canDelete = permissions.has("media:delete");
   const state = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
-  const router = useRouter();
   const leaveSignal = useLeaveSignal();
   const [rows, setRows] = useState(serverRows);
+  const [total, setTotal] = useState(serverTotal);
   const [syncedRows, setSyncedRows] = useState(serverRows);
 
   if (serverRows !== syncedRows) {
     setSyncedRows(serverRows);
     setRows(keepReadyRows(rows, serverRows));
+    setTotal(serverTotal);
   }
 
   // Navigation in flight: URL is ahead of the rows the server rendered.
@@ -90,26 +83,41 @@ function MediaViewInner({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Asset | null>(null);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const [sentIds, setSentIds] = useState<ReadonlySet<string>>(new Set());
   const [dragging, setDragging] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
 
   const shownPreview = preview && (rows.find((row) => row.id === preview.id) ?? preview);
-  const processing = anyProcessing(rows);
+  const followed = uploads.map((upload) => followRow(upload, rows));
+  if (followed.some((upload, i) => upload !== uploads[i])) setUploads(followed);
+  const awaiting = anyAwaited(rows, sentIds) || uploads.some((u) => u.status === "later");
 
   useEffect(() => {
-    if (!processing) return;
+    if (!awaiting) return;
     let timer = 0;
+    let left = false;
     const scheduleRead = (readsSoFar: number) => {
-      timer = window.setTimeout(() => {
-        router.refresh();
-        scheduleRead(readsSoFar + 1);
+      timer = window.setTimeout(async () => {
+        try {
+          const page = await listAssetsAction(params);
+          if (!left && !isRefusal(page)) {
+            setRows((shown) => keepReadyRows(shown, page.rows));
+            setTotal(page.total);
+          }
+        } catch (e) {
+          unstable_rethrow(e);
+        }
+        if (!left) scheduleRead(readsSoFar + 1);
       }, readDelay(readsSoFar));
     };
     scheduleRead(0);
-    return () => window.clearTimeout(timer);
-  }, [processing, router]);
+    return () => {
+      left = true;
+      window.clearTimeout(timer);
+    };
+  }, [awaiting, params]);
 
   const activeKind =
     (state.columnFilters.find((f) => f.id === "kind")?.value as string[] | undefined)?.[0] ?? "all";
@@ -122,6 +130,11 @@ function MediaViewInner({
     setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...patch } : u)));
   }
 
+  function onChecked(asset: Asset) {
+    setPreview(asset);
+    setRows((shown) => shown.map((row) => (row.id === asset.id ? asset : row)));
+  }
+
   async function sendFile(file: File) {
     const id = `u${seq.current++}`;
     const signal = leaveSignal();
@@ -131,7 +144,15 @@ function MediaViewInner({
     };
     setUploads((list) => [
       ...list,
-      { id, name: file.name, progress: 0, percent: null, reason: null, status: "uploading" },
+      {
+        id,
+        assetId: null,
+        name: file.name,
+        progress: 0,
+        percent: null,
+        reason: null,
+        status: "uploading",
+      },
     ]);
     try {
       const sent = await uploadToLibrary(file, {
@@ -144,8 +165,10 @@ function MediaViewInner({
             signal,
           });
       if (isRefusal(asset)) {
-        if (asset.code === STILL_PROCESSING) {
-          patchUpload(id, { status: "later", reason: asset.refused });
+        if (isNotReady(asset)) {
+          const { assetId, refused } = asset;
+          setSentIds((ids) => new Set(ids).add(assetId));
+          patchUpload(id, { assetId, status: "later", reason: refused });
         } else {
           fail(asset.refused);
         }
@@ -188,6 +211,7 @@ function MediaViewInner({
           return;
         }
         toast.success("File deleted");
+        setUploads((list) => list.filter((u) => u.assetId !== asset.id));
         setToDelete(null);
       } catch (e) {
         unstable_rethrow(e);
@@ -275,6 +299,7 @@ function MediaViewInner({
               <AssetCard
                 key={asset.id}
                 asset={asset}
+                wasSent={sentIds.has(asset.id)}
                 onPreview={(a) => {
                   setPreview(a);
                   setPreviewOpen(true);
@@ -326,6 +351,8 @@ function MediaViewInner({
 
       <AssetPreviewDialog
         asset={shownPreview}
+        wasSent={!!shownPreview && sentIds.has(shownPreview.id)}
+        onChecked={onChecked}
         open={previewOpen}
         onOpenChange={setPreviewOpen}
         onDelete={

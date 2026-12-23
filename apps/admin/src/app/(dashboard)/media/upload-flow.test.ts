@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { redirect } from "next/navigation";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
@@ -9,7 +10,7 @@ import {
   contentTypeOf,
   sendFailureText,
   sendToLibrary,
-  STILL_PROCESSING,
+  isNotReady,
   waitForVideo,
   type UploadFlowDeps,
 } from "./upload-flow";
@@ -186,8 +187,11 @@ describe("sendToLibrary", () => {
 
     const lost = deps({ confirm: answers(down, busy, down) });
     expect(await sendToLibrary(clip, {}, lost)).toEqual({
-      refused: "We couldn't reach the server. Try again in a moment.",
+      refused: "The file was sent, but could not be confirmed yet.",
+      code: "upload_unconfirmed",
+      assetId: "ast_1",
     });
+    expect(lost.confirm).toHaveBeenCalledTimes(3);
     expect(lost.remove).not.toHaveBeenCalled();
   });
 
@@ -402,25 +406,51 @@ describe("waitForVideo", () => {
     expect(confirming.sleep.mock.calls.map(([ms]) => ms)).toEqual([5000, 10000]);
   });
 
-  it("after three lost answers in a row says the video is in the library, not that it failed", async () => {
-    const gaveUp = {
+  it("after three lost answers in a row says where the file is, not that the upload failed", async () => {
+    const processing = {
       refused: "The video is in the library and still processing.",
-      code: STILL_PROCESSING,
+      code: "upload_processing",
+      assetId: "ast_1",
+    };
+    const unconfirmed = {
+      refused: "The file was sent, but could not be confirmed yet.",
+      code: "upload_unconfirmed",
+      assetId: "ast_1",
     };
     const lost = new Error("Failed to fetch");
 
     const reading = deps({ read: answers(lost, down, busy) });
-    expect(await waitForVideo(asset(), {}, reading)).toEqual(gaveUp);
+    expect(await waitForVideo(asset(), {}, reading)).toEqual(processing);
     expect(reading.read).toHaveBeenCalledTimes(3);
 
     const confirming = deps({ confirm: answers(down, down, down) });
-    expect(await waitForVideo(asset({ status: "pending" }), {}, confirming)).toEqual(gaveUp);
+    expect(await waitForVideo(asset({ status: "pending" }), {}, confirming)).toEqual(unconfirmed);
     expect(confirming.confirm).toHaveBeenCalledTimes(3);
+    expect(confirming.remove).not.toHaveBeenCalled();
+
+    const seen = deps({ confirm: answers(asset()), read: answers(down, down, down) });
+    expect(await waitForVideo(asset({ status: "pending" }), {}, seen)).toEqual(processing);
+
+    expect(isNotReady(processing)).toBe(true);
+    expect(isNotReady(unconfirmed)).toBe(true);
+    expect(isNotReady({ refused: "No room", code: "conflict" })).toBe(false);
+    expect(isNotReady({ refused: "No room" })).toBe(false);
+  });
+
+  it("lets the redirect of a signed-out author through", async () => {
+    let toLogin: unknown;
+    try {
+      redirect("/login");
+    } catch (err) {
+      toLogin = err;
+    }
+    const d = deps({ confirm: answers(toLogin as Error) });
+    await expect(waitForVideo(asset({ status: "pending" }), {}, d)).rejects.toBe(toLogin);
   });
 
   it.each([
-    [403, "You no longer have access to this video."],
-    [404, "This video is no longer in the library."],
+    [403, "You no longer have access to this file."],
+    [404, "This file is no longer in the library."],
   ])("ends at once on a %i", async (status, refused) => {
     const answer = { refused: "Raw words", status };
 
