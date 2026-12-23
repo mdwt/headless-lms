@@ -31,6 +31,9 @@ What changed on the wire:
 What changed in the editor contract:
 
 - `uploadFile` rejects with an `UploadNotReadyError` when the host has the file, or was sent it, and it cannot be used yet. Its `code` is `upload_processing` or `upload_unconfirmed`. Show its `message` and where to find the file, and do not ask for the file again.
+- `AssetUrls` values are `{ url, delivery }`, no longer strings.
+- `UploadedEditorFile` has a required `delivery` (`file` or `hls`): what `uploadFile` and `pickAsset` resolve with must carry it.
+- The options of `uploadFile` have a required `kind`, and an optional `onStage` beside `onProgress`.
 
 What changed in a project `create-headless-lms` scaffolds:
 
