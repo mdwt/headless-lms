@@ -93,15 +93,28 @@ describe("upload to Cloudflare Stream", () => {
     expect(onProgress).toHaveBeenLastCalledWith(1);
   });
 
-  it("reports progress that never falls", async () => {
+  it("reports only progress that rises", async () => {
     const onProgress = vi.fn();
     const { options } = await begin({ onProgress });
 
     options.onProgress!(30, 100);
     options.onProgress!(10, 100);
     options.onProgress!(40, 100);
+    options.onProgress!(40, 100);
 
-    expect(onProgress.mock.calls).toEqual([[0.3], [0.3], [0.4]]);
+    expect(onProgress.mock.calls).toEqual([[0.3], [0.4]]);
+  });
+
+  it("reports 1 only once the upload has succeeded", async () => {
+    const onProgress = vi.fn();
+    const { done, options } = await begin({ onProgress });
+
+    options.onProgress!(100, 100);
+    expect(onProgress).not.toHaveBeenCalled();
+
+    succeed(options);
+    await done;
+    expect(onProgress.mock.calls).toEqual([[1]]);
   });
 
   it("stops when the signal aborts", async () => {
@@ -186,7 +199,11 @@ describe("upload to Cloudflare Stream", () => {
       }) as never,
     );
 
-    await expect(done).rejects.toThrow("Cloudflare Stream refused the upload (403): expired");
+    await expect(done).rejects.toMatchObject({
+      code: "upload_refused",
+      status: 403,
+      message: "Cloudflare Stream refused the upload (403): expired",
+    });
   });
 
   it("rejects with the library's error when the endpoint gave no answer", async () => {
@@ -197,7 +214,26 @@ describe("upload to Cloudflare Stream", () => {
 
     options.onError!(error);
 
-    await expect(done).rejects.toBe(error);
+    await expect(done).rejects.toMatchObject({
+      code: "upload_interrupted",
+      message: "tus: failed to upload chunk",
+      cause: error,
+    });
+  });
+
+  it("rejects as interrupted when the library cannot be loaded", async () => {
+    vi.resetModules();
+    vi.doMock("tus-js-client", () => {
+      throw new Error("chunk load failed");
+    });
+    const fresh = await import("./index.js");
+
+    await expect(fresh.upload(file, ticket)).rejects.toMatchObject({
+      code: "upload_interrupted",
+      cause: expect.any(Error) as Error,
+    });
+    vi.doMock("tus-js-client", () => ({ Upload: FakeUpload }));
+    vi.resetModules();
   });
 
   it("refuses a ticket of another protocol", async () => {
@@ -207,17 +243,20 @@ describe("upload to Cloudflare Stream", () => {
       headers: {},
     };
 
-    await expect(upload(file, other)).rejects.toThrow(
-      '@headless-lms/video-upload-cloudflare uploads with "tus" and was given a "put" ticket: the frontend and the deployment\'s VIDEO_HOST do not match',
-    );
+    await expect(upload(file, other)).rejects.toMatchObject({
+      code: "upload_unsupported",
+      message:
+        '@headless-lms/video-upload-cloudflare uploads with "tus" and was given a "put" ticket: the frontend and the deployment\'s VIDEO_HOST do not match',
+    });
     expect(FakeUpload.instances).toHaveLength(0);
   });
 
   it("refuses a ticket that asks to create the upload", async () => {
-    await expect(upload(file, { ...ticket, create: true })).rejects.toHaveProperty(
-      "message",
-      '@headless-lms/video-upload-cloudflare uploads to a "tus" upload the server created and was given a "tus" ticket that has the browser create the upload: the frontend and the deployment\'s VIDEO_HOST do not match',
-    );
+    await expect(upload(file, { ...ticket, create: true })).rejects.toMatchObject({
+      code: "upload_unsupported",
+      message:
+        '@headless-lms/video-upload-cloudflare uploads to a "tus" upload the server created and was given a "tus" ticket that has the browser create the upload: the frontend and the deployment\'s VIDEO_HOST do not match',
+    });
     expect(FakeUpload.instances).toHaveLength(0);
   });
 });
