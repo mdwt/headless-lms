@@ -44,6 +44,7 @@ function succeed(options: InstanceType<typeof FakeUpload>["options"]) {
 
 beforeEach(() => {
   FakeUpload.instances = [];
+  vi.unstubAllGlobals();
 });
 
 describe("upload to Cloudflare Stream", () => {
@@ -132,6 +133,50 @@ describe("upload to Cloudflare Stream", () => {
     expect(FakeUpload.instances).toHaveLength(0);
   });
 
+  it("reports a finished upload as a success when onProgress throws on the last call", async () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const error = new Error("callback");
+    const { done, options } = await begin({
+      onProgress: () => {
+        throw error;
+      },
+    });
+
+    succeed(options);
+
+    await expect(done).resolves.toBeUndefined();
+    expect(report).toHaveBeenCalledWith(error);
+  });
+
+  it("goes on uploading when onProgress throws", async () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const error = new Error("callback");
+    const onProgress = vi.fn(() => {
+      throw error;
+    });
+    const { done, fake, options } = await begin({ onProgress });
+
+    expect(() => options.onProgress!(30, 100)).not.toThrow();
+
+    expect(report).toHaveBeenCalledWith(error);
+    expect(fake.abort).not.toHaveBeenCalled();
+    succeed(options);
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it("sends no request once the signal has aborted", async () => {
+    const controller = new AbortController();
+    const reason = new Error("cancelled");
+    const { options } = await begin({ signal: controller.signal });
+
+    expect(() => options.onBeforeRequest!({} as never)).not.toThrow();
+    controller.abort(reason);
+
+    expect(() => options.onBeforeRequest!({} as never)).toThrow(reason);
+  });
+
   it("rejects with the status and the message of a refused upload", async () => {
     const { done, options } = await begin();
 
@@ -169,8 +214,9 @@ describe("upload to Cloudflare Stream", () => {
   });
 
   it("refuses a ticket that asks to create the upload", async () => {
-    await expect(upload(file, { ...ticket, create: true })).rejects.toThrow(
-      "@headless-lms/video-upload-cloudflare uploads with",
+    await expect(upload(file, { ...ticket, create: true })).rejects.toHaveProperty(
+      "message",
+      '@headless-lms/video-upload-cloudflare uploads to a "tus" upload the server created and was given a "tus" ticket that has the browser create the upload: the frontend and the deployment\'s VIDEO_HOST do not match',
     );
     expect(FakeUpload.instances).toHaveLength(0);
   });

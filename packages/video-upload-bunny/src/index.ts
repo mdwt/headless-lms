@@ -1,9 +1,14 @@
 import type { VideoUpload } from "@headless-lms/video-upload";
 
 export const upload: VideoUpload = async (file, ticket, opts) => {
-  if (ticket.protocol !== "tus" || !ticket.create) {
+  if (ticket.protocol !== "tus") {
     throw new Error(
       `@headless-lms/video-upload-bunny uploads with "tus" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+    );
+  }
+  if (!ticket.create) {
+    throw new Error(
+      `@headless-lms/video-upload-bunny has the browser create a "tus" upload and was given a "tus" ticket for an upload the server created: the frontend and the deployment's VIDEO_HOST do not match`,
     );
   }
   const signal = opts?.signal;
@@ -15,7 +20,11 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
     let reported = 0;
     const report = (fraction: number) => {
       reported = Math.max(reported, fraction);
-      opts?.onProgress?.(reported);
+      try {
+        opts?.onProgress?.(reported);
+      } catch (error) {
+        globalThis.reportError?.(error);
+      }
     };
     const stop = () => {
       void tus.abort();
@@ -28,6 +37,7 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
       ...(ticket.chunkSize !== null && { chunkSize: ticket.chunkSize }),
       retryDelays: [0, 1000, 3000, 5000, 10000],
       storeFingerprintForResuming: false,
+      onBeforeRequest: () => signal?.throwIfAborted(),
       onProgress: (sent, total) => {
         if (total > 0) {
           report(sent / total);
@@ -35,8 +45,8 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
       },
       onSuccess: () => {
         signal?.removeEventListener("abort", stop);
-        report(1);
         resolve();
+        report(1);
       },
       onError: (error) => {
         signal?.removeEventListener("abort", stop);
