@@ -55,6 +55,7 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
   const signal = opts?.signal;
   signal?.throwIfAborted();
   const { Upload } = await import("tus-js-client").catch((error: unknown) => {
+    signal?.throwIfAborted();
     throw rejection(0, error);
   });
   signal?.throwIfAborted();

@@ -250,6 +250,21 @@ describe("upload to Bunny Stream", () => {
     vi.resetModules();
   });
 
+  it("rejects with the signal's reason when it aborts and the library then fails to load", async () => {
+    const controller = new AbortController();
+    const reason = new Error("cancelled");
+    vi.resetModules();
+    vi.doMock("tus-js-client", () => {
+      controller.abort(reason);
+      throw new Error("chunk load failed");
+    });
+    const fresh = await import("./index.js");
+
+    await expect(fresh.upload(file, ticket, { signal: controller.signal })).rejects.toBe(reason);
+    vi.doMock("tus-js-client", () => ({ Upload: FakeUpload }));
+    vi.resetModules();
+  });
+
   it("refuses a ticket of another protocol", async () => {
     const other: UploadTicket = {
       protocol: "put",
