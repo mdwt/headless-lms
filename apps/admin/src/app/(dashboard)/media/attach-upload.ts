@@ -22,6 +22,12 @@ export interface AttachCalls {
 
 const SENT = "The file was sent, so there is no need to upload it again. Check again to finish.";
 
+const ACTION_BELOW = {
+  toast: "flex-wrap",
+  content: "min-w-0 flex-[1_1_calc(100%-2rem)]",
+  actionButton: "ml-6!",
+};
+
 export async function attachUpload(
   file: File,
   { contentId, toastId, done, failed, attach }: Attachment,
@@ -32,9 +38,16 @@ export async function attachUpload(
   function say(
     kind: "success" | "error" | "info" | "loading",
     title: string,
-    { description, action, duration, closeButton }: ExternalToast = {},
+    { description, action, duration, closeButton, classNames }: ExternalToast = {},
   ) {
-    shownId = toast[kind](title, { id: shownId, description, action, duration, closeButton });
+    shownId = toast[kind](title, {
+      id: shownId,
+      description,
+      action,
+      duration,
+      closeButton,
+      classNames,
+    });
   }
 
   function offerCheck(assetId: string, description = SENT) {
@@ -42,6 +55,7 @@ export async function attachUpload(
       description,
       duration: Infinity,
       closeButton: true,
+      classNames: ACTION_BELOW,
       action: {
         label: "Check again",
         onClick: (event) => {
