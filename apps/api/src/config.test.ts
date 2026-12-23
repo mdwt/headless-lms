@@ -5,6 +5,7 @@ import {
   loadHatchetClientToken,
   loadPlatformConfig,
   loadPushConfig,
+  loadServerConfig,
   loadStorageConfig,
   loadVideoConfig,
   parseList,
@@ -518,7 +519,46 @@ describe("loadStorageConfig", () => {
   });
 });
 
+describe("DELIVERY_URL_EXPIRY", () => {
+  const saved = process.env.DELIVERY_URL_EXPIRY;
+
+  afterEach(() => {
+    if (saved === undefined) {
+      delete process.env.DELIVERY_URL_EXPIRY;
+    } else {
+      process.env.DELIVERY_URL_EXPIRY = saved;
+    }
+  });
+
+  const lifetimes = () => {
+    const { deliveryExpirySeconds, container } = loadServerConfig();
+    return [deliveryExpirySeconds, container.deliveryExpirySeconds];
+  };
+
+  it("is six hours when unset or empty", () => {
+    delete process.env.DELIVERY_URL_EXPIRY;
+    expect(lifetimes()).toEqual([21600, 21600]);
+    process.env.DELIVERY_URL_EXPIRY = "";
+    expect(lifetimes()).toEqual([21600, 21600]);
+  });
+
+  it("takes a whole number of seconds up to seven days", () => {
+    for (const seconds of [1, 3600, 604800]) {
+      process.env.DELIVERY_URL_EXPIRY = String(seconds);
+      expect(lifetimes()).toEqual([seconds, seconds]);
+    }
+  });
+
+  it.each(["6h", "0", "-1", "90.5", "604801", " "])("%j fails startup", (value) => {
+    process.env.DELIVERY_URL_EXPIRY = value;
+    expect(() => loadServerConfig()).toThrow(
+      `invalid DELIVERY_URL_EXPIRY "${value}" (expected an integer from 1 to 604800)`,
+    );
+  });
+});
+
 describe("loadVideoConfig", () => {
+  const TOKEN_SECRET = "0123456789abcdef0123456789abcdef";
   const CLOUDFLARE = {
     CLOUDFLARE_STREAM_ACCOUNT_ID: "account",
     CLOUDFLARE_STREAM_API_TOKEN: "token",
@@ -542,7 +582,7 @@ describe("loadVideoConfig", () => {
     AWS_MEDIACONVERT_REGION: "eu-west-1",
     AWS_MEDIACONVERT_ROLE_ARN: "arn:aws:iam::123456789012:role/mediaconvert",
     AWS_MEDIACONVERT_CDN_URL: "https://media.example.com/v",
-    AWS_MEDIACONVERT_TOKEN_SECRET: "secret",
+    AWS_MEDIACONVERT_TOKEN_SECRET: TOKEN_SECRET,
   };
   const OPTIONAL = [
     "VIDEO_HOST",
@@ -565,6 +605,8 @@ describe("loadVideoConfig", () => {
   const VIDEO_VARS = [
     ...Object.keys({ ...CLOUDFLARE, ...MUX, ...BUNNY, ...MEDIACONVERT }),
     ...OPTIONAL,
+    "STORAGE_ACCESS_KEY",
+    "STORAGE_SECRET_KEY",
   ];
   const STORAGE = { adapter: "s3", bucket: "lms" } as const;
   const saved = Object.fromEntries(VIDEO_VARS.map((name) => [name, process.env[name]]));
@@ -652,9 +694,94 @@ describe("loadVideoConfig", () => {
         roleArn: "arn:aws:iam::123456789012:role/mediaconvert",
         bucket: "lms",
         cdnUrl: "https://media.example.com/v",
-        tokenSecret: "secret",
+        tokenSecret: TOKEN_SECRET,
       },
     });
+  });
+
+  it("MediaConvert calls with the storage keys when both are set", () => {
+    Object.assign(process.env, MEDIACONVERT, {
+      STORAGE_ACCESS_KEY: " AKIAEXAMPLE ",
+      STORAGE_SECRET_KEY: "storage-secret\n",
+    });
+    expect(loadVideoConfig(STORAGE).mediaconvert?.credentials).toStrictEqual({
+      accessKeyId: "AKIAEXAMPLE",
+      secretAccessKey: "storage-secret",
+    });
+  });
+
+  it.each([
+    { STORAGE_ACCESS_KEY: "AKIAEXAMPLE" },
+    { STORAGE_SECRET_KEY: "storage-secret" },
+    { STORAGE_ACCESS_KEY: " ", STORAGE_SECRET_KEY: " " },
+  ])("MediaConvert is left to the default AWS chain without both storage keys", (keys) => {
+    Object.assign(process.env, MEDIACONVERT, keys);
+    expect(loadVideoConfig(STORAGE).mediaconvert).not.toHaveProperty("credentials");
+  });
+
+  it.each<[string, Record<string, string>, string[], string]>([
+    [
+      "CLOUDFLARE_STREAM_API_TOKEN",
+      CLOUDFLARE,
+      ["hush hush", "hush\nhush", "hush\u0001hush", "hushé"],
+      "expected no whitespace, control or non-ASCII characters",
+    ],
+    [
+      "CLOUDFLARE_STREAM_CUSTOMER_CODE",
+      CLOUDFLARE,
+      ["customer-abc.cloudflarestream.com", "ABC", "a b"],
+      "expected the lower-case letters and digits between customer- and .cloudflarestream.com",
+    ],
+    [
+      "BUNNY_STREAM_API_KEY",
+      BUNNY,
+      ["hush hush", "hush\r\nhush", "hush\u007f"],
+      "expected no whitespace, control or non-ASCII characters",
+    ],
+    [
+      "BUNNY_STREAM_CDN_HOSTNAME",
+      BUNNY,
+      ["https://vz-abc123.b-cdn.net", "vz-abc123.b-cdn.net/", "vz abc123"],
+      "expected a bare host name, such as vz-abc123.b-cdn.net",
+    ],
+    [
+      "AWS_MEDIACONVERT_TOKEN_SECRET",
+      MEDIACONVERT,
+      ["hush", "h".repeat(31), "é".repeat(15)],
+      "expected at least 32 bytes",
+    ],
+    [
+      "STORAGE_SECRET_KEY",
+      { ...MEDIACONVERT, STORAGE_ACCESS_KEY: "AKIAEXAMPLE" },
+      ["hush hush"],
+      "expected no whitespace, control or non-ASCII characters",
+    ],
+  ])("%s is refused by its own name, without its value", (name, provider, values, expected) => {
+    for (const value of values) {
+      Object.assign(process.env, provider, { [name]: value });
+      expect(() => loadVideoConfig(STORAGE)).toThrow(new Error(`invalid ${name} (${expected})`));
+    }
+  });
+
+  it("a token secret is measured in bytes", () => {
+    Object.assign(process.env, MEDIACONVERT, {
+      AWS_MEDIACONVERT_TOKEN_SECRET: "é".repeat(16),
+    });
+    expect(loadVideoConfig(STORAGE).mediaconvert?.tokenSecret).toBe("é".repeat(16));
+  });
+
+  it.each<[string, Record<string, string>, string[], string]>([
+    ["MUX_UPLOAD_EXPIRY", MUX, ["59", "604801", "90.5"], "an integer from 60 to 604800"],
+    ["BUNNY_STREAM_UPLOAD_EXPIRY", BUNNY, ["0", "-1", "1.5"], "an integer of at least 1"],
+    ["CLOUDFLARE_STREAM_UPLOAD_EXPIRY", CLOUDFLARE, ["0", "1.5"], "an integer of at least 1"],
+    ["CLOUDFLARE_STREAM_MAX_DURATION_SECONDS", CLOUDFLARE, ["0"], "an integer of at least 1"],
+  ])("%s out of its range fails startup", (name, provider, values, expected) => {
+    for (const value of values) {
+      Object.assign(process.env, provider, { [name]: value });
+      expect(() => loadVideoConfig(STORAGE)).toThrow(
+        `invalid ${name} "${value}" (expected ${expected})`,
+      );
+    }
   });
 
   it("MediaConvert with the MinIO adapter", () => {
@@ -780,7 +907,7 @@ describe("loadVideoConfig", () => {
         roleArn: "arn:aws:iam::123456789012:role/mediaconvert",
         bucket: "lms",
         cdnUrl: "https://media.example.com/v",
-        tokenSecret: "secret",
+        tokenSecret: TOKEN_SECRET,
         jobTemplate: "lms-hls",
         queue: "lms",
         eventsKey: "events",

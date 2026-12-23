@@ -30,7 +30,7 @@ const mediaconvert = {
   roleArn: "arn:aws:iam::123456789012:role/mediaconvert",
   bucket: "lms",
   cdnUrl: "https://media.example.com/v",
-  tokenSecret: "secret",
+  tokenSecret: "0123456789abcdef0123456789abcdef",
 };
 
 const presignDownload = vi.fn(async ({ key }: { key: string }) => `https://storage.test/${key}`);
@@ -78,5 +78,27 @@ describe("buildVideoHosts", () => {
         storage,
       ),
     ).toThrow("cdnUrl");
+  });
+
+  it.each<[string, Omit<VideoConfig, "active">, string]>([
+    ["Cloudflare Stream", { cloudflare: { ...cloudflare, customerCode: "A b" } }, "customerCode"],
+    ["Mux", { mux: { ...mux, uploadExpirySeconds: 30 } }, "uploadExpirySeconds"],
+    ["Bunny Stream", { bunny: { ...bunny, tokenKey: "" } }, "tokenKey"],
+    [
+      "AWS MediaConvert",
+      { mediaconvert: { ...mediaconvert, cdnUrl: "media.example.com" } },
+      "cdnUrl",
+    ],
+  ])("a value %s refuses gives a message that starts with its name", (name, config, option) => {
+    let refusal: unknown;
+    try {
+      buildVideoHosts({ active: "storage", ...config }, storage);
+    } catch (error) {
+      refusal = error;
+    }
+    const { message, cause } = refusal as Error;
+    expect(message.startsWith(`${name} refused its configuration: `)).toBe(true);
+    expect(message).toContain(option);
+    expect(message.endsWith((cause as Error).message)).toBe(true);
   });
 });

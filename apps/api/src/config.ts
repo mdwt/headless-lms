@@ -114,10 +114,14 @@ function optionalText<K extends string>(names: Record<K, string>): Partial<Recor
   return options;
 }
 
-function optionalCounts<K extends string>(names: Record<K, string>): Partial<Record<K, number>> {
+function optionalCounts<K extends string>(
+  names: Record<K, string>,
+  min = 1,
+  max?: number,
+): Partial<Record<K, number>> {
   const options: Partial<Record<K, number>> = {};
   for (const option in names) {
-    const value = trimmedEnv(names[option]) ? parseCount(names[option], 1) : undefined;
+    const value = trimmedEnv(names[option]) ? parseCount(names[option], min, max) : undefined;
     if (value !== undefined) {
       options[option] = value;
     }
@@ -238,7 +242,7 @@ function loadS3Config(): S3StorageConfig {
   };
 }
 
-const VIDEO_PROVIDERS = {
+export const VIDEO_PROVIDERS = {
   cloudflare: {
     name: "Cloudflare Stream",
     required: [
@@ -279,7 +283,7 @@ const VIDEO_PROVIDER_IDS = Object.keys(VIDEO_PROVIDERS) as VideoProvider[];
 const VIDEO_HOST_IDS = ["storage", ...VIDEO_PROVIDER_IDS] as const;
 
 export interface VideoConfig {
-  active: "storage" | "cloudflare" | "mux" | "bunny" | "mediaconvert";
+  active: (typeof VIDEO_HOST_IDS)[number];
   cloudflare?: CloudflareStreamConfig;
   mux?: MuxConfig;
   bunny?: BunnyStreamConfig;
@@ -321,12 +325,40 @@ function activeVideoHost(configured: VideoProvider[]): VideoConfig["active"] {
   return chosen;
 }
 
+function requireShape(name: string, value: string, shape: RegExp, expected: string): void {
+  if (!shape.test(value)) {
+    throw new Error(`invalid ${name} (expected ${expected})`);
+  }
+}
+
+function requireHeaderSecret(name: string, value: string): void {
+  requireShape(name, value, /^[\x21-\x7e]+$/, "no whitespace, control or non-ASCII characters");
+}
+
+function mediaConvertCredentials(): MediaConvertConfig["credentials"] {
+  const accessKeyId = trimmedEnv("STORAGE_ACCESS_KEY");
+  const secretAccessKey = trimmedEnv("STORAGE_SECRET_KEY");
+  if (!accessKeyId || !secretAccessKey) {
+    return undefined;
+  }
+  requireHeaderSecret("STORAGE_ACCESS_KEY", accessKeyId);
+  requireHeaderSecret("STORAGE_SECRET_KEY", secretAccessKey);
+  return { accessKeyId, secretAccessKey };
+}
+
 export function loadVideoConfig(
   storage: Pick<StorageConfig, "adapter" | "bucket"> | null,
 ): VideoConfig {
   const providers: Omit<VideoConfig, "active"> = {};
   const cloudflare = videoProviderEnv("cloudflare");
   if (cloudflare) {
+    requireHeaderSecret("CLOUDFLARE_STREAM_API_TOKEN", cloudflare.CLOUDFLARE_STREAM_API_TOKEN!);
+    requireShape(
+      "CLOUDFLARE_STREAM_CUSTOMER_CODE",
+      cloudflare.CLOUDFLARE_STREAM_CUSTOMER_CODE!,
+      /^[a-z0-9]+$/,
+      "the lower-case letters and digits between customer- and .cloudflarestream.com",
+    );
     providers.cloudflare = {
       accountId: cloudflare.CLOUDFLARE_STREAM_ACCOUNT_ID!,
       apiToken: cloudflare.CLOUDFLARE_STREAM_API_TOKEN!,
@@ -350,7 +382,7 @@ export function loadVideoConfig(
       tokenSecret: mux.MUX_TOKEN_SECRET!,
       signingKeyId: mux.MUX_SIGNING_KEY_ID!,
       signingKey: mux.MUX_SIGNING_KEY!,
-      ...optionalCounts({ uploadExpirySeconds: "MUX_UPLOAD_EXPIRY" }),
+      ...optionalCounts({ uploadExpirySeconds: "MUX_UPLOAD_EXPIRY" }, 60, 604800),
       ...optionalText({
         corsOrigin: "MUX_CORS_ORIGIN",
         webhookSecret: "MUX_WEBHOOK_SECRET",
@@ -360,6 +392,13 @@ export function loadVideoConfig(
   }
   const bunny = videoProviderEnv("bunny");
   if (bunny) {
+    requireHeaderSecret("BUNNY_STREAM_API_KEY", bunny.BUNNY_STREAM_API_KEY!);
+    requireShape(
+      "BUNNY_STREAM_CDN_HOSTNAME",
+      bunny.BUNNY_STREAM_CDN_HOSTNAME!,
+      /^[a-z0-9.-]+$/i,
+      "a bare host name, such as vz-abc123.b-cdn.net",
+    );
     providers.bunny = {
       libraryId: bunny.BUNNY_STREAM_LIBRARY_ID!,
       apiKey: bunny.BUNNY_STREAM_API_KEY!,
@@ -382,12 +421,17 @@ export function loadVideoConfig(
     if (storage.adapter !== "s3") {
       throw new Error("AWS MediaConvert needs the S3 storage adapter: set STORAGE_ADAPTER=s3");
     }
+    if (Buffer.byteLength(mediaconvert.AWS_MEDIACONVERT_TOKEN_SECRET!) < 32) {
+      throw new Error("invalid AWS_MEDIACONVERT_TOKEN_SECRET (expected at least 32 bytes)");
+    }
+    const credentials = mediaConvertCredentials();
     providers.mediaconvert = {
       region: mediaconvert.AWS_MEDIACONVERT_REGION!,
       roleArn: mediaconvert.AWS_MEDIACONVERT_ROLE_ARN!,
       bucket: storage.bucket,
       cdnUrl: mediaconvert.AWS_MEDIACONVERT_CDN_URL!,
       tokenSecret: mediaconvert.AWS_MEDIACONVERT_TOKEN_SECRET!,
+      ...(credentials && { credentials }),
       ...optionalText({
         jobTemplate: "AWS_MEDIACONVERT_JOB_TEMPLATE",
         queue: "AWS_MEDIACONVERT_QUEUE",
@@ -424,16 +468,21 @@ export function parseMemberFileMaxBytes(): number {
   return value;
 }
 
-function parseCount(name: string, min: number): number | undefined {
+function parseCount(name: string, min: number, max?: number): number | undefined {
   const raw = process.env[name];
   if (raw === undefined || raw === "") {
     return undefined;
   }
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value < min) {
-    throw new Error(`invalid ${name} "${raw}" (expected an integer of at least ${min})`);
+  if (!Number.isSafeInteger(value) || value < min || (max !== undefined && value > max)) {
+    const range = max === undefined ? `of at least ${min}` : `from ${min} to ${max}`;
+    throw new Error(`invalid ${name} "${raw}" (expected an integer ${range})`);
   }
   return value;
+}
+
+function parseDeliveryExpiry(): number {
+  return parseCount("DELIVERY_URL_EXPIRY", 1, 604800) ?? 21600;
 }
 
 function parseSwitch(name: string): boolean | undefined {
@@ -520,7 +569,7 @@ function loadContainerConfig(): ContainerConfig {
     // Mirrors ServerConfig.deliveryExpirySeconds below — loadServerConfig
     // overrides this with the same value; kept here only so this object
     // satisfies Config on its own.
-    deliveryExpirySeconds: Number(process.env.DELIVERY_URL_EXPIRY ?? 21600),
+    deliveryExpirySeconds: parseDeliveryExpiry(),
     memberImageMaxBytes: parseMemberImageMaxBytes(),
     memberFileMaxBytes: parseMemberFileMaxBytes(),
     databaseUrl: process.env.DATABASE_URL ?? "",
@@ -564,7 +613,7 @@ export function loadServerConfig(): ServerConfig {
     // Fastify's per-request access log, one line per request with its id,
     // status and duration. On unless REQUEST_LOGGING=false.
     requestLogging: process.env.REQUEST_LOGGING !== "false",
-    deliveryExpirySeconds: Number(process.env.DELIVERY_URL_EXPIRY ?? 21600),
+    deliveryExpirySeconds: parseDeliveryExpiry(),
     memberImageMaxBytes: parseMemberImageMaxBytes(),
     memberFileMaxBytes: parseMemberFileMaxBytes(),
     // LISTEN needs a session connection; behind a transaction-mode pooler
