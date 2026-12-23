@@ -124,7 +124,7 @@ A project made with `npm create headless-lms` wires the MinIO adapter, and the l
 What the project's `.env` holds under the `STORAGE_*` names depends on the file storage you chose:
 
 - **Bundled MinIO**: the values of the MinIO container. Set them for your bucket, and remove `STORAGE_ENDPOINT` for AWS S3. Remove both keys to use the default AWS credential chain.
-- **Existing S3-compatible storage**: the values you entered, with only the host in `STORAGE_ENDPOINT`. Remove it for AWS S3. For another store, make it a full URL, with the port if it is not the default one.
+- **Existing S3-compatible storage**: the values you entered, with only the host in `STORAGE_ENDPOINT`. Remove it for AWS S3. For another store, make it a full URL, with the port if it is not the default one. A store that is served from one hostname also needs `STORAGE_FORCE_PATH_STYLE=true`: without it the server starts and uploads fail. See [S3-compatible stores](#s3-compatible-stores).
 - **Skip for now**: none of them. Add the ones you need.
 
 No choice writes `STORAGE_PUBLIC_URL`. The loader needs it, unless you set the CloudFront variables.
@@ -224,6 +224,11 @@ These are the variables the reference installation (`apps/api`) maps to the adap
 | `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.              |
 | `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                                      |
 | `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | RSA 2048 or ECDSA P-256 private key in PEM, with real line breaks or `\n`. Any other key stops the API at startup. |
+
+## Limits
+
+- **5 GiB for one upload.** The browser sends each file with one presigned PUT, and S3 takes at most 5 GiB in one. The adapter does not check the size, so S3 refuses the upload of a larger file.
+- **10 seconds for a call.** The adapter gives up `stat`, `list` and `remove` after 10 seconds, with an error that names the operation. Copying an object has no such limit.
 
 ## S3-compatible stores
 
