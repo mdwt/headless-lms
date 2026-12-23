@@ -16,12 +16,17 @@ import {
   loadPushConfig,
   loadServerConfig,
   loadStorageConfig,
+  loadVideoConfig,
 } from "./config.js";
+import { buildVideoHosts } from "./video.js";
 
 const config = loadServerConfig();
 const emailConfig = loadEmailConfig();
 const emailSinkDir = loadEmailSinkDir();
 const pushConfig = loadPushConfig();
+const storageConfig = loadStorageConfig();
+const storage = new MinioStorageAdapter(storageConfig);
+const video = loadVideoConfig(storageConfig);
 loadHatchetClientToken();
 const container = await createContainer(config, {
   pluginsDir: fileURLToPath(new URL("./plugins/", import.meta.url)),
@@ -29,7 +34,8 @@ const container = await createContainer(config, {
     email: emailSinkDir
       ? new FileSinkEmailAdapter(emailSinkDir)
       : emailConfig && new ResendEmailAdapter(emailConfig),
-    storage: new MinioStorageAdapter(loadStorageConfig()),
+    storage,
+    ...buildVideoHosts(video, storage),
     templates: new ReactEmailTemplateRenderer(),
     workflows: (logger) => new HatchetAutomationEngine(undefined, logger),
     push: pushConfig,
@@ -38,6 +44,14 @@ const container = await createContainer(config, {
     bodyParser: new MarkdownBodyParser(),
   },
 });
+try {
+  await container.assets.auditVideoHosts();
+} catch (err) {
+  container.logger.error("video host audit failed", {
+    err: err instanceof Error ? err : new Error(String(err)),
+  });
+  process.exit(1);
+}
 try {
   await container.automationEngine.start();
 } catch (err) {

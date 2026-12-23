@@ -172,6 +172,7 @@ import type {
   PushSender,
   Scheduler,
   TemplateRenderer,
+  VideoHost,
 } from '@headless-lms/core/shared/ports';
 import type { AutomationEngine, PushConfig, WebhookSender } from '@headless-lms/core/types';
 
@@ -196,6 +197,8 @@ export interface AdapterOverrides {
   pubsub?: PubSub | ((logger: Logger) => PubSub);
   /** Delivers outbox events to their subscribers, or a factory given its logger. Absent → InMemoryEventBus (same process). */
   eventBus?: EventBus | ((logger: Logger) => EventBus);
+  video?: VideoHost;
+  videoHosts?: VideoHost[];
 }
 
 export interface BuildContainerOptions {
@@ -410,11 +413,17 @@ export async function buildContainer(
   );
 
   const fileUrls = createFileUrls((key) => storage.publicUrl(key));
-  const videoHosts = [new StorageVideoHost(storage)];
+  const storageVideoHost = new StorageVideoHost(storage);
+  const activeVideoHost = options?.adapters?.video;
+  const videoHosts: VideoHost[] = [
+    storageVideoHost,
+    ...(activeVideoHost ? [activeVideoHost] : []),
+    ...(options?.adapters?.videoHosts ?? []),
+  ];
   const assets: AssetsServiceImpl = new AssetsServiceImpl({
     storage,
     hosts: videoHosts,
-    activeHost: 'storage',
+    activeHost: (activeVideoHost ?? storageVideoHost).id,
     repo: new DrizzleAssetsRepository(db, assetsLogger),
     uow: new DrizzleUnitOfWork(db, (tx) => ({
       assets: new DrizzleAssetsRepository(tx, assetsLogger),

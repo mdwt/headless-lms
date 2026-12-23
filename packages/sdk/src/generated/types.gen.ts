@@ -9942,7 +9942,7 @@ export type CreateDownloadResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -10178,7 +10178,7 @@ export type GetDownloadResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -10363,7 +10363,7 @@ export type UpdateDownloadResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -10545,7 +10545,7 @@ export type AddDownloadAssetResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -10724,7 +10724,7 @@ export type ReorderDownloadAssetsResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -10894,7 +10894,7 @@ export type RemoveDownloadAssetResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -11069,7 +11069,7 @@ export type RenameDownloadAssetResponses = {
      */
     totalSize: number;
     /**
-     * The files of the download, in order. Empty for a download without files.
+     * The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.
      */
     files: Array<{
       /**
@@ -20542,7 +20542,7 @@ export type ListActivitiesResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.
+     * The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.
      */
     files: Array<{
       /**
@@ -20554,9 +20554,13 @@ export type ListActivitiesResponses = {
        */
       seq: number;
       /**
-       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.
+       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.
        */
       url: string;
+      /**
+       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.
+       */
+      delivery: "file" | "hls";
       /**
        * The name the file was uploaded with.
        */
@@ -20773,7 +20777,7 @@ export type GetActivityResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.
+     * The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.
      */
     files: Array<{
       /**
@@ -20785,9 +20789,13 @@ export type GetActivityResponses = {
        */
       seq: number;
       /**
-       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.
+       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.
        */
       url: string;
+      /**
+       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.
+       */
+      delivery: "file" | "hls";
       /**
        * The name the file was uploaded with.
        */
@@ -24912,6 +24920,10 @@ export type ListAssetsData = {
      * The id of a course, download, community or event. Keeps the files uploaded for that item.
      */
     contentId?: string;
+    /**
+     * `true` keeps the files that have a `downloadUrl`: the ready library files, without the videos whose video host has no file to hand out. These are the files a download or an event can use. `true` is the only value; leave it out to list every file.
+     */
+    downloadable?: true;
   };
   url: "/api/assets";
 };
@@ -24992,17 +25004,17 @@ export type ListAssetsResponses = {
        */
       filename: string;
       /**
-       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       * The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.
        */
       contentType: string;
       /**
-       * The stored size in bytes. 0 while pending.
+       * The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.
        */
       size: number;
       /**
-       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       * `pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.
        */
-      status: "pending" | "ready";
+      status: "pending" | "processing" | "ready" | "failed";
       /**
        * The org user id of the person who registered the upload.
        */
@@ -25012,13 +25024,33 @@ export type ListAssetsResponses = {
        */
       contentId: string | null;
       /**
-       * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
+       * A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.
        */
       url: string | null;
       /**
-       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
+       * A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.
        */
       downloadUrl: string | null;
+      /**
+       * Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.
+       */
+      host: string;
+      /**
+       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+       */
+      delivery: "file" | "hls" | null;
+      /**
+       * The length of a library video in seconds. Null unless its video host reported it.
+       */
+      durationSeconds: number | null;
+      /**
+       * Why a library video failed. Null unless `failed`.
+       */
+      failureReason: string | null;
+      /**
+       * How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.
+       */
+      processingPercent: number | null;
       createdAt: string;
       updatedAt: string;
     }>;
@@ -25048,6 +25080,14 @@ export type RequestUploadData = {
      * The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.
      */
     contentId?: string;
+    /**
+     * The size of the file in bytes. Required, and more than 0, for a library video. Ignored for every other file.
+     */
+    size?: number;
+    /**
+     * True keeps a library video as a plain file people can save, such as a video in the File block of a lesson, instead of sending it to the video host that streams it. False when absent. A video uploaded for a download or an event is always kept as a file. Ignored for every other file.
+     */
+    asFile?: boolean;
   };
   path?: never;
   query?: never;
@@ -25118,6 +25158,20 @@ export type RequestUploadErrors = {
     message?: string;
     requestId?: string;
   };
+  /**
+   * Default Response
+   */
+  503: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    /**
+     * Ids of what the request left behind, such as the post kept as a draft
+     */
+    details?: {
+      [key: string]: string;
+    };
+  };
 };
 
 export type RequestUploadError = RequestUploadErrors[keyof RequestUploadErrors];
@@ -25126,78 +25180,299 @@ export type RequestUploadResponses = {
   /**
    * Default Response
    */
-  201: {
-    /**
-     * The registered file, `pending` until it is confirmed.
-     */
-    asset: {
-      /**
-       * The organization the file belongs to.
-       */
-      orgId: string;
-      id: string;
-      /**
-       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
-       */
-      kind: "image" | "video" | "audio" | "document";
-      /**
-       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
-       */
-      source: "library" | "member";
-      /**
-       * The name the file was uploaded under.
-       */
-      filename: string;
-      /**
-       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
-       */
-      contentType: string;
-      /**
-       * The stored size in bytes. 0 while pending.
-       */
-      size: number;
-      /**
-       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
-       */
-      status: "pending" | "ready";
-      /**
-       * The org user id of the person who registered the upload.
-       */
-      uploadedBy: string;
-      /**
-       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
-       */
-      contentId: string | null;
-      /**
-       * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
-       */
-      url: string | null;
-      /**
-       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
-       */
-      downloadUrl: string | null;
-      createdAt: string;
-      updatedAt: string;
-    };
-    /**
-     * The presigned storage URL to send the bytes of the file to.
-     */
-    uploadUrl: string;
-    /**
-     * The HTTP method to send them with.
-     */
-    method: "PUT";
-    /**
-     * How long `uploadUrl` accepts the upload, in seconds from now.
-     */
-    expiresInSeconds: number;
-    /**
-     * Headers to send with the upload, exactly as given.
-     */
-    headers: {
-      [key: string]: string;
-    };
-  };
+  201:
+    | {
+        /**
+         * The registered file, `pending` until it is confirmed.
+         */
+        asset: {
+          /**
+           * The organization the file belongs to.
+           */
+          orgId: string;
+          id: string;
+          /**
+           * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
+           */
+          kind: "image" | "video" | "audio" | "document";
+          /**
+           * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
+           */
+          source: "library" | "member";
+          /**
+           * The name the file was uploaded under.
+           */
+          filename: string;
+          /**
+           * The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.
+           */
+          contentType: string;
+          /**
+           * The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.
+           */
+          size: number;
+          /**
+           * `pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.
+           */
+          status: "pending" | "processing" | "ready" | "failed";
+          /**
+           * The org user id of the person who registered the upload.
+           */
+          uploadedBy: string;
+          /**
+           * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+           */
+          contentId: string | null;
+          /**
+           * A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.
+           */
+          url: string | null;
+          /**
+           * A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.
+           */
+          downloadUrl: string | null;
+          /**
+           * Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.
+           */
+          host: string;
+          /**
+           * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+           */
+          delivery: "file" | "hls" | null;
+          /**
+           * The length of a library video in seconds. Null unless its video host reported it.
+           */
+          durationSeconds: number | null;
+          /**
+           * Why a library video failed. Null unless `failed`.
+           */
+          failureReason: string | null;
+          /**
+           * How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.
+           */
+          processingPercent: number | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+        /**
+         * The URL to send the bytes of the file to, the way `protocol` says.
+         */
+        uploadUrl: string;
+        /**
+         * How long `uploadUrl` accepts the upload, in seconds from now.
+         */
+        expiresInSeconds: number;
+        /**
+         * One PUT of the whole file to `uploadUrl`.
+         */
+        protocol: "put";
+        /**
+         * The HTTP method to send the bytes with.
+         */
+        method: "PUT";
+        /**
+         * Headers to send with the upload, exactly as given.
+         */
+        headers: {
+          [key: string]: string;
+        };
+      }
+    | {
+        /**
+         * The registered file, `pending` until it is confirmed.
+         */
+        asset: {
+          /**
+           * The organization the file belongs to.
+           */
+          orgId: string;
+          id: string;
+          /**
+           * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
+           */
+          kind: "image" | "video" | "audio" | "document";
+          /**
+           * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
+           */
+          source: "library" | "member";
+          /**
+           * The name the file was uploaded under.
+           */
+          filename: string;
+          /**
+           * The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.
+           */
+          contentType: string;
+          /**
+           * The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.
+           */
+          size: number;
+          /**
+           * `pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.
+           */
+          status: "pending" | "processing" | "ready" | "failed";
+          /**
+           * The org user id of the person who registered the upload.
+           */
+          uploadedBy: string;
+          /**
+           * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+           */
+          contentId: string | null;
+          /**
+           * A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.
+           */
+          url: string | null;
+          /**
+           * A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.
+           */
+          downloadUrl: string | null;
+          /**
+           * Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.
+           */
+          host: string;
+          /**
+           * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+           */
+          delivery: "file" | "hls" | null;
+          /**
+           * The length of a library video in seconds. Null unless its video host reported it.
+           */
+          durationSeconds: number | null;
+          /**
+           * Why a library video failed. Null unless `failed`.
+           */
+          failureReason: string | null;
+          /**
+           * How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.
+           */
+          processingPercent: number | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+        /**
+         * The URL to send the bytes of the file to, the way `protocol` says.
+         */
+        uploadUrl: string;
+        /**
+         * How long `uploadUrl` accepts the upload, in seconds from now.
+         */
+        expiresInSeconds: number;
+        /**
+         * PUTs of the file in order, in chunks, each with `Content-Range: bytes <first>-<last>/<total>`.
+         */
+        protocol: "chunked-put";
+        /**
+         * The size of every chunk in bytes. The last chunk is whatever remains.
+         */
+        chunkSize: number;
+      }
+    | {
+        /**
+         * The registered file, `pending` until it is confirmed.
+         */
+        asset: {
+          /**
+           * The organization the file belongs to.
+           */
+          orgId: string;
+          id: string;
+          /**
+           * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
+           */
+          kind: "image" | "video" | "audio" | "document";
+          /**
+           * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
+           */
+          source: "library" | "member";
+          /**
+           * The name the file was uploaded under.
+           */
+          filename: string;
+          /**
+           * The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.
+           */
+          contentType: string;
+          /**
+           * The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.
+           */
+          size: number;
+          /**
+           * `pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.
+           */
+          status: "pending" | "processing" | "ready" | "failed";
+          /**
+           * The org user id of the person who registered the upload.
+           */
+          uploadedBy: string;
+          /**
+           * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+           */
+          contentId: string | null;
+          /**
+           * A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.
+           */
+          url: string | null;
+          /**
+           * A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.
+           */
+          downloadUrl: string | null;
+          /**
+           * Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.
+           */
+          host: string;
+          /**
+           * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+           */
+          delivery: "file" | "hls" | null;
+          /**
+           * The length of a library video in seconds. Null unless its video host reported it.
+           */
+          durationSeconds: number | null;
+          /**
+           * Why a library video failed. Null unless `failed`.
+           */
+          failureReason: string | null;
+          /**
+           * How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.
+           */
+          processingPercent: number | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+        /**
+         * The URL to send the bytes of the file to, the way `protocol` says.
+         */
+        uploadUrl: string;
+        /**
+         * How long `uploadUrl` accepts the upload, in seconds from now.
+         */
+        expiresInSeconds: number;
+        /**
+         * An upload with the tus 1.0.0 protocol.
+         */
+        protocol: "tus";
+        /**
+         * When true, `uploadUrl` is a creation endpoint: create the upload there with `metadata`. When false, the upload exists: send its bytes to `uploadUrl`.
+         */
+        create: boolean;
+        /**
+         * Headers to send with every request, exactly as given.
+         */
+        headers: {
+          [key: string]: string;
+        };
+        /**
+         * The tus metadata to create the upload with.
+         */
+        metadata: {
+          [key: string]: string;
+        };
+        /**
+         * The chunk size to use, in bytes. Null when any size will do.
+         */
+        chunkSize: number | null;
+      };
 };
 
 export type RequestUploadResponse = RequestUploadResponses[keyof RequestUploadResponses];
@@ -25305,17 +25580,17 @@ export type ConfirmAssetResponses = {
      */
     filename: string;
     /**
-     * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+     * The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.
      */
     contentType: string;
     /**
-     * The stored size in bytes. 0 while pending.
+     * The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.
      */
     size: number;
     /**
-     * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+     * `pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.
      */
-    status: "pending" | "ready";
+    status: "pending" | "processing" | "ready" | "failed";
     /**
      * The org user id of the person who registered the upload.
      */
@@ -25325,13 +25600,33 @@ export type ConfirmAssetResponses = {
      */
     contentId: string | null;
     /**
-     * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
+     * A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.
      */
     url: string | null;
     /**
-     * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
+     * A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.
      */
     downloadUrl: string | null;
+    /**
+     * Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.
+     */
+    host: string;
+    /**
+     * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+     */
+    delivery: "file" | "hls" | null;
+    /**
+     * The length of a library video in seconds. Null unless its video host reported it.
+     */
+    durationSeconds: number | null;
+    /**
+     * Why a library video failed. Null unless `failed`.
+     */
+    failureReason: string | null;
+    /**
+     * How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.
+     */
+    processingPercent: number | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -25521,17 +25816,17 @@ export type GetAssetResponses = {
      */
     filename: string;
     /**
-     * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+     * The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.
      */
     contentType: string;
     /**
-     * The stored size in bytes. 0 while pending.
+     * The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.
      */
     size: number;
     /**
-     * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+     * `pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.
      */
-    status: "pending" | "ready";
+    status: "pending" | "processing" | "ready" | "failed";
     /**
      * The org user id of the person who registered the upload.
      */
@@ -25541,13 +25836,33 @@ export type GetAssetResponses = {
      */
     contentId: string | null;
     /**
-     * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
+     * A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.
      */
     url: string | null;
     /**
-     * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
+     * A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.
      */
     downloadUrl: string | null;
+    /**
+     * Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.
+     */
+    host: string;
+    /**
+     * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+     */
+    delivery: "file" | "hls" | null;
+    /**
+     * The length of a library video in seconds. Null unless its video host reported it.
+     */
+    durationSeconds: number | null;
+    /**
+     * Why a library video failed. Null unless `failed`.
+     */
+    failureReason: string | null;
+    /**
+     * How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.
+     */
+    processingPercent: number | null;
     createdAt: string;
     updatedAt: string;
   };

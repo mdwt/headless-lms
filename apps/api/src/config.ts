@@ -4,6 +4,10 @@
 import type { ServerConfig, ContainerConfig, PushConfig } from "@headless-lms/server";
 import type { ResendEmailConfig } from "@headless-lms/adapter-email-resend";
 import type { MinioStorageConfig } from "@headless-lms/adapter-storage-minio";
+import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny";
+import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare";
+import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert";
+import type { MuxConfig } from "@headless-lms/adapter-video-mux";
 
 export function loadHatchetClientToken(env: NodeJS.ProcessEnv = process.env): string {
   const token = env.HATCHET_CLIENT_TOKEN?.trim();
@@ -37,7 +41,7 @@ function providerEnv(provider: string, names: string[]): Record<string, string> 
   }
   const missing = names.filter((name) => values[name] === "");
   if (missing.length > 0) {
-    throw new Error(`incomplete ${provider} push configuration: set ${missing.join(", ")}`);
+    throw new Error(`incomplete ${provider} configuration: set ${missing.join(", ")}`);
   }
   return values;
 }
@@ -101,6 +105,185 @@ export function loadStorageConfig(): MinioStorageConfig {
     ...(process.env.STORAGE_PUBLIC_URL ? { publicUrl: process.env.STORAGE_PUBLIC_URL } : {}),
     uploadExpirySeconds: Number(process.env.STORAGE_UPLOAD_EXPIRY ?? 300),
   };
+}
+
+const VIDEO_PROVIDERS = {
+  cloudflare: {
+    name: "Cloudflare Stream",
+    required: [
+      "CLOUDFLARE_STREAM_ACCOUNT_ID",
+      "CLOUDFLARE_STREAM_API_TOKEN",
+      "CLOUDFLARE_STREAM_CUSTOMER_CODE",
+      "CLOUDFLARE_STREAM_SIGNING_KEY_ID",
+      "CLOUDFLARE_STREAM_SIGNING_KEY",
+    ],
+  },
+  mux: {
+    name: "Mux",
+    required: ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_KEY"],
+  },
+  bunny: {
+    name: "Bunny Stream",
+    required: [
+      "BUNNY_STREAM_LIBRARY_ID",
+      "BUNNY_STREAM_API_KEY",
+      "BUNNY_STREAM_CDN_HOSTNAME",
+      "BUNNY_STREAM_TOKEN_KEY",
+    ],
+  },
+  mediaconvert: {
+    name: "AWS MediaConvert",
+    required: [
+      "AWS_MEDIACONVERT_REGION",
+      "AWS_MEDIACONVERT_ROLE_ARN",
+      "AWS_MEDIACONVERT_CDN_URL",
+      "AWS_MEDIACONVERT_TOKEN_SECRET",
+    ],
+  },
+};
+
+type VideoProvider = keyof typeof VIDEO_PROVIDERS;
+
+const VIDEO_PROVIDER_IDS = Object.keys(VIDEO_PROVIDERS) as VideoProvider[];
+const VIDEO_HOST_IDS = ["storage", ...VIDEO_PROVIDER_IDS] as const;
+
+export interface VideoConfig {
+  active: "storage" | "cloudflare" | "mux" | "bunny" | "mediaconvert";
+  cloudflare?: CloudflareStreamConfig;
+  mux?: MuxConfig;
+  bunny?: BunnyStreamConfig;
+  mediaconvert?: MediaConvertConfig;
+}
+
+function videoProviderEnv(provider: VideoProvider): Record<string, string> | undefined {
+  const { name, required } = VIDEO_PROVIDERS[provider];
+  return providerEnv(name, required);
+}
+
+function optionalText<K extends string>(names: Record<K, string>): Partial<Record<K, string>> {
+  const options: Partial<Record<K, string>> = {};
+  for (const option in names) {
+    const value = process.env[names[option]];
+    if (value) {
+      options[option] = value;
+    }
+  }
+  return options;
+}
+
+function optionalCounts<K extends string>(names: Record<K, string>): Partial<Record<K, number>> {
+  const options: Partial<Record<K, number>> = {};
+  for (const option in names) {
+    const value = parseCount(names[option], 1);
+    if (value !== undefined) {
+      options[option] = value;
+    }
+  }
+  return options;
+}
+
+function parseVideoHost(): VideoConfig["active"] | undefined {
+  const raw = process.env.VIDEO_HOST?.trim();
+  if (!raw) {
+    return undefined;
+  }
+  const id = VIDEO_HOST_IDS.find((host) => host === raw);
+  if (!id) {
+    throw new Error(`invalid VIDEO_HOST "${raw}" (expected one of ${VIDEO_HOST_IDS.join(", ")})`);
+  }
+  return id;
+}
+
+function activeVideoHost(configured: VideoProvider[]): VideoConfig["active"] {
+  const chosen = parseVideoHost();
+  if (chosen === undefined) {
+    if (configured.length > 1) {
+      throw new Error(
+        `more than one video provider is configured: set VIDEO_HOST to storage or one of ${configured.join(", ")}`,
+      );
+    }
+    return configured[0] ?? "storage";
+  }
+  if (chosen !== "storage" && !configured.includes(chosen)) {
+    throw new Error(
+      `VIDEO_HOST is ${chosen}, which is not configured: set ${VIDEO_PROVIDERS[chosen].required.join(", ")}`,
+    );
+  }
+  return chosen;
+}
+
+export function loadVideoConfig(storage: { bucket: string } | null): VideoConfig {
+  const providers: Omit<VideoConfig, "active"> = {};
+  const cloudflare = videoProviderEnv("cloudflare");
+  if (cloudflare) {
+    providers.cloudflare = {
+      accountId: cloudflare.CLOUDFLARE_STREAM_ACCOUNT_ID!,
+      apiToken: cloudflare.CLOUDFLARE_STREAM_API_TOKEN!,
+      customerCode: cloudflare.CLOUDFLARE_STREAM_CUSTOMER_CODE!,
+      signingKeyId: cloudflare.CLOUDFLARE_STREAM_SIGNING_KEY_ID!,
+      signingKey: cloudflare.CLOUDFLARE_STREAM_SIGNING_KEY!,
+      ...optionalCounts({
+        maxDurationSeconds: "CLOUDFLARE_STREAM_MAX_DURATION_SECONDS",
+        uploadExpirySeconds: "CLOUDFLARE_STREAM_UPLOAD_EXPIRY",
+      }),
+      ...optionalText({
+        webhookSecret: "CLOUDFLARE_STREAM_WEBHOOK_SECRET",
+        apiBaseUrl: "CLOUDFLARE_STREAM_API_URL",
+      }),
+    };
+  }
+  const mux = videoProviderEnv("mux");
+  if (mux) {
+    providers.mux = {
+      tokenId: mux.MUX_TOKEN_ID!,
+      tokenSecret: mux.MUX_TOKEN_SECRET!,
+      signingKeyId: mux.MUX_SIGNING_KEY_ID!,
+      signingKey: mux.MUX_SIGNING_KEY!,
+      ...optionalCounts({ uploadExpirySeconds: "MUX_UPLOAD_EXPIRY" }),
+      ...optionalText({
+        corsOrigin: "MUX_CORS_ORIGIN",
+        webhookSecret: "MUX_WEBHOOK_SECRET",
+        apiBaseUrl: "MUX_API_URL",
+      }),
+    };
+  }
+  const bunny = videoProviderEnv("bunny");
+  if (bunny) {
+    providers.bunny = {
+      libraryId: bunny.BUNNY_STREAM_LIBRARY_ID!,
+      apiKey: bunny.BUNNY_STREAM_API_KEY!,
+      cdnHostname: bunny.BUNNY_STREAM_CDN_HOSTNAME!,
+      tokenKey: bunny.BUNNY_STREAM_TOKEN_KEY!,
+      ...optionalCounts({ uploadExpirySeconds: "BUNNY_STREAM_UPLOAD_EXPIRY" }),
+      ...optionalText({
+        webhookKey: "BUNNY_STREAM_WEBHOOK_KEY",
+        apiBaseUrl: "BUNNY_STREAM_API_URL",
+      }),
+    };
+  }
+  const mediaconvert = videoProviderEnv("mediaconvert");
+  if (mediaconvert) {
+    if (!storage) {
+      throw new Error(
+        "AWS MediaConvert is configured without a storage adapter: it encodes from and into the storage bucket",
+      );
+    }
+    providers.mediaconvert = {
+      region: mediaconvert.AWS_MEDIACONVERT_REGION!,
+      roleArn: mediaconvert.AWS_MEDIACONVERT_ROLE_ARN!,
+      bucket: storage.bucket,
+      cdnUrl: mediaconvert.AWS_MEDIACONVERT_CDN_URL!,
+      tokenSecret: mediaconvert.AWS_MEDIACONVERT_TOKEN_SECRET!,
+      ...optionalText({
+        jobTemplate: "AWS_MEDIACONVERT_JOB_TEMPLATE",
+        queue: "AWS_MEDIACONVERT_QUEUE",
+        eventsKey: "AWS_MEDIACONVERT_EVENTS_KEY",
+        endpoint: "AWS_MEDIACONVERT_ENDPOINT",
+      }),
+    };
+  }
+  const configured = VIDEO_PROVIDER_IDS.filter((id) => providers[id] !== undefined);
+  return { active: activeVideoHost(configured), ...providers };
 }
 
 export function parseMemberImageMaxBytes(): number {
