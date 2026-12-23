@@ -59,6 +59,7 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
   const [processingPercent, setProcessingPercent] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isStored, setIsStored] = useState(false);
 
   async function uploadFile(file: File, kind: EditorMediaKind) {
     setIsUploading(true);
@@ -102,8 +103,11 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
       return result;
     } catch (cause) {
       const reason = getErrorMessage(cause);
+      const stored = (cause as { code?: unknown } | null)?.code === "still_processing";
       setError(reason);
-      toast.error(reason);
+      setIsStored(stored);
+      if (stored) toast.info(reason);
+      else toast.error(reason);
       onUploadError?.(cause);
       return undefined;
     } finally {
@@ -115,6 +119,7 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
 
   return {
     error,
+    isStored,
     isUploading,
     processingPercent,
     progress,

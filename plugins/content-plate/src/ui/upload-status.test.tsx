@@ -5,6 +5,7 @@ import { UploadAnnouncement, UploadStatus } from "./upload-status";
 
 const upload = {
   error: null,
+  isStored: false,
   isUploading: true,
   processingPercent: null,
   stage: "uploading" as const,
@@ -43,6 +44,21 @@ describe("UploadStatus", () => {
     expect(html).toContain("Couldn't upload lesson-1.mp4");
     expect(html).toContain("The video is too long");
     expect(html).not.toContain("Add a video");
+  });
+
+  it("sends the author to the library for a video that is sent and still processing", () => {
+    const reason = "The video is in the library and still processing.";
+    const html = status({ isUploading: false, isStored: true, error: reason });
+
+    expect(html).toContain("lesson-1.mp4");
+    expect(html).toContain(reason);
+    expect(html).toContain("Add it from the library when it is ready.");
+    expect(html).not.toContain("Couldn't upload");
+    expect(html).not.toContain("Choose the file again");
+    expect(html).not.toContain("text-destructive");
+    expect(announced({ isUploading: false, isStored: true, error: reason })).toContain(
+      `lesson-1.mp4. ${reason} Add it from the library when it is ready.`,
+    );
   });
 
   it("truncates a long filename", () => {

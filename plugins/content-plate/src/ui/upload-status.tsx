@@ -4,6 +4,7 @@ import { Spinner } from "./spinner";
 
 interface UploadState {
   error: string | null;
+  isStored: boolean;
   isUploading: boolean;
   processingPercent: number | null;
   stage: UploadStage;
@@ -13,6 +14,8 @@ interface UploadSource {
   name: string;
   size: number;
 }
+
+const STORED_HINT = "Add it from the library when it is ready.";
 
 export function UploadStatus({
   file,
@@ -39,6 +42,13 @@ export function UploadStatus({
                 ? processingLabel(upload.processingPercent)
                 : `${progress}%`}
             </div>
+          </div>
+        </>
+      ) : upload.error && upload.isStored ? (
+        <>
+          <div className="truncate">{file?.name}</div>
+          <div className="mt-1 text-pretty break-words">
+            {upload.error} {STORED_HINT}
           </div>
         </>
       ) : upload.error ? (
@@ -72,7 +82,10 @@ function announcement(file: UploadSource | undefined, upload: UploadState) {
   if (upload.isUploading && file) {
     return `${upload.stage === "processing" ? "Processing" : "Uploading"} ${file.name}`;
   }
-  return upload.error ? `${failedLabel(file)}. ${upload.error}` : null;
+  if (!upload.error) return null;
+  return upload.isStored
+    ? `${file?.name}. ${upload.error} ${STORED_HINT}`
+    : `${failedLabel(file)}. ${upload.error}`;
 }
 
 function failedLabel(file: UploadSource | undefined) {
