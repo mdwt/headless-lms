@@ -9,7 +9,7 @@ const FILE = "https://play.test/v.mp4";
 
 const loaded: string[] = [];
 let arrivals: (() => Promise<void>)[] = [];
-let requests = 0;
+let loaderCalls = 0;
 
 class Hls {
   static Events = {};
@@ -24,8 +24,17 @@ class Hls {
   destroy() {}
 }
 
+class Cue {
+  constructor(
+    readonly startTime: number,
+    readonly endTime: number,
+    readonly text: string,
+  ) {}
+}
+
 const observers = new Set<Observer>();
 let isInView = true;
+let frames: number[] = [];
 
 class Observer {
   private readonly targets = new Set<Element>();
@@ -81,13 +90,14 @@ describe("an HLS video", () => {
     vi.resetModules();
     loaded.length = 0;
     arrivals = [];
-    requests = 0;
+    loaderCalls = 0;
     isInView = true;
     observers.clear();
+    frames = [];
     vi.doMock("./media-playback", async (importOriginal) => ({
       ...(await importOriginal<typeof import("./media-playback")>()),
       loadHlsLibrary: async () => {
-        requests += 1;
+        loaderCalls += 1;
         await arrivals.shift()?.();
         return Hls;
       },
@@ -96,6 +106,13 @@ describe("an HLS video", () => {
     vi.stubGlobal("MediaSource", { isTypeSupported: () => true });
     vi.stubGlobal("IntersectionObserver", Observer);
     vi.stubGlobal("ResizeObserver", Observer);
+    vi.stubGlobal("VTTCue", Cue);
+    const drawFrame = window.requestAnimationFrame;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      const frame = drawFrame(callback);
+      frames.push(frame);
+      return frame;
+    });
     vi.stubGlobal("matchMedia", () => ({
       addEventListener() {},
       matches: false,
@@ -111,6 +128,8 @@ describe("an HLS video", () => {
 
   afterEach(async () => {
     browser.stop();
+    for (const frame of frames) cancelAnimationFrame(frame);
+    vi.stubGlobal("requestAnimationFrame", () => 0);
     root.unmount();
     await wait(0);
     container.remove();
@@ -125,6 +144,7 @@ describe("an HLS video", () => {
     await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
     await wait(0);
 
+    expect(container.querySelector("video")?.getAttribute("src")).toBe("blob:media-source");
     expect(browser.loads).toEqual([]);
   });
 
@@ -139,7 +159,7 @@ describe("an HLS video", () => {
     const { MediaVideoPlayer } = await import("./media-video-player");
 
     root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
-    await vi.waitFor(() => expect(requests).toBe(1));
+    await vi.waitFor(() => expect(loaderCalls).toBe(1));
 
     const player = container.querySelector("[data-media-player]");
     expect(container.querySelector("video")).toBeNull();
@@ -155,19 +175,20 @@ describe("an HLS video", () => {
     await vi.waitFor(() => expect(player?.classList.contains("w-screen!")).toBe(false));
   });
 
-  it("asks for hls.js when it comes into view, not before", async () => {
+  it("calls the loader of hls.js when it comes into view, not before", async () => {
     isInView = false;
     const { MediaVideoPlayer } = await import("./media-video-player");
 
     root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
     await vi.waitFor(() => expect(container.querySelector("[data-media-player]")).not.toBeNull());
     await wait(50);
-    expect(requests).toBe(0);
+    expect(container.querySelector("[data-media-player]")).not.toBeNull();
+    expect(loaderCalls).toBe(0);
 
     isInView = true;
     for (const observer of observers) observer.report();
     await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
-    expect(requests).toBe(1);
+    expect(loaderCalls).toBe(1);
   });
 
   it("says that it could not be loaded when hls.js does not arrive", async () => {
@@ -190,13 +211,14 @@ describe("an HLS video", () => {
     root.render(<MediaVideoPlayer assetId="asset_2" delivery="file" url={FILE} />);
 
     await vi.waitFor(() => expect(browser.loads).toEqual([FILE]));
+    await vi.waitFor(() => expect(container.querySelector(".vds-time-slider")).not.toBeNull());
     expect(container.textContent).not.toContain("could not be loaded");
   });
 
   it.each([
     ["another video", "asset_2", OTHER_MANIFEST],
     ["a fresh link to the same video", "asset_1", `${MANIFEST}?fresh`],
-  ])("asks for hls.js again for %s after it did not arrive", async (_, assetId, url) => {
+  ])("calls the loader of hls.js again for %s after it failed", async (_, assetId, url) => {
     arrivals = [offline];
     const { MediaVideoPlayer } = await import("./media-video-player");
     root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
@@ -205,7 +227,8 @@ describe("an HLS video", () => {
     root.render(<MediaVideoPlayer assetId={assetId} delivery="hls" url={url} />);
 
     await vi.waitFor(() => expect(loaded).toEqual([url]));
-    expect(requests).toBe(2);
+    expect(loaderCalls).toBe(2);
+    expect(container.querySelector("[data-media-player] video")).not.toBeNull();
     expect(container.textContent).not.toContain("could not be loaded");
   });
 
@@ -217,6 +240,7 @@ describe("an HLS video", () => {
     root.render(<MediaVideoPlayer assetId="asset_2" delivery="file" url={FILE} />);
 
     await vi.waitFor(() => expect(browser.loads).toEqual([FILE]));
+    await vi.waitFor(() => expect(container.querySelector(".vds-time-slider")).not.toBeNull());
   });
 
   it("resumes at its own position after another video", async () => {
@@ -250,6 +274,7 @@ describe("an HLS video", () => {
     root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
 
     await vi.waitFor(() => expect(browser.loads).toEqual([MANIFEST]));
-    expect(requests).toBe(0);
+    expect(container.querySelector("[data-media-player] video")).not.toBeNull();
+    expect(loaderCalls).toBe(0);
   });
 });
