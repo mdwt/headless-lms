@@ -828,6 +828,34 @@ describe("MediaConvertVideoHost", () => {
     await expect(ctx.host.check()).rejects.toThrow("InternalServerErrorException");
   });
 
+  describe("check of the bucket", () => {
+    it("asks for one key under the host's own prefix, which no video has", async () => {
+      const stat = vi.spyOn(ctx.storage, "stat");
+      await ctx.host.check();
+      expect(stat.mock.calls).toEqual([["org/startup-check/video/startup-check/hls/index.m3u8"]]);
+    });
+
+    it("names the permission a refused principal needs", async () => {
+      const refused = awsError("Forbidden", 403);
+      vi.spyOn(ctx.storage, "stat").mockRejectedValue(refused);
+      const error = await ctx.host.check().then(
+        () => undefined,
+        (thrown: Error) => thrown,
+      );
+      expect(error?.message).toBe(
+        "The storage adapter's AWS credentials may not look for a file in the bucket lms: they need s3:ListBucket on arn:aws:s3:::lms, and s3:GetObject on its objects",
+      );
+      expect(error?.cause).toBe(refused);
+    });
+
+    it("gives the reason of any other failure", async () => {
+      vi.spyOn(ctx.storage, "stat").mockRejectedValue(new Error("S3 did not answer in 10 s: stat"));
+      await expect(ctx.host.check()).rejects.toThrow(
+        "The storage bucket lms could not be read: S3 did not answer in 10 s: stat",
+      );
+    });
+  });
+
   it("maps each job status", async () => {
     const key = await started();
     const job = jobOf(key);

@@ -48,6 +48,7 @@ const TIMEOUT_MS = 10_000;
 const CONNECTION_TIMEOUT_MS = 5_000;
 const MIN_TOKEN_SECRET_BYTES = 32;
 const CDN_URL = /^https?:\/\/[^/?#]+\/v$/;
+const NO_VIDEO_FOLDER = "org/startup-check/video/startup-check/";
 const EVENTS_KEY_HEADER = "x-video-events-key";
 const JOB_EVENT = "MediaConvert Job State Change";
 const STREAM_READY: VideoStatus = { state: "ready", durationSeconds: null };
@@ -267,6 +268,21 @@ export class MediaConvertVideoHost implements VideoHost {
         throw cause;
       }
       throw new Error("The API's AWS credentials may not call mediaconvert:ListJobs", { cause });
+    }
+    await this.checkBucket();
+  }
+
+  private async checkBucket(): Promise<void> {
+    const { bucket } = this.config;
+    try {
+      await this.hasStream(NO_VIDEO_FOLDER);
+    } catch (cause) {
+      throw new Error(
+        isRefused(cause)
+          ? `The storage adapter's AWS credentials may not look for a file in the bucket ${bucket}: they need s3:ListBucket on arn:aws:s3:::${bucket}, and s3:GetObject on its objects`
+          : `The storage bucket ${bucket} could not be read: ${messageOf(cause)}`,
+        { cause },
+      );
     }
   }
 

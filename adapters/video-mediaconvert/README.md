@@ -183,6 +183,12 @@ the storage keys are set:
 video is not encoded and billed twice, and so that deleting it stops its job. The
 server does not start when these credentials may not call it.
 
+The storage adapter's credentials need `s3:ListBucket` on the bucket, as its README
+says, and that permission decides whether a job starts: before each one the host
+looks for a stream that is not there yet, and S3 answers 403 instead of 404 to a
+principal without it. At startup the host asks the bucket for one key that no video
+has, and the server does not start when that is refused.
+
 `Probe` reads the original's size and tracks before a job starts. The request
 names no role, so these credentials need `s3:GetObject` on the originals too.
 
@@ -342,8 +348,8 @@ what asked:
   already started is not repeated as a reason. Such a job can write output back:
   remove the folder `org/<orgId>/video/<assetId>/` by hand once it has ended.
 - **Startup:** the server does not start. It reads the job template, if there is
-  one, and calls `ListJobs` once, and any failure of either stops it: a refusal, a
-  timeout, an exceeded rate or a connection that fails.
+  one, calls `ListJobs` once and asks the bucket for one key, and any failure of these
+  stops it: a refusal, a timeout, an exceeded rate or a connection that fails.
 
 All six quotas can be raised: see "AWS Elemental MediaConvert endpoints and quotas" in the
 [AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/mediaconvert.html).
@@ -378,3 +384,8 @@ itself once the role, the queue or the job template is corrected.
 
 `The API's AWS credentials may not call mediaconvert:ListJobs` at startup means
 that the policy in [step 3](#3-the-apis-credentials) is not in place.
+
+`The storage adapter's AWS credentials may not look for a file in the bucket <bucket>`
+at startup means that they lack `s3:ListBucket` on the bucket or `s3:GetObject` on
+its objects. `The storage bucket <bucket> could not be read: <reason>` gives any other
+failure of the same check.
