@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { checkFolder, checkPlayback, control as send, videoFiles } from "./checks.mjs";
-import { startFake } from "./fake-providers.mjs";
+import {
+  checkFolder,
+  checkLifetime,
+  checkPlayback,
+  control as send,
+  videoFiles,
+} from "./checks.mjs";
+import { FORGERIES, startFake } from "./fake-providers.mjs";
 import { MIB, PROVIDERS, buildHost, providerEnv, ticketFrom, uploadInput } from "./mint-ticket.mjs";
 
 const SIZE = 1_503_238_553;
@@ -47,9 +53,9 @@ async function checkNotification(host, provider, video) {
   const { key, orgId, assetId } = video;
   const named = await host.notification(await notified(provider, key));
   assert.deepEqual(named, "key" in named ? { key } : { orgId, assetId });
-  for (const forge of provider === "mediaconvert" ? ["signature"] : ["signature", "body"]) {
+  for (const forge of FORGERIES[provider]) {
     const forged = await notified(provider, key, forge);
-    await assert.rejects(host.notification(forged), { reason: "signature" }, `a forged ${forge}`);
+    await assert.rejects(host.notification(forged), { reason: "signature" }, `forged: ${forge}`);
   }
 }
 
@@ -145,8 +151,7 @@ async function lifecycle(provider, env, host) {
   assert.equal(link.delivery, "hls");
   assert.equal((await requests()).length, before, "playback made a request");
   const expiresAt = await checkPlayback(fake.origin, { provider, key: video.key, url: link.url });
-  const lifetime = expiresAt - Date.now() / 1000;
-  assert.ok(Math.abs(lifetime - SIX_HOURS) < 60, `the link lasts ${lifetime} s`);
+  checkLifetime(provider, expiresAt, SIX_HOURS);
 
   await checkNotification(host, provider, video);
   return { video, link };
@@ -178,6 +183,9 @@ async function failure(provider, host) {
   assert.equal(failed.state, "failed");
   assert.equal(failed.stage, "processing");
   assert.equal(failed.reason, reason);
+  if (provider === "cloudflare") {
+    assert.equal(failed.code, "ERR_NON_VIDEO");
+  }
   await host.remove(video.key);
 }
 
@@ -343,6 +351,16 @@ async function mediaconvertLimits(env, host, video) {
     "an audio selector the input lacks": (job) => delete job.settings.inputs[0].audioSelectors,
     "no segmentLength": (_, output, group) =>
       delete group.outputGroupSettings.hlsGroupSettings.segmentLength,
+    "a segmentLength of 60": (_, output, group) =>
+      (group.outputGroupSettings.hlsGroupSettings.segmentLength = 60),
+    "a manifest written as it encodes": (_, output, group) =>
+      (group.outputGroupSettings.hlsGroupSettings.progressiveWriteHlsManifest = "ENABLED"),
+    "no progressiveWriteHlsManifest": (_, output, group) =>
+      delete group.outputGroupSettings.hlsGroupSettings.progressiveWriteHlsManifest,
+    "no videoSelector": (job) => delete job.settings.inputs[0].videoSelector,
+    "no rotation": (job) => (job.settings.inputs[0].videoSelector = {}),
+    "no audio": (_, output) => delete output.audioDescriptions,
+    "one rendition": (_, output, group) => (group.outputs = [output]),
     "no outputs": (_, output, group) => (group.outputs = []),
   };
   for (const [name, change] of Object.entries(refused)) {

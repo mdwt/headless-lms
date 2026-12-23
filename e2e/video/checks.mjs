@@ -47,6 +47,15 @@ export async function checkPlayback(origin, { provider, key, url }) {
   return (await control(origin, "playback", { provider, key, url })).expiresAt;
 }
 
+export function checkLifetime(provider, expiresAt, expiresInSeconds) {
+  const expected = provider === "cloudflare" ? Math.min(expiresInSeconds, 86400) : expiresInSeconds;
+  const lifetime = expiresAt - Date.now() / 1000;
+  assert.ok(
+    Math.abs(lifetime - expected) < 60,
+    `the link lasts ${Math.round(lifetime)} s, expected ${expected}`,
+  );
+}
+
 export async function videoFiles(origin, { orgId, assetId }) {
   const query = new URLSearchParams({ prefix: `org/${orgId}/video/${assetId}/` });
   return control(origin, `objects?${query}`);

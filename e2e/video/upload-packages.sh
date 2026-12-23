@@ -9,6 +9,7 @@ SESSION="${E2E_BROWSER_SESSION:-video-upload-$$}"
 SIZE=""
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-60000}"
 FAKE_PID=""
+STORED=""
 CURRENT="setup"
 
 ab() { agent-browser --session "$SESSION" "$@"; }
@@ -21,12 +22,20 @@ fail() {
 }
 
 cleanup() {
+  local code=$?
+  trap - ERR
   trap '' INT TERM
   ab close >/dev/null 2>&1 || true
+  if [[ -n "$STORED" ]] &&
+    ! curl -fsS -X DELETE "$FAKE_ORIGIN/_fake/objects?prefix=$STORED" >/dev/null; then
+    echo "FAIL cleanup: $STORED is still in the bucket"
+    ((code != 0)) || code=1
+  fi
   if [[ -n "$FAKE_PID" ]]; then
     kill "$FAKE_PID" 2>/dev/null || true
     wait "$FAKE_PID" 2>/dev/null || true
   fi
+  exit "$code"
 }
 
 trap 'echo "FAIL $CURRENT (exit $?)"' ERR
@@ -35,8 +44,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 start_fake() {
+  set -m
   node "$HERE/fake-providers.mjs" &
   FAKE_PID=$!
+  set +m
   for _ in $(seq 100); do
     kill -0 "$FAKE_PID" 2>/dev/null || fail "the fake did not start on port $FAKE_PORT"
     ! curl -fsS "$FAKE_ORIGIN/_fake/requests" >/dev/null 2>&1 || return 0
@@ -81,6 +92,7 @@ check_upload() {
   SIZE="${E2E_UPLOAD_SIZE:-${UPLOAD_SIZE[$provider]}}"
   minted="$(mint "$provider")"
   key="$(jq -r .key <<<"$minted")"
+  [[ "$provider" != "mediaconvert" ]] || STORED="${key%/*}/"
   run_harness "$provider" "$minted"
   check_arrived "$provider" "$key"
   if [[ -n "$chunk" ]]; then

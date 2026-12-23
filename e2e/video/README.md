@@ -67,6 +67,8 @@ sent with what the provider holds. Prints an `ok` line for each check:
   with a chunk answered 503, after which the page sends the file again from the start.
 - the refusal of another provider's ticket.
 
+When it ends, it deletes the file it put in the bucket for MediaConvert.
+
 ## run-fake.sh
 
 ```bash
@@ -75,7 +77,9 @@ bash e2e/video/run-fake.sh mux
 
 Starts the fake, starts an API with `VIDEO_HOST` set to the provider, and runs `api-flow.mjs`. Prints a
 `PASS` line per step and ends with `ok <provider>`. A second video gets forged notifications, which must
-answer 401, and then a failed encode, whose reason must show on the asset. For Mux, the first confirm comes
+answer 401 and change nothing, and then a failed encode, whose reason must show on the asset. The forged
+ones have a wrong signature, a changed body, no signature or a day-old time, where the provider has them.
+A failed or interrupted run deletes its videos through the API. For Mux, the first confirm comes
 before Mux has made the asset.
 
 The API reads the root `.env`. The script sets the port, storage and video variables over it, and empties
@@ -90,6 +94,7 @@ those of the other providers.
 | `HATCHET_CLIENT_NAMESPACE`                                                     | `e2e_video`                              | Keeps this API's jobs apart from those of another API on the same Hatchet.                                     |
 | `E2E_SEED_FILE`                                                                | `e2e/.seed.json`                         | When the file is missing, `e2e/api.e2e.mjs` runs first and writes it. It must belong to the database in use.   |
 | `E2E_RESULTS_DIR`                                                              | `e2e/results`                            | Logs: `api-<provider>.log`, `fake-<provider>.log`, `seed.log`.                                                 |
+| `DELIVERY_URL_EXPIRY`                                                          | `21600`                                  | Set for the API. The links must last this long, and at most 24 hours on Cloudflare Stream.                     |
 | `E2E_ENV_FILE`                                                                 | the root `.env`                          |                                                                                                                |
 | `E2E_FINISH_VIA`                                                               | `notify`                                 | `notify` sends the provider's notification. `job` sends none and waits up to four minutes for the refresh job. |
 
@@ -137,25 +142,26 @@ and segments it names, all in one folder.
 
 `node e2e/video/fake-providers.mjs` listens on `FAKE_PORT` (default 8017). It has no dependency.
 
-| Path                                                        |                                                                                                                                                            |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/cloudflare`, `/mux`, `/bunny`, `/mediaconvert`            | The provider's API and upload endpoints, for the adapter's `*_API_URL` or `_ENDPOINT` variable                                                             |
-| `/v/*`, also at `/mediaconvert-cdn/v/*`                     | The CloudFront distribution for MediaConvert: runs `adapters/video-mediaconvert/cloudfront/viewer-request.js`, then serves the object from the bucket      |
-| `/_harness/`                                                | The upload page                                                                                                                                            |
-| `GET /_fake/env/<provider>`                                 | The variables that point an API at the fake, as JSON                                                                                                       |
-| `GET /_fake/requests?provider=`                             | Every request so far                                                                                                                                       |
-| `GET /_fake/uploads/<provider>/<key>`                       | Bytes received, whether the upload is complete, and its SHA-256                                                                                            |
-| `GET /_fake/objects?prefix=`                                | The keys in the bucket                                                                                                                                     |
-| `POST /_fake/playback` `{provider, key, url}`               | Checks a playback link of Cloudflare, Mux or Bunny as the provider would. Answers 403 with the reason, or `expiresAt`.                                     |
-| `POST /_fake/faults` `{provider, key, chunks}`              | What happens to the next chunks of an upload, in order: `none`, `half` (part is stored), `drop` (the connection is cut), `refuse` (503)                    |
-| `POST /_fake/hold`, `POST /_fake/release` `{provider, key}` | Mux only. Between the two, Mux has the bytes and has not made the asset.                                                                                   |
-| `POST /_fake/hideRange` `{provider, key}`                   | Mux only. The page cannot read `Range` on the answers.                                                                                                     |
-| `POST /_fake/receive` `{provider, key, video}`              | Marks the bytes as arrived. With `video: false`, MediaConvert gets a file it cannot read.                                                                  |
-| `POST /_fake/progress` `{provider, key, percent}`           | Sets how far the encoding is. Mux reports none.                                                                                                            |
-| `POST /_fake/finish` `{provider, key, durationSeconds}`     | Finishes the encoding. For MediaConvert, writes the HLS files into the bucket.                                                                             |
-| `POST /_fake/fail` `{provider, key, reason}`                | Fails the encoding                                                                                                                                         |
-| `POST /_fake/notify` `{provider, key, to, forge}`           | Signs the provider's notification of the video's state and posts it to `to`. `forge` is `signature` or `body`, and makes it one the provider did not send. |
-| `POST /_fake/probe` `{width, height, rotation, audio}`      | What MediaConvert finds in the next source files                                                                                                           |
+| Path                                                        |                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/cloudflare`, `/mux`, `/bunny`, `/mediaconvert`            | The provider's API and upload endpoints, for the adapter's `*_API_URL` or `_ENDPOINT` variable                                                                                                                                                                                        |
+| `/v/*`, also at `/mediaconvert-cdn/v/*`                     | The CloudFront distribution for MediaConvert: runs `adapters/video-mediaconvert/cloudfront/viewer-request.js`, then serves the object from the bucket                                                                                                                                 |
+| `/_harness/`                                                | The upload page                                                                                                                                                                                                                                                                       |
+| `GET /_fake/env/<provider>`                                 | The variables that point an API at the fake, as JSON                                                                                                                                                                                                                                  |
+| `GET /_fake/requests?provider=`                             | Every request so far                                                                                                                                                                                                                                                                  |
+| `GET /_fake/uploads/<provider>/<key>`                       | Bytes received, whether the upload is complete, and its SHA-256                                                                                                                                                                                                                       |
+| `GET /_fake/objects?prefix=`                                | The keys in the bucket                                                                                                                                                                                                                                                                |
+| `DELETE /_fake/objects?prefix=`                             | Deletes the folder of one video, `org/<org>/video/<asset>/`                                                                                                                                                                                                                           |
+| `POST /_fake/playback` `{provider, key, url}`               | Checks a playback link of Cloudflare, Mux or Bunny as the provider would. Answers 403 with the reason, or `expiresAt`.                                                                                                                                                                |
+| `POST /_fake/faults` `{provider, key, chunks}`              | What happens to the next chunks of an upload, in order: `none`, `half` (part is stored), `drop` (the connection is cut), `refuse` (503)                                                                                                                                               |
+| `POST /_fake/hold`, `POST /_fake/release` `{provider, key}` | Mux only. Between the two, Mux has the bytes and has not made the asset.                                                                                                                                                                                                              |
+| `POST /_fake/hideRange` `{provider, key}`                   | Mux only. The page cannot read `Range` on the answers.                                                                                                                                                                                                                                |
+| `POST /_fake/receive` `{provider, key, video}`              | Marks the bytes as arrived. With `video: false`, MediaConvert gets a file it cannot read.                                                                                                                                                                                             |
+| `POST /_fake/progress` `{provider, key, percent}`           | Sets how far the encoding is. Mux reports none.                                                                                                                                                                                                                                       |
+| `POST /_fake/finish` `{provider, key, durationSeconds}`     | Finishes the encoding. For MediaConvert, writes the HLS files into the bucket.                                                                                                                                                                                                        |
+| `POST /_fake/fail` `{provider, key, reason}`                | Fails the encoding                                                                                                                                                                                                                                                                    |
+| `POST /_fake/notify` `{provider, key, to, forge}`           | Signs the provider's notification of the video's state and posts it to `to`. `forge` makes it one the API must refuse: `signature` (another secret), `unsigned` (no signature), `body` (changed after signing, not for MediaConvert) or `old` (signed a day ago, Cloudflare and Mux). |
+| `POST /_fake/probe` `{width, height, rotation, audio}`      | What MediaConvert finds in the next source files                                                                                                                                                                                                                                      |
 
 `key` is the key the adapter stores. In a path it is URL-encoded.
 
@@ -172,8 +178,25 @@ The fake refuses:
   under 32 or over 4096 pixels. A job with an odd output side ends in error 1040, and one whose source is not
   an MP4 or QuickTime file in error 1010.
 
-It also refuses a MediaConvert job that lacks a setting the adapter's own job has, such as `segmentLength`
-or the codec settings, or that has a field it does not know. AWS has defaults for some of these. Job
-templates are not modelled.
+It also refuses a MediaConvert job that is not the one the adapter's built-in ladder makes. AWS would take
+some of these. Job templates are not modelled. It checks:
+
+- the input: `fileInput` is an S3 file and `videoSelector.rotate` is `AUTO`.
+- the output group: `type` is `HLS_GROUP_SETTINGS`, `destination` is in S3, `segmentControl` is
+  `SEGMENTED_FILES` or `SINGLE_FILE`, `segmentLength` is 6, `minSegmentLength` is a whole number, and
+  `progressiveWriteHlsManifest` is `DISABLED`.
+- the number of outputs: the source's own size, at most 1080 on the shorter side and 4096 on the longer, then
+  720 and 480 where they are smaller, or one output when `Probe` cannot read the source.
+- each output: a `nameModifier` of its own, the container `M3U8`, and a `width` and `height` from 32 to 4096
+  when they are given.
+- each output's video: the codec `H_264`, `rateControlMode` `QVBR`, a `maxBitrate` of 1000 or more, a known
+  `qualityTuningLevel`, `framerateControl` `INITIALIZE_FROM_SOURCE` and `gopSizeUnits` `AUTO`.
+- each output's audio: some when the source has audio and none when it has none, from an audio selector of
+  the input, with the codec `AAC` and a `bitrate`, `codingMode` and `sampleRate` that AAC has.
+- the names of the fields in the objects that hold these settings. A field it does not know is refused there.
+
+It accepts a job that lacks any other setting, such as `timecodeConfig`, `m3u8Settings`,
+`directoryStructure` or an output's `width` and `height`. It also accepts a field it does not know anywhere
+else, such as beside `settings` or inside `videoSelector`.
 
 `node e2e/video/mint-ticket.mjs <provider> [bytes]` prints an upload ticket made by the real adapter.

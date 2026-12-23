@@ -88,6 +88,20 @@ const ACCOUNT = {
   },
 };
 
+const DAY_SECONDS = 86400;
+const SIGNATURE_HEADERS = {
+  cloudflare: "webhook-signature",
+  mux: "mux-signature",
+  bunny: "x-bunnystream-signature",
+  mediaconvert: "x-video-events-key",
+};
+export const FORGERIES = {
+  cloudflare: ["signature", "body", "unsigned", "old"],
+  mux: ["signature", "body", "unsigned", "old"],
+  bunny: ["signature", "body", "unsigned"],
+  mediaconvert: ["signature", "unsigned"],
+};
+
 class Refusal extends Error {
   constructor(status, body, headers = {}) {
     super(`${status}`);
@@ -238,6 +252,12 @@ function bucketFromEnvironment() {
       return [...text.matchAll(/<Key>([^<]*)<\/Key>/g)].map(([, key]) =>
         decodeURIComponent(key.replaceAll("+", " ")),
       );
+    },
+    async remove(key) {
+      const response = await send("DELETE", key);
+      if (!response.ok) {
+        throw new Error(`the bucket answered ${response.status} to DELETE ${key}`);
+      }
     },
     async holdsVideo(key) {
       const response = await send("GET", key, { headers: { range: "bytes=0-11" } });
@@ -661,13 +681,12 @@ class Cloudflare {
     return exp;
   }
 
-  notification(key, secret = this.config.webhookSecret) {
+  notification(key, { secret = this.config.webhookSecret, time = unixNow() }) {
     const video = this.videos.get(key);
     if (video?.state !== "ready" && video?.state !== "failed") {
       throw new Refusal(409, { error: "Cloudflare Stream notifies only for ready and error" });
     }
     const body = JSON.stringify(this.details(video));
-    const time = unixNow();
     const signature = hmac(secret, `${time}.${body}`).digest("hex");
     return { body, headers: { "webhook-signature": `time=${time},sig1=${signature}` } };
   }
@@ -1001,7 +1020,7 @@ class Mux {
     return exp;
   }
 
-  notification(key, secret = this.config.webhookSecret) {
+  notification(key, { secret = this.config.webhookSecret, time = unixNow() }) {
     const [kind, id] = key.split(":");
     const upload = kind === "upload" ? this.uploads.get(id) : null;
     const assetId = upload ? upload.assetId : id;
@@ -1034,7 +1053,6 @@ class Mux {
       accessor_source: null,
       accessor: null,
     });
-    const time = unixNow();
     const signature = hmac(secret, `${time}.${body}`).digest("hex");
     return { body, headers: { "mux-signature": `t=${time},v1=${signature}` } };
   }
@@ -1341,7 +1359,7 @@ class Bunny {
     return Number(expires);
   }
 
-  notification(key, secret = this.config.webhookKey) {
+  notification(key, { secret = this.config.webhookKey }) {
     const video = this.videos.get(key);
     if (!video && !this.deleted.has(key)) {
       throw new Refusal(404, { error: "Bunny Stream never had this video" });
@@ -1379,6 +1397,9 @@ const JOB_STATUSES = ["SUBMITTED", "PROGRESSING", "COMPLETE", "CANCELED", "ERROR
 const VIDEO_START = Buffer.from("\0\0\0\x18ftypmp42\0\0\0\0mp42isom", "latin1");
 const DEFAULT_SOURCE = { width: 1920, height: 1080, rotation: 0, audio: true, format: "mp4" };
 
+const UNREADABLE_SOURCE = { audio: true };
+const SEGMENT_SECONDS = 6;
+
 const LADDER_FIELDS = {
   settings: ["timecodeConfig", "inputs", "outputGroups"],
   input: ["fileInput", "audioSelectors", "videoSelector", "timecodeSource"],
@@ -1409,7 +1430,17 @@ const AAC_BITRATES = [
   320, 384, 448, 512, 576, 640, 768, 896, 1024,
 ].map((kilobits) => kilobits * 1000);
 
-function settingsProblem(settings) {
+function ladderLength({ width, height }) {
+  if (!width || !height) {
+    return 1;
+  }
+  const shorter = Math.min(width, height);
+  const atLimit = (shorter * 4096) / Math.max(width, height);
+  const top = 2 * Math.floor(Math.min(shorter, 1080, atLimit) / 2);
+  return 1 + [720, 480].filter((side) => side < top).length;
+}
+
+function settingsProblem(settings, source) {
   const problems = [];
   const need = (met, message) => met || problems.push(message);
   const object = (kind, value, at) => {
@@ -1430,7 +1461,9 @@ function settingsProblem(settings) {
   need(outputGroups.length > 0, "settings.outputGroups is empty");
   const selectors = new Set();
   inputs.forEach((each, index) => {
-    const { fileInput, audioSelectors = {} } = object("input", each, `inputs[${index}]`);
+    const input = object("input", each, `inputs[${index}]`);
+    const { fileInput, audioSelectors = {}, videoSelector } = input;
+    oneOf(videoSelector?.rotate, ["AUTO"], `inputs[${index}].videoSelector.rotate`);
     need(/^s3:\/\/[^/]+\/./.test(fileInput), `inputs[${index}].fileInput is not an S3 file`);
     Object.keys(audioSelectors).forEach((name) => selectors.add(name));
   });
@@ -1445,10 +1478,15 @@ function settingsProblem(settings) {
     oneOf(type, ["HLS_GROUP_SETTINGS"], `${at} type`);
     const hls = object("hls", hlsGroupSettings, `${at}.hlsGroupSettings`);
     need(/^s3:\/\/[^/]+\/./.test(hls.destination), `${at} has no S3 destination`);
-    whole(hls.segmentLength, 1, `${at} segmentLength`);
+    oneOf(hls.segmentLength, [SEGMENT_SECONDS], `${at} segmentLength`);
+    oneOf(hls.progressiveWriteHlsManifest, ["DISABLED"], `${at} progressiveWriteHlsManifest`);
     whole(hls.minSegmentLength, 0, `${at} minSegmentLength`);
     oneOf(hls.segmentControl, ["SEGMENTED_FILES", "SINGLE_FILE"], `${at} segmentControl`);
-    need(outputs.length > 0, `${at} has no outputs`);
+    const renditions = ladderLength(source);
+    need(
+      outputs.length === renditions,
+      `${at} has ${outputs.length} outputs, expected ${renditions} for the source`,
+    );
     const names = outputs.map(({ nameModifier }) => nameModifier);
     need(
       names.every((name) => typeof name === "string" && name !== ""),
@@ -1461,13 +1499,14 @@ function settingsProblem(settings) {
         object,
         oneOf,
         whole,
+        source,
       }),
     );
   });
   return problems.join("; ");
 }
 
-function outputProblems(output, at, selectors, { need, object, oneOf, whole }) {
+function outputProblems(output, at, selectors, { need, object, oneOf, whole, source }) {
   const {
     containerSettings,
     videoDescription,
@@ -1494,6 +1533,10 @@ function outputProblems(output, at, selectors, { need, object, oneOf, whole }) {
   );
   oneOf(h264.framerateControl, ["INITIALIZE_FROM_SOURCE"], `${at} framerateControl`);
   oneOf(h264.gopSizeUnits, ["AUTO"], `${at} gopSizeUnits`);
+  need(
+    audioDescriptions.length > 0 === source.audio,
+    `${at} has ${audioDescriptions.length} audioDescriptions, and the source has ${source.audio ? "" : "no "}audio`,
+  );
   audioDescriptions.forEach((each, index) => {
     const name = `${at}.audioDescriptions[${index}]`;
     const audio = object("audio", each, name);
@@ -1514,6 +1557,7 @@ class MediaConvert {
     this.jobs = new Map();
     this.tokens = new Map();
     this.source = DEFAULT_SOURCE;
+    this.probed = new Map();
   }
 
   env(origin) {
@@ -1595,7 +1639,8 @@ class MediaConvert {
     if (!/^arn:aws:iam::\d{12}:role\/.+/.test(role ?? "")) {
       throw refuse("role must be the ARN of an IAM role");
     }
-    const problem = settingsProblem(settings);
+    const source = await this.sourceOf(settings?.inputs?.[0]?.fileInput);
+    const problem = settingsProblem(settings, source);
     if (problem) {
       throw refuse(problem);
     }
@@ -1685,6 +1730,7 @@ class MediaConvert {
         "The input file was recognized but appears to be malformed or corrupt.",
       );
     }
+    this.probed.set(key, this.source);
     const { width, height, rotation, audio, format } = this.source;
     const rate = { numerator: 30, denominator: 1 };
     return {
@@ -1713,6 +1759,14 @@ class MediaConvert {
         ],
       },
     };
+  }
+
+  async sourceOf(fileInput) {
+    const key = this.keyInBucket(String(fileInput));
+    if (this.probed.has(key)) {
+      return this.probed.get(key);
+    }
+    return key && (await this.bucket.holdsVideo(key)) ? this.source : UNREADABLE_SOURCE;
   }
 
   keyInBucket(url) {
@@ -1834,7 +1888,7 @@ class MediaConvert {
     job.timing.finishTime = unixNow();
   }
 
-  async notification(key, eventsKey = this.config.eventsKey) {
+  async notification(key, { secret = this.config.eventsKey }) {
     const { job } = await this.find(key);
     if (!job || job.status === "SUBMITTED") {
       throw new Refusal(409, { error: "MediaConvert has no event for this video yet" });
@@ -1860,7 +1914,7 @@ class MediaConvert {
         ...(job.errorMessage ? { errorCode: job.errorCode, errorMessage: job.errorMessage } : {}),
       },
     });
-    return { body, headers: { "x-video-events-key": eventsKey } };
+    return { body, headers: { "x-video-events-key": secret } };
   }
 }
 
@@ -2068,6 +2122,15 @@ export async function startFake({ port = 8017 } = {}) {
     if (req.method === "GET" && action === "objects") {
       return send(res, 200, await bucket.list(query.get("prefix") ?? ""));
     }
+    if (req.method === "DELETE" && action === "objects") {
+      const prefix = query.get("prefix") ?? "";
+      if (!/^org\/[^/]+\/video\/[^/]+\/$/.test(prefix)) {
+        throw new Refusal(400, { error: "prefix must be the folder of one video" });
+      }
+      const keys = await bucket.list(prefix);
+      await Promise.all(keys.map((each) => bucket.remove(each)));
+      return send(res, 200, keys);
+    }
     if (req.method !== "POST") {
       throw new Refusal(404, { error: "no such control" });
     }
@@ -2085,13 +2148,18 @@ export async function startFake({ port = 8017 } = {}) {
         throw new Refusal(400, { error: "send provider, key and to" });
       }
       const { forge } = body;
-      if (forge !== undefined && !["body", "signature"].includes(forge)) {
-        throw new Refusal(400, { error: "forge is body or signature" });
+      if (forge !== undefined && !FORGERIES[provider].includes(forge)) {
+        throw new Refusal(400, {
+          error: `forge for ${provider} is one of ${FORGERIES[provider].join(", ")}`,
+        });
       }
-      const event = await providers[provider].notification(
-        key,
-        forge === "signature" ? "the secret of someone else" : undefined,
-      );
+      const event = await providers[provider].notification(key, {
+        ...(forge === "signature" ? { secret: "the secret of someone else" } : {}),
+        ...(forge === "old" ? { time: unixNow() - DAY_SECONDS } : {}),
+      });
+      if (forge === "unsigned") {
+        delete event.headers[SIGNATURE_HEADERS[provider]];
+      }
       const answer = await fetch(body.to, {
         method: "POST",
         headers: { "content-type": "application/json", ...event.headers },

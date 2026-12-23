@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import { checkFolder, checkPlayback, control, videoFiles } from "./checks.mjs";
+import { checkFolder, checkLifetime, checkPlayback, control, videoFiles } from "./checks.mjs";
+import { FORGERIES } from "./fake-providers.mjs";
 import { FILENAME, MIB, PROVIDERS, fakeOrigin, providerEnv } from "./mint-ticket.mjs";
 
 const HOST = process.env.VIDEO_HOST ?? "";
@@ -13,6 +14,7 @@ const SEED_FILE = process.env.E2E_SEED_FILE ?? "e2e/.seed.json";
 const SESSION = process.env.E2E_BROWSER_SESSION ?? `video-api-${process.pid}`;
 const FINISH_VIA = process.env.E2E_FINISH_VIA ?? "notify";
 const SIZE = Number(process.env.E2E_UPLOAD_SIZE ?? 20 * MIB);
+const LINK_SECONDS = Number(process.env.DELIVERY_URL_EXPIRY ?? 21600);
 const DURATION = 780;
 const REFRESH_WAIT_MS = 240_000;
 
@@ -27,9 +29,9 @@ assert.ok(apiKey && course?.id, `${SEED_FILE} holds no API key or course`);
 const keepsAFile = HOST === "mediaconvert";
 const execute = promisify(execFile);
 const leftovers = [];
-let stopping = false;
+const interrupted = new AbortController();
 
-async function call(method, path, body) {
+async function request(method, path, body) {
   const response = await fetch(`${API}${path}`, {
     method,
     headers: {
@@ -40,6 +42,11 @@ async function call(method, path, body) {
   });
   const text = await response.text();
   return { status: response.status, text, json: /^[{[]/.test(text) ? JSON.parse(text) : null };
+}
+
+async function call(method, path, body) {
+  interrupted.signal.throwIfAborted();
+  return request(method, path, body);
 }
 
 async function ok(status, method, path, body) {
@@ -57,8 +64,13 @@ const fake = (path, body) => control(FAKE, path, body);
 async function browser(...args) {
   const { stdout } = await execute("agent-browser", ["--session", SESSION, ...args], {
     env: { AGENT_BROWSER_DEFAULT_TIMEOUT: "60000", ...process.env },
+    signal: interrupted.signal,
   });
   return stdout;
+}
+
+async function closeBrowser() {
+  await execute("agent-browser", ["--session", SESSION, "close"]).catch(() => undefined);
 }
 
 for (const [signal, code] of [
@@ -66,13 +78,8 @@ for (const [signal, code] of [
   ["SIGTERM", 143],
 ]) {
   process.on(signal, () => {
-    if (stopping) {
-      return;
-    }
-    stopping = true;
-    void browser("close")
-      .catch(() => undefined)
-      .finally(() => process.exit(code));
+    process.exitCode = code;
+    interrupted.abort();
   });
 }
 
@@ -84,7 +91,7 @@ async function until(what, timeoutMs, probe) {
       return found;
     }
     assert.ok(Date.now() < deadline, `waited ${timeoutMs / 1000} s for ${what}`);
-    await sleep(500);
+    await sleep(500, undefined, { signal: interrupted.signal });
   }
 }
 
@@ -94,7 +101,9 @@ async function step(name, action) {
     console.log(`PASS ${HOST}: ${name}`);
     return result;
   } catch (error) {
-    console.log(`FAIL ${HOST}: ${name}\n${error.stack ?? error}`);
+    if (!interrupted.signal.aborted) {
+      console.log(`FAIL ${HOST}: ${name}\n${error.stack ?? error}`);
+    }
     throw error;
   }
 }
@@ -146,7 +155,7 @@ async function checkLink(url, asset) {
   }
   const key = await providerKey(asset);
   const expiresAt = await checkPlayback(FAKE, { provider: HOST, key, url });
-  assert.ok(expiresAt > Date.now() / 1000, "the link has expired");
+  checkLifetime(HOST, expiresAt, LINK_SECONDS);
 }
 
 function deleteOf(key) {
@@ -180,7 +189,7 @@ async function notify(key, forge) {
   assert.equal(
     answer.status,
     expected,
-    `the API answered ${answer.status} to a notification with ${forge ? `a forged ${forge}` : "the right signature"}: ${answer.body}`,
+    `the API answered ${answer.status} to a notification ${forge ? `forged as ${forge}` : "with the right signature"}: ${answer.body}`,
   );
 }
 
@@ -212,7 +221,7 @@ async function failedVideo() {
 
   await step("a forged notification gets 401 and changes nothing", async () => {
     await fake("fail", { provider: HOST, key, reason });
-    for (const forge of HOST === "mediaconvert" ? ["signature"] : ["signature", "body"]) {
+    for (const forge of FORGERIES[HOST]) {
       await notify(key, forge);
       assert.equal((await read()).status, "processing");
     }
@@ -375,12 +384,14 @@ async function main() {
 try {
   await main();
   console.log(`ok ${HOST}`);
+  await closeBrowser();
 } catch (error) {
-  console.log(`FAIL ${HOST}: ${error.message}`);
-  process.exitCode = 1;
+  console.log(
+    interrupted.signal.aborted ? `interrupted ${HOST}` : `FAIL ${HOST}: ${error.message}`,
+  );
+  process.exitCode ||= 1;
+  await closeBrowser();
   for (const path of leftovers.reverse()) {
-    await call("DELETE", path).catch(() => undefined);
+    await request("DELETE", path).catch(() => undefined);
   }
-} finally {
-  await browser("close").catch(() => undefined);
 }
