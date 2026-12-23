@@ -69,6 +69,19 @@ export function offerNote({ billing, plan, total }: BillingOffer): {
       };
 }
 
+export function offerSentence(
+  { billing, plan, total }: BillingOffer,
+  current: number | null,
+): string {
+  const amount = `${formatMoney(total)} in all.`;
+  if (billing === "flat-rate") {
+    return `CloudFront's flat-rate ${plan} plan covers this traffic, for ${amount}`;
+  }
+  return current === null
+    ? `CloudFront pay as you go has a published price for this traffic, ${amount}`
+    : `CloudFront pay as you go costs less for this traffic, ${amount}`;
+}
+
 export function barsCaption(
   { end, cut }: Pick<CostScale, "end" | "cut">,
   covered: boolean,

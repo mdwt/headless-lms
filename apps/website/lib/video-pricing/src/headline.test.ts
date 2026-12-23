@@ -119,6 +119,25 @@ describe("headlineOf", () => {
     });
   });
 
+  it("offers pay as you go where no flat-rate plan has a published price", () => {
+    const inputs: PricingInputs = {
+      ...inputsOf("multi-tenant-platform"),
+      students: 2_000_000,
+      cloudFrontBilling: "flat-rate",
+    };
+    const rows = estimate(inputs);
+    const payAsYouGo = estimate({ ...inputs, cloudFrontBilling: "pay-as-you-go" });
+    const offers = billingOffers(inputs, rows);
+    for (const id of ["s3-cloudfront", "mediaconvert"] as const) {
+      expect(rows.find((row) => row.id === id)?.total, id).toBeNull();
+      expect(offers[id], id).toMatchObject({
+        billing: "pay-as-you-go",
+        plan: null,
+        total: payAsYouGo.find((row) => row.id === id)?.total,
+      });
+    }
+  });
+
   it("offers nothing where the chosen billing is already the cheaper one", () => {
     const inputs: PricingInputs = {
       ...inputsOf("growing-school"),

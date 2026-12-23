@@ -9,6 +9,7 @@ import type { BillingOffer } from "../../lib/video-pricing/src/headline";
 import {
   BILLING_ACTIONS,
   offerNote,
+  offerSentence,
   planLabel,
   pricingPages,
 } from "../../lib/video-pricing/src/labels";
@@ -120,7 +121,12 @@ export function HostRow({
               </span>
             </span>
           )}
-          {note && <span className="sr-only">. {note.spoken}</span>}
+          {note && (
+            <span className="sr-only">
+              {row.total === null ? " " : ". "}
+              {note.spoken}
+            </span>
+          )}
         </Collapsible.Trigger>
 
         <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
@@ -201,9 +207,7 @@ function HostDetails({
 
       {offer && (
         <p className="mt-3 text-[13.5px] leading-[1.55] text-pretty text-body">
-          {offer.billing === "flat-rate"
-            ? `CloudFront's flat-rate ${offer.plan} plan covers this traffic, for ${formatMoney(offer.total)} in all.`
-            : `CloudFront pay as you go costs less for this traffic, ${formatMoney(offer.total)} in all.`}{" "}
+          {offerSentence(offer, row.total)}{" "}
           <button
             type="button"
             onClick={() => onUseOffer(offer)}

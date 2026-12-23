@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { barsCaption, legendLabel, offerNote, partLabel, planLabel, pricingPages } from "./labels";
+import {
+  barsCaption,
+  legendLabel,
+  offerNote,
+  offerSentence,
+  partLabel,
+  planLabel,
+  pricingPages,
+} from "./labels";
 import { estimate, type BackendEstimate, type BackendId, type PricingInputs } from "./model";
 import { SCENARIOS, type ScenarioId } from "./scenarios";
 
@@ -127,6 +135,31 @@ describe("offerNote", () => {
       shown: "Pay as you go: $2.75",
       spoken: "It would be $2.75 a month on CloudFront pay as you go.",
     });
+  });
+});
+
+describe("offerSentence", () => {
+  const offer = {
+    id: "s3-cloudfront",
+    name: "S3 + CloudFront",
+    billing: "pay-as-you-go",
+    plan: null,
+    total: 0.55,
+  } as const;
+
+  it("compares the two billings where the row has a total", () => {
+    expect(offerSentence(offer, 15)).toBe(
+      "CloudFront pay as you go costs less for this traffic, $0.55 in all.",
+    );
+    expect(offerSentence({ ...offer, billing: "flat-rate", plan: "Pro", total: 20.77 }, 1067)).toBe(
+      "CloudFront's flat-rate Pro plan covers this traffic, for $20.77 in all.",
+    );
+  });
+
+  it("claims no saving over a row without a published price", () => {
+    expect(offerSentence(offer, null)).toBe(
+      "CloudFront pay as you go has a published price for this traffic, $0.55 in all.",
+    );
   });
 });
 

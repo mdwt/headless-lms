@@ -22,8 +22,13 @@ export function billingOffers(inputs: PricingInputs, rows: BackendEstimate[]): B
   const billing = inputs.cloudFrontBilling === "flat-rate" ? "pay-as-you-go" : "flat-rate";
   const offers: BillingOffers = {};
   for (const { id, name, plan, total } of estimate({ ...inputs, cloudFrontBilling: billing })) {
-    const now = rows.find((row) => row.id === id)?.total ?? null;
-    if (CLOUDFRONT_ROWS.includes(id) && total !== null && now !== null && total < now) {
+    const now = rows.find((row) => row.id === id);
+    if (
+      now &&
+      CLOUDFRONT_ROWS.includes(id) &&
+      total !== null &&
+      (now.total === null || total < now.total)
+    ) {
       offers[id] = { id, name, billing, plan, total };
     }
   }
