@@ -395,21 +395,24 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       expect(due.map(({ id }) => id)).toEqual([added[1], added[2], added[3]]);
     });
 
-    it("dueVideos reads the refresh index", async () => {
-      const { repo: recorder, statements } = repoWith();
-      await recorder.dueVideos(NOW, 100, "storage");
-      expect(statements).toHaveLength(1);
-      const { text, params } = statements[0]!;
+    async function planOf({ text, params }: Statement): Promise<string> {
       const client = await pool.connect();
       try {
         await client.query("begin");
         await client.query("set local enable_seqscan = off");
         const plan = await client.query(`explain ${text}`, params);
-        expect(JSON.stringify(plan.rows)).toContain("assets_video_refresh_idx");
+        return JSON.stringify(plan.rows);
       } finally {
         await client.query("rollback");
         client.release();
       }
+    }
+
+    it("dueVideos reads the refresh index", async () => {
+      const { repo: recorder, statements } = repoWith();
+      await recorder.dueVideos(NOW, 100, "storage");
+      expect(statements).toHaveLength(1);
+      expect(await planOf(statements[0]!)).toContain("assets_video_refresh_idx");
     });
 
     it("libraryVideos names the host and key of every library video of the org, in one order", async () => {
@@ -440,6 +443,22 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
 
       expect(await repo.findByHostKey("mux", key)).toEqual(row);
       expect(await repo.findByHostKey("cloudflare", key)).toBeNull();
+    });
+
+    it("findByHostKey answers the oldest asset when two hold one host and key", async () => {
+      const key = prefixId("upload");
+      await video({ host: "mux", key, createdAt: ago(5 * MINUTE) });
+      const oldest = await video({ orgId: otherOrg, host: "mux", key, createdAt: ago(9 * MINUTE) });
+      await video({ host: "mux", key, createdAt: ago(7 * MINUTE) });
+
+      expect((await repo.findByHostKey("mux", key))?.id).toBe(oldest.id);
+    });
+
+    it("findByHostKey reads the host and key index", async () => {
+      const { repo: recorder, statements } = repoWith();
+      await recorder.findByHostKey("mux", "upload:up_1");
+      expect(statements).toHaveLength(1);
+      expect(await planOf(statements[0]!)).toContain("assets_video_host_key_idx");
     });
 
     describe("usage", () => {

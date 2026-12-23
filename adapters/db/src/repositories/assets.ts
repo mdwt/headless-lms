@@ -322,6 +322,7 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .select()
       .from(assets)
       .where(and(eq(assets.host, host), eq(assets.key, key)))
+      .orderBy(asc(assets.createdAt), asc(assets.id))
       .limit(1);
     return row ? toAsset(row) : null;
   }
