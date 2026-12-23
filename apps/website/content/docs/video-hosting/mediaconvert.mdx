@@ -103,7 +103,13 @@ video: new MediaConvertVideoHost(mediaConvert, storage),
 
 Do not keep the MinIO line. With two `storage` keys the typecheck fails. `dev` and `build` do not typecheck, so with them you see the mistake only when the server fails to start.
 
-The loader checks only that the values are set. The adapter's constructor checks the values themselves, when `main.ts` runs and before the server listens, and it throws on a `cdnUrl` that is not an address ending in `/v` and on a `tokenSecret` shorter than 32 bytes. The error names the option and never quotes the secret.
+The loader checks only that the values are set. The adapter's constructor checks the values themselves, when `main.ts` runs and before the server listens, and it throws on:
+
+- a `cdnUrl` that is not an address ending in `/v`;
+- a `tokenSecret` shorter than 32 bytes;
+- a value in `credentials` that is empty or holds whitespace, a control character or a character outside ASCII.
+
+The error names the option and never quotes a secret.
 
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
