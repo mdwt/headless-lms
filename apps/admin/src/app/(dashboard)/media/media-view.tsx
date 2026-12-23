@@ -4,9 +4,10 @@ import { unstable_rethrow } from "next/navigation";
 import {
   Suspense,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type DragEvent,
   type ReactNode,
@@ -14,7 +15,7 @@ import {
 import { CheckCircle2, Clock, Loader2, Search, Upload, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Asset, AssetKind, ListParams } from "@/lib/api/types";
 import { useDataTable } from "@/components/data-table/use-data-table";
@@ -30,10 +31,15 @@ import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
 import { deleteAssetAction, getAssetAction, listAssetsAction } from "./actions";
 import { copyLink, freshLink } from "./asset-link";
-import { anyAwaited, keepReadyRows } from "./asset-state";
-import { isNotReady, readDelay } from "./upload-flow";
+import { createLibrarySession, type LibraryCalls, type UploadItem } from "./library-session";
 import { uploadToLibrary, waitUntilReady } from "./upload-to-storage";
-import { followRow, type UploadItem } from "./upload-tray";
+
+const CALLS: LibraryCalls = {
+  send: uploadToLibrary,
+  wait: waitUntilReady,
+  list: listAssetsAction,
+  read: getAssetAction,
+};
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "All", value: "all" },
@@ -64,15 +70,18 @@ function MediaViewInner({
   const canDelete = permissions.has("media:delete");
   const state = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
   const leaveSignal = useLeaveSignal();
-  const [rows, setRows] = useState(serverRows);
-  const [total, setTotal] = useState(serverTotal);
-  const [syncedRows, setSyncedRows] = useState(serverRows);
+  const [session] = useState(() =>
+    createLibrarySession(CALLS, { rows: serverRows, total: serverTotal, params }),
+  );
+  const { rows, total, uploads, sent } = useSyncExternalStore(
+    session.subscribe,
+    session.state,
+    session.state,
+  );
 
-  if (serverRows !== syncedRows) {
-    setSyncedRows(serverRows);
-    setRows(keepReadyRows(rows, serverRows));
-    setTotal(serverTotal);
-  }
+  useLayoutEffect(() => {
+    session.show({ rows: serverRows, total: serverTotal, params });
+  }, [session, serverRows, serverTotal, params]);
 
   // Navigation in flight: URL is ahead of the rows the server rendered.
   const isStale = !sameParams(state.params, params);
@@ -82,42 +91,11 @@ function MediaViewInner({
   const [preview, setPreview] = useState<Asset | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Asset | null>(null);
-  const [uploads, setUploads] = useState<UploadItem[]>([]);
-  const [sentIds, setSentIds] = useState<ReadonlySet<string>>(new Set());
   const [dragging, setDragging] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const seq = useRef(0);
 
   const shownPreview = preview && (rows.find((row) => row.id === preview.id) ?? preview);
-  const followed = uploads.map((upload) => followRow(upload, rows));
-  if (followed.some((upload, i) => upload !== uploads[i])) setUploads(followed);
-  const awaiting = anyAwaited(rows, sentIds) || uploads.some((u) => u.status === "later");
-
-  useEffect(() => {
-    if (!awaiting) return;
-    let timer = 0;
-    let left = false;
-    const scheduleRead = (readsSoFar: number) => {
-      timer = window.setTimeout(async () => {
-        try {
-          const page = await listAssetsAction(params);
-          if (!left && !isRefusal(page)) {
-            setRows((shown) => keepReadyRows(shown, page.rows));
-            setTotal(page.total);
-          }
-        } catch (e) {
-          unstable_rethrow(e);
-        }
-        if (!left) scheduleRead(readsSoFar + 1);
-      }, readDelay(readsSoFar));
-    };
-    scheduleRead(0);
-    return () => {
-      left = true;
-      window.clearTimeout(timer);
-    };
-  }, [awaiting, params]);
 
   const activeKind =
     (state.columnFilters.find((f) => f.id === "kind")?.value as string[] | undefined)?.[0] ?? "all";
@@ -126,67 +104,16 @@ function MediaViewInner({
     state.setColumnFilters(value === "all" ? [] : [{ id: "kind", value: [value] }]);
   }
 
-  function patchUpload(id: string, patch: Partial<UploadItem>) {
-    setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...patch } : u)));
-  }
-
   function onChecked(asset: Asset) {
     setPreview(asset);
-    setRows((shown) => shown.map((row) => (row.id === asset.id ? asset : row)));
-  }
-
-  async function sendFile(file: File) {
-    const id = `u${seq.current++}`;
-    const signal = leaveSignal();
-    const fail = (description: string) => {
-      patchUpload(id, { status: "error", reason: description });
-      toast.error("Upload failed", { description });
-    };
-    setUploads((list) => [
-      ...list,
-      {
-        id,
-        assetId: null,
-        name: file.name,
-        progress: 0,
-        percent: null,
-        reason: null,
-        status: "uploading",
-      },
-    ]);
-    try {
-      const sent = await uploadToLibrary(file, {
-        onProgress: (f) => patchUpload(id, { progress: f }),
-      });
-      const asset = isRefusal(sent)
-        ? sent
-        : await waitUntilReady(sent, {
-            onStage: (status, percent) => patchUpload(id, { status, percent }),
-            signal,
-          });
-      if (isRefusal(asset)) {
-        if (isNotReady(asset)) {
-          const { assetId, refused } = asset;
-          setSentIds((ids) => new Set(ids).add(assetId));
-          patchUpload(id, { assetId, status: "later", reason: refused });
-        } else {
-          fail(asset.refused);
-        }
-        return;
-      }
-      patchUpload(id, { progress: 1, status: "done" });
-      toast.success("Uploaded", { description: file.name });
-      window.setTimeout(() => setUploads((l) => l.filter((u) => u.id !== id)), 2500);
-    } catch (e) {
-      unstable_rethrow(e);
-      if (signal?.aborted) return;
-      fail(UNREACHABLE);
-    }
+    session.replace(asset);
   }
 
   function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
-    for (const file of Array.from(files)) void sendFile(file);
+    for (const file of Array.from(files)) {
+      void session.send(file, leaveSignal());
+    }
   }
 
   function onDrop(e: DragEvent) {
@@ -211,14 +138,14 @@ function MediaViewInner({
           return;
         }
         toast.success("File deleted");
-        setUploads((list) => list.filter((u) => u.assetId !== asset.id));
+        session.forget(asset.id);
         setToDelete(null);
       } catch (e) {
         unstable_rethrow(e);
         toast.error("Couldn't delete file", { description: UNREACHABLE });
       }
     });
-  }, [toDelete]);
+  }, [session, toDelete]);
 
   const hasFilters = state.search.length > 0 || activeKind !== "all";
   const showGrid = rows.length > 0;
@@ -299,7 +226,7 @@ function MediaViewInner({
               <AssetCard
                 key={asset.id}
                 asset={asset}
-                wasSent={sentIds.has(asset.id)}
+                wasSent={sent.has(asset.id)}
                 onPreview={(a) => {
                   setPreview(a);
                   setPreviewOpen(true);
@@ -344,14 +271,11 @@ function MediaViewInner({
         </div>
       )}
 
-      <UploadTray
-        uploads={uploads}
-        onDismiss={(id) => setUploads((l) => l.filter((u) => u.id !== id))}
-      />
+      <UploadTray uploads={uploads} onDismiss={session.dismiss} />
 
       <AssetPreviewDialog
         asset={shownPreview}
-        wasSent={!!shownPreview && sentIds.has(shownPreview.id)}
+        wasSent={!!shownPreview && sent.has(shownPreview.id)}
         onChecked={onChecked}
         open={previewOpen}
         onOpenChange={setPreviewOpen}
@@ -453,6 +377,9 @@ function UploadTray({
                     style={{ width: `${Math.round(u.progress * 100)}%` }}
                   />
                 </span>
+              )}
+              {u.status === "confirming" && (
+                <p className="text-xs text-ink-3">Confirming the upload</p>
               )}
               {u.status === "processing" && (
                 <p className="text-xs text-ink-3 tabular-nums">

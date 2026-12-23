@@ -51,9 +51,7 @@ export function readDelay(readsSoFar: number): number {
 
 const LOST_ANSWERS_ALLOWED = 2;
 
-export async function answerOf(
-  ask: () => Promise<Asset | Refusal>,
-): Promise<Asset | Refusal | null> {
+export async function answerOf<T>(ask: () => Promise<T | Refusal>): Promise<T | Refusal | null> {
   try {
     const answer = await ask();
     const status = isRefusal(answer) ? (answer.status ?? 0) : 0;
@@ -76,10 +74,6 @@ export interface NotReady extends Refusal {
 
 export function isNotReady(refusal: Refusal): refusal is NotReady {
   return refusal.code !== undefined && Object.hasOwn(NOT_READY_TEXT, refusal.code);
-}
-
-export function uploadFailureTitle(refusal: Refusal): string {
-  return isNotReady(refusal) ? "File not confirmed yet" : "Upload failed";
 }
 
 function notReady({ id, status }: Pick<Asset, "id" | "status">): NotReady {
@@ -119,10 +113,11 @@ export async function sendToLibrary(
     contentId?: string;
     asFile?: boolean;
     onProgress?: (fraction: number) => void;
+    onSent?: () => void;
   },
   deps: UploadFlowDeps,
 ): Promise<Asset | Refusal> {
-  const { contentId, asFile, onProgress } = options;
+  const { contentId, asFile, onProgress, onSent } = options;
   const ticket = await deps.request({
     filename: file.name,
     contentType: contentTypeOf(file),
@@ -142,6 +137,7 @@ export async function sendToLibrary(
     await deps.remove(ticket.asset.id).catch(() => null);
     return { refused: sendFailureText(err) };
   }
+  onSent?.();
   return ticket.asset.host === "storage" ? confirmStored(ticket.asset, deps) : ticket.asset;
 }
 
@@ -174,7 +170,8 @@ export async function waitForVideo(
     }
 
     if (!askNow) {
-      if (reported === undefined || (current.processingPercent ?? reported) !== reported) {
+      const isNews = reported === undefined || (current.processingPercent ?? reported) !== reported;
+      if (current.status === "processing" && isNews) {
         reported = current.processingPercent;
         onStage?.("processing", reported);
       }

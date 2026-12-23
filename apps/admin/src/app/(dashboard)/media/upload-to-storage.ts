@@ -75,6 +75,7 @@ export function uploadToLibrary(
     contentId?: string;
     asFile?: boolean;
     onProgress?: (fraction: number) => void;
+    onSent?: () => void;
   } = {},
 ): Promise<Asset | Refusal> {
   return sendToLibrary(file, options, deps);

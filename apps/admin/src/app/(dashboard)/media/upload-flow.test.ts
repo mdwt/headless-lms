@@ -195,6 +195,30 @@ describe("sendToLibrary", () => {
     expect(lost.remove).not.toHaveBeenCalled();
   });
 
+  it("says when the bytes are sent, before the file is confirmed", async () => {
+    const order: string[] = [];
+    const onSent = () => order.push("sent");
+    const stored = deps({
+      put: async () => void order.push("put"),
+      confirm: async () => {
+        order.push("confirm");
+        return asset({ status: "ready", host: "storage" });
+      },
+    });
+    await sendToLibrary(clip, { onSent }, stored);
+    expect(order).toEqual(["put", "sent", "confirm"]);
+
+    const hosted = vi.fn();
+    await sendToLibrary(clip, { onSent: hosted }, deps({ request: async () => TUS_TICKET }));
+    expect(hosted).toHaveBeenCalledTimes(1);
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failed = vi.fn();
+    const refuse = async () => Promise.reject(new Error("no"));
+    await sendToLibrary(clip, { onSent: failed }, deps({ put: refuse }));
+    expect(failed).not.toHaveBeenCalled();
+  });
+
   it("returns a refused confirm of a storage file at once", async () => {
     const forbidden = { refused: "Not allowed", status: 403 };
     const d = deps({ confirm: answers(forbidden) });
@@ -349,6 +373,18 @@ describe("waitForVideo", () => {
       "read",
     ]);
     expect(onStage.mock.calls).toEqual([["processing", null]]);
+  });
+
+  it("reports no stage while the video is still pending", async () => {
+    const pending = asset({ status: "pending" });
+    const onStage = vi.fn();
+    const down = { refused: "Bad gateway", status: 502 };
+    const d = deps({ confirm: answers(pending, pending, down, down, down) });
+
+    expect(await waitForVideo(pending, { onStage }, d)).toMatchObject({
+      code: "upload_unconfirmed",
+    });
+    expect(onStage).not.toHaveBeenCalled();
   });
 
   it("confirms a sent video even when its view was left, and then stops", async () => {
