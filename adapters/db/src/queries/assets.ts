@@ -16,7 +16,7 @@ import type {
 } from "@headless-lms/core/types";
 import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
-import { isLibraryVideo } from "./file-links.js";
+import { isLibraryVideo, nullWhenRefused } from "./file-links.js";
 import { textArray, toDate } from "../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
 import { translateDbErrors } from "../sql/pg-errors.js";
@@ -46,6 +46,10 @@ type AssetRecord = Counted & {
   created_at: Date | string;
   updated_at: Date | string;
 };
+
+type FileLinks = Pick<AssetListItem, "url" | "delivery" | "downloadUrl">;
+
+const NO_LINKS: FileLinks = { url: null, delivery: null, downloadUrl: null };
 
 function writableItem(reach: Exclude<AssetScope["reach"], "all">): SQL | null {
   const writable = reach
@@ -161,17 +165,18 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     return this.ports.uses.assetUses(scope.orgId, id);
   }
 
-  private async linksOf(
-    row: AssetRecord,
-  ): Promise<Pick<AssetListItem, "url" | "delivery" | "downloadUrl">> {
+  private async linksOf(row: AssetRecord): Promise<FileLinks> {
     const { links } = this.ports;
     if (row.status !== "ready") {
-      return { url: null, delivery: null, downloadUrl: null };
+      return NO_LINKS;
     }
     if (isLibraryVideo(row)) {
       const file = { id: row.id, host: row.host, key: row.key };
-      const { url, delivery } = await links.video(file);
-      return { url, delivery, downloadUrl: await links.videoDownload(file, row.filename) };
+      const signed = await nullWhenRefused(async () => {
+        const { url, delivery } = await links.video(file);
+        return { url, delivery, downloadUrl: await links.videoDownload(file, row.filename) };
+      });
+      return signed ?? NO_LINKS;
     }
     return {
       url: await links.sign(row.key),

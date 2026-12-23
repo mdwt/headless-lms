@@ -75,13 +75,13 @@ export const assetListItemSchema = z
       .string()
       .nullable()
       .describe(
-        'A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`.',
+        'A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.',
       ),
     downloadUrl: z
       .string()
       .nullable()
       .describe(
-        'A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out.',
+        'A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.',
       ),
     host: z
       .string()
@@ -91,7 +91,7 @@ export const assetListItemSchema = z
     delivery: videoDeliverySchema
       .nullable()
       .describe(
-        'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null unless `ready`.',
+        'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.',
       ),
     durationSeconds: z
       .number()

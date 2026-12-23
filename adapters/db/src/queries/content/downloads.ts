@@ -198,19 +198,25 @@ export async function getDownload(
   if (!row) {
     throw new NotFoundError("Download", downloadId);
   }
+  const files = await Promise.all(
+    row.files.map(async (file): Promise<DownloadFile | null> => {
+      const url = await savedFileUrl(ports, file, file.displayName);
+      return url === null
+        ? null
+        : {
+            assetId: file.assetId,
+            seq: file.seq,
+            displayName: file.displayName,
+            filename: file.filename,
+            contentType: file.contentType,
+            size: file.size,
+            url,
+          };
+    }),
+  );
   return {
     ...(await toDownload(ports, row)),
-    files: await Promise.all(
-      row.files.map(async (file) => ({
-        assetId: file.assetId,
-        seq: file.seq,
-        displayName: file.displayName,
-        filename: file.filename,
-        contentType: file.contentType,
-        size: file.size,
-        url: await savedFileUrl(ports, file, file.displayName),
-      })),
-    ),
+    files: files.filter((file) => file !== null),
     accessCount: row.access_count,
   };
 }

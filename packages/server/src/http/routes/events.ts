@@ -53,7 +53,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'getEvent',
       tags: ['Events'],
       summary: 'Get an event',
-      description: `Needs no permission. ${SEES} Returns the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, \`attending\` for the caller, and the attached files in order, each with a signed download link. ${SHOWN} 404 when the event does not exist or the caller does not see it.`,
+      description: `Needs no permission. ${SEES} Returns the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, \`attending\` for the caller, and the attached files in order, each with a signed download link. A file that is not ready and a video whose link could not be signed are left out. ${SHOWN} 404 when the event does not exist or the caller does not see it.`,
       params: EventIdParam,
       response: { 200: EventDetail, ...refusals(403, 404) },
     },

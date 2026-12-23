@@ -18,13 +18,13 @@ import {
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
-import { createCapturingLogger } from "@headless-lms/core/shared/logger";
+import { createCapturingLogger, noopLogger } from "@headless-lms/core/shared/logger";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { ListCoursesQuery, ListDownloadsQuery } from "@headless-lms/core/types";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
-import { categoryLists } from "../testing.js";
+import { categoryLists, linksWithBrokenHosts } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -80,7 +80,6 @@ describe.skipIf(!url)("content queries on Postgres", () => {
     videoDownload: async ({ id, host, key }, saveAs) =>
       host === "storage" ? withName(`https://saved.test/${id}/${key}`, saveAs) : null,
   });
-  const { logger, entries: logged } = createCapturingLogger();
   const ALL: PermissionReach = { org: true, content: [] };
   const NONE: PermissionReach = { org: false, content: [] };
 
@@ -229,6 +228,18 @@ describe.skipIf(!url)("content queries on Postgres", () => {
     );
   }
 
+  function readsWithBrokenHosts() {
+    const captured = createCapturingLogger();
+    const reads = new DrizzleContentQueries(drizzle(pool), {
+      roles: orgRoleSet(),
+      fileUrls,
+      links: linksWithBrokenHosts(captured.logger),
+      categoryLists,
+      logger: captured.logger,
+    });
+    return { reads, entries: captured.entries };
+  }
+
   const listCourses = (scope: ReadScope, query: Partial<ListCoursesQuery> = {}) =>
     queries.listCourses({ page: 1, pageSize: 20, ...query }, scope);
   const listDownloads = (scope: ReadScope, query: Partial<ListDownloadsQuery> = {}) =>
@@ -243,7 +254,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       fileUrls,
       links,
       categoryLists,
-      logger,
+      logger: noopLogger,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -788,6 +799,47 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       });
     });
 
+    it.each([
+      ["is not wired", "unwired"],
+      ["throws when it signs", "throwing"],
+    ])("a video whose host %s is left out of its activity alone", async (_case, host) => {
+      const { reads, entries } = readsWithBrokenHosts();
+      const broken = genId("asset");
+      await asset(broken, "lesson-4.mp4", "video/mp4", 5000, "ready", host);
+      await pool.query(
+        "insert into activity_assets (org_id, id, activity_id, asset_id, seq) values ($1, $2, $3, $4, 9), ($1, $5, $6, $4, 9)",
+        [org, genId("activityAsset"), lesson, broken, genId("activityAsset"), lessons.numbers],
+      );
+      const logged = {
+        level: "error",
+        msg: expect.any(String),
+        meta: expect.objectContaining({ assetId: broken, host }),
+      };
+      try {
+        const activities = await reads.listActivities(courses.basics, admin);
+
+        expect(
+          activities.map((found) => [found.id, found.files.map((file) => file.assetId)]),
+        ).toEqual([
+          [lessons.hello, [files.video, files.slides]],
+          [lessons.numbers, []],
+          [lessons.verbs, []],
+          [lessons.draft, []],
+          [lesson, [videos.streamed, videos.handout]],
+        ]);
+        expect(entries).toEqual([logged]);
+
+        entries.length = 0;
+        expect(await reads.getActivity(lesson, admin)).toEqual(activities.at(-1));
+        expect(entries).toEqual([logged]);
+      } finally {
+        await pool.query("delete from activity_assets where org_id = $1 and asset_id = $2", [
+          org,
+          broken,
+        ]);
+      }
+    });
+
     it("a processing or failed video leaves the activity's files", async () => {
       expect((await filesOf()).map((file) => file.assetId)).toEqual([
         videos.streamed,
@@ -970,19 +1022,36 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       });
     });
 
-    it("a video whose host hands out no file fails the read and logs the asset", async () => {
-      await withVideo("cloudflare", null, async (video) => {
-        logged.length = 0;
+    it.each([
+      ["is not wired", "unwired"],
+      ["throws when it signs", "throwing"],
+      ["hands out no file", "cloudflare"],
+    ])("a video whose host %s is left out of the files and logged once", async (_case, host) => {
+      const { reads, entries } = readsWithBrokenHosts();
+      await pool.query(
+        "insert into download_assets (org_id, id, download_id, asset_id, seq) values ($1, $2, $3, $4, 1)",
+        [org, genId("downloadAsset"), downloads.notes, files.answers],
+      );
+      try {
+        await withVideo(host, null, async (video) => {
+          const download = await reads.getDownload(downloads.notes, counted);
 
-        await expect(queries.getDownload(downloads.notes, counted)).rejects.toThrow(video);
-        expect(logged).toEqual([
-          {
-            level: "error",
-            msg: expect.any(String),
-            meta: { assetId: video, host: "cloudflare" },
-          },
+          expect(download.files.map((file) => file.assetId)).toEqual([files.answers]);
+          expect(downloadDetailSchema.parse(download)).toEqual(download);
+          expect(entries).toEqual([
+            {
+              level: "error",
+              msg: expect.any(String),
+              meta: expect.objectContaining({ assetId: video, host }),
+            },
+          ]);
+        });
+      } finally {
+        await pool.query("delete from download_assets where org_id = $1 and download_id = $2", [
+          org,
+          downloads.notes,
         ]);
-      });
+      }
     });
   });
 

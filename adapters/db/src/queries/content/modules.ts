@@ -11,7 +11,7 @@ import type {
 } from "@headless-lms/core/types";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { isLibraryVideo, type StoredFile } from "../file-links.js";
+import { isLibraryVideo, nullWhenRefused, type StoredFile } from "../file-links.js";
 import { toDate } from "../../sql/values.js";
 import { seesItem } from "./catalog.js";
 import { activityIsPublished } from "../progress/sql.js";
@@ -90,18 +90,39 @@ type ActivityRecord = {
   files: LinkedFile[];
 };
 
-async function playedAs(
-  ports: ContentQueryPorts,
-  file: LinkedFile,
-): Promise<Pick<ActivityFile, "url" | "delivery">> {
+type PlayedAs = Pick<ActivityFile, "url" | "delivery">;
+
+async function playedAs(ports: ContentQueryPorts, file: LinkedFile): Promise<PlayedAs | null> {
   if (!isLibraryVideo(file)) {
     return { url: await ports.links.sign(file.key, file.filename), delivery: "file" };
   }
-  const { url, delivery } = await ports.links.video(
-    { id: file.assetId, host: file.host, key: file.key },
-    file.filename,
-  );
-  return { url, delivery };
+  return nullWhenRefused(async () => {
+    const { url, delivery } = await ports.links.video(
+      { id: file.assetId, host: file.host, key: file.key },
+      file.filename,
+    );
+    return { url, delivery };
+  });
+}
+
+function signedOnce(ports: ContentQueryPorts) {
+  const signed = new Map<string, Promise<PlayedAs | null>>();
+  return async (file: LinkedFile): Promise<ActivityFile | null> => {
+    const signing = signed.get(file.assetId) ?? playedAs(ports, file);
+    signed.set(file.assetId, signing);
+    const played = await signing;
+    return (
+      played && {
+        assetId: file.assetId,
+        seq: file.seq,
+        filename: file.filename,
+        contentType: file.contentType,
+        size: file.size,
+        kind: file.kind,
+        ...played,
+      }
+    );
+  };
 }
 
 type ActivityTarget = { courseId: string } | { activityId: string };
@@ -155,6 +176,7 @@ async function readActivities(
   const activities = result.rows.flatMap((row) =>
     row.org_id === null || row.id === null ? [] : [{ ...row, org_id: row.org_id, id: row.id }],
   );
+  const toFile = signedOnce(ports);
   return Promise.all(
     activities.map(async (row) => ({
       orgId: row.org_id,
@@ -165,17 +187,7 @@ async function readActivities(
       settings: row.settings,
       createdAt: toDate(row.created_at),
       updatedAt: toDate(row.updated_at),
-      files: await Promise.all(
-        row.files.map(async (file) => ({
-          assetId: file.assetId,
-          seq: file.seq,
-          filename: file.filename,
-          contentType: file.contentType,
-          size: file.size,
-          kind: file.kind,
-          ...(await playedAs(ports, file)),
-        })),
-      ),
+      files: (await Promise.all(row.files.map(toFile))).filter((file) => file !== null),
     })),
   );
 }

@@ -5,9 +5,11 @@ import { fakeAssetLinks, type AssetReach, type AssetScope } from "@headless-lms/
 import { assetDetailSchema, assetListItemSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
+import { createCapturingLogger } from "@headless-lms/core/shared/logger";
 import type { AssetUse, AssetsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAssetsQueries } from "./assets.js";
+import { linksWithBrokenHosts } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -630,6 +632,100 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
 
         expect(found).toEqual(await studioRow(id));
         expect(assetDetailSchema.parse(found)).toEqual(found);
+      }
+    });
+  });
+
+  describe("a ready video whose link cannot be signed", () => {
+    it.each([
+      ["is not wired", "unwired"],
+      ["throws when it signs", "throwing"],
+    ])("is listed and read without links when its host %s", async (_case, host) => {
+      const contentId = genId("course");
+      const playable = genId("asset");
+      const broken = genId("asset");
+      const { logger, entries } = createCapturingLogger();
+      const reads = new DrizzleAssetsQueries(drizzle(pool), {
+        links: linksWithBrokenHosts(logger),
+        uses,
+      });
+      await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
+        studio,
+        contentId,
+      ]);
+      const video = {
+        contentType: "video/mp4",
+        kind: "video",
+        size: 5000,
+        uploadedBy: sarah,
+        contentId,
+      } as const;
+      await asset(studio, playable, {
+        ...video,
+        filename: "playable.mp4",
+        host: "cloudflare",
+        key: "uid_9",
+        createdAt: "2026-12-01T09:00:00Z",
+      });
+      await asset(studio, broken, {
+        ...video,
+        filename: "broken.mp4",
+        host,
+        key: "ref_9",
+        durationSeconds: 780,
+        createdAt: "2026-12-02T09:00:00Z",
+      });
+      const logged = {
+        level: "error",
+        msg: expect.any(String),
+        meta: expect.objectContaining({ assetId: broken, host }),
+      };
+      try {
+        const page = await reads.listAssets({ page: 1, pageSize: 20, contentId }, asStudio);
+
+        expect(page.total).toBe(2);
+        expect(page.rows[0]).toEqual({
+          orgId: studio,
+          id: broken,
+          kind: "video",
+          source: "library",
+          filename: "broken.mp4",
+          contentType: "video/mp4",
+          size: 5000,
+          status: "ready",
+          uploadedBy: sarah,
+          contentId,
+          host,
+          url: null,
+          delivery: null,
+          downloadUrl: null,
+          durationSeconds: 780,
+          failureReason: null,
+          processingPercent: null,
+          createdAt: new Date("2026-12-02T09:00:00Z"),
+          updatedAt: new Date("2026-12-02T09:00:00Z"),
+        });
+        expect(page.rows[1]).toMatchObject({
+          id: playable,
+          url: "https://cloudflare.test/uid_9",
+          delivery: "hls",
+        });
+        expect(entries).toEqual([logged]);
+
+        entries.length = 0;
+        const found = await reads.getAsset(broken, asStudio);
+        expect(found).toEqual(page.rows[0]);
+        expect(assetDetailSchema.parse(found)).toEqual(found);
+        expect(entries).toEqual([logged]);
+      } finally {
+        await pool.query("delete from assets where org_id = $1 and id = any($2)", [
+          studio,
+          [playable, broken],
+        ]);
+        await pool.query("delete from content_items where org_id = $1 and id = $2", [
+          studio,
+          contentId,
+        ]);
       }
     });
   });

@@ -248,7 +248,7 @@ export const activityListItemSchema = activitySchema
     files: z
       .array(activityFileSchema)
       .describe(
-        'The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.',
+        'The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.',
       ),
   })
   .strict();
@@ -503,7 +503,9 @@ export const downloadDetailSchema = downloadListItemSchema
   .extend({
     files: z
       .array(downloadFileSchema)
-      .describe('The files of the download, in order. Empty for a download without files.'),
+      .describe(
+        'The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.',
+      ),
     accessCount: z
       .number()
       .int()

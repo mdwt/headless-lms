@@ -269,7 +269,11 @@ async function toListItem(ports: ContentQueryPorts, row: EventRecord): Promise<E
   };
 }
 
-async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<EventFile> {
+async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<EventFile | null> {
+  const url = await savedFileUrl(ports, file, file.displayName);
+  if (url === null) {
+    return null;
+  }
   return {
     orgId: file.orgId,
     id: file.id,
@@ -282,7 +286,7 @@ async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<Event
     filename: file.filename,
     contentType: file.contentType,
     size: file.size,
-    url: await savedFileUrl(ports, file, file.displayName),
+    url,
   };
 }
 
@@ -330,7 +334,7 @@ export async function getEvent(
     toListItem(ports, row),
     Promise.all(row.files.map((file) => toFile(ports, file))),
   ]);
-  return { ...event, files };
+  return { ...event, files: files.filter((file) => file !== null) };
 }
 
 export async function getEventCalendarEntry(

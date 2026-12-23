@@ -154,6 +154,26 @@ describe('createAssetLinks', () => {
     expect(saved.entries).toEqual(logged);
   });
 
+  it('a wired host whose signing throws fails and logs the asset, the host and the reason', async () => {
+    const { logger, entries } = createCapturingLogger();
+    const refuse = vi.fn((): never => {
+      throw new Error('no signing key');
+    });
+    const bunny = host('bunny', { playback: refuse, download: refuse });
+    const links = createAssetLinks({ presignDownload: vi.fn() }, 21600, { hosts: [bunny], logger });
+    const file = { id: 'asset_1', host: 'bunny', key: 'guid_1' };
+    const logged = {
+      level: 'error',
+      msg: expect.any(String),
+      meta: { assetId: 'asset_1', host: 'bunny', error: 'no signing key' },
+    };
+
+    await expect(links.video(file)).rejects.toThrow('no signing key');
+    expect(entries).toEqual([logged]);
+    await expect(links.videoDownload(file, 'lesson-1.mp4')).rejects.toThrow('no signing key');
+    expect(entries).toEqual([logged, logged]);
+  });
+
   it('downloadableHosts lists the hosts that hand out their file', () => {
     expect(videoLinks().links.downloadableHosts()).toEqual(['storage']);
   });

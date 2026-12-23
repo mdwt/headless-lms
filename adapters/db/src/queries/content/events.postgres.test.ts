@@ -11,11 +11,11 @@ import {
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
-import { createCapturingLogger } from "@headless-lms/core/shared/logger";
+import { createCapturingLogger, noopLogger } from "@headless-lms/core/shared/logger";
 import type { EventListItem, EventsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
-import { categoryLists } from "../testing.js";
+import { categoryLists, linksWithBrokenHosts } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -58,7 +58,6 @@ describe.skipIf(!url)("event queries on Postgres", () => {
     videoDownload: async ({ id, host, key }, saveAs) =>
       host === "storage" ? `https://saved.test/${id}/${key}?as=${saveAs}` : null,
   });
-  const { logger, entries: logged } = createCapturingLogger();
   const venue = {
     venue: { name: "Town Hall", address: null },
     online: { url: "https://meet.test/abc", details: "Passcode 4821" },
@@ -177,7 +176,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       fileUrls,
       links,
       categoryLists,
-      logger,
+      logger: noopLogger,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -568,19 +567,43 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       });
     });
 
-    it("a video whose host hands out no file fails the read and logs the asset", async () => {
-      await withVideo("cloudflare", null, async (video) => {
-        logged.length = 0;
-
-        await expect(queries.getEvent(events.quiet, reader)).rejects.toThrow(video);
-        expect(logged).toEqual([
-          {
-            level: "error",
-            msg: expect.any(String),
-            meta: { assetId: video, host: "cloudflare" },
-          },
-        ]);
+    it.each([
+      ["is not wired", "unwired"],
+      ["throws when it signs", "throwing"],
+      ["hands out no file", "cloudflare"],
+    ])("a video whose host %s is left out of the files and logged once", async (_case, host) => {
+      const { logger, entries } = createCapturingLogger();
+      const reads = new DrizzleContentQueries(drizzle(pool), {
+        roles: orgRoleSet(),
+        fileUrls,
+        links: linksWithBrokenHosts(logger),
+        categoryLists,
+        logger,
       });
+      await pool.query(
+        "insert into event_assets (org_id, id, event_id, asset_id, seq) values ($1, $2, $3, $4, 1)",
+        [org, genId("eventAsset"), events.quiet, files.notes],
+      );
+      try {
+        await withVideo(host, null, async (video) => {
+          const event = await reads.getEvent(events.quiet, reader);
+
+          expect(event.files.map((file) => file.assetId)).toEqual([files.notes]);
+          expect(eventDetailSchema.parse(event)).toEqual(event);
+          expect(entries).toEqual([
+            {
+              level: "error",
+              msg: expect.any(String),
+              meta: expect.objectContaining({ assetId: video, host }),
+            },
+          ]);
+        });
+      } finally {
+        await pool.query("delete from event_assets where org_id = $1 and event_id = $2", [
+          org,
+          events.quiet,
+        ]);
+      }
     });
 
     it("gives the files and the location to an attendee and to a member who only sees it", async () => {

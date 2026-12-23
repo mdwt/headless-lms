@@ -1,4 +1,4 @@
-import { noopLogger } from '../shared/logger.js';
+import { describeError, noopLogger } from '../shared/logger.js';
 import type { Logger, ObjectStorage, VideoHost, VideoPlayback } from '../shared/ports.js';
 import { PUBLIC_PREFIX } from '../types/index.js';
 
@@ -49,7 +49,10 @@ export function createAssetLinks(
 ): AssetLinks {
   const hosts = new Map(video.hosts.map((host) => [host.id, host]));
   const logger = video.logger ?? noopLogger;
-  const hostOf = (file: { id: string; host: string }): VideoHost => {
+  const signedBy = async <T>(
+    file: { id: string; host: string },
+    sign: (host: VideoHost) => Promise<T>,
+  ): Promise<T> => {
     const host = hosts.get(file.host);
     if (!host) {
       logger.error('video link refused — its host is not wired', {
@@ -58,7 +61,16 @@ export function createAssetLinks(
       });
       throw new Error(`The video host ${file.host} of the asset ${file.id} is not wired`);
     }
-    return host;
+    try {
+      return await sign(host);
+    } catch (err) {
+      logger.error('video link refused — its host could not sign it', {
+        assetId: file.id,
+        host: file.host,
+        error: describeError(err),
+      });
+      throw err;
+    }
   };
   return {
     sign: (key, saveAs) =>
@@ -67,13 +79,19 @@ export function createAssetLinks(
         expiresInSeconds,
         ...(saveAs === undefined ? {} : { downloadFilename: savedName(key, saveAs) }),
       }),
-    video: async (file, saveAs) =>
-      hostOf(file).playback(file.key, {
-        expiresInSeconds,
-        ...(saveAs === undefined ? {} : { filename: saveAs }),
-      }),
-    videoDownload: async (file, saveAs) =>
-      (await hostOf(file).download?.(file.key, { expiresInSeconds, filename: saveAs })) ?? null,
+    video: (file, saveAs) =>
+      signedBy(file, async (host) =>
+        host.playback(file.key, {
+          expiresInSeconds,
+          ...(saveAs === undefined ? {} : { filename: saveAs }),
+        }),
+      ),
+    videoDownload: (file, saveAs) =>
+      signedBy(
+        file,
+        async (host) =>
+          (await host.download?.(file.key, { expiresInSeconds, filename: saveAs })) ?? null,
+      ),
     downloadableHosts: () =>
       [...hosts.values()].filter((host) => host.download !== undefined).map((host) => host.id),
   };
