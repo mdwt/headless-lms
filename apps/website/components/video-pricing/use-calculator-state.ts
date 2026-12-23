@@ -1,5 +1,10 @@
 import { useState, useSyncExternalStore } from "react";
-import { DEFAULT_STATE, readState, writeState, type CalculatorState } from "./state";
+import {
+  DEFAULT_STATE,
+  readState,
+  writeState,
+  type CalculatorState,
+} from "@/lib/video-pricing/src/state";
 
 const WRITE_DELAY_MS = 250;
 

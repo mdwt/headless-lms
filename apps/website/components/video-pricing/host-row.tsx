@@ -1,22 +1,19 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
+import type { FlatRateOffer } from "@/lib/video-pricing/src/headline";
 import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
 import { CostBar, Gridlines, PartMark, partsOf } from "./cost-bar";
 import { planLabel, pricingPages } from "./cost-parts";
 import { formatMoney, formatRate } from "./format";
-import type { CostScale } from "./scale";
+import type { CostScale } from "@/lib/video-pricing/src/scale";
 
 export const ROW_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto_1rem] gap-x-3 @2xl:grid-cols-[10.5rem_minmax(0,1fr)_5.75rem_4.5rem_5.25rem_1rem] @2xl:gap-x-4";
-
-export interface FlatRateOffer {
-  total: number;
-  plan: string;
-}
+  "grid grid-cols-[minmax(0,1fr)_auto_1rem] gap-x-3 @2xl:grid-cols-[10.5rem_minmax(0,1fr)_max(5.75rem,var(--total-width))_max(4.5rem,var(--student-width))_max(5.25rem,var(--minutes-width))_1rem] @2xl:gap-x-4";
 
 export function HostRow({
   row,
@@ -31,12 +28,23 @@ export function HostRow({
   offer: FlatRateOffer | null;
   onUseFlatRate: () => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (returnFocus.current && !offer) {
+      returnFocus.current = false;
+      trigger.current?.focus();
+    }
+  }, [offer]);
+
   const detail = offer ? `Flat rate: ${formatMoney(offer.total)}` : planLabel(row);
 
   return (
     <li data-row={row.id} className="border-t border-line bg-background">
       <Collapsible.Root>
         <Collapsible.Trigger
+          ref={trigger}
           className={cn(
             ROW_GRID,
             "group w-full cursor-pointer items-center rounded-[6px] py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl:py-0 pointer-fine:hover:bg-surface-2",
@@ -54,7 +62,7 @@ export function HostRow({
           </span>
 
           {row.total === null ? (
-            <span className="max-w-32 text-right text-[14px] leading-[1.35] font-medium text-foreground @2xl:col-start-3 @2xl:row-start-1 @2xl:text-[13.5px]">
+            <span className="max-w-32 justify-self-end text-right text-[14px] leading-[1.35] font-medium text-foreground @2xl:col-start-3 @2xl:row-start-1 @2xl:text-[13.5px]">
               No published price
             </span>
           ) : (
@@ -85,11 +93,11 @@ export function HostRow({
           {row.total !== null && (
             <span className="col-span-3 mt-1 flex gap-x-5 text-[13px] text-muted-foreground tabular-nums @2xl:contents @2xl:text-[13.5px] @2xl:text-body">
               <span className="@2xl:col-start-4 @2xl:row-start-1 @2xl:text-right">
-                {formatRate(row.perStudent)}
+                {formatRate(row.perStudent, row.total)}
                 <span className="@2xl:sr-only"> per student</span>
               </span>
               <span className="@2xl:col-start-5 @2xl:row-start-1 @2xl:text-right">
-                {formatRate(row.perThousandMinutesDelivered)}
+                {formatRate(row.perThousandMinutesDelivered, row.total)}
                 <span className="@2xl:sr-only"> per 1,000 min</span>
               </span>
             </span>
@@ -97,7 +105,15 @@ export function HostRow({
         </Collapsible.Trigger>
 
         <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
-          <HostDetails row={row} flatRate={flatRate} offer={offer} onUseFlatRate={onUseFlatRate} />
+          <HostDetails
+            row={row}
+            flatRate={flatRate}
+            offer={offer}
+            onUseFlatRate={() => {
+              returnFocus.current = true;
+              onUseFlatRate();
+            }}
+          />
         </Collapsible.Panel>
       </Collapsible.Root>
     </li>

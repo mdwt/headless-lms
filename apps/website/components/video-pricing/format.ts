@@ -14,21 +14,28 @@ const fineDollars = new Intl.NumberFormat("en-US", {
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
+const list = new Intl.ListFormat("en-US", { type: "conjunction" });
+
 const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 export function formatMoney(amount: number): string {
   return dollars.format(amount).replace("-", "−");
 }
 
-export function formatRate(amount: number | null): string {
+export function formatRate(amount: number | null, total: number | null): string {
   if (amount === null) {
     return "–";
   }
-  return amount > 0 && amount < 0.0005 ? "<$0.001" : fineDollars.format(amount);
+  return amount === 0 && total ? "<$0.001" : fineDollars.format(amount);
 }
 
-export function formatTick(amount: number): string {
-  return `$${compact.format(amount)}`;
+export function formatTicks(ticks: number[]): string[] {
+  const style = ticks[ticks.length - 1] >= 10_000 ? compact : plain;
+  return ticks.map((tick) => `$${style.format(tick)}`);
+}
+
+export function formatList(items: string[]): string {
+  return list.format(items);
 }
 
 export function formatNumber(value: number): string {

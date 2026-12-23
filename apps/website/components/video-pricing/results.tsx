@@ -1,14 +1,15 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, type CSSProperties } from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
-import type { BackendEstimate, BackendId } from "@/lib/video-pricing/src/model";
+import type { FlatRateOffers } from "@/lib/video-pricing/src/headline";
+import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
 import { PartMark } from "./cost-bar";
-import { COST_PARTS, COVERED_FILL, chargesOf } from "./cost-parts";
-import { formatTick } from "./format";
-import { HostRow, ROW_GRID, type FlatRateOffer } from "./host-row";
-import { costScale, type CostScale } from "./scale";
+import { COST_PARTS } from "./cost-parts";
+import { formatMoney, formatRate, formatTicks } from "./format";
+import { HostRow, ROW_GRID } from "./host-row";
+import { costScale, type CostScale } from "@/lib/video-pricing/src/scale";
 import { useReorderMotion } from "./use-reorder-motion";
 
 const GROUPS = [
@@ -24,9 +25,10 @@ const GROUPS = [
   },
 ] as const;
 
-function labelledTicks(ticks: number[]): number[] {
-  const every = Math.ceil(ticks.length / 5);
-  return ticks.filter((_, index) => (ticks.length - 1 - index) % every === 0);
+const DIGIT_REM = 0.575;
+
+function widthOf(texts: string[]): string {
+  return `${Math.max(0, ...texts.map((text) => text.length)) * DIGIT_REM}rem`;
 }
 
 export function cheapestFirst(rows: BackendEstimate[]): BackendEstimate[] {
@@ -42,15 +44,19 @@ export function Results({
   onUseFlatRate,
 }: {
   rows: BackendEstimate[];
-  offers: Partial<Record<BackendId, FlatRateOffer>>;
+  offers: FlatRateOffers;
   flatRate: boolean;
   onUseFlatRate: () => void;
 }) {
   const priced = rows.filter((row) => row.total !== null);
-  const scale = costScale(
-    Math.max(...priced.map((row) => Math.max(row.total ?? 0, chargesOf(row)))),
-  );
-  const hasCovered = priced.some((row) => row.breakdown.plan < 0);
+  const scale = costScale(Math.max(...priced.map((row) => row.total ?? 0)));
+  const widths = {
+    "--total-width": widthOf(priced.map((row) => formatMoney(row.total ?? 0))),
+    "--student-width": widthOf(priced.map((row) => formatRate(row.perStudent, row.total))),
+    "--minutes-width": widthOf(
+      priced.map((row) => formatRate(row.perThousandMinutesDelivered, row.total)),
+    ),
+  } as CSSProperties;
   const shown = COST_PARTS.filter((part) => priced.some((row) => row.breakdown[part.id] > 0));
 
   return (
@@ -67,30 +73,25 @@ export function Results({
               {part.label}
             </li>
           ))}
-          {hasCovered && (
-            <li className="flex items-center gap-2">
-              <PartMark fill={COVERED_FILL} />
-              Usage the plan covers
-            </li>
-          )}
         </ul>
         <p className="text-[13px] leading-[1.5] text-pretty text-muted-foreground">
-          Bars use a log scale: each gridline is ten times the one before it. The colors split a bar
-          by each part&apos;s share of the cost. Open a row to see its arithmetic.
+          All bars share one scale, in US dollars a month. Open a row to see its arithmetic.
         </p>
       </div>
-      {GROUPS.map((group) => (
-        <HostGroup
-          key={group.id}
-          title={group.title}
-          description={group.description}
-          rows={cheapestFirst(rows.filter((row) => row.group === group.id))}
-          scale={scale}
-          offers={offers}
-          flatRate={flatRate}
-          onUseFlatRate={onUseFlatRate}
-        />
-      ))}
+      <div style={widths}>
+        {GROUPS.map((group) => (
+          <HostGroup
+            key={group.id}
+            title={group.title}
+            description={group.description}
+            rows={cheapestFirst(rows.filter((row) => row.group === group.id))}
+            scale={scale}
+            offers={offers}
+            flatRate={flatRate}
+            onUseFlatRate={onUseFlatRate}
+          />
+        ))}
+      </div>
     </Tooltip.Provider>
   );
 }
@@ -108,7 +109,7 @@ function HostGroup({
   description: string;
   rows: BackendEstimate[];
   scale: CostScale;
-  offers: Partial<Record<BackendId, FlatRateOffer>>;
+  offers: FlatRateOffers;
   flatRate: boolean;
   onUseFlatRate: () => void;
 }) {
@@ -118,9 +119,9 @@ function HostGroup({
 
   return (
     <section aria-labelledby={id} className="mt-8">
-      <h3 id={id} className="text-[16px] font-semibold text-balance text-foreground">
+      <h2 id={id} className="text-[16px] font-semibold text-balance text-foreground">
         {title}
-      </h3>
+      </h2>
       <p className="mt-0.5 text-[14px] text-muted-foreground @2xl:text-[13.5px]">{description}</p>
       <div
         aria-hidden="true"
@@ -130,18 +131,22 @@ function HostGroup({
         )}
       >
         <span className="relative col-span-3 h-4 tabular-nums @2xl:col-span-1 @2xl:col-start-2">
-          {labelledTicks(scale.ticks).map((tick, index, labelled) => (
-            <span
-              key={tick}
-              className={cn(
-                "absolute bottom-0",
-                index === labelled.length - 1 ? "-translate-x-full" : "-translate-x-1/2",
-              )}
-              style={{ left: `${scale.position(tick)}%` }}
-            >
-              {formatTick(tick)}
-            </span>
-          ))}
+          <span className="absolute bottom-0 left-0">$0</span>
+          {formatTicks(scale.ticks).map((label, index) => {
+            const left = scale.position(scale.ticks[index]);
+            return (
+              <span
+                key={label}
+                className={cn(
+                  "absolute bottom-0",
+                  left > 94 ? "-translate-x-full" : "-translate-x-1/2",
+                )}
+                style={{ left: `${left}%` }}
+              >
+                {label}
+              </span>
+            );
+          })}
         </span>
         <span className="text-right whitespace-nowrap @max-2xl:hidden">A month</span>
         <span className="text-right whitespace-nowrap @max-2xl:hidden">Per student</span>

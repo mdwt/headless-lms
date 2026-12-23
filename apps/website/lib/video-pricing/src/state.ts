@@ -1,5 +1,5 @@
-import type { PricingInputs } from "@/lib/video-pricing/src/model";
-import { SCENARIOS, type Scenario, type ScenarioId } from "@/lib/video-pricing/src/scenarios";
+import type { PricingInputs } from "./model";
+import { SCENARIOS, type Scenario, type ScenarioId } from "./scenarios";
 
 export const NEW_MINUTES_PERCENT = 5;
 
@@ -115,11 +115,14 @@ const PARAMS = {
   students: "students",
   minutesPerStudent: "watched",
   newMinutes: "new",
+  newMinutesFrom: "newfrom",
   southeastAsia: "sea",
   southAmerica: "sa",
   uploadMbps: "mbps",
   cloudFrontBilling: "cloudfront",
 } as const;
+
+const FROM_EXAMPLE = "example";
 
 function readNumber(params: URLSearchParams, name: string, limit: Limit, fallback: number): number {
   const raw = params.get(name);
@@ -148,7 +151,13 @@ export function readState(search: string): CalculatorState {
       LIMITS.minutesPerStudent,
       DEFAULT_STATE.minutesPerStudent,
     ),
-    newMinutes: minutes < 0 ? { from: "library" } : { from: "reader", minutes },
+    newMinutes:
+      minutes < 0
+        ? { from: "library" }
+        : {
+            from: params.get(PARAMS.newMinutesFrom) === FROM_EXAMPLE ? "preset" : "reader",
+            minutes,
+          },
     southeastAsia,
     southAmerica: Math.min(
       100 - southeastAsia,
@@ -171,6 +180,9 @@ export function writeState(state: CalculatorState, search: string): string {
   params.set(PARAMS.minutesPerStudent, String(state.minutesPerStudent));
   if (state.newMinutes.from !== "library") {
     params.set(PARAMS.newMinutes, String(state.newMinutes.minutes));
+  }
+  if (state.newMinutes.from === "preset") {
+    params.set(PARAMS.newMinutesFrom, FROM_EXAMPLE);
   }
   params.set(PARAMS.southeastAsia, String(state.southeastAsia));
   params.set(PARAMS.southAmerica, String(state.southAmerica));

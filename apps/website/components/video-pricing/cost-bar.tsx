@@ -5,7 +5,9 @@ import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
 import { COST_PARTS, COVERED_FILL, chargesOf } from "./cost-parts";
 import { formatMoney } from "./format";
-import type { CostScale } from "./scale";
+import type { CostScale } from "@/lib/video-pricing/src/scale";
+
+const SMALLEST_DRAWN_SHARE = 0.005;
 
 export function Gridlines({ scale }: { scale: CostScale }) {
   return (
@@ -24,10 +26,9 @@ export function Gridlines({ scale }: { scale: CostScale }) {
 export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale }) {
   const total = row.total ?? 0;
   const charges = chargesOf(row);
-  const end = scale.position(total);
-  const covered =
-    row.breakdown.plan < 0 ? Math.round((scale.position(charges) - end) * 100) / 100 : 0;
-  const parts = COST_PARTS.filter((part) => row.breakdown[part.id] > 0);
+  const parts = COST_PARTS.filter(
+    (part) => row.breakdown[part.id] > charges * SMALLEST_DRAWN_SHARE,
+  );
 
   return (
     <Tooltip.Root>
@@ -38,27 +39,21 @@ export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale
         aria-hidden="true"
         className="relative flex h-7 w-full items-center"
       >
-        <span
-          className="flex h-3.5 min-w-px gap-0.5 overflow-hidden rounded-r-[4px] transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-          style={{ width: `${end}%` }}
-        >
-          {total > 0 &&
-            parts.map((part) => (
-              <span
-                key={part.id}
-                className={cn("h-full min-w-0.5 basis-0", part.fill)}
-                style={{ flexGrow: Math.round((row.breakdown[part.id] / charges) * 10_000) }}
-              />
-            ))}
-        </span>
-        {covered > 0 && (
+        {total > 0 && (
           <span
-            className={cn(
-              "ml-0.5 h-3.5 rounded-r-[4px] transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-              COVERED_FILL,
-            )}
-            style={{ width: `calc(${covered}% - 2px)` }}
-          />
+            className="@container/bar block h-3.5 transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            style={{ width: `max(${scale.position(total)}%, 3px)` }}
+          >
+            <span className="flex h-full overflow-hidden rounded-r-[2px] @min-[0.75rem]/bar:gap-px @min-[1.5rem]/bar:gap-0.5 @min-[1.5rem]/bar:rounded-r-[4px]">
+              {parts.map((part) => (
+                <span
+                  key={part.id}
+                  className={cn("h-full min-w-0 basis-0", part.fill)}
+                  style={{ flexGrow: Math.round((row.breakdown[part.id] / charges) * 10_000) }}
+                />
+              ))}
+            </span>
+          </span>
         )}
       </Tooltip.Trigger>
       <Tooltip.Portal>

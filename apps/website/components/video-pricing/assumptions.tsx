@@ -1,12 +1,18 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NumberInput, RangeSlider } from "./fields";
 import { formatNumber } from "./format";
-import { LIMITS, NEW_MINUTES_PERCENT, newMinutesOf, toInputs, type CalculatorState } from "./state";
+import {
+  LIMITS,
+  NEW_MINUTES_PERCENT,
+  newMinutesOf,
+  toInputs,
+  type CalculatorState,
+} from "@/lib/video-pricing/src/state";
 
 const BILLING = [
   { value: "pay-as-you-go", label: "Pay as you go" },
@@ -40,6 +46,7 @@ export function Assumptions({
   onChange: (state: CalculatorState) => void;
 }) {
   const id = useId();
+  const newMinutes = useRef<HTMLInputElement>(null);
   const { viewers } = toInputs(state);
 
   return (
@@ -68,6 +75,7 @@ export function Assumptions({
               <NumberInput
                 id={`${id}-new`}
                 name="new-minutes"
+                inputRef={newMinutes}
                 value={newMinutesOf(state)}
                 unit="min"
                 limit={LIMITS.newMinutes}
@@ -85,7 +93,10 @@ export function Assumptions({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onChange({ ...state, newMinutes: { from: "library" } })}
+                  onClick={() => {
+                    newMinutes.current?.focus();
+                    onChange({ ...state, newMinutes: { from: "library" } });
+                  }}
                   className="cursor-pointer rounded-[4px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Use {NEW_MINUTES_PERCENT}% of the library

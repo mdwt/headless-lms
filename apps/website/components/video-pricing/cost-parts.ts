@@ -19,11 +19,11 @@ export interface CostPart {
 }
 
 export const COST_PARTS: CostPart[] = [
-  { id: "storage", label: "Storage", fill: "bg-[#17c47c] dark:bg-[#0fae6c]" },
-  { id: "encoding", label: "Encoding", fill: "bg-[#ff6a4d] dark:bg-[#f0603f]" },
-  { id: "delivery", label: "Delivery", fill: "bg-[#6a4bff] dark:bg-[#7d63ff]" },
-  { id: "requests", label: "Requests", fill: "bg-[#f2a600] dark:bg-[#d28e05]" },
-  { id: "plan", label: "Plan fee", fill: "bg-chart-5" },
+  { id: "storage", label: "Storage", fill: "bg-[#0a9d8f] dark:bg-[#12b3a2]" },
+  { id: "encoding", label: "Encoding", fill: "bg-[#c2255c] dark:bg-[#d6336c]" },
+  { id: "delivery", label: "Delivery", fill: "bg-[#6a4bff] dark:bg-[#8f7aff]" },
+  { id: "requests", label: "Requests", fill: "bg-[#b58100]" },
+  { id: "plan", label: "Plan fee", fill: "bg-[#2f2f33] dark:bg-[#e5e5e5]" },
 ];
 
 export const COVERED_FILL =

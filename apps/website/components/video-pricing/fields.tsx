@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { NumberField } from "@base-ui/react/number-field";
 import { Slider } from "@base-ui/react/slider";
 import { formatNumber } from "./format";
-import { stopAt } from "./scale";
-import { within, type Limit } from "./state";
+import { stopAt } from "@/lib/video-pricing/src/scale";
+import { within, type Limit } from "@/lib/video-pricing/src/state";
 
 export function NumberInput({
   id,
@@ -13,6 +13,7 @@ export function NumberInput({
   value,
   unit,
   limit,
+  inputRef,
   onChange,
 }: {
   id: string;
@@ -20,6 +21,7 @@ export function NumberInput({
   value: number;
   unit?: string;
   limit: Limit;
+  inputRef?: Ref<HTMLInputElement>;
   onChange: (value: number) => void;
 }) {
   return (
@@ -40,6 +42,7 @@ export function NumberInput({
     >
       <NumberField.Group className="flex h-10 w-34 items-center rounded-[9px] bg-raised pr-3 ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-ring @2xl:h-9">
         <NumberField.Input
+          ref={inputRef}
           aria-describedby={unit ? `${id}-unit` : undefined}
           className="h-full min-w-0 flex-1 rounded-[9px] bg-transparent pl-3 text-right text-[16px] font-medium text-foreground tabular-nums outline-none @2xl:text-[14px]"
         />

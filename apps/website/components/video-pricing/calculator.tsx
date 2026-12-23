@@ -1,24 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Link2 } from "lucide-react";
-import { estimate, type BackendEstimate, type BackendId } from "@/lib/video-pricing/src/model";
+import { flatRateOffers, headlineOf, type Headline } from "@/lib/video-pricing/src/headline";
+import { estimate } from "@/lib/video-pricing/src/model";
 import { PRICES_AS_OF } from "@/lib/video-pricing/src/prices";
 import { SCENARIOS } from "@/lib/video-pricing/src/scenarios";
 import { cn } from "@/lib/utils";
 import { Assumptions } from "./assumptions";
 import { FieldGroup, QuantityField } from "./fields";
-import { formatDate, formatHours, formatMoney, formatNumber } from "./format";
-import type { FlatRateOffer } from "./host-row";
-import { Results, cheapestFirst } from "./results";
+import { formatDate, formatHours, formatList, formatMoney, formatNumber } from "./format";
+import { Results } from "./results";
 import {
   LIMITS,
   changeLibrary,
   fromScenario,
   matchingScenario,
   toInputs,
-  type CalculatorState,
-} from "./state";
+} from "@/lib/video-pricing/src/state";
 import { useCalculatorState } from "./use-calculator-state";
 
 const VIDEO_STOPS = [
@@ -37,34 +36,21 @@ const WATCHED_STOPS = [
 ];
 const WEEKS_PER_MONTH = 52 / 12;
 
-function flatRateOffers(
-  state: CalculatorState,
-  rows: BackendEstimate[],
-): Partial<Record<BackendId, FlatRateOffer>> {
-  if (state.cloudFrontBilling === "flat-rate") {
-    return {};
-  }
-  const flat = estimate({ ...toInputs(state), cloudFrontBilling: "flat-rate" });
-  const offers: Partial<Record<BackendId, FlatRateOffer>> = {};
-  for (const row of rows) {
-    const other = flat.find((entry) => entry.id === row.id);
-    if (other?.plan && other.total !== null && row.total !== null && other.total < row.total) {
-      if (row.id === "s3-cloudfront" || row.id === "mediaconvert") {
-        offers[row.id] = { total: other.total, plan: other.plan };
-      }
-    }
-  }
-  return offers;
-}
-
 export function VideoPricingCalculator() {
   const { state, setState, link } = useCalculatorState();
   const rows = useMemo(() => estimate(toInputs(state)), [state]);
-  const offers = useMemo(() => flatRateOffers(state, rows), [state, rows]);
+  const offers = useMemo(() => flatRateOffers(toInputs(state), rows), [state, rows]);
   const preset = matchingScenario(state);
   const weekly = Math.round(state.minutesPerStudent / WEEKS_PER_MONTH);
-  const adaptive = cheapestFirst(rows.filter((row) => row.group === "adaptive"))[0];
-  const file = cheapestFirst(rows.filter((row) => row.group === "file"))[0];
+  const adaptive = headlineOf(
+    rows.filter((row) => row.group === "adaptive"),
+    offers,
+  );
+  const file = headlineOf(
+    rows.filter((row) => row.group === "file"),
+    offers,
+  );
+  const applyFlatRate = () => setState({ ...state, cloudFrontBilling: "flat-rate" });
 
   return (
     <div className="not-prose @container mb-8 leading-[1.4]">
@@ -140,9 +126,9 @@ export function VideoPricingCalculator() {
         <Assumptions state={state} onChange={setState} />
       </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-6">
-        <Answer label="Cheapest adaptive host" row={adaptive} />
-        <Answer label="Cheapest file storage" row={file} />
+      <dl className="mt-7 grid gap-x-12 gap-y-6 @2xl:grid-cols-2">
+        <Answer kind="adaptive host" headline={adaptive} onUseFlatRate={applyFlatRate} />
+        <Answer kind="file storage" headline={file} onUseFlatRate={applyFlatRate} />
       </dl>
       <Announcement adaptive={adaptive} file={file} />
 
@@ -150,7 +136,7 @@ export function VideoPricingCalculator() {
         rows={rows}
         offers={offers}
         flatRate={state.cloudFrontBilling === "flat-rate"}
-        onUseFlatRate={() => setState({ ...state, cloudFrontBilling: "flat-rate" })}
+        onUseFlatRate={applyFlatRate}
       />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -164,24 +150,77 @@ export function VideoPricingCalculator() {
   );
 }
 
-function Answer({ label, row }: { label: string; row: BackendEstimate }) {
+function labelOf(kind: string, { cheaperOnPlan }: Headline): string {
+  return cheaperOnPlan ? `Cheapest ${kind} without a CloudFront plan` : `Cheapest ${kind}`;
+}
+
+function Answer({
+  kind,
+  headline,
+  onUseFlatRate,
+}: {
+  kind: string;
+  headline: Headline;
+  onUseFlatRate: () => void;
+}) {
+  const answer = useRef<HTMLElement>(null);
+  const { names, total, cheaperOnPlan } = headline;
+
   return (
     <div className="flex flex-col">
-      <dt className="text-[13.5px] leading-[1.4] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 flex flex-col">
-        <span className="text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] text-foreground @2xl:text-[32px]">
-          {row.total === null ? "No published price" : formatMoney(row.total)}
+      <dt className="text-[14px] leading-[1.4] text-muted-foreground @2xl:text-[13.5px]">
+        {labelOf(kind, headline)}
+      </dt>
+      <dd
+        ref={answer}
+        tabIndex={-1}
+        className="mt-1 flex flex-col rounded-[6px] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      >
+        <span className="text-[32px] leading-[1.15] font-semibold tracking-[-0.03em] text-foreground">
+          {total === null ? "No published price" : formatMoney(total)}
         </span>
-        <span className="mt-1 text-[14px] text-body">{row.name}</span>
+        <span className="mt-1 text-[15px] text-pretty text-body @2xl:text-[14px]">
+          {formatList(names)}
+        </span>
+        {cheaperOnPlan && (
+          <>
+            <span className="mt-3 text-[15px] leading-[1.5] text-pretty text-body @2xl:text-[14px]">
+              {cheaperOnPlan.name} costs less on CloudFront&apos;s flat-rate {cheaperOnPlan.plan}{" "}
+              plan:{" "}
+              <span className="font-semibold text-foreground">
+                {formatMoney(cheaperOnPlan.total)}
+              </span>{" "}
+              a month.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                answer.current?.focus();
+                onUseFlatRate();
+              }}
+              className="mt-2.5 inline-flex min-h-11 cursor-pointer items-center self-start rounded-[8px] bg-raised px-3 py-1.5 text-[14px] font-medium text-foreground ring-1 ring-line-strong outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface"
+            >
+              Use flat-rate billing
+            </button>
+          </>
+        )}
       </dd>
     </div>
   );
 }
 
-function Announcement({ adaptive, file }: { adaptive: BackendEstimate; file: BackendEstimate }) {
-  const describe = (row: BackendEstimate) =>
-    row.total === null ? "no published price" : `${row.name}, ${formatMoney(row.total)} a month`;
-  const message = `Cheapest adaptive host: ${describe(adaptive)}. Cheapest file storage: ${describe(file)}.`;
+function sentenceOf(kind: string, headline: Headline): string {
+  const { names, total, cheaperOnPlan } = headline;
+  const answer =
+    total === null ? "no published price" : `${formatList(names)}, ${formatMoney(total)} a month`;
+  const plan = cheaperOnPlan
+    ? ` ${cheaperOnPlan.name} costs less on CloudFront's flat-rate ${cheaperOnPlan.plan} plan: ${formatMoney(cheaperOnPlan.total)} a month.`
+    : "";
+  return `${labelOf(kind, headline)}: ${answer}.${plan}`;
+}
+
+function Announcement({ adaptive, file }: { adaptive: Headline; file: Headline }) {
+  const message = `${sentenceOf("adaptive host", adaptive)} ${sentenceOf("file storage", file)}`;
   const [spoken, setSpoken] = useState(message);
 
   useEffect(() => {
