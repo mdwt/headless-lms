@@ -70,6 +70,14 @@ describe('asset wire schemas', () => {
     expect(AssetsQuery.safeParse({ downloadable: 'maybe' }).success).toBe(false);
   });
 
+  it('take a delivery of file or hls and no other value', () => {
+    expect(AssetsQuery.parse({ delivery: 'file' })).toMatchObject({ delivery: 'file' });
+    expect(AssetsQuery.parse({ delivery: 'hls' })).toMatchObject({ delivery: 'hls' });
+    expect(AssetsQuery.parse({})).not.toHaveProperty('delivery');
+    expect(AssetsQuery.safeParse({ delivery: 'dash' }).success).toBe(false);
+    expect(AssetsQuery.safeParse({ delivery: '' }).success).toBe(false);
+  });
+
   it('accept any content type for an upload', () => {
     const accepts = (contentType: string) =>
       RequestUpload.safeParse({ filename: 'me', contentType, source: 'member' }).success;

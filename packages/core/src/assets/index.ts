@@ -30,6 +30,7 @@ export type {
   ReadyFile,
 } from './ports.js';
 export {
+  STORAGE_HOST,
   createAssetLinks,
   createFileUrls,
   publicImageKey,

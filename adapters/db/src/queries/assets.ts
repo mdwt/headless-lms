@@ -1,9 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
-import type {
-  AssetLinks,
-  AssetScope,
-  AssetsQueries,
-  AssetsService,
+import {
+  STORAGE_HOST,
+  type AssetLinks,
+  type AssetScope,
+  type AssetsQueries,
+  type AssetsService,
 } from "@headless-lms/core/assets";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -121,6 +122,10 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     if (query.downloadable) {
       conditions.push(sql`a.status = 'ready' and a.source = 'library'
         and (a.kind <> 'video' or a.host = any(${textArray(this.ports.links.downloadableHosts())}))`);
+    }
+    if (query.delivery) {
+      const streamed = sql`(a.kind = 'video' and a.source = 'library' and a.host <> ${STORAGE_HOST})`;
+      conditions.push(query.delivery === "hls" ? streamed : sql`not ${streamed}`);
     }
     const search = query.search?.trim();
     if (search) {

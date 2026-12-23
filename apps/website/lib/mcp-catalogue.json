@@ -1356,7 +1356,7 @@
     {
       "name": "list_assets",
       "title": "List assets",
-      "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. status is pending until the file has arrived, processing while a video is being encoded, ready, or failed with failureReason. delivery says how url plays: file for the file itself, hls for the HLS manifest of a streamed video. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member), contentId, or downloadable: true for the files a download or event can use. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
+      "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. status is pending until the file has arrived, processing while a video is being encoded, ready, or failed with failureReason. delivery says how url plays: file for the file itself, hls for the HLS manifest of a streamed video. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member), contentId, downloadable: true for the files a download or event can use, or delivery (file or hls). Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1409,6 +1409,12 @@
           "type": "true",
           "required": false,
           "description": "`true` keeps the files that have a `downloadUrl`: the ready library files, without the videos whose video host has no file to hand out. These are the files a download or an event can use. `true` is the only value; leave it out to list every file."
+        },
+        {
+          "name": "delivery",
+          "type": "\"file\" | \"hls\"",
+          "required": false,
+          "description": "Keeps files by how they are handed out, whatever their `status`. `file`: as the file itself, which is every file except a library video on a video host. `hls`: as an HLS manifest, which is a library video on a video host. Leave it out to list both."
         }
       ]
     },

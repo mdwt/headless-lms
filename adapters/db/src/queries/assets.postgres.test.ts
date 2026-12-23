@@ -626,6 +626,106 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       expect(new Set(listed).size).toBe(5);
     });
 
+    describe("the delivery filter", () => {
+      const kept = genId("asset");
+      const clip = genId("asset");
+      let reads: DrizzleAssetsQueries;
+      const listed = (query: Partial<AssetsQuery>) =>
+        reads.listAssets({ page: 1, pageSize: 20, ...query }, asStudio);
+      const filenames = async (query: Partial<AssetsQuery>) =>
+        (await listed(query)).rows.map((row) => row.filename);
+
+      beforeAll(async () => {
+        reads = new DrizzleAssetsQueries(drizzle(pool), {
+          links: { ...links, downloadableHosts: () => ["storage", "mediaconvert"] },
+          uses: { assetUses: async () => [] },
+        });
+        const video = { contentType: "video/mp4", kind: "video", uploadedBy: sarah } as const;
+        await asset(studio, kept, {
+          ...video,
+          filename: "kept.mp4",
+          host: "mediaconvert",
+          key: "uid_4",
+          createdAt: "2026-11-11T09:00:00Z",
+        });
+        await asset(studio, clip, {
+          ...video,
+          filename: "clip.mp4",
+          source: "member",
+          createdAt: "2026-11-12T09:00:00Z",
+        });
+      });
+
+      afterAll(async () => {
+        await pool.query("delete from assets where org_id = $1 and id = any($2)", [
+          studio,
+          [kept, clip],
+        ]);
+      });
+
+      it("delivery=file lists every file but the library videos on a video host", async () => {
+        expect(await filenames({ delivery: "file" })).toEqual([
+          "pending.png",
+          "slides.pdf",
+          "guide.pdf",
+          "badge.png",
+          "banner.png",
+          "stored.mp4",
+        ]);
+        expect(await filenames({ delivery: "file", kind: "video" })).toEqual(["stored.mp4"]);
+        expect(await filenames({ delivery: "file", source: "member" })).toEqual([
+          "clip.mp4",
+          "portrait.png",
+        ]);
+      });
+
+      it("delivery=hls lists the library videos on a video host", async () => {
+        expect(await filenames({ delivery: "hls" })).toEqual([
+          "kept.mp4",
+          "encoding.mp4",
+          "streamed.mp4",
+        ]);
+        expect(await filenames({ delivery: "hls", kind: "image" })).toEqual([]);
+        expect(await filenames({ delivery: "hls", source: "member" })).toEqual([]);
+      });
+
+      it("agrees with the delivery of every row that has a link", async () => {
+        const all = (await listed({})).rows.filter((row) => row.delivery !== null);
+        const linked = async (delivery: "file" | "hls") =>
+          (await listed({ delivery })).rows.filter((row) => row.delivery !== null);
+
+        expect(await linked("file")).toEqual(all.filter((row) => row.delivery === "file"));
+        expect(await linked("hls")).toEqual(all.filter((row) => row.delivery === "hls"));
+      });
+
+      it("combines with downloadable=true", async () => {
+        expect(await filenames({ downloadable: true })).toContain("kept.mp4");
+        expect(await filenames({ downloadable: true, delivery: "file" })).toEqual([
+          "slides.pdf",
+          "guide.pdf",
+          "badge.png",
+          "banner.png",
+          "stored.mp4",
+        ]);
+        expect(await filenames({ downloadable: true, delivery: "hls" })).toEqual(["kept.mp4"]);
+      });
+
+      it("keeps pages and totals right", async () => {
+        const pages = await Promise.all(
+          [1, 2, 3].map((page) =>
+            listed({ downloadable: true, delivery: "file", page, pageSize: 2 }),
+          ),
+        );
+
+        expect(pages.map((page) => [page.total, page.rows.length])).toEqual([
+          [5, 2],
+          [5, 2],
+          [5, 1],
+        ]);
+        expect(new Set(pages.flatMap((page) => page.rows.map((row) => row.id))).size).toBe(5);
+      });
+    });
+
     it("getAsset returns the same fields as the list", async () => {
       for (const id of [studioFiles.streamed, studioFiles.encoding, studioFiles.banner]) {
         const found = await queries.getAsset(id, asStudio);

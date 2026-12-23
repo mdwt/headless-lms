@@ -17,11 +17,14 @@ import type { Asset, AssetUse, ListParams, Paginated, UploadTicket } from "@/lib
  */
 export async function listAssetsAction(
   params: ListParams,
-  options: { contentId?: string; downloadable?: true } = {},
+  options: { contentId?: string; downloadable?: true; delivery?: "file" | "hls" } = {},
 ): Promise<Paginated<Asset> | Refusal> {
-  const { contentId, downloadable } = options;
+  const { contentId, downloadable, delivery } = options;
   return refusableValue(async () =>
-    Assets.listAssets({ ...assetsQuery(params), contentId, downloadable }, await authHeaders()),
+    Assets.listAssets(
+      { ...assetsQuery(params), contentId, downloadable, delivery },
+      await authHeaders(),
+    ),
   );
 }
 

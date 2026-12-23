@@ -2,6 +2,8 @@ import { describeError, noopLogger } from '../shared/logger.js';
 import type { Logger, ObjectStorage, VideoHost, VideoPlayback } from '../shared/ports.js';
 import { PUBLIC_PREFIX } from '../types/index.js';
 
+export const STORAGE_HOST = 'storage';
+
 /** Public storage URLs for public images: a profile photo, or the thumbnail or cover of a
  *  published item. Every other file a response refers to carries a signed link from
  *  `AssetLinks`. */

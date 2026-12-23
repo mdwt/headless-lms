@@ -35,6 +35,7 @@ export function AssetPickerDialog({
   open,
   kind,
   downloadable,
+  delivery,
   onOpenChange,
   onSelect,
   contentId,
@@ -42,6 +43,7 @@ export function AssetPickerDialog({
   open: boolean;
   kind?: AssetKind;
   downloadable?: true;
+  delivery?: "file" | "hls";
   onOpenChange: (open: boolean) => void;
   onSelect: (asset: Asset) => void;
   contentId?: string;
@@ -69,7 +71,7 @@ export function AssetPickerDialog({
     }
   }
 
-  const requestKey = `${opening.count}|${kind}|${downloadable}|${debounced}|${page}|${pageSize}`;
+  const requestKey = `${opening.count}|${kind}|${downloadable}|${delivery}|${debounced}|${page}|${pageSize}`;
   const loading = open && result?.key !== requestKey;
   const rows = result?.rows ?? [];
   const total = result?.total ?? 0;
@@ -94,7 +96,7 @@ export function AssetPickerDialog({
         search: debounced || undefined,
         filters: kind ? { kind: [kind] } : undefined,
       },
-      { contentId, downloadable },
+      { contentId, downloadable, delivery },
     )
       .then((res) => {
         if (cancelled) return;
@@ -113,7 +115,7 @@ export function AssetPickerDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, kind, downloadable, debounced, page, pageSize, requestKey, contentId]);
+  }, [open, kind, downloadable, delivery, debounced, page, pageSize, requestKey, contentId]);
 
   const noun = kind ? KIND_LABEL[kind] : "file";
 

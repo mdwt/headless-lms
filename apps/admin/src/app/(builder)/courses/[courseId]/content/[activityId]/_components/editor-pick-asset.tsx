@@ -19,6 +19,8 @@ import type { EditorMediaKind, UploadedEditorFile } from "@headless-lms/editor";
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
 import type { Asset } from "@/lib/api/types";
 
+import { pickFilters } from "./editor-pick-filters";
+
 interface PickRequest {
   kind: EditorMediaKind;
   resolve: (file: UploadedEditorFile | null) => void;
@@ -65,12 +67,10 @@ export function useAssetPicker(contentId: string): {
     [settle],
   );
 
-  const kind = request?.kind ?? "image";
   const picker = (
     <AssetPickerDialog
       open={!!request}
-      kind={kind === "file" ? undefined : kind}
-      downloadable={kind === "file" ? true : undefined}
+      {...pickFilters(request?.kind ?? "image")}
       onOpenChange={(open) => {
         if (!open) settle(null);
       }}

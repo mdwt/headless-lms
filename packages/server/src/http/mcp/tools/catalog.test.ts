@@ -171,9 +171,12 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_assets',
-    args: { kind: 'video', downloadable: 'true' },
+    args: { kind: 'video', downloadable: 'true', delivery: 'file' },
     service: 'queries.assets.listAssets',
-    expected: [{ page: 1, pageSize: 20, kind: 'video', downloadable: true }, OWNER],
+    expected: [
+      { page: 1, pageSize: 20, kind: 'video', downloadable: true, delivery: 'file' },
+      OWNER,
+    ],
     returns: {
       rows: [
         {

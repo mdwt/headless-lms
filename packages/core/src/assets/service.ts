@@ -35,14 +35,12 @@ import type {
   PendingUpload,
   ReadyFile,
 } from './ports.js';
-import { publicImageKey, publicImagePrefix } from './file-urls.js';
+import { STORAGE_HOST, publicImageKey, publicImagePrefix } from './file-urls.js';
 import { describeError, noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
 import { inUseMessage } from './uses.js';
 
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
-
-const STORAGE_HOST = 'storage';
 
 const MINUTE_MS = 60_000;
 const LATE_UPLOAD_GRACE_MS = 24 * 60 * MINUTE_MS;

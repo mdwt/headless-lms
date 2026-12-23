@@ -271,6 +271,7 @@ export const assetsQuerySchema = z
     source: assetSourceSchema.optional(),
     contentId: idSchema.optional(),
     downloadable: z.literal(true).optional(),
+    delivery: videoDeliverySchema.optional(),
   })
   .strict();
 export type AssetsQuery = z.infer<typeof assetsQuerySchema>;
