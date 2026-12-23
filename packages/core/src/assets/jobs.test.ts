@@ -10,12 +10,13 @@ import {
 
 const refreshDueVideos = vi.fn(async (_now: Date) => ({ refreshed: 0, failed: 0 }));
 const reportVideoUsage = vi.fn(async (_now: Date) => ({ reported: 0, failed: 0 }));
+const removeVideos = vi.fn(async () => ({ removed: 0, failed: 0 }));
 
 describe('assets jobs', () => {
   it('sweeps the unattached uploads of every org at the firing time, every hour', async () => {
     const removeUnattached = vi.fn(async () => 0);
     const [job] = assetsJobs({
-      assets: { removeUnattached, refreshDueVideos, reportVideoUsage },
+      assets: { removeUnattached, refreshDueVideos, reportVideoUsage, removeVideos },
       orgs: { orgIds: async () => ['org_1', 'org_2'] },
     });
     const startedAt = new Date('2026-11-05T07:00:01.000Z');
@@ -42,7 +43,7 @@ describe('assets jobs', () => {
     });
     const { logger, entries } = createCapturingLogger();
     const [job] = assetsJobs({
-      assets: { removeUnattached, refreshDueVideos, reportVideoUsage },
+      assets: { removeUnattached, refreshDueVideos, reportVideoUsage, removeVideos },
       orgs: { orgIds: async () => ['org_1', 'org_2'] },
       logger,
     });
@@ -59,7 +60,7 @@ describe('assets jobs', () => {
   it('the refresh job passes the fire time to refreshDueVideos', async () => {
     const orgIds = vi.fn(async () => ['org_1']);
     const jobs = assetsJobs({
-      assets: { removeUnattached: async () => 0, refreshDueVideos, reportVideoUsage },
+      assets: { removeUnattached: async () => 0, refreshDueVideos, reportVideoUsage, removeVideos },
       orgs: { orgIds },
     });
     const startedAt = new Date('2026-12-23T12:01:00.400Z');
@@ -81,7 +82,7 @@ describe('assets jobs', () => {
   it('the usage job passes the fire time to reportVideoUsage', async () => {
     const orgIds = vi.fn(async () => ['org_1']);
     const jobs = assetsJobs({
-      assets: { removeUnattached: async () => 0, refreshDueVideos, reportVideoUsage },
+      assets: { removeUnattached: async () => 0, refreshDueVideos, reportVideoUsage, removeVideos },
       orgs: { orgIds },
     });
     const startedAt = new Date('2026-12-24T14:00:00.400Z');
@@ -100,6 +101,7 @@ describe('assets jobs', () => {
         removeUnattached: async () => 0,
         refreshDueVideos,
         reportVideoUsage: async () => ({ reported: 4, failed: 2 }),
+        removeVideos,
       },
       orgs: { orgIds: async () => [] },
     });

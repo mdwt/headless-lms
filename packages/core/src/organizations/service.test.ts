@@ -13,6 +13,7 @@ import type {
 import type { Invite, Organization, OrgUser } from './model.js';
 import type { StoredOrgRole } from './org-roles.js';
 import type { AssignmentRow } from './effective-permissions.js';
+import type { LibraryVideos } from '../assets/index.js';
 import type { IdentityService } from '../identity/index.js';
 import type { NewDomainEvent } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
@@ -144,7 +145,14 @@ function store(
       orgs.set(id, updated);
       return updated;
     },
-    delete: async (id) => orgs.get(id)!,
+    delete: async (id) => {
+      const org = orgs.get(id);
+      if (!org) {
+        throw new Error('failed to delete organization');
+      }
+      orgs.delete(id);
+      return org;
+    },
     findById: async (id) => orgs.get(id) ?? null,
     listIds: async () => [...orgs.keys()],
     findByExternalId: async (id) => [...orgs.values()].find((o) => o.externalId === id) ?? null,
@@ -617,6 +625,10 @@ function store(
   });
   const send = vi.fn(async () => {});
   const images = { syncPublicImages: vi.fn(async () => {}) };
+  const videos = {
+    libraryVideos: vi.fn<LibraryVideos['libraryVideos']>(async () => []),
+    scheduleVideoRemoval: vi.fn<LibraryVideos['scheduleVideoRemoval']>(async () => {}),
+  };
   const sessions = {
     stampActiveOrganization: vi.fn(async () => true),
     confirmEmail: vi.fn(async () => {}),
@@ -629,6 +641,7 @@ function store(
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
     }),
     images,
+    videos,
     uow,
     orgAdmin: () => orgAdmin,
     sessions: () => sessions,
@@ -683,6 +696,7 @@ function store(
     orgUsers,
     people,
     images,
+    videos,
     sessions,
     events,
     orgAdmin,
@@ -752,6 +766,51 @@ describe('displayNames', () => {
 
     expect(Object.keys(names)).toEqual([s.james.orgUser.id]);
     expect(names[s.james.orgUser.id]).toBeTruthy();
+  });
+});
+
+describe('deleteOrganization', () => {
+  const VIDEOS = [
+    { host: 'mux', key: 'upl_1' },
+    { host: 'storage', key: `org/${ORG}/video/asset_1/lesson-1.mp4` },
+  ];
+
+  it('reads the library videos before the row goes and hands them over once it is gone', async () => {
+    const steps: string[] = [];
+    const deletedEvents = () => w.events.filter((e) => e.type === 'organization.deleted').length;
+    w.videos.libraryVideos.mockImplementation(async (orgId) => {
+      steps.push(`read ${orgId}, org there: ${w.orgs.has(ORG)}`);
+      return VIDEOS;
+    });
+    w.videos.scheduleVideoRemoval.mockImplementation(async (orgId) => {
+      steps.push(`remove ${orgId}, org there: ${w.orgs.has(ORG)}, saved: ${deletedEvents()}`);
+    });
+
+    expect((await w.service.deleteOrganization(ORG)).id).toBe(ORG);
+
+    expect(steps).toEqual([
+      `read ${ORG}, org there: true`,
+      `remove ${ORG}, org there: false, saved: 1`,
+    ]);
+    expect(w.videos.scheduleVideoRemoval.mock.calls).toEqual([[ORG, VIDEOS]]);
+  });
+
+  it('removes no video when the organization is not deleted', async () => {
+    const failing = await world({ failAppendTypes: ['organization.deleted'] });
+    failing.w.videos.libraryVideos.mockResolvedValue(VIDEOS);
+
+    await expect(failing.w.service.deleteOrganization(ORG)).rejects.toThrow('outbox failed');
+
+    expect(failing.w.orgs.has(ORG)).toBe(true);
+    expect(failing.w.videos.scheduleVideoRemoval).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing when the videos cannot be read', async () => {
+    w.videos.libraryVideos.mockRejectedValue(new Error('connection terminated'));
+
+    await expect(w.service.deleteOrganization(ORG)).rejects.toThrow('connection terminated');
+
+    expect(w.orgs.has(ORG)).toBe(true);
   });
 });
 

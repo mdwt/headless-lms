@@ -39,6 +39,19 @@ export interface AssetFiles {
   syncPublicImages(orgId: string, ownerId: string, assetIds: readonly string[]): Promise<void>;
 }
 
+export interface LibraryVideo {
+  host: string;
+  key: string;
+}
+
+export interface LibraryVideos {
+  /** Where each library video of the org is kept, whatever its status, storage included. */
+  libraryVideos(orgId: string): Promise<LibraryVideo[]>;
+  /** Schedules the removal of these videos at their hosts, for an org whose rows are gone. Does
+   *  not throw: the videos whose removal could not be scheduled are logged with host and key. */
+  scheduleVideoRemoval(orgId: string, videos: readonly LibraryVideo[]): Promise<void>;
+}
+
 export type PendingUpload = { asset: Asset; uploadUrl: string; expiresInSeconds: number } & (
   | { protocol: 'put'; method: 'PUT'; headers: Record<string, string> }
   | { protocol: 'chunked-put'; chunkSize: number }
@@ -52,13 +65,17 @@ export type PendingUpload = { asset: Asset; uploadUrl: string; expiresInSeconds:
 );
 
 export interface AssetsService
-  extends MemberImageReader, MemberUploadReader, LibraryAssetReader, AssetFiles {
+  extends MemberImageReader, MemberUploadReader, LibraryAssetReader, AssetFiles, LibraryVideos {
   requestUpload(input: RequestUploadInput, actor: Actor): Promise<PendingUpload>;
   confirm(id: string, actor: Actor): Promise<Asset>;
   remove(id: string, actor: Actor): Promise<void>;
   assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
   auditVideoHosts(): Promise<void>;
+  removeVideos(
+    orgId: string,
+    videos: readonly LibraryVideo[],
+  ): Promise<{ removed: number; failed: number }>;
   refreshVideo(orgId: string, assetId: string, hostId?: string): Promise<Asset | null>;
   videoNotification(hostId: string, request: VideoNotificationRequest): Promise<void>;
   refreshDueVideos(now: Date): Promise<{ refreshed: number; failed: number }>;
@@ -100,6 +117,7 @@ export interface AssetsRepository {
   delete(orgId: string, id: string): Promise<Asset | null>;
   listMemberUploadsBefore(orgId: string, before: Date): Promise<Asset[]>;
   heldKeys(orgId: string, keys: string[]): Promise<string[]>;
+  libraryVideos(orgId: string): Promise<LibraryVideo[]>;
   hostCounts(): Promise<{ host: string; count: number }[]>;
   markChecked(orgId: string, id: string, at: Date): Promise<void>;
   startProcessing(

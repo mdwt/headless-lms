@@ -55,6 +55,7 @@ const assets = new AssetsServiceImpl({
   content: () => ({ contentTypeOf: async () => null }),
   usage: () => [],
   uses: () => ({ assetUses: async () => [] }),
+  scheduler: { at: async () => {} },
   memberImageMaxBytes: 1000,
   memberFileMaxBytes: 4000,
 });

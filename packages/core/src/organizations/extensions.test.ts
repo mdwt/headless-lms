@@ -118,6 +118,7 @@ function service(storedRoles: StoredOrgRole[] = []) {
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
     }),
     images: { syncPublicImages: async () => {} },
+    videos: { libraryVideos: async () => [], scheduleVideoRemoval: async () => {} },
     uow,
     orgAdmin: () => {
       throw new Error('not used');

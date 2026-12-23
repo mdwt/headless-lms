@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { createDb, schema } from '@headless-lms/adapter-db';
-import type { ObjectStorage, VideoHost, VideoStatus } from '@headless-lms/core/shared/ports';
+import { InlineAutomationEngine } from '@headless-lms/adapter-defaults/workflows';
+import type {
+  JsonValue,
+  ObjectStorage,
+  ScheduledJob,
+  VideoHost,
+  VideoStatus,
+} from '@headless-lms/core/shared/ports';
 import {
   buildContainer,
   type AdapterOverrides,
@@ -205,6 +212,46 @@ describe.skipIf(!url)('the wired video hosts, on Postgres', () => {
     await expect(register(container, true)).rejects.toThrow(
       'The video host did not take the upload',
     );
+  });
+
+  it('deleting an organization removes its videos at their hosts by a job', async () => {
+    const scheduled: { job: string; payload: JsonValue }[] = [];
+    let handlers: ScheduledJob[] = [];
+    class RecordingEngine extends InlineAutomationEngine {
+      override registerJobs(jobs: ScheduledJob[]): void {
+        handlers = jobs;
+      }
+      override async at(job: string, _runAt: Date, _key: string, payload: JsonValue) {
+        scheduled.push({ job, payload });
+      }
+    }
+    const removed: string[] = [];
+    const remove = (host: string) => async (key: string) => {
+      removed.push(`${host} ${key}`);
+    };
+    const container = await build({
+      storage: { ...storage, remove: remove('storage') },
+      video: { ...fakeHost('mux'), remove: remove('mux') },
+      workflows: new RecordingEngine(),
+    });
+    const [org] = await db
+      .insert(schema.organizations)
+      .values({ name: 'Closing', slug: `closing-${tag}`, createdBy: userId })
+      .returning();
+    const actor = container.organizations.systemActor(org!.id);
+    const lesson = { filename: 'intro.mp4', contentType: 'video/mp4', size: 5000 };
+    const hosted = await container.assets.requestUpload(lesson, actor);
+    const file = await container.assets.requestUpload({ ...lesson, asFile: true }, actor);
+
+    await container.organizations.deleteOrganization(org!.id);
+
+    expect(removed).toEqual([]);
+    expect(scheduled.map(({ job }) => job)).toEqual(['assets.videos.remove']);
+    const [{ job, payload }] = scheduled as [{ job: string; payload: JsonValue }];
+    await handlers
+      .find((handler) => handler.job === job)!
+      .run(payload, { id: 'f', startedAt: new Date() });
+    expect(removed.sort()).toEqual([`mux ${hosted.asset.key}`, `storage ${file.asset.key}`]);
   });
 
   it('a wired host that fails its check fails the audit, active or not', async () => {

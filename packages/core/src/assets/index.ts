@@ -9,6 +9,7 @@ export { assetEvents } from './events.js';
 export {
   UPLOADS_REMOVE_UNATTACHED_JOB,
   VIDEOS_REFRESH_JOB,
+  VIDEOS_REMOVE_JOB,
   VIDEOS_REPORT_USAGE_JOB,
   assetsJobs,
   assetsRecurringJobs,
@@ -21,6 +22,8 @@ export type {
   AssetsRepository,
   ContentTypeReader,
   LibraryAssetReader,
+  LibraryVideo,
+  LibraryVideos,
   MemberImageReader,
   MemberUpload,
   MemberUploadReader,

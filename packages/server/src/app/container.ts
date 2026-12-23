@@ -433,6 +433,7 @@ export async function buildContainer(
     content: () => content,
     usage: () => [content, discussion, identity],
     uses: () => content,
+    scheduler: automationEngine,
     memberImageMaxBytes: config.memberImageMaxBytes,
     memberFileMaxBytes: config.memberFileMaxBytes,
     logger: assetsLogger,
@@ -501,6 +502,7 @@ export async function buildContainer(
     people: identity,
     content: () => content,
     images: assets,
+    videos: assets,
     uow: organizationsUow,
     orgAdmin: () => {
       if (!orgAdminRef.current) {

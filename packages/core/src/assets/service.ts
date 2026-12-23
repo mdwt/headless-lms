@@ -3,6 +3,7 @@ import {
   VideoUploadRefusedError,
   type Logger,
   type ObjectStorage,
+  type Scheduler,
   type UploadInstruction,
   type VideoHost,
   type VideoNotificationRequest,
@@ -30,6 +31,7 @@ import type {
   AssetsService,
   AssetsUnitOfWork,
   ContentTypeReader,
+  LibraryVideo,
   MemberUpload,
   OrgVideoUsage,
   PendingUpload,
@@ -38,6 +40,7 @@ import type {
 import { STORAGE_HOST, publicImageKey, publicImagePrefix } from './file-urls.js';
 import { describeError, noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
+import { VIDEOS_REMOVE_JOB } from './jobs.js';
 import { inUseMessage } from './uses.js';
 
 const UNATTACHED_UPLOAD_GRACE_MS = 60 * 60 * 1000;
@@ -47,6 +50,10 @@ const LATE_UPLOAD_GRACE_MS = 24 * 60 * MINUTE_MS;
 const DUE_VIDEOS_PER_HOST = 100;
 const REFRESHES_IN_FLIGHT = 5;
 const REFRESH_BUDGET_MS = 40_000;
+
+const VIDEOS_PER_REMOVAL = 200;
+const REMOVALS_IN_FLIGHT = 5;
+const REMOVAL_DELAY_MS = 10_000;
 
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const USAGE_DAY_GRACE_MS = DAY_MS / 2;
@@ -177,6 +184,7 @@ export type AssetsServiceParams = {
   content: () => ContentTypeReader;
   usage: () => AssetUsageReader[];
   uses: () => AssetUseReader;
+  scheduler: Pick<Scheduler, 'at'>;
   memberImageMaxBytes: number;
   memberFileMaxBytes: number;
   /** Lifetime of a file link, seconds, from when the read signs it. */
@@ -192,6 +200,7 @@ export class AssetsServiceImpl implements AssetsService {
   private readonly content: () => ContentTypeReader;
   private readonly usage: () => AssetUsageReader[];
   private readonly uses: () => AssetUseReader;
+  private readonly scheduler: Pick<Scheduler, 'at'>;
   private readonly memberImageMaxBytes: number;
   private readonly memberFileMaxBytes: number;
   private readonly logger: Logger;
@@ -225,6 +234,7 @@ export class AssetsServiceImpl implements AssetsService {
     this.content = params.content;
     this.usage = params.usage;
     this.uses = params.uses;
+    this.scheduler = params.scheduler;
     this.memberImageMaxBytes = params.memberImageMaxBytes;
     this.memberFileMaxBytes = params.memberFileMaxBytes;
     this.logger = params.logger ?? noopLogger;
@@ -484,6 +494,58 @@ export class AssetsServiceImpl implements AssetsService {
 
   private downloadable(asset: Asset): boolean {
     return !isLibraryVideo(asset) || this.hosts.get(asset.host)?.download !== undefined;
+  }
+
+  libraryVideos(orgId: string): Promise<LibraryVideo[]> {
+    return this.repo.libraryVideos(orgId);
+  }
+
+  async scheduleVideoRemoval(orgId: string, videos: readonly LibraryVideo[]): Promise<void> {
+    const left: LibraryVideo[] = [];
+    let error: unknown;
+    for (let first = 0; first < videos.length; first += VIDEOS_PER_REMOVAL) {
+      const chunk = videos
+        .slice(first, first + VIDEOS_PER_REMOVAL)
+        .map(({ host, key }) => ({ host, key }));
+      try {
+        await this.scheduler.at(
+          VIDEOS_REMOVE_JOB,
+          new Date(Date.now() + REMOVAL_DELAY_MS),
+          `${orgId}:${first / VIDEOS_PER_REMOVAL}`,
+          { orgId, videos: chunk },
+        );
+      } catch (err) {
+        left.push(...chunk);
+        error = err;
+      }
+    }
+    if (left.length > 0) {
+      this.logger.error('videos left at their hosts — their removal could not be scheduled', {
+        orgId,
+        videos: left,
+        error: describeError(error),
+      });
+    }
+  }
+
+  async removeVideos(
+    orgId: string,
+    videos: readonly LibraryVideo[],
+  ): Promise<{ removed: number; failed: number }> {
+    let started = 0;
+    let removed = 0;
+    let failed = 0;
+    const work = async () => {
+      while (started < videos.length) {
+        const { host, key } = videos[started++]!;
+        const outcome = await this.removeAtHost({ orgId, host, key });
+        removed += outcome === 'removed' ? 1 : 0;
+        failed += outcome === 'failed' ? 1 : 0;
+      }
+    };
+    await Promise.all(Array.from({ length: REMOVALS_IN_FLIGHT }, work));
+    this.logger.info('videos of a deleted organization removed', { orgId, removed, failed });
+    return { removed, failed };
   }
 
   async auditVideoHosts(): Promise<void> {
@@ -1130,27 +1192,24 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   private async removeVideo(asset: Asset): Promise<void> {
-    const { orgId, id: assetId, host: hostId, key } = asset;
-    const host = this.hosts.get(hostId);
+    const { orgId, id: assetId, host, key } = asset;
+    await this.removeAtHost({ orgId, assetId, host, key });
+  }
+
+  private async removeAtHost(
+    video: LibraryVideo & { orgId: string; assetId?: string },
+  ): Promise<'removed' | 'left' | 'failed'> {
+    const host = this.hosts.get(video.host);
     if (!host) {
-      this.logger.warn('video left at a host that is not wired', {
-        orgId,
-        assetId,
-        host: hostId,
-        key,
-      });
-      return;
+      this.logger.warn('video left at a host that is not wired', { ...video });
+      return 'left';
     }
     try {
-      await host.remove(key);
+      await host.remove(video.key);
+      return 'removed';
     } catch (err) {
-      this.logger.error('video not removed at its host', {
-        orgId,
-        assetId,
-        host: hostId,
-        key,
-        error: describeError(err),
-      });
+      this.logger.error('video not removed at its host', { ...video, error: describeError(err) });
+      return 'failed';
     }
   }
 

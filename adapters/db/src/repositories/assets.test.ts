@@ -412,6 +412,28 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       }
     });
 
+    it("libraryVideos names the host and key of every library video of the org, in one order", async () => {
+      const emptied = genId("organization");
+      await pool.query(
+        `insert into organizations (id, name, slug, created_by)
+         select $1, 'French in 90 Days', $1, created_by from organizations where id = $2`,
+        [emptied, org],
+      );
+      const orgId = emptied;
+      const kept = [
+        await video({ orgId, status: "pending" }),
+        await video({ orgId, status: "failed", host: "mux" }),
+        await video({ orgId, status: "ready", host: "storage" }),
+      ];
+      await video({ orgId, host: "storage", source: "member" });
+      await video({ orgId, host: "storage", kind: "image", contentType: "image/png" });
+      await video({ orgId: otherOrg });
+
+      expect(await repo.libraryVideos(orgId)).toEqual(
+        kept.sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ host, key }) => ({ host, key })),
+      );
+    });
+
     it("findByHostKey finds the asset of any org by host and key", async () => {
       const key = prefixId("upload");
       const row = await video({ orgId: otherOrg, host: "mux", key });
@@ -591,6 +613,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
             content: unused,
             usage: unused,
             uses: unused,
+            scheduler: { at: async () => {} },
             memberImageMaxBytes: 1,
             memberFileMaxBytes: 1,
           });

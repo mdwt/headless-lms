@@ -308,6 +308,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       content: () => content,
       usage: () => [content, discussion, identity],
       uses: () => content,
+      scheduler: { at: async () => {} },
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
       hosts: [

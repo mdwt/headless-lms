@@ -80,6 +80,7 @@ const READS = [
   "hostCounts",
   "isBlocked",
   "latestMessageBody",
+  "libraryVideos",
   "listActivities",
   "listActivityAssetsForCourse",
   "listApps",

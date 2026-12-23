@@ -14,7 +14,12 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import type { AssetsRepository, AssetUsageReport, OrgVideoUsage } from "@headless-lms/core/assets";
+import type {
+  AssetsRepository,
+  AssetUsageReport,
+  LibraryVideo,
+  OrgVideoUsage,
+} from "@headless-lms/core/assets";
 import type { Asset, AssetKind, AssetSource, AssetStatus, Logger } from "@headless-lms/core/types";
 import { assets, assetUsageReports } from "../schema/assets.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
@@ -167,6 +172,14 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .from(assets)
       .where(and(eq(assets.orgId, orgId), inArray(assets.key, keys)));
     return rows.map((r) => r.key);
+  }
+
+  libraryVideos(orgId: string): Promise<LibraryVideo[]> {
+    return this.db
+      .select({ host: assets.host, key: assets.key })
+      .from(assets)
+      .where(and(eq(assets.orgId, orgId), eq(assets.kind, "video"), eq(assets.source, "library")))
+      .orderBy(asc(assets.id));
   }
 
   hostCounts(): Promise<{ host: string; count: number }[]> {

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createFileUrls } from './file-urls.js';
-import { assetsJobs, VIDEOS_REPORT_USAGE_JOB } from './jobs.js';
+import { assetsJobs, VIDEOS_REMOVE_JOB, VIDEOS_REPORT_USAGE_JOB } from './jobs.js';
 import { AssetsServiceImpl, firstOfDay, kindOf } from './service.js';
-import type { AssetsRepository, AssetsUnitOfWork } from './ports.js';
+import type { AssetsRepository, AssetsUnitOfWork, LibraryVideo } from './ports.js';
 import type { Asset } from './model.js';
 import {
   InvalidVideoNotificationError,
@@ -11,6 +11,7 @@ import {
   type NewDomainEvent,
   type ObjectStorage,
   type OutboxAppender,
+  type Scheduler,
   type VideoHost,
   type VideoNotification,
   type VideoStatus,
@@ -107,7 +108,12 @@ function storageHost(storage: ObjectStorage) {
 }
 
 function onStorageHost(storage: ObjectStorage) {
-  return { storage, hosts: [storageHost(storage)], activeHost: 'storage' };
+  return {
+    storage,
+    hosts: [storageHost(storage)],
+    activeHost: 'storage',
+    scheduler: { at: async () => {} },
+  };
 }
 
 function fakeRepo(referenced: Set<string> = new Set()) {
@@ -154,6 +160,11 @@ function fakeRepo(referenced: Set<string> = new Set()) {
     },
     async heldKeys(_orgId, keys) {
       return keys.filter((key) => assets.some((a) => a.key === key));
+    },
+    async libraryVideos(orgId) {
+      return assets
+        .filter((a) => a.orgId === orgId && a.kind === 'video' && a.source === 'library')
+        .map(({ host, key }) => ({ host, key }));
     },
     async hostCounts() {
       const counts = new Map<string, number>();
@@ -1860,6 +1871,195 @@ describe('library videos and their hosts', () => {
     expect(appended.map((e) => [e.type, (e.data as Asset).key])).toEqual([
       ['asset.deleted', 'asset:a1:p1'],
     ]);
+  });
+
+  describe('removing the videos of an organization', () => {
+    const at = vi.fn<Scheduler['at']>();
+    const keys = (from: number, count: number): LibraryVideo[] =>
+      Array.from({ length: count }, (_, i) => ({ host: 'cloudflare', key: `uid_${from + i}` }));
+
+    beforeEach(() => {
+      at.mockReset();
+      at.mockResolvedValue(undefined);
+    });
+
+    function removing() {
+      const { logger, entries } = createCapturingLogger();
+      const storage = fakeStorage();
+      const files = storageHost(storage);
+      const cloudflare = cloudflareHost();
+      const built = service({
+        storage,
+        hosts: [files, cloudflare],
+        activeHost: 'cloudflare',
+        scheduler: { at },
+        logger,
+      });
+      const [job] = assetsJobs({ assets: built.svc, orgs: { orgIds: async () => [] } }).filter(
+        ({ job }) => job === VIDEOS_REMOVE_JOB,
+      );
+      const run = (payload: unknown) =>
+        job!.run(payload as never, { id: 'f', startedAt: new Date() });
+      return { ...built, files, cloudflare, entries, run };
+    }
+
+    it('names the host and key of every library video of the org, whatever its status', async () => {
+      const { svc, assets } = removing();
+      const stored = 'org/org_1/video/asset_5/lesson-1.mp4';
+      assets.push(
+        video({ id: 'asset_1', key: 'uid_1', status: 'pending' }),
+        video({ id: 'asset_2', key: 'uid_2', status: 'processing' }),
+        video({ id: 'asset_3', key: 'uid_3', status: 'failed' }),
+        video({ id: 'asset_4', key: 'upl_1', host: 'mux' }),
+        video({ id: 'asset_5', key: stored, host: 'storage' }),
+        video({ id: 'asset_6', key: 'member', host: 'storage', source: 'member' }),
+        video({ id: 'asset_7', key: 'image', host: 'storage', kind: 'image' }),
+        video({ id: 'asset_8', key: 'uid_8', orgId: 'org_2' }),
+      );
+
+      expect(await svc.libraryVideos('org_1')).toEqual([
+        { host: 'cloudflare', key: 'uid_1' },
+        { host: 'cloudflare', key: 'uid_2' },
+        { host: 'cloudflare', key: 'uid_3' },
+        { host: 'mux', key: 'upl_1' },
+        { host: 'storage', key: stored },
+      ]);
+    });
+
+    it('schedules at most 200 videos a run, each run under a key of its own', async () => {
+      const { svc, cloudflare } = removing();
+      const videos = keys(0, 401);
+
+      await svc.scheduleVideoRemoval('org_1', videos);
+
+      expect(at.mock.calls.map(([job, , key, payload]) => [job, key, payload])).toEqual([
+        ['assets.videos.remove', 'org_1:0', { orgId: 'org_1', videos: videos.slice(0, 200) }],
+        ['assets.videos.remove', 'org_1:1', { orgId: 'org_1', videos: videos.slice(200, 400) }],
+        ['assets.videos.remove', 'org_1:2', { orgId: 'org_1', videos: videos.slice(400) }],
+      ]);
+      for (const [, runAt] of at.mock.calls) {
+        expect(runAt.getTime()).toBeGreaterThan(NOW.getTime());
+        expect(runAt.getTime()).toBeLessThanOrEqual(NOW.getTime() + 60_000);
+      }
+      expect(cloudflare.remove).not.toHaveBeenCalled();
+    });
+
+    it('schedules nothing for an org without videos', async () => {
+      const { svc, entries } = removing();
+
+      await svc.scheduleVideoRemoval('org_1', []);
+
+      expect(at).not.toHaveBeenCalled();
+      expect(entries).toEqual([]);
+    });
+
+    it('logs once every host and key whose removal could not be scheduled, and does not throw', async () => {
+      const { svc, entries } = removing();
+      const videos = keys(0, 600);
+      at.mockRejectedValueOnce(new Error('hatchet down'))
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('hatchet down'));
+
+      await expect(svc.scheduleVideoRemoval('org_1', videos)).resolves.toBeUndefined();
+
+      expect(at).toHaveBeenCalledTimes(3);
+      expect(entries).toEqual([
+        expect.objectContaining({
+          level: 'error',
+          meta: {
+            orgId: 'org_1',
+            videos: [...videos.slice(0, 200), ...videos.slice(400)],
+            error: 'hatchet down',
+          },
+        }),
+      ]);
+    });
+
+    it('the job removes each video at its own host', async () => {
+      const { run, files, cloudflare, entries } = removing();
+
+      await run({
+        orgId: 'org_1',
+        videos: [
+          { host: 'cloudflare', key: 'uid_1' },
+          { host: 'storage', key: 'org/org_1/video/asset_5/lesson-1.mp4' },
+          { host: 'cloudflare', key: 'uid_2' },
+        ],
+      });
+
+      expect(cloudflare.remove.mock.calls).toEqual([['uid_1'], ['uid_2']]);
+      expect(files.remove.mock.calls).toEqual([['org/org_1/video/asset_5/lesson-1.mp4']]);
+      expect(entries.map(({ level, meta }) => [level, meta])).toEqual([
+        ['info', { orgId: 'org_1', removed: 3, failed: 0 }],
+      ]);
+    });
+
+    it('the job removes five videos at a time', async () => {
+      const { run, cloudflare } = removing();
+      let open = 0;
+      let most = 0;
+      cloudflare.remove.mockImplementation(async () => {
+        open += 1;
+        most = Math.max(most, open);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        open -= 1;
+      });
+
+      const done = run({ orgId: 'org_1', videos: keys(0, 12) });
+      await vi.advanceTimersByTimeAsync(100);
+      await done;
+
+      expect(most).toBe(5);
+      expect(cloudflare.remove).toHaveBeenCalledTimes(12);
+    });
+
+    it('a host that is not wired is a warning with the org, the host and the key', async () => {
+      const { run, cloudflare, entries } = removing();
+
+      await run({
+        orgId: 'org_1',
+        videos: [
+          { host: 'mux', key: 'upl_1' },
+          { host: 'cloudflare', key: 'uid_1' },
+        ],
+      });
+
+      expect(cloudflare.remove.mock.calls).toEqual([['uid_1']]);
+      expect(entries.filter((e) => e.level === 'warn').map((e) => e.meta)).toEqual([
+        { orgId: 'org_1', host: 'mux', key: 'upl_1' },
+      ]);
+    });
+
+    it('a remove that throws is logged, the rest go on, and the run fails at its end', async () => {
+      const { run, cloudflare, entries } = removing();
+      cloudflare.remove.mockImplementation(async (key) => {
+        if (key === 'uid_1') {
+          throw new Error('provider down');
+        }
+      });
+
+      await expect(run({ orgId: 'org_1', videos: keys(0, 8) })).rejects.toThrow(
+        '1 videos could not be removed at their hosts',
+      );
+
+      expect(cloudflare.remove).toHaveBeenCalledTimes(8);
+      expect(entries.filter((e) => e.level === 'error').map((e) => e.meta)).toEqual([
+        { orgId: 'org_1', host: 'cloudflare', key: 'uid_1', error: 'provider down' },
+      ]);
+    });
+
+    it('the job refuses a payload it did not schedule', async () => {
+      const { run, cloudflare } = removing();
+
+      for (const payload of [
+        null,
+        { orgId: 'org_1' },
+        { orgId: 'org_1', videos: [{ key: 'a' }] },
+      ]) {
+        await expect(run(payload)).rejects.toThrow('not a video removal payload');
+      }
+      expect(cloudflare.remove).not.toHaveBeenCalled();
+    });
   });
 
   describe('refreshing a video', () => {

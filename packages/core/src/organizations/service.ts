@@ -54,7 +54,7 @@ import { generateInviteToken, hashInviteToken } from '../shared/invite-token.js'
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { AuthHeaders, IdentityService, SessionAdmin } from '../identity/index.js';
-import type { AssetFiles } from '../assets/index.js';
+import type { AssetFiles, LibraryVideos } from '../assets/index.js';
 import { genId, prefixId } from '../shared/id.js';
 import { displayName } from '../shared/person-name.js';
 import { levelSchema } from '../types/schemas/organizations.js';
@@ -114,6 +114,7 @@ export type OrganizationServiceParams = {
   people: IdentityService;
   content: () => ContentItemReader;
   images: Pick<AssetFiles, 'syncPublicImages'>;
+  videos: LibraryVideos;
   uow: OrganizationsUnitOfWork;
   orgAdmin: () => OrgAdmin;
   sessions: () => SessionAdmin;
@@ -224,6 +225,7 @@ export class OrganizationServiceImpl implements OrganizationService {
   private readonly people: IdentityService;
   private readonly content: () => ContentItemReader;
   private readonly images: Pick<AssetFiles, 'syncPublicImages'>;
+  private readonly videos: LibraryVideos;
   private readonly uow: OrganizationsUnitOfWork;
   private readonly orgAdmin: () => OrgAdmin;
   private readonly sessions: () => SessionAdmin;
@@ -242,6 +244,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     this.people = params.people;
     this.content = params.content;
     this.images = params.images;
+    this.videos = params.videos;
     this.uow = params.uow;
     this.orgAdmin = params.orgAdmin;
     this.sessions = params.sessions;
@@ -340,6 +343,7 @@ export class OrganizationServiceImpl implements OrganizationService {
   }
 
   async deleteOrganization(id: string): Promise<Organization> {
+    const videos = await this.videos.libraryVideos(id);
     const deleted = await this.uow.run(async ({ organizations, outbox }) => {
       const deleted = await organizations.delete(id);
       await outbox.append([
@@ -348,6 +352,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       return deleted;
     });
     this.logger.info('organization deleted', { orgId: deleted.id });
+    await this.videos.scheduleVideoRemoval(deleted.id, videos);
     return deleted;
   }
 
