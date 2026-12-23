@@ -12,7 +12,11 @@ import { IDLE_UPLOAD, runUpload, type UploadRun } from "./run-upload";
 const file = new File(["x"], "clip.mp4", { type: "video/mp4" });
 const uploaded = { id: "ast_1", name: "clip.mp4" } as UploadedFile;
 
-async function run(handler: UploadHandler | null, from: UploadRun = IDLE_UPLOAD) {
+async function run(
+  handler: UploadHandler | null,
+  from: UploadRun = IDLE_UPLOAD,
+  signal: AbortSignal = new AbortController().signal,
+) {
   let state = from;
   const seen: UploadRun[] = [];
   const callbacks = { onUploadComplete: vi.fn(), onUploadError: vi.fn() };
@@ -25,6 +29,7 @@ async function run(handler: UploadHandler | null, from: UploadRun = IDLE_UPLOAD)
       seen.push(state);
     },
     callbacks,
+    signal,
   );
   return { result, state, seen, ...callbacks };
 }
@@ -59,6 +64,29 @@ describe("runUpload", () => {
 
     expect(shown(state)).toContain("Choose the file again to retry.");
     expect(toast.error.mock.calls).toEqual([["No room."]]);
+  });
+
+  it.each([
+    ["rejects", () => Promise.reject(new Error("cancelled"))],
+    ["resolves all the same", () => Promise.resolve(uploaded)],
+  ])("says nothing about a stopped upload whose host %s", async (_, outcome) => {
+    const controller = new AbortController();
+    const { result, state, onUploadComplete, onUploadError } = await run(
+      async (_file, { signal }) => {
+        expect(signal).toBe(controller.signal);
+        controller.abort();
+        return outcome();
+      },
+      IDLE_UPLOAD,
+      controller.signal,
+    );
+
+    expect(result).toBeUndefined();
+    expect(state).toEqual(IDLE_UPLOAD);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(onUploadComplete).not.toHaveBeenCalled();
+    expect(onUploadError).not.toHaveBeenCalled();
   });
 
   it("follows the progress and the stages, and ends idle with the file", async () => {

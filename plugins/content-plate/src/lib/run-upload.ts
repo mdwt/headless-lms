@@ -39,6 +39,7 @@ export async function runUpload(
   handler: UploadHandler | null,
   patch: (change: Partial<UploadRun>) => void,
   { onUploadComplete, onUploadError }: UploadCallbacks,
+  signal: AbortSignal,
 ): Promise<UploadedFile | undefined> {
   patch({
     isUploading: true,
@@ -60,13 +61,17 @@ export async function runUpload(
               processingPercent:
                 stage === "processing" && percent != null ? wholePercent(percent) : null,
             }),
+          signal,
         })
       : keepLocally(file);
+    if (signal.aborted) return undefined;
 
     patch({ uploadedFile });
     onUploadComplete?.(uploadedFile);
     return uploadedFile;
   } catch (cause) {
+    if (signal.aborted) return undefined;
+
     const error = getErrorMessage(cause);
     const notReady = uploadNotReady(cause);
     patch({ error, notReady });

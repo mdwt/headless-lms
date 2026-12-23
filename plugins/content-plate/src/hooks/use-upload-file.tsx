@@ -7,7 +7,7 @@
 // kept as a local object URL so the editor still works in demos — but nothing
 // is persisted.
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 import type { EditorMediaKind } from "@headless-lms/editor";
 
@@ -31,6 +31,7 @@ export type UploadHandler = (
     kind: EditorMediaKind;
     onProgress: (fraction: number) => void;
     onStage: (stage: UploadStage, percent?: number | null) => void;
+    signal: AbortSignal;
   },
 ) => Promise<UploadedFile>;
 
@@ -49,12 +50,16 @@ export function UploadProvider({
 export function useUploadFile(callbacks: UploadCallbacks = {}) {
   const handler = useContext(UploadContext);
   const [upload, setUpload] = useState<UploadRun>(IDLE_UPLOAD);
+  const running = useRef<AbortController | null>(null);
 
   function uploadFile(file: File, kind: EditorMediaKind) {
     const patch = (change: Partial<UploadRun>) =>
       setUpload((current) => ({ ...current, ...change }));
-    return runUpload(file, kind, handler, patch, callbacks);
+    running.current = new AbortController();
+    return runUpload(file, kind, handler, patch, callbacks, running.current.signal);
   }
 
-  return { ...upload, uploadFile };
+  const stopUpload = useCallback(() => running.current?.abort(), []);
+
+  return { ...upload, uploadFile, stopUpload };
 }

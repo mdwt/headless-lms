@@ -184,7 +184,7 @@ function MediaPlaceholderPopover({
 
   const multiple = getOption("multiple") ?? true;
 
-  const { isUploading, progress, uploadedFile, uploadFile, uploadingFile } = upload;
+  const { isUploading, progress, uploadedFile, uploadFile, uploadingFile, stopUpload } = upload;
 
   const pickAsset = usePickAsset();
 
@@ -236,6 +236,22 @@ function MediaPlaceholderPopover({
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReplaced]);
+
+  useEffect(
+    () => () => {
+      const isInUse = editor.api.some({
+        at: [],
+        match: (node) =>
+          node.placeholderId === id ||
+          (node.id === id && node.type === editor.getType(KEYS.placeholder)),
+      });
+      if (isInUse) return;
+
+      stopUpload();
+      api.placeholder.removeUploadingFile(id as string);
+    },
+    [api.placeholder, editor, id, stopUpload],
+  );
 
   /** Turn this placeholder into a real media node. One path for both sources:
    *  a fresh upload and an asset picked out of the host's library. */
