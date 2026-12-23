@@ -28,7 +28,6 @@ let requests: Seen[];
 let stored: Buffer;
 let answer: Answer;
 let pieceSize: number;
-let silent: boolean;
 
 class HttpXhr {
   upload: { onprogress: ((event: { loaded: number; total: number }) => void) | null } = {
@@ -101,9 +100,7 @@ class HttpXhr {
     for (let sent = 0; sent < data.length; sent += step) {
       const piece = data.subarray(sent, sent + step);
       outgoing.write(piece);
-      if (!silent) {
-        this.upload.onprogress?.({ loaded: sent + piece.length, total: data.length });
-      }
+      this.upload.onprogress?.({ loaded: sent + piece.length, total: data.length });
     }
     outgoing.end();
   }
@@ -173,6 +170,16 @@ const accept: Answer = (seen, res) => {
   return true;
 };
 
+const hidden: Answer = (seen, res) => {
+  const chunk = /^bytes (\d+)-/.exec(seen.range);
+  if (chunk && Number(chunk[1]) <= stored.length) {
+    stored = Buffer.concat([stored, seen.body.subarray(stored.length - Number(chunk[1]))]);
+  }
+  res.statusCode = stored.length === bytes.length ? 200 : 308;
+  res.end();
+  return true;
+};
+
 const once = (match: (seen: Seen) => boolean, act: Answer): Answer => {
   let done = false;
   return (seen, res, req) => {
@@ -229,7 +236,6 @@ beforeEach(async () => {
   stored = Buffer.alloc(0);
   answer = () => false;
   pieceSize = 0;
-  silent = false;
   vi.stubGlobal("XMLHttpRequest", HttpXhr);
   server = createServer((req, res) => {
     const parts: Buffer[] = [];
@@ -373,81 +379,58 @@ describe("upload to Mux", () => {
     expect(stored.equals(bytes)).toBe(true);
   });
 
-  it("sends the first chunk again when its 308 shows no Range", async () => {
+  it("goes on from the end of the chunk when its 308 shows no Range", async () => {
     pieceSize = 4;
-    answer = once(isChunk(0), partly);
+    answer = once(isChunk(0), keep(16, reply(308)));
+    const onProgress = vi.fn();
+
+    await upload(file, ticket(), { onProgress });
+
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40", "bytes 32-39/40"]);
+    expect(bodies()).toEqual([slice(0, 16), slice(16, 32), slice(32, 40)]);
+    expect(onProgress.mock.calls.flat()).toEqual(tenths);
+    expect(stored.equals(bytes)).toBe(true);
+  });
+
+  it("completes against a server that never shows a Range", async () => {
+    pieceSize = 4;
+    answer = hidden;
+    const onProgress = vi.fn();
+
+    await upload(file, ticket(), { onProgress });
+
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40", "bytes 32-39/40"]);
+    expect(bodies()).toEqual([slice(0, 16), slice(16, 32), slice(32, 40)]);
+    expect(onProgress.mock.calls.flat()).toEqual(tenths);
+    expect(stored.equals(bytes)).toBe(true);
+  });
+
+  it("starts from the first byte after a failed chunk when a Range is never shown", async () => {
+    pieceSize = 4;
+    const failed = once(isChunk(16), reply(503));
+    answer = (seen, res, req) => failed(seen, res, req) || hidden(seen, res, req);
     const onProgress = vi.fn();
 
     await upload(file, ticket(), { onProgress });
 
     expect(ranges()).toEqual([
       "bytes 0-15/40",
+      "bytes 16-31/40",
       "bytes */40",
       "bytes 0-15/40",
       "bytes 16-31/40",
       "bytes 32-39/40",
     ]);
-    expect(bodies()).toEqual([slice(0, 16), [], slice(0, 16), slice(16, 32), slice(32, 40)]);
-    expect(onProgress.mock.calls.flat()).toEqual(tenths);
-    expect(stored.equals(bytes)).toBe(true);
-  });
-
-  it("goes back to the first byte when a later chunk's 308 shows no Range", async () => {
-    pieceSize = 4;
-    answer = once(isChunk(16), forget);
-    const onProgress = vi.fn();
-
-    await upload(file, ticket(), { onProgress });
-
-    expect(ranges()).toEqual([
-      "bytes 0-15/40",
-      "bytes 16-31/40",
-      "bytes */40",
-      "bytes 0-15/40",
-      "bytes 16-31/40",
-      "bytes 32-39/40",
+    expect(bodies()).toEqual([
+      slice(0, 16),
+      slice(16, 32),
+      [],
+      slice(0, 16),
+      slice(16, 32),
+      slice(32, 40),
     ]);
     expect(onProgress.mock.calls.flat()).toEqual(tenths);
     expect(stored.equals(bytes)).toBe(true);
-  });
-
-  it("counts no bytes as stored for a 308 that shows no Range", async () => {
-    silent = true;
-    answer = once(isChunk(0), partly);
-    const reports: [number, number][] = [];
-
-    await upload(file, ticket(), {
-      onProgress: (fraction) => reports.push([fraction, requests.length]),
-    });
-
-    expect(ranges()).toEqual([
-      "bytes 0-15/40",
-      "bytes */40",
-      "bytes 0-15/40",
-      "bytes 16-31/40",
-      "bytes 32-39/40",
-    ]);
-    expect(reports).toEqual([
-      [0.4, 3],
-      [0.8, 4],
-      [1, 5],
-    ]);
-    expect(stored.equals(bytes)).toBe(true);
-  });
-
-  it("gives up when every chunk is answered by a 308 without a Range", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    answer = partly;
-    const onProgress = vi.fn();
-
-    await expect(settleWithTimers(upload(file, ticket(), { onProgress }))).rejects.toThrow(
-      "Mux refused the upload (308): ",
-    );
-    expect(ranges()).toEqual([
-      "bytes 0-15/40",
-      ...Array.from({ length: 4 }, () => ["bytes */40", "bytes 0-15/40"]).flat(),
-    ]);
-    expect(onProgress.mock.calls).toEqual([[0.4]]);
   });
 
   it("sends the same bytes again when the Range ends before the chunk sent", async () => {

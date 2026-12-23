@@ -20,7 +20,9 @@ await upload(file, ticket, { onProgress });
 { protocol: "chunked-put", uploadUrl: string, chunkSize: number }
 ```
 
-The file is sent in order, in PUTs of `chunkSize` bytes, each with a `Content-Range` header, using `XMLHttpRequest`. Each chunk goes on from the last byte Mux reports it holds, and from the first byte when the answer reports none; a chunk is never taken as stored because it was sent. After a failed chunk the package asks Mux how much it holds and resumes from there. It gives up after five failed attempts in a row; an answer that does not move the upload forward counts as one.
+The file is sent in order, in PUTs of `chunkSize` bytes, each with a `Content-Range` header, using `XMLHttpRequest`. Each chunk goes on from the last byte Mux reports it holds in the `Range` header of its answer. When the answer to a chunk shows no `Range`, the package takes the chunk as stored and goes on from its end: a browser may not be shown that header, and Mux's own client takes the chunk as stored then. After a failed chunk the package asks Mux how much it holds and resumes from there, or from the first byte when that answer shows no `Range`.
+
+It gives up at the fifth failed attempt; an answer that does not move the upload forward counts as one. The count goes back to zero only when the upload passes the furthest byte it has reached, so after Mux reports fewer bytes than before, failures add up even with successful chunks between them.
 
 ## Options
 
@@ -31,4 +33,4 @@ The file is sent in order, in PUTs of `chunkSize` bytes, each with a `Content-Ra
 
 - A ticket of another protocol, before any request: `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match`
 - A refused upload: `Mux refused the upload (<status>): <response text>`
-- A connection that fails five times in a row: `The upload to Mux lost its connection`
+- A connection lost on the fifth failed attempt: `The upload to Mux lost its connection`
