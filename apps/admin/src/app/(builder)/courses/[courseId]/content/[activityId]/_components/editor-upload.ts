@@ -6,11 +6,12 @@ import type {
 } from "@headless-lms/editor";
 
 import { isNotReady } from "@/app/(dashboard)/media/upload-flow";
-import { uploadToLibrary, waitUntilReady } from "@/app/(dashboard)/media/upload-to-storage";
+import { waitUntilReady, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
 import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
 interface EditorUploadOptions {
+  send: SendFile;
   kind: EditorMediaKind;
   onProgress?: (fraction: number) => void;
   onStage?: (stage: "uploading" | "processing", percent?: number | null) => void;
@@ -21,9 +22,9 @@ interface EditorUploadOptions {
 async function sendAndWait(
   courseId: string,
   file: File,
-  { kind, onProgress, onStage, signal, leaveSignal }: EditorUploadOptions,
+  { send, kind, onProgress, onStage, signal, leaveSignal }: EditorUploadOptions,
 ): Promise<Asset | Refusal> {
-  const sent = await uploadToLibrary(file, {
+  const sent = await send(file, {
     contentId: courseId,
     asFile: kind === "file",
     onProgress,

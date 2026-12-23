@@ -34,6 +34,12 @@ function Page() {
       <button type="button" onClick={() => void session.send({ name: "clip.mp4" } as File)}>
         Send
       </button>
+      <button
+        type="button"
+        onClick={() => void session.follow((options) => send({ name: "cover.png" }, options))}
+      >
+        Send a cover
+      </button>
       <button type="button" onClick={ask} disabled={pending}>
         Leave
       </button>
@@ -120,6 +126,29 @@ describe("signing out", () => {
     await vi.waitFor(() =>
       expect(steps).toEqual(["asset removed", "asset removed", "signed out", "/login"]),
     );
+  });
+
+  it("counts a file sent from a page beside the ones in the tray, and stops both", async () => {
+    await press("Send a cover");
+    await press("Leave");
+    expect(dialog()!.textContent).toContain("A file is still uploading.");
+    await press("Cancel", dialog()!);
+    await press("Send");
+    await press("Leave");
+    expect(dialog()!.textContent).toContain("2 files are still uploading.");
+    await press("Sign out", dialog()!);
+    await vi.waitFor(() =>
+      expect(steps).toEqual(["asset removed", "asset removed", "signed out", "/login"]),
+    );
+  });
+
+  it("warns before the tab closes while a page sends a file, and not after", async () => {
+    const isWarned = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(isWarned()).toBe(false);
+    await press("Send a cover");
+    expect(isWarned()).toBe(true);
+    await act(async () => onSent[0]!());
+    expect(isWarned()).toBe(false);
   });
 
   it("says so when the upload finishes while it asks", async () => {

@@ -1,13 +1,25 @@
 "use client";
 
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 
 import { UploadTray } from "./_components/upload-tray";
 import { listAssetsAction } from "./actions";
-import { createLibrarySession, type LibraryCalls, type LibrarySession } from "./library-session";
-import { backgroundCalls } from "./upload-to-storage";
+import {
+  countSending,
+  createLibrarySession,
+  type LibraryCalls,
+  type LibrarySession,
+} from "./library-session";
+import { backgroundCalls, followedUploads } from "./upload-to-storage";
 
 const CALLS: LibraryCalls = { ...backgroundCalls, list: listAssetsAction };
 
@@ -47,17 +59,18 @@ export function useLibrarySession(): LibrarySession {
   return session;
 }
 
+export function useUploads() {
+  const session = useLibrarySession();
+  return useMemo(() => followedUploads(session.follow), [session]);
+}
+
 function Uploads({ session }: { session: LibrarySession }) {
-  const { uploads, isTrayCollapsed } = useSyncExternalStore(
-    session.subscribe,
-    session.state,
-    session.state,
-  );
-  useWarnBeforeUnload(uploads.some((upload) => upload.status === "uploading"));
+  const state = useSyncExternalStore(session.subscribe, session.state, session.state);
+  useWarnBeforeUnload(countSending(state) > 0);
   return (
     <UploadTray
-      uploads={uploads}
-      isCollapsed={isTrayCollapsed}
+      uploads={state.uploads}
+      isCollapsed={state.isTrayCollapsed}
       onCollapse={session.collapseTray}
       onDismiss={session.dismiss}
     />

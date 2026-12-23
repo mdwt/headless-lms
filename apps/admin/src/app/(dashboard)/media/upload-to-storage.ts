@@ -19,6 +19,7 @@ import {
   requestUploadAction,
 } from "./actions";
 import { attachUpload, type Attachment } from "./attach-upload";
+import type { LibrarySession } from "./library-session";
 import { sendToLibrary, waitForVideo, type UploadFlowDeps } from "./upload-flow";
 
 /**
@@ -96,19 +97,36 @@ export const backgroundCalls = {
   read: (id: string) => getAssetAction(id),
 };
 
-export function uploadToLibrary(
-  file: File,
-  options: Parameters<typeof sendToLibrary>[1] = {},
-): Promise<Asset | Refusal> {
-  return sendToLibrary(file, options, deps);
-}
+export type SendFile = ReturnType<typeof followedUploads>["uploadToLibrary"];
 
-export function uploadAndAttach(file: File, attachment: Attachment): Promise<void> {
-  return attachUpload(file, attachment, {
-    send: uploadToLibrary,
-    confirm: deps.confirm,
-    remove: deps.remove,
-  });
+export function followedUploads(follow: LibrarySession["follow"]) {
+  const uploadToLibrary = (
+    file: File,
+    options: Parameters<typeof sendToLibrary>[1] = {},
+  ): Promise<Asset | Refusal> =>
+    follow(({ signal, onSent }) =>
+      sendToLibrary(
+        file,
+        {
+          ...options,
+          signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
+          onSent: () => {
+            onSent();
+            options.onSent?.();
+          },
+        },
+        deps,
+      ),
+    );
+  return {
+    uploadToLibrary,
+    uploadAndAttach: (file: File, attachment: Attachment): Promise<void> =>
+      attachUpload(file, attachment, {
+        send: uploadToLibrary,
+        confirm: deps.confirm,
+        remove: deps.remove,
+      }),
+  };
 }
 
 export function waitUntilReady(

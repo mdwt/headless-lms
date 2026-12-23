@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UploadNotReadyError } from "@headless-lms/editor";
 
-import { uploadToLibrary, waitUntilReady } from "@/app/(dashboard)/media/upload-to-storage";
+import { waitUntilReady, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
 
 import { uploadEditorFile } from "./editor-upload";
 
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined }));
 vi.mock("@/app/(dashboard)/media/upload-to-storage", () => ({
-  uploadToLibrary: vi.fn(),
   waitUntilReady: vi.fn(),
 }));
 
@@ -21,7 +20,7 @@ const ready = {
   delivery: "hls",
 };
 
-const send = vi.mocked(uploadToLibrary);
+const send = vi.fn<SendFile>();
 const wait = vi.mocked(waitUntilReady);
 
 beforeEach(() => {
@@ -36,12 +35,12 @@ describe("uploadEditorFile", () => {
     ["image", false],
     ["audio", false],
   ] as const)("sends a %s block's file with asFile %s", async (kind, asFile) => {
-    await uploadEditorFile("crs_1", file, { kind });
+    await uploadEditorFile("crs_1", file, { send, kind });
     expect(send.mock.calls[0]![1]).toMatchObject({ contentId: "crs_1", asFile });
   });
 
   it("gives the editor the link and the delivery of the ready asset", async () => {
-    expect(await uploadEditorFile("crs_1", file, { kind: "video" })).toEqual({
+    expect(await uploadEditorFile("crs_1", file, { send, kind: "video" })).toEqual({
       id: "ast_1",
       name: "clip.mp4",
       size: 4,
@@ -63,7 +62,7 @@ describe("uploadEditorFile", () => {
       return ready as never;
     });
 
-    await uploadEditorFile("crs_1", file, { kind: "video", onStage });
+    await uploadEditorFile("crs_1", file, { send, kind: "video", onStage });
 
     expect(onStage.mock.calls).toEqual([["uploading"], ["processing", 37]]);
   });
@@ -75,7 +74,7 @@ describe("uploadEditorFile", () => {
       block.abort(reason);
       throw reason;
     };
-    const options = { kind: "video", signal: block.signal } as const;
+    const options = { send, kind: "video", signal: block.signal } as const;
 
     send.mockImplementation(async (_, given) => {
       expect(given?.signal).toBe(block.signal);
@@ -91,7 +90,7 @@ describe("uploadEditorFile", () => {
       waited = options?.signal;
       return ready as never;
     });
-    await uploadEditorFile("crs_1", file, { kind: "video", [name]: stop.signal });
+    await uploadEditorFile("crs_1", file, { send, kind: "video", [name]: stop.signal });
     expect(waited?.aborted).toBe(false);
     stop.abort();
     expect(waited?.aborted).toBe(true);
@@ -104,7 +103,7 @@ describe("uploadEditorFile", () => {
       throw page.signal.reason;
     });
     const settled = vi.fn();
-    void uploadEditorFile("crs_1", file, { kind: "video", leaveSignal: page.signal }).then(
+    void uploadEditorFile("crs_1", file, { send, kind: "video", leaveSignal: page.signal }).then(
       settled,
       settled,
     );
@@ -116,7 +115,9 @@ describe("uploadEditorFile", () => {
 
   it("rejects with the reason of a refused upload and does not wait", async () => {
     send.mockResolvedValue({ refused: "No room" });
-    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toThrow("No room");
+    await expect(uploadEditorFile("crs_1", file, { send, kind: "video" })).rejects.toThrow(
+      "No room",
+    );
     expect(wait).not.toHaveBeenCalled();
   });
 
@@ -127,19 +128,19 @@ describe("uploadEditorFile", () => {
     const rejection = { message: refused, code } satisfies Partial<UploadNotReadyError>;
 
     wait.mockResolvedValue({ refused, code });
-    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toMatchObject(
+    await expect(uploadEditorFile("crs_1", file, { send, kind: "video" })).rejects.toMatchObject(
       rejection,
     );
 
     send.mockResolvedValue({ refused, code });
-    await expect(uploadEditorFile("crs_1", file, { kind: "image" })).rejects.toMatchObject(
+    await expect(uploadEditorFile("crs_1", file, { send, kind: "image" })).rejects.toMatchObject(
       rejection,
     );
   });
 
   it("gives the editor no code from the API", async () => {
     send.mockResolvedValue({ refused: "Taken", code: "conflict", status: 409 });
-    const rejection = await uploadEditorFile("crs_1", file, { kind: "video" }).catch(
+    const rejection = await uploadEditorFile("crs_1", file, { send, kind: "video" }).catch(
       (err: unknown) => err,
     );
     expect(rejection).toBeInstanceOf(Error);
@@ -148,7 +149,7 @@ describe("uploadEditorFile", () => {
 
   it("rejects when the ready asset has no link", async () => {
     wait.mockResolvedValue({ ...ready, url: null } as never);
-    await expect(uploadEditorFile("crs_1", file, { kind: "video" })).rejects.toThrow(
+    await expect(uploadEditorFile("crs_1", file, { send, kind: "video" })).rejects.toThrow(
       "clip.mp4 is in the library, but it can't be opened right now",
     );
   });

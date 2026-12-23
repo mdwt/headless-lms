@@ -12,7 +12,8 @@ const upload = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => actions);
 vi.mock("@headless-lms/video-upload-cloudflare", () => ({ upload }));
 
-import { backgroundCalls, putToStorage, uploadToLibrary } from "./upload-to-storage";
+import { createLibrarySession } from "./library-session";
+import { backgroundCalls, followedUploads, putToStorage } from "./upload-to-storage";
 
 class Request {
   static last: Request;
@@ -91,30 +92,78 @@ describe("putToStorage", () => {
   });
 });
 
-describe("uploadToLibrary", () => {
-  it("tells the caller each step of a hosted video, and hands the signal on", async () => {
+const page = () => {
+  const session = createLibrarySession({ ...backgroundCalls, list: vi.fn() });
+  return { session, ...followedUploads(session.follow) };
+};
+
+describe("a file sent from a page", () => {
+  it("tells the caller each step of a hosted video", async () => {
     const asset = { id: "ast_1", host: "cloudflare", status: "pending" } as Asset;
     const ticket = { asset, protocol: "tus" } as UploadTicket;
     actions.requestUploadAction.mockResolvedValue(ticket);
-    const { signal } = new AbortController();
     const steps: string[] = [];
-    upload.mockImplementation(async (_file, _ticket, options) => {
-      expect(options.signal).toBe(signal);
-      options.onProgress(0.5);
-    });
+    upload.mockImplementation(async (_file, _ticket, options) => options.onProgress(0.5));
 
+    const { session, uploadToLibrary } = page();
     const sent = await uploadToLibrary(file, {
       contentId: "crs_1",
       onTicket: (given) => steps.push(`ticket ${given.asset.id}`),
       onProgress: (fraction) => steps.push(`progress ${fraction}`),
-      onSent: () => steps.push("sent"),
-      signal,
+      onSent: () => steps.push(`sent, ${session.state().sentElsewhere} sending`),
     });
 
     expect(sent).toBe(asset);
-    expect(steps).toEqual(["ticket ast_1", "progress 0.5", "sent"]);
+    expect(steps).toEqual(["ticket ast_1", "progress 0.5", "sent, 0 sending"]);
     expect(actions.requestUploadAction.mock.calls[0]![0]).toMatchObject({ contentId: "crs_1" });
   });
+
+  const sending = () => {
+    const asset = { id: "ast_1", host: "cloudflare", status: "pending" } as Asset;
+    actions.requestUploadAction.mockResolvedValue({ asset, protocol: "tus" } as UploadTicket);
+    actions.deleteAssetAction.mockResolvedValue(null);
+    upload.mockImplementation(
+      (_file, _ticket, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+    );
+  };
+
+  it("stops on the caller's own signal, with its reason", async () => {
+    sending();
+    const block = new AbortController();
+    const reason = new Error("block deleted");
+    const { session, uploadToLibrary } = page();
+    const sent = uploadToLibrary(file, { signal: block.signal });
+    await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(session.state().sentElsewhere).toBe(1);
+    block.abort(reason);
+    await expect(sent).rejects.toBe(reason);
+    expect(session.state().sentElsewhere).toBe(0);
+  });
+
+  it.each(["uploadToLibrary", "uploadAndAttach"] as const)(
+    "is known to the session through %s, and its asset is removed when the session closes",
+    async (name) => {
+      sending();
+      const { session, ...uploads } = page();
+      const settled = vi.fn();
+      const attach = vi.fn();
+      const attachment = { contentId: "evt_1", done: "Added", failed: "Not added", attach };
+      const sent =
+        name === "uploadToLibrary"
+          ? uploads.uploadToLibrary(file)
+          : uploads.uploadAndAttach(file, attachment);
+      void sent.then(settled, settled);
+      await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+      expect(session.state()).toMatchObject({ sentElsewhere: 1, uploads: [] });
+
+      await session.close();
+      expect(actions.deleteAssetAction.mock.calls).toEqual([["ast_1"]]);
+      expect(session.state().sentElsewhere).toBe(0);
+      expect(settled).not.toHaveBeenCalled();
+      expect(attach).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("the library's own calls", () => {

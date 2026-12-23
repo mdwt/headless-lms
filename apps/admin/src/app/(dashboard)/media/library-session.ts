@@ -37,6 +37,7 @@ interface LibraryState {
   rows: Asset[];
   total: number;
   uploads: UploadItem[];
+  sentElsewhere: number;
   isTrayCollapsed: boolean;
   sent: ReadonlyMap<string, Asset["status"]>;
 }
@@ -64,6 +65,10 @@ export interface LibraryCalls {
 
 const DONE_SHOWN_FOR = 2500;
 
+export function countSending({ uploads, sentElsewhere }: LibraryState): number {
+  return uploads.filter((upload) => upload.status === "uploading").length + sentElsewhere;
+}
+
 export type LibrarySession = ReturnType<typeof createLibrarySession>;
 
 export function createLibrarySession(calls: LibraryCalls) {
@@ -72,6 +77,7 @@ export function createLibrarySession(calls: LibraryCalls) {
     rows: [],
     total: 0,
     uploads: [],
+    sentElsewhere: 0,
     isTrayCollapsed: false,
     sent: new Map(),
   };
@@ -83,6 +89,7 @@ export function createLibrarySession(calls: LibraryCalls) {
   let stopPoll: (() => void) | null = null;
   const listeners = new Set<() => void>();
   const running = new Map<string, { controller: AbortController; done?: Promise<void> }>();
+  const elsewhere = new Map<AbortController, Promise<unknown>>();
   const sentAt = new Map<string, number>();
 
   function update(patch: Partial<LibraryState>) {
@@ -273,6 +280,26 @@ export function createLibrarySession(calls: LibraryCalls) {
     }
   }
 
+  async function follow<T>(
+    send: (options: { signal: AbortSignal; onSent: () => void }) => Promise<T>,
+  ): Promise<T> {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const count = () => update({ sentElsewhere: elsewhere.size });
+    const onSent = () => {
+      if (elsewhere.delete(controller)) count();
+    };
+    const sending = send({ signal, onSent });
+    elsewhere.set(controller, sending);
+    count();
+    try {
+      return await sending;
+    } finally {
+      onSent();
+      if (signal.aborted) await new Promise<never>(() => {});
+    }
+  }
+
   return {
     state: () => state,
     subscribe(notify: () => void) {
@@ -309,14 +336,18 @@ export function createLibrarySession(calls: LibraryCalls) {
     async close() {
       const sending = state.uploads.filter((u) => u.status === "uploading");
       const stopped = sending.map((u) => running.get(u.id)?.done);
+      stopped.push(...[...elsewhere.values()].map(async (sending) => void (await sending)));
       running.forEach(({ controller }) => controller.abort());
-      update({ uploads: [], sent: new Map() });
+      elsewhere.forEach((_, controller) => controller.abort());
+      elsewhere.clear();
+      update({ uploads: [], sentElsewhere: 0, sent: new Map() });
       await Promise.allSettled(stopped);
     },
     collapseTray(isTrayCollapsed: boolean) {
       update({ isTrayCollapsed });
     },
     send,
+    follow,
     dismiss,
   };
 }

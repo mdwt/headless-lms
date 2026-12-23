@@ -33,6 +33,7 @@ import {
   deleteActivityAction,
   updateActivitySettingsAction,
 } from "@/app/(dashboard)/courses/[courseId]/actions";
+import { useUploads } from "@/app/(dashboard)/media/library-session-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -153,6 +154,7 @@ export function ActivityBuilder({
   const isDesktop = useIsDesktop();
   const { pickAsset, picker } = useAssetPicker(course.id);
   const leaveSignal = useLeaveSignal();
+  const { uploadToLibrary } = useUploads();
 
   const [panel, setPanel] = useState<BuilderPanel | null>(() => {
     if (initialPanel === "none") return null;
@@ -463,7 +465,11 @@ export function ActivityBuilder({
                 pickAsset={pickAsset}
                 assetUrls={assetUrls}
                 uploadFile={(file, opts) =>
-                  uploadEditorFile(course.id, file, { ...opts, leaveSignal: leaveSignal() })
+                  uploadEditorFile(course.id, file, {
+                    ...opts,
+                    send: uploadToLibrary,
+                    leaveSignal: leaveSignal(),
+                  })
                 }
                 slots={slots}
               />

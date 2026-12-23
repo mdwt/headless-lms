@@ -17,7 +17,7 @@ import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { useResetWhen } from "@/lib/use-reset-form";
 import type { Download } from "@/lib/api/types";
 
-import { uploadAndAttach } from "../../../media/upload-to-storage";
+import { useUploads } from "../../../media/library-session-provider";
 import { updateDownloadAction } from "../../actions";
 
 const schema = z.object({
@@ -128,6 +128,7 @@ function ThumbnailField({
   url: string | null;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const [uploading, setUploading] = useState(false);
   // The download's thumbnail URL is stable across replacements, so a fresh
   // upload previews through its own asset URL instead.

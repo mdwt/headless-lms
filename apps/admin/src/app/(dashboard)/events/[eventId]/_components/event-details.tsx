@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { EventItem } from "@/lib/api/types";
 
-import { uploadAndAttach } from "../../../media/upload-to-storage";
+import { useUploads } from "../../../media/library-session-provider";
 import { updateEventAction, type EventPatch } from "../../actions";
 import {
   TYPE_LABEL,
@@ -183,6 +183,7 @@ function CoverField({
   locked: boolean;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const [uploading, setUploading] = useState(false);
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);

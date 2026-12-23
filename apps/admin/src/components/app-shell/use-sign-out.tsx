@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
+import { countSending } from "@/app/(dashboard)/media/library-session";
 import { useLibrarySession } from "@/app/(dashboard)/media/library-session-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { signOut } from "@/lib/auth/client";
@@ -17,9 +18,8 @@ function warningFor(sending: number): string {
 export function useSignOut(): { ask: () => void; pending: boolean; dialog: ReactNode } {
   const router = useRouter();
   const session = useLibrarySession();
-  const countSending = () =>
-    session.state().uploads.filter((upload) => upload.status === "uploading").length;
-  const sending = useSyncExternalStore(session.subscribe, countSending, countSending);
+  const count = () => countSending(session.state());
+  const sending = useSyncExternalStore(session.subscribe, count, count);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -31,7 +31,7 @@ export function useSignOut(): { ask: () => void; pending: boolean; dialog: React
   }
 
   return {
-    ask: () => (countSending() > 0 ? setConfirming(true) : void leave()),
+    ask: () => (count() > 0 ? setConfirming(true) : void leave()),
     pending,
     dialog: (
       <ConfirmDialog

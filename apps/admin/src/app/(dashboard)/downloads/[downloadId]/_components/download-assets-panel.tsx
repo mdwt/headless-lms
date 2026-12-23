@@ -41,7 +41,7 @@ import { formatBytes } from "@/lib/format";
 import type { DownloadAsset } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { uploadAndAttach } from "../../../media/upload-to-storage";
+import { useUploads } from "../../../media/library-session-provider";
 import {
   addDownloadAssetAction,
   removeDownloadAssetAction,
@@ -219,6 +219,7 @@ export function DownloadAssetsPanel({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const sensors = useDndSensors();
   const [isPending, startTransition] = useTransition();
   const [adding, setAdding] = useState(false);
