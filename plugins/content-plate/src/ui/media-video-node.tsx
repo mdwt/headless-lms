@@ -12,7 +12,7 @@ import { cn } from "../lib/utils";
 
 import { Caption, CaptionTextarea } from "./caption";
 import { MediaToolbar } from "./media-toolbar";
-import { deleteVideoBlock, pasteAtVideoBlock } from "./media-video-editing";
+import { onVideoKeyDown, onVideoPaste } from "./media-video-editing";
 import { MediaVideoPlayer } from "./media-video-player";
 import { mediaResizeHandleVariants, Resizable, ResizeHandle } from "./resize-handle";
 
@@ -34,6 +34,7 @@ export const MediaVideoElement = withHOC(
       assetId?: unknown;
       delivery?: "file" | "hls";
     };
+    const block = { editor: props.editor, element: props.element, readOnly };
     const width = useResizableValue("width");
 
     const isEditorMounted = useEditorMounted();
@@ -97,20 +98,8 @@ export const MediaVideoElement = withHOC(
               {/* TODO: Lazy load */}
               {typeof assetId === "string" && isEditorMounted && (
                 <div
-                  onKeyDown={(event) => {
-                    if (readOnly || !event.currentTarget.contains(event.target as Node)) return;
-                    if (deleteVideoBlock(props.editor, props.element, event.key)) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                    }
-                  }}
-                  onPaste={(event) => {
-                    if (readOnly || !event.currentTarget.contains(event.target as Node)) return;
-                    if (pasteAtVideoBlock(props.editor, props.element, event.clipboardData)) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                    }
-                  }}
+                  onKeyDown={(event) => onVideoKeyDown(block, event)}
+                  onPaste={(event) => onVideoPaste(block, event)}
                 >
                   <MediaVideoPlayer
                     assetId={assetId}

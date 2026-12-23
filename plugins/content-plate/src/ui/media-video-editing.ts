@@ -1,11 +1,48 @@
+import type { ClipboardEvent, KeyboardEvent, SyntheticEvent } from "react";
 import type { TElement } from "platejs";
 import type { PlateEditor } from "platejs/react";
 
 import { pasteFilesBesideMedia } from "../editor/plugins/media-paste";
 
-export function deleteVideoBlock(editor: PlateEditor, element: TElement, key: string): boolean {
-  if (key !== "Backspace" && key !== "Delete") return false;
+interface VideoBlock {
+  editor: PlateEditor;
+  element: TElement;
+  readOnly: boolean;
+}
 
+const KEY_CONTROLS =
+  'button, a, input, select, textarea, [role="slider"], [role="menu"], [role^="menuitem"]';
+
+export function onVideoKeyDown(
+  { editor, element, readOnly }: VideoBlock,
+  event: KeyboardEvent<HTMLElement>,
+): void {
+  if (readOnly || !isInside(event)) return;
+  if (event.key !== "Backspace" && event.key !== "Delete") return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (event.currentTarget.ownerDocument.fullscreenElement) return;
+  if ((event.target as Element).closest(KEY_CONTROLS)) return;
+  if (deleteVideoBlock(editor, element)) stop(event);
+}
+
+export function onVideoPaste(
+  { editor, element, readOnly }: VideoBlock,
+  event: ClipboardEvent<HTMLElement>,
+): void {
+  if (readOnly || !isInside(event)) return;
+  if (pasteAtVideoBlock(editor, element, event.clipboardData)) stop(event);
+}
+
+function isInside(event: SyntheticEvent<HTMLElement>): boolean {
+  return event.currentTarget.contains(event.target as Node);
+}
+
+function stop(event: SyntheticEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function deleteVideoBlock(editor: PlateEditor, element: TElement): boolean {
   const path = editor.api.findPath(element);
   if (!path) return false;
 
@@ -21,11 +58,7 @@ export function deleteVideoBlock(editor: PlateEditor, element: TElement, key: st
   return true;
 }
 
-export function pasteAtVideoBlock(
-  editor: PlateEditor,
-  element: TElement,
-  data: DataTransfer,
-): boolean {
+function pasteAtVideoBlock(editor: PlateEditor, element: TElement, data: DataTransfer): boolean {
   const path = editor.api.findPath(element);
   if (!path) return false;
 
