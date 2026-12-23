@@ -80,7 +80,7 @@ export function createLibrarySession(calls: LibraryCalls) {
   let nextId = 0;
   let stopPoll: (() => void) | null = null;
   const listeners = new Set<() => void>();
-  const running = new Map<string, AbortController>();
+  const running = new Map<string, { controller: AbortController; done?: Promise<void> }>();
   const sentAt = new Map<string, number>();
 
   function update(patch: Partial<LibraryState>) {
@@ -198,17 +198,10 @@ export function createLibrarySession(calls: LibraryCalls) {
     );
   }
 
-  async function send(file: File) {
+  function send(file: File): Promise<void> {
     const id = `u${nextId++}`;
     const controller = new AbortController();
-    const { signal } = controller;
-    running.set(id, controller);
-    let bytesSentAt = Date.now();
-    let isProcessing = false;
-    const fail = (reason: string) => {
-      patchUpload(id, { status: "error", reason });
-      toast.error("Upload failed", { description: reason });
-    };
+    running.set(id, { controller });
     update({
       uploads: [
         ...state.uploads,
@@ -224,6 +217,18 @@ export function createLibrarySession(calls: LibraryCalls) {
         },
       ],
     });
+    const done = carry(id, file, controller.signal);
+    running.set(id, { controller, done });
+    return done;
+  }
+
+  async function carry(id: string, file: File, signal: AbortSignal) {
+    let bytesSentAt = Date.now();
+    let isProcessing = false;
+    const fail = (reason: string) => {
+      patchUpload(id, { status: "error", reason });
+      toast.error("Upload failed", { description: reason });
+    };
     try {
       const sent = await calls.send(file, {
         onTicket: ({ asset, protocol }) =>
@@ -297,11 +302,14 @@ export function createLibrarySession(calls: LibraryCalls) {
       const sent = new Map(state.sent);
       sent.delete(assetId);
       update({ sent, uploads: state.uploads.filter((u) => !gone.includes(u)) });
-      gone.forEach((u) => running.get(u.id)?.abort());
+      gone.forEach((u) => running.get(u.id)?.controller.abort());
     },
-    close() {
-      running.forEach((controller) => controller.abort());
+    async close() {
+      const sending = state.uploads.filter((u) => u.status === "uploading");
+      const stopped = sending.map((u) => running.get(u.id)?.done);
+      running.forEach(({ controller }) => controller.abort());
       update({ uploads: [], sent: new Map() });
+      await Promise.allSettled(stopped);
     },
     send,
     dismiss,

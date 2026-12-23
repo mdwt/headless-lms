@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const steps = vi.hoisted(() => [] as string[]);
+const send = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/client", () => ({ signOut: async () => void steps.push("signed out") }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ replace: (to: string) => steps.push(to) }),
+}));
+vi.mock("@/app/(dashboard)/media/upload-to-storage", () => ({
+  backgroundCalls: { send, wait: () => new Promise(() => {}), read: vi.fn() },
+}));
+vi.mock("@/app/(dashboard)/media/actions", () => ({ listAssetsAction: vi.fn() }));
+
+import {
+  LibrarySessionProvider,
+  useLibrarySession,
+} from "@/app/(dashboard)/media/library-session-provider";
+
+import { useSignOut } from "./use-sign-out";
+
+let root: Root;
+let owner = 0;
+let onSent: (() => void)[];
+
+function Page() {
+  const session = useLibrarySession();
+  const { ask, pending, dialog } = useSignOut();
+  return (
+    <>
+      <button type="button" onClick={() => void session.send({ name: "clip.mp4" } as File)}>
+        Send
+      </button>
+      <button type="button" onClick={ask} disabled={pending}>
+        Leave
+      </button>
+      {dialog}
+    </>
+  );
+}
+
+const dialog = () => document.querySelector('[role="dialog"]');
+const press = (label: string, within: ParentNode = document) =>
+  act(async () => {
+    [...within.querySelectorAll("button")].find((b) => b.textContent === label)!.click();
+  });
+
+beforeEach(async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  onSent = [];
+  send.mockImplementation(
+    (_file: File, options: { signal: AbortSignal; onSent: () => void }) =>
+      new Promise((resolve, reject) => {
+        onSent.push(() => {
+          options.onSent();
+          resolve({ id: "ast_1", status: "pending" });
+        });
+        options.signal.addEventListener("abort", () =>
+          setTimeout(() => {
+            steps.push("asset removed");
+            reject(options.signal.reason);
+          }),
+        );
+      }),
+  );
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () =>
+    root.render(
+      <LibrarySessionProvider owner={`sign-out ${owner++}`}>
+        <Page />
+      </LibrarySessionProvider>,
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve));
+  steps.length = 0;
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
+
+describe("signing out", () => {
+  it("asks nothing when no file is sending", async () => {
+    await press("Leave");
+    expect(dialog()).toBeNull();
+    await vi.waitFor(() => expect(steps).toEqual(["signed out", "/login"]));
+  });
+
+  it("asks first while a file is sending, and goes on with the upload on Cancel", async () => {
+    await press("Send");
+    await press("Leave");
+    expect(dialog()!.textContent).toContain(
+      "A file is still uploading. Signing out stops the upload, and you will need to upload the file again.",
+    );
+    await press("Cancel", dialog()!);
+    expect(dialog()).toBeNull();
+    expect(steps).toEqual([]);
+    expect(document.querySelector('[aria-label="Uploads"]')!.textContent).toContain("Uploading 1");
+  });
+
+  it("removes the assets of the stopped uploads before it signs out", async () => {
+    await press("Send");
+    await press("Send");
+    await press("Leave");
+    expect(dialog()!.textContent).toContain("2 files are still uploading.");
+    await press("Sign out", dialog()!);
+    await vi.waitFor(() =>
+      expect(steps).toEqual(["asset removed", "asset removed", "signed out", "/login"]),
+    );
+  });
+
+  it("says so when the upload finishes while it asks", async () => {
+    await press("Send");
+    await press("Leave");
+    await act(async () => onSent[0]!());
+    expect(dialog()!.textContent).toContain("The upload has finished.");
+  });
+});

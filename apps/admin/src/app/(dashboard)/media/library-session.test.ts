@@ -189,6 +189,35 @@ describe("an upload in the tray", () => {
   });
 });
 
+describe("closing the session", () => {
+  it("waits until each file that is still sending has been stopped, and for no other", async () => {
+    let removed = () => {};
+    const { session, tray } = open({
+      send: (sent, { onSent, signal }) => {
+        if (sent.name === "sent.mp4") {
+          onSent();
+          return new Promise(() => {});
+        }
+        return new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => {
+            removed = () => reject(signal.reason);
+          }),
+        );
+      },
+    });
+    void session.send({ name: "sent.mp4" } as File);
+    void session.send(file);
+    let isClosed = false;
+    const closed = session.close().then(() => (isClosed = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tray()).toEqual([]);
+    expect(isClosed).toBe(false);
+    removed();
+    await closed;
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
 describe("an upload whose wait gave up", () => {
   it("is remembered as sent and is not an error", async () => {
     const { session, tray } = open();
