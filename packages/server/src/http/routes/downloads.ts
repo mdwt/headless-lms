@@ -125,7 +125,7 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
       operationId: 'addDownloadAsset',
       tags: ['Content'],
       summary: 'Add a library file to a download',
-      description: `Requires \`downloads:write\` on the download (403 otherwise). Adds the file after the last one and emits \`content.download.asset.added\`. ${READ_BACK} 409 when the file is not a ready library file or is already in the download. A file not uploaded for the download needs \`media:read\` (403 otherwise). 404 when the download does not exist.`,
+      description: `Requires \`downloads:write\` on the download (403 otherwise). Adds the file after the last one and emits \`content.download.asset.added\`. ${READ_BACK} 409 when the file is not a ready library file, is already in the download, or is a video whose video host has no file to save: upload that video for the download instead. A file not uploaded for the download needs \`media:read\` (403 otherwise). 404 when the download does not exist.`,
       params: DownloadIdParam,
       body: AddDownloadAsset,
       response: { 200: DownloadDetail, ...refusals(403, 404, 409) },

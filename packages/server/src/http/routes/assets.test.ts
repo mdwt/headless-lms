@@ -29,17 +29,18 @@ const DETAIL: AssetDetail = {
   contentId: null,
   url: null,
   downloadUrl: null,
-  createdAt: NOW,
-  updatedAt: NOW,
-};
-const { url: _url, downloadUrl: _downloadUrl, ...REGISTERED } = DETAIL;
-const ASSET: Asset = {
-  ...REGISTERED,
-  key: 'uid_1',
   host: 'cloudflare',
+  delivery: null,
   durationSeconds: null,
   failureReason: null,
   processingPercent: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+const { url: _url, downloadUrl: _downloadUrl, delivery: _delivery, ...REGISTERED } = DETAIL;
+const ASSET: Asset = {
+  ...REGISTERED,
+  key: 'uid_1',
   uploadExpiresAt: NOW,
   checkedAt: null,
 };

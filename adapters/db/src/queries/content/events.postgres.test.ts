@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { createFileUrls } from "@headless-lms/core/assets";
+import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import type { ReadScope } from "@headless-lms/core/content";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
+import { createCapturingLogger } from "@headless-lms/core/shared/logger";
 import type { EventListItem, EventsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
@@ -52,6 +53,12 @@ describe.skipIf(!url)("event queries on Postgres", () => {
   const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
   const signed = (key: string, saveAs?: string) =>
     `https://signed.test/${key}${saveAs === undefined ? "" : `?as=${saveAs}`}`;
+  const links = fakeAssetLinks({
+    sign: async (key, saveAs) => signed(key, saveAs),
+    videoDownload: async ({ id, host, key }, saveAs) =>
+      host === "storage" ? `https://saved.test/${id}/${key}?as=${saveAs}` : null,
+  });
+  const { logger, entries: logged } = createCapturingLogger();
   const venue = {
     venue: { name: "Town Hall", address: null },
     online: { url: "https://meet.test/abc", details: "Passcode 4821" },
@@ -168,8 +175,9 @@ describe.skipIf(!url)("event queries on Postgres", () => {
     queries = new DrizzleContentQueries(drizzle(pool), {
       roles: orgRoleSet(),
       fileUrls,
-      links: { sign: async (key, saveAs) => signed(key, saveAs) },
+      links,
       categoryLists,
+      logger,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -512,6 +520,67 @@ describe.skipIf(!url)("event queries on Postgres", () => {
         size: 2048,
       });
       expect(event).toMatchObject({ attendeeCount: 2, placesLeft: 1, attending: false });
+    });
+
+    async function withVideo(
+      host: string,
+      displayName: string | null,
+      read: (videoId: string) => Promise<void>,
+    ): Promise<void> {
+      const video = genId("asset");
+      await pool.query(
+        `insert into assets (org_id, id, key, kind, filename, content_type, size, status, uploaded_by, host)
+         values ($1, $2, $3, 'video', 'replay.mp4', 'video/mp4', 5000, 'ready', $4, $5)`,
+        [org, video, `files/${video}`, people.sarah, host],
+      );
+      await pool.query(
+        "insert into event_assets (org_id, id, event_id, asset_id, seq, display_name) values ($1, $2, $3, $4, 0, $5)",
+        [org, genId("eventAsset"), events.quiet, video, displayName],
+      );
+      try {
+        await read(video);
+      } finally {
+        await pool.query("delete from event_assets where org_id = $1 and asset_id = $2", [
+          org,
+          video,
+        ]);
+      }
+    }
+
+    it("a video file's link comes from videoDownload", async () => {
+      await withVideo("storage", null, async (video) => {
+        const event = await queries.getEvent(events.quiet, reader);
+
+        expect(event.files.map((file) => file.url)).toEqual([
+          `https://saved.test/${video}/files/${video}?as=replay.mp4`,
+        ]);
+        expect(eventDetailSchema.parse(event)).toEqual(event);
+      });
+    });
+
+    it("a video's display name without an extension gains the one of its filename", async () => {
+      await withVideo("storage", "Watch again", async (video) => {
+        const event = await queries.getEvent(events.quiet, reader);
+
+        expect(event.files.map((file) => file.url)).toEqual([
+          `https://saved.test/${video}/files/${video}?as=Watch again.mp4`,
+        ]);
+      });
+    });
+
+    it("a video whose host hands out no file fails the read and logs the asset", async () => {
+      await withVideo("cloudflare", null, async (video) => {
+        logged.length = 0;
+
+        await expect(queries.getEvent(events.quiet, reader)).rejects.toThrow(video);
+        expect(logged).toEqual([
+          {
+            level: "error",
+            msg: expect.any(String),
+            meta: { assetId: video, host: "cloudflare" },
+          },
+        ]);
+      });
     });
 
     it("gives the files and the location to an attendee and to a member who only sees it", async () => {

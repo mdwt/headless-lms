@@ -32,8 +32,10 @@ export {
   createFileUrls,
   publicImageKey,
   publicImagePrefix,
+  savedName,
 } from './file-urls.js';
 export type { AssetLinks, FileUrls } from './file-urls.js';
+export { fakeAssetLinks } from './testing.js';
 export { assetsQueryAccess } from './queries.js';
 export type { AssetReach, AssetScope, AssetsQueries } from './queries.js';
 export type {

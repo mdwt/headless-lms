@@ -410,10 +410,10 @@ export async function buildContainer(
   );
 
   const fileUrls = createFileUrls((key) => storage.publicUrl(key));
-  const storageHost = new StorageVideoHost(storage);
+  const videoHosts = [new StorageVideoHost(storage)];
   const assets: AssetsServiceImpl = new AssetsServiceImpl({
     storage,
-    hosts: [storageHost],
+    hosts: videoHosts,
     activeHost: 'storage',
     repo: new DrizzleAssetsRepository(db, assetsLogger),
     uow: new DrizzleUnitOfWork(db, (tx) => ({
@@ -634,7 +634,10 @@ export async function buildContainer(
     scheduler: automationEngine,
     logger: discussionLogger,
   });
-  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds, {
+    hosts: videoHosts,
+    logger: assetsLogger,
+  });
   const chatsQueries = new DrizzleChatsQueries(db, {
     roles: orgRoleSet(options?.roles),
     fileUrls,
@@ -756,6 +759,7 @@ export async function buildContainer(
         fileUrls,
         links: assetLinks,
         categoryLists,
+        logger: contentLogger,
       }),
       contentQueryAccess,
     ),

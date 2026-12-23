@@ -3,14 +3,15 @@ import type { ReadScope } from "@headless-lms/core/content";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   ActivityDetail,
+  ActivityFile,
   ActivityListItem,
-  AssetKind,
   JsonValue,
   ModuleActivity,
   ModuleListItem,
 } from "@headless-lms/core/types";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
+import { isLibraryVideo, type StoredFile } from "../file-links.js";
 import { toDate } from "../../sql/values.js";
 import { seesItem } from "./catalog.js";
 import { activityIsPublished } from "../progress/sql.js";
@@ -75,15 +76,7 @@ export async function listModules(
   );
 }
 
-type LinkedFile = {
-  assetId: string;
-  seq: number;
-  key: string;
-  filename: string;
-  contentType: string;
-  size: number;
-  kind: AssetKind;
-};
+type LinkedFile = Omit<ActivityFile, "url" | "delivery"> & StoredFile;
 
 type ActivityRecord = {
   org_id: string | null;
@@ -96,6 +89,20 @@ type ActivityRecord = {
   updated_at: Date | string;
   files: LinkedFile[];
 };
+
+async function playedAs(
+  ports: ContentQueryPorts,
+  file: LinkedFile,
+): Promise<Pick<ActivityFile, "url" | "delivery">> {
+  if (!isLibraryVideo(file)) {
+    return { url: await ports.links.sign(file.key, file.filename), delivery: "file" };
+  }
+  const { url, delivery } = await ports.links.video(
+    { id: file.assetId, host: file.host, key: file.key },
+    file.filename,
+  );
+  return { url, delivery };
+}
 
 type ActivityTarget = { courseId: string } | { activityId: string };
 
@@ -129,7 +136,9 @@ async function readActivities(
           'filename', f.filename,
           'contentType', f.content_type,
           'size', f.size,
-          'kind', f.kind)
+          'kind', f.kind,
+          'host', f.host,
+          'source', f.source)
         order by aa.seq, aa.id) as files
       from activity_assets aa
       join assets f on f.org_id = aa.org_id and f.id = aa.asset_id and f.status = 'ready'
@@ -157,9 +166,14 @@ async function readActivities(
       createdAt: toDate(row.created_at),
       updatedAt: toDate(row.updated_at),
       files: await Promise.all(
-        row.files.map(async ({ key, ...file }) => ({
-          ...file,
-          url: await ports.links.sign(key, file.filename),
+        row.files.map(async (file) => ({
+          assetId: file.assetId,
+          seq: file.seq,
+          filename: file.filename,
+          contentType: file.contentType,
+          size: file.size,
+          kind: file.kind,
+          ...(await playedAs(ports, file)),
         })),
       ),
     })),

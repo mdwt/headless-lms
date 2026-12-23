@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assetKindSchema } from './assets.js';
+import { assetKindSchema, videoDeliverySchema } from './assets.js';
 import { activityCommentsRuleSchema, commentSettingsSchema } from './discussion.js';
 import { idSchema, jsonRecordSchema, jsonValueSchema } from './shared.js';
 
@@ -230,8 +230,11 @@ export const activityFileSchema = z
     url: z
       .string()
       .describe(
-        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.',
+        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.',
       ),
+    delivery: videoDeliverySchema.describe(
+      'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.',
+    ),
     filename: z.string().describe('The name the file was uploaded with.'),
     contentType: z.string().describe('The media type stored with the file, such as `video/mp4`.'),
     size: z.number().int().min(0).describe('In bytes.'),

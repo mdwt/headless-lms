@@ -176,7 +176,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'addEventAsset',
       tags: ['Events'],
       summary: 'Attach a file to an event',
-      description: `Requires \`events:write\` on the event (403 otherwise). Attaches the file after the event's other files and emits \`content.event.asset.added\` with the event's files in order. ${RETURNS} 403 also when the file was not uploaded for the event and the caller lacks \`media:read\`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Attaches the file after the event's other files and emits \`content.event.asset.added\` with the event's files in order. ${RETURNS} 403 also when the file was not uploaded for the event and the caller lacks \`media:read\`. 404 when the event does not exist. 409 when the file is not a ready library file, is already attached, or is a video whose video host has no file to save: upload that video for the event instead.`,
       params: EventIdParam,
       body: AddEventAsset,
       response: { 200: EventDetail, ...refusals(400, 403, 404, 409) },

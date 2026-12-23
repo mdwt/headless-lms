@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import type { AssetLinks, AssetReach, AssetScope } from "@headless-lms/core/assets";
+import { fakeAssetLinks, type AssetReach, type AssetScope } from "@headless-lms/core/assets";
 import { assetDetailSchema, assetListItemSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
@@ -36,12 +36,29 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
     jamesNotes: genId("asset"),
   };
   const foreign = genId("asset");
-  const links: AssetLinks = {
-    sign: async (key, saveAs) =>
-      saveAs === undefined
-        ? `https://storage.test/${key}`
-        : `https://storage.test/${key}?as=${saveAs}`,
+  const studio = genId("organization");
+  const studioFiles = {
+    streamed: genId("asset"),
+    stored: genId("asset"),
+    encoding: genId("asset"),
+    banner: genId("asset"),
+    badge: genId("asset"),
+    guide: genId("asset"),
+    slides: genId("asset"),
+    pendingImage: genId("asset"),
+    portrait: genId("asset"),
   };
+  const withName = (url: string, saveAs?: string) =>
+    saveAs === undefined ? url : `${url}?as=${saveAs}`;
+  const links = fakeAssetLinks({
+    sign: async (key, saveAs) => withName(`https://storage.test/${key}`, saveAs),
+    video: async ({ id, host, key }, saveAs) =>
+      host === "storage"
+        ? { url: withName(`https://video.test/${id}/${key}`, saveAs), delivery: "file" }
+        : { url: withName(`https://${host}.test/${id}/${key}.m3u8`, saveAs), delivery: "hls" },
+    videoDownload: async ({ id, host, key }, saveAs) =>
+      host === "storage" ? withName(`https://saved.test/${id}/${key}`, saveAs) : null,
+  });
   const lessonUse: AssetUse = {
     kind: "file",
     item: { type: "activity", id: "act_1", title: "Week 1", parentId: "crs_1" },
@@ -62,6 +79,7 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
     ),
   };
   const asEmma: AssetScope = { orgId: org, viewerId: emma, reach: noReach };
+  const asStudio: AssetScope = { orgId: studio, viewerId: sarah, reach: "all" };
 
   async function asset(
     orgId: string,
@@ -72,19 +90,25 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       kind: "image" | "video" | "audio" | "document";
       source?: "library" | "member";
       size?: number;
-      status?: "pending" | "ready";
+      status?: "pending" | "processing" | "ready" | "failed";
       uploadedBy: string;
       contentId?: string;
       createdAt: string;
+      key?: string;
+      host?: string;
+      durationSeconds?: number;
+      failureReason?: string;
+      processingPercent?: number;
     },
   ): Promise<void> {
     await pool.query(
-      `insert into assets (org_id, id, key, kind, source, filename, content_type, size, status, uploaded_by, content_id, created_at, updated_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
+      `insert into assets (org_id, id, key, kind, source, filename, content_type, size, status, uploaded_by, content_id, created_at, updated_at,
+         host, duration_seconds, failure_reason, processing_percent)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13, $14, $15, $16)`,
       [
         orgId,
         id,
-        `org/${orgId}/${fields.kind}/${id}/${fields.filename}`,
+        fields.key ?? `org/${orgId}/${fields.kind}/${id}/${fields.filename}`,
         fields.kind,
         fields.source ?? "library",
         fields.filename,
@@ -94,6 +118,10 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         fields.uploadedBy,
         fields.contentId ?? null,
         fields.createdAt,
+        fields.host ?? "storage",
+        fields.durationSeconds ?? null,
+        fields.failureReason ?? null,
+        fields.processingPercent ?? null,
       ],
     );
   }
@@ -114,6 +142,7 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
     for (const [id, name] of [
       [org, "Spanish in 90 Days"],
       [elsewhere, "Glass School"],
+      [studio, "Film Studio"],
     ] as const) {
       await pool.query(
         "insert into organizations (id, name, slug, created_by) values ($1, $2, $1, $3)",
@@ -218,6 +247,66 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       uploadedBy: sarah,
       createdAt: "2026-10-10T09:00:00Z",
     });
+
+    const video = { contentType: "video/mp4", kind: "video", uploadedBy: sarah } as const;
+    const image = { contentType: "image/png", kind: "image", uploadedBy: sarah } as const;
+    const pdf = { contentType: "application/pdf", kind: "document", uploadedBy: sarah } as const;
+    await asset(studio, studioFiles.streamed, {
+      ...video,
+      filename: "streamed.mp4",
+      host: "cloudflare",
+      key: "uid_1",
+      size: 5000,
+      durationSeconds: 780,
+      createdAt: "2026-11-01T09:00:00Z",
+    });
+    await asset(studio, studioFiles.stored, {
+      ...video,
+      filename: "stored.mp4",
+      size: 4000,
+      createdAt: "2026-11-02T09:00:00Z",
+    });
+    await asset(studio, studioFiles.encoding, {
+      ...video,
+      filename: "encoding.mp4",
+      host: "cloudflare",
+      key: "uid_2",
+      status: "processing",
+      processingPercent: 40,
+      createdAt: "2026-11-03T09:00:00Z",
+    });
+    await asset(studio, studioFiles.banner, {
+      ...image,
+      filename: "banner.png",
+      createdAt: "2026-11-04T09:00:00Z",
+    });
+    await asset(studio, studioFiles.badge, {
+      ...image,
+      filename: "badge.png",
+      createdAt: "2026-11-05T09:00:00Z",
+    });
+    await asset(studio, studioFiles.guide, {
+      ...pdf,
+      filename: "guide.pdf",
+      createdAt: "2026-11-06T09:00:00Z",
+    });
+    await asset(studio, studioFiles.slides, {
+      ...pdf,
+      filename: "slides.pdf",
+      createdAt: "2026-11-07T09:00:00Z",
+    });
+    await asset(studio, studioFiles.pendingImage, {
+      ...image,
+      filename: "pending.png",
+      status: "pending",
+      createdAt: "2026-11-08T09:00:00Z",
+    });
+    await asset(studio, studioFiles.portrait, {
+      ...image,
+      filename: "portrait.png",
+      source: "member",
+      createdAt: "2026-11-09T09:00:00Z",
+    });
   });
 
   afterAll(async () => {
@@ -249,8 +338,13 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         status: "ready",
         uploadedBy: james,
         contentId: items.basics,
-        url: `https://storage.test/${key}`,
-        downloadUrl: `https://storage.test/${key}?as=lesson-1.mp4`,
+        url: `https://video.test/${files.lesson}/${key}`,
+        downloadUrl: `https://saved.test/${files.lesson}/${key}?as=lesson-1.mp4`,
+        host: "storage",
+        delivery: "file",
+        durationSeconds: null,
+        failureReason: null,
+        processingPercent: null,
         createdAt: new Date("2026-10-03T09:00:00Z"),
         updatedAt: new Date("2026-10-03T09:00:00Z"),
       });
@@ -418,6 +512,124 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         expect(await queries.getAsset(upload, asEmma)).toMatchObject({ id: upload });
       } finally {
         await pool.query("delete from assets where org_id = $1 and id = $2", [org, upload]);
+      }
+    });
+  });
+
+  describe("the video host of a file", () => {
+    const studioRow = async (id: string) =>
+      (await list({}, asStudio)).rows.find((row) => row.id === id);
+
+    it("a ready video on a streaming host carries its playback link, hls and no download link", async () => {
+      expect(await studioRow(studioFiles.streamed)).toMatchObject({
+        status: "ready",
+        host: "cloudflare",
+        url: `https://cloudflare.test/${studioFiles.streamed}/uid_1.m3u8`,
+        delivery: "hls",
+        downloadUrl: null,
+        durationSeconds: 780,
+        failureReason: null,
+        processingPercent: null,
+      });
+    });
+
+    it("a ready video on the storage host carries a file link and a download link", async () => {
+      const key = `org/${studio}/video/${studioFiles.stored}/stored.mp4`;
+
+      expect(await studioRow(studioFiles.stored)).toMatchObject({
+        host: "storage",
+        url: `https://video.test/${studioFiles.stored}/${key}`,
+        delivery: "file",
+        downloadUrl: `https://saved.test/${studioFiles.stored}/${key}?as=stored.mp4`,
+        durationSeconds: null,
+      });
+    });
+
+    it("a processing video carries its percent and no link", async () => {
+      expect(await studioRow(studioFiles.encoding)).toMatchObject({
+        status: "processing",
+        host: "cloudflare",
+        url: null,
+        delivery: null,
+        downloadUrl: null,
+        processingPercent: 40,
+      });
+    });
+
+    it("a failed video carries its reason and no link", async () => {
+      const failed = genId("asset");
+      await asset(studio, failed, {
+        filename: "failed.mp4",
+        contentType: "video/mp4",
+        kind: "video",
+        host: "cloudflare",
+        key: "uid_3",
+        status: "failed",
+        failureReason: "too long",
+        uploadedBy: sarah,
+        createdAt: "2026-11-10T09:00:00Z",
+      });
+      try {
+        expect(await studioRow(failed)).toMatchObject({
+          status: "failed",
+          failureReason: "too long",
+          url: null,
+          delivery: null,
+          downloadUrl: null,
+        });
+      } finally {
+        await pool.query("delete from assets where org_id = $1 and id = $2", [studio, failed]);
+      }
+    });
+
+    it("a file that is not a video is a file", async () => {
+      const key = `org/${studio}/image/${studioFiles.banner}/banner.png`;
+
+      expect(await studioRow(studioFiles.banner)).toMatchObject({
+        host: "storage",
+        url: `https://storage.test/${key}`,
+        delivery: "file",
+        downloadUrl: `https://storage.test/${key}?as=banner.png`,
+      });
+    });
+
+    it("downloadable=true lists the files that have a download link", async () => {
+      const page = await list({ downloadable: true }, asStudio);
+
+      expect(page.rows.map((row) => row.filename)).toEqual([
+        "slides.pdf",
+        "guide.pdf",
+        "badge.png",
+        "banner.png",
+        "stored.mp4",
+      ]);
+      expect(page.rows.every((row) => row.downloadUrl !== null)).toBe(true);
+      const all = await list({}, asStudio);
+      expect(page.rows).toEqual(all.rows.filter((row) => row.downloadUrl !== null));
+      expect(await names({ downloadable: true, kind: "video" }, asStudio)).toEqual(["stored.mp4"]);
+      expect(await names({ downloadable: true, source: "member" }, asStudio)).toEqual([]);
+    });
+
+    it("downloadable=true keeps pages and totals right", async () => {
+      const pages = await Promise.all(
+        [1, 2, 3].map((page) => list({ downloadable: true, page, pageSize: 2 }, asStudio)),
+      );
+
+      expect(pages.map((page) => [page.total, page.rows.length])).toEqual([
+        [5, 2],
+        [5, 2],
+        [5, 1],
+      ]);
+      const listed = pages.flatMap((page) => page.rows.map((row) => row.id));
+      expect(new Set(listed).size).toBe(5);
+    });
+
+    it("getAsset returns the same fields as the list", async () => {
+      for (const id of [studioFiles.streamed, studioFiles.encoding, studioFiles.banner]) {
+        const found = await queries.getAsset(id, asStudio);
+
+        expect(found).toEqual(await studioRow(id));
+        expect(assetDetailSchema.parse(found)).toEqual(found);
       }
     });
   });

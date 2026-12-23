@@ -14,7 +14,7 @@ import {
   assetUseSchema,
   uploadTicketSchema,
 } from '@headless-lms/core/schemas';
-import { PageQuery, paginated, type Matches } from './shared.js';
+import { PageQuery, paginated, queryTrue, type Matches } from './shared.js';
 
 export const AssetKind = assetKindSchema.describe(
   'The media class, derived by the server from the content type.',
@@ -60,6 +60,11 @@ export const AssetsQuery = z.strictObject({
     .optional()
     .describe(
       'The id of a course, download, community or event. Keeps the files uploaded for that item.',
+    ),
+  downloadable: queryTrue()
+    .optional()
+    .describe(
+      '`true` keeps the files that have a `downloadUrl`: the ready library files, without the videos whose video host has no file to hand out. These are the files a download or an event can use. `true` is the only value; leave it out to list every file.',
     ),
 });
 export type AssetsQuery = z.infer<typeof AssetsQuery>;

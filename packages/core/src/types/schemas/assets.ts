@@ -53,17 +53,17 @@ export const assetListItemSchema = z
     contentType: z
       .string()
       .describe(
-        'The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.',
+        'The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this.',
       ),
     size: z
       .number()
       .int()
       .min(0)
       .describe(
-        'The stored size in bytes. While pending, the size declared for a library video and 0 for any other file.',
+        'The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending.',
       ),
     status: assetStatusSchema.describe(
-      '`pending` from registering the upload until it is confirmed, `ready` afterwards.',
+      '`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`.',
     ),
     uploadedBy: idSchema.describe('The org user id of the person who registered the upload.'),
     contentId: idSchema
@@ -75,13 +75,40 @@ export const assetListItemSchema = z
       .string()
       .nullable()
       .describe(
-        'A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.',
+        'A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`.',
       ),
     downloadUrl: z
       .string()
       .nullable()
       .describe(
-        'A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.',
+        'A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out.',
+      ),
+    host: z
+      .string()
+      .describe(
+        'Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`.',
+      ),
+    delivery: videoDeliverySchema
+      .nullable()
+      .describe(
+        'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null unless `ready`.',
+      ),
+    durationSeconds: z
+      .number()
+      .nullable()
+      .describe(
+        'The length of a library video in seconds. Null unless its video host reported it.',
+      ),
+    failureReason: z
+      .string()
+      .nullable()
+      .describe('Why a library video failed. Null unless `failed`.'),
+    processingPercent: z
+      .number()
+      .int()
+      .nullable()
+      .describe(
+        'How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.',
       ),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
@@ -224,6 +251,7 @@ export const assetsQuerySchema = z
     kind: assetKindSchema.optional(),
     source: assetSourceSchema.optional(),
     contentId: idSchema.optional(),
+    downloadable: z.literal(true).optional(),
   })
   .strict();
 export type AssetsQuery = z.infer<typeof assetsQuerySchema>;

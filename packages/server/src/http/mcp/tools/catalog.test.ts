@@ -171,9 +171,9 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_assets',
-    args: { kind: 'video' },
+    args: { kind: 'video', downloadable: 'true' },
     service: 'queries.assets.listAssets',
-    expected: [{ page: 1, pageSize: 20, kind: 'video' }, OWNER],
+    expected: [{ page: 1, pageSize: 20, kind: 'video', downloadable: true }, OWNER],
     returns: {
       rows: [
         {
@@ -191,6 +191,11 @@ const cases: ToolCase[] = [
           updatedAt: new Date('2026-10-30T00:00:00.000Z'),
           url: 'https://lms.example.com/api/assets/ast_1/file',
           downloadUrl: 'https://lms.example.com/api/assets/ast_1/download',
+          host: 'storage',
+          delivery: 'file',
+          durationSeconds: 780,
+          failureReason: null,
+          processingPercent: null,
         },
       ],
       total: 1,
@@ -214,6 +219,11 @@ const cases: ToolCase[] = [
           updatedAt: '2026-10-30T00:00:00.000Z',
           url: 'https://lms.example.com/api/assets/ast_1/file',
           downloadUrl: 'https://lms.example.com/api/assets/ast_1/download',
+          host: 'storage',
+          delivery: 'file',
+          durationSeconds: 780,
+          failureReason: null,
+          processingPercent: null,
         },
       ],
       total: 1,

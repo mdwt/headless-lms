@@ -14,6 +14,11 @@ const asset = {
   contentId: null,
   url: 'https://storage/get',
   downloadUrl: 'https://storage/get?download',
+  host: 'storage',
+  delivery: 'file',
+  durationSeconds: null,
+  failureReason: null,
+  processingPercent: null,
   createdAt: new Date('2026-10-22T00:00:00Z'),
   updatedAt: new Date('2026-10-22T00:00:00Z'),
 };
@@ -41,6 +46,28 @@ describe('asset wire schemas', () => {
       url: null,
       downloadUrl: null,
     });
+  });
+
+  it('say how a hosted video plays and where it stands', () => {
+    const video = { ...asset, kind: 'video', source: 'library', host: 'cloudflare' };
+    const none = { url: null, downloadUrl: null, delivery: null };
+    const accepts = (row: object) => AssetDetail.safeParse(row).success;
+
+    expect(accepts({ ...video, delivery: 'hls', downloadUrl: null, durationSeconds: 780.4 })).toBe(
+      true,
+    );
+    expect(accepts({ ...video, ...none, status: 'processing', processingPercent: 40 })).toBe(true);
+    expect(accepts({ ...video, ...none, status: 'failed', failureReason: 'too long' })).toBe(true);
+    expect(accepts({ ...video, delivery: 'dash' })).toBe(false);
+    expect(accepts({ ...video, delivery: undefined })).toBe(false);
+  });
+
+  it('take downloadable=true and no other value', () => {
+    expect(AssetsQuery.parse({ downloadable: 'true' })).toMatchObject({ downloadable: true });
+    expect(AssetsQuery.parse({ downloadable: true })).toMatchObject({ downloadable: true });
+    expect(AssetsQuery.parse({})).not.toHaveProperty('downloadable');
+    expect(AssetsQuery.safeParse({ downloadable: 'false' }).success).toBe(false);
+    expect(AssetsQuery.safeParse({ downloadable: 'maybe' }).success).toBe(false);
   });
 
   it('accept any content type for an upload', () => {
