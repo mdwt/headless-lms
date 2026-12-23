@@ -30,7 +30,7 @@ Each organization's videos sit in a collection named for the organization id, an
 | `BUNNY_STREAM_WEBHOOK_KEY`   | No       |                              | The library's read-only API key, which signs webhooks. Without it: no notifications. |
 | `BUNNY_STREAM_API_URL`       | No       | `https://video.bunnycdn.com` | The API address.                                                                     |
 
-Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key with a control character in it. The error names the variable.
+Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
 Bunny Stream stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
 
@@ -139,18 +139,22 @@ if (ticket.protocol === "put") {
 }
 ```
 
+A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
+
 After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
 
 ### The admin app in the repository
 
-The admin app (`apps/admin`) is built for Cloudflare Stream, and its upload package rejects a Bunny Stream ticket. Until you change it, every video it sends to Bunny Stream fails. In these four files under `apps/admin`, replace `@headless-lms/video-upload-cloudflare` with `@headless-lms/video-upload-bunny`:
+The admin app (`apps/admin`) is built for Cloudflare Stream, and its upload package refuses a Bunny Stream ticket before it sends a byte. Until you change it, every video for Bunny Stream fails: the app deletes the asset it registered and tells the author that it is built for another video provider than the server uses, that uploading the file again will not help, and to tell the person who runs the site. Files with a `put` ticket upload as before.
 
-| File                                             | What to change                                   |
-| ------------------------------------------------ | ------------------------------------------------ |
-| `package.json`                                   | The dependency. Keep the version, `workspace:*`. |
-| `next.config.ts`                                 | The entry in `transpilePackages`.                |
-| `src/app/(dashboard)/media/upload-to-storage.ts` | The import of `upload`.                          |
-| `src/app/(dashboard)/media/upload-flow.ts`       | The import of the type `VideoUpload`.            |
+One module imports the package. In these files under `apps/admin`, replace `@headless-lms/video-upload-cloudflare` with `@headless-lms/video-upload-bunny`:
+
+| File                                                  | What to change                                                                                                                                      |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                                        | The dependency. Keep the version, `workspace:*`. Leave `@headless-lms/video-upload`, which holds the types.                                         |
+| `src/app/(dashboard)/media/upload-to-storage.ts`      | The import of `upload`.                                                                                                                             |
+| `next.config.ts`                                      | The entry in `transpilePackages`. In the repository the package is TypeScript source, and Next.js compiles the source of the packages listed there. |
+| `src/app/(dashboard)/media/upload-to-storage.test.ts` | The package that `vi.mock` replaces.                                                                                                                |
 
 Then run `pnpm install` and build the app again.
 

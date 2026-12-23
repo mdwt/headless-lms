@@ -45,7 +45,7 @@ What each one costs is on the [pricing](/docs/video-hosting/pricing) page.
 | [Bunny Stream](/docs/video-hosting/bunny)            | `tus`         | Yes                                                   | Goes on from where it stopped                                                               | 230 GB and 72 hours                                             | `hls`      | None                  | Delivered seconds and stored bytes |
 | [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `put`         | Yes, as its built-in ladder or your job template says | Starts again from the first byte                                                            | 5 GiB                                                           | `hls`      | The uploaded original | None                               |
 
-The packages for Cloudflare Stream, Mux and Bunny Stream try a dropped connection again for some seconds before they give up. An upload goes on from where it stopped only while the page that started it stays open, because the packages store nothing a later visit could continue from. With Cloudflare Stream and Bunny Stream it fails at once when the browser reports that it is offline.
+The packages for Cloudflare Stream, Mux and Bunny Stream try a dropped connection again for some seconds before they give up. While the browser reports that it is offline they pause instead, and go on when it is back: see [offline](#offline-is-a-pause). An upload goes on from where it stopped only while the page that started it stays open, because the packages store nothing a later visit could continue from.
 
 The limits of [Cloudflare Stream](https://developers.cloudflare.com/stream/faq/), [Mux](https://www.mux.com/docs/guides/minimize-processing-time) and [Bunny Stream](https://bunny.net/docs/stream/video-specification) are the ones their documentation gives.
 
@@ -128,15 +128,62 @@ if (ticket.protocol === "put") {
 }
 ```
 
-The options of `upload` are `onProgress`, called with a fraction, and `signal`, which stops the upload when aborted.
+`upload` takes two options:
+
+| Option       | What it does                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded. An error it throws neither stops nor fails the upload. |
+| `signal`     | Aborting it stops the upload, which rejects with the signal's reason.                                                                  |
 
 A deployment on the storage host issues only `put` tickets and needs no package. AWS MediaConvert's videos get `put` tickets too: the code above sends them, and `@headless-lms/video-upload-mediaconvert` is the same PUT with `onProgress` and `signal`, for `put` tickets.
 
-A frontend is built for its deployment's provider: there is no registry of providers in the browser and no code that picks one at run time. A frontend for another provider changes the import. Given a ticket of another protocol than its provider's, `upload` rejects at once and says which protocol it was built for and which it was given.
+A frontend is built for its deployment's provider: there is no registry of providers in the browser and no code that picks one at run time. A frontend for another provider changes the import. Given a ticket of another protocol than its provider's, `upload` rejects at once with `upload_unsupported` and says which protocol it was built for and which it was given.
 
-`@headless-lms/video-upload` holds the shared interface, `UploadTicket`, `UploadOptions` and `VideoUpload`. It is types only, and each provider package re-exports them.
+`@headless-lms/video-upload` holds the shared interface: `UploadTicket`, `UploadOptions`, `VideoUpload`, `UploadError` and `UploadErrorCode`. It is types only, and each provider package re-exports them.
 
-The admin app in the repository is built for Cloudflare Stream. It sends a `put` ticket with its own PUT and hands every other ticket to `upload`, so it works unchanged with the storage host and AWS MediaConvert. For [Mux](/docs/video-hosting/mux#the-admin-app-in-the-repository) and [Bunny Stream](/docs/video-hosting/bunny#the-admin-app-in-the-repository) its upload package has to be replaced.
+### When an upload fails
+
+`upload` rejects with an `UploadError`, the same shape from every package: an `Error` with a `code` and, for a refusal, a `status`.
+
+| `code`               | What happened                                                                                                                                                   | What the frontend does                                                                                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | The host answered with a status of 400 or more, held in `status`.                                                                                               | Lets the author upload the file again, with a new ticket. A 413 means that the file is too large.                                                                     |
+| `upload_interrupted` | There was no answer the page could use: the connection was lost and the retries are used up, the upload stopped moving forward, or an answer could not be read. | Lets the author upload the file again, with a new ticket.                                                                                                             |
+| `upload_unsupported` | The ticket is for another provider's package. Nothing was sent.                                                                                                 | Says that uploading again cannot help. The frontend is built for another provider than `VIDEO_HOST` names, so the person who runs the site has to change one of them. |
+
+A new ticket comes with a new asset, so [delete](/docs/api/assets/deleteAsset) the one whose upload failed.
+
+```ts
+import { upload, type UploadError } from "@headless-lms/video-upload-cloudflare";
+
+try {
+  await upload(file, ticket, { onProgress, signal });
+} catch (error) {
+  signal.throwIfAborted();
+  const { code, status, message } = error as UploadError;
+  console.error("upload failed", { code, status, message });
+}
+```
+
+Read the `code`, not the wording. The `message` is safe to show or log: it never holds the upload link. The error's `cause`, which is the browser's or the library's own error or the host's answer, can hold the signed link. Do not send it to a third party, such as an error tracker, and do not log the whole error, because a browser's console prints the `cause` too.
+
+### Offline is a pause
+
+With Cloudflare Stream, Mux and Bunny Stream, a request that fails while the browser reports that it is offline waits until the browser is back online. The upload then goes on from the byte the host holds, and the outage uses up no retry. A laptop that loses its network in the middle of an upload keeps it, as long as the page stays open and the upload link is valid: the ticket's `expiresInSeconds` keeps running during the pause. Aborting the `signal` ends the wait.
+
+A connection that is dead while the browser still reports that it is online is retried, and then rejects with `upload_interrupted`. A `put` upload does not pause and is not retried.
+
+### The admin app in the repository
+
+The admin app is built for Cloudflare Stream. It sends a `put` ticket with its own PUT and hands every other ticket to `upload`, so it works unchanged with the storage host and AWS MediaConvert. For [Mux](/docs/video-hosting/mux#the-admin-app-in-the-repository) and [Bunny Stream](/docs/video-hosting/bunny#the-admin-app-in-the-repository) its upload package has to be replaced.
+
+What an author sees:
+
+- **Moving around.** An upload started in the media library goes on while the author opens other pages of the admin, the lesson builder included, and its row stays on screen. The browser asks before the tab closes or reloads while such a file is being sent.
+- **Offline.** The row of an upload that can resume says that it goes on when the connection is back.
+- **Not confirmed yet.** A file that was sent but could not be confirmed does not have to be sent again. Its preview in the library has **Check again**, which confirms it. For an event's cover, a download's thumbnail and a file added to either, the notice itself has **Check again**, and it sets the cover or adds the file once the file is ready.
+- **Preview.** It reads the asset when it opens, so its link is fresh however long the library has been open. For a video that plays as HLS and has no file, **Download** is off and says why.
+- **Choosing from the library.** The picker follows a video that is processing, and the video can be chosen once it is ready.
 
 ## Processing and events
 
@@ -233,9 +280,9 @@ A hosted video has no file to hand out unless its host keeps one.
 
 ## Deleting an organization
 
-Deleting an organization also deletes its library videos at their hosts, the storage host included. The job `assets.videos.remove` does this after the organization is gone, so a video can stay at its provider until the job has run. The videos raise no `asset.deleted` events.
+Deleting an organization also deletes its library videos at their hosts, the storage host included. The job `assets.videos.remove` does this after the organization is gone, so a video can stay at its provider until the job has run. Before it schedules the job, the API logs the host and key of every video to remove. The videos raise no `asset.deleted` events.
 
-When a video cannot be removed, the API logs an error with the organization, the host and the video's key, and the job fails once it has tried the others. Hatchet runs a failed job again; the in-process engine does not. A video on a host that is not configured stays there, and the API logs a warning with the same details. If the job cannot be scheduled, the organization is still deleted and the API logs one error that lists the host and key of each video left behind. The organization's other files stay in object storage.
+When a video cannot be removed, the API logs an error with the organization, the host and the video's key, and the job fails once it has tried the others. Hatchet runs a failed job again. The in-process engine does not, and it loses the job when the server stops within the 10 seconds before it runs: the videos are then the ones that log line names. A video on a host that is not configured stays there, and the API logs a warning with the same details. If the job cannot be scheduled, the organization is still deleted and the API logs one error that lists the host and key of each video left behind. The organization's other files stay in object storage.
 
 ## Usage
 
