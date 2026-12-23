@@ -18,6 +18,7 @@ export interface ProgressService {
     recordId: string;
     assetId: string;
     courseId: string;
+    dueAt?: string | undefined;
   }): Promise<void>;
 }
 

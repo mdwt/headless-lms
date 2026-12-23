@@ -398,6 +398,10 @@ describe('video playback events', () => {
       courseId: 'c1',
     });
     const flush = () => made.svc.flushVideo(flushInput());
+    const runScheduled = (call: number) =>
+      made.svc.flushVideo(
+        made.at.mock.calls[call]![3] as Parameters<typeof made.svc.flushVideo>[0],
+      );
     const media = () => made.repo.readMedia('org-1', made.records[0]!.id);
     const due = new Map<string, { runAt: number; payload: JsonValue }>();
     const keepTimers = () =>
@@ -420,6 +424,7 @@ describe('video playback events', () => {
       added,
       flushInput,
       flush,
+      runScheduled,
       media,
       due,
       keepTimers,
@@ -459,7 +464,12 @@ describe('video playback events', () => {
     expect(at).not.toHaveBeenCalled();
     await report(video(10));
     expect(at.mock.calls).toEqual([
-      [FLUSH, new Date(START + 60_000), `${records[0]!.id}:ast_v1`, flushInput()],
+      [
+        FLUSH,
+        new Date(START + 60_000),
+        `${records[0]!.id}:ast_v1`,
+        { ...flushInput(), dueAt: new Date(START + 60_000).toISOString() },
+      ],
     ]);
   });
 
@@ -808,13 +818,14 @@ describe('video playback events', () => {
     ]);
   });
 
-  it('a first report below the stored total adds nothing', async () => {
-    const { report, at, videoEvents, media } = await withStoredPosition({
+  it('a first report below the stored total shows the stored one and adds nothing', async () => {
+    const { report, at, flush, videoEvents, media } = await withStoredPosition({
       ast_v1: { seconds: 3600, furthest: 3600, watched: 3600, duration: 7800 },
     });
-    await report(video(20, { duration: 7800 }));
+    await report(video(1200, { duration: 7800 }));
+    await flush();
     expect(videoEvents()).toMatchObject([
-      { type: 'progress.video.started', data: { addedSeconds: 0, watchedSeconds: 20 } },
+      { type: 'progress.video.started', data: { addedSeconds: 0, watchedSeconds: 3600 } },
     ]);
     expect(at).not.toHaveBeenCalled();
     expect((await media()).ast_v1).toMatchObject({ highestWatched: 3600, emittedWatched: 3600 });
@@ -832,24 +843,55 @@ describe('video playback events', () => {
     expect(saveMedia).not.toHaveBeenCalled();
   });
 
-  it('a late flush keeps the time of a newer one', async () => {
-    const { report, at, flush, media, added } = setup();
+  it.each(['with', 'without'])(
+    'a late flush keeps the time of a newer one, %s a due time in its payload',
+    async (payload) => {
+      const { report, at, flush, runScheduled, media, added } = setup();
+      const run = (call: number) => (payload === 'with' ? runScheduled(call) : flush());
+      await report(video(45));
+      vi.setSystemTime(START + 61_000);
+      await report(video(106));
+      vi.setSystemTime(START + 63_000);
+      await run(0);
+      expect(added()).toBe(106);
+      expect((await media()).ast_v1).toMatchObject({
+        flushDueAt: new Date(START + 121_000).toISOString(),
+      });
+      vi.setSystemTime(START + 71_000);
+      await report(video(116));
+      expect(at).toHaveBeenCalledTimes(2);
+      vi.setSystemTime(START + 121_000);
+      await run(1);
+      expect(added()).toBe(116);
+      expect((await media()).ast_v1).toMatchObject({ flushDueAt: null });
+    },
+  );
+
+  it('a flush that runs before its due time clears it, and the next report schedules a new one', async () => {
+    const { report, at, runScheduled, media, added } = setup();
+    await report(video(45));
+    vi.setSystemTime(START + 58_000);
+    await runScheduled(0);
+    expect(added()).toBe(45);
+    expect((await media()).ast_v1).toMatchObject({ flushDueAt: null });
+    vi.setSystemTime(START + 59_000);
+    await report(video(55));
+    expect(at).toHaveBeenCalledTimes(2);
+    expect(at.mock.calls[1]![1]).toEqual(new Date(START + 119_000));
+  });
+
+  it('a flush later than the time of a newer one keeps it', async () => {
+    const { report, at, runScheduled, media } = setup();
     await report(video(45));
     vi.setSystemTime(START + 61_000);
     await report(video(106));
-    vi.setSystemTime(START + 63_000);
-    await flush();
-    expect(added()).toBe(106);
-    expect((await media()).ast_v1).toMatchObject({
-      flushDueAt: new Date(START + 121_000).toISOString(),
-    });
-    vi.setSystemTime(START + 71_000);
-    await report(video(116));
-    expect(at).toHaveBeenCalledTimes(2);
-    vi.setSystemTime(START + 121_000);
-    await flush();
-    expect(added()).toBe(116);
+    vi.setSystemTime(START + 122_000);
+    await runScheduled(0);
+    const newer = new Date(START + 121_000).toISOString();
+    expect((await media()).ast_v1).toMatchObject({ flushDueAt: newer });
+    await runScheduled(1);
     expect((await media()).ast_v1).toMatchObject({ flushDueAt: null });
+    expect(at).toHaveBeenCalledTimes(2);
   });
 
   it('addedSeconds is rounded to a thousandth of a second, the stored totals are not', async () => {

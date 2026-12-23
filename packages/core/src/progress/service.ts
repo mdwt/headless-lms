@@ -111,6 +111,13 @@ function highestOf(entry: VideoMedia): number {
   return entry.highestWatched ?? entry.emittedWatched;
 }
 
+function isOwnDueTime(flushDueAt: string | null, dueAt: string | undefined): boolean {
+  if (flushDueAt === null) {
+    return false;
+  }
+  return dueAt === undefined ? new Date(flushDueAt).getTime() <= Date.now() : flushDueAt === dueAt;
+}
+
 function secondsToEmit(entry: VideoMedia): number {
   return Math.round((highestOf(entry) - entry.emittedWatched) * 1000) / 1000;
 }
@@ -235,8 +242,9 @@ export class ProgressServiceImpl implements ProgressService {
     recordId: string;
     assetId: string;
     courseId: string;
+    dueAt?: string | undefined;
   }): Promise<void> {
-    const { orgId, recordId, assetId, courseId } = input;
+    const { orgId, recordId, assetId, courseId, dueAt } = input;
     await this.uow.run(async (scope) => {
       const record = await scope.progress.findById(orgId, recordId, { forUpdate: true });
       if (!record) {
@@ -251,9 +259,8 @@ export class ProgressServiceImpl implements ProgressService {
       const report = videoReport(assetId, ownEntry(position, assetId));
       const added = report ? secondsToEmit(entry) : 0;
       const highest = highestOf(entry);
-      const wasDue =
-        entry.flushDueAt !== null && new Date(entry.flushDueAt).getTime() <= Date.now();
-      if (added === 0 && !wasDue) {
+      const clears = isOwnDueTime(entry.flushDueAt, dueAt);
+      if (added === 0 && !clears) {
         return;
       }
       await scope.progress.saveMedia(orgId, recordId, {
@@ -261,7 +268,7 @@ export class ProgressServiceImpl implements ProgressService {
         [assetId]: {
           ...entry,
           emittedWatched: added > 0 ? highest : entry.emittedWatched,
-          flushDueAt: wasDue ? null : entry.flushDueAt,
+          flushDueAt: clears ? null : entry.flushDueAt,
         },
       });
       if (report && added > 0) {
@@ -300,11 +307,13 @@ export class ProgressServiceImpl implements ProgressService {
           flushDueAt: null,
           finished: false,
         };
-        events.push(
-          progressEvents.videoStarted.make(videoEvent(record, courseId, report, report.watched, 0)),
-        );
       }
       const highestWatched = Math.max(highestOf(entry), report.watched);
+      if (!known) {
+        events.push(
+          progressEvents.videoStarted.make(videoEvent(record, courseId, report, highestWatched, 0)),
+        );
+      }
       if (highestWatched > highestOf(entry)) {
         entry = { ...entry, highestWatched };
       }
@@ -353,6 +362,7 @@ export class ProgressServiceImpl implements ProgressService {
           recordId,
           assetId,
           courseId,
+          dueAt: dueAt.toISOString(),
         });
       } catch (err) {
         this.logger.error('video flush not scheduled', { orgId, recordId, assetId, err });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from '../types/schemas/index.js';
+import { idSchema, isoDateStringSchema } from '../types/schemas/index.js';
 import type { Logger, ScheduledJob } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import type { ProgressService } from './ports.js';
@@ -7,7 +7,13 @@ import type { ProgressService } from './ports.js';
 export const VIDEO_FLUSH_JOB = 'progress.video.flush';
 
 const videoFlushPayload = z
-  .object({ orgId: idSchema, recordId: idSchema, assetId: idSchema, courseId: idSchema })
+  .object({
+    orgId: idSchema,
+    recordId: idSchema,
+    assetId: idSchema,
+    courseId: idSchema,
+    dueAt: isoDateStringSchema.optional(),
+  })
   .strict();
 
 export interface ProgressJobDeps {
