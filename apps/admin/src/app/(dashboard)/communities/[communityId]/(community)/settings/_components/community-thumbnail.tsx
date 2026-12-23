@@ -79,6 +79,7 @@ export function CommunityThumbnail({
       if (isRefusal(asset) || !asset.url) {
         showUploadRefusal(
           isRefusal(asset) ? asset : { refused: `${file.name} has not finished uploading` },
+          `community-${communityId}`,
         );
         setBusy(null);
         return;

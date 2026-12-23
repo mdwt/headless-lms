@@ -85,6 +85,7 @@ export function ThumbnailField({
       if (isRefusal(asset) || !asset.url) {
         showUploadRefusal(
           isRefusal(asset) ? asset : { refused: `${file.name} has not finished uploading` },
+          `course-${courseId}`,
         );
         setBusy(null);
         return;

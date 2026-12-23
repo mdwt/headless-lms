@@ -127,6 +127,7 @@ function SpaceImage({
       if (isRefusal(asset) || !asset.url) {
         showUploadRefusal(
           isRefusal(asset) ? asset : { refused: `${file.name} has not finished uploading` },
+          `${space.id}-${slot.field}`,
         );
         setBusy(null);
         return;
