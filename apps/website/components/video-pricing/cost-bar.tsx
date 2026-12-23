@@ -1,12 +1,12 @@
 "use client";
 
 import { Tooltip } from "@base-ui/react/tooltip";
-import { barOf } from "@/lib/video-pricing/src/bar";
-import { formatMoney } from "@/lib/video-pricing/src/format";
-import { COVERED_LABEL, partLabel } from "@/lib/video-pricing/src/labels";
-import type { BackendEstimate } from "@/lib/video-pricing/src/model";
-import type { CostScale } from "@/lib/video-pricing/src/scale";
-import { cn } from "@/lib/utils";
+import { barOf } from "../../lib/video-pricing/src/bar";
+import { formatMoney } from "../../lib/video-pricing/src/format";
+import { COVERED_LABEL, partLabel } from "../../lib/video-pricing/src/labels";
+import type { BackendEstimate } from "../../lib/video-pricing/src/model";
+import type { CostScale } from "../../lib/video-pricing/src/scale";
+import { cn } from "../../lib/utils";
 import { COVERED_FILL, HATCH, PART_FILLS, PART_ORDER } from "./cost-parts";
 
 const CUT_END =

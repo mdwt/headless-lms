@@ -4,7 +4,7 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import type { MDXComponents } from "mdx/types";
 import { PermissionMatrix } from "@/components/mcp/permission-matrix";
 import { ToolCatalogue } from "@/components/mcp/tool-catalogue";
-import { VideoPricingCalculator } from "@/components/video-pricing";
+import { VideoPricingCalculator } from "./video-pricing";
 
 export function getMDXComponents(components?: MDXComponents) {
   return {

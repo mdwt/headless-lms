@@ -3,8 +3,8 @@
 import { useId, useRef } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { formatNumber } from "@/lib/video-pricing/src/format";
+import { cn } from "../../lib/utils";
+import { formatNumber } from "../../lib/video-pricing/src/format";
 import { NumberInput, RangeSlider } from "./fields";
 import { HIT_AREA } from "./hit-area";
 import {
@@ -13,7 +13,7 @@ import {
   newMinutesOf,
   toInputs,
   type CalculatorState,
-} from "@/lib/video-pricing/src/state";
+} from "../../lib/video-pricing/src/state";
 
 const BILLING = [
   { value: "pay-as-you-go", label: "Pay as you go" },

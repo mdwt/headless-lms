@@ -4,7 +4,7 @@ import {
   readState,
   writeState,
   type CalculatorState,
-} from "@/lib/video-pricing/src/state";
+} from "../../lib/video-pricing/src/state";
 
 const WRITE_DELAY_MS = 250;
 

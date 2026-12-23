@@ -8,17 +8,17 @@ import {
   formatList,
   formatMoney,
   formatNumber,
-} from "@/lib/video-pricing/src/format";
+} from "../../lib/video-pricing/src/format";
 import {
   billingOffers,
   headlineOf,
   type BillingOffer,
   type Headline,
-} from "@/lib/video-pricing/src/headline";
-import { BILLING_ACTIONS } from "@/lib/video-pricing/src/labels";
-import { estimate } from "@/lib/video-pricing/src/model";
-import { PRICES_AS_OF } from "@/lib/video-pricing/src/prices";
-import { SCENARIOS } from "@/lib/video-pricing/src/scenarios";
+} from "../../lib/video-pricing/src/headline";
+import { BILLING_ACTIONS } from "../../lib/video-pricing/src/labels";
+import { estimate } from "../../lib/video-pricing/src/model";
+import { PRICES_AS_OF } from "../../lib/video-pricing/src/prices";
+import { SCENARIOS } from "../../lib/video-pricing/src/scenarios";
 import { Assumptions } from "./assumptions";
 import { FieldGroup, QuantityField } from "./fields";
 import { Results } from "./results";
@@ -28,8 +28,8 @@ import {
   fromScenario,
   matchingScenario,
   toInputs,
-} from "@/lib/video-pricing/src/state";
-import { WAIT_FOR_ADDRESS } from "@/lib/video-pricing/src/waiting";
+} from "../../lib/video-pricing/src/state";
+import { WAIT_FOR_ADDRESS } from "../../lib/video-pricing/src/waiting";
 import { useCalculatorState } from "./use-calculator-state";
 
 const VIDEO_STOPS = [

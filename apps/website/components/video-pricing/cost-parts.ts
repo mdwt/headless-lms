@@ -1,4 +1,4 @@
-import type { PartId } from "@/lib/video-pricing/src/drawn-parts";
+import type { PartId } from "../../lib/video-pricing/src/drawn-parts";
 
 export const PART_FILLS: Record<PartId, string> = {
   storage: "bg-[#0a9d8f] dark:bg-[#12b3a2]",

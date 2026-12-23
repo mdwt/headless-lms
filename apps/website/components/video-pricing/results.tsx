@@ -2,13 +2,13 @@
 
 import { useId, useRef, type CSSProperties } from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { barOf } from "@/lib/video-pricing/src/bar";
-import { formatMoney, formatRate, formatTicks } from "@/lib/video-pricing/src/format";
-import type { BillingOffer, BillingOffers } from "@/lib/video-pricing/src/headline";
-import { COVERED_LABEL, barsCaption, legendLabel } from "@/lib/video-pricing/src/labels";
-import type { BackendEstimate, PricingInputs } from "@/lib/video-pricing/src/model";
-import { resultsScale, type CostScale } from "@/lib/video-pricing/src/scale";
-import { cn } from "@/lib/utils";
+import { barOf } from "../../lib/video-pricing/src/bar";
+import { formatMoney, formatRate, formatTicks } from "../../lib/video-pricing/src/format";
+import type { BillingOffer, BillingOffers } from "../../lib/video-pricing/src/headline";
+import { COVERED_LABEL, barsCaption, legendLabel } from "../../lib/video-pricing/src/labels";
+import type { BackendEstimate, PricingInputs } from "../../lib/video-pricing/src/model";
+import { resultsScale, type CostScale } from "../../lib/video-pricing/src/scale";
+import { cn } from "../../lib/utils";
 import { PartMark } from "./cost-bar";
 import { COVERED_FILL, PART_FILLS, PART_ORDER } from "./cost-parts";
 import { HostRow, ROW_GRID } from "./host-row";

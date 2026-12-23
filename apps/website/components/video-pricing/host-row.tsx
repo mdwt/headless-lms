@@ -4,17 +4,17 @@ import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { formatMoney, formatRate } from "@/lib/video-pricing/src/format";
-import type { BillingOffer } from "@/lib/video-pricing/src/headline";
+import { formatMoney, formatRate } from "../../lib/video-pricing/src/format";
+import type { BillingOffer } from "../../lib/video-pricing/src/headline";
 import {
   BILLING_ACTIONS,
   offerNote,
   planLabel,
   pricingPages,
-} from "@/lib/video-pricing/src/labels";
-import type { BackendEstimate, PricingInputs } from "@/lib/video-pricing/src/model";
-import type { CostScale } from "@/lib/video-pricing/src/scale";
-import { cn } from "@/lib/utils";
+} from "../../lib/video-pricing/src/labels";
+import type { BackendEstimate, PricingInputs } from "../../lib/video-pricing/src/model";
+import type { CostScale } from "../../lib/video-pricing/src/scale";
+import { cn } from "../../lib/utils";
 import { CostBar, Gridlines, PartMark, partsOf } from "./cost-bar";
 import { HIT_AREA } from "./hit-area";
 
