@@ -1,0 +1,114 @@
+---
+title: Amazon S3
+description: Store course assets in Amazon S3, with optional CloudFront links, using the storage-s3 adapter.
+---
+
+`@headless-lms/adapter-storage-s3` implements the `ObjectStorage` port with [Amazon S3](https://aws.amazon.com/s3/). The bucket must already exist. Everything in it is private except its `public/` prefix, which holds the profile photos and the thumbnails and covers of published items. Private files are reached by signed links, presigned on S3 or signed for a CloudFront distribution in front of the bucket, so the browser uploads and downloads without files passing through the API. It also works against S3-compatible stores.
+
+## Setup
+
+Construct the adapter and inject it:
+
+```ts title="main.ts"
+import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
+
+const container = await createContainer(config, {
+  adapters: { storage: new S3StorageAdapter(storageConfig) },
+});
+```
+
+The adapter reads no environment itself. Your installation parses env into an `S3StorageConfig` and constructs it. Without `accessKeyId` and `secretAccessKey` it uses the default AWS credential chain (IAM role, environment variables, shared profile).
+
+The reference installation (`apps/api`) wires it when `STORAGE_ADAPTER=s3`. When `STORAGE_ADAPTER` is unset or `minio`, it wires the [MinIO adapter](/docs/adapters/storage/minio).
+
+## Bucket setup
+
+The adapter never creates a bucket or changes its policy. Create the bucket once, in the console, with the CLI or with your infrastructure code.
+
+1. Let anyone read `public/*` and nothing else, either with this bucket policy (turn off "Block public access to buckets and objects granted through new public bucket policies" for this bucket only), or by keeping the bucket private and serving `public/*` through CloudFront, as below.
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": "*",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::your-bucket/public/*"
+       }
+     ]
+   }
+   ```
+
+   Set `STORAGE_PUBLIC_URL` to the origin that serves `public/*`. Public copies are written with `Cache-Control: public, max-age=31536000, immutable`, and a new image is a new key.
+
+2. Grant the API's credentials `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `arn:aws:s3:::your-bucket/*`, and `s3:ListBucket` on `arn:aws:s3:::your-bucket`. The hourly sweep lists stray member uploads.
+
+3. Add a CORS rule, because browsers upload straight to the presigned link. List the origin of each app that uploads or reads files:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://admin.example.com", "https://learn.example.com"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["Content-Type"],
+       "MaxAgeSeconds": 3000
+     }
+   ]
+   ```
+
+## Serving through CloudFront
+
+Without CloudFront, a private file's link is a presigned S3 link. With it, the link is a CloudFront signed URL on your distribution, so files are served and cached at the edge while the bucket stays private. The API signs each link itself.
+
+1. Create a distribution with the bucket as its origin and origin access control, and let only that distribution read the bucket:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": { "Service": "cloudfront.amazonaws.com" },
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::your-bucket/*",
+         "Condition": {
+           "StringEquals": {
+             "AWS:SourceArn": "arn:aws:cloudfront::<account>:distribution/<distribution-id>"
+           }
+         }
+       }
+     ]
+   }
+   ```
+
+2. Create a public key and a key group that holds it. Keep the private key for the adapter.
+3. Add a `public/*` behavior with no viewer restriction, for public images.
+4. On the default behavior, restrict viewer access to the key group. Use a cache policy whose cache key holds only the query strings `response-content-disposition` and `response-cache-control`, and the managed `CORS-S3Origin` origin request policy.
+5. Set `STORAGE_CLOUDFRONT_URL` to the distribution's domain or your alias, `STORAGE_CLOUDFRONT_KEY_PAIR_ID` to the public key's id and `STORAGE_CLOUDFRONT_PRIVATE_KEY` to the private key. `STORAGE_PUBLIC_URL` defaults to the CloudFront URL.
+
+Every private file is served with `Cache-Control: public, max-age=31536000, immutable`: an asset's bytes never change under its key.
+
+## Environment variables
+
+These are the variables the reference installation (`apps/api`) maps to the adapter's config, with `STORAGE_ADAPTER=s3`. Values are trimmed, an empty value counts as unset, and a missing or invalid one stops the server at startup with the variable's name. `STORAGE_PORT` and `STORAGE_USE_SSL` are not read.
+
+| Variable                         | Required | Maps to                 | Notes                                                                                          |
+| -------------------------------- | -------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `STORAGE_ADAPTER`                | yes      |                         | `s3`. The default is `minio`.                                                                  |
+| `STORAGE_REGION`                 | yes      | `region`                | The bucket's region.                                                                           |
+| `STORAGE_BUCKET`                 | yes      | `bucket`                | Must exist.                                                                                    |
+| `STORAGE_ACCESS_KEY`             | no       | `accessKeyId`           | Set both keys or neither. Neither means the default AWS credential chain.                      |
+| `STORAGE_SECRET_KEY`             | no       | `secretAccessKey`       | See above.                                                                                     |
+| `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                   |
+| `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                          |
+| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.        |
+| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`. Required unless `STORAGE_CLOUDFRONT_URL` is set.                    |
+| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution in front of the bucket. Set all three CloudFront variables or none. |
+| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                  |
+| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | PEM private key; `\n` may stand for newlines.                                                  |
+
+## S3-compatible stores
+
+A store that runs on one hostname with no per-bucket DNS needs path-style addresses: set `STORAGE_ENDPOINT` to its URL and `STORAGE_FORCE_PATH_STYLE=true`.
