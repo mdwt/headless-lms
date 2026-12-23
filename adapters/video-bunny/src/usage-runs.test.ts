@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { BunnyStreamVideoHost } from "./index.js";
 
 const RUNS = 3000;
+const PAGE_SIZE = 3;
 const LAST_START_MS = 590_000;
 const CONFIG = {
   libraryId: "1234",
@@ -63,37 +64,58 @@ async function randomRun(random: () => number) {
 
   const violations = new Set<string>();
   const attempts = new Map<string, number>();
-  const known = new Set<RunCollection>();
+  const answered = new Set<string>();
+  const waiting = new Map<string, RunCollection>();
+  const unlisted = new Set<RunCollection>();
+  const dropped = new Set<RunCollection>();
+  const pagesOf = ({ guid, videos }: RunCollection) =>
+    Array.from(
+      { length: Math.max(1, Math.ceil(videos.length / PAGE_SIZE)) },
+      (_, i) => `${guid}/${i + 1}`,
+    );
   const position = (collection: RunCollection) => orgIds.indexOf(collection.name);
   let elapsed = 0;
   let inFlight = 0;
   let gaveUp = 0;
   let refused = false;
   let ended = false;
+  let laterPageLost = false;
 
-  function checkStart(guid: string, collection: RunCollection) {
+  function checkStart(call: string, collection: RunCollection) {
     const ahead = collections.filter((other) => position(other) < position(collection));
-    if (ahead.some((other) => !attempts.has(other.guid))) {
+    if (ahead.some((other) => !attempts.has(pagesOf(other)[0]!))) {
       violations.add("a call before the list of an org ahead");
     }
-    if (ahead.some((o) => known.has(o) && o.videos.some((video) => !attempts.has(video.guid)))) {
-      violations.add("a call before a waiting read of an org ahead");
+    if ([...waiting.values()].some((other) => ahead.includes(other) && !unlisted.has(other))) {
+      violations.add("a call before a waiting call of an org ahead");
     }
-    attempts.set(guid, 0);
+    if (dropped.has(collection)) {
+      violations.add("a call for a collection whose list failed");
+    }
+    waiting.delete(call);
+    attempts.set(call, 0);
+  }
+
+  function queue(calls: string[], collection: RunCollection) {
+    for (const call of calls.filter((other) => !attempts.has(other))) {
+      waiting.set(call, collection);
+    }
   }
 
   async function answer(input: string | URL | Request): Promise<Response> {
     const url = new URL(String(input));
     const video = url.searchParams.get("videoGuid");
-    const guid = video ?? url.searchParams.get("collection");
+    const listed = url.searchParams.get("collection");
     const collection = collections.find(
-      (other) => other.guid === guid || other.videos.some((v) => v.guid === guid),
+      ({ guid, videos }) => guid === listed || videos.some((v) => v.guid === video),
     );
+    const page = Number(url.searchParams.get("page"));
+    const call = video ?? (listed && `${listed}/${page}`);
     if (ended || refused || gaveUp >= 10 || elapsed >= LAST_START_MS) {
       violations.add("a call after the run stopped");
     }
-    if (guid !== null && !attempts.has(guid)) {
-      checkStart(guid, collection!);
+    if (call !== null && !attempts.has(call)) {
+      checkStart(call, collection!);
     }
     inFlight += 1;
     if (inFlight > 5) {
@@ -104,7 +126,7 @@ async function randomRun(random: () => number) {
     }
     elapsed += random() * slowness;
     inFlight -= 1;
-    if (guid === null) {
+    if (call === null) {
       return Response.json({ totalItems: collections.length, items: collections });
     }
     if (random() < refusalRate) {
@@ -112,19 +134,33 @@ async function randomRun(random: () => number) {
       return new Response(null, { status: 403 });
     }
     if (random() < faultRate) {
-      const failures = attempts.get(guid)! + 1;
-      attempts.set(guid, failures);
-      gaveUp += failures === 2 ? 1 : 0;
-      return new Response(null, { status: 500 });
+      const failures = attempts.get(call)! + 1;
+      attempts.set(call, failures);
+      if (failures === 2) {
+        gaveUp += 1;
+        if (listed !== null) {
+          unlisted.add(collection!);
+          void turn()
+            .then(turn)
+            .then(() => dropped.add(collection!));
+          laterPageLost ||= page > 1;
+        }
+      }
+      return listed !== null && random() < 0.3
+        ? Response.json({ totalItems: 1, items: [null] })
+        : new Response(null, { status: 500 });
     }
+    answered.add(call);
     if (video !== null) {
       const { seconds } = collection!.videos.find((v) => v.guid === video)!;
       return Response.json({ watchTimeChart: { "2026-09-30": seconds } });
     }
+    const items = collection!.videos.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const next = pagesOf(collection!).slice(page, page + 1);
     void turn()
       .then(turn)
-      .then(() => known.add(collection!));
-    return Response.json({ totalItems: collection!.videos.length, items: collection!.videos });
+      .then(() => queue([...next, ...items.map(({ guid }) => guid)], collection!));
+    return Response.json({ totalItems: collection!.videos.length, items });
   }
 
   const host = new BunnyStreamVideoHost(CONFIG, {
@@ -161,6 +197,10 @@ async function randomRun(random: () => number) {
     if (deliveredSeconds !== null && deliveredSeconds !== watched) {
       violations.add("a partial sum");
     }
+    const calls = [...owned.flatMap(pagesOf), ...videos.map(({ guid }) => guid)];
+    if (deliveredSeconds !== null && calls.some((call) => !answered.has(call))) {
+      violations.add("a figure without every page and video read");
+    }
     if (storedBytes !== null && storedBytes !== bytes) {
       violations.add("wrong stored bytes");
     }
@@ -171,13 +211,14 @@ async function randomRun(random: () => number) {
     if (
       owned.length > 0 &&
       deliveredSeconds !== null &&
-      ahead.some((other) => !attempts.has(other.guid))
+      ahead.some((other) => !attempts.has(pagesOf(other)[0]!))
     ) {
       violations.add("a finished org behind one that was not started");
     }
   }
   return {
     violations: [...violations],
+    laterPageLost,
     outcome: refused ? "refused" : gaveUp >= 10 ? "failed" : stopped ? "late" : "complete",
   };
 }
@@ -186,15 +227,18 @@ it("keeps the limits and the order of the orgs over random runs", async () => {
   const random = randomFrom(20261001);
   const outcomes: Record<string, number> = {};
   const violations: Record<string, number> = {};
+  let laterPagesLost = 0;
   for (let run = 0; run < RUNS; run += 1) {
     const result = await randomRun(random);
     outcomes[result.outcome] = (outcomes[result.outcome] ?? 0) + 1;
+    laterPagesLost += result.laterPageLost ? 1 : 0;
     for (const violation of result.violations) {
       violations[violation] = (violations[violation] ?? 0) + 1;
     }
   }
 
   expect(violations).toEqual({});
+  expect(laterPagesLost).toBeGreaterThan(100);
   for (const outcome of ["refused", "failed", "late", "complete"]) {
     expect(outcomes[outcome]).toBeGreaterThan(100);
   }

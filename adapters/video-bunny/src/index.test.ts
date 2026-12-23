@@ -871,6 +871,7 @@ describe("BunnyStreamVideoHost usage", () => {
     orgIds: string[],
     videosPerOrg: number,
     latency: { list: number; statistics: number },
+    pageSize = Infinity,
   ) {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: NOW });
     try {
@@ -899,7 +900,8 @@ describe("BunnyStreamVideoHost usage", () => {
               : Array.from({ length: videosPerOrg }, (_, i) => ({
                   guid: `${url.searchParams.get("collection")}-${i}`,
                 }));
-          return json({ totalItems: items.length, items });
+          const first = (Number(url.searchParams.get("page")) - 1) * pageSize || 0;
+          return json({ totalItems: items.length, items: items.slice(first, first + pageSize) });
         }) as typeof fetch,
       });
       let end = 0;
@@ -941,6 +943,47 @@ describe("BunnyStreamVideoHost usage", () => {
       expect(usage[orgIds.at(-1)!]).toEqual(figures(null));
     }
   });
+
+  it("reads the videos of a page while the next page is listed", async () => {
+    const { usage, calls, inFlight, took } = await timed(
+      ["org_1"],
+      40,
+      { list: 1000, statistics: 1000 },
+      10,
+    );
+
+    expect(usage).toEqual({ org_1: figures(400) });
+    expect(calls).toBe(1 + 4 + 40);
+    expect(inFlight.max).toBe(5);
+    expect(took).toBeLessThanOrEqual(11_500);
+  });
+
+  it("returns at once when the deadline leaves many videos unread", async () => {
+    const items = Array.from({ length: 200_000 }, (_, i) => ({ guid: `g${i}` }));
+    let elapsed = 0;
+    let reads = 0;
+    let deadlineAt = 0;
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      now: () => new Date(NOW.getTime() + elapsed),
+      fetch: (async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/collections")) {
+          return json({ totalItems: 1, items: [{ guid: "c1", name: "org_1", totalSize: 100 }] });
+        }
+        if (url.pathname.endsWith("/videos")) {
+          return json({ totalItems: items.length, items });
+        }
+        reads += 1;
+        elapsed = LAST_START_MS;
+        deadlineAt = performance.now();
+        return json({ watchTimeChart: { "2026-09-30T00:00:00Z": 10 } });
+      }) as typeof fetch,
+    });
+
+    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({ org_1: figures(null) });
+    expect(performance.now() - deadlineAt).toBeLessThan(500);
+    expect(reads).toBe(1);
+  }, 60_000);
 
   it("reports unknown watch time when the videos were not all listed in time", async () => {
     const { bunny, usage } = clocked((url) => url.pathname.endsWith("/videos"));
@@ -987,8 +1030,11 @@ describe("BunnyStreamVideoHost usage", () => {
     expect(calls).toBe(1);
   });
 
-  function faulty(fault: (url: URL) => number | "network" | undefined) {
-    const bunny = fakeBunny();
+  function faulty(
+    fault: (url: URL) => number | "network" | undefined,
+    options: { pageSize?: number } = {},
+  ) {
+    const bunny = fakeBunny(options);
     const sleep = vi.fn(async () => {});
     const sent: URL[] = [];
     const host = new BunnyStreamVideoHost(CONFIG, {
@@ -1065,6 +1111,91 @@ describe("BunnyStreamVideoHost usage", () => {
       org_3: figures(20),
     });
     expect(lists()).toHaveLength(4);
+  });
+
+  it("gives up both figures of an org when a later page of its videos cannot be listed", async () => {
+    const { orgs } = faulty(
+      (url) =>
+        url.searchParams.get("collection") === "col-2" && url.searchParams.get("page") === "2"
+          ? 500
+          : undefined,
+      { pageSize: 3 },
+    );
+
+    expect(await orgs({ org_1: 5, org_2: 5, org_3: 5 })).toEqual({
+      org_1: figures(50),
+      org_2: figures(null, null),
+      org_3: figures(50),
+    });
+  });
+
+  for (const [name, items] of [
+    ["an item that is null", [{ guid: "g9" }, null]],
+    ["an item without a guid", [{ guid: "g9" }, {}]],
+    ["items that are not a list", { guid: "g9" }],
+    ["no items", undefined],
+  ] as const) {
+    it(`gives only its org up for a video list with ${name}`, async () => {
+      const bunny = fakeBunny();
+      const sent: string[] = [];
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const host = new BunnyStreamVideoHost(CONFIG, {
+        sleep: async () => {},
+        fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(String(input));
+          const collection = url.searchParams.get("collection");
+          sent.push(collection ?? url.searchParams.get("videoGuid") ?? "collections");
+          if (collection === "col-3") {
+            await vi.waitFor(() => expect(sent).toEqual(expect.arrayContaining(["g1", "g3"])));
+            return json({ totalItems: 2, items });
+          }
+          if (url.pathname.endsWith("/statistics")) {
+            await released;
+          }
+          return bunny.fetch(input, init);
+        }) as typeof fetch,
+      });
+      for (const org of ["org_1", "org_2", "org_3"]) {
+        const { guid } = bunny.addCollection(org, 100);
+        for (let i = 0; i < 2; i += 1) {
+          bunny.addVideo({ collectionId: guid, watchTimeChart: { "2026-09-30T00:00:00Z": 10 } });
+        }
+      }
+      const usage = host.usage({ orgIds: ["org_1", "org_2", "org_3"], ...period });
+      usage.catch(() => {});
+      await vi.waitFor(() => expect(sent.filter((guid) => guid === "col-3")).toHaveLength(2));
+      for (let i = 0; i < 20; i += 1) {
+        await settled();
+      }
+      release();
+
+      expect(await usage).toEqual({
+        org_1: figures(20),
+        org_2: figures(20),
+        org_3: figures(null, null),
+      });
+      const atTheEnd = sent.length;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(sent).toHaveLength(atTheEnd);
+      expect(sent).not.toContain("g9");
+    });
+  }
+
+  it("fails when the list of collections cannot be read, after one retry", async () => {
+    const sent: string[] = [];
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep: async () => {},
+      fetch: (async (input: string | URL | Request) => {
+        sent.push(String(input));
+        return json({ totalItems: 1, items: [null] });
+      }) as typeof fetch,
+    });
+
+    await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow(
+      "Bunny Stream answered a list that cannot be read: read usage",
+    );
+    expect(sent).toHaveLength(2);
   });
 
   it("throws when the collections cannot be listed, after one retry", async () => {

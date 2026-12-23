@@ -114,8 +114,9 @@ returns within 10 minutes: it starts no request in the last 10 seconds of that
 time, and waits at most 5 seconds before repeating a request.
 
 A `null` figure means unknown, not zero, and a partial sum is never reported.
-A read that fails with a network error, a timeout or a 5xx is repeated once, and
-one Bunny answers with 429 up to five times. When it still fails:
+A read that fails with a network error, a timeout, a 5xx or a list without
+readable items is repeated once, and one Bunny answers with 429 up to five times.
+When it still fails:
 
 - a video's statistics: the org that owns the video gets `deliveredSeconds`
   `null`, and the other orgs keep their figures;
