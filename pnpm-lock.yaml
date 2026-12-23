@@ -594,6 +594,9 @@ importers:
       '@headless-lms/adapter-storage-minio':
         specifier: workspace:*
         version: link:../../adapters/storage-minio
+      '@headless-lms/adapter-storage-s3':
+        specifier: workspace:*
+        version: link:../../adapters/storage-s3
       '@headless-lms/adapter-video-bunny':
         specifier: workspace:*
         version: link:../../adapters/video-bunny

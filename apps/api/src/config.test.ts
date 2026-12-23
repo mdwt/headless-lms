@@ -4,6 +4,7 @@ import {
   loadHatchetClientToken,
   loadPlatformConfig,
   loadPushConfig,
+  loadStorageConfig,
   loadVideoConfig,
   parseList,
   parseMemberImageMaxBytes,
@@ -169,6 +170,244 @@ describe("parseList", () => {
   });
 });
 
+describe("loadStorageConfig", () => {
+  const MINIO = {
+    STORAGE_ENDPOINT: "minio.internal",
+    STORAGE_PORT: "9443",
+    STORAGE_USE_SSL: "true",
+    STORAGE_ACCESS_KEY: "access",
+    STORAGE_SECRET_KEY: "secret",
+    STORAGE_REGION: "eu-west-1",
+    STORAGE_BUCKET: "lms",
+    STORAGE_PUBLIC_URL: "https://cdn.example.com",
+    STORAGE_UPLOAD_EXPIRY: "900",
+  };
+  const S3 = {
+    STORAGE_ADAPTER: "s3",
+    STORAGE_REGION: "eu-west-1",
+    STORAGE_BUCKET: "lms",
+    STORAGE_PUBLIC_URL: "https://lms.s3.amazonaws.com",
+  };
+  const KEYS = { STORAGE_ACCESS_KEY: "access", STORAGE_SECRET_KEY: "secret" };
+  const CLOUDFRONT = {
+    STORAGE_CLOUDFRONT_URL: "https://media.example.com",
+    STORAGE_CLOUDFRONT_KEY_PAIR_ID: "K123",
+    STORAGE_CLOUDFRONT_PRIVATE_KEY:
+      "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n",
+  };
+  const STORAGE_VARS = [
+    ...Object.keys({ ...MINIO, ...S3, ...CLOUDFRONT }),
+    "STORAGE_FORCE_PATH_STYLE",
+  ];
+  const saved = Object.fromEntries(STORAGE_VARS.map((name) => [name, process.env[name]]));
+
+  beforeEach(() => {
+    for (const name of STORAGE_VARS) {
+      delete process.env[name];
+    }
+  });
+
+  afterEach(() => {
+    for (const name of STORAGE_VARS) {
+      if (saved[name] === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = saved[name];
+      }
+    }
+  });
+
+  it("no STORAGE_ADAPTER gives the MinIO config it gave before", () => {
+    const defaults = {
+      endPoint: "localhost",
+      port: 8006,
+      useSSL: false,
+      accessKey: "minioadmin",
+      secretKey: "minioadmin",
+      region: "us-east-1",
+      bucket: "headless-lms",
+      uploadExpirySeconds: 300,
+    };
+    expect(loadStorageConfig()).toStrictEqual({
+      adapter: "minio",
+      bucket: "headless-lms",
+      minio: defaults,
+    });
+    Object.assign(process.env, MINIO);
+    expect(loadStorageConfig()).toStrictEqual({
+      adapter: "minio",
+      bucket: "lms",
+      minio: {
+        endPoint: "minio.internal",
+        port: 9443,
+        useSSL: true,
+        accessKey: "access",
+        secretKey: "secret",
+        region: "eu-west-1",
+        bucket: "lms",
+        publicUrl: "https://cdn.example.com",
+        uploadExpirySeconds: 900,
+      },
+    });
+  });
+
+  it("an empty STORAGE_ADAPTER and minio both give the MinIO config", () => {
+    Object.assign(process.env, MINIO);
+    const unset = loadStorageConfig();
+    for (const value of ["", " ", "minio", " minio "]) {
+      process.env.STORAGE_ADAPTER = value;
+      expect(loadStorageConfig()).toStrictEqual(unset);
+    }
+  });
+
+  it("STORAGE_ADAPTER=s3 maps every variable of the table", () => {
+    Object.assign(process.env, S3, KEYS, CLOUDFRONT, {
+      STORAGE_ENDPOINT: "https://objects.example.com:9000",
+      STORAGE_FORCE_PATH_STYLE: "true",
+      STORAGE_UPLOAD_EXPIRY: "900",
+    });
+    expect(loadStorageConfig()).toStrictEqual({
+      adapter: "s3",
+      bucket: "lms",
+      s3: {
+        region: "eu-west-1",
+        bucket: "lms",
+        accessKeyId: "access",
+        secretAccessKey: "secret",
+        endpoint: "https://objects.example.com:9000",
+        forcePathStyle: true,
+        publicBaseUrl: "https://lms.s3.amazonaws.com",
+        cloudFront: {
+          url: "https://media.example.com",
+          keyPairId: "K123",
+          privateKey: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n",
+        },
+        uploadExpirySeconds: 900,
+      },
+    });
+  });
+
+  it("s3 with only region and bucket and a public URL", () => {
+    Object.assign(process.env, S3);
+    expect(loadStorageConfig()).toStrictEqual({
+      adapter: "s3",
+      bucket: "lms",
+      s3: {
+        region: "eu-west-1",
+        bucket: "lms",
+        publicBaseUrl: "https://lms.s3.amazonaws.com",
+        uploadExpirySeconds: 300,
+      },
+    });
+  });
+
+  it("s3 values are trimmed and an empty one counts as unset", () => {
+    Object.assign(process.env, {
+      STORAGE_ADAPTER: " s3 ",
+      STORAGE_REGION: " eu-west-1 ",
+      STORAGE_BUCKET: " lms\n",
+      STORAGE_PUBLIC_URL: " https://lms.s3.amazonaws.com ",
+      STORAGE_ACCESS_KEY: "",
+      STORAGE_SECRET_KEY: " ",
+      STORAGE_ENDPOINT: " ",
+      STORAGE_FORCE_PATH_STYLE: "",
+      STORAGE_UPLOAD_EXPIRY: " ",
+      STORAGE_CLOUDFRONT_URL: "",
+      STORAGE_CLOUDFRONT_KEY_PAIR_ID: " ",
+      STORAGE_CLOUDFRONT_PRIVATE_KEY: "",
+    });
+    expect(loadStorageConfig()).toStrictEqual({
+      adapter: "s3",
+      bucket: "lms",
+      s3: {
+        region: "eu-west-1",
+        bucket: "lms",
+        publicBaseUrl: "https://lms.s3.amazonaws.com",
+        uploadExpirySeconds: 300,
+      },
+    });
+  });
+
+  it("s3 without a region", () => {
+    Object.assign(process.env, S3, { STORAGE_REGION: " " });
+    expect(() => loadStorageConfig()).toThrow(
+      "incomplete S3 storage configuration: set STORAGE_REGION",
+    );
+  });
+
+  it("s3 without a bucket", () => {
+    Object.assign(process.env, S3, { STORAGE_BUCKET: "" });
+    expect(() => loadStorageConfig()).toThrow(
+      "incomplete S3 storage configuration: set STORAGE_BUCKET",
+    );
+  });
+
+  it("s3 with one of the two keys", () => {
+    for (const [name, value] of Object.entries(KEYS)) {
+      delete process.env.STORAGE_ACCESS_KEY;
+      delete process.env.STORAGE_SECRET_KEY;
+      Object.assign(process.env, S3, { [name]: value });
+      expect(() => loadStorageConfig()).toThrow(/STORAGE_ACCESS_KEY.*STORAGE_SECRET_KEY/);
+    }
+  });
+
+  it("s3 with a bare host as endpoint", () => {
+    Object.assign(process.env, S3);
+    for (const endpoint of ["localhost", "localhost:9000", "ftp://localhost", "http://"]) {
+      process.env.STORAGE_ENDPOINT = endpoint;
+      expect(() => loadStorageConfig()).toThrow(/STORAGE_ENDPOINT.*full URL/);
+    }
+  });
+
+  it("s3 with a path style that is not true or false", () => {
+    Object.assign(process.env, S3, { STORAGE_FORCE_PATH_STYLE: "false" });
+    expect(loadStorageConfig()).toMatchObject({ s3: { forcePathStyle: false } });
+    process.env.STORAGE_FORCE_PATH_STYLE = "yes";
+    expect(() => loadStorageConfig()).toThrow(
+      'invalid STORAGE_FORCE_PATH_STYLE "yes" (expected true or false)',
+    );
+  });
+
+  it("s3 with an upload expiry that is not a positive integer", () => {
+    Object.assign(process.env, S3, { STORAGE_UPLOAD_EXPIRY: "5m" });
+    expect(() => loadStorageConfig()).toThrow('invalid STORAGE_UPLOAD_EXPIRY "5m"');
+  });
+
+  it("s3 with two of the three CloudFront variables", () => {
+    for (const missing of Object.keys(CLOUDFRONT)) {
+      Object.assign(process.env, S3, CLOUDFRONT, { [missing]: "" });
+      expect(() => loadStorageConfig()).toThrow(
+        `incomplete CloudFront configuration: set ${missing}`,
+      );
+    }
+  });
+
+  it("s3 with neither a public URL nor CloudFront", () => {
+    Object.assign(process.env, S3, { STORAGE_PUBLIC_URL: "" });
+    expect(() => loadStorageConfig()).toThrow("STORAGE_PUBLIC_URL");
+  });
+
+  it("s3 with CloudFront needs no public URL", () => {
+    Object.assign(process.env, S3, CLOUDFRONT, { STORAGE_PUBLIC_URL: "" });
+    const storage = loadStorageConfig();
+    expect(storage).toMatchObject({ s3: { cloudFront: { url: "https://media.example.com" } } });
+    expect(storage).not.toHaveProperty("s3.publicBaseUrl");
+  });
+
+  it("a CloudFront key with real line breaks is kept", () => {
+    const pem = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----";
+    Object.assign(process.env, S3, CLOUDFRONT, { STORAGE_CLOUDFRONT_PRIVATE_KEY: pem });
+    expect(loadStorageConfig()).toMatchObject({ s3: { cloudFront: { privateKey: pem } } });
+  });
+
+  it("an unknown STORAGE_ADAPTER", () => {
+    process.env.STORAGE_ADAPTER = "gcs";
+    expect(() => loadStorageConfig()).toThrow(
+      'invalid STORAGE_ADAPTER "gcs" (expected one of minio, s3)',
+    );
+  });
+});
+
 describe("loadVideoConfig", () => {
   const CLOUDFLARE = {
     CLOUDFLARE_STREAM_ACCOUNT_ID: "account",
@@ -217,7 +456,7 @@ describe("loadVideoConfig", () => {
     ...Object.keys({ ...CLOUDFLARE, ...MUX, ...BUNNY, ...MEDIACONVERT }),
     ...OPTIONAL,
   ];
-  const STORAGE = { bucket: "lms" };
+  const STORAGE = { adapter: "s3", bucket: "lms" } as const;
   const saved = Object.fromEntries(VIDEO_VARS.map((name) => [name, process.env[name]]));
 
   beforeEach(() => {
@@ -294,7 +533,7 @@ describe("loadVideoConfig", () => {
     );
   });
 
-  it("MediaConvert takes its bucket from the storage config", () => {
+  it("MediaConvert with the S3 adapter", () => {
     Object.assign(process.env, MEDIACONVERT);
     expect(loadVideoConfig(STORAGE)).toStrictEqual({
       active: "mediaconvert",
@@ -306,6 +545,22 @@ describe("loadVideoConfig", () => {
         tokenSecret: "secret",
       },
     });
+  });
+
+  it("MediaConvert with the MinIO adapter", () => {
+    const minio = { adapter: "minio", bucket: "lms" } as const;
+    const message = "AWS MediaConvert needs the S3 storage adapter: set STORAGE_ADAPTER=s3";
+    Object.assign(process.env, MEDIACONVERT);
+    expect(() => loadVideoConfig(minio)).toThrow(message);
+    process.env.VIDEO_HOST = "storage";
+    expect(() => loadVideoConfig(minio)).toThrow(message);
+  });
+
+  it("the other providers do not care which storage adapter", () => {
+    Object.assign(process.env, CLOUDFLARE);
+    for (const adapter of ["minio", "s3"] as const) {
+      expect(loadVideoConfig({ adapter, bucket: "lms" }).active).toBe("cloudflare");
+    }
   });
 
   it("MediaConvert without a storage adapter fails startup", () => {

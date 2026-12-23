@@ -4,6 +4,7 @@
 import type { ServerConfig, ContainerConfig, PushConfig } from "@headless-lms/server";
 import type { ResendEmailConfig } from "@headless-lms/adapter-email-resend";
 import type { MinioStorageConfig } from "@headless-lms/adapter-storage-minio";
+import type { S3StorageConfig } from "@headless-lms/adapter-storage-s3";
 import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny";
 import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare";
 import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert";
@@ -97,7 +98,50 @@ export function loadPushConfig(): PushConfig {
   return push;
 }
 
-export function loadStorageConfig(): MinioStorageConfig {
+function trimmedEnv(name: string): string {
+  return process.env[name]?.trim() ?? "";
+}
+
+function optionalText<K extends string>(names: Record<K, string>): Partial<Record<K, string>> {
+  const options: Partial<Record<K, string>> = {};
+  for (const option in names) {
+    const value = trimmedEnv(names[option]);
+    if (value) {
+      options[option] = value;
+    }
+  }
+  return options;
+}
+
+function optionalCounts<K extends string>(names: Record<K, string>): Partial<Record<K, number>> {
+  const options: Partial<Record<K, number>> = {};
+  for (const option in names) {
+    const value = trimmedEnv(names[option]) ? parseCount(names[option], 1) : undefined;
+    if (value !== undefined) {
+      options[option] = value;
+    }
+  }
+  return options;
+}
+
+export type StorageConfig =
+  | { adapter: "minio"; bucket: string; minio: MinioStorageConfig }
+  | { adapter: "s3"; bucket: string; s3: S3StorageConfig };
+
+export function loadStorageConfig(): StorageConfig {
+  const adapter = trimmedEnv("STORAGE_ADAPTER") || "minio";
+  if (adapter === "minio") {
+    const minio = loadMinioConfig();
+    return { adapter, bucket: minio.bucket, minio };
+  }
+  if (adapter === "s3") {
+    const s3 = loadS3Config();
+    return { adapter, bucket: s3.bucket, s3 };
+  }
+  throw new Error(`invalid STORAGE_ADAPTER "${adapter}" (expected one of minio, s3)`);
+}
+
+function loadMinioConfig(): MinioStorageConfig {
   return {
     endPoint: process.env.STORAGE_ENDPOINT ?? "localhost",
     port: Number(process.env.STORAGE_PORT ?? 8006),
@@ -108,6 +152,60 @@ export function loadStorageConfig(): MinioStorageConfig {
     bucket: process.env.STORAGE_BUCKET ?? "headless-lms",
     ...(process.env.STORAGE_PUBLIC_URL ? { publicUrl: process.env.STORAGE_PUBLIC_URL } : {}),
     uploadExpirySeconds: Number(process.env.STORAGE_UPLOAD_EXPIRY ?? 300),
+  };
+}
+
+function loadS3Config(): S3StorageConfig {
+  const missing = ["STORAGE_REGION", "STORAGE_BUCKET"].filter((name) => !trimmedEnv(name));
+  if (missing.length > 0) {
+    throw new Error(`incomplete S3 storage configuration: set ${missing.join(", ")}`);
+  }
+  if (!trimmedEnv("STORAGE_ACCESS_KEY") !== !trimmedEnv("STORAGE_SECRET_KEY")) {
+    throw new Error(
+      "incomplete S3 storage credentials: set both STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY, or neither to use the default AWS credential chain",
+    );
+  }
+  const endpoint = trimmedEnv("STORAGE_ENDPOINT");
+  if (endpoint && !(/^https?:\/\//i.test(endpoint) && URL.canParse(endpoint))) {
+    throw new Error(
+      `invalid STORAGE_ENDPOINT "${endpoint}" (the S3 adapter takes a full URL, such as https://s3.example.com)`,
+    );
+  }
+  const forcePathStyle = trimmedEnv("STORAGE_FORCE_PATH_STYLE");
+  if (forcePathStyle && forcePathStyle !== "true" && forcePathStyle !== "false") {
+    throw new Error(
+      `invalid STORAGE_FORCE_PATH_STYLE "${forcePathStyle}" (expected true or false)`,
+    );
+  }
+  const cloudFront = providerEnv(
+    "CloudFront",
+    ["STORAGE_CLOUDFRONT_URL", "STORAGE_CLOUDFRONT_KEY_PAIR_ID", "STORAGE_CLOUDFRONT_PRIVATE_KEY"],
+    trimmedEnv,
+  );
+  if (!cloudFront && !trimmedEnv("STORAGE_PUBLIC_URL")) {
+    throw new Error(
+      "incomplete S3 storage configuration: set STORAGE_PUBLIC_URL, or the CloudFront variables it defaults to",
+    );
+  }
+  return {
+    region: trimmedEnv("STORAGE_REGION"),
+    bucket: trimmedEnv("STORAGE_BUCKET"),
+    ...optionalText({
+      accessKeyId: "STORAGE_ACCESS_KEY",
+      secretAccessKey: "STORAGE_SECRET_KEY",
+      endpoint: "STORAGE_ENDPOINT",
+      publicBaseUrl: "STORAGE_PUBLIC_URL",
+    }),
+    ...(forcePathStyle && { forcePathStyle: forcePathStyle === "true" }),
+    ...(cloudFront && {
+      cloudFront: {
+        url: cloudFront.STORAGE_CLOUDFRONT_URL!,
+        keyPairId: cloudFront.STORAGE_CLOUDFRONT_KEY_PAIR_ID!,
+        privateKey: cloudFront.STORAGE_CLOUDFRONT_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+      },
+    }),
+    uploadExpirySeconds: 300,
+    ...optionalCounts({ uploadExpirySeconds: "STORAGE_UPLOAD_EXPIRY" }),
   };
 }
 
@@ -159,39 +257,13 @@ export interface VideoConfig {
   mediaconvert?: MediaConvertConfig;
 }
 
-function videoEnv(name: string): string {
-  return process.env[name]?.trim() ?? "";
-}
-
 function videoProviderEnv(provider: VideoProvider): Record<string, string> | undefined {
   const { name, required } = VIDEO_PROVIDERS[provider];
-  return providerEnv(name, required, videoEnv);
-}
-
-function optionalText<K extends string>(names: Record<K, string>): Partial<Record<K, string>> {
-  const options: Partial<Record<K, string>> = {};
-  for (const option in names) {
-    const value = videoEnv(names[option]);
-    if (value) {
-      options[option] = value;
-    }
-  }
-  return options;
-}
-
-function optionalCounts<K extends string>(names: Record<K, string>): Partial<Record<K, number>> {
-  const options: Partial<Record<K, number>> = {};
-  for (const option in names) {
-    const value = videoEnv(names[option]) ? parseCount(names[option], 1) : undefined;
-    if (value !== undefined) {
-      options[option] = value;
-    }
-  }
-  return options;
+  return providerEnv(name, required, trimmedEnv);
 }
 
 function parseVideoHost(): VideoConfig["active"] | undefined {
-  const raw = videoEnv("VIDEO_HOST");
+  const raw = trimmedEnv("VIDEO_HOST");
   if (!raw) {
     return undefined;
   }
@@ -220,7 +292,9 @@ function activeVideoHost(configured: VideoProvider[]): VideoConfig["active"] {
   return chosen;
 }
 
-export function loadVideoConfig(storage: { bucket: string } | null): VideoConfig {
+export function loadVideoConfig(
+  storage: Pick<StorageConfig, "adapter" | "bucket"> | null,
+): VideoConfig {
   const providers: Omit<VideoConfig, "active"> = {};
   const cloudflare = videoProviderEnv("cloudflare");
   if (cloudflare) {
@@ -275,6 +349,9 @@ export function loadVideoConfig(storage: { bucket: string } | null): VideoConfig
       throw new Error(
         "AWS MediaConvert is configured without a storage adapter: it encodes from and into the storage bucket",
       );
+    }
+    if (storage.adapter !== "s3") {
+      throw new Error("AWS MediaConvert needs the S3 storage adapter: set STORAGE_ADAPTER=s3");
     }
     providers.mediaconvert = {
       region: mediaconvert.AWS_MEDIACONVERT_REGION!,

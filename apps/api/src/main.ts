@@ -4,7 +4,6 @@ import { buildServer, closeOnSignals, createContainer } from "@headless-lms/serv
 import { MarkdownBodyParser } from "@headless-lms/adapter-body-markdown";
 import { ResendEmailAdapter } from "@headless-lms/adapter-email-resend";
 import { HatchetAutomationEngine } from "@headless-lms/adapter-workflow-hatchet";
-import { MinioStorageAdapter } from "@headless-lms/adapter-storage-minio";
 import { ReactEmailTemplateRenderer } from "@headless-lms/adapter-email-templates";
 import { PushAdapter } from "@headless-lms/adapter-push";
 import { PostgresPubSub } from "@headless-lms/adapter-pubsub-postgres";
@@ -18,6 +17,7 @@ import {
   loadStorageConfig,
   loadVideoConfig,
 } from "./config.js";
+import { buildStorage } from "./storage.js";
 import { buildVideoHosts } from "./video.js";
 
 const config = loadServerConfig();
@@ -25,7 +25,7 @@ const emailConfig = loadEmailConfig();
 const emailSinkDir = loadEmailSinkDir();
 const pushConfig = loadPushConfig();
 const storageConfig = loadStorageConfig();
-const storage = new MinioStorageAdapter(storageConfig);
+const storage = buildStorage(storageConfig);
 const video = loadVideoConfig(storageConfig);
 loadHatchetClientToken();
 const container = await createContainer(config, {

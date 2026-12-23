@@ -23,6 +23,7 @@
     "@headless-lms/adapter-push": "workspace:*",
     "@headless-lms/adapter-pubsub-postgres": "workspace:*",
     "@headless-lms/adapter-storage-minio": "workspace:*",
+    "@headless-lms/adapter-storage-s3": "workspace:*",
     "@headless-lms/adapter-video-bunny": "workspace:*",
     "@headless-lms/adapter-video-cloudflare": "workspace:*",
     "@headless-lms/adapter-video-mediaconvert": "workspace:*",
