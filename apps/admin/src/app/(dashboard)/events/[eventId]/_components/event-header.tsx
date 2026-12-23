@@ -19,6 +19,7 @@ import {
   deleteEventAndRedirectAction,
   setEventPublishedAction,
 } from "../../actions";
+import { downloadInPlace } from "../../../media/asset-link";
 import { formatEventDate, hasEnded } from "../../_lib/event-time";
 import { EventTabsNav } from "./event-tabs-nav";
 
@@ -138,7 +139,11 @@ export function EventHeader({
 
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Button variant="ghost" asChild>
-            <a href={`${API_URL}/api/events/${event.id}/calendar`} download>
+            <a
+              href={`${API_URL}/api/events/${event.id}/calendar`}
+              download
+              onClick={downloadInPlace}
+            >
               <CalendarPlus />
               Calendar file
             </a>
