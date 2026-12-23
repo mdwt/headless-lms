@@ -207,30 +207,37 @@ describe("S3StorageAdapter against a server", () => {
     await expect(call(s3)).rejects.toThrow(`S3 did not answer in 0.1 s: ${operation}`);
   });
 
-  it.each(calls)("closes the connection of a %s it gives up", async (operation, call) => {
-    let opened = 0;
-    let closedAfter: number | undefined;
-    const s3 = await serving((request) => {
-      opened = performance.now();
-      request.socket.once("close", () => {
-        closedAfter = performance.now() - opened;
-      });
-    }, 200);
-    await expect(call(s3)).rejects.toThrow(`S3 did not answer in 0.2 s: ${operation}`);
-    await vi.waitFor(() => expect(closedAfter).toBeDefined(), { timeout: 1000 });
-    expect(closedAfter).toBeGreaterThan(50);
-  });
+  it("closes the connections of a stat, a list and a remove at the limit", async () => {
+    const received: string[] = [];
+    const closedAfter = new Map<string, number>();
+    let called = 0;
+    const s3 = await serving(({ method, socket }) => {
+      received.push(method!);
+      socket.once("close", () => closedAfter.set(method!, performance.now() - called));
+    }, 3000);
+    called = performance.now();
+    await Promise.all(
+      calls.map(([operation, call]) =>
+        expect(call(s3)).rejects.toThrow(`S3 did not answer in 3 s: ${operation}`),
+      ),
+    );
+    expect(received.sort()).toEqual(["DELETE", "GET", "HEAD"]);
+    await vi.waitFor(() => expect([...closedAfter.keys()].sort()).toEqual(received), {
+      timeout: 5000,
+    });
+    expect(Math.min(...closedAfter.values())).toBeGreaterThan(2950);
+  }, 20_000);
 
   it("sends nothing more of a remove it gave up", async () => {
     const requests: string[] = [];
     const s3 = await serving((request, response) => {
       requests.push(`${request.method} ${request.url}`);
-      response.writeHead(503, { "Retry-After": "1", "Content-Length": "0" }).end();
-    }, 200);
-    await expect(s3.remove(KEY)).rejects.toThrow("S3 did not answer in 0.2 s: remove");
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+      response.writeHead(503, { "Retry-After": "4", "Content-Length": "0" }).end();
+    }, 3000);
+    await expect(s3.remove(KEY)).rejects.toThrow("S3 did not answer in 3 s: remove");
+    await new Promise((resolve) => setTimeout(resolve, 3000));
     expect(requests).toEqual([`DELETE /lms/${KEY}?x-id=DeleteObject`]);
-  });
+  }, 20_000);
 
   it("gives a list up when a later page never comes", async () => {
     let pages = 0;
@@ -243,10 +250,10 @@ describe("S3StorageAdapter against a server", () => {
             "<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken></ListBucketResult>",
           );
       }
-    }, 200);
-    await expect(s3.list("org/o/")).rejects.toThrow("S3 did not answer in 0.2 s: list");
+    }, 3000);
+    await expect(s3.list("org/o/")).rejects.toThrow("S3 did not answer in 3 s: list");
     expect(pages).toBe(2);
-  });
+  }, 20_000);
 
   it("gives stat, list and remove ten seconds each, and copies and links no limit", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
