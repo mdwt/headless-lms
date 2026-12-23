@@ -423,17 +423,16 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         [emptied, org],
       );
       const orgId = emptied;
-      const kept = [
-        await video({ orgId, status: "pending" }),
-        await video({ orgId, status: "failed", host: "mux" }),
-        await video({ orgId, status: "ready", host: "storage" }),
-      ];
+      const id = genId("asset");
+      const third = await video({ orgId, id: `${id}3`, status: "pending" });
+      const first = await video({ orgId, id: `${id}1`, status: "failed", host: "mux" });
+      const second = await video({ orgId, id: `${id}2`, status: "ready", host: "storage" });
       await video({ orgId, host: "storage", source: "member" });
       await video({ orgId, host: "storage", kind: "image", contentType: "image/png" });
       await video({ orgId: otherOrg });
 
       expect(await repo.libraryVideos(orgId)).toEqual(
-        kept.sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ host, key }) => ({ host, key })),
+        [first, second, third].map(({ host, key }) => ({ host, key })),
       );
     });
 
