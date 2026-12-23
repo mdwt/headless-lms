@@ -4,6 +4,8 @@ import {
   CreateJobCommand,
   GetJobCommand,
   GetJobTemplateCommand,
+  GetJobsQueryResultsCommand,
+  StartJobsQueryCommand,
   type Job,
   type JobTemplate,
 } from "@aws-sdk/client-mediaconvert";
@@ -23,6 +25,7 @@ const NOW = new Date("2026-12-23T10:00:00.000Z");
 const STORAGE_KEY = CONTRACT_UPLOAD.storageKey;
 const PREFIX = "org/org_1/video/asset_1/";
 const SECRET = "token-secret";
+const TOKEN_LIFETIME_MS = 60_000;
 
 const CONFIG: MediaConvertConfig = {
   region: "eu-west-1",
@@ -40,34 +43,77 @@ class FakeMediaConvert {
   readonly commands: unknown[] = [];
   readonly jobs = new Map<string, Job>();
   readonly templates = new Map<string, JobTemplate>();
-  cancelError: Error | null = null;
-  private readonly tokens = new Map<string, string>();
+  queryError: Error | null = null;
+  private readonly tokens = new Map<string, { id: string; at: number }>();
+  queryStatus: "COMPLETE" | "PROGRESSING" | "ERROR" = "COMPLETE";
+  private readonly nextTokens = new Map<string, string>();
+  private readonly queries = new Map<string, { jobs: Job[]; reads: number }>();
+
+  constructor(private readonly clock: { now: Date }) {}
 
   async send(command: unknown): Promise<unknown> {
     this.commands.push(command);
     if (command instanceof CreateJobCommand) {
       const token = command.input.ClientRequestToken!;
-      const id = this.tokens.get(token) ?? `1766484000000-job00${this.jobs.size + 1}`;
-      if (!this.tokens.has(token)) {
-        this.tokens.set(token, id);
-        this.jobs.set(id, {
-          Id: id,
-          Role: command.input.Role,
-          Settings: command.input.Settings,
-          Status: "SUBMITTED",
-        });
+      const at = this.clock.now.getTime();
+      const used = this.tokens.get(token);
+      if (used && at - used.at < TOKEN_LIFETIME_MS) {
+        return { Job: this.jobs.get(used.id) };
       }
+      const id = `1766484000000-job00${this.jobs.size + 1}`;
+      this.tokens.set(token, { id, at });
+      this.jobs.set(id, {
+        Id: id,
+        Role: command.input.Role,
+        Settings: command.input.Settings,
+        UserMetadata: command.input.UserMetadata,
+        Status: "SUBMITTED",
+      });
       return { Job: this.jobs.get(id) };
+    }
+    if (command instanceof StartJobsQueryCommand) {
+      if (this.queryError) {
+        throw this.queryError;
+      }
+      const { FilterList, MaxResults = 20, NextToken } = command.input;
+      const [filter, ...others] = FilterList ?? [];
+      if (filter?.Key !== "fileInput" || others.length > 0 || MaxResults > 20) {
+        throw awsError("BadRequestException", 400);
+      }
+      const from = Number(NextToken ?? 0);
+      const matches = [...this.jobs.values()].filter((job) =>
+        filter.Values!.some((value) =>
+          job.Settings!.Inputs![0]!.FileInput!.toLowerCase().includes(value.toLowerCase()),
+        ),
+      );
+      const id = `1766484000000-query${this.queries.size + 1}`;
+      this.queries.set(id, { jobs: matches.slice(from, from + MaxResults), reads: 0 });
+      if (from + MaxResults < matches.length) {
+        this.nextTokens.set(id, String(from + MaxResults));
+      }
+      return { Id: id };
+    }
+    if (command instanceof GetJobsQueryResultsCommand) {
+      const query = this.queries.get(command.input.Id!);
+      if (!query) {
+        throw awsError("NotFoundException", 404);
+      }
+      query.reads += 1;
+      if (this.queryStatus !== "COMPLETE" || query.reads === 1) {
+        return { Status: query.reads === 1 ? "SUBMITTED" : this.queryStatus };
+      }
+      return {
+        Status: "COMPLETE",
+        Jobs: query.jobs,
+        NextToken: this.nextTokens.get(command.input.Id!),
+      };
     }
     if (command instanceof GetJobCommand) {
       return { Job: this.job(command.input.Id!) };
     }
     if (command instanceof CancelJobCommand) {
-      if (this.cancelError) {
-        throw this.cancelError;
-      }
       const job = this.job(command.input.Id!);
-      if (job.Status !== "SUBMITTED" && job.Status !== "PROGRESSING") {
+      if (job.Status !== "SUBMITTED") {
         throw awsError("ConflictException", 409);
       }
       job.Status = "CANCELED";
@@ -143,13 +189,24 @@ class MemoryStorage implements ObjectStorage {
 }
 
 function build(config: Partial<MediaConvertConfig> = {}) {
-  const client = new FakeMediaConvert();
+  const clock = { now: NOW };
+  const client = new FakeMediaConvert(clock);
   const storage = new MemoryStorage();
+  const waits: number[] = [];
   const host = new MediaConvertVideoHost({ ...CONFIG, ...config }, storage, {
     client,
-    now: () => NOW,
+    now: () => clock.now,
+    wait: async (ms) => {
+      waits.push(ms);
+    },
   });
-  return { client, storage, host };
+  return { client, storage, host, clock, waits };
+}
+
+function writeHls(storage: MemoryStorage) {
+  for (const name of ["index.m3u8", "index_1080p.m3u8", "index_1080p_00001.ts"]) {
+    storage.objects.add(`${PREFIX}hls/${name}`);
+  }
 }
 
 function setup() {
@@ -162,6 +219,7 @@ function setup() {
         storage.objects.add(key);
       },
       finishProcessing(key: string, durationSeconds: number | null) {
+        writeHls(storage);
         job(key).Status = "COMPLETE";
         job(key).OutputGroupDetails = [
           {
@@ -173,6 +231,15 @@ function setup() {
       },
       failProcessing(key: string, reason: string) {
         Object.assign(job(key), { Status: "ERROR", ErrorCode: 1010, ErrorMessage: reason });
+      },
+      holds(key: string) {
+        const folder = /^org\/[^/]+\/video\/[^/]+\//.exec(key)![0];
+        const running = [...client.jobs.values()].some(
+          (each) =>
+            each.Settings!.Inputs![0]!.FileInput!.startsWith(`s3://lms/${folder}`) &&
+            (each.Status === "SUBMITTED" || each.Status === "PROGRESSING"),
+        );
+        return running || [...storage.objects].some((object) => object.startsWith(folder));
       },
       calls: () => client.commands.length + storage.calls,
     },
@@ -419,11 +486,67 @@ describe("MediaConvertVideoHost", () => {
     });
   });
 
-  it("a job MediaConvert no longer knows is missing", async () => {
+  it("a video whose job record is gone is ready while its stream exists", async () => {
+    const gone = video(`${STORAGE_KEY}#1766484000000-gone00`);
+    ctx.storage.objects.add(STORAGE_KEY);
+    writeHls(ctx.storage);
+    expect(await ctx.host.status(gone)).toEqual({ state: "ready", durationSeconds: null });
+  });
+
+  it("a video whose job record and stream are gone is missing", async () => {
+    ctx.storage.objects.add(STORAGE_KEY);
     expect(await ctx.host.status(video(`${STORAGE_KEY}#1766484000000-gone00`))).toMatchObject({
       state: "failed",
       stage: "missing",
     });
+  });
+
+  it("uploaded answers the first job's key after the token has expired", async () => {
+    const key = await started();
+    ctx.clock.now = new Date(NOW.getTime() + 15 * 60_000);
+    expect(await ctx.host.uploaded(video(STORAGE_KEY))).toEqual({ state: "processing", key });
+    jobOf(key).Status = "ERROR";
+    expect(await ctx.host.uploaded(video(STORAGE_KEY))).toEqual({ state: "processing", key });
+    expect(ctx.client.sent(CreateJobCommand)).toHaveLength(1);
+    expect(ctx.client.sent(StartJobsQueryCommand)[0]!.input).toEqual({
+      FilterList: [{ Key: "fileInput", Values: [`s3://lms/${STORAGE_KEY}`] }],
+      MaxResults: 20,
+      Order: "ASCENDING",
+    });
+  });
+
+  it("two uploaded calls at once start one job", async () => {
+    ctx.storage.objects.add(STORAGE_KEY);
+    const [first, second] = await Promise.all([
+      ctx.host.uploaded(video(STORAGE_KEY)),
+      ctx.host.uploaded(video(STORAGE_KEY)),
+    ]);
+    expect(second).toEqual(first);
+    expect(ctx.client.jobs.size).toBe(1);
+  });
+
+  it("uploaded passes over the jobs of other videos on every page", async () => {
+    const key = await started();
+    const own = jobOf(key);
+    ctx.client.jobs.clear();
+    for (let i = 0; i < 25; i += 1) {
+      const id = `1766484000000-other${i}`;
+      ctx.client.jobs.set(id, { ...own, Id: id, UserMetadata: { orgId: "org_2", assetId: "a" } });
+    }
+    ctx.client.jobs.set(own.Id!, own);
+    ctx.clock.now = new Date(NOW.getTime() + 15 * 60_000);
+    expect(await ctx.host.uploaded(video(STORAGE_KEY))).toEqual({ state: "processing", key });
+    expect(ctx.client.sent(CreateJobCommand)).toHaveLength(1);
+  });
+
+  it("uploaded starts nothing when the job search does not finish", async () => {
+    ctx.storage.objects.add(STORAGE_KEY);
+    ctx.client.queryStatus = "ERROR";
+    await expect(ctx.host.uploaded(video(STORAGE_KEY))).rejects.toThrow(/job search.*ERROR/);
+    ctx.client.queryStatus = "PROGRESSING";
+    await expect(ctx.host.uploaded(video(STORAGE_KEY))).rejects.toThrow(/job search.*30 seconds/);
+    expect(ctx.waits.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThanOrEqual(30_000);
+    expect(ctx.client.sent(CreateJobCommand)).toEqual([]);
   });
 
   it("an error other than not found is thrown", async () => {
@@ -465,17 +588,13 @@ describe("MediaConvertVideoHost", () => {
     ]);
   });
 
-  it("remove cancels a running job, then removes everything under the asset's prefix", async () => {
+  it("remove cancels a queued job, then removes everything under the asset's prefix", async () => {
     const other = "org/org_1/video/asset_10/lesson-1.mp4";
-    const fill = () => {
-      ctx.storage.objects.add(STORAGE_KEY);
-      ctx.storage.objects.add(other);
-      for (let i = 0; i < 60; i += 1) {
-        ctx.storage.objects.add(`${PREFIX}hls/index_1080p_${i}.ts`);
-      }
-    };
     const key = await started();
-    fill();
+    ctx.storage.objects.add(other);
+    for (let i = 0; i < 60; i += 1) {
+      ctx.storage.objects.add(`${PREFIX}hls/index_1080p_${i}.ts`);
+    }
     let heldAtCancel = 0;
     const send = ctx.client.send.bind(ctx.client);
     ctx.client.send = async (command) => {
@@ -489,26 +608,81 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.client.sent(CancelJobCommand)[0]!.input).toEqual({ Id: key.split("#")[1] });
     expect(jobOf(key).Status).toBe("CANCELED");
     expect([...ctx.storage.objects]).toEqual([other]);
-
-    fill();
-    jobOf(key).Status = "COMPLETE";
-    await ctx.host.remove(key);
-    expect([...ctx.storage.objects]).toEqual([other]);
+    await expect(ctx.host.remove(key)).resolves.toBeUndefined();
   });
 
-  it("remove without a job sends no cancel, and a job that is gone is ignored", async () => {
+  it("remove deletes everything of a transcoding video, then names the job still running", async () => {
+    const key = await started();
+    const jobId = key.split("#")[1]!;
+    writeHls(ctx.storage);
+    jobOf(key).Status = "PROGRESSING";
+    const error = await ctx.host.remove(key).catch((e: unknown) => e);
+    expect(error).toHaveProperty("message", expect.stringContaining(jobId));
+    expect(error).toHaveProperty("cause.name", "ConflictException");
+    expect(ctx.client.sent(CancelJobCommand)).toHaveLength(1);
+    expect(ctx.storage.objects.size).toBe(0);
+
+    writeHls(ctx.storage);
+    jobOf(key).Status = "COMPLETE";
+    await expect(ctx.host.remove(key)).resolves.toBeUndefined();
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove reports a job that ends while the files are deleted", async () => {
+    const key = await started();
+    jobOf(key).Status = "PROGRESSING";
+    const list = ctx.storage.list.bind(ctx.storage);
+    ctx.storage.list = async (prefix) => {
+      const objects = await list(prefix);
+      jobOf(key).Status = "COMPLETE";
+      writeHls(ctx.storage);
+      return objects;
+    };
+    await expect(ctx.host.remove(key)).rejects.toThrow(key.split("#")[1]);
+  });
+
+  it("remove deletes everything of a completed video", async () => {
+    const key = await started();
+    writeHls(ctx.storage);
+    jobOf(key).Status = "COMPLETE";
+    await expect(ctx.host.remove(key)).resolves.toBeUndefined();
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove deletes the files when the job cannot be read", async () => {
+    const key = await started();
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      if (command instanceof GetJobCommand || command instanceof CancelJobCommand) {
+        throw awsError("TooManyRequestsException", 429);
+      }
+      return send(command);
+    };
+    await expect(ctx.host.remove(key)).rejects.toThrow("TooManyRequestsException");
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove finds and cancels the job of a key without one", async () => {
+    const key = await started();
+    ctx.clock.now = new Date(NOW.getTime() + 15 * 60_000);
+    await ctx.host.remove(STORAGE_KEY);
+    expect(jobOf(key).Status).toBe("CANCELED");
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove deletes the files when the job search fails, then throws", async () => {
+    await started();
+    ctx.client.queryError = awsError("TooManyRequestsException", 429);
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow("TooManyRequestsException");
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove succeeds for a video without a job and for a job that is gone", async () => {
     ctx.storage.objects.add(STORAGE_KEY);
     await ctx.host.remove(STORAGE_KEY);
-    expect(ctx.client.commands).toEqual([]);
+    expect(ctx.client.sent(CancelJobCommand)).toEqual([]);
     expect(ctx.storage.objects.size).toBe(0);
     await ctx.host.remove(`${STORAGE_KEY}#1766484000000-gone00`);
-  });
-
-  it("remove keeps the files when a running job could not be canceled", async () => {
-    const key = await started();
-    ctx.client.cancelError = awsError("TooManyRequestsException", 429);
-    await expect(ctx.host.remove(key)).rejects.toThrow("TooManyRequestsException");
-    expect(ctx.storage.objects.has(STORAGE_KEY)).toBe(true);
   });
 
   it("refuses a key outside an asset's folder", async () => {

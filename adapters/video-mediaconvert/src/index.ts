@@ -1,15 +1,20 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import {
   CancelJobCommand,
   CreateJobCommand,
   GetJobCommand,
   GetJobTemplateCommand,
+  GetJobsQueryResultsCommand,
   MediaConvertClient,
+  StartJobsQueryCommand,
   type CreateJobCommandOutput,
   type GetJobCommandOutput,
   type GetJobTemplateCommandOutput,
+  type GetJobsQueryResultsCommandOutput,
   type Job,
   type JobTemplate,
+  type StartJobsQueryCommandOutput,
 } from "@aws-sdk/client-mediaconvert";
 import {
   InvalidVideoNotificationError,
@@ -28,6 +33,9 @@ import { hlsGroupCount, jobOptions, jobSettings } from "./job-settings.js";
 
 const MAX_PUT_BYTES = 5 * 1024 ** 3;
 const REMOVES_AT_ONCE = 25;
+const JOBS_PER_SEARCH = 20;
+const SEARCH_POLL_MS = 500;
+const SEARCH_LIMIT_SECONDS = 30;
 const EVENTS_KEY_HEADER = "x-video-events-key";
 const JOB_EVENT = "MediaConvert Job State Change";
 
@@ -47,17 +55,27 @@ export interface MediaConvertClientLike {
   send(command: unknown): Promise<unknown>;
 }
 
+interface RefusedCancel {
+  id: string;
+  cause: unknown;
+}
+
 export class MediaConvertVideoHost implements VideoHost {
   readonly id = "mediaconvert";
   readonly notification?: (request: VideoNotificationRequest) => Promise<VideoNotification | null>;
   private readonly client: MediaConvertClientLike;
   private readonly now: () => Date;
+  private readonly wait: (ms: number) => Promise<void>;
   private readonly cdnUrl: string;
 
   constructor(
     private readonly config: MediaConvertConfig,
     private readonly storage: ObjectStorage,
-    deps: { client?: MediaConvertClientLike; now?: () => Date } = {},
+    deps: {
+      client?: MediaConvertClientLike;
+      now?: () => Date;
+      wait?: (ms: number) => Promise<void>;
+    } = {},
   ) {
     this.client =
       deps.client ??
@@ -66,6 +84,7 @@ export class MediaConvertVideoHost implements VideoHost {
         ...(config.endpoint ? { endpoint: config.endpoint } : {}),
       }) as MediaConvertClientLike);
     this.now = deps.now ?? (() => new Date());
+    this.wait = deps.wait ?? ((ms) => setTimeout(ms));
     this.cdnUrl = config.cdnUrl.replace(/\/+$/, "");
     const { eventsKey } = config;
     if (eventsKey) {
@@ -94,6 +113,10 @@ export class MediaConvertVideoHost implements VideoHost {
     if (!(await this.storage.stat(storageKey))) {
       return { state: "awaiting-upload" };
     }
+    const [existing] = await this.jobsOf(storageKey);
+    if (existing) {
+      return { state: "processing", key: `${storageKey}#${existing}` };
+    }
     const template = await this.template();
     const { Job: job } = (await this.client.send(
       new CreateJobCommand({
@@ -102,8 +125,8 @@ export class MediaConvertVideoHost implements VideoHost {
         ClientRequestToken: video.assetId,
         UserMetadata: { orgId: video.orgId, assetId: video.assetId },
         Settings: jobSettings(template, {
-          input: `s3://${this.config.bucket}/${storageKey}`,
-          hlsDestination: `s3://${this.config.bucket}/${folder}hls/index`,
+          input: this.fileUrl(storageKey),
+          hlsDestination: this.fileUrl(`${folder}hls/index`),
         }),
       }),
     )) as CreateJobCommandOutput;
@@ -114,17 +137,20 @@ export class MediaConvertVideoHost implements VideoHost {
   }
 
   async status(video: HostedVideo): Promise<VideoStatus> {
-    const { jobId } = parseKey(video.key);
+    const { folder, jobId } = parseKey(video.key);
     if (!jobId) {
       return this.uploaded(video);
     }
     const job = await this.job(jobId);
-    return job
-      ? jobStatus(job)
+    if (job) {
+      return jobStatus(job);
+    }
+    return (await this.storage.stat(`${folder}hls/index.m3u8`))
+      ? { state: "ready", durationSeconds: null }
       : {
           state: "failed",
           stage: "missing",
-          reason: `MediaConvert no longer has the job ${jobId}`,
+          reason: `MediaConvert no longer has the job ${jobId}, and the bucket has no stream`,
         };
   }
 
@@ -147,20 +173,37 @@ export class MediaConvertVideoHost implements VideoHost {
   }
 
   async remove(key: string): Promise<void> {
-    const { folder, jobId } = parseKey(key);
-    if (jobId) {
-      await this.cancel(jobId);
+    const { storageKey, folder, jobId } = parseKey(key);
+    const [stopped] = await Promise.allSettled([this.stopJobs(storageKey, jobId)]);
+    await this.removeFolder(folder);
+    if (stopped.status === "rejected") {
+      throw stopped.reason;
     }
-    const objects = await this.storage.list(folder);
-    for (let i = 0; i < objects.length; i += REMOVES_AT_ONCE) {
-      await Promise.all(
-        objects.slice(i, i + REMOVES_AT_ONCE).map((object) => this.storage.remove(object.key)),
+    const [refused] = stopped.value;
+    if (refused) {
+      const ids = stopped.value.map((job) => job.id).join(", ");
+      throw new Error(
+        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} was still running and could not be canceled, so it may write output back to ${folder}hls/`,
+        { cause: refused.cause },
       );
     }
   }
 
   async check(): Promise<void> {
     await this.template();
+  }
+
+  private fileUrl(key: string): string {
+    return `s3://${this.config.bucket}/${key}`;
+  }
+
+  private async removeFolder(folder: string): Promise<void> {
+    const objects = await this.storage.list(folder);
+    for (let i = 0; i < objects.length; i += REMOVES_AT_ONCE) {
+      await Promise.all(
+        objects.slice(i, i + REMOVES_AT_ONCE).map((object) => this.storage.remove(object.key)),
+      );
+    }
   }
 
   private async template(): Promise<JobTemplate | null> {
@@ -190,15 +233,64 @@ export class MediaConvertVideoHost implements VideoHost {
     return answer?.Job ?? null;
   }
 
-  private async cancel(id: string): Promise<void> {
-    try {
-      await this.client.send(new CancelJobCommand({ Id: id }));
-    } catch (error) {
-      const job = isNotFound(error) ? null : await this.job(id);
-      if (job && !hasEnded(job)) {
-        throw error;
+  private async jobsOf(storageKey: string): Promise<string[]> {
+    const [, orgId, , assetId] = storageKey.split("/");
+    const found: string[] = [];
+    let nextToken: string | undefined;
+    do {
+      const page = await this.searchJobs(this.fileUrl(storageKey), nextToken);
+      for (const { Id, UserMetadata } of page.Jobs ?? []) {
+        if (Id && UserMetadata?.orgId === orgId && UserMetadata?.assetId === assetId) {
+          found.push(Id);
+        }
+      }
+      nextToken = page.NextToken;
+    } while (nextToken);
+    return found;
+  }
+
+  private async searchJobs(
+    fileInput: string,
+    nextToken: string | undefined,
+  ): Promise<GetJobsQueryResultsCommandOutput> {
+    const { Id: id } = (await this.client.send(
+      new StartJobsQueryCommand({
+        FilterList: [{ Key: "fileInput", Values: [fileInput] }],
+        MaxResults: JOBS_PER_SEARCH,
+        Order: "ASCENDING",
+        ...(nextToken ? { NextToken: nextToken } : {}),
+      }),
+    )) as StartJobsQueryCommandOutput;
+    for (let waited = 0; waited <= SEARCH_LIMIT_SECONDS * 1000; waited += SEARCH_POLL_MS) {
+      const answer = (await this.client.send(
+        new GetJobsQueryResultsCommand({ Id: id }),
+      )) as GetJobsQueryResultsCommandOutput;
+      if (answer.Status === "COMPLETE") {
+        return answer;
+      }
+      if (answer.Status === "ERROR") {
+        throw new Error(`The MediaConvert job search for ${fileInput} ended in ERROR`);
+      }
+      await this.wait(SEARCH_POLL_MS);
+    }
+    throw new Error(
+      `The MediaConvert job search for ${fileInput} did not finish in ${SEARCH_LIMIT_SECONDS} seconds`,
+    );
+  }
+
+  private async stopJobs(storageKey: string, jobId: string | null): Promise<RefusedCancel[]> {
+    const refused: RefusedCancel[] = [];
+    for (const id of jobId ? [jobId] : await this.jobsOf(storageKey)) {
+      try {
+        await this.client.send(new CancelJobCommand({ Id: id }));
+      } catch (cause) {
+        const job = isNotFound(cause) ? null : await this.job(id);
+        if (job && !hasEnded(job)) {
+          refused.push({ id, cause });
+        }
       }
     }
+    return refused;
   }
 
   private async find<T>(command: unknown): Promise<T | null> {

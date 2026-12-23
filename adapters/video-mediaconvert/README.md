@@ -144,6 +144,8 @@ The credentials the API runs with need the MediaConvert calls, and
         "mediaconvert:CreateJob",
         "mediaconvert:GetJob",
         "mediaconvert:CancelJob",
+        "mediaconvert:StartJobsQuery",
+        "mediaconvert:GetJobsQueryResults",
         "mediaconvert:GetJobTemplate"
       ],
       "Resource": "*"
@@ -159,6 +161,13 @@ The credentials the API runs with need the MediaConvert calls, and
   ]
 }
 ```
+
+The two query actions find a job that was started and never recorded, so that a
+video is not encoded and billed twice, and so that deleting it stops its job.
+
+AWS cancels only a job that still waits in the queue. Deleting a video while it
+is transcoded removes its files and then reports an error that names the job:
+once that job has ended, delete what it wrote to the video's `hls/` folder.
 
 ### 4. The token function
 
