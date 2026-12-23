@@ -678,6 +678,64 @@ describe("BunnyStreamVideoHost request timeout", () => {
   });
 });
 
+describe("BunnyStreamVideoHost second try of remove", () => {
+  type Answer = (signal: AbortSignal) => Promise<Response>;
+
+  function removing(answers: Answer[]) {
+    const sent: string[] = [];
+    const sleep = vi.fn(async () => {});
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep,
+      requestTimeoutMs: 20,
+      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        sent.push(`${init?.method} ${new URL(String(input)).pathname}`);
+        return answers[sent.length - 1]!(init!.signal!);
+      }) as typeof fetch,
+    });
+    return { host, sent, sleep };
+  }
+
+  const answer =
+    (status: number, headers: Record<string, string> = {}): Answer =>
+    async () =>
+      new Response(null, { status, headers });
+  const DELETE = "DELETE /library/1234/videos/g1";
+
+  it.each<[string, Answer, number]>([
+    ["a 5xx", answer(503), 1000],
+    ["a 429", answer(429), 1000],
+    ["a 429 with a Retry-After", answer(429, { "Retry-After": "3" }), 3000],
+    ["a 429 that asks for a long wait", answer(429, { "Retry-After": "3600" }), 5000],
+    ["a lost connection", () => Promise.reject(new TypeError("fetch failed")), 1000],
+    [
+      "a request that is never answered",
+      (signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+      1000,
+    ],
+  ])("follows %s", async (_, failure, wait) => {
+    for (const status of [200, 404]) {
+      const { host, sent, sleep } = removing([failure, answer(status)]);
+      await host.remove("g1");
+      expect(sent).toEqual([DELETE, DELETE]);
+      expect(sleep.mock.calls).toEqual([[wait]]);
+    }
+  });
+
+  it("is the last one, and does not follow a refusal", async () => {
+    const twice = removing([answer(500), answer(502)]);
+    await expect(twice.host.remove("g1")).rejects.toThrow("answered 502: remove video");
+    expect(twice.sent).toHaveLength(2);
+
+    const refused = removing([answer(403)]);
+    await expect(refused.host.remove("g1")).rejects.toThrow("answered 403: remove video");
+    expect(refused.sent).toHaveLength(1);
+    expect(refused.sleep).not.toHaveBeenCalled();
+  });
+});
+
 describe("BunnyStreamVideoHost failures", () => {
   const answering = (answer: () => Promise<Response>) =>
     new BunnyStreamVideoHost(CONFIG, { fetch: answer as typeof fetch, sleep: async () => {} });

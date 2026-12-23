@@ -107,6 +107,16 @@ const ERROR_LEVEL = 3;
 
 class ReadStopped extends Error {}
 
+class PassingFailure extends Error {
+  constructor(
+    message: string,
+    readonly waitMs: number,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
 class IncompleteList extends Error {
   constructor(operation: string) {
     super(`Bunny Stream answered a list that is not complete: ${operation}`);
@@ -255,9 +265,14 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   async remove(key: string): Promise<void> {
-    const answer = await this.request("remove video", "DELETE", videoPath(key));
-    if (answer.status !== 404 && !answer.ok) {
-      throw refusal(answer);
+    try {
+      await this.removeOnce(key);
+    } catch (error) {
+      if (!(error instanceof PassingFailure)) {
+        throw error;
+      }
+      await this.sleep(error.waitMs);
+      await this.removeOnce(key);
     }
   }
 
@@ -447,6 +462,13 @@ export class BunnyStreamVideoHost implements VideoHost {
         .reduce((total, [, seconds]) => total + seconds, 0);
     };
     return this.throttled(`/statistics?${query}`, read, sum);
+  }
+
+  private async removeOnce(key: string): Promise<void> {
+    const answer = await this.request("remove video", "DELETE", videoPath(key));
+    if (answer.status !== 404 && !answer.ok) {
+      throw refusal(answer);
+    }
   }
 
   private async collectionFor(orgId: string): Promise<string> {
@@ -648,11 +670,16 @@ export class BunnyStreamVideoHost implements VideoHost {
     } catch (cause) {
       if (signal.aborted) {
         const seconds = this.requestTimeoutMs / 1000;
-        throw new Error(`Bunny Stream did not answer in ${seconds} s: ${operation}`);
+        throw new PassingFailure(
+          `Bunny Stream did not answer in ${seconds} s: ${operation}`,
+          RETRY_WAIT_MS,
+        );
       }
-      throw new Error(`Bunny Stream could not be reached for ${operation}: ${messageOf(cause)}`, {
-        cause,
-      });
+      throw new PassingFailure(
+        `Bunny Stream could not be reached for ${operation}: ${messageOf(cause)}`,
+        RETRY_WAIT_MS,
+        { cause },
+      );
     }
   }
 
@@ -725,9 +752,17 @@ function unreadable({ operation, status }: Answer): Error {
   return new Error(`Bunny Stream answered ${status} with a body that cannot be read: ${operation}`);
 }
 
-function refusal({ operation, status, text }: Answer): Error {
+function refusal({ operation, status, headers, text }: Answer): Error {
   const reason = reasonIn(text);
-  return new Error(`Bunny Stream answered ${status}: ${operation}${reason && `: ${reason}`}`);
+  const message = `Bunny Stream answered ${status}: ${operation}${reason && `: ${reason}`}`;
+  if (status !== 429 && status < 500) {
+    return new Error(message);
+  }
+  const after = Number(headers.get("Retry-After"));
+  return new PassingFailure(
+    message,
+    after > 0 ? Math.min(after * 1000, THROTTLE_MAX_WAIT_MS) : RETRY_WAIT_MS,
+  );
 }
 
 function reasonIn(text: string): string {
