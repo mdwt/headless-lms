@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VideoOff } from "lucide-react";
 import {
   HLSProviderLoader,
   isHLSProvider,
+  isHLSSrc,
   MediaPlayer,
   type MediaPlayerInstance,
   MediaProvider,
@@ -14,32 +15,31 @@ import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/l
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
+import { type HlsLibrary, loadHlsLibrary } from "./hls-library";
 import { FAILURE_TEXT, failureEvents, type Failure } from "./video-failure";
 
 function fileType(contentType: string): VideoMimeType {
   return contentType === "video/webm" || contentType === "video/ogg" ? contentType : "video/mp4";
 }
 
-type HlsLibrary = typeof import("hls.js").default;
-
-function useHlsLibrary(isNeeded: boolean) {
-  const [library, setLibrary] = useState<HlsLibrary | "failed" | null>(null);
+function useHlsLibrary(isNeeded: boolean, onFailure: (problem: "failed") => void) {
+  const [library, setLibrary] = useState<HlsLibrary | null>(null);
 
   useEffect(() => {
     if (!isNeeded) return;
     let isCurrent = true;
-    import("hls.js").then(
-      ({ default: loaded }) => {
+    loadHlsLibrary().then(
+      (loaded) => {
         if (isCurrent) setLibrary(() => loaded);
       },
       () => {
-        if (isCurrent) setLibrary("failed");
+        if (isCurrent) onFailure("failed");
       },
     );
     return () => {
       isCurrent = false;
     };
-  }, [isNeeded]);
+  }, [isNeeded, onFailure]);
 
   return library;
 }
@@ -58,19 +58,26 @@ export function VideoPlayer({
   const player = useRef<MediaPlayerInstance>(null);
   const [menus, setMenus] = useState<HTMLDivElement | null>(null);
   const [failure, setFailure] = useState<{ url: string; kind: Failure } | null>(null);
-  const events = failureEvents((kind) =>
-    setFailure((current) => (current?.url === url ? current : { url, kind })),
+  const onFailure = useCallback(
+    (kind: Failure) => setFailure((current) => (current?.url === url ? current : { url, kind })),
+    [url],
   );
-  const needsHls = delivery === "hls" && HLSProviderLoader.supported;
-  const library = useHlsLibrary(needsHls);
-  const problem = library === "failed" ? "failed" : failure?.url === url ? failure.kind : null;
+  const events = failureEvents(onFailure);
+  const source = {
+    src: url,
+    type: delivery === "hls" ? ("application/x-mpegurl" as const) : fileType(contentType),
+  };
+  const isHls = isHLSSrc(source);
+  const [isInView, setIsInView] = useState(false);
+  const library = useHlsLibrary(isHls && isInView && HLSProviderLoader.supported, onFailure);
+  const isProviderReady = !isHls || library !== null || !HLSProviderLoader.supported;
 
-  if (problem) {
+  if (failure?.url === url) {
     return (
       <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-ink-3">
         <VideoOff className="size-8" />
         <p role="alert" className="max-w-[45ch] text-sm text-pretty">
-          {FAILURE_TEXT[problem]}
+          {FAILURE_TEXT[failure.kind]}
         </p>
       </div>
     );
@@ -83,23 +90,22 @@ export function VideoPlayer({
     >
       <MediaPlayer
         ref={player}
-        src={{
-          src: url,
-          type: delivery === "hls" ? "application/x-mpegurl" : fileType(contentType),
-        }}
+        src={source}
+        viewType="video"
         title={title}
         playsInline
         className="isolate overflow-hidden rounded-md [&_video]:max-h-[45dvh]"
         onProviderChange={(provider) => {
-          if (isHLSProvider(provider) && library && library !== "failed") {
+          if (isHLSProvider(provider) && library) {
             provider.library = library;
           }
         }}
+        onCanLoad={() => setIsInView(true)}
         onHlsUnsupported={events.onHlsUnsupported}
         onError={() => events.onError(player.current)}
         onErrorCapture={(e) => events.onErrorCapture(player.current, e.target)}
       >
-        {(!needsHls || library) && <MediaProvider />}
+        {isProviderReady && <MediaProvider />}
         <DefaultVideoLayout icons={defaultLayoutIcons} menuContainer={menus} />
       </MediaPlayer>
     </div>
