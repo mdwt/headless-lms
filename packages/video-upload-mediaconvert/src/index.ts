@@ -13,8 +13,8 @@ const unsupported = (message: string) =>
     code: "upload_unsupported" as const,
   }) satisfies UploadError;
 
-const refused = (status: number, text: string) =>
-  Object.assign(new Error(`AWS MediaConvert refused the upload (${status}): ${text}`), {
+const refused = (status: number, cause: unknown) =>
+  Object.assign(new Error(`AWS MediaConvert refused the upload (${status})`, { cause }), {
     code: "upload_refused" as const,
     status,
   }) satisfies UploadError;
@@ -62,10 +62,6 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
     const lost = (event: ProgressEvent) =>
       settle(interrupted("The upload to AWS MediaConvert lost its connection", event));
 
-    xhr.open("PUT", ticket.uploadUrl);
-    for (const [name, value] of Object.entries(ticket.headers)) {
-      xhr.setRequestHeader(name, value);
-    }
     xhr.upload.onprogress = (event) => {
       if (event.loaded < event.total) {
         report(event.loaded / event.total);
@@ -80,7 +76,8 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
       if (status < 200 || status >= 300) {
         settle(
           interrupted(
-            `AWS MediaConvert gave an answer the upload cannot use (${status}): ${responseText}`,
+            `AWS MediaConvert gave an answer the upload cannot use (${status})`,
+            responseText,
           ),
         );
         return;
@@ -91,6 +88,14 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
     xhr.onerror = lost;
     xhr.onabort = lost;
     signal?.addEventListener("abort", onAbort, { once: true });
-    xhr.send(file);
+    try {
+      xhr.open("PUT", ticket.uploadUrl);
+      for (const [name, value] of Object.entries(ticket.headers)) {
+        xhr.setRequestHeader(name, value);
+      }
+      xhr.send(file);
+    } catch (error) {
+      settle(interrupted("The upload to AWS MediaConvert could not be sent", error));
+    }
   });
 };

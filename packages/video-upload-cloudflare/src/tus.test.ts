@@ -259,7 +259,7 @@ describe("upload to Cloudflare Stream on the real tus-js-client", () => {
 
     expect(error).toMatchObject({
       code: "upload_interrupted",
-      message: expect.stringContaining("tus: failed to resume upload") as string,
+      message: "The upload to Cloudflare Stream was interrupted",
       cause: expect.objectContaining({ originalResponse: null }) as Error,
     });
     expect(error).not.toHaveProperty("status");
@@ -275,7 +275,10 @@ describe("upload to Cloudflare Stream on the real tus-js-client", () => {
 
     expect(error).toMatchObject({
       code: "upload_interrupted",
-      message: expect.stringContaining("tus: invalid or missing offset value") as string,
+      message: "Cloudflare Stream gave an answer the upload cannot use (200)",
+      cause: expect.objectContaining({
+        message: expect.stringContaining("tus: invalid or missing offset value") as string,
+      }) as Error,
     });
     expect(error).not.toHaveProperty("status");
     expect(steps()).toEqual(["HEAD", "HEAD", "HEAD", "HEAD", "HEAD", "HEAD"]);
@@ -298,7 +301,7 @@ describe("upload to Cloudflare Stream on the real tus-js-client", () => {
     await expect(upload(file, ticket)).rejects.toMatchObject({
       code: "upload_refused",
       status: 403,
-      message: "Cloudflare Stream refused the upload (403): expired",
+      message: "Cloudflare Stream refused the upload (403)",
     });
     expect(requests).toHaveLength(1);
     expect(listeners.size).toBe(0);
@@ -311,7 +314,7 @@ describe("upload to Cloudflare Stream on the real tus-js-client", () => {
     expect(await settle(upload(file, ticket))).toMatchObject({
       code: "upload_refused",
       status: 503,
-      message: "Cloudflare Stream refused the upload (503): busy",
+      message: "Cloudflare Stream refused the upload (503)",
     });
     expect(requests).toHaveLength(6);
   });
@@ -329,5 +332,45 @@ describe("upload to Cloudflare Stream on the real tus-js-client", () => {
 
     expect(stored).toBe(SIZE);
     expect(report.mock.calls).toEqual([[error], [error], [error]]);
+  });
+
+  describe("with secrets in the ticket", () => {
+    const secret = {
+      protocol: "tus",
+      uploadUrl: "https://upload.test/s3cr3t-path/abc?sig=s3cr3t-query",
+      create: false,
+      headers: { Authorization: "s3cr3t-header" },
+      metadata: { title: "s3cr3t-metadata" },
+      chunkSize: 16,
+    } satisfies UploadTicket;
+    const echo = `no: ${JSON.stringify(secret)}`;
+
+    it.each<[string, string, Host]>([
+      ["a refusal", "upload_refused", (_sent, xhr) => xhr.answer(403, {}, echo)],
+      ["a host that keeps failing", "upload_refused", (_sent, xhr) => xhr.answer(503, {}, echo)],
+      ["a lost connection", "upload_interrupted", (_sent, xhr) => xhr.cut()],
+      ["an unreadable answer", "upload_interrupted", (_sent, xhr) => xhr.answer(200, {}, echo)],
+    ])("leaves them out of the message and in the cause after %s", async (_name, code, act) => {
+      fakeRetryDelays();
+      host = act;
+
+      const error = (await settle(upload(file, secret))) as Error;
+
+      expect(error).toMatchObject({ code });
+      expect(error.message).not.toContain("s3cr3t");
+      expect((error.cause as Error).message).toContain("s3cr3t-path");
+      expect((error.cause as Error).message).toContain("s3cr3t-query");
+    });
+
+    it.each<[string, UploadTicket]>([
+      ["another protocol", { ...secret, protocol: "put" }],
+      ["another tus mode", { ...secret, create: true }],
+    ])("leaves them out of the message for a ticket of %s", async (_name, wrong) => {
+      const error = (await upload(file, wrong).catch((cause: unknown) => cause)) as Error;
+
+      expect(error).toMatchObject({ code: "upload_unsupported" });
+      expect(error.message).not.toContain("s3cr3t");
+      expect(requests).toHaveLength(0);
+    });
   });
 });

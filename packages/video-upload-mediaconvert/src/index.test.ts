@@ -97,7 +97,7 @@ describe("upload to AWS MediaConvert", () => {
     await expect(done).rejects.toMatchObject({
       code: "upload_refused",
       status: 403,
-      message: "AWS MediaConvert refused the upload (403): SignatureDoesNotMatch",
+      message: "AWS MediaConvert refused the upload (403)",
     });
   });
 
@@ -121,7 +121,7 @@ describe("upload to AWS MediaConvert", () => {
 
     expect(error).toMatchObject({
       code: "upload_interrupted",
-      message: "AWS MediaConvert gave an answer the upload cannot use (304): ",
+      message: "AWS MediaConvert gave an answer the upload cannot use (304)",
     });
     expect(error).not.toHaveProperty("status");
   });
@@ -173,5 +173,67 @@ describe("upload to AWS MediaConvert", () => {
       message: `@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "chunked-put" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     });
     expect(FakeXhr.instances).toHaveLength(0);
+  });
+
+  describe("with secrets in the ticket", () => {
+    const secret = {
+      protocol: "put",
+      uploadUrl: "https://bucket.test/s3cr3t-path/abc?sig=s3cr3t-query",
+      headers: { Authorization: "s3cr3t-header" },
+    } satisfies UploadTicket;
+    const echo = `no: ${JSON.stringify(secret)}`;
+    const failed = (done: Promise<void>) => done.catch((cause: unknown) => cause) as Promise<Error>;
+
+    it.each([
+      ["a refusal", "upload_refused", 403],
+      ["an answer it cannot use", "upload_interrupted", 304],
+    ])("leaves them out of the message and in the cause after %s", async (_name, code, status) => {
+      const done = upload(file, secret);
+      sent().answer(status, echo);
+
+      const error = await failed(done);
+
+      expect(error).toMatchObject({ code, cause: echo });
+      expect(error.message).not.toContain("s3cr3t");
+    });
+
+    it("leaves them out of the message after a lost connection", async () => {
+      const done = upload(file, secret);
+      sent().onerror?.(new Event("error"));
+
+      const error = await failed(done);
+
+      expect(error).toMatchObject({ code: "upload_interrupted" });
+      expect(error.message).not.toContain("s3cr3t");
+    });
+
+    it("leaves them out of the message when the request cannot be sent", async () => {
+      const thrown = new Error(echo);
+      vi.stubGlobal(
+        "XMLHttpRequest",
+        class extends FakeXhr {
+          override setRequestHeader = vi.fn(() => {
+            throw thrown;
+          });
+        },
+      );
+
+      const error = await failed(upload(file, secret));
+
+      expect(error).toMatchObject({
+        code: "upload_interrupted",
+        message: "The upload to AWS MediaConvert could not be sent",
+        cause: thrown,
+      });
+    });
+
+    it("leaves them out of the message for a ticket of another protocol", async () => {
+      const error = await failed(
+        upload(file, { protocol: "chunked-put", uploadUrl: secret.uploadUrl, chunkSize: 16 }),
+      );
+
+      expect(error).toMatchObject({ code: "upload_unsupported" });
+      expect(error.message).not.toContain("s3cr3t");
+    });
   });
 });

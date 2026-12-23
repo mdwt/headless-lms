@@ -13,8 +13,8 @@ const unsupported = (message: string) =>
     code: "upload_unsupported" as const,
   }) satisfies UploadError;
 
-const refused = (status: number, text: string) =>
-  Object.assign(new Error(`Mux refused the upload (${status}): ${text}`), {
+const refused = (status: number, cause: unknown) =>
+  Object.assign(new Error(`Mux refused the upload (${status})`, { cause }), {
     code: "upload_refused" as const,
     status,
   }) satisfies UploadError;
@@ -31,7 +31,8 @@ const rejection = (status: number, text: string) => {
   return interrupted(
     status === 308
       ? "The upload to Mux stopped moving forward"
-      : `Mux gave an answer the upload cannot use (${status}): ${text}`,
+      : `Mux gave an answer the upload cannot use (${status})`,
+    text,
   );
 };
 

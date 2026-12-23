@@ -112,6 +112,7 @@ const stubXhr = (
     responseText: string;
     onload: (() => void) | null;
     onerror: ((event: Event) => void) | null;
+    getResponseHeader: (name: string) => string | null;
   }) => void,
 ) => {
   const send = vi.fn();
@@ -125,9 +126,7 @@ const stubXhr = (
       onerror: ((event: Event) => void) | null = null;
       open() {}
       setRequestHeader() {}
-      getResponseHeader() {
-        return null;
-      }
+      getResponseHeader: (name: string) => string | null = () => null;
       abort() {}
       send() {
         send();
@@ -360,7 +359,7 @@ describe("upload to Mux", () => {
     await expect(upload(file, ticket())).rejects.toMatchObject({
       code: "upload_refused",
       status: 403,
-      message: "Mux refused the upload (403): expired",
+      message: "Mux refused the upload (403)",
     });
     expect(requests).toHaveLength(1);
   });
@@ -398,7 +397,7 @@ describe("upload to Mux", () => {
     const result = expect(upload(file, ticket())).rejects.toMatchObject({
       code: "upload_refused",
       status: 429,
-      message: "Mux refused the upload (429): slow down",
+      message: "Mux refused the upload (429)",
     });
 
     await vi.advanceTimersByTimeAsync(9000);
@@ -614,7 +613,7 @@ describe("upload to Mux", () => {
 
     expect(error).toMatchObject({
       code: "upload_interrupted",
-      message: "Mux gave an answer the upload cannot use (202): queued",
+      message: "Mux gave an answer the upload cannot use (202)",
     });
     expect(error).not.toHaveProperty("status");
     expect(requests).toHaveLength(1);
@@ -698,5 +697,81 @@ describe("upload to Mux", () => {
       message: `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "tus" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     });
     expect(requests).toHaveLength(0);
+  });
+
+  describe("with secrets in the ticket", () => {
+    const uploadUrl = "https://upload.test/s3cr3t-path/abc?sig=s3cr3t-query";
+    const secret: UploadTicket = { protocol: "chunked-put", uploadUrl, chunkSize: 16 };
+    const answerWith = (status: number) => (xhr: Parameters<Parameters<typeof stubXhr>[0]>[0]) => {
+      xhr.status = status;
+      xhr.responseText = `no: ${uploadUrl}`;
+      xhr.onload?.();
+    };
+
+    it.each([
+      ["a refusal", "upload_refused", answerWith(403)],
+      ["a host that keeps failing", "upload_refused", answerWith(503)],
+      ["an answer it cannot use", "upload_interrupted", answerWith(202)],
+    ])("leaves them out of the message and in the cause after %s", async (_name, code, act) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      stubXhr(act);
+
+      const error = (await settleWithTimers(upload(file, secret)).catch(
+        (cause: unknown) => cause,
+      )) as Error;
+
+      expect(error).toMatchObject({ code, cause: `no: ${uploadUrl}` });
+      expect(error.message).not.toContain("s3cr3t");
+    });
+
+    it("leaves them out of the message when the upload stops moving forward", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      stubXhr((xhr) => {
+        xhr.getResponseHeader = () => "bytes=0-7";
+        answerWith(308)(xhr);
+      });
+
+      const error = (await settleWithTimers(upload(file, secret)).catch(
+        (cause: unknown) => cause,
+      )) as Error;
+
+      expect(error).toMatchObject({
+        code: "upload_interrupted",
+        message: "The upload to Mux stopped moving forward",
+      });
+    });
+
+    it("leaves them out of the message when the request cannot be sent", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const thrown = new Error(`cannot open ${uploadUrl}`);
+      vi.stubGlobal(
+        "XMLHttpRequest",
+        class {
+          open() {
+            throw thrown;
+          }
+        },
+      );
+
+      const error = (await settleWithTimers(upload(file, secret)).catch(
+        (cause: unknown) => cause,
+      )) as Error;
+
+      expect(error).toMatchObject({ code: "upload_interrupted", cause: thrown });
+      expect(error.message).not.toContain("s3cr3t");
+    });
+
+    it("leaves them out of the message for a ticket of another protocol", async () => {
+      const wrong: UploadTicket = {
+        protocol: "put",
+        uploadUrl,
+        headers: { Authorization: "s3cr3t-header" },
+      };
+
+      const error = (await upload(file, wrong).catch((cause: unknown) => cause)) as Error;
+
+      expect(error).toMatchObject({ code: "upload_unsupported" });
+      expect(error.message).not.toContain("s3cr3t");
+    });
   });
 });

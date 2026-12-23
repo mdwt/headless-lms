@@ -202,7 +202,7 @@ describe("upload to Cloudflare Stream", () => {
     await expect(done).rejects.toMatchObject({
       code: "upload_refused",
       status: 403,
-      message: "Cloudflare Stream refused the upload (403): expired",
+      message: "Cloudflare Stream refused the upload (403)",
     });
   });
 
@@ -216,7 +216,7 @@ describe("upload to Cloudflare Stream", () => {
 
     await expect(done).rejects.toMatchObject({
       code: "upload_interrupted",
-      message: "tus: failed to upload chunk",
+      message: "The upload to Cloudflare Stream was interrupted",
       cause: error,
     });
   });
@@ -230,6 +230,7 @@ describe("upload to Cloudflare Stream", () => {
 
     await expect(fresh.upload(file, ticket)).rejects.toMatchObject({
       code: "upload_interrupted",
+      message: "The upload to Cloudflare Stream was interrupted",
       cause: expect.any(Error) as Error,
     });
     vi.doMock("tus-js-client", () => ({ Upload: FakeUpload }));

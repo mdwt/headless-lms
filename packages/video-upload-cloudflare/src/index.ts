@@ -13,16 +13,28 @@ const unsupported = (message: string) =>
     code: "upload_unsupported" as const,
   }) satisfies UploadError;
 
-const refused = (status: number, text: string) =>
-  Object.assign(new Error(`Cloudflare Stream refused the upload (${status}): ${text}`), {
+const refused = (status: number, cause: unknown) =>
+  Object.assign(new Error(`Cloudflare Stream refused the upload (${status})`, { cause }), {
     code: "upload_refused" as const,
     status,
   }) satisfies UploadError;
 
-const interrupted = (cause: unknown) =>
-  Object.assign(new Error(cause instanceof Error ? cause.message : String(cause), { cause }), {
+const interrupted = (message: string, cause: unknown) =>
+  Object.assign(new Error(message, { cause }), {
     code: "upload_interrupted" as const,
   }) satisfies UploadError;
+
+const rejection = (status: number, cause: unknown) => {
+  if (status >= 400) {
+    return refused(status, cause);
+  }
+  return interrupted(
+    status > 0
+      ? `Cloudflare Stream gave an answer the upload cannot use (${status})`
+      : "The upload to Cloudflare Stream was interrupted",
+    cause,
+  );
+};
 
 const isOffline = () => globalThis.navigator?.onLine === false;
 
@@ -43,7 +55,7 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
   const signal = opts?.signal;
   signal?.throwIfAborted();
   const { Upload } = await import("tus-js-client").catch((error: unknown) => {
-    throw interrupted(error);
+    throw rejection(0, error);
   });
   signal?.throwIfAborted();
 
@@ -94,9 +106,7 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
           return;
         }
         signal?.removeEventListener("abort", stop);
-        reject(
-          response && status >= 400 ? refused(status, response.getBody()) : interrupted(error),
-        );
+        reject(rejection(status, error));
       },
     });
     signal?.addEventListener("abort", stop, { once: true });
