@@ -120,10 +120,19 @@ Once a day the API reads the minutes delivered per org, in one analytics query,
 and the minutes stored, in one call per org. Cloudflare samples the delivered
 minutes, so they can differ from the invoice.
 
-A storage call that fails is retried three times. If it still fails, that org's
-stored figure from Cloudflare is null for the day and its delivered figure is
-kept. Once an org runs out of retries because Cloudflare is limiting the token,
-the remaining orgs are not asked and their stored figure is null for the day too.
+An org's stored figure from Cloudflare (`storedSeconds`) is null for the day when
+it could not be read; it does not mean that the org stores nothing. Its delivered
+figure is kept, and the LMS's own count of the org's stored minutes is not
+affected. The storage calls stop early, so that the run stays short, and every org
+not read by then gets null:
+
+- at once when Cloudflare answers 401 or 403, which means the token cannot read
+  storage;
+- at once when Cloudflare limits the token, unless it asks for a wait of two
+  seconds or less, which is waited out one time;
+- when three orgs have failed for another reason. Such a call is retried once, up
+  to eight retries in a run.
+
 When the analytics query fails, every Cloudflare figure of the day is null.
 
 ## API rate limit
@@ -132,9 +141,11 @@ Cloudflare allows 1,200 API requests per five minutes, counted per user across
 all their tokens, and blocks every call for the next five minutes after that.
 Uploads, refreshes, deletions and the daily storage calls share that allowance;
 playback links are signed by the API and use none of it. While Cloudflare is
-blocking, a new upload answers 503 and can be tried again. A deployment with more
-than about 1,200 orgs holding videos here reaches the limit in the daily run
-unless Cloudflare raises it.
+blocking, a new upload answers 503 and can be tried again.
+
+With more orgs holding videos here than that allowance, the stored figure cannot
+be read for all of them in one run: the storage calls stop at the limit, and the
+rest are null for the day.
 
 ## Environment variables (reference installation)
 

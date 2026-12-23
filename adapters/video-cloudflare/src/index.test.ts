@@ -678,8 +678,11 @@ describe("usage", () => {
 
       expect(await read()).toEqual({ org_0: whole });
       expect(asked()).toBe(2);
-      expect(waits).toEqual([1000]);
+      expect(waits).toEqual([500]);
     });
+
+    const total = (waits: number[]) => waits.reduce((sum, ms) => sum + ms, 0);
+    const LONGEST_WAIT_MS = 6000;
 
     it("gives up on one org, and keeps its delivered minutes and the other orgs whole", async () => {
       const { read, asked, waits } = hostStoring(orgs(7), (orgId) =>
@@ -690,54 +693,100 @@ describe("usage", () => {
         ...Object.fromEntries(orgs(7).map((orgId) => [orgId, whole])),
         org_2: unstored,
       });
-      expect(asked("org_2")).toBe(4);
-      expect(asked()).toBe(10);
-      expect(waits).toEqual([1000, 2000, 4000]);
+      expect(asked("org_2")).toBe(2);
+      expect(asked()).toBe(8);
+      expect(waits).toEqual([500]);
     });
 
-    it.each([
-      ["12", 12000],
-      ["300", 60000],
-      ["soon", 1000],
-    ])("waits for the retry-after of a 429, up to a minute: %s", async (retryAfter, wait) => {
-      let calls = 0;
-      const { read, waits } = hostStoring(["org_0"], (orgId) => {
-        calls += 1;
-        return calls === 1 ? rateLimited(retryAfter) : stored(orgId, 1);
-      });
+    it("stops once three orgs have failed after their retry", async () => {
+      const { read, asked, waits } = hostStoring(orgs(1000), () => refusal(503));
 
-      expect(await read()).toEqual({ org_0: whole });
-      expect(waits).toEqual([wait]);
-    });
-
-    it("stops asking for the remaining orgs once an org used up its retries on 429s", async () => {
-      const { read, asked } = hostStoring(orgs(40), (orgId) =>
-        orgId === "org_0" ? stored(orgId, 1) : rateLimited("30"),
+      expect(await read()).toEqual(
+        Object.fromEntries(orgs(1000).map((orgId) => [orgId, unstored])),
       );
-
-      expect(await read()).toEqual({
-        ...Object.fromEntries(orgs(40).map((orgId) => [orgId, unstored])),
-        org_0: whole,
-      });
-      expect(asked("org_6")).toBe(0);
-      expect(asked("org_39")).toBe(0);
-      expect(asked()).toBeLessThanOrEqual(1 + 5 * 4);
+      expect(asked()).toBeLessThanOrEqual(15);
+      expect(total(waits)).toBeGreaterThan(0);
+      expect(total(waits)).toBeLessThanOrEqual(LONGEST_WAIT_MS);
     });
 
-    it("has at most five storage calls in flight, retries included", async () => {
-      let inFlight = 0;
-      let most = 0;
+    it("waits no longer for more orgs when every org fails once and then answers", async () => {
       const failed = new Set<string>();
-      const { read } = hostStoring(orgs(23), async (orgId) => {
-        inFlight += 1;
-        most = Math.max(most, inFlight);
-        await new Promise((resolve) => setTimeout(resolve, 1));
-        inFlight -= 1;
+      const { read, waits } = hostStoring(orgs(1000), (orgId) => {
         if (failed.has(orgId)) {
           return stored(orgId, 1);
         }
         failed.add(orgId);
         return refusal(502);
+      });
+
+      const usage = await read();
+
+      expect(usage.org_0).toEqual(whole);
+      expect(usage.org_999).toEqual(unstored);
+      expect(total(waits)).toBeLessThanOrEqual(LONGEST_WAIT_MS);
+    });
+
+    it.each([
+      ["a 429 that asks for a long wait", () => rateLimited("60")],
+      ["a 429 that asks for 3 seconds", () => rateLimited("3")],
+      ["a 429 with no retry-after", () => refusal(429)],
+      ["a 429 with a retry-after it cannot read", () => rateLimited("soon")],
+      ["a 401", () => refusal(401)],
+      ["a 403", () => refusal(403)],
+    ])("stops at once, without a wait, on %s", async (_, failure) => {
+      const { read, asked, waits } = hostStoring(orgs(1000), (orgId) =>
+        orgId === "org_0" ? stored(orgId, 1) : failure(),
+      );
+
+      expect(await read()).toEqual({
+        ...Object.fromEntries(orgs(1000).map((orgId) => [orgId, unstored])),
+        org_0: whole,
+      });
+      expect(asked()).toBeLessThanOrEqual(6);
+      expect(asked("org_1")).toBe(1);
+      expect(waits).toEqual([]);
+    });
+
+    it("waits out a 429 of up to two seconds once, for every call in flight", async () => {
+      let calls = 0;
+      const { read, asked, waits } = hostStoring(orgs(7), (orgId) => {
+        calls += 1;
+        return calls <= 5 ? rateLimited("2") : stored(orgId, 1);
+      });
+
+      expect(await read()).toEqual(Object.fromEntries(orgs(7).map((orgId) => [orgId, whole])));
+      expect(asked()).toBe(12);
+      expect(waits).toEqual([2000]);
+    });
+
+    it("stops on a 429 that comes after the wait", async () => {
+      const { read, asked, waits } = hostStoring(orgs(1000), () => rateLimited("1"));
+
+      expect(await read()).toEqual(
+        Object.fromEntries(orgs(1000).map((orgId) => [orgId, unstored])),
+      );
+      expect(asked()).toBeLessThanOrEqual(10);
+      expect(waits).toEqual([1000]);
+    });
+
+    it("asks for 1,000 orgs without a wait when every call answers", async () => {
+      const { read, asked, waits } = hostStoring(orgs(1000), (orgId) => stored(orgId, 1));
+
+      expect(await read()).toEqual(Object.fromEntries(orgs(1000).map((orgId) => [orgId, whole])));
+      expect(asked()).toBe(1000);
+      expect(waits).toEqual([]);
+    });
+
+    it("has at most five storage calls in flight, retries included", async () => {
+      let inFlight = 0;
+      let most = 0;
+      const failing = new Set(["org_1", "org_2", "org_7", "org_12"]);
+      const { read } = hostStoring(orgs(23), async (orgId) => {
+        inFlight += 1;
+        most = Math.max(most, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight -= 1;
+        return failing.delete(orgId) ? refusal(502) : stored(orgId, 1);
       });
 
       expect(await read()).toEqual(Object.fromEntries(orgs(23).map((orgId) => [orgId, whole])));

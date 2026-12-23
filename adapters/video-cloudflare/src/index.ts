@@ -71,9 +71,10 @@ const CHUNK_SIZE = 50 * 1024 * 1024;
 const MAX_TOKEN_SECONDS = 24 * 60 * 60;
 const NOTIFICATION_TOLERANCE_SECONDS = 300;
 const STORAGE_CALLS_IN_FLIGHT = 5;
-const STORAGE_RETRIES = 3;
-const RETRY_WAIT_MS = 1000;
-const MAX_RETRY_WAIT_MS = 60_000;
+const STORAGE_RETRY_WAIT_MS = 500;
+const MAX_STORAGE_RETRIES = 8;
+const MAX_STORAGE_FAILURES = 3;
+const MAX_RATE_LIMIT_WAIT_SECONDS = 2;
 
 export class CloudflareStreamVideoHost implements VideoHost {
   readonly id = "cloudflare";
@@ -261,9 +262,18 @@ export class CloudflareStreamVideoHost implements VideoHost {
   private async minutesStored(orgIds: string[]): Promise<Map<string, number>> {
     const stored = new Map<string, number>();
     const waiting = [...orgIds];
-    let rateLimited = false;
+    let stopped = false;
+    let retries = 0;
+    let failures = 0;
+    let pause: Promise<void> | null = null;
     const ask = async (orgId: string) => {
-      for (let retry = 0; !rateLimited; retry += 1) {
+      let retried = false;
+      for (;;) {
+        await pause;
+        if (stopped) {
+          return;
+        }
+        const paused = pause !== null;
         const answer = await this.send(
           "GET",
           `${this.streamUrl()}/storage-usage?creator=${encodeURIComponent(orgId)}`,
@@ -273,15 +283,35 @@ export class CloudflareStreamVideoHost implements VideoHost {
           stored.set(orgId, minutes);
           return;
         }
-        if (retry === STORAGE_RETRIES) {
-          rateLimited ||= answer?.status === 429;
+        if (answer?.status === 401 || answer?.status === 403) {
+          stopped = true;
           return;
         }
-        await this.sleep(retryWait(answer, retry));
+        if (answer?.status === 429) {
+          const seconds = retryAfterIn(answer);
+          if (paused || seconds === null || seconds > MAX_RATE_LIMIT_WAIT_SECONDS) {
+            stopped = true;
+            return;
+          }
+          pause ??= this.sleep(seconds * 1000);
+          continue;
+        }
+        if (retried || retries === MAX_STORAGE_RETRIES) {
+          failures += 1;
+          stopped ||= failures === MAX_STORAGE_FAILURES;
+          return;
+        }
+        retried = true;
+        retries += 1;
+        await this.sleep(STORAGE_RETRY_WAIT_MS);
       }
     };
     const work = async () => {
-      for (let orgId = waiting.shift(); orgId !== undefined; orgId = waiting.shift()) {
+      while (!stopped) {
+        const orgId = waiting.shift();
+        if (orgId === undefined) {
+          return;
+        }
         await ask(orgId);
       }
     };
@@ -427,9 +457,9 @@ function storageMinutesIn(answer: Answer): number | null {
   }
 }
 
-function retryWait(answer: Answer | null, retry: number): number {
-  const asked = answer?.status === 429 ? Number(answer.headers.get("retry-after")) * 1000 : 0;
-  return asked > 0 ? Math.min(asked, MAX_RETRY_WAIT_MS) : RETRY_WAIT_MS * 2 ** retry;
+function retryAfterIn({ headers }: Answer): number | null {
+  const seconds = headers.get("retry-after") ?? "";
+  return /^\d+$/.test(seconds) ? Number(seconds) : null;
 }
 
 function reasonIn({ status, body }: Answer): string {
