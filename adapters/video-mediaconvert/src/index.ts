@@ -224,16 +224,18 @@ export class MediaConvertVideoHost implements VideoHost {
   async remove(key: string): Promise<void> {
     const { storageKey, folder, jobId } = parseKey(key);
     const stopped = await this.stopJobs(storageKey, jobId);
-    const leftBehind = describeLeft(stopped, `${folder}hls/`);
+    const output = `${folder}hls/`;
     try {
       await this.removeFolder(folder);
     } catch (cause) {
+      const leftBehind = describeLeft(stopped, output);
       const also = leftBehind ? `. Also, ${leftBehind.text}` : "";
       throw new Error(
         `The files of ${storageKey} could not all be deleted: ${messageOf(cause)}${also}`,
         { cause },
       );
     }
+    const leftBehind = describeLeft(stopped, output);
     if (leftBehind) {
       throw new Error(`The files of ${storageKey} were deleted, but ${leftBehind.text}`, {
         cause: leftBehind.cause,
@@ -441,7 +443,16 @@ export class MediaConvertVideoHost implements VideoHost {
       if (isThrottled(cause)) {
         throw new Error(`MediaConvert's request rate was exceeded: ${operation}`, { cause });
       }
-      if (isAwsAnswer(cause) && !handles?.(cause)) {
+      if (handles?.(cause)) {
+        throw cause;
+      }
+      const status = statusOf(cause);
+      if (status === undefined) {
+        throw new Error(`MediaConvert could not be reached for ${operation}: ${messageOf(cause)}`, {
+          cause,
+        });
+      }
+      if (status >= 400) {
         throw new Error(`MediaConvert refused ${operation}: ${messageOf(cause)}`, { cause });
       }
       throw cause;
@@ -474,31 +485,27 @@ function describeLeft(
   output: string,
 ): { text: string; cause?: unknown } | null {
   const ids = left.map(({ id }) => id).join(", ");
+  const reasons = reasonsOf(left);
   if (lookupError !== undefined) {
-    const found = left.map(({ id, cancelError, readError }) => {
-      const reasons = [cancelError, readError].filter(Boolean).map(messageOf).join("; ");
-      return `the job ${id}, which may still be running${reasons && ` (${reasons})`}`;
-    });
-    const named = found.length > 0 ? `The lookup had found ${found.join(", and ")}. ` : "";
+    const found = ids
+      ? `The lookup had found the job ${ids}, which may still be running${reasons && ` (${reasons})`}. `
+      : "";
     return {
-      text: `the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${output}. ${named}${messageOf(lookupError)}`,
+      text: `the lookup of its MediaConvert job failed, so a running job could not be ruled out, and it may write output back to ${output}. ${found}${messageOf(lookupError)}`,
       cause: lookupError,
     };
   }
   const unread = left.find(({ readError }) => readError !== undefined);
   if (unread) {
     return {
-      text: `the MediaConvert job ${ids} may still be running and may write output back to ${output}. ${messageOf(unread.readError)}`,
+      text: `the MediaConvert job ${ids} may still be running and may write output back to ${output}. ${reasons}`,
       cause: unread.readError,
     };
   }
-  const [running] = left;
-  if (running) {
-    const { cancelError } = running;
-    const refusal = cancelError && !isConflict(cancelError) ? `. ${messageOf(cancelError)}` : "";
+  if (ids) {
     return {
-      text: `the MediaConvert job ${ids} is still running, so it may write output back to ${output}${refusal}`,
-      cause: cancelError,
+      text: `the MediaConvert job ${ids} is still running, so it may write output back to ${output}${reasons && `. ${reasons}`}`,
+      cause: left.find(({ cancelError }) => cancelError !== undefined)?.cancelError,
     };
   }
   return ruledOut
@@ -506,6 +513,21 @@ function describeLeft(
     : {
         text: `the lookup of its MediaConvert job ended before it had read every job, so a running job could not be ruled out, and it may write output back to ${output}`,
       };
+}
+
+function reasonsOf(left: LeftJob[]): string {
+  const jobsOf = new Map<string, Set<string>>();
+  for (const { id, cancelError, readError } of left) {
+    for (const error of [isConflict(cancelError) ? undefined : cancelError, readError]) {
+      if (error !== undefined) {
+        const reason = messageOf(error);
+        jobsOf.set(reason, (jobsOf.get(reason) ?? new Set()).add(id));
+      }
+    }
+  }
+  return [...jobsOf]
+    .map(([reason, ids]) => (left.length > 1 ? `${[...ids].join(", ")}: ${reason}` : reason))
+    .join("; ");
 }
 
 function hasEnded(job: Job): boolean {
@@ -601,26 +623,31 @@ function isUnreadableFile(error: unknown): boolean {
   return isAwsError(error, "UnprocessableEntityException", 422);
 }
 
-function isAwsAnswer(error: unknown): boolean {
-  const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
-  return status !== undefined && status >= 400;
+function statusOf(error: unknown): number | undefined {
+  return (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
 }
 
 function messageOf(error: unknown): string {
-  return innerMessage(error) || (error instanceof Error ? error.name : String(error));
+  const messages = new Set(messagesIn(error, new Set()));
+  return [...messages].join("; ") || (error instanceof Error ? error.name : String(error));
 }
 
-function innerMessage(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return "";
+function messagesIn(error: unknown, seen: Set<unknown>): string[] {
+  if (typeof error === "string") {
+    return error ? [error] : [];
   }
-  const several = error instanceof AggregateError ? error.errors.map(innerMessage) : [];
-  return (
-    [...new Set(several.filter(Boolean))].join("; ") || error.message || innerMessage(error.cause)
-  );
+  if (!(error instanceof Error) || seen.has(error)) {
+    return [];
+  }
+  seen.add(error);
+  const inner =
+    error instanceof AggregateError ? error.errors.flatMap((each) => messagesIn(each, seen)) : [];
+  if (inner.length > 0) {
+    return inner;
+  }
+  return error.message ? [error.message] : messagesIn(error.cause, seen);
 }
 
 function isAwsError(error: unknown, name: string, httpStatusCode: number): boolean {
-  const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-  return e?.name === name || e?.$metadata?.httpStatusCode === httpStatusCode;
+  return (error as Error | undefined)?.name === name || statusOf(error) === httpStatusCode;
 }

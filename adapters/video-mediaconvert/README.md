@@ -327,13 +327,13 @@ what asked:
   error then says. The error names the video's storage key. When the lookup of the
   video's job was throttled, it says that a running job could not be ruled out.
   When reading a known job was throttled, it names the job and says that it may
-  still be running. When cancelling a job was throttled or refused and the job
-  still runs, it names the job and ends with the reason. Such a job can write
-  output back: remove the folder `org/<orgId>/video/<assetId>/` by hand once it
-  has ended.
+  still be running. A job that still runs is named too, with the reason when its
+  `CancelJob` was throttled or refused; AWS's refusal to cancel a job that has
+  already started is not repeated as a reason. Such a job can write output back:
+  remove the folder `org/<orgId>/video/<assetId>/` by hand once it has ended.
 - **Startup:** the server does not start. It reads the job template, if there is
   one, and calls `ListJobs` once, and any failure of either stops it: a refusal, a
-  timeout or an exceeded rate.
+  timeout, an exceeded rate or a connection that fails.
 
 All six quotas can be raised: see "AWS Elemental MediaConvert endpoints and quotas" in the
 [AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/mediaconvert.html).
@@ -352,6 +352,12 @@ message of the job.
 answer a request within 10 seconds, or did not accept a connection within 5. The
 AWS SDK tries again before the error is logged. A `client` that you pass to the
 host yourself keeps its own timeouts.
+
+`MediaConvert could not be reached for <operation>: <reason>` means that the
+request got no answer because no connection was made or the request could not be
+sent, and gives the reason, such as a refused connection, a host name that does not
+resolve, or AWS credentials that were not found. Check the server's network, its
+region and its credentials.
 
 `MediaConvert refused <operation>: <message>` means that AWS answered the request
 with an error, and gives AWS's own message. After `MediaConvert refused CreateJob`

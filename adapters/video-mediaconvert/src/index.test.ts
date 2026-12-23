@@ -1056,7 +1056,7 @@ describe("MediaConvertVideoHost", () => {
     await expect(templated.host.check()).rejects.toThrow(named("GetJobTemplate"));
   });
 
-  it("keeps its own answers to the refusals it knows, and an error that is no answer", async () => {
+  it("keeps its own answers to the refusals it knows", async () => {
     const key = await started();
     jobOf(key).Status = "PROGRESSING";
     const running = await ctx.host.remove(key).catch((e: unknown) => e);
@@ -1073,10 +1073,29 @@ describe("MediaConvertVideoHost", () => {
     await expect(build({ jobTemplate: "gone" }).host.check()).rejects.toThrow(
       /^The MediaConvert job template "gone" does not exist in eu-west-1$/,
     );
+  });
 
-    const offline = new Error("getaddrinfo ENOTFOUND");
-    ctx.client.refusals.set(GetJobCommand, offline);
-    await expect(ctx.host.status(video(key))).rejects.toBe(offline);
+  it("names the operation of a connection that failed", async () => {
+    const key = await started();
+    const refused = Object.assign(new Error("connect ECONNREFUSED 10.0.0.1:443"), {
+      code: "ECONNREFUSED",
+    });
+    ctx.client.refusals.set(GetJobCommand, refused);
+    const unread = await ctx.host.status(video(key)).catch((e: unknown) => e);
+    expect(unread).toHaveProperty(
+      "message",
+      "MediaConvert could not be reached for GetJob: connect ECONNREFUSED 10.0.0.1:443",
+    );
+    expect(unread).toHaveProperty("cause", refused);
+
+    const several = new AggregateError([refused, new Error("connect ENETUNREACH ::1:443")]);
+    ctx.client.refusals.set(ListJobsCommand, several);
+    const unchecked = await ctx.host.check().catch((e: unknown) => e);
+    expect(unchecked).toHaveProperty(
+      "message",
+      "MediaConvert could not be reached for ListJobs: connect ECONNREFUSED 10.0.0.1:443; connect ENETUNREACH ::1:443",
+    );
+    expect(unchecked).toHaveProperty("cause", several);
   });
 
   it("names every other operation whose request rate was exceeded", async () => {
@@ -1204,7 +1223,7 @@ describe("MediaConvertVideoHost", () => {
         [
           await host.remove(KEY).catch((e: unknown) => e),
           "GetJob",
-          `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job 1766484000000-job001 may still be running and may write output back to ${PREFIX}hls/. `,
+          `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job 1766484000000-job001 may still be running and may write output back to ${PREFIX}hls/. MediaConvert timed out: CancelJob; `,
         ],
       ] as const;
       for (const [error, operation, left = ""] of errors) {
@@ -1442,7 +1461,7 @@ describe("MediaConvertVideoHost", () => {
       [
         (client: FakeMediaConvert) =>
           client.refusals.set(ListJobsCommand, new Error("getaddrinfo ENOTFOUND")),
-        "getaddrinfo ENOTFOUND",
+        "MediaConvert could not be reached for ListJobs: getaddrinfo ENOTFOUND",
       ],
     ] as const) {
       const context = build();
@@ -1524,16 +1543,109 @@ describe("MediaConvertVideoHost", () => {
       new AggregateError(inner),
       new AggregateError([new AggregateError(inner)]),
       new Error("", { cause: new AggregateError(inner) }),
+      new AggregateError([
+        new AggregateError(inner.slice(0, 2)),
+        new AggregateError(inner.slice(1)),
+      ]),
+      new AggregateError(inner.map(({ message }) => message)),
+      new AggregateError([inner[0], new Error("", { cause: inner[1]!.message })]),
     ]) {
       const context = build();
       context.storage.objects.add(STORAGE_KEY);
       context.client.refusals.set(ListJobsCommand, error);
       const thrown = await context.host.remove(STORAGE_KEY).catch((e: unknown) => e);
-      expect((thrown as Error).message.endsWith(`${PREFIX}hls/. ${reason}`)).toBe(true);
+      expect((thrown as Error).message.split(`${PREFIX}hls/. `)[1]).toBe(
+        `MediaConvert could not be reached for ListJobs: ${reason}`,
+      );
     }
     ctx.storage.objects.add(STORAGE_KEY);
     ctx.client.refusals.set(ListJobsCommand, new AggregateError([]));
-    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow(/hls\/\. AggregateError$/);
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow(/ListJobs: AggregateError$/);
+  });
+
+  it("remove deletes the files whatever the errors look like", async () => {
+    const loop = new Error("");
+    loop.cause = loop;
+    const nested = new AggregateError([]);
+    nested.errors.push(nested, loop);
+    for (const error of [loop, nested]) {
+      const context = build();
+      const key = await started(context);
+      const id = key.split("#")[1]!;
+      context.client.jobs.get(id)!.Status = "PROGRESSING";
+      context.client.refusals.set(CancelJobCommand, error);
+      await expect(context.host.remove(key)).rejects.toThrow(
+        `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job ${id} is still running, so it may write output back to ${PREFIX}hls/. MediaConvert could not be reached for CancelJob: ${error.name}`,
+      );
+      expect(context.storage.objects.size).toBe(0);
+    }
+  });
+
+  it("remove builds the text of its error after the delete", async () => {
+    const key = await started();
+    jobOf(key).Status = "PROGRESSING";
+    let jobRead = false;
+    const conflict = awsError("ConflictException", 409);
+    Object.defineProperty(conflict, "name", {
+      get() {
+        if (jobRead && ctx.storage.objects.size > 0) {
+          throw new Error("the files are still there");
+        }
+        return "ConflictException";
+      },
+    });
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      if (command instanceof CancelJobCommand) {
+        throw conflict;
+      }
+      jobRead ||= command instanceof GetJobCommand;
+      return send(command);
+    };
+    await expect(ctx.host.remove(key)).rejects.toThrow(/is still running/);
+    expect(ctx.storage.objects.size).toBe(0);
+  });
+
+  it("remove gives each job it names its own reasons, and a reason once", async () => {
+    const key = await started();
+    const first = key.split("#")[1]!;
+    const second = "1766484000000-second";
+    const third = "1766484000000-third";
+    for (const id of [second, third]) {
+      ctx.client.jobs.set(id, { ...jobOf(key), Id: id });
+    }
+    const refuse = new Map<string, Error>();
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      const input = (command as GetJobCommand).input;
+      const error = refuse.get(`${(command as object).constructor.name} ${input.Id}`);
+      if (error) {
+        throw error;
+      }
+      return send(command);
+    };
+    for (const id of [first, second, third]) {
+      ctx.client.jobs.get(id)!.Status = "PROGRESSING";
+    }
+    const files = `The files of ${STORAGE_KEY} were deleted, but`;
+    const reason = "MediaConvert's request rate was exceeded: CancelJob";
+    const denied = "MediaConvert refused GetJob: AccessDeniedException";
+    const removed = async () => {
+      ctx.storage.objects.add(STORAGE_KEY);
+      return ((await ctx.host.remove(STORAGE_KEY).catch((e: unknown) => e)) as Error).message;
+    };
+
+    refuse.set(`CancelJobCommand ${second}`, throttled());
+    const ids = [third, second, first].join(", ");
+    expect(await removed()).toBe(
+      `${files} the MediaConvert job ${ids} is still running, so it may write output back to ${PREFIX}hls/. ${second}: ${reason}`,
+    );
+
+    refuse.set(`CancelJobCommand ${first}`, throttled());
+    refuse.set(`GetJobCommand ${first}`, awsError("AccessDeniedException", 403));
+    expect(await removed()).toBe(
+      `${files} the MediaConvert job ${ids} may still be running and may write output back to ${PREFIX}hls/. ${second}, ${first}: ${reason}; ${first}: ${denied}`,
+    );
   });
 
   it("remove keeps what it knows of a job when the storage fails", async () => {
