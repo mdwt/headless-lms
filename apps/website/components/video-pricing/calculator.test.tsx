@@ -115,6 +115,21 @@ function readable(): string {
     .join(" ");
 }
 
+function spokenRow(id: string): string {
+  const trigger = page.querySelector(`[data-row="${id}"] button`)!.cloneNode(true) as Element;
+  trigger.querySelectorAll('[aria-hidden="true"]').forEach((element) => element.remove());
+  const texts: string[] = [];
+  const walker = document.createTreeWalker(trigger, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    texts.push(walker.currentNode.textContent ?? "");
+  }
+  return texts
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .replace(/ ([,.])/g, "$1")
+    .trim();
+}
+
 const order = () =>
   Array.from(page.querySelectorAll<HTMLElement>("[data-row]"), (row) => row.dataset.row);
 const status = () => page.querySelector('[role="status"]')?.textContent;
@@ -197,5 +212,23 @@ describe("an address without an estimate", () => {
     await hydrate();
     expect(readable()).toContain("$40.92");
     expect(page.querySelector("[data-row]")).toBe(row);
+  });
+});
+
+describe("a row's spoken name", () => {
+  it("ends the rates of a priced row before its offer", async () => {
+    await openPrerendered("/");
+    await hydrate();
+    expect(spokenRow("s3-cloudfront")).toBe(
+      "S3 + CloudFront, $1,067.38 a month, $0.427 per student, $4.744 per 1,000 min. It would be $20.77 a month on CloudFront's flat-rate Pro plan.",
+    );
+  });
+
+  it("goes from the note of a row without a price to its offer with one full stop", async () => {
+    await openPrerendered("/?students=2000000&cloudfront=flat-rate");
+    await hydrate();
+    expect(spokenRow("s3-cloudfront")).toBe(
+      "S3 + CloudFront, No published price This is 10,547 TB a month. CloudFront's largest published flat-rate plan covers 600 TB, so there is no published price. AWS quotes a custom one. It would be $297,563.03 a month on CloudFront pay as you go.",
+    );
   });
 });
