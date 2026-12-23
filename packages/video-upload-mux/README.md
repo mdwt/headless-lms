@@ -33,7 +33,7 @@ The file is sent in order, in PUTs of `chunkSize` bytes, each with a `Content-Ra
 
 A request that fails without an answer and an answer of 408, 429 or 5xx are retried after 0, 1, 3 and 5 seconds, and so is an answer that does not move the upload forward. The upload gives up at the fifth failed attempt. The count goes back to zero only when the upload passes the furthest byte it has reached, so after Mux reports fewer bytes than before, failures add up even with successful chunks between them.
 
-While the browser reports that it is offline (`navigator.onLine` is `false`) the upload pauses: a request that fails then waits for the browser to come back online, and the upload goes on from the byte Mux holds. An outage uses up no retry, so a laptop that loses its network keeps its upload for as long as the page stays open and the ticket's link is valid.
+While the browser reports that it is offline (`navigator.onLine` is `false`) the upload pauses: a request that fails then waits for the browser to come back online, and the upload goes on from the byte Mux holds, or from the first byte when Mux's answer shows no `Range`. An outage uses up no retry, so a laptop that loses its network keeps its upload for as long as the page stays open and the ticket's link is valid.
 
 ## Errors
 
