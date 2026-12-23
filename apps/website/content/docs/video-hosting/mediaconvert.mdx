@@ -75,7 +75,7 @@ export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
 }
 ```
 
-Construct both in `main.ts`. The host takes the storage adapter and its bucket. `storageConfig` is your [`S3StorageConfig`](/docs/adapters/storage/s3).
+In `main.ts`, add the imports, then construct the storage adapter and load the config above the call to `createContainer`. The host takes the storage adapter and its bucket. `storageConfig` is your [`S3StorageConfig`](/docs/adapters/storage/s3).
 
 ```ts title="main.ts"
 import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
@@ -83,17 +83,17 @@ import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert"
 import { loadMediaConvertConfig } from "./config.js";
 
 const storage = new S3StorageAdapter(storageConfig);
-
-const container = await createContainer(config, {
-  adapters: {
-    storage,
-    video: new MediaConvertVideoHost(loadMediaConvertConfig(storageConfig.bucket), storage),
-  },
-});
-await container.assets.auditVideoHosts();
+const mediaConvert = loadMediaConvertConfig(storageConfig.bucket);
 ```
 
-`video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead.
+Then add the `video:` line to the `adapters` of that call, with `storage` as the line beside it:
+
+```ts title="main.ts"
+storage,
+video: new MediaConvertVideoHost(mediaConvert, storage),
+```
+
+`video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
 ## Set up the provider
 

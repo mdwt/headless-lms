@@ -214,6 +214,7 @@ A hosted video has no file to hand out unless its host keeps one.
 - `downloadUrl` on an asset is null for a video that is not downloadable.
 - Adding such a video to a download, or attaching it to an event, is refused with a 409. Upload the video for that download or event; that copy goes to the storage host.
 - `GET /api/assets?downloadable=true` lists only the files that have a `downloadUrl`.
+- `GET /api/assets?delivery=file` lists the files handed out as themselves, and `delivery=hls` the library videos on a video host. A lesson's File block offers only files with `downloadable=true` and `delivery=file`, so a video that plays as HLS is never offered there.
 - Register a video with `asFile: true` to keep it as a file people can save.
 
 ## Usage
