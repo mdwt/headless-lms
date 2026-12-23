@@ -12,14 +12,13 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { CheckCircle2, Clock, Loader2, Search, Upload, UploadCloud, X } from "lucide-react";
+import { Search, Upload, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
 import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Asset, AssetKind, ListParams } from "@/lib/api/types";
 import { useDataTable } from "@/components/data-table/use-data-table";
-import { useLeaveSignal } from "@/lib/use-leave-signal";
 import { cn } from "@/lib/utils";
 
 import { PageHeader } from "@/components/page-header";
@@ -29,17 +28,9 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
-import { deleteAssetAction, getAssetAction, listAssetsAction } from "./actions";
+import { deleteAssetAction, getAssetAction } from "./actions";
 import { copyLink, freshLink } from "./asset-link";
-import { createLibrarySession, type LibraryCalls, type UploadItem } from "./library-session";
-import { uploadToLibrary, waitUntilReady } from "./upload-to-storage";
-
-const CALLS: LibraryCalls = {
-  send: uploadToLibrary,
-  wait: waitUntilReady,
-  list: listAssetsAction,
-  read: getAssetAction,
-};
+import { useLibrarySession } from "./library-session-provider";
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "All", value: "all" },
@@ -69,15 +60,12 @@ function MediaViewInner({
   const canUpload = permissions.has("media:write");
   const canDelete = permissions.has("media:delete");
   const state = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
-  const leaveSignal = useLeaveSignal();
-  const [session] = useState(() =>
-    createLibrarySession(CALLS, { rows: serverRows, total: serverTotal, params }),
-  );
-  const { rows, total, uploads, sent } = useSyncExternalStore(
-    session.subscribe,
-    session.state,
-    session.state,
-  );
+  const session = useLibrarySession();
+  const library = useSyncExternalStore(session.subscribe, session.state, session.state);
+  const { rows, total } = library.isShown ? library : { rows: serverRows, total: serverTotal };
+  const { sent } = library;
+
+  useLayoutEffect(() => session.hide, [session]);
 
   useLayoutEffect(() => {
     session.show({ rows: serverRows, total: serverTotal, params });
@@ -112,7 +100,7 @@ function MediaViewInner({
   function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
     for (const file of Array.from(files)) {
-      void session.send(file, leaveSignal());
+      void session.send(file);
     }
   }
 
@@ -271,8 +259,6 @@ function MediaViewInner({
         </div>
       )}
 
-      <UploadTray uploads={uploads} onDismiss={session.dismiss} />
-
       <AssetPreviewDialog
         asset={shownPreview}
         wasSent={!!shownPreview && sent.has(shownPreview.id)}
@@ -332,85 +318,6 @@ function Dropzone({ onBrowse }: { onBrowse: () => void }) {
         <span className="text-sm text-ink-3">Drag and drop here, or click to browse.</span>
       </span>
     </button>
-  );
-}
-
-function UploadTray({
-  uploads,
-  onDismiss,
-}: {
-  uploads: UploadItem[];
-  onDismiss: (id: string) => void;
-}) {
-  if (uploads.length === 0) return null;
-  const uploading = uploads.filter((u) => u.status === "uploading").length;
-  const processing = uploads.filter((u) => u.status === "processing").length;
-  return (
-    <div className="fixed right-4 bottom-4 z-40 w-72 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_16px_40px_-16px_rgba(24,24,27,0.3)]">
-      <div className="border-b border-line px-3 py-2 text-xs font-medium text-ink-3">
-        {uploading > 0
-          ? `Uploading ${uploading}`
-          : processing > 0
-            ? `Processing ${processing}`
-            : "Uploads"}
-      </div>
-      <ul role="list" className="max-h-64 divide-y divide-line overflow-y-auto">
-        {uploads.map((u) => (
-          <li key={u.id} className="flex items-center gap-2.5 px-3 py-2">
-            <span className="shrink-0">
-              {u.status === "done" ? (
-                <CheckCircle2 className="size-4 text-success" />
-              ) : u.status === "error" ? (
-                <X className="size-4 text-danger" />
-              ) : u.status === "later" ? (
-                <Clock className="size-4 text-ink-4" />
-              ) : (
-                <Loader2 className="size-4 animate-spin text-ink-4" />
-              )}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="truncate text-sm text-ink">{u.name}</p>
-              {u.status === "uploading" && (
-                <span className="h-1 overflow-hidden rounded-full bg-surface-3">
-                  <span
-                    className="block h-full rounded-full bg-brand transition-[width] duration-200"
-                    style={{ width: `${Math.round(u.progress * 100)}%` }}
-                  />
-                </span>
-              )}
-              {u.status === "confirming" && (
-                <p className="text-xs text-ink-3">Confirming the upload</p>
-              )}
-              {u.status === "processing" && (
-                <p className="text-xs text-ink-3 tabular-nums">
-                  {u.percent === null ? "Processing" : `Processing ${u.percent}%`}
-                </p>
-              )}
-              {u.reason && (
-                <p
-                  className={cn(
-                    "text-xs text-pretty break-words",
-                    u.status === "error" ? "text-danger" : "text-ink-3",
-                  )}
-                >
-                  {u.reason}
-                </p>
-              )}
-            </div>
-            {u.status !== "uploading" && (
-              <button
-                type="button"
-                onClick={() => onDismiss(u.id)}
-                aria-label="Dismiss"
-                className="grid size-5 shrink-0 place-items-center rounded text-ink-4 hover:text-ink"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

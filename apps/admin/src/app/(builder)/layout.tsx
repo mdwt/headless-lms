@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { LibrarySessionProvider } from "@/app/(dashboard)/media/library-session-provider";
 import { getServerSession } from "@/lib/auth/server-session";
 import { getMyPermissions } from "@/lib/auth/server-permissions";
 import { PermissionsProvider } from "@/lib/auth/permissions-context";
@@ -22,7 +23,11 @@ export default async function BuilderLayout({ children }: { children: ReactNode 
 
   return (
     <SessionProvider session={session}>
-      <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
+      <PermissionsProvider permissions={permissions}>
+        <LibrarySessionProvider owner={`${session.user.id} ${session.organization!.id}`}>
+          {children}
+        </LibrarySessionProvider>
+      </PermissionsProvider>
     </SessionProvider>
   );
 }

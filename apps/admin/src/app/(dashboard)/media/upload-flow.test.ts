@@ -459,6 +459,14 @@ describe("waitForVideo", () => {
     expect(d.sleep).not.toHaveBeenCalled();
   });
 
+  it("stops asking for a video that stays pending after 15 minutes", async () => {
+    const pending = asset({ status: "pending" });
+    const d = deps({ confirm: async () => pending });
+    expect(await waitForVideo(pending, {}, d)).toMatchObject({ code: "upload_unconfirmed" });
+    const waited = d.sleep.mock.calls.reduce((total, [ms]) => total + ms, 0);
+    expect(waited).toBe(15 * 60_000);
+  });
+
   it("stops reading when the signal aborts", async () => {
     const stop = new AbortController();
     const left = new Error("left");

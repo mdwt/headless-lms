@@ -49,6 +49,8 @@ export function readDelay(readsSoFar: number): number {
   return READ_DELAYS[readsSoFar] ?? LATER_READ_DELAY;
 }
 
+export const PENDING_FOLLOWED_FOR = 15 * 60_000;
+
 const LOST_ANSWERS_ALLOWED = 2;
 
 export async function answerOf<T>(ask: () => Promise<T | Refusal>): Promise<T | Refusal | null> {
@@ -177,12 +179,15 @@ export async function waitForVideo(
   let reported: number | null | undefined;
   let lost = 0;
   let waits = 0;
+  let waited = 0;
 
   for (let askNow = asset.status === "pending"; ; askNow = false) {
     if (current.status === "ready") return current;
     if (current.status === "failed") {
       return { refused: current.failureReason ?? "The video could not be processed." };
     }
+
+    if (current.status === "pending" && waited >= PENDING_FOLLOWED_FOR) return notReady(current);
 
     if (!askNow) {
       const isNews = reported === undefined || (current.processingPercent ?? reported) !== reported;
@@ -191,7 +196,9 @@ export async function waitForVideo(
         onStage?.("processing", reported);
       }
       signal?.throwIfAborted();
-      await deps.sleep(readDelay(waits++), signal);
+      const delay = readDelay(waits++);
+      await deps.sleep(delay, signal);
+      waited += delay;
       signal?.throwIfAborted();
     }
 

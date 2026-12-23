@@ -41,6 +41,7 @@ import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
 import { useLeaveSignal } from "@/lib/use-leave-signal";
+import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 import { cn } from "@/lib/utils";
 
 import type { BuilderPanel } from "../load-activity";
@@ -198,12 +199,7 @@ export function ActivityBuilder({
     window.history.replaceState(null, "", url);
   }, [panel]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeUnload(dirty);
 
   const fitTitle = useCallback(() => {
     const el = titleEl.current;

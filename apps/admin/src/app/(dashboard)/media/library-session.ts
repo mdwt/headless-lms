@@ -1,17 +1,25 @@
 import { unstable_rethrow } from "next/navigation";
 import { toast } from "sonner";
 
-import type { Asset, ListParams, Paginated } from "@/lib/api/types";
+import type { Asset, ListParams, Paginated, UploadTicket } from "@/lib/api/types";
 
 import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 
 import { keepReadyRows } from "./asset-state";
-import { answerOf, ENDED_BY, isNotReady, NOT_READY_TEXT, readDelay } from "./upload-flow";
+import { startPoll } from "./poll";
+import {
+  answerOf,
+  ENDED_BY,
+  isNotReady,
+  NOT_READY_TEXT,
+  PENDING_FOLLOWED_FOR,
+} from "./upload-flow";
 
 export interface UploadItem {
   id: string;
   assetId: string | null;
   name: string;
+  resumes: boolean;
   progress: number;
   percent: number | null;
   reason: string | null;
@@ -25,6 +33,7 @@ export interface LibraryPage {
 }
 
 interface LibraryState {
+  isShown: boolean;
   rows: Asset[];
   total: number;
   uploads: UploadItem[];
@@ -34,13 +43,18 @@ interface LibraryState {
 export interface LibraryCalls {
   send(
     file: File,
-    options: { onProgress: (fraction: number) => void; onSent: () => void },
+    options: {
+      onTicket: (ticket: UploadTicket) => void;
+      onProgress: (fraction: number) => void;
+      onSent: () => void;
+      signal: AbortSignal;
+    },
   ): Promise<Asset | Refusal>;
   wait(
     asset: Asset,
     options: {
       onStage: (stage: "processing", percent: number | null) => void;
-      signal: AbortSignal | undefined;
+      signal: AbortSignal;
     },
   ): Promise<Asset | Refusal>;
   list(params: ListParams): Promise<Paginated<Asset> | Refusal>;
@@ -49,19 +63,22 @@ export interface LibraryCalls {
 
 const DONE_SHOWN_FOR = 2500;
 
-const isMoving = (status: Asset["status"]) => status === "pending" || status === "processing";
+export type LibrarySession = ReturnType<typeof createLibrarySession>;
 
-export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
+export function createLibrarySession(calls: LibraryCalls) {
   let state: LibraryState = {
-    rows: first.rows,
-    total: first.total,
+    isShown: false,
+    rows: [],
+    total: 0,
     uploads: [],
     sent: new Map(),
   };
-  let params = first.params;
+  let params: ListParams | null = null;
   let nextId = 0;
-  let poll: { timer?: ReturnType<typeof setTimeout> } | null = null;
+  let stopPoll: (() => void) | null = null;
   const listeners = new Set<() => void>();
+  const running = new Map<string, AbortController>();
+  const sentAt = new Map<string, number>();
 
   function update(patch: Partial<LibraryState>) {
     state = { ...state, ...patch };
@@ -104,43 +121,49 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
   }
 
   function put(rows: Asset[], total: number) {
-    update({ rows: keepReadyRows(state.rows, rows), total });
+    update({ isShown: true, rows: keepReadyRows(state.rows, rows), total });
     rows.forEach(see);
+  }
+
+  function isFollowed(assetId: string) {
+    const status = state.sent.get(assetId);
+    if (status !== "pending") return status === "processing";
+    const isInTray = state.uploads.some((u) => u.assetId === assetId);
+    return isInTray && Date.now() - (sentAt.get(assetId) ?? 0) < PENDING_FOLLOWED_FOR;
   }
 
   function isAwaiting() {
     return (
       state.rows.some((asset) => asset.status === "processing") ||
-      [...state.sent.values()].some(isMoving)
+      [...state.sent.keys()].some(isFollowed)
     );
   }
 
   function stop() {
-    clearTimeout(poll?.timer);
-    poll = null;
+    stopPoll?.();
+    stopPoll = null;
   }
 
   function followUp() {
     const isWanted = listeners.size > 0 && isAwaiting();
     if (!isWanted) stop();
-    else if (!poll) schedule(0);
+    else stopPoll ??= startPoll(ask);
   }
 
-  function schedule(readsSoFar: number) {
-    const own: typeof poll = {};
-    poll = own;
-    own.timer = setTimeout(async () => {
-      const page = await answerOf(() => calls.list(params));
-      if (poll !== own) return;
+  async function ask(isCurrent: () => boolean) {
+    if (params) {
+      const asked = params;
+      const page = await answerOf(() => calls.list(asked));
+      if (!isCurrent()) return;
       if (page && !isRefusal(page)) put(page.rows, page.total);
-      await readUnlisted();
-      if (poll === own) schedule(readsSoFar + 1);
-    }, readDelay(readsSoFar));
+    }
+    await readUnlisted();
+    if (isCurrent()) followUp();
   }
 
   async function readUnlisted() {
     const listed = new Set(state.rows.map((asset) => asset.id));
-    const unlisted = [...state.sent].filter(([id, status]) => isMoving(status) && !listed.has(id));
+    const unlisted = [...state.sent].filter(([id]) => isFollowed(id) && !listed.has(id));
     await Promise.all(
       unlisted.map(async ([id, status]) => {
         const answer = await answerOf(() => calls.read(id, status));
@@ -152,8 +175,12 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
     );
   }
 
-  async function send(file: File, signal: AbortSignal | undefined) {
+  async function send(file: File) {
     const id = `u${nextId++}`;
+    const controller = new AbortController();
+    const { signal } = controller;
+    running.set(id, controller);
+    let bytesSentAt = Date.now();
     const fail = (reason: string) => {
       patchUpload(id, { status: "error", reason });
       toast.error("Upload failed", { description: reason });
@@ -165,6 +192,7 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
           id,
           assetId: null,
           name: file.name,
+          resumes: false,
           progress: 0,
           percent: null,
           reason: null,
@@ -174,8 +202,14 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
     });
     try {
       const sent = await calls.send(file, {
+        onTicket: ({ asset, protocol }) =>
+          patchUpload(id, { assetId: asset.id, resumes: protocol !== "put" }),
         onProgress: (progress) => patchUpload(id, { progress }),
-        onSent: () => patchUpload(id, { status: "confirming" }),
+        onSent: () => {
+          bytesSentAt = Date.now();
+          patchUpload(id, { status: "confirming" });
+        },
+        signal,
       });
       const asset = isRefusal(sent)
         ? sent
@@ -183,15 +217,19 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
             onStage: (status, percent) => patchUpload(id, { status, percent }),
             signal,
           });
+      if (signal.aborted) return;
       if (!isRefusal(asset)) return finish({ id, name: file.name });
       if (!isNotReady(asset)) return fail(asset.refused);
       const { assetId, code, refused } = asset;
       patchUpload(id, { assetId, status: "later", reason: refused });
       const status = code === "upload_processing" ? "processing" : "pending";
+      sentAt.set(assetId, bytesSentAt);
       update({ sent: new Map(state.sent).set(assetId, status) });
     } catch (err) {
       unstable_rethrow(err);
-      if (!signal?.aborted) fail(UNREACHABLE);
+      if (!signal.aborted) fail(UNREACHABLE);
+    } finally {
+      running.delete(id);
     }
   }
 
@@ -205,6 +243,11 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
         followUp();
       };
     },
+    hide() {
+      stop();
+      params = null;
+      update({ isShown: false, rows: [], total: 0 });
+    },
     show(page: LibraryPage) {
       if (page.params !== params) stop();
       params = page.params;
@@ -215,9 +258,15 @@ export function createLibrarySession(calls: LibraryCalls, first: LibraryPage) {
       see(asset);
     },
     forget(assetId: string) {
+      const gone = state.uploads.filter((u) => u.assetId === assetId);
       const sent = new Map(state.sent);
       sent.delete(assetId);
-      update({ sent, uploads: state.uploads.filter((u) => u.assetId !== assetId) });
+      update({ sent, uploads: state.uploads.filter((u) => !gone.includes(u)) });
+      gone.forEach((u) => running.get(u.id)?.abort());
+    },
+    close() {
+      running.forEach((controller) => controller.abort());
+      update({ uploads: [], sent: new Map() });
     },
     send,
     dismiss,

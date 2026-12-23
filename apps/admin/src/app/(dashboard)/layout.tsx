@@ -8,6 +8,8 @@ import { PermissionsProvider } from "@/lib/auth/permissions-context";
 import { SessionProvider } from "@/lib/auth/session-context";
 import { AppShell } from "@/components/app-shell/app-shell";
 
+import { LibrarySessionProvider } from "./media/library-session-provider";
+
 // Title reflects the active organization rather than a hardcoded brand. Reuses
 // the request-cached session resolution, so this adds no extra fetch. Falls back
 // to a neutral title before an org is resolved.
@@ -25,13 +27,16 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (!session) redirect("/login");
   if (session.status !== "authenticated") redirect("/onboarding");
   const permissions = await getMyPermissions();
+  const organization = session.organization!;
 
   return (
     <SessionProvider session={session}>
       <PermissionsProvider permissions={permissions}>
-        <AppShell user={session.user} organization={session.organization!}>
-          {children}
-        </AppShell>
+        <LibrarySessionProvider owner={`${session.user.id} ${organization.id}`}>
+          <AppShell user={session.user} organization={organization}>
+            {children}
+          </AppShell>
+        </LibrarySessionProvider>
       </PermissionsProvider>
     </SessionProvider>
   );
