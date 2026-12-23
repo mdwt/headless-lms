@@ -7,7 +7,7 @@ class FakeXhr {
     onprogress: null,
   };
   onload: (() => void) | null = null;
-  onerror: (() => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
   onabort: (() => void) | null = null;
   status = 0;
   responseText = "";
@@ -76,13 +76,14 @@ describe("upload to AWS MediaConvert", () => {
     expect(onProgress.mock.calls).toEqual([[0.5], [1]]);
   });
 
-  it("never reports a fraction that falls or repeats", async () => {
+  it("reports only fractions that rise, and 1 only once the file is stored", async () => {
     const onProgress = vi.fn();
 
     const done = upload(file, ticket, { onProgress });
     sent().upload.onprogress?.({ loaded: 30, total: 40 });
     sent().upload.onprogress?.({ loaded: 10, total: 40 });
     sent().upload.onprogress?.({ loaded: 40, total: 40 });
+    expect(onProgress.mock.calls).toEqual([[0.75]]);
     sent().answer(200);
     await done;
 
@@ -93,16 +94,53 @@ describe("upload to AWS MediaConvert", () => {
     const done = upload(file, ticket);
     sent().answer(403, "SignatureDoesNotMatch");
 
-    await expect(done).rejects.toThrow(
-      "AWS MediaConvert refused the upload (403): SignatureDoesNotMatch",
-    );
+    await expect(done).rejects.toMatchObject({
+      code: "upload_refused",
+      status: 403,
+      message: "AWS MediaConvert refused the upload (403): SignatureDoesNotMatch",
+    });
   });
 
   it("rejects when the connection fails", async () => {
     const done = upload(file, ticket);
-    sent().onerror?.();
+    const lost = new Event("error");
+    sent().onerror?.(lost);
 
-    await expect(done).rejects.toThrow("The upload to AWS MediaConvert lost its connection");
+    await expect(done).rejects.toMatchObject({
+      code: "upload_interrupted",
+      message: "The upload to AWS MediaConvert lost its connection",
+      cause: lost,
+    });
+  });
+
+  it("rejects as interrupted when the answer is neither a success nor a refusal", async () => {
+    const done = upload(file, ticket);
+    sent().answer(304);
+
+    const error = await done.catch((cause: unknown) => cause);
+
+    expect(error).toMatchObject({
+      code: "upload_interrupted",
+      message: "AWS MediaConvert gave an answer the upload cannot use (304): ",
+    });
+    expect(error).not.toHaveProperty("status");
+  });
+
+  it("finishes a stored file although onProgress throws", async () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const error = new Error("callback");
+    const done = upload(file, ticket, {
+      onProgress: () => {
+        throw error;
+      },
+    });
+
+    expect(() => sent().upload.onprogress?.({ loaded: 20, total: 40 })).not.toThrow();
+    sent().answer(200);
+
+    await expect(done).resolves.toBeUndefined();
+    expect(report.mock.calls).toEqual([[error], [error]]);
   });
 
   it("stops when the signal aborts", async () => {
@@ -130,9 +168,10 @@ describe("upload to AWS MediaConvert", () => {
       chunkSize: 16,
     };
 
-    await expect(upload(file, other)).rejects.toThrow(
-      `@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "chunked-put" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
-    );
+    await expect(upload(file, other)).rejects.toMatchObject({
+      code: "upload_unsupported",
+      message: `@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "chunked-put" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+    });
     expect(FakeXhr.instances).toHaveLength(0);
   });
 });
