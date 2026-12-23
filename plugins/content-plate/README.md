@@ -56,9 +56,12 @@ block, `file` from the File block. The upload placeholder shows the upload
 percent, then "Processing" once the host reports `onStage("processing")`, with
 the encoding percent (0 to 100) when the host sends one. When `uploadFile`
 rejects, the block shows the error's message until another upload starts from
-it. An error with the code `still_processing` says that the host has the video
-and is still encoding it: the block then sends the author to the library instead
-of asking for the file again.
+it and asks for the file again. When it rejects with the contract's
+`UploadNotReadyError`, the host has the file or was sent it: the block shows the
+error's message, sends the author to the library and never asks for the file
+again. `upload_processing` says to add it from there when it is ready,
+`upload_unconfirmed` to check it there again first
+(`lib/upload-not-ready.ts`).
 
 The editor sets no limit on the size or the number of videos: the host decides
 what it accepts, and each video gets its own block. Other files that are

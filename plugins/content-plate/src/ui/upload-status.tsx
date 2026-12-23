@@ -1,11 +1,15 @@
+import type { UploadNotReadyCode } from "@headless-lms/editor";
+
 import type { UploadStage } from "../hooks/use-upload-file";
+
+import { NOT_READY_HINT } from "../lib/upload-not-ready";
 
 import { Spinner } from "./spinner";
 
 interface UploadState {
   error: string | null;
-  isStored: boolean;
   isUploading: boolean;
+  notReady: UploadNotReadyCode | null;
   processingPercent: number | null;
   stage: UploadStage;
 }
@@ -14,8 +18,6 @@ interface UploadSource {
   name: string;
   size: number;
 }
-
-const STORED_HINT = "Add it from the library when it is ready.";
 
 export function UploadStatus({
   file,
@@ -44,11 +46,11 @@ export function UploadStatus({
             </div>
           </div>
         </>
-      ) : upload.error && upload.isStored ? (
+      ) : upload.error && upload.notReady ? (
         <>
           <div className="truncate">{file?.name}</div>
           <div className="mt-1 text-pretty break-words">
-            {upload.error} {STORED_HINT}
+            {upload.error} {NOT_READY_HINT[upload.notReady]}
           </div>
         </>
       ) : upload.error ? (
@@ -83,8 +85,8 @@ function announcement(file: UploadSource | undefined, upload: UploadState) {
     return `${upload.stage === "processing" ? "Processing" : "Uploading"} ${file.name}`;
   }
   if (!upload.error) return null;
-  return upload.isStored
-    ? `${file?.name}. ${upload.error} ${STORED_HINT}`
+  return upload.notReady
+    ? `${file?.name}. ${upload.error} ${NOT_READY_HINT[upload.notReady]}`
     : `${failedLabel(file)}. ${upload.error}`;
 }
 

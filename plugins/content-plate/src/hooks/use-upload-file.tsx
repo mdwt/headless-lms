@@ -10,7 +10,9 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import type { EditorMediaKind } from "@headless-lms/editor";
+import type { EditorMediaKind, UploadNotReadyCode } from "@headless-lms/editor";
+
+import { uploadNotReady } from "../lib/upload-not-ready";
 
 export interface UploadedFile {
   /** Host-side asset id (empty for local object-URL fallbacks). */
@@ -59,7 +61,7 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
   const [processingPercent, setProcessingPercent] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isStored, setIsStored] = useState(false);
+  const [notReady, setNotReady] = useState<UploadNotReadyCode | null>(null);
 
   async function uploadFile(file: File, kind: EditorMediaKind) {
     setIsUploading(true);
@@ -103,10 +105,10 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
       return result;
     } catch (cause) {
       const reason = getErrorMessage(cause);
-      const stored = (cause as { code?: unknown } | null)?.code === "still_processing";
+      const code = uploadNotReady(cause);
       setError(reason);
-      setIsStored(stored);
-      if (stored) toast.info(reason);
+      setNotReady(code);
+      if (code) toast.info(reason);
       else toast.error(reason);
       onUploadError?.(cause);
       return undefined;
@@ -119,8 +121,8 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
 
   return {
     error,
-    isStored,
     isUploading,
+    notReady,
     processingPercent,
     progress,
     stage,
