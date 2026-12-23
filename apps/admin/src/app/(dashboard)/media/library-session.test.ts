@@ -109,16 +109,20 @@ describe("an upload in the tray", () => {
   ] as const)(
     "knows whether a %s upload goes on after a lost connection",
     async (protocol, resumes) => {
+      const seen: unknown[] = [];
       const { session, tray } = open({
         send: async (_, { onTicket }) => {
-          expect(tray()).toMatchObject([{ assetId: null, resumes: false }]);
+          seen.push(...tray());
           onTicket(ticket(protocol));
-          expect(tray()).toMatchObject([{ assetId: "ast_1", resumes, status: "uploading" }]);
+          seen.push(...tray());
           return row();
         },
       });
       await session.send(file);
-      expect.assertions(2);
+      expect(seen).toMatchObject([
+        { assetId: null, resumes: false },
+        { assetId: "ast_1", resumes, status: "uploading" },
+      ]);
     },
   );
 
@@ -147,6 +151,7 @@ describe("an upload in the tray", () => {
   });
 
   it("ends the wait, and says nothing, when its file is deleted during the wait", async () => {
+    let isStopped = false;
     const { session, tray } = open({
       send: async (_, { onTicket, onSent }) => {
         onTicket(ticket());
@@ -155,14 +160,14 @@ describe("an upload in the tray", () => {
       },
       wait: async (_, { signal }) => {
         session.forget("ast_1");
-        expect(signal.aborted).toBe(true);
+        isStopped = signal.aborted;
         return { refused: "This file is no longer in the library.", status: 404 };
       },
     });
     await session.send(file);
+    expect(isStopped).toBe(true);
     expect(tray()).toEqual([]);
     expect(toast.error).not.toHaveBeenCalled();
-    expect.assertions(3);
   });
 
   it("stops every upload and empties the tray when the session is closed", async () => {
