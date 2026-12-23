@@ -35,6 +35,7 @@
       "@headless-lms/adapter-pubsub-postgres": ["./adapters/pubsub-postgres/src/index.ts"],
       "@headless-lms/adapter-workflow-hatchet": ["./adapters/workflow-hatchet/src/index.ts"],
       "@headless-lms/adapter-storage-minio": ["./adapters/storage-minio/src/index.ts"],
+      "@headless-lms/adapter-storage-s3": ["./adapters/storage-s3/src/index.ts"],
       "@headless-lms/plugin-slack": ["./plugins/slack/src/index.ts"],
       "@headless-lms/content-plate": ["./plugins/content-plate/src/index.ts"],
       "@headless-lms/adapter-video-cloudflare": ["./adapters/video-cloudflare/src/index.ts"],

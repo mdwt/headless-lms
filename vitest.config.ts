@@ -87,6 +87,14 @@ export default defineConfig({
         replacement: r("./adapters/defaults/src/video/index.ts"),
       },
       {
+        find: "@headless-lms/adapter-storage-minio",
+        replacement: r("./adapters/storage-minio/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-storage-s3",
+        replacement: r("./adapters/storage-s3/src/index.ts"),
+      },
+      {
         find: "@headless-lms/adapter-video-cloudflare",
         replacement: r("./adapters/video-cloudflare/src/index.ts"),
       },
