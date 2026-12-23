@@ -1,13 +1,12 @@
 "use client";
 
 import { Tooltip } from "@base-ui/react/tooltip";
+import { chargesOf, drawnParts } from "@/lib/video-pricing/src/drawn-parts";
 import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
-import { COST_PARTS, COVERED_FILL, chargesOf } from "./cost-parts";
+import { COST_PARTS, COVERED_FILL } from "./cost-parts";
 import { formatMoney } from "./format";
 import type { CostScale } from "@/lib/video-pricing/src/scale";
-
-const SMALLEST_DRAWN_SHARE = 0.005;
 
 export function Gridlines({ scale }: { scale: CostScale }) {
   return (
@@ -26,9 +25,8 @@ export function Gridlines({ scale }: { scale: CostScale }) {
 export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale }) {
   const total = row.total ?? 0;
   const charges = chargesOf(row);
-  const parts = COST_PARTS.filter(
-    (part) => row.breakdown[part.id] > charges * SMALLEST_DRAWN_SHARE,
-  );
+  const drawn = drawnParts(row);
+  const parts = COST_PARTS.filter((part) => drawn.includes(part.id));
 
   return (
     <Tooltip.Root>
@@ -48,7 +46,7 @@ export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale
               {parts.map((part) => (
                 <span
                   key={part.id}
-                  className={cn("h-full min-w-0 basis-0", part.fill)}
+                  className={cn("h-full min-w-px basis-0", part.fill)}
                   style={{ flexGrow: Math.round((row.breakdown[part.id] / charges) * 10_000) }}
                 />
               ))}

@@ -2,6 +2,7 @@
 
 import { useId, useRef, type CSSProperties } from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
+import { drawnParts } from "@/lib/video-pricing/src/drawn-parts";
 import type { FlatRateOffers } from "@/lib/video-pricing/src/headline";
 import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,8 @@ export function Results({
       priced.map((row) => formatRate(row.perThousandMinutesDelivered, row.total)),
     ),
   } as CSSProperties;
-  const shown = COST_PARTS.filter((part) => priced.some((row) => row.breakdown[part.id] > 0));
+  const drawn = new Set(rows.flatMap(drawnParts));
+  const shown = COST_PARTS.filter((part) => drawn.has(part.id));
 
   return (
     <Tooltip.Provider>

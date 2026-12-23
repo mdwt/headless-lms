@@ -171,7 +171,7 @@ The monthly tables cover new uploads only. Moving an existing library in means e
 
 ### How each total is calculated
 
-The example is the growing school: 5,000 minutes stored, 250 new, 225,000 delivered.
+The example is the growing school: 5,000 minutes stored, 250 new, 225,000 delivered. Where a provider has volume tiers, the formula shows the first rate. The [price sheet](#price-sheet) lists the rest, and the calculator applies them.
 
 **S3 + CloudFront**
 `GB stored × $0.023 + billable GB delivered × regional rate + requests`
@@ -182,10 +182,12 @@ The example is the growing school: 5,000 minutes stored, 250 new, 225,000 delive
 - Total: **$1,067.38**
 
 **R2**
-`(GB stored − 10) × $0.0185 + (reads − 10 million) × $0.36 per million`
+`(GB stored − 10) × $0.0185 + (reads − 10 million) × $0.36 per million + (writes − 1 million) × $4.50 per million`
 
 - Storage: 300 − 10 = 290 GB × $0.0185 = $5.37
-- Operations are inside the free allowance, and egress is free
+- Reads: 225,000, inside the free 10 million, $0.00
+- Writes are the upload's parts, one per 8 MB: 250 × 60 MB ÷ 8 MB = 1,875, inside the free 1 million, $0.00. They stay inside it in all four scenarios
+- Egress is free. GB stored is rounded up to the next GB, and billable reads and writes to the next million
 - Total: **$5.37**
 
 **Cloudflare Stream**
@@ -407,7 +409,7 @@ Mux's own calculator splits 1080p video evenly between its 720p and 1080p rates,
 - Each HLS request through CloudFront runs one function and one KeyValueStore read.
 - Object storage makes one read request per minute watched.
 - 10% of CloudFront requests go back to S3.
-- Uploads to S3 use 8 MB parts.
+- Uploads to S3 and R2 use 8 MB parts.
 - North American and European viewers are split evenly. CloudFront's free 1 TB is shared across regions in proportion to traffic, and volume tiers are counted per region.
 - Mux videos are stored at 1080p and never get the cold-storage discount. The free 100,000 minutes come off both resolutions evenly, before the volume tiers start. We use whichever published plan is cheapest.
 - New AWS customer credits are not counted.

@@ -1,3 +1,4 @@
+import type { PartId } from "@/lib/video-pricing/src/drawn-parts";
 import type { BackendEstimate, BackendId } from "@/lib/video-pricing/src/model";
 import {
   BUNNY,
@@ -9,8 +10,6 @@ import {
   S3,
   type Source,
 } from "@/lib/video-pricing/src/prices";
-
-export type PartId = keyof BackendEstimate["breakdown"];
 
 export interface CostPart {
   id: PartId;
@@ -28,10 +27,6 @@ export const COST_PARTS: CostPart[] = [
 
 export const COVERED_FILL =
   "bg-[repeating-linear-gradient(135deg,var(--subtle)_0_1px,transparent_1px_4px)]";
-
-export function chargesOf({ breakdown }: BackendEstimate): number {
-  return Object.values(breakdown).reduce((sum, amount) => sum + Math.max(0, amount), 0);
-}
 
 export function planLabel(row: BackendEstimate): string | null {
   if (row.plan === null) {
