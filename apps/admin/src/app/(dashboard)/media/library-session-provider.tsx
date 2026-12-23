@@ -5,16 +5,11 @@ import { createContext, useContext, useState, useSyncExternalStore, type ReactNo
 import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 
 import { UploadTray } from "./_components/upload-tray";
-import { getAssetAction, listAssetsAction } from "./actions";
+import { listAssetsAction } from "./actions";
 import { createLibrarySession, type LibraryCalls, type LibrarySession } from "./library-session";
-import { uploadToLibrary, waitUntilReady } from "./upload-to-storage";
+import { backgroundCalls } from "./upload-to-storage";
 
-const CALLS: LibraryCalls = {
-  send: uploadToLibrary,
-  wait: waitUntilReady,
-  list: listAssetsAction,
-  read: getAssetAction,
-};
+const CALLS: LibraryCalls = { ...backgroundCalls, list: listAssetsAction };
 
 let held: { owner: string; session: LibrarySession } | null = null;
 

@@ -81,6 +81,21 @@ const deps: UploadFlowDeps = {
   sleep,
 };
 
+const inBackground: UploadFlowDeps = {
+  ...deps,
+  confirm: (id) => confirmAssetAction(id, true),
+  read: (id) => getAssetAction(id),
+  remove: (id) => deleteAssetAction(id, true),
+};
+
+export const backgroundCalls = {
+  send: (file: File, options: Parameters<typeof sendToLibrary>[1]) =>
+    sendToLibrary(file, options, inBackground),
+  wait: (asset: Asset, options: Parameters<typeof waitForVideo>[1]) =>
+    waitForVideo(asset, options, inBackground),
+  read: (id: string) => getAssetAction(id),
+};
+
 export function uploadToLibrary(
   file: File,
   options: Parameters<typeof sendToLibrary>[1] = {},

@@ -211,21 +211,18 @@ describe("an upload whose wait gave up", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(tray()).toMatchObject([{ status: "done", reason: null }]);
     expect(toast.success.mock.calls).toEqual([["Uploaded", { description: "clip.mp4" }]]);
-    expect(read.mock.calls).toEqual([
-      ["ast_1", "pending"],
-      ["ast_1", "pending"],
-      ["ast_1", "processing"],
-    ]);
+    expect(read.mock.calls).toEqual([["ast_1"], ["ast_1"], ["ast_1"]]);
 
     await vi.advanceTimersByTimeAsync(2500);
     expect(tray()).toEqual([]);
+    const asked = list.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(list).toHaveBeenCalledTimes(3);
+    expect(list).toHaveBeenCalledTimes(asked);
     expect(read).toHaveBeenCalledTimes(3);
   });
 
   it("is not asked for again when the shown page has it", async () => {
-    const pages = [page(row()), page(row({ status: "ready" }))];
+    const pages = [page(row()), page(row()), page(row({ status: "ready" }))];
     const { session, tray, read } = open({ list: async () => pages.shift()! });
     await session.send(file);
 
@@ -245,18 +242,23 @@ describe("an upload whose wait gave up", () => {
     await session.send(file);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(tray()).toMatchObject([{ status: "error", reason: "Too long" }]);
-    expect(list).toHaveBeenCalledTimes(1);
+    const asked = list.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).toHaveBeenCalledTimes(asked);
   });
 
   it.each([
     [403, "You no longer have access to this file."],
     [404, "This file is no longer in the library."],
   ])("ends on a %i", async (status, reason) => {
-    const { session, tray, list } = open({ read: async () => ({ refused: "x", status }) });
+    const { session, tray, list, read } = open({ read: async () => ({ refused: "x", status }) });
     await session.send(file);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(tray()).toMatchObject([{ status: "error", reason }]);
-    expect(list).toHaveBeenCalledTimes(1);
+    const asked = list.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).toHaveBeenCalledTimes(asked);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("moves with the answer of Check again and with the page the server renders", async () => {
@@ -277,9 +279,10 @@ describe("an upload whose wait gave up", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(read).toHaveBeenCalledTimes(1);
 
+    const asked = list.mock.calls.length;
     session.dismiss(tray()[0]!.id);
     await vi.advanceTimersByTimeAsync(60 * 60_000);
-    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(asked);
     expect(read).toHaveBeenCalledTimes(1);
     expect(session.state().sent.has("ast_1")).toBe(true);
   });
@@ -341,8 +344,10 @@ describe("an upload whose wait gave up", () => {
     await session.send(file);
     session.forget("ast_1");
     expect(tray()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
+    const asked = list.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(list).not.toHaveBeenCalled();
+    expect(list).toHaveBeenCalledTimes(asked);
   });
 });
 
@@ -424,22 +429,94 @@ describe("the library", () => {
   it("follows its uploads when the library is left, and shows fresh rows on the return", async () => {
     const ready = row({ id: "ast_2", status: "ready", url: "https://play.test/first" });
     const { session, tray, list, read } = open(
-      { read: async () => row({ status: "processing" }) },
+      { read: async () => row({ status: "processing" }), list: async () => down },
       [encoding, ready],
     );
     await session.send(file);
     session.hide();
+    list.mockClear();
     expect(session.state()).toMatchObject({ isShown: false, rows: [], total: 0 });
 
     await vi.advanceTimersByTimeAsync(5000);
     expect(list).not.toHaveBeenCalled();
-    expect(read.mock.calls).toEqual([["ast_1", "pending"]]);
+    expect(read.mock.calls).toEqual([["ast_1"]]);
     expect(tray()).toMatchObject([{ status: "later", reason: PROCESSING }]);
 
     const fresh = { ...ready, url: "https://play.test/second" };
     session.show({ rows: [fresh], total: 1, params });
     expect(session.state()).toMatchObject({ isShown: true, rows: [fresh], total: 1 });
     expect(tray()).toHaveLength(1);
+  });
+
+  it.each([
+    ["finishes", async () => row({ status: "ready" })],
+    ["fails", async () => ({ refused: "Not a video" })],
+  ])("reads its page again when an upload %s", async (_, wait) => {
+    const after = row({ status: "ready" });
+    const { session, list } = open({ wait, list: async () => page(after) });
+    await session.send(file);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list.mock.calls).toEqual([[params]]);
+    expect(session.state()).toMatchObject({ rows: [after], total: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads its page again as soon as a sent video is processing", async () => {
+    const { session, list } = open({
+      list: async () => page(encoding),
+      wait: (_, { onStage }) => {
+        onStage("processing", 10);
+        onStage("processing", 20);
+        return new Promise(() => {});
+      },
+    });
+    void session.send(file);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(session.state().rows).toEqual([encoding]);
+  });
+
+  it("reads its page again on a return with old rows, after a change it was not shown for", async () => {
+    const old = [row()];
+    const after = row({ status: "ready" });
+    const { session, list } = open({ wait: async () => after, list: async () => page(after) }, old);
+    session.hide();
+    await session.send(file);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).not.toHaveBeenCalled();
+
+    session.show({ rows: old, total: 1, params });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list.mock.calls).toEqual([[params]]);
+    expect(session.state().rows).toEqual([after]);
+  });
+
+  it("asks nothing on a return when no upload changed anything", async () => {
+    const ready = [row({ status: "ready" })];
+    const { session, list } = open({}, ready);
+    session.hide();
+    session.show({ rows: ready, total: 1, params });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("drops an answer that is older than the one it shows", async () => {
+    const answers: ((value: ReturnType<typeof page>) => void)[] = [];
+    const after = row({ status: "ready" });
+    const { session } = open({
+      list: () => new Promise((resolve) => answers.push(resolve)),
+      wait: async (_, { onStage }) => {
+        onStage("processing", null);
+        return after;
+      },
+    });
+    await session.send(file);
+    answers[1]!(page(after));
+    await vi.advanceTimersByTimeAsync(0);
+    answers[0]!(page(encoding));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state().rows).toEqual([after]);
   });
 
   it("does not bring back rows whose answer comes after the library was left", async () => {

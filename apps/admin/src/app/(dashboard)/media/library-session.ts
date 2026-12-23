@@ -58,7 +58,7 @@ export interface LibraryCalls {
     },
   ): Promise<Asset | Refusal>;
   list(params: ListParams): Promise<Paginated<Asset> | Refusal>;
-  read(id: string, knownStatus: Asset["status"]): Promise<Asset | Refusal>;
+  read(id: string): Promise<Asset | Refusal>;
 }
 
 const DONE_SHOWN_FOR = 2500;
@@ -74,6 +74,9 @@ export function createLibrarySession(calls: LibraryCalls) {
     sent: new Map(),
   };
   let params: ListParams | null = null;
+  let hasChanged = false;
+  let changes = 0;
+  let shownChanges = 0;
   let nextId = 0;
   let stopPoll: (() => void) | null = null;
   const listeners = new Set<() => void>();
@@ -101,13 +104,14 @@ export function createLibrarySession(calls: LibraryCalls) {
   }
 
   function settle(assetId: string, status: Asset["status"], reason: string | null) {
-    if (!state.sent.has(assetId) || state.sent.get(assetId) === status) return;
+    if (!state.sent.has(assetId) || state.sent.get(assetId) === status) return false;
+    hasChanged = true;
     update({ sent: new Map(state.sent).set(assetId, status) });
     const upload = state.uploads.find((u) => u.assetId === assetId && u.status === "later");
-    if (!upload) return;
-    if (status === "ready") finish(upload);
-    else if (status === "failed") patchUpload(upload.id, { status: "error", reason });
-    else patchUpload(upload.id, { reason });
+    if (upload && status === "ready") finish(upload);
+    else if (upload && status === "failed") patchUpload(upload.id, { status: "error", reason });
+    else if (upload) patchUpload(upload.id, { reason });
+    return true;
   }
 
   function see({ id, status, failureReason }: Asset) {
@@ -117,12 +121,34 @@ export function createLibrarySession(calls: LibraryCalls) {
       failed: failureReason ?? "The video could not be processed.",
       ready: null,
     }[status];
-    settle(id, status, reason);
+    return settle(id, status, reason);
   }
 
   function put(rows: Asset[], total: number) {
     update({ isShown: true, rows: keepReadyRows(state.rows, rows), total });
     rows.forEach(see);
+  }
+
+  async function readPage(isCurrent: () => boolean = () => true) {
+    if (!params) return;
+    const asked = params;
+    const upTo = changes;
+    const page = await answerOf(() => calls.list(asked));
+    if (!page || isRefusal(page) || params !== asked || !isCurrent()) return;
+    if (upTo < shownChanges) return;
+    shownChanges = upTo;
+    put(page.rows, page.total);
+  }
+
+  function catchUp() {
+    hasChanged = true;
+    changes++;
+    void readPage();
+    followUp();
+  }
+
+  function isBehind() {
+    return params !== null && shownChanges < changes;
   }
 
   function isFollowed(assetId: string) {
@@ -134,6 +160,7 @@ export function createLibrarySession(calls: LibraryCalls) {
 
   function isAwaiting() {
     return (
+      isBehind() ||
       state.rows.some((asset) => asset.status === "processing") ||
       [...state.sent.keys()].some(isFollowed)
     );
@@ -151,12 +178,8 @@ export function createLibrarySession(calls: LibraryCalls) {
   }
 
   async function ask(isCurrent: () => boolean) {
-    if (params) {
-      const asked = params;
-      const page = await answerOf(() => calls.list(asked));
-      if (!isCurrent()) return;
-      if (page && !isRefusal(page)) put(page.rows, page.total);
-    }
+    await readPage(isCurrent);
+    if (!isCurrent()) return;
     await readUnlisted();
     if (isCurrent()) followUp();
   }
@@ -165,12 +188,12 @@ export function createLibrarySession(calls: LibraryCalls) {
     const listed = new Set(state.rows.map((asset) => asset.id));
     const unlisted = [...state.sent].filter(([id]) => isFollowed(id) && !listed.has(id));
     await Promise.all(
-      unlisted.map(async ([id, status]) => {
-        const answer = await answerOf(() => calls.read(id, status));
+      unlisted.map(async ([id]) => {
+        const answer = await answerOf(() => calls.read(id));
         if (!answer) return;
-        if (!isRefusal(answer)) return see(answer);
-        const ended = ENDED_BY.get(answer.status ?? 0);
-        if (ended) settle(id, "failed", ended);
+        const ended = isRefusal(answer) && ENDED_BY.get(answer.status ?? 0);
+        const isNews = isRefusal(answer) ? !!ended && settle(id, "failed", ended) : see(answer);
+        if (isNews) catchUp();
       }),
     );
   }
@@ -181,6 +204,7 @@ export function createLibrarySession(calls: LibraryCalls) {
     const { signal } = controller;
     running.set(id, controller);
     let bytesSentAt = Date.now();
+    let isProcessing = false;
     const fail = (reason: string) => {
       patchUpload(id, { status: "error", reason });
       toast.error("Upload failed", { description: reason });
@@ -214,17 +238,26 @@ export function createLibrarySession(calls: LibraryCalls) {
       const asset = isRefusal(sent)
         ? sent
         : await calls.wait(sent, {
-            onStage: (status, percent) => patchUpload(id, { status, percent }),
+            onStage: (status, percent) => {
+              patchUpload(id, { status, percent });
+              if (!isProcessing) catchUp();
+              isProcessing = true;
+            },
             signal,
           });
       if (signal.aborted) return;
-      if (!isRefusal(asset)) return finish({ id, name: file.name });
-      if (!isNotReady(asset)) return fail(asset.refused);
-      const { assetId, code, refused } = asset;
-      patchUpload(id, { assetId, status: "later", reason: refused });
-      const status = code === "upload_processing" ? "processing" : "pending";
-      sentAt.set(assetId, bytesSentAt);
-      update({ sent: new Map(state.sent).set(assetId, status) });
+      if (!isRefusal(asset)) {
+        finish({ id, name: file.name });
+      } else if (!isNotReady(asset)) {
+        fail(asset.refused);
+      } else {
+        const { assetId, code, refused } = asset;
+        patchUpload(id, { assetId, status: "later", reason: refused });
+        const status = code === "upload_processing" ? "processing" : "pending";
+        sentAt.set(assetId, bytesSentAt);
+        update({ sent: new Map(state.sent).set(assetId, status) });
+      }
+      catchUp();
     } catch (err) {
       unstable_rethrow(err);
       if (!signal.aborted) fail(UNREACHABLE);
@@ -249,9 +282,11 @@ export function createLibrarySession(calls: LibraryCalls) {
       update({ isShown: false, rows: [], total: 0 });
     },
     show(page: LibraryPage) {
+      const isReturn = !state.isShown;
       if (page.params !== params) stop();
       params = page.params;
       put(page.rows, page.total);
+      if (isReturn && hasChanged) catchUp();
     },
     replace(asset: Asset) {
       update({ rows: state.rows.map((row) => (row.id === asset.id ? asset : row)) });

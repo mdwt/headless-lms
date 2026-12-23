@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { confirmAsset, getAsset, revalidatePath } = vi.hoisted(() => ({
+const { confirmAsset, deleteAsset, getAsset, revalidatePath } = vi.hoisted(() => ({
+  deleteAsset: vi.fn(),
   confirmAsset: vi.fn(),
   getAsset: vi.fn(),
   revalidatePath: vi.fn(),
@@ -19,14 +20,14 @@ vi.mock("next/navigation", () => ({
   unstable_rethrow: () => undefined,
 }));
 vi.mock("@headless-lms/sdk", () => ({
-  Assets: { confirmAsset, getAsset },
+  Assets: { confirmAsset, deleteAsset, getAsset },
   configureSdk: vi.fn(),
 }));
 
 import { UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
-import { confirmAssetAction, getAssetAction } from "./actions";
+import { confirmAssetAction, deleteAssetAction, getAssetAction } from "./actions";
 import { waitForVideo, type UploadFlowDeps } from "./upload-flow";
 
 const asset = (status: Asset["status"]) => ({ id: "ast_1", host: "mux", status }) as Asset;
@@ -84,6 +85,21 @@ describe("confirmAssetAction", () => {
 
     confirmAsset.mockResolvedValue(asset("processing"));
     await confirmAssetAction("ast_1");
+    expect(revalidatePath.mock.calls).toEqual([["/media"]]);
+  });
+});
+
+describe("a call made in the background", () => {
+  it("never renders the page the author is on again", async () => {
+    confirmAsset.mockResolvedValue(asset("processing"));
+    getAsset.mockResolvedValue(asset("ready"));
+    await confirmAssetAction("ast_1", true);
+    await getAssetAction("ast_1");
+    await deleteAssetAction("ast_1", true);
+    expect(deleteAsset).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+
+    await deleteAssetAction("ast_1");
     expect(revalidatePath.mock.calls).toEqual([["/media"]]);
   });
 });

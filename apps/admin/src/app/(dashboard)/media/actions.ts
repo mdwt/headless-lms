@@ -43,10 +43,10 @@ export async function listAssetUsesAction(id: string): Promise<AssetUse[] | Refu
   return refusableValue(async () => Assets.listAssetUses({ assetId: id }, await authHeaders()));
 }
 
-export async function deleteAssetAction(id: string): Promise<Refusal | null> {
+export async function deleteAssetAction(id: string, inBackground = false): Promise<Refusal | null> {
   return refusable(async () => {
     await Assets.deleteAsset({ assetId: id }, await authHeaders());
-    revalidatePath("/media");
+    if (!inBackground) revalidatePath("/media");
   });
 }
 
@@ -68,10 +68,13 @@ export async function requestUploadAction(meta: UploadMeta): Promise<UploadTicke
 }
 
 /** Step 3 of upload: confirm so the API captures the final size/content-type. */
-export async function confirmAssetAction(id: string): Promise<Asset | Refusal> {
+export async function confirmAssetAction(
+  id: string,
+  inBackground = false,
+): Promise<Asset | Refusal> {
   return refusableValue(async () => {
     const asset = await Assets.confirmAsset({ assetId: id }, await authHeaders());
-    if (asset.status !== "pending") revalidatePath("/media");
+    if (!inBackground && asset.status !== "pending") revalidatePath("/media");
     return asset;
   });
 }

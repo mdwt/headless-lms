@@ -12,7 +12,7 @@ const upload = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => actions);
 vi.mock("@headless-lms/video-upload-cloudflare", () => ({ upload }));
 
-import { putToStorage, uploadToLibrary } from "./upload-to-storage";
+import { backgroundCalls, putToStorage, uploadToLibrary } from "./upload-to-storage";
 
 class Request {
   static last: Request;
@@ -114,5 +114,43 @@ describe("uploadToLibrary", () => {
     expect(sent).toBe(asset);
     expect(steps).toEqual(["ticket ast_1", "progress 0.5", "sent"]);
     expect(actions.requestUploadAction.mock.calls[0]![0]).toMatchObject({ contentId: "crs_1" });
+  });
+});
+
+describe("the library's own calls", () => {
+  const stored = (status: Asset["status"]) => ({ id: "ast_1", host: "storage", status }) as Asset;
+  const hosted = (status: Asset["status"]) =>
+    ({ id: "ast_1", host: "cloudflare", status }) as Asset;
+
+  it("confirm a stored file, and remove one that did not arrive, in the background", async () => {
+    actions.requestUploadAction.mockResolvedValue({
+      asset: stored("pending"),
+      protocol: "put",
+      uploadUrl: "https://storage.test/put",
+      headers: {},
+    } as UploadTicket);
+    actions.confirmAssetAction.mockResolvedValue(stored("pending"));
+    actions.deleteAssetAction.mockResolvedValue(null);
+    const sent = backgroundCalls.send(file, {});
+    await vi.waitFor(() => expect(actions.requestUploadAction).toHaveBeenCalled());
+    await vi.waitFor(() => expect(Request.last.send).toHaveBeenCalled());
+    Request.last.answer(200);
+    await expect(sent).resolves.toEqual({ refused: "The file did not arrive. Upload it again." });
+    expect(actions.confirmAssetAction.mock.calls).toEqual([["ast_1", true]]);
+    expect(actions.deleteAssetAction.mock.calls).toEqual([["ast_1", true]]);
+  });
+
+  it("wait for a video, and read it, without a status that asks for a refresh", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    actions.confirmAssetAction.mockResolvedValue(hosted("processing"));
+    actions.getAssetAction.mockResolvedValue(hosted("ready"));
+    const waited = backgroundCalls.wait(hosted("pending"), {});
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect(waited).resolves.toEqual(hosted("ready"));
+    await backgroundCalls.read("ast_1");
+    vi.useRealTimers();
+    expect(actions.confirmAssetAction.mock.calls).toEqual([["ast_1", true]]);
+    expect(actions.getAssetAction.mock.calls).toEqual([["ast_1"], ["ast_1"]]);
   });
 });

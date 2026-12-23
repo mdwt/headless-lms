@@ -8,7 +8,13 @@ import { PermissionsProvider } from "@/lib/auth/permissions-context";
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
 const upload = vi.hoisted(() => ({ uploadToLibrary: vi.fn(), waitUntilReady: vi.fn() }));
-vi.mock("./upload-to-storage", () => upload);
+vi.mock("./upload-to-storage", () => ({
+  backgroundCalls: {
+    send: (...given: unknown[]) => upload.uploadToLibrary(...given),
+    wait: (...given: unknown[]) => upload.waitUntilReady(...given),
+    read: async () => ({ refused: "down", status: 502 }),
+  },
+}));
 vi.mock("./actions", () => ({
   deleteAssetAction: vi.fn(),
   getAssetAction: vi.fn(async () => ({ refused: "down", status: 502 })),
