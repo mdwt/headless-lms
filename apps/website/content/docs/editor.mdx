@@ -18,23 +18,44 @@ An editor default-exports an `EditorModule`:
 | `slots`            | The host slots the editor fills: `toolbar`, `blocks`.                                         |
 | `meta`             | `{ type, version }` of the content format. Content in any other format is refused, not shown. |
 
-A config stores the asset id of each media node, never a URL. The URL comes from `assetUrls`, a map from asset id to URL that the host builds from the `files` the API returns on each activity.
+A config stores the asset id of each media node, never a URL. The URL comes from `assetUrls`, which the host builds from the `files` the API returns on each activity. Its type is `AssetUrls`, a map from asset id to `AssetLink`:
+
+```ts
+interface AssetLink {
+  url: string;
+  delivery: "file" | "hls";
+}
+
+type AssetUrls = Readonly<Record<string, AssetLink>>;
+```
+
+`delivery` says how to play the link: `file` is the file itself, `hls` is an HLS manifest. An editor's video player has to play both. See [Video hosting](/docs/video-hosting#playback-and-delivery).
 
 `assetIds` is how the API knows which files a lesson may serve. A lesson's `files` holds only the files its last save listed, and the API returns no URL for any other file, so an editor whose `assetIds` misses a media node publishes a lesson with broken media.
 
 ### Editor props
 
-| Prop                               | What it is                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `initialConfig`                    | The stored content. `null` or invalid starts empty.                           |
-| `assetUrls`                        | URLs for the assets the initial content uses.                                 |
-| `onSave(config)`                   | Persists the content. The config carries asset ids, not URLs.                 |
-| `onChange(config)`                 | Called on every edit, for host-owned save buttons and dirty state.            |
-| `uploadFile(file, { onProgress })` | Host upload. Resolves `{ id, name, size, type, url }`.                        |
-| `pickAsset({ kind })`              | Host media library picker. Resolves the same shape, or `null` when cancelled. |
-| `slots`                            | DOM elements for the `toolbar` and `blocks` slots.                            |
+| Prop                                              | What it is                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `initialConfig`                                   | The stored content. `null` or invalid starts empty.                           |
+| `assetUrls`                                       | Links for the assets the initial content uses, as `AssetUrls`.                |
+| `onSave(config)`                                  | Persists the content. The config carries asset ids, not links.                |
+| `onChange(config)`                                | Called on every edit, for host-owned save buttons and dirty state.            |
+| `uploadFile(file, { kind, onProgress, onStage })` | Host upload. Resolves an `UploadedEditorFile`.                                |
+| `pickAsset({ kind })`                             | Host media library picker. Resolves the same shape, or `null` when cancelled. |
+| `slots`                                           | DOM elements for the `toolbar` and `blocks` slots.                            |
 
-Store the `id` returned by `uploadFile` and `pickAsset` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned `url` shows the file during the editing session.
+An `UploadedEditorFile` is `{ id, name, size, type, url, delivery }`.
+
+`uploadFile` receives these options:
+
+| Option       | What it is                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`       | The kind of block the file is for: `image`, `video`, `audio` or `file`.                                                                                                  |
+| `onProgress` | Called with the fraction of the bytes sent.                                                                                                                              |
+| `onStage`    | Called with `"uploading"` or `"processing"`, and the encoding percent when the host reports one. `"processing"` means the bytes are sent and the video is being encoded. |
+
+Store the `id` returned by `uploadFile` and `pickAsset` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned `url` and `delivery` show the file during the editing session.
 
 ### Media playback
 
@@ -66,9 +87,11 @@ The API replaces only the settings keys sent, so the save leaves the activity's 
 Build `assetUrls` from the activity's `files`, read with [`getActivity`](/docs/api/content/getActivity), and pass it to the `Renderer`, for learners and for previews in the admin app alike:
 
 ```tsx
-const assetUrls = Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
+const assetUrls = Object.fromEntries(
+  activity.files.map((file) => [file.assetId, { url: file.url, delivery: file.delivery }]),
+);
 
 <Renderer config={content.config} assetUrls={assetUrls} />;
 ```
 
-Each URL is a signed storage URL that expires; read the activity again for fresh ones. See [Building a frontend](/docs/building-a-frontend#files) for who gets each URL.
+Each URL is signed, by object storage or by the video host, and expires; read the activity again for fresh ones. See [Building a frontend](/docs/building-a-frontend#files) for who gets each URL.

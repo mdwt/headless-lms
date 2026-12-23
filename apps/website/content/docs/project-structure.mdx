@@ -18,6 +18,11 @@ headless-lms/
 │  ├─ server/                # @headless-lms/server — composition root + Fastify HTTP layer
 │  ├─ sdk/                   # @headless-lms/sdk — generated typed client
 │  ├─ editor/                # @headless-lms/editor — activity editor contract
+│  ├─ video-upload/          # @headless-lms/video-upload — browser upload interface, types only
+│  ├─ video-upload-cloudflare/  # @headless-lms/video-upload-cloudflare
+│  ├─ video-upload-mux/      # @headless-lms/video-upload-mux
+│  ├─ video-upload-bunny/    # @headless-lms/video-upload-bunny
+│  ├─ video-upload-mediaconvert/  # @headless-lms/video-upload-mediaconvert
 │  ├─ cli/                   # @headless-lms/cli — headless-lms bin
 │  └─ create-headless-lms/   # create-headless-lms — installation scaffolder
 ├─ plugins/
@@ -35,6 +40,10 @@ headless-lms/
 │  ├─ pubsub-postgres/       # @headless-lms/adapter-pubsub-postgres — Postgres LISTEN/NOTIFY
 │  ├─ storage-minio/         # @headless-lms/adapter-storage-minio
 │  ├─ storage-s3/            # @headless-lms/adapter-storage-s3 — AWS S3
+│  ├─ video-cloudflare/      # @headless-lms/adapter-video-cloudflare — Cloudflare Stream
+│  ├─ video-mux/             # @headless-lms/adapter-video-mux
+│  ├─ video-bunny/           # @headless-lms/adapter-video-bunny — Bunny Stream
+│  ├─ video-mediaconvert/    # @headless-lms/adapter-video-mediaconvert — AWS MediaConvert
 │  └─ workflow-hatchet/      # @headless-lms/adapter-workflow-hatchet
 ├─ tools/
 │  └─ eslint-plugin-api-design/  # lint rules for the API design
@@ -47,6 +56,7 @@ headless-lms/
 - `@headless-lms/core` — the framework-free domain: the bounded contexts, their ports, the type surface (`@headless-lms/core/types`) and the Zod HTTP schemas (`@headless-lms/core/schemas`).
 - `@headless-lms/server` — the Fastify HTTP layer and the composition root that wires core to its adapters. Persistence is Drizzle and Postgres, in `@headless-lms/adapter-db`.
 - `@headless-lms/sdk` — the typed client, generated from the OpenAPI spec that the server produces.
+- `@headless-lms/video-upload-*` — one browser upload package per [video provider](/docs/video-hosting), behind the types in `@headless-lms/video-upload`.
 - `create-headless-lms` — the scaffolder behind `npm create headless-lms`.
 
 ## Apps
@@ -57,4 +67,4 @@ headless-lms/
 
 ## Composing an installation
 
-An _installation_ composes what it wants with sane defaults — picking storage and email adapters, registering plugins, and owning its config. See `apps/api` for a working example.
+An _installation_ composes what it wants with sane defaults — picking storage, email and [video host](/docs/video-hosting) adapters (the `VideoHost` port), registering plugins, and owning its config. See `apps/api` for a working example.

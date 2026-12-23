@@ -5,7 +5,7 @@ description: Adapters are what makes headless-lms incredibly extendable.
 
 Adapters are implementations of the outbound ports declared in `@headless-lms/core`. These are the
 capabilities like email delivery, email templates, object storage, push notifications, durable workflows and
-scheduled jobs, delivery to every API instance, delivery of outbox events, reading post bodies, and webhook delivery.
+scheduled jobs, video hosting, delivery to every API instance, delivery of outbox events, reading post bodies, and webhook delivery.
 
 For example, system emails are sent using Resend. If you want to use a different email provider, then implement your
 own Email adapter and pass it in to the server.
@@ -52,6 +52,8 @@ Every slot is optional, with a sensible default, so you can start with nothing c
 | `email`                | `EmailSender`                    | [`@headless-lms/adapter-email-resend`](/docs/adapters/email/resend)          | Stub that fails loudly on send                                |
 | `templates`            | `TemplateRenderer`               | [`@headless-lms/adapter-email-templates`](/docs/adapters/email/react-email)  | Stub that fails loudly on render                              |
 | `storage`              | `ObjectStorage`                  | [`@headless-lms/adapter-storage-minio`](/docs/adapters/storage/minio)        | Stub that fails loudly on use                                 |
+| `video`                | `VideoHost`                      | [`@headless-lms/adapter-video-*`](/docs/video-hosting)                       | The storage host, `StorageVideoHost` from `adapter-defaults`  |
+| `videoHosts`           | `VideoHost[]`                    | [`@headless-lms/adapter-video-*`](/docs/video-hosting)                       | No other host holds videos                                    |
 | `workflows`            | `AutomationEngine` & `Scheduler` | [`@headless-lms/adapter-workflow-hatchet`](/docs/adapters/workflows/hatchet) | In-process engine and timers, one attempt, lost on restart    |
 | `push`, `pushSender`   | `PushConfig`, `PushSender`       | [`@headless-lms/adapter-push`](/docs/adapters/push/platforms)                | No `push` notification channel; devices can't register        |
 | `pubsub`               | `PubSub`                         | [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres)    | No live chat; the chat stream answers 503                     |
@@ -59,6 +61,10 @@ Every slot is optional, with a sensible default, so you can start with nothing c
 | `webhooks`             | `WebhookSender`                  | Built in                                                                     | `fetch`, 10 s timeout, no redirects                           |
 | `bodyParser`           | `BodyParser`                     | `@headless-lms/adapter-body-markdown`                                        | The body is its text; mentions read, no images                |
 | `eventBus`             | `EventBus`                       | Built in                                                                     | Outbox events delivered to subscribers in the same process    |
+
+The `video` slot holds the [video host](/docs/video-hosting) new course videos go to: one of
+`@headless-lms/adapter-video-cloudflare`, `@headless-lms/adapter-video-mux`, `@headless-lms/adapter-video-bunny`
+or `@headless-lms/adapter-video-mediaconvert`. `videoHosts` holds the other hosts that still have videos.
 
 A workflow adapter implements two ports: `AutomationEngine`, which runs automations and notification deliveries, and
 `Scheduler`, which runs the jobs the contexts define at a time or on a cron, such as publishing a scheduled post or
@@ -70,6 +76,6 @@ A deployment adds a notification channel, such as SMS or a chat app, by passing 
 `notificationChannels`. Each resolves its own recipient address and sends; its key must not repeat `inApp`, `email` or
 `push`.
 
-Because each slot is just an interface, you can replace any adapter with your own implementation — implement the port from `@headless-lms/core/types` (`EmailSender`, `ObjectStorage`, `TemplateRenderer`, `AutomationEngine`, `WebhookSender`) or `@headless-lms/core/shared/ports` (`Scheduler`, `PushSender`, `PubSub`, `NotificationChannel`, `BodyParser`, `EventBus`) and pass it in the same way.
+Because each slot is just an interface, you can replace any adapter with your own implementation — implement the port from `@headless-lms/core/types` (`EmailSender`, `ObjectStorage`, `VideoHost`, `TemplateRenderer`, `AutomationEngine`, `WebhookSender`) or `@headless-lms/core/shared/ports` (`Scheduler`, `PushSender`, `PubSub`, `NotificationChannel`, `BodyParser`, `EventBus`) and pass it in the same way.
 
 An installation scaffolded with `npm create headless-lms` comes with one adapter wired: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot sits on its default, so a fresh project boots against nothing but Postgres. Add the adapters above as you need them — `apps/api` in the repository is the fully wired reference (Resend, MinIO, React Email, Hatchet, push, Postgres PubSub, Markdown bodies).
