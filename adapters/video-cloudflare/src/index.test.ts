@@ -35,7 +35,9 @@ interface RecordedRequest {
   body: string;
 }
 
-function recorder(answer: (request: RecordedRequest) => Response) {
+type Answer = (request: RecordedRequest) => Response | Promise<Response>;
+
+function recorder(answer: Answer) {
   const requests: RecordedRequest[] = [];
   const fake: typeof fetch = async (input, init) => {
     const request = {
@@ -54,11 +56,23 @@ function envelope(result: unknown, status = 200): Response {
   return Response.json({ result, success: true, errors: [], messages: [] }, { status });
 }
 
-function refusal(status: number, code: number, message: string): Response {
+function refusal(
+  status: number,
+  message = "No route for the URI",
+  headers: Record<string, string> = {},
+): Response {
   return Response.json(
-    { result: null, success: false, errors: [{ code, message }], messages: [] },
-    { status },
+    { errors: [{ code: 7003, message }], messages: [], result: null, success: false },
+    { status, headers },
   );
+}
+
+function rateLimited(retryAfter: string): Response {
+  return refusal(429, undefined, {
+    Ratelimit: `"default";r=0;t=${retryAfter}`,
+    "Ratelimit-Policy": '"default";q=1200;w=300',
+    "retry-after": retryAfter,
+  });
 }
 
 function videoDetails(overrides: {
@@ -104,16 +118,17 @@ function videoDetails(overrides: {
   };
 }
 
-function hostAnswering(
-  answer: (request: RecordedRequest) => Response,
-  overrides: Partial<CloudflareStreamConfig> = {},
-) {
+function hostAnswering(answer: Answer, overrides: Partial<CloudflareStreamConfig> = {}) {
   const { fetch, requests } = recorder(answer);
+  const waits: number[] = [];
+  const sleep = async (ms: number) => {
+    waits.push(ms);
+  };
   const host = new CloudflareStreamVideoHost(
     { ...config, ...overrides },
-    { fetch, now: () => NOW },
+    { fetch, now: () => NOW, sleep },
   );
-  return { host, requests };
+  return { host, requests, waits };
 }
 
 function setup(): VideoHostContractHarness {
@@ -135,7 +150,7 @@ function setup(): VideoHostContractHarness {
     const uid = request.url.slice(`${STREAM}/`.length);
     const video = videos.get(uid);
     if (!video) {
-      return refusal(404, 10003, "Not Found");
+      return refusal(404);
     }
     if (request.method === "DELETE") {
       videos.delete(uid);
@@ -172,6 +187,7 @@ function setup(): VideoHostContractHarness {
           }),
         );
       },
+      holds: (key) => videos.has(key),
       calls: () => requests.length,
     },
     expects: { delivery: "hls", processes: true, downloadable: false, replacesKey: false },
@@ -255,15 +271,22 @@ describe("createUpload", () => {
     expect(upload.expiresInSeconds).toBe(600);
   });
 
-  it.each([413, 429])("refuses the upload with Cloudflare's reason on a %i", async (status) => {
-    const { host } = hostAnswering(() =>
-      refusal(status, 10011, "Storage capacity exceeded. Please delete videos."),
-    );
+  it.each([413, 429])("refuses an upload over the account's limits: %i", async (status) => {
+    const { host } = hostAnswering(() => refusal(status, "the reason Cloudflare gives"));
 
     const refused = host.createUpload(CONTRACT_UPLOAD);
 
     await expect(refused).rejects.toBeInstanceOf(VideoUploadRefusedError);
-    await expect(refused).rejects.toThrow("Storage capacity exceeded. Please delete videos.");
+    await expect(refused).rejects.toThrow("the reason Cloudflare gives");
+  });
+
+  it("does not call a rate limit on the API a refused upload", async () => {
+    const { host } = hostAnswering(() => rateLimited("30"));
+
+    const failed = host.createUpload(CONTRACT_UPLOAD);
+
+    await expect(failed).rejects.toThrow(/429/);
+    await expect(failed).rejects.not.toBeInstanceOf(VideoUploadRefusedError);
   });
 
   it("fails with the status and Cloudflare's text on any other answer", async () => {
@@ -279,6 +302,27 @@ describe("createUpload", () => {
     const { host } = hostAnswering(() => new Response(null, { status: 201 }));
 
     await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow(/stream-media-id/);
+  });
+});
+
+describe("the API token", () => {
+  it.each([
+    "secret\n_token",
+    "secret_token\n",
+    "secret token",
+    "secret\u0000token",
+    "secret\u00a0token",
+  ])("is rejected without being quoted when no header can carry it: %j", (apiToken) => {
+    let message = "";
+    try {
+      hostAnswering(() => envelope(null), { apiToken });
+    } catch (error) {
+      message = String(error);
+    }
+
+    expect(message).toMatch(/apiToken/);
+    expect(message).not.toContain(apiToken);
+    expect(message).not.toContain("secret");
   });
 });
 
@@ -341,7 +385,7 @@ describe("status", () => {
   });
 
   it("maps a 404 to a missing video", async () => {
-    const { host } = hostAnswering(() => refusal(404, 10003, "Not Found"));
+    const { host } = hostAnswering(() => refusal(404));
 
     const expected = { state: "failed", stage: "missing", reason: expect.any(String) };
     expect(await host.status(video)).toEqual(expected);
@@ -350,7 +394,7 @@ describe("status", () => {
 
   it("fails on a state it does not know and on an error answer", async () => {
     const unknown = hostAnswering(() => envelope(videoDetails({ state: "live-inprogress" })));
-    const denied = hostAnswering(() => refusal(403, 10000, "Authentication error"));
+    const denied = hostAnswering(() => refusal(403, "Authentication error"));
 
     await expect(unknown.host.status(video)).rejects.toThrow(/live-inprogress/);
     await expect(denied.host.status(video)).rejects.toThrow(/403.*Authentication error/);
@@ -418,7 +462,7 @@ describe("remove", () => {
   });
 
   it("fails when Cloudflare refuses", async () => {
-    const { host } = hostAnswering(() => refusal(500, 10002, "Internal error"));
+    const { host } = hostAnswering(() => refusal(500, "Internal error"));
 
     await expect(host.remove(UID)).rejects.toThrow(/500.*Internal error/);
   });
@@ -594,5 +638,117 @@ describe("usage", () => {
     await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow(
       /not authorized for that account/,
     );
+  });
+
+  describe("when a storage call fails", () => {
+    const orgs = (count: number) => Array.from({ length: count }, (_, i) => `org_${i}`);
+
+    function hostStoring(
+      orgIds: string[],
+      storage: (orgId: string) => Response | Promise<Response>,
+    ) {
+      const { host, requests, waits } = hostAnswering((request) =>
+        request.method === "POST"
+          ? views(orgIds.map((creator) => ({ creator, minutesViewed: 10 })))
+          : storage(request.url.split("=")[1] ?? ""),
+      );
+      return {
+        read: () => host.usage({ orgIds, ...period }),
+        asked: (orgId?: string) =>
+          requests.filter(
+            ({ method, url }) => method === "GET" && (!orgId || url.endsWith(`=${orgId}`)),
+          ).length,
+        waits,
+      };
+    }
+
+    const whole = { deliveredSeconds: 600, storedSeconds: 60, storedBytes: null };
+    const unstored = { deliveredSeconds: 600, storedSeconds: null, storedBytes: null };
+
+    it.each([
+      ["a 5xx", () => refusal(503)],
+      ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
+      ["a body it cannot read", () => new Response("<html>")],
+    ])("asks again after %s and takes the answer", async (_, failure) => {
+      let calls = 0;
+      const { read, asked, waits } = hostStoring(["org_0"], (orgId) => {
+        calls += 1;
+        return calls === 1 ? failure() : stored(orgId, 1);
+      });
+
+      expect(await read()).toEqual({ org_0: whole });
+      expect(asked()).toBe(2);
+      expect(waits).toEqual([1000]);
+    });
+
+    it("gives up on one org, and keeps its delivered minutes and the other orgs whole", async () => {
+      const { read, asked, waits } = hostStoring(orgs(7), (orgId) =>
+        orgId === "org_2" ? refusal(500) : stored(orgId, 1),
+      );
+
+      expect(await read()).toEqual({
+        ...Object.fromEntries(orgs(7).map((orgId) => [orgId, whole])),
+        org_2: unstored,
+      });
+      expect(asked("org_2")).toBe(4);
+      expect(asked()).toBe(10);
+      expect(waits).toEqual([1000, 2000, 4000]);
+    });
+
+    it.each([
+      ["12", 12000],
+      ["300", 60000],
+      ["soon", 1000],
+    ])("waits for the retry-after of a 429, up to a minute: %s", async (retryAfter, wait) => {
+      let calls = 0;
+      const { read, waits } = hostStoring(["org_0"], (orgId) => {
+        calls += 1;
+        return calls === 1 ? rateLimited(retryAfter) : stored(orgId, 1);
+      });
+
+      expect(await read()).toEqual({ org_0: whole });
+      expect(waits).toEqual([wait]);
+    });
+
+    it("stops asking for the remaining orgs once an org used up its retries on 429s", async () => {
+      const { read, asked } = hostStoring(orgs(40), (orgId) =>
+        orgId === "org_0" ? stored(orgId, 1) : rateLimited("30"),
+      );
+
+      expect(await read()).toEqual({
+        ...Object.fromEntries(orgs(40).map((orgId) => [orgId, unstored])),
+        org_0: whole,
+      });
+      expect(asked("org_6")).toBe(0);
+      expect(asked("org_39")).toBe(0);
+      expect(asked()).toBeLessThanOrEqual(1 + 5 * 4);
+    });
+
+    it("has at most five storage calls in flight, retries included", async () => {
+      let inFlight = 0;
+      let most = 0;
+      const failed = new Set<string>();
+      const { read } = hostStoring(orgs(23), async (orgId) => {
+        inFlight += 1;
+        most = Math.max(most, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight -= 1;
+        if (failed.has(orgId)) {
+          return stored(orgId, 1);
+        }
+        failed.add(orgId);
+        return refusal(502);
+      });
+
+      expect(await read()).toEqual(Object.fromEntries(orgs(23).map((orgId) => [orgId, whole])));
+      expect(most).toBe(5);
+    });
+
+    it("still fails when the analytics query fails", async () => {
+      const { host, requests } = hostAnswering(() => refusal(503));
+
+      await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow(/503/);
+      expect(requests).toHaveLength(1);
+    });
   });
 });

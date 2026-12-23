@@ -71,6 +71,9 @@ const CHUNK_SIZE = 50 * 1024 * 1024;
 const MAX_TOKEN_SECONDS = 24 * 60 * 60;
 const NOTIFICATION_TOLERANCE_SECONDS = 300;
 const STORAGE_CALLS_IN_FLIGHT = 5;
+const STORAGE_RETRIES = 3;
+const RETRY_WAIT_MS = 1000;
+const MAX_RETRY_WAIT_MS = 60_000;
 
 export class CloudflareStreamVideoHost implements VideoHost {
   readonly id = "cloudflare";
@@ -83,8 +86,14 @@ export class CloudflareStreamVideoHost implements VideoHost {
   private readonly apiBaseUrl: string;
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
+  private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(config: CloudflareStreamConfig, deps: CloudflareStreamDeps = {}) {
+    if (/[^\x21-\x7e]/.test(config.apiToken)) {
+      throw new Error(
+        "Cloudflare Stream apiToken must hold no whitespace, control or non-ASCII characters",
+      );
+    }
     this.config = config;
     this.signingKey = readSigningKey(config.signingKey);
     this.maxDurationSeconds = config.maxDurationSeconds ?? 14400;
@@ -95,6 +104,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
     );
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
+    this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     const { webhookSecret } = config;
     if (webhookSecret) {
       this.notification = async (request) => this.readNotification(request, webhookSecret);
@@ -116,7 +126,8 @@ export class CloudflareStreamVideoHost implements VideoHost {
         ].join(","),
       },
     });
-    if (answer.status === 413 || answer.status === 429) {
+    const overLimits = answer.status === 429 && !answer.headers.has("retry-after");
+    if (answer.status === 413 || overLimits) {
       throw new VideoUploadRefusedError(reasonIn(answer));
     }
     const { headers } = expectOk(answer, "create the upload");
@@ -191,20 +202,20 @@ export class CloudflareStreamVideoHost implements VideoHost {
       return {};
     }
     const viewed = await this.minutesViewed(input);
-    const usage: Record<string, VideoUsage> = {};
-    for (let first = 0; first < orgIds.length; first += STORAGE_CALLS_IN_FLIGHT) {
-      const batch = orgIds.slice(first, first + STORAGE_CALLS_IN_FLIGHT);
-      const stored = await Promise.all(batch.map((orgId) => this.minutesStored(orgId)));
-      batch.forEach((orgId, index) => {
-        const minutes = stored[index];
-        usage[orgId] = {
-          deliveredSeconds: (viewed.get(orgId) ?? 0) * 60,
-          storedSeconds: minutes === undefined ? null : minutes * 60,
-          storedBytes: null,
-        };
-      });
-    }
-    return usage;
+    const stored = await this.minutesStored(orgIds);
+    return Object.fromEntries(
+      orgIds.map((orgId) => {
+        const minutes = stored.get(orgId);
+        return [
+          orgId,
+          {
+            deliveredSeconds: (viewed.get(orgId) ?? 0) * 60,
+            storedSeconds: minutes === undefined ? null : minutes * 60,
+            storedBytes: null,
+          },
+        ];
+      }),
+    );
   }
 
   private async minutesViewed(input: {
@@ -247,12 +258,35 @@ export class CloudflareStreamVideoHost implements VideoHost {
     return new Map(groups.map(({ dimensions, sum }) => [dimensions.creator, sum.minutesViewed]));
   }
 
-  private async minutesStored(orgId: string): Promise<number | undefined> {
-    const answer = await this.send(
-      "GET",
-      `${this.streamUrl()}/storage-usage?creator=${encodeURIComponent(orgId)}`,
-    );
-    return resultOf<StorageUsage>(expectOk(answer, "read the minutes stored")).totalStorageMinutes;
+  private async minutesStored(orgIds: string[]): Promise<Map<string, number>> {
+    const stored = new Map<string, number>();
+    const waiting = [...orgIds];
+    let rateLimited = false;
+    const ask = async (orgId: string) => {
+      for (let retry = 0; !rateLimited; retry += 1) {
+        const answer = await this.send(
+          "GET",
+          `${this.streamUrl()}/storage-usage?creator=${encodeURIComponent(orgId)}`,
+        ).catch(() => null);
+        const minutes = answer && storageMinutesIn(answer);
+        if (minutes !== null) {
+          stored.set(orgId, minutes);
+          return;
+        }
+        if (retry === STORAGE_RETRIES) {
+          rateLimited ||= answer?.status === 429;
+          return;
+        }
+        await this.sleep(retryWait(answer, retry));
+      }
+    };
+    const work = async () => {
+      for (let orgId = waiting.shift(); orgId !== undefined; orgId = waiting.shift()) {
+        await ask(orgId);
+      }
+    };
+    await Promise.all(Array.from({ length: STORAGE_CALLS_IN_FLIGHT }, work));
+    return stored;
   }
 
   private readNotification(
@@ -380,6 +414,22 @@ function expectOk(answer: Answer, action: string): Answer {
 
 function resultOf<T>(answer: Answer): T {
   return (JSON.parse(answer.body) as { result: T }).result;
+}
+
+function storageMinutesIn(answer: Answer): number | null {
+  if (!answer.ok) {
+    return null;
+  }
+  try {
+    return resultOf<StorageUsage>(answer).totalStorageMinutes ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function retryWait(answer: Answer | null, retry: number): number {
+  const asked = answer?.status === 429 ? Number(answer.headers.get("retry-after")) * 1000 : 0;
+  return asked > 0 ? Math.min(asked, MAX_RETRY_WAIT_MS) : RETRY_WAIT_MS * 2 ** retry;
 }
 
 function reasonIn({ status, body }: Answer): string {

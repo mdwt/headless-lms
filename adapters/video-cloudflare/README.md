@@ -120,6 +120,22 @@ Once a day the API reads the minutes delivered per org, in one analytics query,
 and the minutes stored, in one call per org. Cloudflare samples the delivered
 minutes, so they can differ from the invoice.
 
+A storage call that fails is retried three times. If it still fails, that org's
+stored figure from Cloudflare is null for the day and its delivered figure is
+kept. Once an org runs out of retries because Cloudflare is limiting the token,
+the remaining orgs are not asked and their stored figure is null for the day too.
+When the analytics query fails, every Cloudflare figure of the day is null.
+
+## API rate limit
+
+Cloudflare allows 1,200 API requests per five minutes, counted per user across
+all their tokens, and blocks every call for the next five minutes after that.
+Uploads, refreshes, deletions and the daily storage calls share that allowance;
+playback links are signed by the API and use none of it. While Cloudflare is
+blocking, a new upload answers 503 and can be tried again. A deployment with more
+than about 1,200 orgs holding videos here reaches the limit in the daily run
+unless Cloudflare raises it.
+
 ## Environment variables (reference installation)
 
 | Variable                                 | Required | Maps to               | Notes                                                                      |
