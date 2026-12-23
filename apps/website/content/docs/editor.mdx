@@ -66,7 +66,7 @@ When the file cannot be used yet but does not have to be sent again, a host reje
 import type { UploadNotReadyError } from "@headless-lms/editor";
 
 throw Object.assign(new Error("The video is in the library and still processing."), {
-  code: "upload_processing",
+  code: "upload_processing" as const,
 }) satisfies UploadNotReadyError;
 ```
 
