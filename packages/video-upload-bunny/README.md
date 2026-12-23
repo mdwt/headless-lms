@@ -32,7 +32,7 @@ await upload(file, ticket, { onProgress });
 | `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded.                            |
 | `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
 
-A dropped connection and an answer of 409, 423 or 5xx are retried after 0, 1, 3, 5 and 10 seconds, and the upload goes on from where it stopped. Another refusal rejects at once.
+A request that fails without an answer and an answer of 409, 423 or 5xx are retried after 0, 1, 3, 5 and 10 seconds, and the upload goes on from where it stopped. Another refusal rejects at once.
 
 While the browser reports that it is offline (`navigator.onLine` is `false`) the upload pauses: a request that fails then waits for the browser to come back online, and the upload goes on from the byte Bunny Stream holds. An outage uses up no retry, so a laptop that loses its network keeps its upload for as long as the page stays open and the ticket's link is valid.
 
@@ -42,11 +42,11 @@ No fingerprint of the file is stored, so a later upload of the same file never r
 
 A failed upload rejects with an `UploadError`: an `Error` with a `code` and, for a refusal, a `status`. Its type and `UploadErrorCode` are exported beside `upload`. Read the `code`, not the wording.
 
-| `code`               | When                                                                                                                          | What to do                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `upload_refused`     | Bunny Stream answered with a status of 400 or more, held in `status`.                                                         | Let the author upload the file again, with a new ticket. A 413 means that the file is too large.                                    |
-| `upload_interrupted` | No answer the package can use: the connection was lost and the retries are used up, or an answer below 400 could not be read. | Let the author upload the file again, with a new ticket.                                                                            |
-| `upload_unsupported` | The ticket is not one Bunny Stream issues. Nothing is sent.                                                                   | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
+| `code`               | When                                                                                                                               | What to do                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | Bunny Stream answered with a status of 400 or more, held in `status`.                                                              | Let the author upload the file again, with a new ticket. A 413 means that the file is too large.                                    |
+| `upload_interrupted` | No answer the package can use: a request failed without one and the retries are used up, or an answer below 400 could not be read. | Let the author upload the file again, with a new ticket.                                                                            |
+| `upload_unsupported` | The ticket is not one Bunny Stream issues. Nothing is sent.                                                                        | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
 
 The messages:
 

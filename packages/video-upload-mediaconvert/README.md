@@ -31,17 +31,17 @@ The upload has to start within the deployment's `STORAGE_UPLOAD_EXPIRY`.
 | `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded.                            |
 | `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
 
-A dropped connection is not retried, and one PUT cannot be resumed: call `upload` again and the file is sent from the first byte. The upload does not wait while the browser is offline: it rejects with `upload_interrupted`.
+A request that fails is not retried, and one PUT cannot be resumed: call `upload` again and the file is sent from the first byte. A request that fails while the browser is offline rejects with `upload_interrupted` at once.
 
 ## Errors
 
 A failed upload rejects with an `UploadError`: an `Error` with a `code` and, for a refusal, a `status`. Its type and `UploadErrorCode` are exported beside `upload`. Read the `code`, not the wording.
 
-| `code`               | When                                                                                                | What to do                                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `upload_refused`     | Object storage answered with a status of 400 or more, held in `status`.                             | Let the author upload the file again, with a new ticket. A link used after it ran out is refused too.                               |
-| `upload_interrupted` | The connection was lost, the request could not be sent, or the answer was below 400 and no success. | Let the author upload the file again, with a new ticket.                                                                            |
-| `upload_unsupported` | The ticket is not one AWS MediaConvert issues. Nothing is sent.                                     | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
+| `code`               | When                                                                                                    | What to do                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | Object storage answered with a status of 400 or more, held in `status`.                                 | Let the author upload the file again, with a new ticket. A link used after it ran out is refused too.                               |
+| `upload_interrupted` | The request failed without an answer, it could not be sent, or the answer was below 400 and no success. | Let the author upload the file again, with a new ticket.                                                                            |
+| `upload_unsupported` | The ticket is not one AWS MediaConvert issues. Nothing is sent.                                         | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
 
 The messages:
 
