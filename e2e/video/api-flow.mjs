@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
+import { checkFolder, checkPlayback, control, videoFiles } from "./checks.mjs";
 import { FILENAME, MIB, PROVIDERS, fakeOrigin, providerEnv } from "./mint-ticket.mjs";
 
 const HOST = process.env.VIDEO_HOST ?? "";
@@ -24,6 +26,8 @@ const { apiKey, course } = JSON.parse(await readFile(SEED_FILE, "utf8"));
 assert.ok(apiKey && course?.id, `${SEED_FILE} holds no API key or course`);
 const keepsAFile = HOST === "mediaconvert";
 const execute = promisify(execFile);
+const leftovers = [];
+let stopping = false;
 
 async function call(method, path, body) {
   const response = await fetch(`${API}${path}`, {
@@ -48,26 +52,28 @@ async function ok(status, method, path, body) {
   return answer.json;
 }
 
-async function fake(path, body) {
-  const response = await fetch(`${FAKE}/_fake/${path}`, {
-    ...(body === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
-  });
-  const text = await response.text();
-  assert.ok(response.ok, `the fake answered ${response.status} to ${path}: ${text}`);
-  return JSON.parse(text);
-}
+const fake = (path, body) => control(FAKE, path, body);
 
 async function browser(...args) {
   const { stdout } = await execute("agent-browser", ["--session", SESSION, ...args], {
     env: { AGENT_BROWSER_DEFAULT_TIMEOUT: "60000", ...process.env },
   });
   return stdout;
+}
+
+for (const [signal, code] of [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+]) {
+  process.on(signal, () => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    void browser("close")
+      .catch(() => undefined)
+      .finally(() => process.exit(code));
+  });
 }
 
 async function until(what, timeoutMs, probe) {
@@ -133,41 +139,14 @@ function checkTicket(ticket) {
   assert.equal(ticket.asset.status, "pending");
 }
 
-function claims(token) {
-  const [, payload] = token.split(".");
-  return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-}
-
-function linkPattern({ orgId, id }) {
-  const token = "[\\w-]+\\.[\\w-]+\\.[\\w-]+";
-  const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(
-    {
-      cloudflare: `^https://customer-${env.CLOUDFLARE_STREAM_CUSTOMER_CODE}\\.cloudflarestream\\.com/(?<token>${token})/manifest/video\\.m3u8$`,
-      mux: `^https://stream\\.mux\\.com/(?<video>\\w+)\\.m3u8\\?token=(?<token>${token})$`,
-      bunny: `^https://${literal(env.BUNNY_STREAM_CDN_HOSTNAME ?? "")}/bcdn_token=HS256-[\\w-]+&expires=\\d+&token_path=%2F(?<video>[0-9a-f-]{36})%2F/\\k<video>/playlist\\.m3u8$`,
-      mediaconvert: `^${literal(FAKE)}/v/(?<token>${token})/org/${orgId}/video/${id}/hls/index\\.m3u8$`,
-    }[HOST],
-  );
-}
-
-function checkLink(url, asset, key) {
-  assert.match(url, linkPattern(asset));
-  const { token, video } = linkPattern(asset).exec(url).groups;
-  if (token) {
-    const { exp, sub, aud, p } = claims(token);
-    assert.ok(exp > Date.now() / 1000, "the link has expired");
-    if (HOST === "cloudflare") {
-      assert.equal(sub, key);
-    } else if (HOST === "mux") {
-      assert.deepEqual({ sub, aud }, { sub: video, aud: "v" });
-      assert.equal(video, key.split(":")[2]);
-    } else {
-      assert.equal(p, `org/${asset.orgId}/video/${asset.id}/hls/`);
-    }
-  } else {
-    assert.equal(video, key);
+async function checkLink(url, asset) {
+  if (HOST === "mediaconvert") {
+    const folder = `/org/${asset.orgId}/video/${asset.id}/hls/index.m3u8`;
+    assert.ok(url.startsWith(`${FAKE}/v/`) && url.endsWith(folder), `the link is ${url}`);
   }
+  const key = await providerKey(asset);
+  const expiresAt = await checkPlayback(FAKE, { provider: HOST, key, url });
+  assert.ok(expiresAt > Date.now() / 1000, "the link has expired");
 }
 
 function deleteOf(key) {
@@ -180,20 +159,97 @@ function deleteOf(key) {
   return (entry) => entry.method === "DELETE" && entry.path === path && entry.status !== null;
 }
 
+async function newVideo() {
+  const ticket = await ok(201, "POST", "/api/assets", {
+    filename: FILENAME,
+    contentType: "video/mp4",
+    size: SIZE,
+    contentId: course.id,
+  });
+  leftovers.push(`/api/assets/${ticket.asset.id}`);
+  return ticket;
+}
+
+const uploadKey = (asset) =>
+  HOST === "mediaconvert" ? `org/${asset.orgId}/video/${asset.id}/${FILENAME}` : providerKey(asset);
+
+async function notify(key, forge) {
+  const to = `${API}/api/video-hosts/${HOST}/notifications`;
+  const answer = await fake("notify", { provider: HOST, key, to, forge });
+  const expected = forge ? 401 : 204;
+  assert.equal(
+    answer.status,
+    expected,
+    `the API answered ${answer.status} to a notification with ${forge ? `a forged ${forge}` : "the right signature"}: ${answer.body}`,
+  );
+}
+
+async function deleteAsset(asset) {
+  const key = await providerKey(asset);
+  await ok(204, "DELETE", `/api/assets/${asset.id}`);
+  const sent = await until("the provider's delete", 10_000, async () =>
+    (await fake(`requests?provider=${HOST}`)).find(deleteOf(key)),
+  );
+  const expected = { cloudflare: 200, mux: 204, bunny: 200, mediaconvert: 409 }[HOST];
+  assert.equal(sent.status, expected);
+  if (keepsAFile) {
+    const video = { orgId: asset.orgId, assetId: asset.id };
+    assert.deepEqual(await videoFiles(FAKE, video), [], "files left in the bucket");
+  }
+  await ok(404, "GET", `/api/assets/${asset.id}`);
+}
+
+async function failedVideo() {
+  const reason = "The file could not be decoded as a video";
+  const { asset, key } = await step("a second video starts processing", async () => {
+    const { asset } = await newVideo();
+    await fake("receive", { provider: HOST, key: await uploadKey(asset) });
+    const confirmed = await ok(200, "POST", `/api/assets/${asset.id}/confirm`);
+    assert.equal(confirmed.status, "processing");
+    return { asset, key: await providerKey(asset) };
+  });
+  const read = () => ok(200, "GET", `/api/assets/${asset.id}`);
+
+  await step("a forged notification gets 401 and changes nothing", async () => {
+    await fake("fail", { provider: HOST, key, reason });
+    for (const forge of HOST === "mediaconvert" ? ["signature"] : ["signature", "body"]) {
+      await notify(key, forge);
+      assert.equal((await read()).status, "processing");
+    }
+  });
+
+  await step("a failed encode shows as failed with its reason", async () => {
+    if (FINISH_VIA === "notify") {
+      await notify(key);
+    } else {
+      await until("the refresh job", REFRESH_WAIT_MS, async () => {
+        const { status } = await read();
+        return status !== "processing";
+      });
+    }
+    const { status, failureReason, url, downloadUrl } = await read();
+    assert.deepEqual(
+      { status, failureReason, url, downloadUrl },
+      { status: "failed", failureReason: reason, url: null, downloadUrl: null },
+    );
+  });
+
+  await step("deleting the failed asset deletes it at the provider", () => deleteAsset(asset));
+}
+
 async function main() {
   const { ticket, asset } = await step("a course video gets this host's ticket", async () => {
-    const ticket = await ok(201, "POST", "/api/assets", {
-      filename: FILENAME,
-      contentType: "video/mp4",
-      size: SIZE,
-      contentId: course.id,
-    });
+    const ticket = await newVideo();
     checkTicket(ticket);
     return { ticket, asset: ticket.asset };
   });
   const read = () => ok(200, "GET", `/api/assets/${asset.id}`);
+  const confirm = () => ok(200, "POST", `/api/assets/${asset.id}/confirm`);
+  if (HOST === "mux") {
+    await fake("hold", { provider: HOST, key: await uploadKey(asset) });
+  }
 
-  await step("a page on another origin sends the bytes", async () => {
+  const sha256 = await step("a page on another origin sends the bytes", async () => {
     const query = new URLSearchParams({
       package: HOST,
       size: String(SIZE),
@@ -203,16 +259,20 @@ async function main() {
     await browser("wait", "--fn", "document.body.dataset.result !== undefined");
     const page = JSON.parse(await browser("eval", "({ ...document.body.dataset })"));
     assert.equal(page.result, "done");
-    const key =
-      HOST === "mediaconvert"
-        ? `org/${asset.orgId}/video/${asset.id}/${FILENAME}`
-        : await providerKey(asset);
-    const stored = await fake(`uploads/${HOST}/${encodeURIComponent(key)}`);
+    const stored = await fake(`uploads/${HOST}/${encodeURIComponent(await uploadKey(asset))}`);
     assert.deepEqual(stored, { bytes: SIZE, size: SIZE, complete: true, sha256: page.sha256 });
+    return page.sha256;
   });
 
+  if (HOST === "mux") {
+    await step("a confirm before Mux has made the asset leaves it pending", async () => {
+      assert.equal((await confirm()).status, "pending");
+      await fake("release", { provider: HOST, key: await uploadKey(asset) });
+    });
+  }
+
   const key = await step("confirm answers processing", async () => {
-    const confirmed = await ok(200, "POST", `/api/assets/${asset.id}/confirm`);
+    const confirmed = await confirm();
     assert.equal(confirmed.status, "processing");
     assert.equal(confirmed.url, null);
     return providerKey(asset);
@@ -221,9 +281,7 @@ async function main() {
   if (FINISH_VIA === "notify") {
     await step("the provider's notification makes it ready", async () => {
       await fake("finish", { provider: HOST, key, durationSeconds: DURATION });
-      const to = `${API}/api/video-hosts/${HOST}/notifications`;
-      const answer = await fake("notify", { provider: HOST, key, to });
-      assert.equal(answer.status, 204, `the API answered ${answer.status}: ${answer.body}`);
+      await notify(key);
       assert.equal((await read()).status, "ready");
     });
   } else {
@@ -251,15 +309,15 @@ async function main() {
         failureReason: null,
       },
     );
-    checkLink(ready.url, asset, await providerKey(asset));
+    await checkLink(ready.url, asset);
     if (!keepsAFile) {
       assert.equal(ready.downloadUrl, null);
       return;
     }
-    assert.equal((await fetch(ready.url)).status, 200);
     const file = await fetch(ready.downloadUrl);
     assert.equal(file.status, 200);
-    assert.equal((await file.arrayBuffer()).byteLength, SIZE);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), sha256, "the download differs");
   });
 
   const run = Date.now().toString(36);
@@ -268,6 +326,7 @@ async function main() {
     title: moduleTitle,
   });
   const module = modules.find(({ title }) => title === moduleTitle);
+  leftovers.push(`/api/modules/${module.id}`);
   const lesson = await step("a lesson with the video hands out its stream", async () => {
     const added = await ok(200, "POST", `/api/modules/${module.id}/activities`, {
       settings: { title: `Pronunciation on ${HOST}`, published: true },
@@ -279,13 +338,14 @@ async function main() {
       files.map(({ assetId, delivery }) => ({ assetId, delivery })),
       [{ assetId: asset.id, delivery: "hls" }],
     );
-    checkLink(files[0].url, asset, await providerKey(asset));
+    await checkLink(files[0].url, asset);
     return id;
   });
 
   const download = await ok(201, "POST", "/api/downloads", {
     title: `Video hosting ${HOST} ${run}`,
   });
+  leftovers.push(`/api/downloads/${download.id}`);
   await step(
     keepsAFile ? "a download takes the video" : "a download refuses the video with 409",
     async () => {
@@ -300,25 +360,16 @@ async function main() {
   );
 
   await step("deleting the asset deletes the video at the provider", async () => {
-    const lastKey = await providerKey(asset);
     await ok(204, "DELETE", `/api/downloads/${download.id}`);
     await ok(200, "PATCH", `/api/activities/${lesson}`, { assetIds: [] });
-    await ok(204, "DELETE", `/api/assets/${asset.id}`);
-    const sent = await until("the provider's delete", 10_000, async () =>
-      (await fake(`requests?provider=${HOST}`)).find(deleteOf(lastKey)),
-    );
-    const expected = { cloudflare: 200, mux: 204, bunny: 200, mediaconvert: 409 }[HOST];
-    assert.equal(sent.status, expected);
     if (keepsAFile) {
-      const stored = await until("the bucket to be emptied", 10_000, async () => {
-        const left = await fake(`uploads/${HOST}/${encodeURIComponent(lastKey)}`);
-        return left.complete ? null : left;
-      });
-      assert.equal(stored.bytes, 0);
+      await checkFolder(FAKE, { orgId: asset.orgId, assetId: asset.id });
     }
-    await ok(404, "GET", `/api/assets/${asset.id}`);
+    await deleteAsset(asset);
   });
   await ok(200, "DELETE", `/api/modules/${module.id}`);
+
+  await failedVideo();
 }
 
 try {
@@ -327,6 +378,9 @@ try {
 } catch (error) {
   console.log(`FAIL ${HOST}: ${error.message}`);
   process.exitCode = 1;
+  for (const path of leftovers.reverse()) {
+    await call("DELETE", path).catch(() => undefined);
+  }
 } finally {
   await browser("close").catch(() => undefined);
 }

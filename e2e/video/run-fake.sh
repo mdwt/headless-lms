@@ -35,6 +35,7 @@ API_LOG="$E2E_RESULTS_DIR/api-$PROVIDER.log"
 FAKE_LOG="$E2E_RESULTS_DIR/fake-$PROVIDER.log"
 API_PID=""
 FAKE_PID=""
+RUN_PID=""
 
 fail() {
   echo "FAIL $PROVIDER: $1"
@@ -52,12 +53,24 @@ stop() {
   wait "$1" 2>/dev/null || true
 }
 
+interrupt() {
+  trap '' INT TERM
+  if [[ -n "$RUN_PID" ]]; then
+    kill -TERM "$RUN_PID" 2>/dev/null || true
+    wait "$RUN_PID" 2>/dev/null || true
+  fi
+  exit "$1"
+}
+
 cleanup() {
+  trap '' INT TERM
   stop "$API_PID"
   stop "$FAKE_PID"
 }
 
 trap cleanup EXIT
+trap 'interrupt 130' INT
+trap 'interrupt 143' TERM
 
 wait_for() {
   local what="$1" url="$2" pid="$3" log="$4"
@@ -79,8 +92,10 @@ for port in "$API_PORT" "$FAKE_PORT"; do
 done
 mkdir -p "$E2E_RESULTS_DIR" "$EMAIL_SINK_DIR"
 
+set -m
 node "$HERE/fake-providers.mjs" >"$FAKE_LOG" 2>&1 &
 FAKE_PID=$!
+set +m
 wait_for "the fake" "$FAKE_ORIGIN/_fake/requests" "$FAKE_PID" "$FAKE_LOG"
 
 storage="$([[ "$STORAGE_USE_SSL" == "true" ]] && echo https || echo http)://$STORAGE_ENDPOINT:$STORAGE_PORT"
@@ -105,6 +120,7 @@ done < <(curl -fsS "$FAKE_ORIGIN/_fake/env/$PROVIDER" |
   jq -r 'to_entries[] | "\(.key)=\(.value)"')
 api_env+=(
   "PORT=$API_PORT"
+  "HOST=127.0.0.1"
   "BETTER_AUTH_URL=$E2E_API_URL"
   "CLIENT_ORIGIN=$E2E_ADMIN_ORIGIN"
   "ADMIN_APP_URL=$E2E_ADMIN_ORIGIN"
@@ -114,9 +130,11 @@ if [[ -n "${DATABASE_URL:-}" ]]; then
   api_env+=("DATABASE_URL=$DATABASE_URL" "PUBSUB_DATABASE_URL=${PUBSUB_DATABASE_URL:-$DATABASE_URL}")
 fi
 
+set -m
 (cd "$ROOT/apps/api" && exec env "${api_env[@]}" node --env-file="$ENV_FILE" dist/main.js) \
   >"$API_LOG" 2>&1 &
 API_PID=$!
+set +m
 wait_for "the API" "$E2E_API_URL/health" "$API_PID" "$API_LOG"
 
 if [[ ! -f "$E2E_SEED_FILE" ]]; then
@@ -126,8 +144,7 @@ if [[ ! -f "$E2E_SEED_FILE" ]]; then
   mv "$seeded" "$E2E_SEED_FILE"
 fi
 
-if (($# > 0)); then
-  "$@"
-else
-  node "$HERE/api-flow.mjs"
-fi
+(($# > 0)) || set -- node "$HERE/api-flow.mjs"
+"$@" <&0 &
+RUN_PID=$!
+wait "$RUN_PID"

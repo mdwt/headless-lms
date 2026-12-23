@@ -14,8 +14,8 @@
       const { dataset } = document.body;
 
       function randomBlob(size) {
-        const parts = [];
-        for (let left = size; left > 0; left -= 65536) {
+        const parts = [new TextEncoder().encode("\0\0\0\x18ftypmp42\0\0\0\0mp42isom")];
+        for (let left = size - parts[0].length; left > 0; left -= 65536) {
           parts.push(crypto.getRandomValues(new Uint8Array(Math.min(left, 65536))));
         }
         return new Blob(parts, { type: "video/mp4" });

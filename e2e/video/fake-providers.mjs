@@ -4,6 +4,7 @@ import nodeCrypto, {
   generateKeyPairSync,
   randomBytes,
   randomUUID,
+  verify,
 } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -128,13 +129,14 @@ function parseJson(text) {
 class Received {
   constructor(size) {
     this.size = size;
+    this.marked = false;
+    this.faults = [];
     this.count = 0;
     this.hash = createHash("sha256");
-    this.marked = false;
   }
 
   get complete() {
-    return this.count >= this.size;
+    return this.size !== null && this.count >= this.size;
   }
 
   append(bytes) {
@@ -143,6 +145,7 @@ class Received {
   }
 
   mark() {
+    this.size ??= 0;
     this.count = this.size;
     this.marked = true;
   }
@@ -171,7 +174,11 @@ function bucketFromEnvironment() {
       (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
     );
 
-  async function send(method, key, { body, headers = {} } = {}) {
+  async function send(method, key, { body, headers = {}, query = {} } = {}) {
+    const search = Object.keys(query)
+      .sort()
+      .map((param) => `${encode(param)}=${encode(query[param])}`)
+      .join("&");
     const path = `/${[name, ...key.split("/")].filter(Boolean).map(encode).join("/")}`;
     const at = new Date().toISOString().replace(/[-:]|\.\d{3}/g, "");
     const scope = `${at.slice(0, 8)}/${region}/s3/aws4_request`;
@@ -180,7 +187,7 @@ function bucketFromEnvironment() {
     const canonical = [
       method,
       path,
-      "",
+      search,
       ...Object.entries(signed).map(([header, value]) => `${header}:${value}`),
       "",
       names,
@@ -192,12 +199,12 @@ function bucketFromEnvironment() {
       `AWS4${secretKey}`,
     );
     const signature = hmac(key4, ["AWS4-HMAC-SHA256", at, scope, digest].join("\n")).digest("hex");
-    const { host: _, ...sent } = signed;
-    return fetch(`${secure ? "https" : "http"}://${host}${path}`, {
+    return fetch(`${secure ? "https" : "http"}://${host}${path}${search && `?${search}`}`, {
       method,
       headers: {
         ...headers,
-        ...sent,
+        "x-amz-content-sha256": signed["x-amz-content-sha256"],
+        "x-amz-date": at,
         authorization: `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${names}, Signature=${signature}`,
       },
       ...(body === undefined ? {} : { body }),
@@ -219,6 +226,23 @@ function bucketFromEnvironment() {
         throw new Error(`the bucket answered ${response.status} to HEAD ${key}`);
       }
       return response.status === 200;
+    },
+    async list(prefix) {
+      const response = await send("GET", "", {
+        query: { "list-type": "2", "encoding-type": "url", prefix },
+      });
+      const text = await response.text();
+      if (!response.ok || text.includes("<IsTruncated>true")) {
+        throw new Error(`the bucket could not list ${prefix}: ${response.status} ${text}`);
+      }
+      return [...text.matchAll(/<Key>([^<]*)<\/Key>/g)].map(([, key]) =>
+        decodeURIComponent(key.replaceAll("+", " ")),
+      );
+    },
+    async holdsVideo(key) {
+      const response = await send("GET", key, { headers: { range: "bytes=0-11" } });
+      const start = Buffer.from(await response.arrayBuffer());
+      return response.ok && start.toString("latin1", 4, 8) === "ftyp";
     },
     async put(key, body, contentType) {
       const response = await send("PUT", key, { body, headers: { "content-type": contentType } });
@@ -264,6 +288,7 @@ function send(res, status, body, headers = {}) {
 
 function allowBrowser(req, res, { origin = "*", methods, headers, expose }) {
   const from = req.headers.origin;
+  res.setHeader("Connection", "close");
   if (!from || (origin !== "*" && origin.replace(/\/+$/, "") !== from)) {
     return;
   }
@@ -294,6 +319,44 @@ function requireTus(req) {
   }
 }
 
+const FAULTS = ["none", "half", "drop", "refuse"];
+
+function wholeGranules(bytes) {
+  return bytes.subarray(0, Math.floor(bytes.length / 2 / GRANULE) * GRANULE);
+}
+
+function signedToken(jwt, { publicKey, kid }, refuse) {
+  const [head, payload, signature, ...rest] = jwt.split(".");
+  const read = (part) => parseJson(Buffer.from(part ?? "", "base64url").toString("utf8"));
+  const header = read(head);
+  const claims = read(payload);
+  if (!header || !claims || !signature || rest.length > 0) {
+    throw refuse("the token is not a JWT");
+  }
+  if (header.alg !== "RS256") {
+    throw refuse(`the token's alg is ${header.alg}`);
+  }
+  if (header.kid !== kid) {
+    throw refuse(`the token's kid is ${header.kid}, which is no signing key`);
+  }
+  const signed = Buffer.from(`${head}.${payload}`);
+  if (!verify("RSA-SHA256", signed, publicKey, Buffer.from(signature, "base64url"))) {
+    throw refuse("the token's signature does not verify");
+  }
+  notExpired(claims.exp, refuse);
+  return claims;
+}
+
+function notExpired(exp, refuse) {
+  if (!Number.isInteger(exp) || exp <= unixNow()) {
+    throw refuse(`the link's expiry is ${exp}, which is not in the future`);
+  }
+}
+
+function refusePlayback(message) {
+  return new Refusal(403, { error: message });
+}
+
 async function tusUpload(req, res, received, { checkChunk, onComplete }) {
   requireTus(req);
   res.setHeader("Tus-Resumable", "1.0.0");
@@ -319,6 +382,17 @@ async function tusUpload(req, res, received, { checkChunk, onComplete }) {
     throw new Refusal(413, "The upload is longer than its Upload-Length");
   }
   checkChunk?.(length);
+  const fault = received.faults.shift() ?? "none";
+  if (fault !== "none") {
+    const bytes = await bodyOf(req);
+    if (fault === "refuse") {
+      throw new Refusal(503, "The service is unavailable");
+    }
+    if (fault === "half") {
+      received.append(wholeGranules(bytes));
+    }
+    return void res.destroy();
+  }
   for await (const bytes of req) {
     received.append(bytes);
   }
@@ -337,9 +411,10 @@ function assertState(video, wanted, action) {
 }
 
 class Cloudflare {
-  constructor(signingKey) {
+  constructor({ privateKey, publicKey }) {
     this.config = ACCOUNT.cloudflare;
-    this.signingKey = signingKey;
+    this.signingKey = privateKey;
+    this.publicKey = publicKey;
     this.videos = new Map();
     this.uploads = new Map();
     this.deleted = new Map();
@@ -570,22 +645,39 @@ class Cloudflare {
     Object.assign(video, { state: "failed", failure: { reason, code }, modified: new Date() });
   }
 
-  notification(key) {
+  playback(video, { host, pathname }) {
+    const [, jwt] = /^\/([^/]+)\/manifest\/video\.m3u8$/.exec(pathname) ?? [];
+    if (host !== `customer-${this.config.customerCode}.cloudflarestream.com` || !jwt) {
+      throw refusePlayback("the link is not a Cloudflare Stream manifest");
+    }
+    const key = { publicKey: this.publicKey, kid: this.config.signingKeyId };
+    const { sub, kid, exp } = signedToken(jwt, key, refusePlayback);
+    if (sub !== video.uid || kid !== key.kid) {
+      throw refusePlayback(`the token is for the video ${sub} and the key ${kid}`);
+    }
+    if (exp > unixNow() + 86400) {
+      throw refusePlayback("a token lasts at most 24 hours");
+    }
+    return exp;
+  }
+
+  notification(key, secret = this.config.webhookSecret) {
     const video = this.videos.get(key);
     if (video?.state !== "ready" && video?.state !== "failed") {
       throw new Refusal(409, { error: "Cloudflare Stream notifies only for ready and error" });
     }
     const body = JSON.stringify(this.details(video));
     const time = unixNow();
-    const signature = hmac(this.config.webhookSecret, `${time}.${body}`).digest("hex");
+    const signature = hmac(secret, `${time}.${body}`).digest("hex");
     return { body, headers: { "webhook-signature": `time=${time},sig1=${signature}` } };
   }
 }
 
 class Mux {
-  constructor(signingKey) {
+  constructor({ privateKey, publicKey }) {
     this.config = ACCOUNT.mux;
-    this.signingKey = signingKey;
+    this.signingKey = privateKey;
+    this.publicKey = publicKey;
     this.uploads = new Map();
     this.assets = new Map();
     this.links = new Map();
@@ -685,6 +777,9 @@ class Mux {
       policies,
       created: unixNow(),
       received: new Received(null),
+      total: null,
+      held: false,
+      hidesRange: false,
     };
     upload.url = `${origin}/mux/upload/${upload.link}?Expires=${upload.created + timeout}&upload_id=${token(120)}`;
     this.uploads.set(upload.id, upload);
@@ -700,7 +795,7 @@ class Mux {
       origin: upload?.corsOrigin,
       methods: ["PUT", "OPTIONS"],
       headers: ["content-type", "content-range"],
-      expose: ["Content-Length", "Content-Type", "Date", "Range"],
+      expose: ["Content-Length", "Content-Type", "Date", ...(upload?.hidesRange ? [] : ["Range"])],
     });
     if (req.method === "OPTIONS") {
       return send(res, 200, null);
@@ -723,18 +818,23 @@ class Mux {
       throw new Refusal(400, "Content-Range is missing or cannot be read");
     }
     const [, first, last, total] = range;
+    const declared = total === "*" ? null : Number(total);
+    if (declared !== null && upload.total !== null && declared !== upload.total) {
+      throw new Refusal(400, `The upload has ${upload.total} bytes, not ${declared}`);
+    }
     const reached = () => (received.count > 0 ? { Range: `bytes=0-${received.count - 1}` } : {});
     if (first === undefined) {
-      return received.size !== null && received.complete
-        ? send(res, 200, null)
-        : send(res, 308, null, reached());
+      return received.complete ? send(res, 200, null) : send(res, 308, null, reached());
     }
     const length = Number(last) - Number(first) + 1;
-    const ends = total !== "*" && Number(last) + 1 === Number(total);
+    if (length < 1 || (declared !== null && Number(last) >= declared)) {
+      throw new Refusal(400, `The upload has ${declared} bytes, and the chunk ends at ${last}`);
+    }
+    const ends = Number(last) + 1 === declared;
     if (!ends && length % GRANULE !== 0) {
       throw new Refusal(400, "Every chunk but the last is a multiple of 262144 bytes");
     }
-    if (Number(first) !== received.count) {
+    if (Number(first) > received.count) {
       throw new Refusal(
         503,
         `The upload offset is ${first}, and the upload holds ${received.count} bytes`,
@@ -747,12 +847,28 @@ class Mux {
         `Content-Range names ${length} bytes and the body has ${bytes.length}`,
       );
     }
-    received.append(bytes);
-    if (!ends) {
+    upload.total ??= declared;
+    const wasComplete = received.complete;
+    const fresh = bytes.subarray(received.count - Number(first));
+    const fault = received.faults.shift() ?? "none";
+    if (fault === "refuse") {
+      throw new Refusal(503, "The service is unavailable");
+    }
+    if (fault === "drop") {
+      return void res.destroy();
+    }
+    if (fault === "half") {
+      received.append(wholeGranules(fresh));
       return send(res, 308, null, reached());
     }
-    received.size = Number(total);
-    this.arrived(upload);
+    received.append(fresh);
+    if (received.count !== upload.total) {
+      return send(res, 308, null, reached());
+    }
+    received.size = received.count;
+    if (!upload.held && !wasComplete) {
+      this.arrived(upload);
+    }
     return send(res, 200, null);
   }
 
@@ -845,6 +961,21 @@ class Mux {
     this.arrived(upload);
   }
 
+  hold({ upload }) {
+    upload.held = true;
+  }
+
+  hideRange({ upload }) {
+    upload.hidesRange = true;
+  }
+
+  release({ upload }) {
+    upload.held = false;
+    if (upload.received.complete) {
+      this.arrived(upload);
+    }
+  }
+
   progress() {
     throw new Refusal(409, { error: "Mux reports no encoding percent" });
   }
@@ -857,7 +988,20 @@ class Mux {
     Object.assign(asset, { state: "failed", failure: { reason, code } });
   }
 
-  notification(key) {
+  playback({ playbackIds }, { host, pathname, searchParams }) {
+    const [, playbackId] = /^\/(\w+)\.m3u8$/.exec(pathname) ?? [];
+    if (host !== "stream.mux.com" || !playbackIds.some(({ id }) => id === playbackId)) {
+      throw refusePlayback("the link is not a playback id of this Mux asset");
+    }
+    const key = { publicKey: this.publicKey, kid: this.config.signingKeyId };
+    const { sub, aud, exp } = signedToken(searchParams.get("token") ?? "", key, refusePlayback);
+    if (sub !== playbackId || aud !== "v") {
+      throw refusePlayback(`the token is for the playback id ${sub} and the audience ${aud}`);
+    }
+    return exp;
+  }
+
+  notification(key, secret = this.config.webhookSecret) {
     const [kind, id] = key.split(":");
     const upload = kind === "upload" ? this.uploads.get(id) : null;
     const assetId = upload ? upload.assetId : id;
@@ -891,7 +1035,7 @@ class Mux {
       accessor: null,
     });
     const time = unixNow();
-    const signature = hmac(this.config.webhookSecret, `${time}.${body}`).digest("hex");
+    const signature = hmac(secret, `${time}.${body}`).digest("hex");
     return { body, headers: { "mux-signature": `t=${time},v1=${signature}` } };
   }
 }
@@ -1022,7 +1166,7 @@ class Bunny {
       thumbnailTime,
       state: "awaiting",
       created: new Date(),
-      received: new Received(0),
+      received: new Received(null),
       percent: 0,
       length: 0,
       storageSize: 0,
@@ -1141,7 +1285,9 @@ class Bunny {
     entry.metadata = metadata;
     video.title = metadata.title;
     video.collectionId = metadata.collection ?? video.collectionId;
+    const { faults } = video.received;
     video.received = new Received(size);
+    video.received.faults = faults;
     video.uploadId = hex(32);
     this.uploads.set(video.uploadId, video);
     return send(res, 201, null, {
@@ -1177,7 +1323,25 @@ class Bunny {
     Object.assign(video, { state: "failed", failure: { reason } });
   }
 
-  notification(key) {
+  playback({ guid }, { host, pathname }) {
+    const [, signature, expires, directory, file] =
+      /^\/bcdn_token=HS256-([\w-]+)&expires=(\d+)&token_path=([^/&]+)(\/.+)$/.exec(pathname) ?? [];
+    if (host !== this.config.cdnHostname || file !== `/${guid}/playlist.m3u8`) {
+      throw refusePlayback("the link is not the playlist of this Bunny Stream video");
+    }
+    const path = `/${guid}/`;
+    if (decodeURIComponent(directory) !== path) {
+      throw refusePlayback(`the token is for ${decodeURIComponent(directory)}`);
+    }
+    const expected = hmac(this.config.tokenKey, `${path}${expires}token_path=${path}`);
+    if (signature !== expected.digest("base64url")) {
+      throw refusePlayback("the token does not match its path and expiry");
+    }
+    notExpired(Number(expires), refusePlayback);
+    return Number(expires);
+  }
+
+  notification(key, secret = this.config.webhookKey) {
     const video = this.videos.get(key);
     if (!video && !this.deleted.has(key)) {
       throw new Refusal(404, { error: "Bunny Stream never had this video" });
@@ -1198,7 +1362,7 @@ class Bunny {
       headers: {
         "x-bunnystream-signature-version": "v1",
         "x-bunnystream-signature-algorithm": "hmac-sha256",
-        "x-bunnystream-signature": hmac(this.config.webhookKey, body).digest("hex"),
+        "x-bunnystream-signature": hmac(secret, body).digest("hex"),
       },
     };
   }
@@ -1209,9 +1373,139 @@ const AWS_ERRORS = {
   ForbiddenException: 403,
   NotFoundException: 404,
   ConflictException: 409,
+  UnprocessableEntityException: 422,
 };
 const JOB_STATUSES = ["SUBMITTED", "PROGRESSING", "COMPLETE", "CANCELED", "ERROR"];
+const VIDEO_START = Buffer.from("\0\0\0\x18ftypmp42\0\0\0\0mp42isom", "latin1");
 const DEFAULT_SOURCE = { width: 1920, height: 1080, rotation: 0, audio: true, format: "mp4" };
+
+const LADDER_FIELDS = {
+  settings: ["timecodeConfig", "inputs", "outputGroups"],
+  input: ["fileInput", "audioSelectors", "videoSelector", "timecodeSource"],
+  group: ["name", "outputGroupSettings", "outputs"],
+  groupSettings: ["type", "hlsGroupSettings"],
+  hls: [
+    "destination",
+    "directoryStructure",
+    "manifestDurationFormat",
+    "minSegmentLength",
+    "outputSelection",
+    "progressiveWriteHlsManifest",
+    "segmentControl",
+    "segmentLength",
+    "streamInfResolution",
+  ],
+  output: ["nameModifier", "containerSettings", "videoDescription", "audioDescriptions"],
+  container: ["container", "m3u8Settings"],
+  video: ["width", "height", "codecSettings"],
+  videoCodec: ["codec", "h264Settings"],
+  h264: ["rateControlMode", "maxBitrate", "qualityTuningLevel", "framerateControl", "gopSizeUnits"],
+  audio: ["audioSourceName", "codecSettings"],
+  audioCodec: ["codec", "aacSettings"],
+  aac: ["bitrate", "codingMode", "sampleRate"],
+};
+const AAC_BITRATES = [
+  6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 288,
+  320, 384, 448, 512, 576, 640, 768, 896, 1024,
+].map((kilobits) => kilobits * 1000);
+
+function settingsProblem(settings) {
+  const problems = [];
+  const need = (met, message) => met || problems.push(message);
+  const object = (kind, value, at) => {
+    const found = typeof value === "object" && value !== null && !Array.isArray(value);
+    need(found, `${at} is missing`);
+    for (const name of Object.keys(found ? value : {})) {
+      need(LADDER_FIELDS[kind].includes(name), `${at} has the unknown field ${name}`);
+    }
+    return found ? value : {};
+  };
+  const oneOf = (value, allowed, at) =>
+    need(allowed.includes(value), `${at} is ${value}, expected ${allowed.join(" or ")}`);
+  const whole = (value, min, at) =>
+    need(Number.isInteger(value) && value >= min, `${at} is ${value}, expected at least ${min}`);
+
+  const { inputs = [], outputGroups = [] } = object("settings", settings, "settings");
+  need(inputs.length > 0, "settings.inputs is empty");
+  need(outputGroups.length > 0, "settings.outputGroups is empty");
+  const selectors = new Set();
+  inputs.forEach((each, index) => {
+    const { fileInput, audioSelectors = {} } = object("input", each, `inputs[${index}]`);
+    need(/^s3:\/\/[^/]+\/./.test(fileInput), `inputs[${index}].fileInput is not an S3 file`);
+    Object.keys(audioSelectors).forEach((name) => selectors.add(name));
+  });
+  outputGroups.forEach((each, index) => {
+    const at = `outputGroups[${index}]`;
+    const { outputGroupSettings, outputs = [] } = object("group", each, at);
+    const { type, hlsGroupSettings } = object(
+      "groupSettings",
+      outputGroupSettings,
+      `${at} settings`,
+    );
+    oneOf(type, ["HLS_GROUP_SETTINGS"], `${at} type`);
+    const hls = object("hls", hlsGroupSettings, `${at}.hlsGroupSettings`);
+    need(/^s3:\/\/[^/]+\/./.test(hls.destination), `${at} has no S3 destination`);
+    whole(hls.segmentLength, 1, `${at} segmentLength`);
+    whole(hls.minSegmentLength, 0, `${at} minSegmentLength`);
+    oneOf(hls.segmentControl, ["SEGMENTED_FILES", "SINGLE_FILE"], `${at} segmentControl`);
+    need(outputs.length > 0, `${at} has no outputs`);
+    const names = outputs.map(({ nameModifier }) => nameModifier);
+    need(
+      names.every((name) => typeof name === "string" && name !== ""),
+      `every output of ${at} needs a nameModifier`,
+    );
+    need(new Set(names).size === names.length, `two outputs of ${at} have one nameModifier`);
+    outputs.forEach((output, position) =>
+      outputProblems(output, `${at}.outputs[${position}]`, selectors, {
+        need,
+        object,
+        oneOf,
+        whole,
+      }),
+    );
+  });
+  return problems.join("; ");
+}
+
+function outputProblems(output, at, selectors, { need, object, oneOf, whole }) {
+  const {
+    containerSettings,
+    videoDescription,
+    audioDescriptions = [],
+  } = object("output", output, at);
+  const { container } = object("container", containerSettings, `${at}.containerSettings`);
+  oneOf(container, ["M3U8"], `${at} container`);
+  const { width, height, codecSettings } = object("video", videoDescription, `${at} video`);
+  for (const side of [width, height].filter((each) => each !== undefined)) {
+    need(
+      Number.isInteger(side) && side >= 32 && side <= 4096,
+      `an output side must be from 32 to 4096, got ${side}`,
+    );
+  }
+  const video = object("videoCodec", codecSettings, `${at} video codecSettings`);
+  oneOf(video.codec, ["H_264"], `${at} video codec`);
+  const h264 = object("h264", video.h264Settings, `${at} h264Settings`);
+  oneOf(h264.rateControlMode, ["QVBR"], `${at} rateControlMode`);
+  whole(h264.maxBitrate, 1000, `${at} maxBitrate`);
+  oneOf(
+    h264.qualityTuningLevel,
+    ["SINGLE_PASS", "SINGLE_PASS_HQ", "MULTI_PASS_HQ"],
+    `${at} qualityTuningLevel`,
+  );
+  oneOf(h264.framerateControl, ["INITIALIZE_FROM_SOURCE"], `${at} framerateControl`);
+  oneOf(h264.gopSizeUnits, ["AUTO"], `${at} gopSizeUnits`);
+  audioDescriptions.forEach((each, index) => {
+    const name = `${at}.audioDescriptions[${index}]`;
+    const audio = object("audio", each, name);
+    need(selectors.has(audio.audioSourceName), `${name} names no audio selector of the input`);
+    const codec = object("audioCodec", audio.codecSettings, `${name} codecSettings`);
+    oneOf(codec.codec, ["AAC"], `${name} codec`);
+    const aac = object("aac", codec.aacSettings, `${name} aacSettings`);
+    oneOf(aac.bitrate, AAC_BITRATES, `${name} bitrate`);
+    oneOf(aac.codingMode, ["CODING_MODE_1_0", "CODING_MODE_2_0"], `${name} codingMode`);
+    oneOf(aac.sampleRate, [32000, 44100, 48000], `${name} sampleRate`);
+  });
+}
 
 class MediaConvert {
   constructor(bucket) {
@@ -1301,25 +1595,9 @@ class MediaConvert {
     if (!/^arn:aws:iam::\d{12}:role\/.+/.test(role ?? "")) {
       throw refuse("role must be the ARN of an IAM role");
     }
-    const inputs = settings?.inputs ?? [];
-    if (inputs.length === 0 || !inputs.every(({ fileInput }) => /^s3:\/\//.test(fileInput))) {
-      throw refuse("settings.inputs needs an S3 fileInput");
-    }
-    const groups = settings.outputGroups ?? [];
-    if (groups.length === 0) {
-      throw refuse("settings.outputGroups is empty");
-    }
-    for (const { outputs = [], outputGroupSettings } of groups) {
-      const destination = outputGroupSettings?.hlsGroupSettings?.destination;
-      if (outputGroupSettings?.type === "HLS_GROUP_SETTINGS" && !/^s3:\/\//.test(destination)) {
-        throw refuse("An HLS output group needs an S3 destination");
-      }
-      const sides = outputs.flatMap(({ videoDescription: { width, height } = {} }) =>
-        [width, height].filter((side) => side !== undefined),
-      );
-      if (sides.some((side) => !Number.isInteger(side) || side < 32 || side > 4096)) {
-        throw refuse(`An output side must be from 32 to 4096, got ${sides.join(", ")}`);
-      }
+    const problem = settingsProblem(settings);
+    if (problem) {
+      throw refuse(problem);
     }
     const used = this.tokens.get(clientRequestToken);
     if (used && Date.now() - used.at < 60_000) {
@@ -1401,6 +1679,12 @@ class MediaConvert {
     if (!key || !(await this.bucket.has(key))) {
       throw this.refuse("NotFoundException", `The input file ${url} does not exist`);
     }
+    if (!(await this.bucket.holdsVideo(key))) {
+      throw this.refuse(
+        "UnprocessableEntityException",
+        "The input file was recognized but appears to be malformed or corrupt.",
+      );
+    }
     const { width, height, rotation, audio, format } = this.source;
     const rate = { numerator: 30, denominator: 1 };
     return {
@@ -1456,8 +1740,12 @@ class MediaConvert {
     return { state: (await this.bucket.has(storageKey)) ? "received" : "awaiting", storageKey };
   }
 
-  async receive({ storageKey }) {
-    await this.bucket.put(storageKey, randomBytes(KIB), "video/mp4");
+  async receive({ storageKey }, { video = true }) {
+    const bytes = randomBytes(KIB);
+    if (video) {
+      bytes.set(VIDEO_START);
+    }
+    await this.bucket.put(storageKey, bytes, "video/mp4");
   }
 
   async report({ storageKey }) {
@@ -1486,6 +1774,27 @@ class MediaConvert {
   async finish({ job, storageKey }, durationSeconds) {
     if (!(await this.bucket.has(storageKey))) {
       throw new Refusal(409, { error: `the bucket holds no ${storageKey} for the job to read` });
+    }
+    if (!(await this.bucket.holdsVideo(storageKey))) {
+      this.fail(
+        { job },
+        "Unable to open input file probe/open: [No parser found for container]]",
+        "1010",
+      );
+      return;
+    }
+    const odd = job.settings.outputGroups
+      .flatMap(({ outputs }) => outputs)
+      .findIndex(({ videoDescription: { width = 0, height = 0 } }) => width % 2 || height % 2);
+    if (odd >= 0) {
+      const { width, height } = job.settings.outputGroups.flatMap(({ outputs }) => outputs)[odd]
+        .videoDescription;
+      this.fail(
+        { job },
+        `Invalid resolution [${width} x ${height}], only even values are supported. video_description [${odd + 1}].`,
+        "1040",
+      );
+      return;
     }
     const groups = [];
     for (const { outputs, outputGroupSettings } of job.settings.outputGroups) {
@@ -1525,12 +1834,12 @@ class MediaConvert {
     job.timing.finishTime = unixNow();
   }
 
-  async notification(key) {
+  async notification(key, eventsKey = this.config.eventsKey) {
     const { job } = await this.find(key);
     if (!job || job.status === "SUBMITTED") {
       throw new Refusal(409, { error: "MediaConvert has no event for this video yet" });
     }
-    const { region, account, eventsKey } = this.config;
+    const { region, account } = this.config;
     const body = JSON.stringify({
       version: "0",
       id: randomUUID(),
@@ -1681,12 +1990,12 @@ class Cdn {
 }
 
 function newSigningKey() {
-  const { privateKey } = generateKeyPairSync("rsa", {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
     modulusLength: 2048,
     publicKeyEncoding: { type: "spki", format: "pem" },
     privateKeyEncoding: { type: "pkcs1", format: "pem" },
   });
-  return Buffer.from(privateKey).toString("base64");
+  return { privateKey: Buffer.from(privateKey).toString("base64"), publicKey };
 }
 
 async function harnessFile(path) {
@@ -1756,6 +2065,9 @@ export async function startFake({ port = 8017 } = {}) {
       const { host, video } = await find(rest[0], key);
       return send(res, 200, video.received ? video.received.report() : await host.report(video));
     }
+    if (req.method === "GET" && action === "objects") {
+      return send(res, 200, await bucket.list(query.get("prefix") ?? ""));
+    }
     if (req.method !== "POST") {
       throw new Refusal(404, { error: "no such control" });
     }
@@ -1772,19 +2084,46 @@ export async function startFake({ port = 8017 } = {}) {
       if (!Object.hasOwn(providers, provider) || !key || !body.to) {
         throw new Refusal(400, { error: "send provider, key and to" });
       }
-      const event = await providers[provider].notification(key);
+      const { forge } = body;
+      if (forge !== undefined && !["body", "signature"].includes(forge)) {
+        throw new Refusal(400, { error: "forge is body or signature" });
+      }
+      const event = await providers[provider].notification(
+        key,
+        forge === "signature" ? "the secret of someone else" : undefined,
+      );
       const answer = await fetch(body.to, {
         method: "POST",
         headers: { "content-type": "application/json", ...event.headers },
-        body: event.body,
+        body: forge === "body" ? `${event.body} ` : event.body,
       });
       return send(res, 200, { status: answer.status, body: await answer.text() });
     }
     const { host, video } = await find(provider, key);
-    if (action === "receive") {
+    if (action === "playback") {
+      assertState(video, ["ready"], action);
+      if (!host.playback) {
+        throw new Refusal(409, { error: `fetch the ${provider} link, the fake serves it` });
+      }
+      return send(res, 200, { expiresAt: host.playback(video, new URL(body.url)) });
+    }
+    if (action === "faults") {
+      assertState(video, ["awaiting"], action);
+      const { received } = video;
+      if (!received || !body.chunks?.every?.((fault) => FAULTS.includes(fault))) {
+        throw new Refusal(400, { error: `chunks lists, for each chunk, ${FAULTS.join(", ")}` });
+      }
+      received.faults = [...body.chunks];
+    } else if (["hold", "release", "hideRange"].includes(action)) {
+      assertState(video, ["awaiting"], action);
+      if (provider !== "mux") {
+        throw new Refusal(409, { error: `only Mux has the control ${action}` });
+      }
+      host[action](video);
+    } else if (action === "receive") {
       assertState(video, ["awaiting"], action);
       if (host.receive) {
-        await host.receive(video);
+        await host.receive(video, body);
       } else {
         video.received.mark();
         host.arrived(video);
@@ -1833,7 +2172,11 @@ export async function startFake({ port = 8017 } = {}) {
     if (!media && !Object.hasOwn(providers, name)) {
       throw new Refusal(404, "Not found");
     }
-    const { authorization, accesskey, ...headers } = req.headers;
+    const headers = Object.fromEntries(
+      Object.entries(req.headers).filter(
+        ([each]) => !["authorization", "accesskey"].includes(each),
+      ),
+    );
     const entry = {
       at: new Date().toISOString(),
       provider: media ? "mediaconvert-cdn" : name,
@@ -1881,7 +2224,7 @@ export async function startFake({ port = 8017 } = {}) {
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, resolve);
+    server.listen(port, "127.0.0.1", resolve);
   });
   return {
     origin: `http://localhost:${server.address().port}`,

@@ -7,6 +7,7 @@ STUDENT_URL="${E2E_STUDENT_ORIGIN:-http://localhost:8002}"
 RESULTS_DIR="${E2E_RESULTS_DIR:-e2e/results}"
 SEED_FILE="${E2E_SEED_FILE:-e2e/.seed.json}"
 VIDEO_FILE="${E2E_VIDEO_FILE:?set E2E_VIDEO_FILE to the video to upload}"
+EXPECTED_HOST="${VIDEO_HOST:-cloudflare}"
 READY_TIMEOUT_SECONDS="${E2E_READY_TIMEOUT_SECONDS:-600}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-30000}"
 
@@ -23,6 +24,10 @@ LOG="$RESULTS_DIR/video-browser.log"
 }
 VIDEO_FILE="$(realpath "$VIDEO_FILE")"
 mkdir -p "$RESULTS_DIR"
+UPLOAD_DIR="$(mktemp -d)"
+UPLOAD_NAME="video-lesson-$(date +%s)-$$.${VIDEO_FILE##*.}"
+ln -s "$VIDEO_FILE" "$UPLOAD_DIR/$UPLOAD_NAME"
+lesson_id=""
 : >"$LOG"
 
 seed() { jq -er "$1" "$SEED_FILE"; }
@@ -61,19 +66,55 @@ on_error() {
   exit "$code"
 }
 
+uploaded_video() {
+  api GET "/api/assets?kind=video&search=$UPLOAD_NAME" |
+    jq -c --arg name "$UPLOAD_NAME" '[.rows[] | select(.filename == $name)][0] // empty'
+}
+
+remove_leftovers() {
+  local video id left
+  if [[ -n "$lesson_id" ]]; then
+    api DELETE "/api/activities/$lesson_id" >/dev/null || return 1
+  fi
+  video="$(uploaded_video)" || return 1
+  [[ -n "$video" ]] || return 0
+  id="$(jq -r .id <<<"$video")"
+  api DELETE "/api/assets/$id" >/dev/null || return 1
+  left="$(uploaded_video)" || return 1
+  [[ -z "$left" ]] || return 1
+  if [[ "$EXPECTED_HOST" == "mediaconvert" && -n "${FAKE_ORIGIN:-}" ]]; then
+    curl -fsS "$FAKE_ORIGIN/_fake/objects?prefix=org/$(jq -r .orgId <<<"$video")/video/$id/" |
+      jq -e 'length == 0' >/dev/null || return 1
+  fi
+}
+
 cleanup() {
-  agent-browser --session "$ADMIN_SESSION" close >/dev/null 2>&1 || true
-  agent-browser --session "$STUDENT_SESSION" close >/dev/null 2>&1 || true
+  local code=$?
+  trap - ERR
+  trap '' INT TERM
+  set +e
+  agent-browser --session "$ADMIN_SESSION" close >/dev/null 2>&1
+  agent-browser --session "$STUDENT_SESSION" close >/dev/null 2>&1
+  rm -rf "$UPLOAD_DIR"
+  if remove_leftovers; then
+    echo "the lesson and its video are deleted" | tee -a "$LOG"
+  else
+    echo "FAIL the lesson \"$LESSON_TITLE\" or its video $UPLOAD_NAME could not be deleted" | tee -a "$LOG"
+    ((code != 0)) || code=1
+  fi
+  exit "$code"
 }
 
 trap on_error ERR
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 api() {
   local method="$1" path="$2"
   shift 2
-  curl -fsS -X "$method" -H "x-api-key: $API_KEY" -H "content-type: application/json" "$@" \
-    "$API_URL$path"
+  (($# == 0)) || set -- -H "content-type: application/json" "$@"
+  curl -fsS -X "$method" -H "x-api-key: $API_KEY" "$@" "$API_URL$path"
 }
 
 play() {
@@ -164,7 +205,7 @@ ab eval "(() => {
   input.id = 'e2e-video-file';
   document.body.append(input);
 })()" >/dev/null
-ab upload "#e2e-video-file" "$VIDEO_FILE"
+ab upload "#e2e-video-file" "$UPLOAD_DIR/$UPLOAD_NAME"
 ab eval "(() => {
   const input = document.querySelector('#e2e-video-file');
   const editor = document.querySelector('[data-slate-editor=true]');
@@ -182,6 +223,14 @@ wait_for_upload processing
 shot video-03-processing
 pass
 
+step "admin: $EXPECTED_HOST holds the video"
+video="$(uploaded_video)"
+jq -e --arg host "$EXPECTED_HOST" '.host == $host' <<<"$video" >/dev/null || {
+  echo "the video is on $(jq -r .host <<<"$video"), set VIDEO_HOST to the provider you test"
+  false
+}
+pass
+
 step "admin: the block plays once the video is ready"
 wait_for_upload ready
 play
@@ -194,7 +243,8 @@ pass
 step "admin: save the lesson"
 ab find role button click --name "Save" --exact
 ab wait --text "Saved"
-api GET "/api/activities/$lesson_id" | jq -e '.files | length == 1 and .[0].delivery == "hls"' >/dev/null
+api GET "/api/activities/$lesson_id" |
+  jq -e --arg id "$(jq -r .id <<<"$video")" '.files | map([.assetId, .delivery]) == [[$id, "hls"]]' >/dev/null
 shot video-05-saved
 pass
 
