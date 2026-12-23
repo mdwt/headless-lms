@@ -390,7 +390,7 @@ importers:
   adapters/video-mediaconvert:
     dependencies:
       '@aws-sdk/client-mediaconvert':
-        specifier: ^3.712.0
+        specifier: ^3.1196.0
         version: 3.1196.0
       '@headless-lms/core':
         specifier: workspace:*

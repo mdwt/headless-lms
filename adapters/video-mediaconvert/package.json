@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@aws-sdk/client-mediaconvert": "^3.712.0",
+    "@aws-sdk/client-mediaconvert": "^3.1196.0",
     "@headless-lms/core": "workspace:*"
   },
   "devDependencies": {
