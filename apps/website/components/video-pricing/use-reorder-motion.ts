@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 
 export function useReorderMotion(list: RefObject<HTMLElement | null>, order: string) {
   const tops = useRef(new Map<string, number>());
+  const moves = useRef(new Map<string, Animation>());
   const shownOrder = useRef(order);
 
   useLayoutEffect(() => {
@@ -13,9 +14,17 @@ export function useReorderMotion(list: RefObject<HTMLElement | null>, order: str
       const before = tops.current.get(key);
       const top = row.offsetTop;
       if (moved && !still && before !== undefined && before !== top) {
-        row.animate(
-          [{ transform: `translateY(${before - top}px)` }, { transform: "translateY(0)" }],
-          { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+        const inFlight = new DOMMatrix(getComputedStyle(row).transform).m42;
+        moves.current.get(key)?.cancel();
+        moves.current.set(
+          key,
+          row.animate(
+            [
+              { transform: `translateY(${before + inFlight - top}px)` },
+              { transform: "translateY(0)" },
+            ],
+            { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+          ),
         );
       }
       tops.current.set(key, top);
