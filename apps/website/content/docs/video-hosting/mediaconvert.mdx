@@ -7,6 +7,8 @@ description: Encode course videos with AWS MediaConvert and play them through Cl
 
 It needs the [S3 storage adapter](/docs/adapters/storage/s3) (`STORAGE_ADAPTER=s3`): the server does not start with the MinIO adapter, because that adapter replaces the bucket's policy, which removes CloudFront's access.
 
+The bucket must be an AWS S3 bucket. MediaConvert reads the original from `s3://<bucket>/<key>` in AWS and writes the stream there, whatever store the adapter uploads to. Leave `STORAGE_ENDPOINT` unset, unless it names an AWS S3 endpoint. The server does not check this: with another S3-compatible store it starts, the uploads land in that store, MediaConvert does not find them, and the encode fails.
+
 ## How it works
 
 | Topic      | AWS MediaConvert                                                                                                                                                                                            |
@@ -43,10 +45,12 @@ At startup the server reads the job template, when there is one, and calls `List
 
 ### Your own installation
 
-The reference API (`apps/api`) reads these variables already. In your own installation, such as one made with `npm create headless-lms`, install the adapters:
+The reference API (`apps/api`) reads these variables already. In your own installation, such as one made with `npm create headless-lms`, wire the S3 storage adapter first, as [its setup](/docs/adapters/storage/s3#setup) shows. It takes the place of the MinIO adapter a scaffolded project wires, and it gives `main.ts` the `storageConfig` and `storage` constants used below. For this host the bucket must be an AWS S3 bucket, not one in another S3-compatible store, so leave `STORAGE_ENDPOINT` unset unless it names an AWS S3 endpoint.
+
+Then install the video adapter:
 
 ```sh
-pnpm add @headless-lms/adapter-video-mediaconvert @headless-lms/adapter-storage-s3
+pnpm add @headless-lms/adapter-video-mediaconvert
 ```
 
 Read the config in `config.ts`:
@@ -75,52 +79,23 @@ export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
 }
 ```
 
-The host also needs the [S3 storage adapter](/docs/adapters/storage/s3), in place of the MinIO adapter a scaffolded project wires. Load its config in `config.ts` too:
-
-```ts title="config.ts"
-import type { S3StorageConfig } from "@headless-lms/adapter-storage-s3";
-
-export function loadS3StorageConfig(): S3StorageConfig {
-  const required = (name: string): string => {
-    const value = process.env[name];
-    if (!value) {
-      throw new Error(`${name} is not set`);
-    }
-    return value;
-  };
-  return {
-    region: required("STORAGE_REGION"),
-    bucket: required("STORAGE_BUCKET"),
-    publicBaseUrl: required("STORAGE_PUBLIC_URL"),
-    accessKeyId: process.env.STORAGE_ACCESS_KEY || undefined,
-    secretAccessKey: process.env.STORAGE_SECRET_KEY || undefined,
-    uploadExpirySeconds: Number(process.env.STORAGE_UPLOAD_EXPIRY || 300),
-  };
-}
-```
-
-A scaffolded project's `.env` holds MinIO values under these names. Set them for your S3 bucket, and remove the two key lines to use the default AWS credential chain. CloudFront links and S3-compatible stores take [more fields](/docs/adapters/storage/s3#environment-variables).
-
-In `main.ts`, add the imports, then construct the storage adapter and load the MediaConvert config above the call to `createContainer`:
+In `main.ts`, add the imports, and load the config below the `storage` constant and above the call to `createContainer`. The host takes the bucket name of the storage config, so both work on the same bucket:
 
 ```ts title="main.ts"
-import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
 import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert";
-import { loadMediaConvertConfig, loadS3StorageConfig } from "./config.js";
+import { loadMediaConvertConfig } from "./config.js";
 
-const s3Config = loadS3StorageConfig();
-const storage = new S3StorageAdapter(s3Config);
-const mediaConvert = loadMediaConvertConfig(s3Config.bucket);
+const mediaConvert = loadMediaConvertConfig(storageConfig.bucket);
 ```
 
-In the `adapters` of that call, **replace** the scaffold's `storage: storageConfig && new MinioStorageAdapter(storageConfig),` line with these two:
+The `adapters` of that call then hold these two lines. They **replace** the scaffold's `storage: storageConfig && new MinioStorageAdapter(storageConfig),` line, if you have not replaced it yet:
 
 ```ts title="main.ts"
 storage,
 video: new MediaConvertVideoHost(mediaConvert, storage),
 ```
 
-Do not keep the MinIO line. With two `storage` keys the typecheck fails, but `dev` and `build` do not typecheck: if the MinIO line comes last, the server starts, uploads go to MinIO and MediaConvert reads the S3 bucket. Then delete what the scaffold no longer uses: the `MinioStorageAdapter` import, the `storageConfig` constant and `loadStorageConfig`.
+Do not keep the MinIO line. With two `storage` keys the typecheck fails. `dev` and `build` do not typecheck, so with them you see the mistake only when the server fails to start.
 
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
@@ -128,7 +103,7 @@ Do not keep the MinIO line. With two `storage` keys the typecheck fails, but `de
 
 Replace `your-bucket`, `<account>` and the ids with your own.
 
-1. **The bucket.** Set it up as on the [S3 storage page](/docs/adapters/storage/s3#bucket-setup), with the permissions for the API's credentials and the CORS rule that lets browsers PUT to it.
+1. **The bucket.** Create it in AWS S3 and set it up as on the [S3 storage page](/docs/adapters/storage/s3#bucket-setup), with the permissions for the API's credentials and the CORS rule that lets browsers PUT to it.
 
 2. **The MediaConvert role.** Create a role that MediaConvert can assume:
 
