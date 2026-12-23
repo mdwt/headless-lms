@@ -37,6 +37,7 @@ interface LibraryState {
   rows: Asset[];
   total: number;
   uploads: UploadItem[];
+  isTrayCollapsed: boolean;
   sent: ReadonlyMap<string, Asset["status"]>;
 }
 
@@ -71,6 +72,7 @@ export function createLibrarySession(calls: LibraryCalls) {
     rows: [],
     total: 0,
     uploads: [],
+    isTrayCollapsed: false,
     sent: new Map(),
   };
   let params: ListParams | null = null;
@@ -310,6 +312,9 @@ export function createLibrarySession(calls: LibraryCalls) {
       running.forEach(({ controller }) => controller.abort());
       update({ uploads: [], sent: new Map() });
       await Promise.allSettled(stopped);
+    },
+    collapseTray(isTrayCollapsed: boolean) {
+      update({ isTrayCollapsed });
     },
     send,
     dismiss,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,8 @@ import { UploadTray } from "./upload-tray";
 const OFFLINE = "clip.mp4: You are offline. The upload goes on when the connection is back.";
 
 let root: Root;
+let resized: () => void;
+let trayHeight = 0;
 let isOnline = true;
 
 const upload = (patch: Partial<UploadItem> = {}): UploadItem => ({
@@ -24,17 +26,49 @@ const upload = (patch: Partial<UploadItem> = {}): UploadItem => ({
   ...patch,
 });
 
-const show = (...uploads: UploadItem[]) =>
-  act(async () => root.render(<UploadTray uploads={uploads} onDismiss={() => {}} />));
+function Tray({ uploads }: { uploads: UploadItem[] }) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  return (
+    <UploadTray
+      uploads={uploads}
+      isCollapsed={isCollapsed}
+      onCollapse={setIsCollapsed}
+      onDismiss={() => {}}
+    />
+  );
+}
+
+const show = (...uploads: UploadItem[]) => act(async () => root.render(<Tray uploads={uploads} />));
 const connection = (online: boolean) =>
   act(async () => {
     isOnline = online;
     window.dispatchEvent(new Event(online ? "online" : "offline"));
   });
+const header = () => document.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+const press = () => act(async () => header().click());
+const dismissals = () =>
+  [...document.querySelectorAll('button[aria-label^="Dismiss"]')].map((button) =>
+    button.getAttribute("aria-label"),
+  );
+const room = () => document.documentElement.style.getPropertyValue("--upload-tray-room");
 const line = () => document.querySelector('[role="status"]')!;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(notify: () => void) {
+        resized = notify;
+      }
+      observe() {
+        resized();
+      }
+      disconnect() {}
+    },
+  );
+  document.documentElement.style.fontSize = "16px";
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => trayHeight);
   isOnline = true;
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => isOnline);
   root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -75,7 +109,54 @@ describe("the state line of an upload", () => {
 
   it("can be dismissed by name once the bytes are sent", async () => {
     await show(upload(), upload({ id: "u1", name: "b.mp4", status: "confirming" }));
-    const buttons = [...document.querySelectorAll("button")];
-    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Dismiss b.mp4"]);
+    expect(dismissals()).toEqual(["Dismiss b.mp4"]);
+  });
+});
+
+describe("the header of the tray", () => {
+  it("collapses the tray and opens it again, and says which it is", async () => {
+    await show(upload(), upload({ id: "u1", name: "b.mp4", status: "confirming" }));
+    const button = header();
+    const list = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(list.classList).not.toContain("sr-only");
+
+    await press();
+    expect(header()).toBe(button);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.textContent).toBe("Uploading 1");
+    expect(button.querySelector(".animate-spin")).not.toBeNull();
+    expect(list.classList).toContain("sr-only");
+    expect(dismissals()).toEqual([]);
+
+    await press();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(dismissals()).toEqual(["Dismiss b.mp4"]);
+  });
+
+  it("goes on saying each state while the tray is collapsed", async () => {
+    await show(upload());
+    const region = line();
+    await press();
+    await show(upload({ status: "processing", percent: 40 }));
+    expect(line()).toBe(region);
+    expect(region.textContent).toBe("clip.mp4: Processing 40%");
+    expect(header().textContent).toBe("Processing 1");
+
+    await show(upload({ status: "error", reason: "Too large" }));
+    expect(header().textContent).toBe("1 failed");
+  });
+});
+
+describe("the room the page keeps for the tray", () => {
+  it("is as high as the tray and the gap below it, and goes with it", async () => {
+    trayHeight = 180;
+    await show(upload());
+    expect(room()).toBe("196px");
+    trayHeight = 36;
+    resized();
+    expect(room()).toBe("52px");
+    await show();
+    expect(room()).toBe("");
   });
 });

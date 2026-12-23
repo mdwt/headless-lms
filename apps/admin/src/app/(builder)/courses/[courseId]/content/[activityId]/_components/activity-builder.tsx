@@ -406,7 +406,7 @@ export function ActivityBuilder({
           </aside>
         ) : null}
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-surface-2">
+        <main className="flex min-w-0 flex-1 scroll-pb-[var(--upload-tray-room,0px)] flex-col overflow-y-auto bg-surface-2">
           {hasToolbar ? (
             <div className="pointer-events-none sticky top-0 z-20 flex justify-center px-3 pt-3 pb-2 sm:px-6">
               <div
@@ -416,7 +416,12 @@ export function ActivityBuilder({
             </div>
           ) : null}
 
-          <div className={cn("flex-1 px-3 pb-6 sm:px-6", !hasToolbar && "pt-6")}>
+          <div
+            className={cn(
+              "flex-1 px-3 pb-[calc(1.5rem+var(--upload-tray-room,0px))] sm:px-6",
+              !hasToolbar && "pt-6",
+            )}
+          >
             <article className="mx-auto flex w-full max-w-4xl flex-col gap-2 rounded-card bg-surface px-5 pt-8 shadow-card ring-1 ring-ink/5 sm:px-16 sm:pt-12">
               <div className="flex flex-col gap-1">
                 {currentModule ? <p className="text-sm text-ink-3">{currentModule.title}</p> : null}
@@ -462,7 +467,7 @@ export function ActivityBuilder({
             </article>
           </div>
 
-          <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center pb-1">
+          <div className="pointer-events-none sticky bottom-[calc(1rem+var(--upload-tray-room,0px))] z-20 flex justify-center pb-1 xl:bottom-4">
             <nav
               aria-label="Activities"
               className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-card ring-1 ring-ink/5"
