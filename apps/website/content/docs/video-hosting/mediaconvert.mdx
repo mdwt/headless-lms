@@ -1,0 +1,274 @@
+---
+title: AWS MediaConvert
+description: Encode course videos with AWS MediaConvert and play them through CloudFront.
+---
+
+[AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/), host id `mediaconvert`, is a [video host](/docs/video-hosting) that works on a file already in your storage bucket. It encodes the file into HLS in the same bucket, and CloudFront serves the stream. The server side is `@headless-lms/adapter-video-mediaconvert`, and the upload package is `@headless-lms/video-upload-mediaconvert`.
+
+It needs the [S3 storage adapter](/docs/adapters/storage/s3) (`STORAGE_ADAPTER=s3`): the server does not start with the MinIO adapter, because that adapter replaces the bucket's policy, which removes CloudFront's access.
+
+## How it works
+
+| Topic      | AWS MediaConvert                                                                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload     | The browser sends the original to the bucket with one presigned PUT. The ticket's `protocol` is `put`.                                                                                                      |
+| Key        | The storage key of the original, then `<storageKey>#<jobId>` once a job is recorded.                                                                                                                        |
+| Ready      | On confirm, or from the [refresh job](/docs/video-hosting#the-refresh-job), the server starts a MediaConvert job and then asks for its state. A notification does the same. MediaConvert reports a percent. |
+| `delivery` | `hls`. The server signs a token with your token secret and puts it in the path of the link. A CloudFront function checks it on every request.                                                               |
+| File       | The uploaded original stays in the bucket, so the video is [downloadable](/docs/video-hosting#downloads).                                                                                                   |
+| Usage      | No provider figures.                                                                                                                                                                                        |
+
+The originals and the encoded files of an org are under `org/<orgId>/video/<assetId>/`, and each job carries the org id and the asset id.
+
+## Configure the server
+
+| Variable                        | Required | Default          | What it is                                                                                             |
+| ------------------------------- | -------- | ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `AWS_MEDIACONVERT_REGION`       | Yes      |                  | The region the jobs run in. Use the bucket's region.                                                   |
+| `AWS_MEDIACONVERT_ROLE_ARN`     | Yes      |                  | The role MediaConvert assumes to read and write the bucket.                                            |
+| `AWS_MEDIACONVERT_CDN_URL`      | Yes      |                  | The CloudFront address the token function serves, such as `https://media.example.com/v`. Ends in `/v`. |
+| `AWS_MEDIACONVERT_TOKEN_SECRET` | Yes      |                  | Signs the playback tokens. At least 32 random bytes, the same value as in the KeyValueStore.           |
+| `AWS_MEDIACONVERT_JOB_TEMPLATE` | No       |                  | A job template with exactly one HLS output group. Without it the server builds its own ladder.         |
+| `AWS_MEDIACONVERT_QUEUE`        | No       |                  | Name or ARN of a queue. Without it: the template's queue, then the account's default queue.            |
+| `AWS_MEDIACONVERT_EVENTS_KEY`   | No       |                  | The key EventBridge sends. Without it the host takes no notifications.                                 |
+| `AWS_MEDIACONVERT_ENDPOINT`     | No       | The AWS endpoint | Overrides the MediaConvert endpoint.                                                                   |
+
+The bucket is the storage bucket, `STORAGE_BUCKET`. MediaConvert takes its AWS credentials from the default chain (IAM role, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a shared profile). It does not use `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY`.
+
+Set `VIDEO_HOST=mediaconvert` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup.
+
+AWS MediaConvert stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host, and the storage adapter stays S3. See [changing provider](/docs/video-hosting#changing-provider).
+
+At startup the server reads the job template, when there is one, and calls `ListJobs` once. It does not start when either call fails.
+
+### Your own installation
+
+The reference API (`apps/api`) reads these variables already. In your own installation, such as one made with `npm create headless-lms`, install the adapters:
+
+```sh
+pnpm add @headless-lms/adapter-video-mediaconvert @headless-lms/adapter-storage-s3
+```
+
+Read the config in `config.ts`:
+
+```ts title="config.ts"
+import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert";
+
+export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
+  const required = (name: string): string => {
+    const value = process.env[name];
+    if (!value) {
+      throw new Error(`${name} is not set`);
+    }
+    return value;
+  };
+  return {
+    region: required("AWS_MEDIACONVERT_REGION"),
+    roleArn: required("AWS_MEDIACONVERT_ROLE_ARN"),
+    bucket,
+    cdnUrl: required("AWS_MEDIACONVERT_CDN_URL"),
+    tokenSecret: required("AWS_MEDIACONVERT_TOKEN_SECRET"),
+    jobTemplate: process.env.AWS_MEDIACONVERT_JOB_TEMPLATE || undefined,
+    queue: process.env.AWS_MEDIACONVERT_QUEUE || undefined,
+    eventsKey: process.env.AWS_MEDIACONVERT_EVENTS_KEY || undefined,
+  };
+}
+```
+
+Construct both in `main.ts`. The host takes the storage adapter and its bucket. `storageConfig` is your [`S3StorageConfig`](/docs/adapters/storage/s3).
+
+```ts title="main.ts"
+import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
+import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert";
+import { loadMediaConvertConfig } from "./config.js";
+
+const storage = new S3StorageAdapter(storageConfig);
+
+const container = await createContainer(config, {
+  adapters: {
+    storage,
+    video: new MediaConvertVideoHost(loadMediaConvertConfig(storageConfig.bucket), storage),
+  },
+});
+await container.assets.auditVideoHosts();
+```
+
+`video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead.
+
+## Set up the provider
+
+Replace `your-bucket`, `<account>` and the ids with your own.
+
+1. **The bucket.** Set it up as on the [S3 storage page](/docs/adapters/storage/s3#bucket-setup), with the permissions for the API's credentials and the CORS rule that lets browsers PUT to it.
+
+2. **The MediaConvert role.** Create a role that MediaConvert can assume:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": { "Service": "mediaconvert.amazonaws.com" },
+         "Action": "sts:AssumeRole"
+       }
+     ]
+   }
+   ```
+
+   Give it these three S3 permissions, and set its ARN as `AWS_MEDIACONVERT_ROLE_ARN`:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": ["s3:GetObject", "s3:PutObject"],
+         "Resource": "arn:aws:s3:::your-bucket/org/*"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "s3:ListBucket",
+         "Resource": "arn:aws:s3:::your-bucket"
+       }
+     ]
+   }
+   ```
+
+3. **The API's credentials.** Besides what the storage adapter needs, grant the six MediaConvert actions, `s3:GetObject` on the originals, and `iam:PassRole` on the role above:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": [
+           "mediaconvert:CreateJob",
+           "mediaconvert:GetJob",
+           "mediaconvert:CancelJob",
+           "mediaconvert:ListJobs",
+           "mediaconvert:GetJobTemplate",
+           "mediaconvert:Probe"
+         ],
+         "Resource": "*"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::your-bucket/org/*"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "iam:PassRole",
+         "Resource": "arn:aws:iam::<account>:role/<mediaconvert-role>",
+         "Condition": {
+           "StringEquals": { "iam:PassedToService": "mediaconvert.amazonaws.com" }
+         }
+       }
+     ]
+   }
+   ```
+
+4. **The distribution.** Create a CloudFront distribution with the bucket as its origin and origin access control. Do not let it read the bucket yet.
+
+5. **The token secret.** Generate at least 32 random bytes, for example with `openssl rand -base64 48`, and set them as `AWS_MEDIACONVERT_TOKEN_SECRET`. Every viewer holds a token signed with this secret and can guess at it offline, and a guessed secret opens the videos of every org.
+
+6. **The token function.** Create a CloudFront KeyValueStore and put the secret in it under the key `video-token-secret`. Create a CloudFront function with the runtime `cloudfront-js-2.0`, associate the KeyValueStore with it, paste in [`cloudfront/viewer-request.js`](https://github.com/mdwt/headless-lms/blob/main/adapters/video-mediaconvert/cloudfront/viewer-request.js) from the adapter package, and publish it. To change the secret, update the KeyValueStore and the variable together; links signed with the old secret stop working.
+
+7. **The default behavior.** It reads the same bucket, so an open one serves every video without a token. Put the token function on its **viewer request** event, which answers 401 to every path outside `/v/`, or restrict viewer access to a key group, as the S3 storage page's [CloudFront setup](/docs/adapters/storage/s3#serving-through-cloudfront) does.
+
+8. **The `/v/*` behavior.** Add it with:
+   - the allowed methods `GET` and `HEAD`
+   - the managed cache policy `CachingOptimized`
+   - the token function on the **viewer request** event
+   - a response headers policy with CORS on, which allows `GET` and `HEAD` from the origins of your apps, such as `https://learn.example.com`. Without it no browser plays the stream.
+
+9. **Let the distribution read the bucket**, and only that distribution. The [bucket policy](/docs/adapters/storage/s3#serving-through-cloudfront) is on the S3 storage page. Set `AWS_MEDIACONVERT_CDN_URL` to the distribution's domain or your alias, followed by `/v`.
+
+10. **Check that the default behavior serves nothing from the bucket.** Take the playback link of a video that plays, `https://media.example.com/v/<token>/org/…/hls/index.m3u8`, and request it without `/v/<token>`:
+
+    ```sh
+    curl -s -o /dev/null -w '%{http_code}\n' https://media.example.com/org/…/hls/index.m3u8
+    ```
+
+    It must print 401 or 403. If it prints 200, everyone can watch every video.
+
+## Notifications
+
+Notifications are optional. With them AWS tells the API at once that a job has ended. Without them the [refresh job](/docs/video-hosting#the-refresh-job) asks about a processing video every minute for its first 30 minutes, and every five minutes after that.
+
+1. Pick a long random key and set it as `AWS_MEDIACONVERT_EVENTS_KEY`.
+2. In EventBridge, create a connection with API key authorization. The API key name is `X-Video-Events-Key` and the value is that key.
+3. Create an API destination with that connection, the method `POST` and your API's route `POST /api/video-hosts/mediaconvert/notifications` as the endpoint, such as `https://api.example.com/api/video-hosts/mediaconvert/notifications`.
+4. In the region of the jobs, create a rule on the default event bus with the API destination as its target and this pattern:
+
+   ```json
+   {
+     "source": ["aws.mediaconvert"],
+     "detail-type": ["MediaConvert Job State Change"],
+     "detail": { "status": ["COMPLETE", "ERROR", "CANCELED"] }
+   }
+   ```
+
+   The rule's role needs `events:InvokeApiDestination` on the API destination. Send the whole event, with no input transformer.
+
+## Upload from a frontend
+
+```sh
+pnpm add @headless-lms/video-upload-mediaconvert
+```
+
+This host's own protocol is `put`, so the package's `upload` takes `put` tickets and rejects every other kind. Use it for a video where you want `onProgress` and an `AbortSignal` without writing the PUT yourself. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
+
+```ts
+import { upload } from "@headless-lms/video-upload-mediaconvert";
+
+await upload(file, ticket, { onProgress });
+```
+
+A ticket of another protocol means the deployment's `VIDEO_HOST` names another provider.
+
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
+
+## Limits
+
+- **5 GiB.** The file goes up in one PUT, and S3 takes at most 5 GiB in one. A larger video is refused when the upload is registered. A PUT cannot be resumed: after a dropped connection it starts again from the first byte. It has to start within `STORAGE_UPLOAD_EXPIRY`, 300 seconds by default.
+- **The built-in ladder.** Without a job template the output is H.264 with AAC audio in 6 second segments. Sizes are measured on the shorter side, after a phone video is turned upright. The top quality is the source's own size, with its shorter side at most 1080, and 720 and 480 are added where they are smaller than the top. Nothing is scaled up. No side is over 4096, so a 5760x1080 recording gets a top quality of 4096x768. A video without sound gets no audio.
+- **Too small to encode.** MediaConvert encodes no side under 32 pixels. Such a video, such as 30x30 or 5000x30, becomes `failed` with a reason that names its size, and no job starts.
+- **Job templates.** A template decides the encoding, and its outputs are used as they are. The server sets the input and the destination of the HLS output group. Other output groups keep the template's own destination, and deleting a video does not clear it.
+- **Silent videos on a template.** A silent video fails on a job template whose outputs ask for audio, with MediaConvert's error 1021. Leave the template out, or upload the video with an audio track.
+
+### Quotas
+
+AWS limits how often each call may be made, per account and region. All six limits can be raised: see [MediaConvert endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/mediaconvert.html).
+
+| Call             | Requests a second | Burst |
+| ---------------- | ----------------- | ----- |
+| `ListJobs`       | 2                 | 100   |
+| `GetJob`         | 2                 | 100   |
+| `CancelJob`      | 2                 | 100   |
+| `GetJobTemplate` | 2                 | 100   |
+| `CreateJob`      | 5                 | 100   |
+| `Probe`          | 5                 | 100   |
+
+A confirm or a refresh of a video whose job is not recorded yet costs two `ListJobs` calls on an account with at most 20 jobs waiting and 20 running, and at most ten. The AWS SDK may send each call up to three times. When no job is found, one `CreateJob` follows, and one `Probe` when there is no template. With a template it also costs one `GetJobTemplate`. A video whose job is recorded costs one `GetJob` for each refresh.
+
+The lookup of a running job ends after 10 seconds. Under heavy throttling, or on an account with more than 100 jobs waiting or running, it can end before it has reached the video's job, and a second encode of that video starts.
+
+## When a video stays waiting
+
+A video that does not start processing after its upload has a line in the API's log that begins with one of these, followed by the call it came from:
+
+- `MediaConvert refused`, with AWS's own message
+- `MediaConvert timed out`
+- `MediaConvert's request rate was exceeded`
+
+The admin sees no reason, only the log has it. The video recovers by itself once the role, the queue or the job template is corrected, because the refresh job asks again every 15 minutes.
+
+A delete removes the video's files whatever happens, and nothing asks again, so an error is logged once. It says so when the job was still running, when a running job could not be ruled out, or when AWS did not say how a known job stands. Such a job may write output back. Once it has ended, delete the folder `org/<orgId>/video/<assetId>/` by hand.
+
+## Cost
+
+Gigabytes delivered through CloudFront drive the bill; see [pricing](/docs/video-hosting/pricing).

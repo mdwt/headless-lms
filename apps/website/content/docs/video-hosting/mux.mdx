@@ -1,0 +1,148 @@
+---
+title: Mux
+description: Upload, encode and play course videos on Mux.
+---
+
+[Mux](https://www.mux.com), host id `mux`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it. The server side is `@headless-lms/adapter-video-mux`, and a frontend uploads with `@headless-lms/video-upload-mux`.
+
+## How it works
+
+| Topic      | Mux                                                                                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload     | The server creates a Mux direct upload, and the browser sends the file to it in PUTs of 16 MiB. The ticket's `protocol` is `chunked-put`.                                                       |
+| Key        | `upload:<upload id>` at first, then `asset:<asset id>:<playback id>` once Mux has made an asset of the upload.                                                                                  |
+| Ready      | The server asks Mux for the state of the upload or the asset, on confirm, from the [refresh job](/docs/video-hosting#the-refresh-job) and after a notification. Mux reports no percent encoded. |
+| `delivery` | `hls`. The server signs each link itself with your signing key. Every video gets a signed playback policy.                                                                                      |
+| File       | None. A video on this host is [not downloadable](/docs/video-hosting#downloads).                                                                                                                |
+| Usage      | `deliveredSeconds` for each org. `storedSeconds` and `storedBytes` are null.                                                                                                                    |
+
+Each Mux asset carries its org as `meta.creator_id`, its asset id as `meta.external_id`, and `<orgId>:<assetId>` as `passthrough`.
+
+## Configure the server
+
+| Variable             | Required | Default               | What it is                                                                             |
+| -------------------- | -------- | --------------------- | -------------------------------------------------------------------------------------- |
+| `MUX_TOKEN_ID`       | Yes      |                       | An access token with read and write on Mux Video.                                      |
+| `MUX_TOKEN_SECRET`   | Yes      |                       | The secret of that token.                                                              |
+| `MUX_SIGNING_KEY_ID` | Yes      |                       | The id of the signing key.                                                             |
+| `MUX_SIGNING_KEY`    | Yes      |                       | The `private_key` of the signing key, a base64-encoded PEM, exactly as Mux returns it. |
+| `MUX_CORS_ORIGIN`    | No       | `*`                   | The origin browsers upload from. Mux takes `*` or one origin, never a list.            |
+| `MUX_UPLOAD_EXPIRY`  | No       | `86400`               | How long an upload link lives, in seconds, from 60 to 604800.                          |
+| `MUX_WEBHOOK_SECRET` | No       |                       | The signing secret of the webhook. Without it the host takes no notifications.         |
+| `MUX_API_URL`        | No       | `https://api.mux.com` | The API address.                                                                       |
+
+Set `VIDEO_HOST=mux` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup.
+
+Mux stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
+
+### Your own installation
+
+The reference API (`apps/api`) reads these variables already. In your own installation, such as one made with `npm create headless-lms`, install the adapter:
+
+```sh
+pnpm add @headless-lms/adapter-video-mux
+```
+
+Read the config in `config.ts`:
+
+```ts title="config.ts"
+import type { MuxConfig } from "@headless-lms/adapter-video-mux";
+
+export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig | undefined {
+  const required = ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_KEY"];
+  const missing = required.filter((name) => !env[name]);
+  if (missing.length === required.length) {
+    return undefined;
+  }
+  if (missing.length > 0) {
+    throw new Error(`Mux is missing ${missing.join(", ")}`);
+  }
+  return {
+    tokenId: env.MUX_TOKEN_ID!,
+    tokenSecret: env.MUX_TOKEN_SECRET!,
+    signingKeyId: env.MUX_SIGNING_KEY_ID!,
+    signingKey: env.MUX_SIGNING_KEY!,
+    ...(env.MUX_CORS_ORIGIN ? { corsOrigin: env.MUX_CORS_ORIGIN } : {}),
+    ...(env.MUX_UPLOAD_EXPIRY ? { uploadExpirySeconds: Number(env.MUX_UPLOAD_EXPIRY) } : {}),
+    ...(env.MUX_WEBHOOK_SECRET ? { webhookSecret: env.MUX_WEBHOOK_SECRET } : {}),
+  };
+}
+```
+
+Pass the host to the container in `main.ts`, beside the adapters you already have. `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead.
+
+```ts title="main.ts"
+import { MuxVideoHost } from "@headless-lms/adapter-video-mux";
+import { loadMuxConfig } from "./config.js";
+
+const mux = loadMuxConfig();
+
+const container = await createContainer(config, {
+  adapters: {
+    storage: new MinioStorageAdapter(storageConfig),
+    video: mux && new MuxVideoHost(mux),
+  },
+});
+await container.assets.auditVideoHosts();
+```
+
+## Set up the provider
+
+1. Create a signing key, once, in the Mux dashboard under Settings, Signing Keys. Or call the API with a temporary access token that has the System write permission, and delete that token afterwards:
+
+   ```sh
+   curl -X POST https://api.mux.com/system/v1/signing-keys \
+     -u "$TEMPORARY_TOKEN_ID:$TEMPORARY_TOKEN_SECRET"
+   ```
+
+   Set `MUX_SIGNING_KEY_ID` to the key's id (`data.id`) and `MUX_SIGNING_KEY` to its base64-encoded private key (`data.private_key`), not a decoded PEM.
+
+2. Create the access token the server runs with, with read and write on Mux Video and no System permission. Set `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET`.
+3. Set `MUX_CORS_ORIGIN` to the origin of the app that uploads, such as `https://admin.example.com`, or leave it as `*`.
+
+## Notifications
+
+Notifications are optional. They make a video move on as soon as Mux has finished with it. Without them the [refresh job](/docs/video-hosting#the-refresh-job) asks Mux about a processing video every minute for its first 30 minutes, and every five minutes after that.
+
+In the Mux dashboard, add your API's route `POST /api/video-hosts/mux/notifications` as a webhook, such as `https://api.example.com/api/video-hosts/mux/notifications`, and set `MUX_WEBHOOK_SECRET` to its signing secret.
+
+## Upload from a frontend
+
+```sh
+pnpm add @headless-lms/video-upload-mux
+```
+
+Send a ticket whose `protocol` is `put` with your own PUT: images, documents, `asFile` videos and videos for a download or an event get one on every deployment. Give only the other tickets to `upload`. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
+
+```ts
+import { upload } from "@headless-lms/video-upload-mux";
+
+if (ticket.protocol === "put") {
+  const response = await fetch(ticket.uploadUrl, {
+    method: ticket.method,
+    headers: ticket.headers,
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(`Upload failed with ${response.status}`);
+  }
+} else {
+  await upload(file, ticket, { onProgress });
+}
+```
+
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
+
+## Limits
+
+- **No percent.** Mux reports no encoding percent, so a video on this host raises no `asset.processing.progressed` event.
+- **No stored size.** The asset keeps the size declared when the upload was registered.
+- **Link lifetime.** Mux says a playback token should expire later than now plus the length of the video. Links live for `DELIVERY_URL_EXPIRY`, six hours by default. A shorter value than your longest video breaks its playback.
+- **Resuming.** After a failed chunk the upload package reads how much Mux holds from the `Range` header of Mux's answer, so Mux's CORS answer has to expose `Range`. Without it the package starts again from the first byte after a failed chunk.
+- **Usage window.** Mux serves delivery usage up to twelve hours before the request and no later. The daily run at 14:00 UTC reports the day before.
+- **Usage run time.** The run reads the account's delivery usage page by page and has 10 minutes. When the last page is not read in that time, the run has no Mux figure for any org, because every sum would be partial.
+- **Usage permission.** Reading delivery usage with a token that has only Mux Video read and write has not been tried against a real Mux account. A refusal shows in the API's log, and `deliveredSeconds` is null.
+
+## Cost
+
+Minutes delivered, by resolution, above the free monthly allowance drive the bill; see [pricing](/docs/video-hosting/pricing).
