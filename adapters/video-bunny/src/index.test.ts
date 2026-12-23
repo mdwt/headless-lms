@@ -1144,4 +1144,79 @@ describe("BunnyStreamVideoHost usage", () => {
       vi.useRealTimers();
     }
   });
+
+  const fatalAnswers: Record<string, { answer: () => Response; error: string }> = {
+    "a 403": { answer: () => new Response(null, { status: 403 }), error: "answered 403" },
+    "a 403 whose body never ends": {
+      answer: () => new Response(new ReadableStream(), { status: 403 }),
+      error: "answered 403",
+    },
+    "a 400": { answer: () => new Response(null, { status: 400 }), error: "answered 400" },
+    "a body that is not JSON": { answer: () => new Response("<html>"), error: "JSON" },
+    "an unknown watch time key": {
+      answer: () => json({ watchTimeChart: { "30/09/2026": 10 } }),
+      error: "30/09/2026",
+    },
+  };
+
+  async function fatalOnLastAttempt(videos: number, holder: number, answer: () => Response) {
+    const sent: number[] = [];
+    let respond = () => {};
+    const bunny = fakeBunny();
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep: async () => {},
+      requestTimeoutMs: 1000,
+      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        const guid = statisticsGuid(new URL(String(input)));
+        if (guid === undefined) {
+          return bunny.fetch(input, init);
+        }
+        sent.push(guid);
+        if (guid === holder && sent.filter((other) => other === guid).length === 2) {
+          await new Promise<void>((resolve) => (respond = resolve));
+          return answer();
+        }
+        return guid <= 9 || guid >= holder
+          ? new Response(null, { status: 500 })
+          : bunny.fetch(input, init);
+      }) as typeof fetch,
+    });
+    const collection = bunny.addCollection("org_1", 100);
+    for (let i = 0; i < videos; i += 1) {
+      bunny.addVideo({ collectionId: collection.guid });
+    }
+    const usage = host.usage({ orgIds: ["org_1"], ...period });
+    usage.catch(() => {});
+    await vi.waitFor(() => expect(sent.filter((guid) => guid === holder)).toHaveLength(2));
+    for (let i = 0; i < 20; i += 1) {
+      await settled();
+    }
+    return { sent, usage, respond: () => respond() };
+  }
+
+  for (const [name, { answer, error }] of Object.entries(fatalAnswers)) {
+    it(`sends no waiting retry after ${name} on a last attempt`, async () => {
+      const { sent, usage, respond } = await fatalOnLastAttempt(22, 21, answer);
+      expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
+
+      respond();
+      await expect(usage).rejects.toThrow(error);
+      await settled();
+
+      expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
+      expect(sent.filter((guid) => guid === 22)).toHaveLength(1);
+    });
+
+    it(`starts no waiting video after ${name} on a last attempt`, async () => {
+      const { sent, usage, respond } = await fatalOnLastAttempt(30, 11, answer);
+      expect(sent).toHaveLength(9 * 2 + 1 + 2);
+
+      respond();
+      await expect(usage).rejects.toThrow(error);
+      await settled();
+
+      expect(sent).toHaveLength(9 * 2 + 1 + 2);
+      expect(Math.max(...sent)).toBe(11);
+    });
+  }
 });

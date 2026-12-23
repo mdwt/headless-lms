@@ -56,6 +56,13 @@ interface Read {
   budget?: ReadBudget;
 }
 
+interface Judge<T> {
+  status: (response: Response) => T | undefined;
+  body: (response: Response, text: string) => T;
+}
+
+type Verdict<T> = { value: T } | { busy: Response } | { fatal: unknown };
+
 const PAGE_SIZE = 1000;
 const STATISTICS_IN_FLIGHT = 5;
 const THROTTLE_RETRIES = 5;
@@ -266,7 +273,6 @@ export class BunnyStreamVideoHost implements VideoHost {
         } catch (error) {
           figures.unread = true;
           if (!(error instanceof ReadFailed)) {
-            budget.stop();
             throw error;
           }
         } finally {
@@ -295,29 +301,26 @@ export class BunnyStreamVideoHost implements VideoHost {
     );
   }
 
-  private async watchedSeconds(guid: string, from: Date, to: Date, read: Read): Promise<number> {
+  private watchedSeconds(guid: string, from: Date, to: Date, read: Read): Promise<number> {
     const query = new URLSearchParams({
       videoGuid: guid,
       dateFrom: from.toISOString(),
       dateTo: to.toISOString(),
     });
-    const response = await this.throttled(`/statistics?${query}`, read);
-    if (response.status === 404) {
-      return 0;
-    }
-    const { watchTimeChart } = (await this.ok(response).json()) as {
-      watchTimeChart?: Record<string, number> | null;
-    };
     const firstDay = from.toISOString().slice(0, 10);
-    return Object.entries(watchTimeChart ?? {})
-      .filter(([bucket]) => {
-        if (!/^\d{4}-\d{2}-\d{2}/.test(bucket)) {
-          throw new Error(`Bunny Stream answered the unknown watch time key ${bucket}`);
-        }
-        const day = bucket.slice(0, 10);
-        return day >= firstDay && Date.parse(`${day}T00:00:00Z`) < to.getTime();
-      })
-      .reduce((total, [, seconds]) => total + seconds, 0);
+    const sum = (body: unknown) => {
+      const { watchTimeChart } = body as { watchTimeChart?: Record<string, number> | null };
+      return Object.entries(watchTimeChart ?? {})
+        .filter(([bucket]) => {
+          if (!/^\d{4}-\d{2}-\d{2}/.test(bucket)) {
+            throw new Error(`Bunny Stream answered the unknown watch time key ${bucket}`);
+          }
+          const day = bucket.slice(0, 10);
+          return day >= firstDay && Date.parse(`${day}T00:00:00Z`) < to.getTime();
+        })
+        .reduce((total, [, seconds]) => total + seconds, 0);
+    };
+    return this.throttled(`/statistics?${query}`, read, sum, 0);
   }
 
   private async collectionFor(orgId: string): Promise<string> {
@@ -348,24 +351,56 @@ export class BunnyStreamVideoHost implements VideoHost {
         itemsPerPage: String(PAGE_SIZE),
         ...filter,
       });
-      const response = await this.throttled(`${path}?${query}`, read);
-      const { items, totalItems } = (await this.ok(response).json()) as Page<T>;
-      for (const item of items ?? []) {
+      const { items, totalItems } = await this.throttled(`${path}?${query}`, read, (body) => {
+        const { items, totalItems } = body as Page<T>;
+        return { items: items ?? [], totalItems };
+      });
+      for (const item of items) {
         if (!yielded.has(item.guid)) {
           yielded.add(item.guid);
           yield item;
         }
       }
-      seen += items?.length ?? 0;
-      if (!items?.length || seen >= totalItems) {
+      seen += items.length;
+      if (items.length === 0 || seen >= totalItems) {
         return;
       }
     }
   }
 
-  private async throttled(path: string, read: Read): Promise<Response> {
+  private async throttled<T>(
+    path: string,
+    read: Read,
+    parse: (body: unknown) => T,
+    missing?: T,
+  ): Promise<T> {
     const { operation, deadline, budget } = read;
     const failuresBefore = budget?.failures ?? 0;
+    const orFatal = <R>(judge: () => R): R | { fatal: unknown } => {
+      try {
+        return judge();
+      } catch (error) {
+        budget?.stop();
+        return { fatal: error };
+      }
+    };
+    const judge: Judge<Verdict<T>> = {
+      status: (response) =>
+        orFatal(() => {
+          if (response.status === 429 || (budget && response.status >= 500)) {
+            return { busy: response };
+          }
+          if (response.status === 404 && missing !== undefined) {
+            return { value: missing };
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(`Bunny Stream answered ${response.status}: ${operation}`);
+          }
+          this.ok(response);
+          return undefined;
+        }),
+      body: (_, text) => orFatal(() => ({ value: parse(JSON.parse(text)) })),
+    };
     let throttles = 0;
     let retried = false;
     let lastAttempt = false;
@@ -381,9 +416,9 @@ export class BunnyStreamVideoHost implements VideoHost {
           }
           lastAttempt = true;
         }
-        let response: Response;
+        let verdict: Verdict<T>;
         try {
-          response = await this.request(operation, "GET", path);
+          verdict = await this.exchange(operation, "GET", path, judge);
         } catch (error) {
           if (!budget) {
             throw error;
@@ -395,28 +430,34 @@ export class BunnyStreamVideoHost implements VideoHost {
           await this.pause(RETRY_WAIT_MS, read);
           continue;
         }
-        if (response.status === 401 || response.status === 403) {
-          throw new Error(`Bunny Stream answered ${response.status}: ${operation}`);
+        if ("fatal" in verdict) {
+          throw verdict.fatal;
         }
-        if (response.status === 429) {
-          if (throttles < THROTTLE_RETRIES) {
-            const after = Number(response.headers.get("Retry-After"));
-            const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** throttles;
-            throttles += 1;
-            await this.pause(wait, read);
-            continue;
-          }
-        } else if (response.status >= 500 && budget && !retried) {
+        if ("value" in verdict) {
+          budget?.answered(failuresBefore);
+          return verdict.value;
+        }
+        const { status, headers } = verdict.busy;
+        if (status === 429 && throttles < THROTTLE_RETRIES) {
+          const after = Number(headers.get("Retry-After"));
+          const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** throttles;
+          throttles += 1;
+          await this.pause(wait, read);
+          continue;
+        }
+        if (status !== 429 && !retried) {
           retried = true;
           await this.pause(RETRY_WAIT_MS, read);
           continue;
         }
-        if (budget && (response.status === 429 || response.status >= 500)) {
-          throw budget.fail(new Error(`Bunny Stream answered ${response.status}`));
-        }
-        budget?.answered(failuresBefore);
-        return response;
+        const refused = new Error(`Bunny Stream answered ${status}`);
+        throw budget ? budget.fail(refused) : refused;
       }
+    } catch (error) {
+      if (!(error instanceof ReadFailed || error instanceof ReadStopped)) {
+        budget?.stop();
+      }
+      throw error;
     } finally {
       if (lastAttempt) {
         budget?.endLastAttempt();
@@ -436,12 +477,26 @@ export class BunnyStreamVideoHost implements VideoHost {
     return (await this.ok(await this.request(operation, "POST", path, body)).json()) as T;
   }
 
-  private async request(
+  private request(
     operation: string,
     method: string,
     path: string,
     body?: unknown,
   ): Promise<Response> {
+    const whole: Judge<Response> = {
+      status: () => undefined,
+      body: ({ status, headers }, text) => new Response(text || null, { status, headers }),
+    };
+    return this.exchange(operation, method, path, whole, body);
+  }
+
+  private async exchange<T>(
+    operation: string,
+    method: string,
+    path: string,
+    judge: Judge<T>,
+    body?: unknown,
+  ): Promise<T> {
     const url = `${this.apiBaseUrl}/library/${encodeURIComponent(this.config.libraryId)}${path}`;
     const signal = AbortSignal.timeout(this.requestTimeoutMs);
     try {
@@ -455,11 +510,12 @@ export class BunnyStreamVideoHost implements VideoHost {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal,
       });
-      const answer = await response.text();
-      return new Response(answer || null, {
-        status: response.status,
-        headers: response.headers,
-      });
+      const judged = judge.status(response);
+      if (judged !== undefined) {
+        response.body?.cancel().catch(() => {});
+        return judged;
+      }
+      return judge.body(response, await response.text());
     } catch (error) {
       if (signal.aborted) {
         const seconds = this.requestTimeoutMs / 1000;
