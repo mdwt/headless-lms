@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
+const adminSrc = r("./apps/admin/src/");
+
 export default defineConfig({
   resolve: {
     alias: [
@@ -137,6 +139,15 @@ export default defineConfig({
       {
         find: /^@headless-lms\/core\/([a-z-]+)$/,
         replacement: r("./packages/core/src/$1/index.ts"),
+      },
+      {
+        find: /^@\//,
+        replacement: adminSrc,
+        customResolver(source, importer, options) {
+          return importer?.startsWith(adminSrc)
+            ? this.resolve(source, importer, { ...options, skipSelf: true })
+            : null;
+        },
       },
     ],
   },
