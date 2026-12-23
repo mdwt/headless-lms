@@ -16,7 +16,7 @@ It needs the [S3 storage adapter](/docs/adapters/storage/s3) (`STORAGE_ADAPTER=s
 | Ready      | On confirm, or from the [refresh job](/docs/video-hosting#the-refresh-job), the server starts a MediaConvert job and then asks for its state. A notification does the same. MediaConvert reports a percent. |
 | `delivery` | `hls`. The server signs a token with your token secret and puts it in the path of the link. A CloudFront function checks it on every request.                                                               |
 | File       | The uploaded original stays in the bucket, so the video is [downloadable](/docs/video-hosting#downloads).                                                                                                   |
-| Usage      | No provider figures.                                                                                                                                                                                        |
+| Usage      | `provider.deliveredSeconds`, `provider.storedSeconds` and `provider.storedBytes` are null.                                                                                                                  |
 
 The originals and the encoded files of an org are under `org/<orgId>/video/<assetId>/`, and each job carries the org id and the asset id.
 
@@ -171,29 +171,53 @@ Replace `your-bucket`, `<account>` and the ids with your own.
    }
    ```
 
-4. **The distribution.** Create a CloudFront distribution with the bucket as its origin and origin access control. Do not let it read the bucket yet.
+4. **The token secret.** Generate at least 32 random bytes, for example with `openssl rand -base64 48`, and set them as `AWS_MEDIACONVERT_TOKEN_SECRET`. Every viewer holds a token signed with this secret and can guess at it offline, and a guessed secret opens the videos of every org.
 
-5. **The token secret.** Generate at least 32 random bytes, for example with `openssl rand -base64 48`, and set them as `AWS_MEDIACONVERT_TOKEN_SECRET`. Every viewer holds a token signed with this secret and can guess at it offline, and a guessed secret opens the videos of every org.
+5. **The token function.** Create a CloudFront KeyValueStore and put the secret in it under the key `video-token-secret`. Create a CloudFront function with the runtime `cloudfront-js-2.0`, associate the KeyValueStore with it, paste in [`cloudfront/viewer-request.js`](https://github.com/mdwt/headless-lms/blob/main/adapters/video-mediaconvert/cloudfront/viewer-request.js) from the adapter package, and publish it. To change the secret, update the KeyValueStore and the variable together; links signed with the old secret stop working.
 
-6. **The token function.** Create a CloudFront KeyValueStore and put the secret in it under the key `video-token-secret`. Create a CloudFront function with the runtime `cloudfront-js-2.0`, associate the KeyValueStore with it, paste in [`cloudfront/viewer-request.js`](https://github.com/mdwt/headless-lms/blob/main/adapters/video-mediaconvert/cloudfront/viewer-request.js) from the adapter package, and publish it. To change the secret, update the KeyValueStore and the variable together; links signed with the old secret stop working.
+6. **The distribution.** Follow the one case that fits your deployment. Both use the `/v/*` behavior of step 7.
 
-7. **The default behavior.** It reads the same bucket, so an open one serves every video without a token. Put the token function on its **viewer request** event, which answers 401 to every path outside `/v/`, or restrict viewer access to a key group, as the S3 storage page's [CloudFront setup](/docs/adapters/storage/s3#serving-through-cloudfront) does.
+   **Storage is already served through CloudFront** (`STORAGE_CLOUDFRONT_URL` is set). Use that distribution and create no new one.
+   - Leave its default behavior as it is, with its key group. Do not put the token function on it: the function answers 401 to every path outside `/v/`, so every signed file link would fail.
+   - Add the `/v/*` behavior.
+   - The bucket policy already lets this distribution read the bucket, so leave the policy as it is.
+   - Set `AWS_MEDIACONVERT_CDN_URL` to the distribution's domain or your alias, followed by `/v`.
 
-8. **The `/v/*` behavior.** Add it with:
+   **Storage is not served through CloudFront.**
+   1. Create a distribution with the bucket as its origin and origin access control. Do not let it read the bucket yet.
+   2. Put the token function on the **viewer request** event of the default behavior. That behavior reads the same bucket, so an open one serves every video without a token.
+   3. Add the `/v/*` behavior.
+   4. Let the distribution read the bucket: add this statement to the `Statement` array of the bucket policy, and keep every statement that is already there, such as the one for `public/*`. If the bucket has no policy, create one with this statement.
+
+      ```json
+      {
+        "Effect": "Allow",
+        "Principal": { "Service": "cloudfront.amazonaws.com" },
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::your-bucket/*",
+        "Condition": {
+          "StringEquals": {
+            "AWS:SourceArn": "arn:aws:cloudfront::<account>:distribution/<distribution-id>"
+          }
+        }
+      }
+      ```
+
+   5. Set `AWS_MEDIACONVERT_CDN_URL` to the distribution's domain or your alias, followed by `/v`.
+
+7. **The `/v/*` behavior.** Its origin is the bucket, with:
    - the allowed methods `GET` and `HEAD`
    - the managed cache policy `CachingOptimized`
    - the token function on the **viewer request** event
    - a response headers policy with CORS on, which allows `GET` and `HEAD` from the origins of your apps, such as `https://learn.example.com`. Without it no browser plays the stream.
 
-9. **Let the distribution read the bucket**, and only that distribution. The [bucket policy](/docs/adapters/storage/s3#serving-through-cloudfront) is on the S3 storage page. Set `AWS_MEDIACONVERT_CDN_URL` to the distribution's domain or your alias, followed by `/v`.
+8. **Check that the default behavior serves nothing from the bucket without a signature.** Take the playback link of a video that plays, `https://media.example.com/v/<token>/org/…/hls/index.m3u8`, and request it without `/v/<token>`:
 
-10. **Check that the default behavior serves nothing from the bucket.** Take the playback link of a video that plays, `https://media.example.com/v/<token>/org/…/hls/index.m3u8`, and request it without `/v/<token>`:
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' https://media.example.com/org/…/hls/index.m3u8
+   ```
 
-    ```sh
-    curl -s -o /dev/null -w '%{http_code}\n' https://media.example.com/org/…/hls/index.m3u8
-    ```
-
-    It must print 401 or 403. If it prints 200, everyone can watch every video.
+   It must print 401 where the token function is on the default behavior, or 403 where a key group restricts it. If it prints 200, everyone can watch every video.
 
 ## Notifications
 
@@ -259,15 +283,23 @@ The lookup of a running job ends after 10 seconds. Under heavy throttling, or on
 
 ## When a video stays waiting
 
-A video that does not start processing after its upload has a line in the API's log that begins with one of these, followed by the call it came from:
+For a video that does not start processing after its upload, the API's log holds a `video not refreshed` line with the reason in its `error` field. The admin sees no reason. When MediaConvert is the cause, the error begins with one of these, followed by the call it came from:
 
 - `MediaConvert refused`, with AWS's own message
 - `MediaConvert timed out`
 - `MediaConvert's request rate was exceeded`
 
-The admin sees no reason, only the log has it. The video recovers by itself once the role, the queue or the job template is corrected, because the refresh job asks again every 15 minutes.
+A storage permission error or a job template that does not exist reads differently, so read the whole error. The video recovers by itself once the role, the queue or the job template is corrected, because the refresh job asks again every 15 minutes.
 
-A delete removes the video's files whatever happens, and nothing asks again, so an error is logged once. It says so when the job was still running, when a running job could not be ruled out, or when AWS did not say how a known job stands. Such a job may write output back. Once it has ended, delete the folder `org/<orgId>/video/<assetId>/` by hand.
+### What a delete can leave behind
+
+A delete removes the video's files whatever MediaConvert answers. It logs an error only when something may be left behind, and it logs it once, because nothing asks again:
+
+- A job is still running, or AWS did not say how a job stands. The error names each job that may still run.
+- The lookup of the video's job failed or ended before it had read every job. The error says that a running job could not be ruled out.
+- Object storage itself fails. The files stay, and the error says so.
+
+A job that is still running may write output back. Once it has ended, delete the folder `org/<orgId>/video/<assetId>/` by hand.
 
 ## Cost
 

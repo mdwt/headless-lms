@@ -14,7 +14,7 @@ description: Upload, encode and play course videos on Mux.
 | Ready      | The server asks Mux for the state of the upload or the asset, on confirm, from the [refresh job](/docs/video-hosting#the-refresh-job) and after a notification. Mux reports no percent encoded. |
 | `delivery` | `hls`. The server signs each link itself with your signing key. Every video gets a signed playback policy.                                                                                      |
 | File       | None. A video on this host is [not downloadable](/docs/video-hosting#downloads).                                                                                                                |
-| Usage      | `deliveredSeconds` for each org. `storedSeconds` and `storedBytes` are null.                                                                                                                    |
+| Usage      | `provider.deliveredSeconds` for each org. `provider.storedSeconds` and `provider.storedBytes` are null.                                                                                         |
 
 Each Mux asset carries its org as `meta.creator_id`, its asset id as `meta.external_id`, and `<orgId>:<assetId>` as `passthrough`.
 
@@ -69,33 +69,35 @@ export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig |
 }
 ```
 
-Pass the host to the container in `main.ts`, beside the adapters you already have. `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead.
+In `main.ts`, add the imports and load the config above the call to `createContainer`:
 
 ```ts title="main.ts"
 import { MuxVideoHost } from "@headless-lms/adapter-video-mux";
 import { loadMuxConfig } from "./config.js";
 
 const mux = loadMuxConfig();
-
-const container = await createContainer(config, {
-  adapters: {
-    storage: new MinioStorageAdapter(storageConfig),
-    video: mux && new MuxVideoHost(mux),
-  },
-});
-await container.assets.auditVideoHosts();
 ```
+
+Then add this line to the `adapters` of that call, beside `storage`:
+
+```ts title="main.ts"
+video: mux && new MuxVideoHost(mux),
+```
+
+`video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
 ## Set up the provider
 
-1. Create a signing key, once, in the Mux dashboard under Settings, Signing Keys. Or call the API with a temporary access token that has the System write permission, and delete that token afterwards:
+1. Create a signing key, once, in the Mux dashboard under Settings, Signing Keys. Set `MUX_SIGNING_KEY_ID` to its id and `MUX_SIGNING_KEY` to the base64 private key the dashboard shows. Copy that value and not the contents of the downloaded `.pem` file, which the server refuses.
+
+   Or call the API with a temporary access token that has the System write permission, and delete that token afterwards:
 
    ```sh
    curl -X POST https://api.mux.com/system/v1/signing-keys \
      -u "$TEMPORARY_TOKEN_ID:$TEMPORARY_TOKEN_SECRET"
    ```
 
-   Set `MUX_SIGNING_KEY_ID` to the key's id (`data.id`) and `MUX_SIGNING_KEY` to its base64-encoded private key (`data.private_key`), not a decoded PEM.
+   From this call, set `MUX_SIGNING_KEY_ID` to the key's id (`data.id`) and `MUX_SIGNING_KEY` to its base64-encoded private key (`data.private_key`), not a decoded PEM.
 
 2. Create the access token the server runs with, with read and write on Mux Video and no System permission. Set `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET`.
 3. Set `MUX_CORS_ORIGIN` to the origin of the app that uploads, such as `https://admin.example.com`, or leave it as `*`.
@@ -141,7 +143,7 @@ After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/co
 - **Resuming.** After a failed chunk the upload package reads how much Mux holds from the `Range` header of Mux's answer, so Mux's CORS answer has to expose `Range`. Without it the package starts again from the first byte after a failed chunk.
 - **Usage window.** Mux serves delivery usage up to twelve hours before the request and no later. The daily run at 14:00 UTC reports the day before.
 - **Usage run time.** The run reads the account's delivery usage page by page and has 10 minutes. When the last page is not read in that time, the run has no Mux figure for any org, because every sum would be partial.
-- **Usage permission.** Reading delivery usage with a token that has only Mux Video read and write has not been tried against a real Mux account. A refusal shows in the API's log, and `deliveredSeconds` is null.
+- **Usage permission.** Reading delivery usage with a token that has only Mux Video read and write has not been tried against a real Mux account. A refusal shows in the API's log, and `provider.deliveredSeconds` is null.
 
 ## Cost
 

@@ -25,7 +25,7 @@ The reference installation (`apps/api`) wires it when `STORAGE_ADAPTER=s3`. When
 
 The adapter never creates a bucket or changes its policy. Create the bucket once, in the console, with the CLI or with your infrastructure code.
 
-1. Let anyone read `public/*` and nothing else, either with this bucket policy (turn off "Block public access to buckets and objects granted through new public bucket policies" for this bucket only), or by keeping the bucket private and serving `public/*` through CloudFront, as below.
+1. Let anyone read `public/*` and nothing else, either with the bucket policy below, or by keeping the bucket private and serving `public/*` through CloudFront, as below.
 
    ```json
    {
@@ -40,6 +40,8 @@ The adapter never creates a bucket or changes its policy. Create the bucket once
      ]
    }
    ```
+
+   S3 [Block Public Access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html) is on for a new bucket. For the policy to work, turn off two of its settings for this bucket: `BlockPublicPolicy` ("Block public access to buckets and objects granted through new public bucket or access point policies") and `RestrictPublicBuckets` ("Block public and cross-account access to buckets and objects through any public bucket or access point policies"). With the second one on, S3 accepts the policy and anonymous reads of `public/*` still get 403. The Block Public Access settings of the account, and of the organization if it has one, must allow this too. Leave the two ACL settings on.
 
    Set `STORAGE_PUBLIC_URL` to the origin that serves `public/*`. Public copies are written with `Cache-Control: public, max-age=31536000, immutable`, and a new image is a new key.
 
@@ -94,20 +96,20 @@ Every private file is served with `Cache-Control: public, max-age=31536000, immu
 
 These are the variables the reference installation (`apps/api`) maps to the adapter's config, with `STORAGE_ADAPTER=s3`. Values are trimmed, an empty value counts as unset, and a missing or invalid one stops the server at startup with the variable's name. `STORAGE_PORT` and `STORAGE_USE_SSL` are not read.
 
-| Variable                         | Required | Maps to                 | Notes                                                                                          |
-| -------------------------------- | -------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| `STORAGE_ADAPTER`                | yes      |                         | `s3`. The default is `minio`.                                                                  |
-| `STORAGE_REGION`                 | yes      | `region`                | The bucket's region.                                                                           |
-| `STORAGE_BUCKET`                 | yes      | `bucket`                | Must exist.                                                                                    |
-| `STORAGE_ACCESS_KEY`             | no       | `accessKeyId`           | Set both keys or neither. Neither means the default AWS credential chain.                      |
-| `STORAGE_SECRET_KEY`             | no       | `secretAccessKey`       | See above.                                                                                     |
-| `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                   |
-| `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                          |
-| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.        |
-| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`. Required unless `STORAGE_CLOUDFRONT_URL` is set.                    |
-| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution in front of the bucket. Set all three CloudFront variables or none. |
-| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                  |
-| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | PEM private key; `\n` may stand for newlines.                                                  |
+| Variable                         | Required | Maps to                 | Notes                                                                                                     |
+| -------------------------------- | -------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `STORAGE_ADAPTER`                | yes      |                         | `s3`. The default is `minio`.                                                                             |
+| `STORAGE_REGION`                 | yes      | `region`                | The bucket's region.                                                                                      |
+| `STORAGE_BUCKET`                 | yes      | `bucket`                | Must exist.                                                                                               |
+| `STORAGE_ACCESS_KEY`             | no       | `accessKeyId`           | Set both keys or neither. Neither means the default AWS credential chain.                                 |
+| `STORAGE_SECRET_KEY`             | no       | `secretAccessKey`       | See above.                                                                                                |
+| `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                              |
+| `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                                     |
+| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.                   |
+| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`, a full `http` or `https` URL. Required unless `STORAGE_CLOUDFRONT_URL` is set. |
+| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.     |
+| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                             |
+| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | PEM private key, not base64-encoded, with its line breaks or `\n` in their place.                         |
 
 ## S3-compatible stores
 

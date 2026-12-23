@@ -14,7 +14,7 @@ description: Upload, encode and play course videos on Cloudflare Stream.
 | Ready      | The server asks Cloudflare for the video's state, on confirm, from the [refresh job](/docs/video-hosting#the-refresh-job) and after a notification. Cloudflare reports a percent encoded. |
 | `delivery` | `hls`. The server signs each link itself with your signing key. Every video requires a signed link, so a video id alone plays nothing.                                                    |
 | File       | None. A video on this host is [not downloadable](/docs/video-hosting#downloads).                                                                                                          |
-| Usage      | `deliveredSeconds` and `storedSeconds` for each org. `storedBytes` is null.                                                                                                               |
+| Usage      | `provider.deliveredSeconds` and `provider.storedSeconds` for each org. `provider.storedBytes` is null.                                                                                    |
 
 Each video carries its org as Cloudflare's `creator` and `<orgId>/<assetId>` as its name.
 
@@ -85,22 +85,22 @@ export function loadCloudflareStreamConfig(): CloudflareStreamConfig | undefined
 }
 ```
 
-Pass the host to the container in `main.ts`, beside the adapters you already have. `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead.
+In `main.ts`, add the imports and load the config above the call to `createContainer`:
 
 ```ts title="main.ts"
 import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare";
 import { loadCloudflareStreamConfig } from "./config.js";
 
 const cloudflare = loadCloudflareStreamConfig();
-
-const container = await createContainer(config, {
-  adapters: {
-    storage: new MinioStorageAdapter(storageConfig),
-    video: cloudflare && new CloudflareStreamVideoHost(cloudflare),
-  },
-});
-await container.assets.auditVideoHosts();
 ```
+
+Then add this line to the `adapters` of that call, beside `storage`:
+
+```ts title="main.ts"
+video: cloudflare && new CloudflareStreamVideoHost(cloudflare),
+```
+
+`video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
 ## Set up the provider
 
@@ -167,7 +167,7 @@ After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/co
 - **Longest video.** A video longer than that maximum fails with `ERR_DURATION_EXCEED_CONSTRAINT`.
 - **Link lifetime.** A playback link lives for `DELIVERY_URL_EXPIRY`, and for 24 hours at most.
 - **API allowance.** Cloudflare allows 1,200 API requests in five minutes, counted per user across all their tokens, and blocks every call for the next five minutes after that. Uploads, refreshes, deletions and the daily storage calls share the allowance; playback links use none of it. While Cloudflare is blocking, a new upload answers 503 and can be tried again.
-- **Stored minutes per org.** The daily usage run makes one storage call per org and at most 600 calls, so with more than 600 orgs on this host, the orgs past the first 600 get a null `storedSeconds` that day. The order changes each day. The run also stops these calls after 120 seconds, and when Cloudflare refuses the token or limits it.
+- **Stored minutes per org.** The daily usage run makes one storage call per org and at most 600 calls, so with more than 600 orgs on this host, the orgs past the first 600 get a null `provider.storedSeconds` that day. The order changes each day. The run also stops these calls after 120 seconds, and when Cloudflare refuses the token or limits it.
 - **Delivered minutes** are sampled by Cloudflare, so they can differ from the invoice.
 - **Deletions at Cloudflare.** Cloudflare sends no notification when a video is deleted there. A `ready` video deleted at Cloudflare stays `ready` and its link stops playing.
 
