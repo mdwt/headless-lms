@@ -519,7 +519,7 @@ const TRIGGERS: CatalogTrigger[] = [
     event: progressEvents.videoWatched,
     label: 'Video watched',
     category: 'Progress',
-    description: 'a student watched more of a video, at most once a minute',
+    description: 'a student watched more of a video, about once a minute',
   },
   {
     event: progressEvents.videoFinished,
