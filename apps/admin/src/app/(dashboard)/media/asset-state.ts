@@ -36,6 +36,13 @@ export function isVideo(asset: Pick<Asset, "kind">): boolean {
   return asset.kind === "video";
 }
 
+export function downloadNote(
+  asset: Pick<Asset, "kind" | "status" | "delivery" | "downloadUrl">,
+): string | null {
+  const isStreamed = isVideo(asset) && asset.status === "ready" && asset.delivery === "hls";
+  return isStreamed && !asset.downloadUrl ? "A streamed video has no file to download." : null;
+}
+
 export function showsFrame(asset: Pick<Asset, "kind" | "status" | "url" | "delivery">): boolean {
   return isVideo(asset) && isSelectable(asset) && asset.delivery === "file";
 }

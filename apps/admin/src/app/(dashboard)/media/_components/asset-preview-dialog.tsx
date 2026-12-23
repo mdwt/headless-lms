@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import dynamic from "next/dynamic";
+import { useId, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import {
   CircleAlert,
@@ -27,18 +26,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import { getAssetAction } from "../actions";
-import { copyLink, freshLink, openDownload } from "../asset-link";
-import { durationText, isSelectable, isVideo, pendingLabel } from "../asset-state";
+import { copyLink, freshLink, startDownload } from "../asset-link";
+import { downloadNote, durationText, isSelectable, isVideo, pendingLabel } from "../asset-state";
 import { AssetUses } from "./asset-uses";
+import { OpenedPreview } from "./opened-preview";
 import { PendingPreview } from "./pending-preview";
-
-const VideoPlayer = dynamic(() => import("./video-player").then((m) => m.VideoPlayer), {
-  ssr: false,
-  loading: () => <Skeleton className="aspect-video w-full rounded-md" />,
-});
 
 function isImage(a: Asset) {
   return a.contentType.startsWith("image/");
@@ -125,9 +119,10 @@ export function AssetPreviewDialog({
   onOpenChange: (open: boolean) => void;
   onDelete?: (asset: Asset) => void;
 }) {
-  const url = asset?.url ?? null;
   const [isDownloading, setIsDownloading] = useState(false);
   const duration = durationText(asset?.durationSeconds ?? null);
+  const note = asset && downloadNote(asset);
+  const noteId = useId();
 
   async function onCopyLink() {
     if (!asset) return;
@@ -144,7 +139,7 @@ export function AssetPreviewDialog({
     if (!asset) return;
     setIsDownloading(true);
     try {
-      openDownload(await freshLink(asset.id, "downloadUrl", getAssetAction), asset.filename);
+      startDownload(await freshLink(asset.id, "downloadUrl", getAssetAction));
     } catch (err) {
       unstable_rethrow(err);
       toast.error("Couldn't download file", { description: (err as Error).message });
@@ -167,21 +162,8 @@ export function AssetPreviewDialog({
           {asset && (
             <>
               <div className="grid min-h-56 place-items-center overflow-hidden rounded-lg bg-surface-2 p-2 outline-1 -outline-offset-1 outline-ink/5">
-                {isImage(asset) && url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={url}
-                    alt=""
-                    className="max-h-[45dvh] w-auto rounded-md object-contain"
-                  />
-                ) : isVideo(asset) && url && asset.delivery ? (
-                  <VideoPlayer
-                    key={asset.id}
-                    url={url}
-                    delivery={asset.delivery}
-                    contentType={asset.contentType}
-                    title={asset.filename}
-                  />
+                {asset.status === "ready" && (isImage(asset) || isVideo(asset)) ? (
+                  <OpenedPreview key={asset.id} asset={asset} />
                 ) : (
                   <EmptyPreview asset={asset} wasSent={wasSent} onChecked={onChecked} />
                 )}
@@ -218,7 +200,7 @@ export function AssetPreviewDialog({
           )}
         </div>
 
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter className="sm:items-start sm:justify-between">
           {asset && onDelete ? (
             <Button variant="destructive" size="sm" onClick={() => onDelete(asset)}>
               <Trash2 />
@@ -227,25 +209,33 @@ export function AssetPreviewDialog({
           ) : (
             <span />
           )}
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onCopyLink}
-              disabled={!asset || !isSelectable(asset)}
-            >
-              <Copy />
-              Copy link
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={onDownload}
-              disabled={!asset?.downloadUrl || isDownloading}
-            >
-              <Download />
-              Download
-            </Button>
+          <div className="flex flex-col gap-1.5 sm:items-end">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onCopyLink}
+                disabled={!asset || !isSelectable(asset)}
+              >
+                <Copy />
+                Copy link
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={onDownload}
+                disabled={!asset?.downloadUrl || isDownloading}
+                aria-describedby={note ? noteId : undefined}
+              >
+                <Download />
+                Download
+              </Button>
+            </div>
+            {note && (
+              <p id={noteId} className="text-sm text-pretty text-ink-3">
+                {note}
+              </p>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>

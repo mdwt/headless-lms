@@ -4,18 +4,37 @@ import type { Asset } from "@/lib/api/types";
 
 import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 
-export async function freshLink(
+const CANNOT_BE_OPENED = "This file can't be opened right now.";
+
+async function readAsset(
   id: string,
-  field: "url" | "downloadUrl",
   read: (id: string) => Promise<Asset | Refusal>,
-): Promise<string> {
+): Promise<Asset> {
   const asset = await read(id).catch((err: unknown): Refusal => {
     unstable_rethrow(err);
     return { refused: UNREACHABLE };
   });
   if (isRefusal(asset)) throw new Error(asset.refused);
-  const link = asset[field];
-  if (!link) throw new Error("This file can't be opened right now.");
+  return asset;
+}
+
+export async function freshAsset(
+  id: string,
+  read: (id: string) => Promise<Asset | Refusal>,
+): Promise<Asset & { url: string }> {
+  const asset = await readAsset(id, read);
+  const { url } = asset;
+  if (!url) throw new Error(CANNOT_BE_OPENED);
+  return { ...asset, url };
+}
+
+export async function freshLink(
+  id: string,
+  field: "url" | "downloadUrl",
+  read: (id: string) => Promise<Asset | Refusal>,
+): Promise<string> {
+  const link = (await readAsset(id, read))[field];
+  if (!link) throw new Error(CANNOT_BE_OPENED);
   return link;
 }
 
@@ -28,11 +47,12 @@ export async function copyLink(link: Promise<string>): Promise<void> {
   await Promise.all([link, navigator.clipboard.write([new ClipboardItem({ "text/plain": text })])]);
 }
 
-export function openDownload(url: string, filename: string): void {
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.target = "_blank";
-  anchor.rel = "noreferrer";
-  anchor.click();
+const DOWNLOAD_STARTED_AFTER = 60_000;
+
+export function startDownload(url: string): void {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = url;
+  document.body.append(frame);
+  setTimeout(() => frame.remove(), DOWNLOAD_STARTED_AFTER);
 }
