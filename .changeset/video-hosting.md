@@ -41,7 +41,7 @@ What changed in a project `create-headless-lms` scaffolds:
 
 What changed for an installation with its own container or database adapter:
 
-- `AssetsServiceImpl` takes `hosts` (the video hosts), `activeHost` (the id of the one new library videos go to), `uses` and `scheduler`.
+- `AssetsServiceImpl` takes `hosts` (the video hosts), `activeHost` (the id of the one new library videos go to) and `scheduler`.
 - `createAssetLinks` takes a third argument, `{ hosts, logger? }`.
 - `ProgressServiceImpl` takes `scheduler`.
 - `OrganizationServiceImpl` takes `videos`, the assets service's `LibraryVideos`. Deleting an organization reads its library videos first and schedules the job `assets.videos.remove`, which removes them at their hosts.
