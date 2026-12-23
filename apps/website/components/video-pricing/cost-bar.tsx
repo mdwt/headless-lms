@@ -1,12 +1,16 @@
 "use client";
 
 import { Tooltip } from "@base-ui/react/tooltip";
-import { chargesOf, drawnParts } from "@/lib/video-pricing/src/drawn-parts";
-import type { BackendEstimate } from "@/lib/video-pricing/src/model";
-import { cn } from "@/lib/utils";
-import { COST_PARTS, COVERED_FILL } from "./cost-parts";
+import { barOf } from "@/lib/video-pricing/src/bar";
 import { formatMoney } from "@/lib/video-pricing/src/format";
+import { COVERED_LABEL, partLabel } from "@/lib/video-pricing/src/labels";
+import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import type { CostScale } from "@/lib/video-pricing/src/scale";
+import { cn } from "@/lib/utils";
+import { COVERED_FILL, HATCH, PART_FILLS, PART_ORDER } from "./cost-parts";
+
+const CUT_END =
+  "mask-[linear-gradient(110deg,#000_calc(100%-14px),transparent_calc(100%-13.5px)_calc(100%-10.5px),#000_calc(100%-10px))]";
 
 export function Gridlines({ scale }: { scale: CostScale }) {
   return (
@@ -23,10 +27,8 @@ export function Gridlines({ scale }: { scale: CostScale }) {
 }
 
 export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale }) {
-  const total = row.total ?? 0;
-  const charges = chargesOf(row);
-  const drawn = drawnParts(row);
-  const parts = COST_PARTS.filter((part) => drawn.includes(part.id));
+  const { segments, length, cut } = barOf(row, scale);
+  const share = (amount: number) => `${(amount / length) * 100}%`;
 
   return (
     <Tooltip.Root>
@@ -37,18 +39,35 @@ export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale
         aria-hidden="true"
         className="relative flex h-7 w-full items-center"
       >
-        {total > 0 && (
+        {length > 0 && (
           <span
-            className="@container/bar block h-3.5 transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-            style={{ width: `max(${scale.position(total)}%, 3px)` }}
+            className={cn(
+              "@container/bar block h-3.5 transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+              cut && CUT_END,
+            )}
+            style={{ width: `max(${scale.position(length)}%, 3px)` }}
           >
-            <span className="flex h-full overflow-hidden rounded-r-[2px] @min-[0.75rem]/bar:gap-px @min-[1.5rem]/bar:gap-0.5 @min-[1.5rem]/bar:rounded-r-[4px]">
-              {parts.map((part) => (
+            <span
+              className={cn(
+                "relative block h-full overflow-hidden",
+                !cut && "rounded-r-[2px] @min-[1.5rem]/bar:rounded-r-[4px]",
+              )}
+            >
+              {segments.map(({ id, covered, from, to }, index) => (
                 <span
-                  key={part.id}
-                  className={cn("h-full min-w-px basis-0", part.fill)}
-                  style={{ flexGrow: Math.round((row.breakdown[part.id] / charges) * 10_000) }}
-                />
+                  key={`${id}-${covered}`}
+                  className="absolute inset-y-0 min-w-px"
+                  style={{ left: share(from), width: share(to - from) }}
+                >
+                  <span
+                    className={cn(
+                      "block h-full",
+                      index < segments.length - 1 && "w-[max(50%,calc(100%-2px))]",
+                      PART_FILLS[id],
+                      covered && HATCH,
+                    )}
+                  />
+                </span>
               ))}
             </span>
           </span>
@@ -76,13 +95,15 @@ export function CostBar({ row, scale }: { row: BackendEstimate; scale: CostScale
 }
 
 export function partsOf(row: BackendEstimate) {
-  const parts = COST_PARTS.filter(({ id }) => row.breakdown[id] !== 0).map((part) => {
-    const amount = row.breakdown[part.id];
+  const parts = PART_ORDER.filter((id) => row.breakdown[id] !== 0).map((id) => {
+    const amount = row.breakdown[id];
     return amount < 0
-      ? { ...part, amount, label: "Covered by the plan, after its fee", fill: COVERED_FILL }
-      : { ...part, amount };
+      ? { id, amount, label: COVERED_LABEL, fill: COVERED_FILL }
+      : { id, amount, label: partLabel(row, id), fill: PART_FILLS[id] };
   });
-  return parts.length > 0 ? parts : [{ ...COST_PARTS[0], amount: 0 }];
+  return parts.length > 0
+    ? parts
+    : [{ id: "storage", amount: 0, label: partLabel(row, "storage"), fill: PART_FILLS.storage }];
 }
 
 export function PartMark({ fill }: { fill: string }) {

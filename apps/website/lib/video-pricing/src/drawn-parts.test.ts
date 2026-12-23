@@ -26,8 +26,8 @@ describe("drawnParts", () => {
     expect(drawnFor("multi-tenant-platform").mediaconvert).toContain("requests");
   });
 
-  it("draws nothing for a total of zero or no published price", () => {
-    expect(drawnFor("solo-creator")["mux-basic"]).toEqual([]);
+  it("draws usage under a total of zero, and nothing without a published price", () => {
+    expect(drawnFor("solo-creator")["mux-basic"]).toEqual(["storage"]);
     const onPlan = drawnFor("multi-tenant-platform", { cloudFrontBilling: "flat-rate" });
     expect(onPlan["s3-cloudfront"]).toEqual([]);
   });

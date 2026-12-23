@@ -1,49 +1,47 @@
 import { estimate, type BackendEstimate, type BackendId, type PricingInputs } from "./model";
 
-export interface FlatRateOffer {
+export interface BillingOffer {
   id: BackendId;
   name: string;
-  plan: string;
+  billing: PricingInputs["cloudFrontBilling"];
+  plan: string | null;
   total: number;
 }
 
-export type FlatRateOffers = Partial<Record<BackendId, FlatRateOffer>>;
+export type BillingOffers = Partial<Record<BackendId, BillingOffer>>;
 
 export interface Headline {
   names: string[];
   total: number | null;
-  cheaperOnPlan: FlatRateOffer | null;
+  cheaperOffer: BillingOffer | null;
 }
 
 const CLOUDFRONT_ROWS: BackendId[] = ["s3-cloudfront", "mediaconvert"];
 
-export function flatRateOffers(inputs: PricingInputs, rows: BackendEstimate[]): FlatRateOffers {
-  const offers: FlatRateOffers = {};
-  if (inputs.cloudFrontBilling === "flat-rate") {
-    return offers;
-  }
-  const onPlans = estimate({ ...inputs, cloudFrontBilling: "flat-rate" });
-  for (const { id, name, plan, total } of onPlans) {
+export function billingOffers(inputs: PricingInputs, rows: BackendEstimate[]): BillingOffers {
+  const billing = inputs.cloudFrontBilling === "flat-rate" ? "pay-as-you-go" : "flat-rate";
+  const offers: BillingOffers = {};
+  for (const { id, name, plan, total } of estimate({ ...inputs, cloudFrontBilling: billing })) {
     const now = rows.find((row) => row.id === id)?.total ?? null;
-    if (CLOUDFRONT_ROWS.includes(id) && plan && total !== null && now !== null && total < now) {
-      offers[id] = { id, name, plan, total };
+    if (CLOUDFRONT_ROWS.includes(id) && total !== null && now !== null && total < now) {
+      offers[id] = { id, name, billing, plan, total };
     }
   }
   return offers;
 }
 
-export function headlineOf(rows: BackendEstimate[], offers: FlatRateOffers): Headline {
+export function headlineOf(rows: BackendEstimate[], offers: BillingOffers): Headline {
   const totals = rows.flatMap((row) => (row.total === null ? [] : [row.total]));
   const total = totals.length > 0 ? Math.min(...totals) : null;
   const best = rows
     .flatMap((row) => offers[row.id] ?? [])
-    .reduce<FlatRateOffer | null>(
+    .reduce<BillingOffer | null>(
       (lowest, offer) => (lowest === null || offer.total < lowest.total ? offer : lowest),
       null,
     );
   return {
     names: rows.filter((row) => row.total !== null && row.total === total).map((row) => row.name),
     total,
-    cheaperOnPlan: best && (total === null || best.total < total) ? best : null,
+    cheaperOffer: best && (total === null || best.total < total) ? best : null,
   };
 }

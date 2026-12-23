@@ -4,13 +4,19 @@ import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import type { FlatRateOffer } from "@/lib/video-pricing/src/headline";
-import type { BackendEstimate } from "@/lib/video-pricing/src/model";
+import { formatMoney, formatRate } from "@/lib/video-pricing/src/format";
+import type { BillingOffer } from "@/lib/video-pricing/src/headline";
+import {
+  BILLING_ACTIONS,
+  offerNote,
+  planLabel,
+  pricingPages,
+} from "@/lib/video-pricing/src/labels";
+import type { BackendEstimate, PricingInputs } from "@/lib/video-pricing/src/model";
+import type { CostScale } from "@/lib/video-pricing/src/scale";
 import { cn } from "@/lib/utils";
 import { CostBar, Gridlines, PartMark, partsOf } from "./cost-bar";
-import { planLabel, pricingPages } from "./cost-parts";
-import { formatMoney, formatRate } from "@/lib/video-pricing/src/format";
-import type { CostScale } from "@/lib/video-pricing/src/scale";
+import { HIT_AREA } from "./hit-area";
 
 export const ROW_GRID =
   "grid grid-cols-[minmax(0,1fr)_auto_1rem] gap-x-3 @2xl:grid-cols-[10.5rem_minmax(0,1fr)_max(5.75rem,var(--total-width))_max(4.5rem,var(--student-width))_max(5.25rem,var(--minutes-width))_1rem] @2xl:gap-x-4";
@@ -18,15 +24,15 @@ export const ROW_GRID =
 export function HostRow({
   row,
   scale,
-  flatRate,
+  billing,
   offer,
-  onUseFlatRate,
+  onUseOffer,
 }: {
   row: BackendEstimate;
   scale: CostScale;
-  flatRate: boolean;
-  offer: FlatRateOffer | null;
-  onUseFlatRate: () => void;
+  billing: PricingInputs["cloudFrontBilling"];
+  offer: BillingOffer | null;
+  onUseOffer: (offer: BillingOffer) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -38,7 +44,8 @@ export function HostRow({
     }
   }, [offer]);
 
-  const detail = offer ? `Flat rate: ${formatMoney(offer.total)}` : planLabel(row);
+  const plan = planLabel(row);
+  const note = offer && offerNote(offer);
 
   return (
     <li data-row={row.id} className="border-t border-line bg-background">
@@ -53,10 +60,20 @@ export function HostRow({
           <span className="min-w-0 @2xl:py-3">
             <span className="block text-[15px] leading-[1.35] font-medium text-foreground @2xl:text-[14px]">
               {row.name}
+              <span className="sr-only">, </span>
             </span>
-            {detail && (
-              <span className="mt-0.5 block text-[13px] leading-[1.4] text-muted-foreground tabular-nums @2xl:text-[12.5px]">
-                {detail}
+            {plan && (
+              <span className="mt-0.5 block text-[13px] leading-[1.4] text-muted-foreground @2xl:text-[12.5px]">
+                {plan}
+                <span className="sr-only">, </span>
+              </span>
+            )}
+            {note && (
+              <span
+                aria-hidden="true"
+                className="mt-0.5 block text-[13px] leading-[1.4] text-muted-foreground tabular-nums @2xl:text-[12.5px]"
+              >
+                {note.shown}
               </span>
             )}
           </span>
@@ -68,7 +85,7 @@ export function HostRow({
           ) : (
             <span className="text-right text-[17px] font-semibold text-foreground tabular-nums @2xl:col-start-3 @2xl:row-start-1 @2xl:text-[15px]">
               {formatMoney(row.total)}
-              <span className="sr-only"> a month</span>
+              <span className="sr-only"> a month, </span>
             </span>
           )}
 
@@ -95,6 +112,7 @@ export function HostRow({
               <span className="@2xl:col-start-4 @2xl:row-start-1 @2xl:text-right">
                 {formatRate(row.perStudent, row.total)}
                 <span className="@2xl:sr-only"> per student</span>
+                <span className="sr-only">, </span>
               </span>
               <span className="@2xl:col-start-5 @2xl:row-start-1 @2xl:text-right">
                 {formatRate(row.perThousandMinutesDelivered, row.total)}
@@ -102,16 +120,17 @@ export function HostRow({
               </span>
             </span>
           )}
+          {note && <span className="sr-only">. {note.spoken}</span>}
         </Collapsible.Trigger>
 
         <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
           <HostDetails
             row={row}
-            flatRate={flatRate}
+            billing={billing}
             offer={offer}
-            onUseFlatRate={() => {
+            onUseOffer={(chosen) => {
               returnFocus.current = true;
-              onUseFlatRate();
+              onUseOffer(chosen);
             }}
           />
         </Collapsible.Panel>
@@ -122,14 +141,14 @@ export function HostRow({
 
 function HostDetails({
   row,
-  flatRate,
+  billing,
   offer,
-  onUseFlatRate,
+  onUseOffer,
 }: {
   row: BackendEstimate;
-  flatRate: boolean;
-  offer: FlatRateOffer | null;
-  onUseFlatRate: () => void;
+  billing: PricingInputs["cloudFrontBilling"];
+  offer: BillingOffer | null;
+  onUseOffer: (offer: BillingOffer) => void;
 }) {
   return (
     <div className="mb-4 rounded-[12px] bg-surface-2 px-4 py-4 ring-1 ring-line ring-inset @2xl:px-5">
@@ -142,7 +161,7 @@ function HostDetails({
           <li key={part.id} className="flex items-center gap-2">
             <PartMark fill={part.fill} />
             {part.label}
-            <span className="font-medium text-foreground tabular-nums">
+            <span className="font-medium whitespace-nowrap text-foreground tabular-nums">
               {formatMoney(part.amount)}
             </span>
           </li>
@@ -182,33 +201,43 @@ function HostDetails({
 
       {offer && (
         <p className="mt-3 text-[13.5px] leading-[1.55] text-pretty text-body">
-          CloudFront&apos;s flat-rate {offer.plan} plan covers this traffic, for{" "}
-          {formatMoney(offer.total)} in all.{" "}
+          {offer.billing === "flat-rate"
+            ? `CloudFront's flat-rate ${offer.plan} plan covers this traffic, for ${formatMoney(offer.total)} in all.`
+            : `CloudFront pay as you go costs less for this traffic, ${formatMoney(offer.total)} in all.`}{" "}
           <button
             type="button"
-            onClick={onUseFlatRate}
-            className="cursor-pointer rounded-[4px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => onUseOffer(offer)}
+            className={cn(
+              HIT_AREA,
+              "cursor-pointer rounded-[4px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            )}
           >
-            Use flat-rate billing
+            {BILLING_ACTIONS[offer.billing]}
           </button>
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13.5px] font-medium">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13.5px] font-medium pointer-coarse:mt-7 pointer-coarse:gap-y-6.5">
         <Link
           href={row.docsPath}
           prefetch={false}
-          className="rounded-[4px] text-foreground underline decoration-line-strong underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            HIT_AREA,
+            "rounded-[4px] text-foreground underline decoration-line-strong underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          )}
         >
           Setup guide
         </Link>
-        {pricingPages(row.id, flatRate).map((page) => (
+        {pricingPages(row.id, billing).map((page) => (
           <a
             key={page.url}
             href={page.url}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex items-center gap-1 rounded-[4px] text-foreground underline decoration-line-strong underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              HIT_AREA,
+              "inline-flex items-center gap-1 rounded-[4px] text-foreground underline decoration-line-strong underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            )}
           >
             {page.label}
             <ArrowUpRight aria-hidden="true" className="size-3.5 text-muted-foreground" />

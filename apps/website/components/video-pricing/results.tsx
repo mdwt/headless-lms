@@ -2,15 +2,16 @@
 
 import { useId, useRef, type CSSProperties } from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { drawnParts } from "@/lib/video-pricing/src/drawn-parts";
-import type { FlatRateOffers } from "@/lib/video-pricing/src/headline";
-import type { BackendEstimate } from "@/lib/video-pricing/src/model";
+import { barOf } from "@/lib/video-pricing/src/bar";
+import { formatMoney, formatRate, formatTicks } from "@/lib/video-pricing/src/format";
+import type { BillingOffer, BillingOffers } from "@/lib/video-pricing/src/headline";
+import { COVERED_LABEL, barsCaption, legendLabel } from "@/lib/video-pricing/src/labels";
+import type { BackendEstimate, PricingInputs } from "@/lib/video-pricing/src/model";
+import { resultsScale, type CostScale } from "@/lib/video-pricing/src/scale";
 import { cn } from "@/lib/utils";
 import { PartMark } from "./cost-bar";
-import { COST_PARTS } from "./cost-parts";
-import { formatMoney, formatRate, formatTicks } from "@/lib/video-pricing/src/format";
+import { COVERED_FILL, PART_FILLS, PART_ORDER } from "./cost-parts";
 import { HostRow, ROW_GRID } from "./host-row";
-import { costScale, type CostScale } from "@/lib/video-pricing/src/scale";
 import { useReorderMotion } from "./use-reorder-motion";
 
 const GROUPS = [
@@ -41,16 +42,16 @@ export function cheapestFirst(rows: BackendEstimate[]): BackendEstimate[] {
 export function Results({
   rows,
   offers,
-  flatRate,
-  onUseFlatRate,
+  billing,
+  onUseOffer,
 }: {
   rows: BackendEstimate[];
-  offers: FlatRateOffers;
-  flatRate: boolean;
-  onUseFlatRate: () => void;
+  offers: BillingOffers;
+  billing: PricingInputs["cloudFrontBilling"];
+  onUseOffer: (offer: BillingOffer) => void;
 }) {
   const priced = rows.filter((row) => row.total !== null);
-  const scale = costScale(Math.max(...priced.map((row) => row.total ?? 0)));
+  const scale = resultsScale(rows);
   const widths = {
     "--total-width": widthOf(priced.map((row) => formatMoney(row.total ?? 0))),
     "--student-width": widthOf(priced.map((row) => formatRate(row.perStudent, row.total))),
@@ -58,8 +59,25 @@ export function Results({
       priced.map((row) => formatRate(row.perThousandMinutesDelivered, row.total)),
     ),
   } as CSSProperties;
-  const drawn = new Set(rows.flatMap(drawnParts));
-  const shown = COST_PARTS.filter((part) => drawn.has(part.id));
+  const bars = rows.map((row) => ({ row, segments: barOf(row, scale).segments }));
+  const legend = PART_ORDER.flatMap((id) => {
+    const drawnBy = bars.filter(({ segments }) => segments.some((segment) => segment.id === id));
+    return drawnBy.length > 0
+      ? [
+          {
+            label: legendLabel(
+              id,
+              drawnBy.map(({ row }) => row),
+            ),
+            fill: PART_FILLS[id],
+          },
+        ]
+      : [];
+  });
+  const covered = bars.some(({ segments }) => segments.some((segment) => segment.covered));
+  if (covered) {
+    legend.push({ label: COVERED_LABEL, fill: COVERED_FILL });
+  }
 
   return (
     <Tooltip.Provider>
@@ -69,15 +87,15 @@ export function Results({
           aria-label="Bar colors"
           className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-body"
         >
-          {shown.map((part) => (
-            <li key={part.id} className="flex items-center gap-2">
+          {legend.map((part) => (
+            <li key={part.label} className="flex items-center gap-2">
               <PartMark fill={part.fill} />
               {part.label}
             </li>
           ))}
         </ul>
         <p className="text-[13px] leading-[1.5] text-pretty text-muted-foreground">
-          All bars share one scale, in US dollars a month. Open a row to see its arithmetic.
+          {barsCaption(scale, covered)}
         </p>
       </div>
       <div style={widths}>
@@ -89,8 +107,8 @@ export function Results({
             rows={cheapestFirst(rows.filter((row) => row.group === group.id))}
             scale={scale}
             offers={offers}
-            flatRate={flatRate}
-            onUseFlatRate={onUseFlatRate}
+            billing={billing}
+            onUseOffer={onUseOffer}
           />
         ))}
       </div>
@@ -104,16 +122,16 @@ function HostGroup({
   rows,
   scale,
   offers,
-  flatRate,
-  onUseFlatRate,
+  billing,
+  onUseOffer,
 }: {
   title: string;
   description: string;
   rows: BackendEstimate[];
   scale: CostScale;
-  offers: FlatRateOffers;
-  flatRate: boolean;
-  onUseFlatRate: () => void;
+  offers: BillingOffers;
+  billing: PricingInputs["cloudFrontBilling"];
+  onUseOffer: (offer: BillingOffer) => void;
 }) {
   const id = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -160,9 +178,9 @@ function HostGroup({
             key={row.id}
             row={row}
             scale={scale}
-            flatRate={flatRate}
+            billing={billing}
             offer={offers[row.id] ?? null}
-            onUseFlatRate={onUseFlatRate}
+            onUseOffer={onUseOffer}
           />
         ))}
       </ul>

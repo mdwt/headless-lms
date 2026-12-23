@@ -28,17 +28,17 @@ export interface MuxPlan {
 export const GB_PER_TB = 1024;
 
 export const S3 = {
-  sources: [
-    { label: "S3 pricing", url: "https://aws.amazon.com/s3/pricing/" },
-    {
+  sources: {
+    pricing: { label: "S3 pricing", url: "https://aws.amazon.com/s3/pricing/" },
+    priceList: {
       label: "S3 price list file for US East",
       url: "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json",
     },
-    {
+    transferPriceList: {
       label: "Data transfer price list file for US East",
       url: "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json",
     },
-  ] satisfies Source[],
+  } satisfies Record<string, Source>,
   storagePerGbMonth: [
     { upTo: 50 * GB_PER_TB, price: 0.023 },
     { upTo: 500 * GB_PER_TB, price: 0.022 },
@@ -57,24 +57,24 @@ export const S3 = {
 };
 
 export const CLOUDFRONT = {
-  sources: [
-    {
+  sources: {
+    payAsYouGoPricing: {
       label: "CloudFront pay-as-you-go pricing",
       url: "https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/",
     },
-    {
+    priceList: {
       label: "CloudFront price list",
       url: "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudFront/current/index.json",
     },
-    {
+    flatRatePricing: {
       label: "CloudFront flat-rate pricing",
       url: "https://aws.amazon.com/cloudfront/pricing/",
     },
-    {
+    flatRateDocs: {
       label: "Flat-rate plan documentation",
       url: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html",
     },
-  ] satisfies Source[],
+  } satisfies Record<string, Source>,
   freeTransferGb: 1 * GB_PER_TB,
   freeRequests: 10_000_000,
   freeFunctionInvocations: 2_000_000,
@@ -213,13 +213,13 @@ export const CLOUDFRONT = {
 };
 
 export const R2 = {
-  sources: [
-    { label: "R2 pricing", url: "https://developers.cloudflare.com/r2/pricing/" },
-    {
+  sources: {
+    pricing: { label: "R2 pricing", url: "https://developers.cloudflare.com/r2/pricing/" },
+    priceChange: {
       label: "R2 price change notice of 2026-12-08",
       url: "https://developers.cloudflare.com/changelog/post/2026-12-08-r2-pricing-update/",
     },
-  ] satisfies Source[],
+  } satisfies Record<string, Source>,
   storagePerGbMonth: 0.0185,
   storagePerGbMonthBefore2027: 0.015,
   writesPerMillion: 4.5,
@@ -231,10 +231,10 @@ export const R2 = {
 };
 
 export const CLOUDFLARE_STREAM = {
-  sources: [
-    { label: "Stream pricing", url: "https://developers.cloudflare.com/stream/pricing/" },
-    { label: "Stream product page", url: "https://www.cloudflare.com/products/stream/" },
-  ] satisfies Source[],
+  sources: {
+    pricing: { label: "Stream pricing", url: "https://developers.cloudflare.com/stream/pricing/" },
+    product: { label: "Stream product page", url: "https://www.cloudflare.com/products/stream/" },
+  } satisfies Record<string, Source>,
   storageBlockMinutes: 1000,
   storagePerBlock: 5,
   deliveryPerThousandMinutes: 1,
@@ -242,10 +242,10 @@ export const CLOUDFLARE_STREAM = {
 };
 
 export const MUX = {
-  sources: [
-    { label: "Mux pricing", url: "https://www.mux.com/pricing" },
-    { label: "Mux pricing documentation", url: "https://www.mux.com/docs/pricing/overview" },
-  ] satisfies Source[],
+  sources: {
+    pricing: { label: "Mux pricing", url: "https://www.mux.com/pricing" },
+    docs: { label: "Mux pricing documentation", url: "https://www.mux.com/docs/pricing/overview" },
+  } satisfies Record<string, Source>,
   freePlan: { name: "Free", fee: 0, storedVideos: 10 },
   plans: [
     { name: "Pay as you go", fee: 0, includedUsage: 20 },
@@ -307,12 +307,15 @@ export const MUX = {
 };
 
 export const BUNNY = {
-  sources: [
-    { label: "Bunny Stream pricing", url: "https://bunny.net/pricing/stream/" },
-    { label: "Stream pricing documentation", url: "https://bunny.net/docs/stream/pricing" },
-    { label: "Bunny CDN pricing", url: "https://bunny.net/pricing/cdn/" },
-    { label: "Minimum monthly usage", url: "https://bunny.net/docs/billing/add-funds" },
-  ] satisfies Source[],
+  sources: {
+    pricing: { label: "Bunny Stream pricing", url: "https://bunny.net/pricing/stream/" },
+    docs: { label: "Stream pricing documentation", url: "https://bunny.net/docs/stream/pricing" },
+    cdnPricing: { label: "Bunny CDN pricing", url: "https://bunny.net/pricing/cdn/" },
+    minimumUsage: {
+      label: "Minimum monthly usage",
+      url: "https://bunny.net/docs/billing/add-funds",
+    },
+  } satisfies Record<string, Source>,
   storageFirstRegionPerGbMonth: 0.01,
   storageSecondRegionPerGbMonth: 0.01,
   storageFurtherRegionPerGbMonth: 0.005,
@@ -334,13 +337,13 @@ export const BUNNY = {
 };
 
 export const MEDIACONVERT = {
-  sources: [
-    { label: "MediaConvert pricing", url: "https://aws.amazon.com/mediaconvert/pricing/" },
-    {
+  sources: {
+    pricing: { label: "MediaConvert pricing", url: "https://aws.amazon.com/mediaconvert/pricing/" },
+    priceList: {
       label: "MediaConvert price list file for US East",
       url: "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSElementalMediaConvert/current/us-east-1/index.json",
     },
-  ] satisfies Source[],
+  } satisfies Record<string, Source>,
   basicPerNormalizedMinute: [
     { upTo: 100_000, price: 0.0075 },
     { upTo: 1_000_000, price: 0.0053 },

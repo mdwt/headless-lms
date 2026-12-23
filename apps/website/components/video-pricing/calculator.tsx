@@ -2,14 +2,25 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Link2 } from "lucide-react";
-import { flatRateOffers, headlineOf, type Headline } from "@/lib/video-pricing/src/headline";
+import {
+  formatDate,
+  formatHours,
+  formatList,
+  formatMoney,
+  formatNumber,
+} from "@/lib/video-pricing/src/format";
+import {
+  billingOffers,
+  headlineOf,
+  type BillingOffer,
+  type Headline,
+} from "@/lib/video-pricing/src/headline";
+import { BILLING_ACTIONS } from "@/lib/video-pricing/src/labels";
 import { estimate } from "@/lib/video-pricing/src/model";
 import { PRICES_AS_OF } from "@/lib/video-pricing/src/prices";
 import { SCENARIOS } from "@/lib/video-pricing/src/scenarios";
-import { cn } from "@/lib/utils";
 import { Assumptions } from "./assumptions";
 import { FieldGroup, QuantityField } from "./fields";
-import { formatDate, formatHours, formatList, formatMoney, formatNumber } from "@/lib/video-pricing/src/format";
 import { Results } from "./results";
 import {
   LIMITS,
@@ -48,7 +59,7 @@ export function VideoPricingCalculator() {
   );
   const root = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => estimate(toInputs(state)), [state]);
-  const offers = useMemo(() => flatRateOffers(toInputs(state), rows), [state, rows]);
+  const offers = useMemo(() => billingOffers(toInputs(state), rows), [state, rows]);
   const preset = matchingScenario(state);
   const weekly = Math.round(state.minutesPerStudent / WEEKS_PER_MONTH);
   const adaptive = headlineOf(
@@ -59,7 +70,8 @@ export function VideoPricingCalculator() {
     rows.filter((row) => row.group === "file"),
     offers,
   );
-  const applyFlatRate = () => setState({ ...state, cloudFrontBilling: "flat-rate" });
+  const applyOffer = ({ billing }: BillingOffer) =>
+    setState({ ...state, cloudFrontBilling: billing });
 
   useLayoutEffect(() => {
     if (addressRead) {
@@ -154,16 +166,16 @@ export function VideoPricingCalculator() {
           </p>
         </noscript>
         <dl className="mt-7 grid gap-x-12 gap-y-6 @2xl:grid-cols-2">
-          <Answer kind="adaptive host" headline={adaptive} onUseFlatRate={applyFlatRate} />
-          <Answer kind="file storage" headline={file} onUseFlatRate={applyFlatRate} />
+          <Answer kind="adaptive host" headline={adaptive} onUseOffer={applyOffer} />
+          <Answer kind="file storage" headline={file} onUseOffer={applyOffer} />
         </dl>
         <Announcement adaptive={adaptive} file={file} />
 
         <Results
           rows={rows}
           offers={offers}
-          flatRate={state.cloudFrontBilling === "flat-rate"}
-          onUseFlatRate={applyFlatRate}
+          billing={state.cloudFrontBilling}
+          onUseOffer={applyOffer}
         />
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -181,21 +193,35 @@ export function VideoPricingCalculator() {
   );
 }
 
-function labelOf(kind: string, { cheaperOnPlan }: Headline): string {
-  return cheaperOnPlan ? `Cheapest ${kind} without a CloudFront plan` : `Cheapest ${kind}`;
+const CHOSEN_BILLING = {
+  "flat-rate": " without a CloudFront plan",
+  "pay-as-you-go": " with CloudFront on a flat-rate plan",
+};
+
+const OFFERED_BILLING = {
+  "flat-rate": (plan: string | null) => `costs less on CloudFront's flat-rate ${plan} plan`,
+  "pay-as-you-go": () => "costs less with CloudFront on pay as you go",
+};
+
+function labelOf(kind: string, { cheaperOffer }: Headline): string {
+  return `Cheapest ${kind}${cheaperOffer ? CHOSEN_BILLING[cheaperOffer.billing] : ""}`;
+}
+
+function offerOf({ name, billing, plan }: BillingOffer): string {
+  return `${name} ${OFFERED_BILLING[billing](plan)}`;
 }
 
 function Answer({
   kind,
   headline,
-  onUseFlatRate,
+  onUseOffer,
 }: {
   kind: string;
   headline: Headline;
-  onUseFlatRate: () => void;
+  onUseOffer: (offer: BillingOffer) => void;
 }) {
   const answer = useRef<HTMLElement>(null);
-  const { names, total, cheaperOnPlan } = headline;
+  const { names, total, cheaperOffer } = headline;
 
   return (
     <div className="flex flex-col">
@@ -213,13 +239,12 @@ function Answer({
         <span className="mt-1 text-[15px] text-pretty text-body @2xl:text-[14px]">
           {formatList(names)}
         </span>
-        {cheaperOnPlan && (
+        {cheaperOffer && (
           <>
             <span className="mt-3 text-[15px] leading-[1.5] text-pretty text-body @2xl:text-[14px]">
-              {cheaperOnPlan.name} costs less on CloudFront&apos;s flat-rate {cheaperOnPlan.plan}{" "}
-              plan:{" "}
+              {offerOf(cheaperOffer)}:{" "}
               <span className="font-semibold text-foreground">
-                {formatMoney(cheaperOnPlan.total)}
+                {formatMoney(cheaperOffer.total)}
               </span>{" "}
               a month.
             </span>
@@ -227,11 +252,11 @@ function Answer({
               type="button"
               onClick={() => {
                 answer.current?.focus();
-                onUseFlatRate();
+                onUseOffer(cheaperOffer);
               }}
               className="mt-2.5 inline-flex min-h-11 cursor-pointer items-center self-start rounded-[8px] bg-raised px-3 py-1.5 text-[14px] font-medium text-foreground ring-1 ring-line-strong focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface"
             >
-              Use flat-rate billing
+              {BILLING_ACTIONS[cheaperOffer.billing]}
             </button>
           </>
         )}
@@ -241,11 +266,11 @@ function Answer({
 }
 
 function sentenceOf(kind: string, headline: Headline): string {
-  const { names, total, cheaperOnPlan } = headline;
+  const { names, total, cheaperOffer } = headline;
   const answer =
     total === null ? "no published price" : `${formatList(names)}, ${formatMoney(total)} a month`;
-  const plan = cheaperOnPlan
-    ? ` ${cheaperOnPlan.name} costs less on CloudFront's flat-rate ${cheaperOnPlan.plan} plan: ${formatMoney(cheaperOnPlan.total)} a month.`
+  const plan = cheaperOffer
+    ? ` ${offerOf(cheaperOffer)}: ${formatMoney(cheaperOffer.total)} a month.`
     : "";
   return `${labelOf(kind, headline)}: ${answer}.${plan}`;
 }
@@ -290,9 +315,7 @@ function CopyLink({ link }: { link: () => string }) {
     <button
       type="button"
       onClick={copy}
-      className={cn(
-        "inline-flex min-h-11 min-w-56 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-raised py-2 pr-3.5 pl-3 text-[14px] font-medium text-foreground ring-1 ring-line-strong focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface",
-      )}
+      className="inline-flex min-h-11 min-w-56 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-raised py-2 pr-3.5 pl-3 text-[14px] font-medium text-foreground ring-1 ring-line-strong focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface"
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       <span aria-live="polite">{text}</span>
