@@ -1,3 +1,5 @@
+import { unstable_rethrow } from "next/navigation";
+
 import type { Asset } from "@/lib/api/types";
 
 import { isRefusal, UNREACHABLE, type Refusal } from "../../../lib/api/refusal";
@@ -7,7 +9,10 @@ export async function freshLink(
   field: "url" | "downloadUrl",
   read: (id: string) => Promise<Asset | Refusal>,
 ): Promise<string> {
-  const asset = await read(id).catch((): Refusal => ({ refused: UNREACHABLE }));
+  const asset = await read(id).catch((err: unknown): Refusal => {
+    unstable_rethrow(err);
+    return { refused: UNREACHABLE };
+  });
   if (isRefusal(asset)) throw new Error(asset.refused);
   const link = asset[field];
   if (!link) throw new Error("This file can't be opened right now.");

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { redirect } from "next/navigation";
 
 import type { Asset } from "@/lib/api/types";
 
@@ -25,6 +26,18 @@ describe("freshLink", () => {
     await expect(
       freshLink("ast_1", "downloadUrl", async () => ({ ...asset, downloadUrl: null })),
     ).rejects.toThrow("This file can't be opened right now.");
+  });
+
+  it("lets the redirect of a signed-out author through", async () => {
+    let toLogin: unknown;
+    try {
+      redirect("/login");
+    } catch (err) {
+      toLogin = err;
+    }
+    await expect(freshLink("ast_1", "url", async () => Promise.reject(toLogin))).rejects.toBe(
+      toLogin,
+    );
   });
 
   it("says the server could not be reached when the read is lost", async () => {
