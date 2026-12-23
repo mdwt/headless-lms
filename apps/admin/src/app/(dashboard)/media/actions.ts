@@ -71,7 +71,7 @@ export async function requestUploadAction(meta: UploadMeta): Promise<UploadTicke
 export async function confirmAssetAction(id: string): Promise<Asset | Refusal> {
   return refusableValue(async () => {
     const asset = await Assets.confirmAsset({ assetId: id }, await authHeaders());
-    revalidatePath("/media");
+    if (asset.status !== "pending") revalidatePath("/media");
     return asset;
   });
 }
