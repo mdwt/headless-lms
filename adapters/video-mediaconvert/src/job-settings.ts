@@ -138,6 +138,7 @@ function writeTo(group: OutputGroup, destination: string): OutputGroup {
       HlsGroupSettings: {
         ...group.OutputGroupSettings?.HlsGroupSettings,
         Destination: destination,
+        ProgressiveWriteHlsManifest: "DISABLED",
       },
     },
   };
@@ -180,4 +181,13 @@ export function jobOptions(
     Queue: queue ?? template?.Queue,
   };
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+}
+
+export function lookupQueue(
+  template: JobTemplate | null,
+  queue: string | undefined,
+): string | undefined {
+  return template?.HopDestinations?.length
+    ? undefined
+    : (queue ?? template?.Queue)?.split(":queues/").pop();
 }

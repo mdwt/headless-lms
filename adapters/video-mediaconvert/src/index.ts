@@ -1,22 +1,19 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { setTimeout } from "node:timers/promises";
 import {
   CancelJobCommand,
   CreateJobCommand,
   GetJobCommand,
   GetJobTemplateCommand,
-  GetJobsQueryResultsCommand,
+  ListJobsCommand,
   MediaConvertClient,
   ProbeCommand,
-  StartJobsQueryCommand,
   type CreateJobCommandOutput,
   type GetJobCommandOutput,
   type GetJobTemplateCommandOutput,
-  type GetJobsQueryResultsCommandOutput,
   type Job,
   type JobTemplate,
+  type ListJobsCommandOutput,
   type ProbeCommandOutput,
-  type StartJobsQueryCommandOutput,
 } from "@aws-sdk/client-mediaconvert";
 import {
   InvalidVideoNotificationError,
@@ -35,6 +32,7 @@ import {
   builtInSettings,
   hlsGroupCount,
   jobOptions,
+  lookupQueue,
   templateSettings,
   videoSource,
   type VideoSource,
@@ -42,12 +40,13 @@ import {
 
 const MAX_PUT_BYTES = 5 * 1024 ** 3;
 const REMOVES_AT_ONCE = 25;
-const JOBS_PER_SEARCH = 20;
-const SEARCH_POLL_MS = 500;
-const SEARCH_LIMIT_SECONDS = 30;
+const JOBS_PER_PAGE = 20;
+const LOOKUP_PAGES = 25;
+const LOOKUP_LIMIT_MS = 10_000;
 const CDN_URL = /^https?:\/\/[^/?#]+\/v$/;
 const EVENTS_KEY_HEADER = "x-video-events-key";
 const JOB_EVENT = "MediaConvert Job State Change";
+const STREAM_READY: VideoStatus = { state: "ready", durationSeconds: null };
 
 export interface MediaConvertConfig {
   region: string;
@@ -65,7 +64,7 @@ export interface MediaConvertClientLike {
   send(command: unknown): Promise<unknown>;
 }
 
-interface RefusedCancel {
+interface RunningJob {
   id: string;
   cause: unknown;
 }
@@ -75,7 +74,6 @@ export class MediaConvertVideoHost implements VideoHost {
   readonly notification?: (request: VideoNotificationRequest) => Promise<VideoNotification | null>;
   private readonly client: MediaConvertClientLike;
   private readonly now: () => Date;
-  private readonly wait: (ms: number) => Promise<void>;
   private readonly cdnUrl: string;
 
   constructor(
@@ -84,7 +82,6 @@ export class MediaConvertVideoHost implements VideoHost {
     deps: {
       client?: MediaConvertClientLike;
       now?: () => Date;
-      wait?: (ms: number) => Promise<void>;
     } = {},
   ) {
     this.client =
@@ -94,7 +91,6 @@ export class MediaConvertVideoHost implements VideoHost {
         ...(config.endpoint ? { endpoint: config.endpoint } : {}),
       }) as MediaConvertClientLike);
     this.now = deps.now ?? (() => new Date());
-    this.wait = deps.wait ?? ((ms) => setTimeout(ms));
     this.cdnUrl = config.cdnUrl.replace(/\/+$/, "");
     if (!CDN_URL.test(this.cdnUrl)) {
       throw new Error(
@@ -128,15 +124,20 @@ export class MediaConvertVideoHost implements VideoHost {
     if (!(await this.storage.stat(storageKey))) {
       return { state: "awaiting-upload" };
     }
-    const [existing] = await this.jobsOf(storageKey);
-    if (existing) {
-      return { state: "processing", key: `${storageKey}#${existing}` };
+    if (await this.hasStream(folder)) {
+      return STREAM_READY;
+    }
+    const template = await this.template();
+    for await (const id of this.runningJobs(storageKey, template)) {
+      return { state: "processing", key: `${storageKey}#${id}` };
+    }
+    if (await this.hasStream(folder)) {
+      return STREAM_READY;
     }
     const files = {
       input: this.fileUrl(storageKey),
       hlsDestination: this.fileUrl(`${folder}hls/index`),
     };
-    const template = await this.template();
     const settings = template
       ? templateSettings(template, files)
       : builtInSettings(await this.probe(files.input), files);
@@ -164,8 +165,8 @@ export class MediaConvertVideoHost implements VideoHost {
     if (job) {
       return jobStatus(job);
     }
-    return (await this.storage.stat(`${folder}hls/index.m3u8`))
-      ? { state: "ready", durationSeconds: null }
+    return (await this.hasStream(folder))
+      ? STREAM_READY
       : {
           state: "failed",
           stage: "missing",
@@ -198,18 +199,30 @@ export class MediaConvertVideoHost implements VideoHost {
     if (stopped.status === "rejected") {
       throw stopped.reason;
     }
-    const [refused] = stopped.value;
-    if (refused) {
+    const [running] = stopped.value;
+    if (running) {
       const ids = stopped.value.map((job) => job.id).join(", ");
       throw new Error(
-        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} was still running and could not be canceled, so it may write output back to ${folder}hls/`,
-        { cause: refused.cause },
+        `The files of ${storageKey} were deleted, but the MediaConvert job ${ids} is still running, so it may write output back to ${folder}hls/`,
+        { cause: running.cause },
       );
     }
   }
 
   async check(): Promise<void> {
     await this.template();
+    try {
+      await this.client.send(new ListJobsCommand({ MaxResults: 1 }));
+    } catch (cause) {
+      if (!isRefused(cause)) {
+        throw cause;
+      }
+      throw new Error("The API's AWS credentials may not call mediaconvert:ListJobs", { cause });
+    }
+  }
+
+  private async hasStream(folder: string): Promise<boolean> {
+    return (await this.storage.stat(`${folder}hls/index.m3u8`)) !== null;
   }
 
   private fileUrl(key: string): string {
@@ -266,64 +279,79 @@ export class MediaConvertVideoHost implements VideoHost {
     return answer?.Job ?? null;
   }
 
-  private async jobsOf(storageKey: string): Promise<string[]> {
+  private async *runningJobs(
+    storageKey: string,
+    template: JobTemplate | null,
+  ): AsyncGenerator<string> {
     const [, orgId, , assetId] = storageKey.split("/");
-    const found: string[] = [];
-    let nextToken: string | undefined;
-    do {
-      const page = await this.searchJobs(this.fileUrl(storageKey), nextToken);
-      for (const { Id, UserMetadata } of page.Jobs ?? []) {
-        if (Id && UserMetadata?.orgId === orgId && UserMetadata?.assetId === assetId) {
-          found.push(Id);
+    const queue = lookupQueue(template, this.config.queue);
+    const deadline = this.now().getTime() + LOOKUP_LIMIT_MS;
+    for (const status of ["SUBMITTED", "PROGRESSING"] as const) {
+      let nextToken: string | undefined;
+      for (let page = 0; page < LOOKUP_PAGES; page += 1) {
+        if (this.now().getTime() >= deadline) {
+          return;
         }
-      }
-      nextToken = page.NextToken;
-    } while (nextToken);
-    return found;
-  }
-
-  private async searchJobs(
-    fileInput: string,
-    nextToken: string | undefined,
-  ): Promise<GetJobsQueryResultsCommandOutput> {
-    const { Id: id } = (await this.client.send(
-      new StartJobsQueryCommand({
-        FilterList: [{ Key: "fileInput", Values: [fileInput] }],
-        MaxResults: JOBS_PER_SEARCH,
-        Order: "ASCENDING",
-        ...(nextToken ? { NextToken: nextToken } : {}),
-      }),
-    )) as StartJobsQueryCommandOutput;
-    for (let waited = 0; waited <= SEARCH_LIMIT_SECONDS * 1000; waited += SEARCH_POLL_MS) {
-      const answer = (await this.client.send(
-        new GetJobsQueryResultsCommand({ Id: id }),
-      )) as GetJobsQueryResultsCommandOutput;
-      if (answer.Status === "COMPLETE") {
-        return answer;
-      }
-      if (answer.Status === "ERROR") {
-        throw new Error(`The MediaConvert job search for ${fileInput} ended in ERROR`);
-      }
-      await this.wait(SEARCH_POLL_MS);
-    }
-    throw new Error(
-      `The MediaConvert job search for ${fileInput} did not finish in ${SEARCH_LIMIT_SECONDS} seconds`,
-    );
-  }
-
-  private async stopJobs(storageKey: string, jobId: string | null): Promise<RefusedCancel[]> {
-    const refused: RefusedCancel[] = [];
-    for (const id of jobId ? [jobId] : await this.jobsOf(storageKey)) {
-      try {
-        await this.client.send(new CancelJobCommand({ Id: id }));
-      } catch (cause) {
-        const job = isNotFound(cause) ? null : await this.job(id);
-        if (job && !hasEnded(job)) {
-          refused.push({ id, cause });
+        const { Jobs, NextToken } = (await this.client.send(
+          new ListJobsCommand({
+            Status: status,
+            Order: "DESCENDING",
+            MaxResults: JOBS_PER_PAGE,
+            ...(queue ? { Queue: queue } : {}),
+            ...(nextToken ? { NextToken: nextToken } : {}),
+          }),
+        )) as ListJobsCommandOutput;
+        for (const { Id, UserMetadata } of Jobs ?? []) {
+          if (Id && UserMetadata?.orgId === orgId && UserMetadata?.assetId === assetId) {
+            yield Id;
+          }
         }
+        if (!NextToken) {
+          break;
+        }
+        nextToken = NextToken;
       }
     }
-    return refused;
+  }
+
+  private async stopJobs(storageKey: string, jobId: string | null): Promise<RunningJob[]> {
+    const cancels = new Map<string, unknown>();
+    const [lookup] = await Promise.allSettled([
+      jobId ? this.cancel(jobId, cancels) : this.cancelRunning(storageKey, cancels),
+    ]);
+    const running: RunningJob[] = [];
+    for (const [id, cause] of cancels) {
+      const job = await this.job(id);
+      if (job && !hasEnded(job)) {
+        running.push({ id, cause });
+      }
+    }
+    if (lookup.status === "rejected") {
+      throw lookup.reason;
+    }
+    return running;
+  }
+
+  private async cancelRunning(storageKey: string, cancels: Map<string, unknown>): Promise<void> {
+    const ids = new Set<string>();
+    try {
+      for await (const id of this.runningJobs(storageKey, await this.template())) {
+        ids.add(id);
+      }
+    } finally {
+      for (const id of ids) {
+        await this.cancel(id, cancels);
+      }
+    }
+  }
+
+  private async cancel(id: string, cancels: Map<string, unknown>): Promise<void> {
+    try {
+      await this.client.send(new CancelJobCommand({ Id: id }));
+      cancels.set(id, undefined);
+    } catch (cause) {
+      cancels.set(id, cause);
+    }
   }
 
   private async find<T>(command: unknown): Promise<T | null> {
@@ -422,6 +450,10 @@ function sha256(value: string): Buffer {
 
 function isNotFound(error: unknown): boolean {
   return isAwsError(error, "NotFoundException", 404);
+}
+
+function isRefused(error: unknown): boolean {
+  return isAwsError(error, "ForbiddenException", 403);
 }
 
 function isUnreadableFile(error: unknown): boolean {

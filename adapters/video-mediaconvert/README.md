@@ -144,8 +144,7 @@ The credentials the API runs with need the MediaConvert calls, and
         "mediaconvert:CreateJob",
         "mediaconvert:GetJob",
         "mediaconvert:CancelJob",
-        "mediaconvert:StartJobsQuery",
-        "mediaconvert:GetJobsQueryResults",
+        "mediaconvert:ListJobs",
         "mediaconvert:GetJobTemplate",
         "mediaconvert:Probe"
       ],
@@ -168,8 +167,9 @@ The credentials the API runs with need the MediaConvert calls, and
 }
 ```
 
-The two query actions find a job that was started and never recorded, so that a
-video is not encoded and billed twice, and so that deleting it stops its job.
+`ListJobs` finds a running job that was started and never recorded, so that a
+video is not encoded and billed twice, and so that deleting it stops its job. The
+server does not start when these credentials may not call it.
 
 `Probe` reads the original's size and tracks before a job starts. The request
 names no role, so these credentials need `s3:GetObject` on the originals too.
@@ -264,9 +264,11 @@ With `jobTemplate` the template decides the encoding, the acceleration, the
 priority and the queue, and its outputs are used as they are, whatever the
 original's size and tracks. The host sets the input file, and the destination of
 the HLS output group: `org/<orgId>/video/<assetId>/hls/index` in the storage
-bucket. A template without an input gets the host's own: the original's audio, and
-the rotation of a phone video. The server does not start on a template that is
-missing or that does not have exactly one HLS output group.
+bucket. It also turns off that group's progressive manifest, because a manifest
+in the bucket means that the video is ready. A template without an input gets the
+host's own: the original's audio, and the rotation of a phone video. The server
+does not start on a template that is missing or that does not have exactly one
+HLS output group.
 
 **Other output groups keep the template's own destination.** Every video of every
 organization is written to that same place, and deleting a video never clears it.
