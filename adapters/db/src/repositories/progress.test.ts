@@ -8,6 +8,48 @@ import { DrizzleProgressRepository } from "./progress.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
+describe("DrizzleProgressRepository", () => {
+  it("selects the columns of a record, not media, when it answers with a record", async () => {
+    const statements: string[] = [];
+    const client = {
+      async query(config: { text: string }) {
+        statements.push(config.text);
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const repo = new DrizzleProgressRepository(drizzle({ client: client as never }));
+    const now = new Date();
+
+    await repo.findById("org1", "prg_1");
+    await repo.findById("org1", "prg_1", { forUpdate: true });
+    await repo.findByTarget("org1", { orgUserId: "ou_1", targetType: "activity", targetId: "a1" });
+    await repo.findByTargets("org1", "ou_1", ["a1"]);
+    await repo.findByTargets("org1", "ou_1", ["a1"], { forUpdate: true });
+    await repo.update("org1", "prg_1", { position: null });
+    await repo.insert("org1", {
+      id: "prg_1",
+      orgId: "org1",
+      orgUserId: "ou_1",
+      targetType: "activity",
+      targetId: "a1",
+      startedAt: now,
+      position: null,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const answered = statements.map((text) =>
+      text.startsWith("select") ? text.split(" from ")[0]! : text.split(" returning ")[1]!,
+    );
+    expect(answered).toHaveLength(7);
+    for (const columns of answered) {
+      expect(columns).toContain('"position"');
+      expect(columns).not.toContain('"media"');
+    }
+  });
+});
+
 describe.skipIf(!url)("DrizzleProgressRepository on Postgres", () => {
   let pool: pg.Pool;
   let db: NodePgDatabase;
