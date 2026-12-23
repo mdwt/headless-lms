@@ -34,7 +34,7 @@ interface Video {
   length: number;
   storageSize: number;
   encodeProgress: number;
-  transcodingMessages?: { message?: string | null }[] | null;
+  transcodingMessages?: { level?: number; message?: string | null }[] | null;
 }
 
 interface Collection {
@@ -52,6 +52,8 @@ const PAGE_SIZE = 1000;
 const STATISTICS_IN_FLIGHT = 5;
 const THROTTLE_RETRIES = 5;
 const THROTTLE_WAIT_MS = 1000;
+const REQUEST_THROTTLE_WAIT_MS = 5000;
+const ERROR_LEVEL = 3;
 
 export class BunnyStreamVideoHost implements VideoHost {
   readonly id = "bunny";
@@ -148,7 +150,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     to: Date;
   }): Promise<Record<string, VideoUsage>> {
     const usage = new Map(
-      input.orgIds.map((orgId) => [orgId, { deliveredSeconds: 0, storedBytes: 0 }]),
+      input.orgIds.map((orgId) => [orgId, { deliveredSeconds: 0, storedBytes: 0, videos: 0 }]),
     );
     const videos: { orgId: string; guid: string }[] = [];
     for await (const collection of this.pages<Collection>("/collections", {})) {
@@ -160,6 +162,7 @@ export class BunnyStreamVideoHost implements VideoHost {
       const search = { collection: collection.guid };
       for await (const video of this.pages<Video>("/videos", search)) {
         videos.push({ orgId: collection.name, guid: video.guid });
+        figures.videos += 1;
       }
     }
 
@@ -179,9 +182,13 @@ export class BunnyStreamVideoHost implements VideoHost {
     await Promise.all(Array.from({ length: STATISTICS_IN_FLIGHT }, readStatistics));
 
     return Object.fromEntries(
-      [...usage].map(([orgId, { deliveredSeconds, storedBytes }]) => [
+      [...usage].map(([orgId, { deliveredSeconds, storedBytes, videos }]) => [
         orgId,
-        { deliveredSeconds, storedSeconds: null, storedBytes },
+        {
+          deliveredSeconds: videos > 0 && deliveredSeconds === 0 ? null : deliveredSeconds,
+          storedSeconds: null,
+          storedBytes,
+        },
       ]),
     );
   }
@@ -202,6 +209,9 @@ export class BunnyStreamVideoHost implements VideoHost {
     const firstDay = from.toISOString().slice(0, 10);
     return Object.entries(watchTimeChart ?? {})
       .filter(([bucket]) => {
+        if (!/^\d{4}-\d{2}-\d{2}/.test(bucket)) {
+          throw new Error(`Bunny Stream answered the unknown watch time key ${bucket}`);
+        }
         const day = bucket.slice(0, 10);
         return day >= firstDay && Date.parse(`${day}T00:00:00Z`) < to.getTime();
       })
@@ -209,7 +219,12 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   private async collectionFor(orgId: string): Promise<string> {
-    for await (const collection of this.pages<Collection>("/collections", { search: orgId })) {
+    const matches = this.pages<Collection>(
+      "/collections",
+      { search: orgId },
+      REQUEST_THROTTLE_WAIT_MS,
+    );
+    for await (const collection of matches) {
       if (collection.name === orgId) {
         return collection.guid;
       }
@@ -218,7 +233,12 @@ export class BunnyStreamVideoHost implements VideoHost {
     return created.guid;
   }
 
-  private async *pages<T>(path: string, filter: Record<string, string>): AsyncGenerator<T> {
+  private async *pages<T extends { guid: string }>(
+    path: string,
+    filter: Record<string, string>,
+    maxWaitMs = Infinity,
+  ): AsyncGenerator<T> {
+    const yielded = new Set<string>();
     let seen = 0;
     for (let page = 1; ; page += 1) {
       const query = new URLSearchParams({
@@ -226,9 +246,14 @@ export class BunnyStreamVideoHost implements VideoHost {
         itemsPerPage: String(PAGE_SIZE),
         ...filter,
       });
-      const response = await this.throttled(`${path}?${query}`);
+      const response = await this.throttled(`${path}?${query}`, maxWaitMs);
       const { items, totalItems } = (await this.ok(response).json()) as Page<T>;
-      yield* items ?? [];
+      for (const item of items ?? []) {
+        if (!yielded.has(item.guid)) {
+          yielded.add(item.guid);
+          yield item;
+        }
+      }
       seen += items?.length ?? 0;
       if (!items?.length || seen >= totalItems) {
         return;
@@ -236,14 +261,15 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
   }
 
-  private async throttled(path: string): Promise<Response> {
+  private async throttled(path: string, maxWaitMs = Infinity): Promise<Response> {
     for (let retry = 0; ; retry += 1) {
       const response = await this.request("GET", path);
       if (response.status !== 429 || retry === THROTTLE_RETRIES) {
         return response;
       }
       const after = Number(response.headers.get("Retry-After"));
-      await this.sleep(after > 0 ? after * 1000 : THROTTLE_WAIT_MS);
+      const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** retry;
+      await this.sleep(Math.min(wait, maxWaitMs));
     }
   }
 
@@ -342,8 +368,8 @@ function toStatus(video: Video): VideoStatus {
 }
 
 function reasonFrom(video: Video, fallback: string): string {
-  const messages = (video.transcodingMessages ?? [])
-    .map(({ message }) => message?.trim())
-    .filter(Boolean);
+  const all = (video.transcodingMessages ?? []).filter(({ message }) => message?.trim());
+  const errors = all.filter(({ level }) => level === ERROR_LEVEL);
+  const messages = (errors.length > 0 ? errors : all).map(({ message }) => message!.trim());
   return messages.length > 0 ? messages.join("; ") : fallback;
 }

@@ -3,8 +3,7 @@
 Bunny Stream implementation of the `VideoHost` port from `@headless-lms/core/types`,
 host id `bunny`. The browser uploads straight to Bunny over tus, and videos play
 as HLS from the library's pull zone through links signed for one video's
-directory. Bunny keeps no file to hand out, so a video on this host is not
-downloadable.
+directory. The host has no download, so a video on it is not downloadable.
 
 The adapter reads no environment itself. The installation's `config.ts` parses
 env into a `BunnyStreamConfig`:
@@ -82,9 +81,15 @@ not wired fails.
    Bunny embed. In the library's security settings, leave MediaCage DRM off. If
    "Block direct URL file access" is on, add the domains of your apps to the
    allowed domains.
-4. To use notifications, set the installation's video notifications route as the
-   library's webhook URL, and set `BUNNY_STREAM_WEBHOOK_KEY` to the library's
-   read-only API key.
+4. In the library's encoding settings, turn "Keep original files", "MP4
+   Fallback" and "Early-Play" off. The token in a playlist link authorises the
+   video's whole directory, so with the first two on a learner can edit the link
+   and download `/<guid>/original` or `/<guid>/play_720p.mp4`. Early-Play exposes
+   the original file publicly.
+5. To use notifications, set the library's webhook URL to the API's
+   `POST /api/video-hosts/bunny/notifications` route, such as
+   `https://api.example.com/api/video-hosts/bunny/notifications`, and set
+   `BUNNY_STREAM_WEBHOOK_KEY` to the library's read-only API key.
 
 ## Usage figures
 
@@ -93,3 +98,12 @@ total size of the org's collections. Delivered seconds are the `watchTimeChart`
 of each video's statistics, summed over the reported days. Bunny's API reference
 gives no unit for the chart; it is read as seconds until the live suite says
 otherwise.
+
+Bunny documents that each Bunny Player session feeds its statistics. It does not
+say that playing the HLS playlist in another player, which is what the LMS does,
+is counted, and it answers zero both when nobody watched and when nothing was
+measured. So an org that has videos and a sum of zero for the day is reported
+with `deliveredSeconds` `null`, unknown; a day when nobody watched reads the same
+way. A positive sum is reported as it is, and an org with no videos is 0. Treat
+delivered seconds as confirmed only once a real library shows raw HLS playback
+being counted.

@@ -216,6 +216,7 @@ function harness(): VideoHostContractHarness {
           transcodingMessages: [{ level: 3, issueCode: 7, message: reason, value: "" }],
         });
       },
+      holds: (key) => bunny.videos.has(key),
       calls: () => bunny.requests.length,
     },
     expects: { delivery: "hls", processes: true, downloadable: false, replacesKey: false },
@@ -403,6 +404,58 @@ describe("BunnyStreamVideoHost", () => {
     });
   });
 
+  it("prefers the error messages to warnings and information", async () => {
+    const { bunny, host } = setup();
+    const message = (level: number, text: string) => ({
+      level,
+      issueCode: 2,
+      message: text,
+      value: "",
+    });
+    const video = bunny.addVideo({
+      status: 5,
+      transcodingMessages: [
+        message(1, "Encoding started"),
+        message(3, "The file is corrupted"),
+        message(2, "Transcoded with warnings"),
+      ],
+    });
+
+    expect(await host.status(hosted(video.guid))).toMatchObject({
+      reason: "The file is corrupted",
+    });
+
+    video.transcodingMessages = [message(1, "Encoding started"), message(2, "Odd framerate")];
+    expect(await host.status(hosted(video.guid))).toMatchObject({
+      reason: "Encoding started; Odd framerate",
+    });
+  });
+
+  it("caps each wait on 429 while a register request is open", async () => {
+    const sleep = vi.fn(async () => {});
+    let retryAfter: string | null = "3600";
+    let calls = 0;
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep,
+      fetch: (async () => {
+        calls += 1;
+        return new Response(null, {
+          status: 429,
+          headers: retryAfter ? { "Retry-After": retryAfter } : {},
+        });
+      }) as typeof fetch,
+    });
+
+    await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow("429");
+    expect(sleep.mock.calls).toEqual([[5000], [5000], [5000], [5000], [5000]]);
+    expect(calls).toBe(6);
+
+    sleep.mockClear();
+    retryAfter = null;
+    await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow("429");
+    expect(sleep.mock.calls).toEqual([[1000], [2000], [4000], [5000], [5000]]);
+  });
+
   it("playback signs a path token over the video's directory", async () => {
     const { bunny, host } = setup();
     const expires = NOW_SECONDS + 21600;
@@ -565,6 +618,65 @@ describe("BunnyStreamVideoHost usage", () => {
     });
   });
 
+  it("reports unknown watch time when an org's videos sum to zero", async () => {
+    const { bunny, host } = setup();
+    const unwatched = bunny.addCollection("org_1", 100);
+    const watched = bunny.addCollection("org_2", 200);
+    bunny.addCollection("org_3");
+    bunny.addVideo({
+      collectionId: unwatched.guid,
+      watchTimeChart: { "2026-09-30T00:00:00Z": 0 },
+    });
+    bunny.addVideo({ collectionId: unwatched.guid });
+    bunny.addVideo({ collectionId: watched.guid });
+    bunny.addVideo({
+      collectionId: watched.guid,
+      watchTimeChart: { "2026-09-30T00:00:00Z": 42 },
+    });
+
+    expect(await host.usage({ orgIds: ["org_1", "org_2", "org_3", "org_4"], ...period })).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
+      org_2: { deliveredSeconds: 42, storedSeconds: null, storedBytes: 200 },
+      org_3: { deliveredSeconds: 0, storedSeconds: null, storedBytes: 0 },
+      org_4: { deliveredSeconds: 0, storedSeconds: null, storedBytes: 0 },
+    });
+  });
+
+  it("counts a collection or video repeated across pages once", async () => {
+    const collection = (guid: string, totalSize: number) => ({ guid, name: "org_1", totalSize });
+    const lists: Record<string, unknown[][]> = {
+      collections: [[collection("c1", 100)], [collection("c1", 100), collection("c2", 1)]],
+      c1: [[{ guid: "g1" }], [{ guid: "g1" }, { guid: "g2" }]],
+      c2: [[]],
+    };
+    const read: string[] = [];
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      fetch: (async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/statistics")) {
+          read.push(url.searchParams.get("videoGuid")!);
+          return json({ watchTimeChart: { "2026-09-30T00:00:00Z": 10 } });
+        }
+        const pages = lists[url.searchParams.get("collection") ?? "collections"]!;
+        const items = pages[Number(url.searchParams.get("page")) - 1] ?? [];
+        return json({ totalItems: pages.flat().length, items });
+      }) as typeof fetch,
+    });
+
+    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({
+      org_1: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 101 },
+    });
+    expect(read.sort()).toEqual(["g1", "g2"]);
+  });
+
+  it("throws on a watch time key it cannot date", async () => {
+    const { bunny, host } = setup();
+    const collection = bunny.addCollection("org_1");
+    bunny.addVideo({ collectionId: collection.guid, watchTimeChart: { "30/09/2026": 10 } });
+
+    await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow("30/09/2026");
+  });
+
   it("usage waits and retries when Bunny answers 429", async () => {
     const { bunny, host, sleep } = seeded();
     bunny.throttled.set("g1", 1);
@@ -581,7 +693,7 @@ describe("BunnyStreamVideoHost usage", () => {
     bunny.throttled.set("g1", 100);
 
     await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow("429");
-    expect(sleep).toHaveBeenCalledTimes(5);
+    expect(sleep.mock.calls).toEqual([[1000], [2000], [4000], [8000], [16000]]);
   });
 
   it("waits as long as Retry-After says", async () => {
