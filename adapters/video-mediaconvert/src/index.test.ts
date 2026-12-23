@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
 import {
@@ -1235,6 +1235,61 @@ describe("MediaConvertVideoHost", () => {
         }
       }
       expect(storage.objects.size).toBe(0);
+    });
+  });
+
+  describe("the AWS credentials", () => {
+    const requests: IncomingMessage["headers"][] = [];
+    let server: Server;
+
+    beforeEach(async () => {
+      vi.stubEnv("AWS_ACCESS_KEY_ID", "AKIDFROMCHAIN");
+      vi.stubEnv("AWS_SECRET_ACCESS_KEY", "chain-secret-example");
+      vi.stubEnv("AWS_SESSION_TOKEN", undefined);
+      requests.length = 0;
+      server = createServer((request, response) => {
+        requests.push(request.headers);
+        response.writeHead(200, { "content-type": "application/json" }).end("{}");
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      server.closeAllConnections();
+      server.close();
+    });
+
+    async function called(credentials?: MediaConvertConfig["credentials"]) {
+      const { port } = server.address() as AddressInfo;
+      const config = {
+        ...CONFIG,
+        endpoint: `http://127.0.0.1:${port}`,
+        ...(credentials ? { credentials } : {}),
+      };
+      await new MediaConvertVideoHost(config, new MemoryStorage()).check();
+      return requests.at(-1)!;
+    }
+
+    it("are the ones in the config", async () => {
+      const headers = await called({ accessKeyId: "AKIDGIVEN", secretAccessKey: "given-secret" });
+      expect(headers.authorization).toContain("Credential=AKIDGIVEN/");
+      expect(headers["x-amz-security-token"]).toBeUndefined();
+    });
+
+    it("carry the session token in the config", async () => {
+      const headers = await called({
+        accessKeyId: "ASIAGIVEN",
+        secretAccessKey: "given-secret",
+        sessionToken: "given-session",
+      });
+      expect(headers.authorization).toContain("Credential=ASIAGIVEN/");
+      expect(headers["x-amz-security-token"]).toBe("given-session");
+    });
+
+    it("come from the SDK's default chain when the config has none", async () => {
+      const headers = await called();
+      expect(headers.authorization).toContain("Credential=AKIDFROMCHAIN/");
     });
   });
 

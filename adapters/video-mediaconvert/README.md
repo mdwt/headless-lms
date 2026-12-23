@@ -32,6 +32,8 @@ export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
     }
     return value;
   };
+  const accessKeyId = process.env.STORAGE_ACCESS_KEY;
+  const secretAccessKey = process.env.STORAGE_SECRET_KEY;
   return {
     region: required("AWS_MEDIACONVERT_REGION"),
     roleArn: required("AWS_MEDIACONVERT_ROLE_ARN"),
@@ -41,6 +43,7 @@ export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
     jobTemplate: process.env.AWS_MEDIACONVERT_JOB_TEMPLATE || undefined,
     queue: process.env.AWS_MEDIACONVERT_QUEUE || undefined,
     eventsKey: process.env.AWS_MEDIACONVERT_EVENTS_KEY || undefined,
+    ...(accessKeyId && secretAccessKey ? { credentials: { accessKeyId, secretAccessKey } } : {}),
   };
 }
 ```
@@ -79,8 +82,13 @@ read of a video whose host is not wired fails.
 
 `endpoint` overrides the MediaConvert endpoint and has no variable.
 
-AWS credentials come from the default chain (IAM role, env vars, shared
-profile).
+`credentials` holds the AWS credentials that the MediaConvert calls are made with:
+`accessKeyId`, `secretAccessKey` and, for temporary ones, `sessionToken`. Without
+it they come from the AWS SDK's default chain (IAM role, `AWS_*` env vars, shared
+profile). The reference API passes `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY`
+when both are set, the same principal that the S3 adapter uses for the bucket, and
+passes nothing when they are not. Whichever principal it is needs the actions in
+[step 3](#3-the-apis-credentials).
 
 ## Setup
 
@@ -133,8 +141,10 @@ Its ARN is `AWS_MEDIACONVERT_ROLE_ARN`.
 
 ### 3. The API's credentials
 
-The credentials the API runs with need the MediaConvert calls, and
-`iam:PassRole` on the role above to hand it to a job:
+The principal that the host calls MediaConvert with, from `credentials` or from the
+default chain, needs the MediaConvert calls, and `iam:PassRole` on the role above to
+hand it to a job. In the reference API that is the owner of `STORAGE_ACCESS_KEY` when
+the storage keys are set:
 
 ```json
 {

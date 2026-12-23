@@ -61,6 +61,7 @@ export interface MediaConvertConfig {
   tokenSecret: string;
   eventsKey?: string;
   endpoint?: string;
+  credentials?: { accessKeyId: string; secretAccessKey: string; sessionToken?: string };
 }
 
 export interface MediaConvertClientLike {
@@ -102,6 +103,7 @@ export class MediaConvertVideoHost implements VideoHost {
       (new MediaConvertClient({
         region: config.region,
         ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+        ...(config.credentials ? { credentials: config.credentials } : {}),
         requestHandler: {
           connectionTimeout: CONNECTION_TIMEOUT_MS,
           requestTimeout: this.timeoutMs,
