@@ -518,6 +518,55 @@ describe("BunnyStreamVideoHost", () => {
   });
 });
 
+describe("BunnyStreamVideoHost config", () => {
+  const refusal = (config: Partial<BunnyStreamConfig>) => {
+    try {
+      setup(config);
+    } catch (error) {
+      return String(error);
+    }
+    return undefined;
+  };
+
+  it.each([
+    "",
+    "secret\n_key",
+    "secret_key\n",
+    "secret key",
+    "secret\u0000key",
+    "secret\u007fkey",
+    "secret\u00a0key",
+  ])("refuses an API key that no header can carry, without quoting it: %j", (apiKey) => {
+    const message = refusal({ apiKey });
+    expect(message).toMatch(/Bunny Stream apiKey must/);
+    expect(message).not.toContain("secret");
+  });
+
+  it.each([
+    "",
+    "https://vz-abc123.b-cdn.net",
+    "vz-abc123.b-cdn.net/",
+    "vz-abc123.b-cdn.net/path",
+    " vz-abc123.b-cdn.net",
+    "vz-abc123.b-cdn.net\n",
+    "user@vz-abc123.b-cdn.net",
+    "vz-abc123.b-cdn.net?x=1",
+  ])("refuses a cdnHostname that is not a bare host name: %j", (cdnHostname) => {
+    expect(refusal({ cdnHostname })).toMatch(/Bunny Stream cdnHostname must be a bare host name/);
+  });
+
+  it("refuses an empty tokenKey", () => {
+    expect(refusal({ tokenKey: "" })).toMatch(/Bunny Stream tokenKey must/);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "refuses an uploadExpirySeconds that is not a positive integer: %d",
+    (uploadExpirySeconds) => {
+      expect(refusal({ uploadExpirySeconds })).toMatch(/Bunny Stream uploadExpirySeconds must/);
+    },
+  );
+});
+
 describe("BunnyStreamVideoHost request timeout", () => {
   function aborted(signal: AbortSignal): Promise<never> {
     return new Promise((_, reject) => {

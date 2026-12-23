@@ -165,9 +165,25 @@ export class BunnyStreamVideoHost implements VideoHost {
   private readonly requestTimeoutMs: number;
 
   constructor(config: BunnyStreamConfig, deps: BunnyStreamDeps = {}) {
+    if (!/^[\x21-\x7e]+$/.test(config.apiKey)) {
+      throw new Error(
+        "Bunny Stream apiKey must not be empty or hold whitespace, control or non-ASCII characters",
+      );
+    }
+    if (!/^[a-z0-9.-]+$/i.test(config.cdnHostname)) {
+      throw new Error(
+        "Bunny Stream cdnHostname must be a bare host name, such as vz-abc123.b-cdn.net",
+      );
+    }
+    if (!config.tokenKey) {
+      throw new Error("Bunny Stream tokenKey must not be empty");
+    }
     this.config = config;
     this.apiBaseUrl = (config.apiBaseUrl ?? "https://video.bunnycdn.com").replace(/\/+$/, "");
     this.uploadExpirySeconds = config.uploadExpirySeconds ?? 86400;
+    if (!Number.isInteger(this.uploadExpirySeconds) || this.uploadExpirySeconds < 1) {
+      throw new Error("Bunny Stream uploadExpirySeconds must be a positive integer");
+    }
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
     const { sleep } = deps;
