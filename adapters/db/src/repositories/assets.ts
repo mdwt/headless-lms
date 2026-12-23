@@ -241,7 +241,20 @@ export class DrizzleAssetsRepository implements AssetsRepository {
     return row ? toAsset(row) : null;
   }
 
-  dueVideos(now: Date, perHost: number): Promise<{ orgId: string; id: string }[]> {
+  async expireUpload(orgId: string, id: string, reason: string): Promise<Asset | null> {
+    const [row] = await this.db
+      .update(assets)
+      .set({ status: "failed", failureReason: reason, processingPercent: null })
+      .where(and(eq(assets.orgId, orgId), eq(assets.id, id), eq(assets.status, "pending")))
+      .returning();
+    return row ? toAsset(row) : null;
+  }
+
+  dueVideos(
+    now: Date,
+    perHost: number,
+    neverAsked: string,
+  ): Promise<{ orgId: string; id: string; host: string }[]> {
     const ago = (minutes: number) => new Date(now.getTime() - minutes * MINUTE_MS);
     const lastChecked = sql<Date>`coalesce(${assets.checkedAt}, ${assets.createdAt})`;
     const notCheckedFor = (minutes: number) => sql`${lastChecked} <= ${ago(minutes)}`;
@@ -249,6 +262,7 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .select({
         orgId: assets.orgId,
         id: assets.id,
+        host: assets.host,
         lastChecked: lastChecked.as("last_checked"),
         position:
           sql<number>`row_number() over (partition by ${assets.host} order by ${lastChecked}, ${assets.id})`.as(
@@ -258,7 +272,7 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .from(assets)
       .where(
         and(
-          ne(assets.host, "storage"),
+          ne(assets.host, neverAsked),
           underWay(),
           or(
             and(eq(assets.status, "processing"), gt(assets.createdAt, ago(30)), notCheckedFor(1)),
@@ -269,7 +283,7 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       )
       .as("due");
     return this.db
-      .select({ orgId: due.orgId, id: due.id })
+      .select({ orgId: due.orgId, id: due.id, host: due.host })
       .from(due)
       .where(lte(due.position, perHost))
       .orderBy(due.lastChecked, due.id);

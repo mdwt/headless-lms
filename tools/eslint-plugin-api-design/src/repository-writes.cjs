@@ -158,6 +158,7 @@ const WRITES = [
   "deleteSpace",
   "deleteSpaceMember",
   "deleteStoredRole",
+  "expireUpload",
   "insert",
   "insertChat",
   "insertComment",

@@ -303,6 +303,23 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       });
     });
 
+    it("expireUpload fails only a pending video", async () => {
+      const row = await video();
+      expect(await repo.expireUpload(otherOrg, row.id, "ran out")).toBeNull();
+      expect(await repo.expireUpload(org, row.id, "ran out")).toEqual({
+        ...row,
+        status: "failed",
+        failureReason: "ran out",
+        updatedAt: expect.any(Date),
+      });
+      expect(await repo.expireUpload(org, row.id, "ran out")).toBeNull();
+      for (const status of ["processing", "ready"] as const) {
+        const moved = await video({ status });
+        expect(await repo.expireUpload(org, moved.id, "ran out")).toBeNull();
+        expect(await repo.findById(org, moved.id)).toEqual(moved);
+      }
+    });
+
     it("replaceKey leaves a ready video alone", async () => {
       for (const [status, key] of [
         ["pending", "asset:a1:p1"],
@@ -327,6 +344,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       const recent = { status: "processing", createdAt: ago(10 * MINUTE) } as const;
       const old = { status: "processing", createdAt: ago(40 * MINUTE) } as const;
       const checked61s = await add({ ...recent, checkedAt: ago(61) });
+      const checked60s = await add({ ...recent, checkedAt: ago(60) });
       await add({ ...recent, checkedAt: ago(30) });
       const checked6m = await add({ ...old, orgId: otherOrg, checkedAt: ago(6 * MINUTE) });
       await add({ ...old, checkedAt: ago(4 * MINUTE) });
@@ -336,12 +354,15 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       await add({ status: "ready", createdAt: ago(60 * MINUTE) });
       await add({ status: "failed", createdAt: ago(60 * MINUTE) });
 
-      const due = (await repo.dueVideos(NOW, 1_000_000)).filter(({ id }) => added.includes(id));
+      const due = (await repo.dueVideos(NOW, 1_000_000, "storage")).filter(({ id }) =>
+        added.includes(id),
+      );
 
       expect(due).toEqual([
-        { orgId: org, id: pending16m },
-        { orgId: otherOrg, id: checked6m },
-        { orgId: org, id: checked61s },
+        { orgId: org, id: pending16m, host },
+        { orgId: otherOrg, id: checked6m, host },
+        { orgId: org, id: checked61s, host },
+        { orgId: org, id: checked60s, host },
       ]);
     });
 
@@ -349,7 +370,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       const stored = await video({ host: "storage", createdAt: ago(60 * MINUTE) });
       const hosted = await video({ host: prefixId("mux"), createdAt: ago(60 * MINUTE) });
 
-      const due = (await repo.dueVideos(NOW, 1_000_000)).map(({ id }) => id);
+      const due = (await repo.dueVideos(NOW, 1_000_000, "storage")).map(({ id }) => id);
 
       expect(due).toContain(hosted.id);
       expect(due).not.toContain(stored.id);
@@ -366,14 +387,14 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
       ];
       const added = rows.map(({ id }) => id);
 
-      const due = (await repo.dueVideos(NOW, 2)).filter(({ id }) => added.includes(id));
+      const due = (await repo.dueVideos(NOW, 2, "storage")).filter(({ id }) => added.includes(id));
 
       expect(due.map(({ id }) => id)).toEqual([added[1], added[2], added[3]]);
     });
 
     it("dueVideos reads the refresh index", async () => {
       const { repo: recorder, statements } = repoWith();
-      await recorder.dueVideos(NOW, 100);
+      await recorder.dueVideos(NOW, 100, "storage");
       expect(statements).toHaveLength(1);
       const { text, params } = statements[0]!;
       const client = await pool.connect();

@@ -199,6 +199,13 @@ function fakeRepo(referenced: Set<string> = new Set()) {
         processingPercent: null,
       }),
     ),
+    expireUpload: vi.fn(async (orgId: string, id: string, reason: string) =>
+      move(orgId, id, (a) => a.status === 'pending', {
+        status: 'failed',
+        failureReason: reason,
+        processingPercent: null,
+      }),
+    ),
     dueVideos: vi.fn(async () => []),
     findByHostKey: vi.fn(async (host: string, key: string) => {
       const asset = assets.find((a) => a.host === host && a.key === key);
@@ -2098,23 +2105,101 @@ describe('library videos and their hosts', () => {
       expect(files.uploaded).not.toHaveBeenCalled();
     });
 
+    const ranOut = (secondsAgo: number) => new Date(NOW.getTime() - secondsAgo * 1000);
+    const DAY = 24 * 60 * 60;
+
+    it('a pending video whose link ran out less than a day ago stays pending', async () => {
+      for (const secondsAgo of [1, 10 * 60, DAY - 1]) {
+        const { svc, assets, appended } = wired();
+        const slow = pending({ uploadExpiresAt: ranOut(secondsAgo) });
+        assets.push(slow);
+
+        expect(await svc.refreshVideo('org_1', 'asset_1')).toEqual({ ...slow, checkedAt: NOW });
+
+        expect(assets).toEqual([{ ...slow, checkedAt: NOW }]);
+        expect(appended).toEqual([]);
+      }
+    });
+
     it('a pending video whose link ran out fails at stage upload', async () => {
-      const uploadExpiresAt = new Date('2026-12-23T11:59:59Z');
-      const { svc, assets, appended, files } = wired();
-      files.uploaded.mockResolvedValue({ state: 'awaiting-upload' });
-      assets.push(
-        pending({ uploadExpiresAt }),
-        pending({ id: 'asset_file', host: 'storage', uploadExpiresAt }),
-      );
+      for (const secondsAgo of [DAY, DAY + 1]) {
+        const uploadExpiresAt = ranOut(secondsAgo);
+        const { svc, assets, appended, files } = wired();
+        files.uploaded.mockResolvedValue({ state: 'awaiting-upload' });
+        assets.push(
+          pending({ uploadExpiresAt }),
+          pending({ id: 'asset_file', host: 'storage', uploadExpiresAt }),
+        );
 
-      const refreshed = await svc.refreshVideo('org_1', 'asset_1');
+        const refreshed = await svc.refreshVideo('org_1', 'asset_1');
 
-      expect(refreshed).toMatchObject({ status: 'failed', failureReason: expect.any(String) });
-      expect(appended.map((e) => [e.type, e.data])).toEqual([
-        ['asset.failed', { ...refreshed, stage: 'upload', code: null }],
+        expect(refreshed).toMatchObject({ status: 'failed', failureReason: expect.any(String) });
+        expect(appended.map((e) => [e.type, e.data])).toEqual([
+          ['asset.failed', { ...refreshed, stage: 'upload', code: null }],
+        ]);
+        expect(await svc.refreshVideo('org_1', 'asset_file')).toMatchObject({ status: 'pending' });
+        expect(appended).toHaveLength(1);
+      }
+    });
+
+    it('a stale awaiting-upload does not fail a video that has just started processing', async () => {
+      const { svc, assets, appended, cloudflare } = wired();
+      assets.push(pending({ uploadExpiresAt: ranOut(DAY + 1) }));
+      let answerFirst = (_status: VideoStatus) => {};
+      cloudflare.uploaded
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValueOnce({ state: 'processing', percent: 3 });
+
+      const first = svc.refreshVideo('org_1', 'asset_1');
+      await vi.advanceTimersByTimeAsync(0);
+      await svc.refreshVideo('org_1', 'asset_1');
+      answerFirst({ state: 'awaiting-upload' });
+
+      expect(await first).toMatchObject({ status: 'processing', processingPercent: 3 });
+      expect(assets[0]?.status).toBe('processing');
+      expect(appended.map((e) => e.type)).toEqual(['asset.processing']);
+    });
+
+    it('a key the host answers after the video was deleted is removed at the host', async () => {
+      const answers: [Asset, VideoStatus][] = [
+        [pending(), { state: 'processing', key: 'uid_1#job_1' }],
+        [processing(), { state: 'processing', key: 'uid_1#job_1' }],
+        [processing(), { state: 'ready', key: 'uid_1#job_1', durationSeconds: 780 }],
+      ];
+      for (const [row, answer] of answers) {
+        const { svc, assets, appended, cloudflare, entries } = wired();
+        assets.push(row);
+        const deleteThenAnswer = async () => {
+          assets.splice(0);
+          return answer;
+        };
+        cloudflare.uploaded.mockImplementation(deleteThenAnswer);
+        cloudflare.status.mockImplementation(deleteThenAnswer);
+        cloudflare.remove.mockRejectedValue(new Error('provider down'));
+
+        expect(await svc.refreshVideo('org_1', 'asset_1')).toBeNull();
+
+        expect(cloudflare.remove.mock.calls).toEqual([['uid_1#job_1']]);
+        expect(appended).toEqual([]);
+        expect(errors(entries)).toEqual([
+          expect.objectContaining({
+            meta: expect.objectContaining({ host: 'cloudflare', key: 'uid_1#job_1' }),
+          }),
+        ]);
+      }
+    });
+
+    it('a video that lost a race but still exists is not removed at its host', async () => {
+      const { svc, assets, cloudflare } = wired();
+      assets.push(pending());
+      cloudflare.uploaded.mockResolvedValue({ state: 'processing', key: 'uid_1#job_1' });
+
+      await Promise.all([
+        svc.refreshVideo('org_1', 'asset_1'),
+        svc.refreshVideo('org_1', 'asset_1'),
       ]);
-      expect(await svc.refreshVideo('org_1', 'asset_file')).toMatchObject({ status: 'pending' });
-      expect(appended).toHaveLength(1);
+
+      expect(cloudflare.remove).not.toHaveBeenCalled();
     });
 
     it('confirm asks uploaded for a pending video and status for a processing one', async () => {
@@ -2130,6 +2215,28 @@ describe('library videos and their hosts', () => {
       await svc.confirm('asset_1', owner);
       expect(cloudflare.uploaded).toHaveBeenCalledTimes(1);
       expect(cloudflare.status).toHaveBeenCalledTimes(2);
+    });
+
+    it('confirm on the storage host lets its error through', async () => {
+      const { svc, assets, appended, files } = wired();
+      assets.push(pending({ host: 'storage' }));
+      const down = new Error('storage down');
+      files.uploaded.mockRejectedValue(down);
+
+      await expect(svc.confirm('asset_1', owner)).rejects.toBe(down);
+
+      expect(assets[0]?.status).toBe('pending');
+      expect(appended).toEqual([]);
+    });
+
+    it('confirm on another host logs its error and returns the video as it was', async () => {
+      const { svc, assets, cloudflare, entries } = wired();
+      assets.push(pending());
+      cloudflare.uploaded.mockRejectedValue(new Error('provider down'));
+
+      expect(await svc.confirm('asset_1', owner)).toEqual(pending({ checkedAt: NOW }));
+
+      expect(errors(entries)).toHaveLength(1);
     });
 
     it('confirm of a ready or failed video asks no host', async () => {
@@ -2295,7 +2402,7 @@ describe('library videos and their hosts', () => {
         const ids = Array.from({ length: count }, (_, i) => `asset_${i + 1}`);
         built.assets.push(...ids.map((id) => processing({ id, key: `uid_${id}` })));
         vi.mocked(built.repo.dueVideos).mockResolvedValue(
-          ids.map((id) => ({ orgId: 'org_1', id })),
+          ids.map((id) => ({ orgId: 'org_1', id, host: 'cloudflare' })),
         );
         built.cloudflare.status.mockResolvedValue({ state: 'ready', durationSeconds: 780 });
         const summary = () =>
@@ -2315,7 +2422,7 @@ describe('library videos and their hosts', () => {
 
         expect(await svc.refreshDueVideos(NOW)).toEqual({ refreshed: 2, failed: 1 });
 
-        expect(vi.mocked(repo.dueVideos).mock.calls).toEqual([[NOW, 100]]);
+        expect(vi.mocked(repo.dueVideos).mock.calls).toEqual([[NOW, 100, 'storage']]);
         expect(assets.map((a) => a.status)).toEqual(['ready', 'processing', 'ready']);
         expect(errors(entries)).toEqual([
           expect.objectContaining({
@@ -2338,19 +2445,51 @@ describe('library videos and their hosts', () => {
         expect(assets.map((a) => a.checkedAt)).toEqual([at, at, at]);
       });
 
-      it('refreshDueVideos goes on past a host that throws or is not wired', async () => {
+      it('refreshDueVideos goes on past a host that throws', async () => {
         const { svc, assets, cloudflare, entries } = due(8);
-        Object.assign(assets[0]!, { host: 'mux' });
         cloudflare.status.mockRejectedValueOnce(new Error('provider down'));
 
-        expect(await svc.refreshDueVideos(NOW)).toEqual({ refreshed: 6, failed: 2 });
+        expect(await svc.refreshDueVideos(NOW)).toEqual({ refreshed: 7, failed: 1 });
 
-        expect(assets.filter((a) => a.status === 'ready')).toHaveLength(6);
-        expect(
-          errors(entries)
-            .map((e) => (e as { meta?: { host?: string } }).meta?.host)
-            .sort(),
-        ).toEqual(['cloudflare', 'mux']);
+        expect(assets.filter((a) => a.status === 'ready')).toHaveLength(7);
+        expect(errors(entries)).toHaveLength(1);
+      });
+
+      it('refreshDueVideos logs one line for each host that is not wired and reads none of its videos', async () => {
+        const { svc, repo, assets, entries, summary } = due(6);
+        const hosts = ['mux', 'mux', 'bunny', 'mux', 'cloudflare', 'cloudflare'];
+        vi.mocked(repo.dueVideos).mockResolvedValue(
+          hosts.map((host, i) => ({ orgId: 'org_1', id: `asset_${i + 1}`, host })),
+        );
+        hosts.forEach((host, i) => Object.assign(assets[i]!, { host }));
+        const before = assets.slice(0, 4).map((a) => ({ ...a }));
+        const find = vi.spyOn(repo, 'findById');
+
+        expect(await svc.refreshDueVideos(NOW)).toEqual({ refreshed: 2, failed: 0 });
+
+        expect(find.mock.calls.map(([, id]) => id)).toEqual(['asset_5', 'asset_6']);
+        expect(assets.slice(0, 4)).toEqual(before);
+        expect(entries.filter((e) => e.level === 'error').map((e) => e.meta)).toEqual([
+          { host: 'mux', skipped: 3 },
+          { host: 'bunny', skipped: 1 },
+        ]);
+        expect(summary()).toEqual([{ refreshed: 2, failed: 0, left: 0 }]);
+      });
+
+      it('two fires 59.5 seconds apart both refresh a video that is due every minute', async () => {
+        const { svc, repo, assets, cloudflare } = due(1);
+        cloudflare.status.mockResolvedValue({ state: 'processing' });
+        vi.mocked(repo.dueVideos).mockImplementation(async (now) =>
+          assets
+            .filter((a) => (a.checkedAt ?? a.createdAt).getTime() <= now.getTime() - 60_000)
+            .map(({ orgId, id, host }) => ({ orgId, id, host })),
+        );
+
+        await svc.refreshDueVideos(new Date('2026-12-23T12:01:00.700Z'));
+        await svc.refreshDueVideos(new Date('2026-12-23T12:02:00.200Z'));
+
+        expect(cloudflare.status).toHaveBeenCalledTimes(2);
+        expect(assets[0]?.checkedAt).toEqual(new Date('2026-12-23T12:02:00Z'));
       });
 
       it('refreshDueVideos starts no refresh once its time budget has passed', async () => {

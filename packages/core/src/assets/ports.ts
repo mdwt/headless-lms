@@ -107,7 +107,12 @@ export interface AssetsRepository {
     patch: Pick<Asset, 'key' | 'size' | 'contentType' | 'durationSeconds'>,
   ): Promise<Asset | null>;
   markFailed(orgId: string, id: string, reason: string, fromReady: boolean): Promise<Asset | null>;
-  dueVideos(now: Date, perHost: number): Promise<{ orgId: string; id: string }[]>;
+  expireUpload(orgId: string, id: string, reason: string): Promise<Asset | null>;
+  dueVideos(
+    now: Date,
+    perHost: number,
+    neverAsked: string,
+  ): Promise<{ orgId: string; id: string; host: string }[]>;
   findByHostKey(host: string, key: string): Promise<Asset | null>;
 }
 
