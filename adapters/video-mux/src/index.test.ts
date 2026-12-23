@@ -1,5 +1,5 @@
 import { createHmac, createVerify, generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CONTRACT_UPLOAD,
   videoHostContract,
@@ -621,5 +621,131 @@ describe("MuxVideoHost usage", () => {
       org_1: { deliveredSeconds: 0, storedSeconds: null, storedBytes: null },
       org_2: { deliveredSeconds: 60, storedSeconds: null, storedBytes: null },
     });
+  });
+});
+
+function silentFetch(headersFirst = false) {
+  const signals: AbortSignal[] = [];
+  const fetch = ((_input: unknown, init?: RequestInit) => {
+    const signal = init?.signal;
+    if (signal) {
+      signals.push(signal);
+    }
+    const aborted = new Promise<never>((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason));
+    });
+    if (!headersFirst) {
+      return aborted;
+    }
+    return Promise.resolve({ status: 200, ok: true, text: () => aborted } as unknown as Response);
+  }) as typeof globalThis.fetch;
+  return { fetch, signals };
+}
+
+function impatient(provider: { fetch: typeof globalThis.fetch }) {
+  return new MuxVideoHost(CONFIG, {
+    fetch: provider.fetch,
+    now: () => NOW,
+    requestTimeoutMs: 20,
+  });
+}
+
+describe("MuxVideoHost request timeout", () => {
+  const timedOut = (operation: string) => `Mux did not answer in 0.02 s: ${operation}`;
+
+  it("gives up a request that is never answered and names the operation", async () => {
+    const host = impatient(silentFetch());
+    await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow(timedOut("create upload"));
+    await expect(host.status(video("upload:up_1"))).rejects.toThrow(timedOut("read upload"));
+    await expect(host.status(video("asset:as_1:pb_1"))).rejects.toThrow(timedOut("read asset"));
+    await expect(host.remove("asset:as_1:pb_1")).rejects.toThrow(timedOut("delete asset"));
+    await expect(host.remove("upload:up_1")).rejects.toThrow(timedOut("read upload"));
+    await expect(host.usage({ orgIds: ["org_1"], from: NOW, to: NOW })).rejects.toThrow(
+      timedOut("read delivery usage"),
+    );
+  });
+
+  it("gives up an answer whose body never ends", async () => {
+    const host = impatient(silentFetch(true));
+    await expect(host.status(video("asset:as_1:pb_1"))).rejects.toThrow(timedOut("read asset"));
+  });
+
+  it("names the cancel that is never answered", async () => {
+    const silent = silentFetch();
+    const provider = fakeMux({ uploads: [{ id: "up_1", status: "waiting" }] });
+    const fetch = ((input: string, init?: RequestInit) =>
+      (init?.method === "PUT" ? silent : provider).fetch(input, init)) as typeof globalThis.fetch;
+    await expect(impatient({ fetch }).remove("upload:up_1")).rejects.toThrow(
+      timedOut("cancel upload"),
+    );
+  });
+
+  it("puts no secret in the message", async () => {
+    const error = await impatient(silentFetch())
+      .createUpload(CONTRACT_UPLOAD)
+      .then(
+        () => undefined,
+        (cause: Error) => cause,
+      );
+    expect(error?.message).toBe(timedOut("create upload"));
+    expect(error?.cause).toBeUndefined();
+    for (const secret of [
+      CONFIG.tokenId,
+      CONFIG.tokenSecret,
+      Buffer.from(`${CONFIG.tokenId}:${CONFIG.tokenSecret}`).toString("base64"),
+      CONFIG.signingKey,
+      SECRET,
+    ]) {
+      expect(`${error?.message}${error?.stack}`).not.toContain(secret);
+    }
+  });
+
+  it("allows each request ten seconds", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const mux = fakeMux();
+    await hostFor(mux).createUpload(CONTRACT_UPLOAD);
+    expect(timeout.mock.calls).toEqual([[10_000]]);
+    timeout.mockRestore();
+  });
+
+  it("passes on a network failure as it is", async () => {
+    const failure = new TypeError("fetch failed");
+    const fetch = (() => Promise.reject(failure)) as typeof globalThis.fetch;
+    await expect(hostFor({ fetch }).status(video("asset:as_1:pb_1"))).rejects.toBe(failure);
+  });
+});
+
+describe("MuxVideoHost usage deadline", () => {
+  function pagedUsage(minutesPerPage: number, pages: number) {
+    let clock = NOW.getTime();
+    const provider = fakeFetch(({ url }) => {
+      clock += minutesPerPage * 60_000;
+      const page = Number(url.searchParams.get("page"));
+      const data = [{ passthrough: "org_1:asset_1", delivered_seconds: 10 }];
+      return { body: { data: page <= pages ? data : [], limit: 1, page } };
+    });
+    const host = new MuxVideoHost(CONFIG, { fetch: provider.fetch, now: () => new Date(clock) });
+    const run = () => host.usage({ orgIds: ["org_1"], from: NOW, to: NOW });
+    return { run, calls: provider.calls };
+  }
+
+  it("throws and asks for no further page once ten minutes have passed", async () => {
+    const { run, calls } = pagedUsage(5, 5);
+    await expect(run()).rejects.toThrow(
+      "Mux usage did not read every page within its deadline of 10 minutes",
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it("answers when the last page arrives past the deadline", async () => {
+    let clock = NOW.getTime();
+    const provider = fakeFetch(() => {
+      clock += 11 * 60_000;
+      const data = [{ passthrough: "org_1:asset_1", delivered_seconds: 10 }];
+      return { body: { data, limit: 100, page: 1 } };
+    });
+    const host = new MuxVideoHost(CONFIG, { fetch: provider.fetch, now: () => new Date(clock) });
+    const usage = await host.usage({ orgIds: ["org_1"], from: NOW, to: NOW });
+    expect(usage.org_1?.deliveredSeconds).toBe(10);
   });
 });

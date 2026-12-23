@@ -27,6 +27,7 @@ export interface MuxDeps {
   fetch?: typeof fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
+  requestTimeoutMs?: number;
 }
 
 interface MuxUpload {
@@ -58,6 +59,8 @@ interface MuxReply<T> {
 const CHUNK_SIZE = 16 * 1024 * 1024;
 const USAGE_PAGE_SIZE = 100;
 const TIMESTAMP_TOLERANCE_SECONDS = 300;
+const REQUEST_TIMEOUT_MS = 10_000;
+const USAGE_DEADLINE_MS = 10 * 60_000;
 
 const ASSET_EVENTS = new Set(["video.asset.ready", "video.asset.errored", "video.asset.deleted"]);
 
@@ -85,6 +88,7 @@ export class MuxVideoHost implements VideoHost {
   private readonly uploadExpirySeconds: number;
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
+  private readonly requestTimeoutMs: number;
 
   constructor(config: MuxConfig, deps: MuxDeps = {}) {
     this.baseUrl = (config.apiBaseUrl ?? "https://api.mux.com").replace(/\/+$/, "");
@@ -95,6 +99,7 @@ export class MuxVideoHost implements VideoHost {
     this.uploadExpirySeconds = readUploadExpiry(config.uploadExpirySeconds);
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
+    this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     const secret = config.webhookSecret;
     if (secret) {
       this.notification = async (request) => this.readNotification(secret, request);
@@ -102,15 +107,20 @@ export class MuxVideoHost implements VideoHost {
   }
 
   async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
-    const upload = await this.request<{ data: MuxUpload }>("POST", "/video/v1/uploads", {
-      cors_origin: this.corsOrigin,
-      timeout: this.uploadExpirySeconds,
-      new_asset_settings: {
-        playback_policies: ["signed"],
-        passthrough: `${input.orgId}:${input.assetId}`,
-        meta: { creator_id: input.orgId, external_id: input.assetId },
+    const upload = await this.request<{ data: MuxUpload }>(
+      "create upload",
+      "POST",
+      "/video/v1/uploads",
+      {
+        cors_origin: this.corsOrigin,
+        timeout: this.uploadExpirySeconds,
+        new_asset_settings: {
+          playback_policies: ["signed"],
+          passthrough: `${input.orgId}:${input.assetId}`,
+          meta: { creator_id: input.orgId, external_id: input.assetId },
+        },
       },
-    });
+    );
     const data = upload.body?.data;
     if (!data?.url) {
       throw new Error(`Mux created no direct upload (${upload.status})`);
@@ -197,7 +207,7 @@ export class MuxVideoHost implements VideoHost {
       return;
     }
     const path = `/video/v1/uploads/${encodeURIComponent(upload.id)}/cancel`;
-    const cancelled = await this.request("PUT", path, undefined, [403, 404]);
+    const cancelled = await this.request("cancel upload", "PUT", path, undefined, [403, 404]);
     if (cancelled.status !== 403) {
       return;
     }
@@ -217,7 +227,13 @@ export class MuxVideoHost implements VideoHost {
     const delivered = new Map(input.orgIds.map((orgId) => [orgId, 0]));
     const from = Math.floor(input.from.getTime() / 1000);
     const to = Math.floor(input.to.getTime() / 1000);
+    const deadline = this.now().getTime() + USAGE_DEADLINE_MS;
     for (let page = 1; ; page++) {
+      if (this.now().getTime() >= deadline) {
+        throw new Error(
+          `Mux usage did not read every page within its deadline of ${USAGE_DEADLINE_MS / 60_000} minutes`,
+        );
+      }
       const query = new URLSearchParams([
         ["timeframe[]", String(from)],
         ["timeframe[]", String(to)],
@@ -225,6 +241,7 @@ export class MuxVideoHost implements VideoHost {
         ["page", String(page)],
       ]);
       const reply = await this.request<{ data: MuxUsageItem[]; limit?: number }>(
+        "read delivery usage",
         "GET",
         `/video/v1/delivery-usage?${query}`,
       );
@@ -253,6 +270,7 @@ export class MuxVideoHost implements VideoHost {
 
   private async assetStatus(assetId: string): Promise<VideoStatus> {
     const reply = await this.request<{ data: MuxAsset }>(
+      "read asset",
       "GET",
       `/video/v1/assets/${encodeURIComponent(assetId)}`,
       undefined,
@@ -289,6 +307,7 @@ export class MuxVideoHost implements VideoHost {
 
   private async readUpload(uploadId: string): Promise<MuxUpload | null> {
     const reply = await this.request<{ data: MuxUpload }>(
+      "read upload",
       "GET",
       `/video/v1/uploads/${encodeURIComponent(uploadId)}`,
       undefined,
@@ -305,16 +324,17 @@ export class MuxVideoHost implements VideoHost {
 
   private async deleteAsset(assetId: string): Promise<void> {
     const path = `/video/v1/assets/${encodeURIComponent(assetId)}`;
-    await this.request("DELETE", path, undefined, [404]);
+    await this.request("delete asset", "DELETE", path, undefined, [404]);
   }
 
   private async request<T>(
+    operation: string,
     method: string,
     path: string,
     body?: unknown,
     allowed: number[] = [],
   ): Promise<MuxReply<T>> {
-    const response = await this.fetch(`${this.baseUrl}${path}`, {
+    const { response, text } = await this.send(operation, `${this.baseUrl}${path}`, {
       method,
       headers: {
         Authorization: this.authorization,
@@ -322,7 +342,6 @@ export class MuxVideoHost implements VideoHost {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const text = await response.text();
     if (allowed.includes(response.status)) {
       return { status: response.status, body: null };
     }
@@ -332,6 +351,23 @@ export class MuxVideoHost implements VideoHost {
       );
     }
     return { status: response.status, body: text ? (JSON.parse(text) as T) : null };
+  }
+
+  private async send(
+    operation: string,
+    url: string,
+    init: RequestInit,
+  ): Promise<{ response: Response; text: string }> {
+    const signal = AbortSignal.timeout(this.requestTimeoutMs);
+    try {
+      const response = await this.fetch(url, { ...init, signal });
+      return { response, text: await response.text() };
+    } catch (cause) {
+      if (signal.aborted) {
+        throw new Error(`Mux did not answer in ${this.requestTimeoutMs / 1000} s: ${operation}`);
+      }
+      throw cause;
+    }
   }
 
   private readNotification(

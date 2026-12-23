@@ -99,6 +99,13 @@ video. Links live for `DELIVERY_URL_EXPIRY`, six hours by default, which covers
 this. A deployment that shortens `DELIVERY_URL_EXPIRY` below its longest video
 breaks playback of that video.
 
+## Timeouts
+
+Every request to Mux is given up after 10 seconds. The daily usage run reads the
+account's delivery usage page by page and has 10 minutes. When that time passes
+before the last page is read, the run fails and reports no figure, because every
+org's sum would be partial.
+
 ## Changing provider
 
 Keep this host wired while assets remain on it. A video stays on the host it was
