@@ -36,7 +36,6 @@ import {
   DropdownMenuTrigger,
   useOpenState,
 } from "./dropdown-menu";
-import { fileLink, type LinkedFileNode } from "./file-link";
 import { Toolbar, ToolbarButton, toolbarButtonVariants } from "./toolbar";
 
 export function MediaToolbar({ className, ...props }: ComponentProps<typeof Toolbar>) {
@@ -79,9 +78,7 @@ type MediaToolbarVariant = "media" | "default";
 export function MediaToolbarButtons({ variant = "media" }: { variant?: MediaToolbarVariant }) {
   const size = variant === "media" ? "none" : "sm";
   const editor = useEditorRef();
-  const element = useElement<TMediaElement & LinkedFileNode>();
-  const playable = element.delivery === "hls" ? null : element.url;
-  const original = element.type === KEYS.file ? fileLink(element) : playable;
+  const element = useElement<TMediaElement & { delivery?: "file" | "hls" }>();
   const state = useMediaControllerState();
   const { MediaControllerDropDownMenuProps: mediaToolbarDropDownMenuProps } =
     useMediaController(state);
@@ -123,10 +120,10 @@ export function MediaToolbarButtons({ variant = "media" }: { variant?: MediaTool
         </ToolbarButton>
       )}
 
-      {element.type !== KEYS.img && original && (
+      {element.type !== KEYS.img && element.delivery !== "hls" && (
         <ToolbarButton
           onClick={() => {
-            window.open(original, "_blank");
+            window.open(element.url, "_blank");
           }}
           size={size}
           tooltip="Original"

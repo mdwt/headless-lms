@@ -46,10 +46,7 @@ function adaptModule(m: WireModule, activities: WireActivity[]): Module {
           order: a.seq,
           content: s.content ?? null,
           assetUrls: Object.fromEntries(
-            a.files.map(({ assetId, url, delivery, downloadUrl }) => [
-              assetId,
-              { url, delivery, downloadUrl },
-            ]),
+            a.files.map((file) => [file.assetId, { url: file.url, delivery: file.delivery }]),
           ),
         };
       }),

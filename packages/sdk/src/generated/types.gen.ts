@@ -20562,10 +20562,6 @@ export type ListActivitiesResponses = {
        */
       delivery: "file" | "hls";
       /**
-       * A short-lived signed URL that downloads the file under its filename. Null for a video whose host has no file to hand out.
-       */
-      downloadUrl: string | null;
-      /**
        * The name the file was uploaded with.
        */
       filename: string;
@@ -20800,10 +20796,6 @@ export type GetActivityResponses = {
        * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.
        */
       delivery: "file" | "hls";
-      /**
-       * A short-lived signed URL that downloads the file under its filename. Null for a video whose host has no file to hand out.
-       */
-      downloadUrl: string | null;
       /**
        * The name the file was uploaded with.
        */

@@ -5,9 +5,6 @@ import type { AssetLink } from "@headless-lms/editor";
 
 import { Renderer } from "./renderer";
 
-const playback = "https://play.test/lesson-1.m3u8";
-const download = "https://files.test/lesson-1.mp4";
-
 const rendered = (node: object, link?: AssetLink) =>
   renderToString(
     <Renderer
@@ -17,24 +14,23 @@ const rendered = (node: object, link?: AssetLink) =>
   );
 
 describe("a rendered File block", () => {
-  it("links to the download link and not to the playback link", () => {
+  it("links to the url of a file delivered as a file", () => {
     const html = rendered(
       { assetId: "ast_1" },
-      { url: playback, delivery: "hls", downloadUrl: download },
+      { url: "https://files.test/lesson-1.mp4", delivery: "file" },
     );
 
-    expect(html).toContain(`href="${download}"`);
-    expect(html).not.toContain(`href="${playback}"`);
+    expect(html).toContain('href="https://files.test/lesson-1.mp4"');
     expect(html).toContain("lesson-1.mp4");
   });
 
-  it("shows the name and no link when the file has no download link", () => {
+  it("shows the name and no link when the file plays as HLS", () => {
     const html = rendered(
       { assetId: "ast_1" },
-      { url: playback, delivery: "hls", downloadUrl: null },
+      { url: "https://play.test/lesson-1.m3u8", delivery: "hls" },
     );
 
-    expect(html).toContain("lesson-1.mp4");
+    expect(html).toContain("<div>lesson-1.mp4</div>");
     expect(html).not.toContain("<a");
     expect(html).not.toContain('role="button"');
     expect(html).not.toContain("cursor-pointer");
@@ -44,7 +40,7 @@ describe("a rendered File block", () => {
   it("shows the name and no link when the host served no link for the file", () => {
     const html = rendered({ assetId: "ast_1" });
 
-    expect(html).toContain("lesson-1.mp4");
+    expect(html).toContain("<div>lesson-1.mp4</div>");
     expect(html).not.toContain("<a");
   });
 

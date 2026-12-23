@@ -41,58 +41,16 @@ describe("grantTargetValue and grantTargetOf", () => {
   });
 });
 
-function libraryFile(
-  file: Pick<Activity["files"][number], "assetId" | "url" | "delivery" | "downloadUrl">,
-): Activity["files"][number] {
-  return {
-    seq: 0,
-    filename: `${file.assetId}.mp4`,
-    contentType: "video/mp4",
-    size: 1,
-    kind: "video",
-    ...file,
-  };
-}
-
 describe("activityAssetUrls", () => {
-  it("maps each file to its url, delivery and download link", () => {
+  it("maps each file to its url and delivery", () => {
     const files = [
-      libraryFile({
-        assetId: "ast_video",
-        url: "https://files.test/video.m3u8",
-        delivery: "hls",
-        downloadUrl: "https://files.test/video.mp4",
-      }),
-      libraryFile({
-        assetId: "ast_streamed",
-        url: "https://files.test/streamed.m3u8",
-        delivery: "hls",
-        downloadUrl: null,
-      }),
-      libraryFile({
-        assetId: "ast_slides",
-        url: "https://files.test/slides",
-        delivery: "file",
-        downloadUrl: "https://files.test/slides",
-      }),
-    ];
+      { assetId: "ast_video", url: "https://files.test/video.m3u8", delivery: "hls" },
+      { assetId: "ast_slides", url: "https://files.test/slides", delivery: "file" },
+    ] as Activity["files"];
 
-    expect(activityAssetUrls({ files })).toStrictEqual({
-      ast_video: {
-        url: "https://files.test/video.m3u8",
-        delivery: "hls",
-        downloadUrl: "https://files.test/video.mp4",
-      },
-      ast_streamed: {
-        url: "https://files.test/streamed.m3u8",
-        delivery: "hls",
-        downloadUrl: null,
-      },
-      ast_slides: {
-        url: "https://files.test/slides",
-        delivery: "file",
-        downloadUrl: "https://files.test/slides",
-      },
+    expect(activityAssetUrls({ files })).toEqual({
+      ast_video: { url: "https://files.test/video.m3u8", delivery: "hls" },
+      ast_slides: { url: "https://files.test/slides", delivery: "file" },
     });
     expect(activityAssetUrls({ files: [] })).toEqual({});
   });

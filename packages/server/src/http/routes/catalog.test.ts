@@ -91,7 +91,6 @@ const ACTIVITY: ActivityDetail = {
       seq: 0,
       url: 'https://signed.test/ast_video',
       delivery: 'hls',
-      downloadUrl: 'https://signed.test/ast_video?as=hello.mp4',
       filename: 'hello.mp4',
       contentType: 'video/mp4',
       size: 5000,

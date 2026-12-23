@@ -59,6 +59,5 @@ export async function uploadEditorFile(
     type: file.type,
     url: asset.url,
     delivery: asset.delivery,
-    downloadUrl: asset.downloadUrl,
   };
 }
