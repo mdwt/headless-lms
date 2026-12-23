@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { VideoOff } from "lucide-react";
 import {
   isHLSProvider,
   MediaPlayer,
+  type MediaPlayerInstance,
   MediaProvider,
   type MediaProviderAdapter,
   type VideoMimeType,
@@ -40,6 +41,7 @@ export function VideoPlayer({
   contentType: string;
   title: string;
 }) {
+  const player = useRef<MediaPlayerInstance>(null);
   const [menus, setMenus] = useState<HTMLDivElement | null>(null);
   const [failure, setFailure] = useState<{ url: string; kind: Failure } | null>(null);
   const fail = (kind: Failure) =>
@@ -62,6 +64,7 @@ export function VideoPlayer({
       className="w-full [--media-font-family:var(--font-pretendard)] [--video-font-family:var(--font-pretendard)]"
     >
       <MediaPlayer
+        ref={player}
         src={{
           src: url,
           type: delivery === "hls" ? "application/x-mpegurl" : fileType(contentType),
@@ -71,9 +74,10 @@ export function VideoPlayer({
         className="isolate overflow-hidden rounded-md [&_video]:max-h-[45dvh]"
         onProviderChange={loadHls}
         onHlsUnsupported={() => fail("unsupported")}
-        onError={() => fail("failed")}
+        onError={() => fail(player.current?.state.source.src === "" ? "unsupported" : "failed")}
         onErrorCapture={(e) => {
-          if (delivery === "file" && e.target instanceof HTMLSourceElement) fail("failed");
+          const fromSource = e.target instanceof HTMLSourceElement;
+          if (fromSource && player.current?.provider?.type === "video") fail("failed");
         }}
       >
         <MediaProvider />
