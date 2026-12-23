@@ -375,11 +375,90 @@ describe("a request that hangs", () => {
     expect(timeout.mock.calls).toEqual([[10000]]);
     timeout.mockRestore();
   });
+});
 
-  it("leaves another network error as it is", async () => {
-    const { host } = hostAnswering(() => Promise.reject(new TypeError("fetch failed")));
+describe("a request that cannot be used", () => {
+  const video = { orgId: "org_1", assetId: "asset_1", key: UID };
+  const errorOf = (call: Promise<unknown>) =>
+    call.then(
+      () => undefined,
+      (thrown: Error) => thrown,
+    );
 
-    await expect(host.status(video)).rejects.toThrow("fetch failed");
+  const lost: [string, Error][] = [
+    [
+      "connect ECONNREFUSED 127.0.0.1:1",
+      new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED 127.0.0.1:1") }),
+    ],
+    [
+      "connect ECONNREFUSED ::1:1; connect ECONNREFUSED 127.0.0.1:1",
+      new TypeError("fetch failed", {
+        cause: new AggregateError([
+          new Error("connect ECONNREFUSED ::1:1"),
+          new Error("connect ECONNREFUSED 127.0.0.1:1"),
+        ]),
+      }),
+    ],
+    ["fetch failed", new TypeError("fetch failed")],
+  ];
+
+  it.each(lost)(
+    "names the operation and the reason of a lost connection: %s",
+    async (reason, cause) => {
+      const { host } = hostAnswering(() => Promise.reject(cause));
+
+      const reading = await errorOf(host.status(video));
+      const creating = await errorOf(host.createUpload(CONTRACT_UPLOAD));
+
+      expect(reading?.message).toBe(
+        `Cloudflare Stream could not be reached for read the video: ${reason}`,
+      );
+      expect(reading?.cause).toBe(cause);
+      expect(creating?.message).toBe(
+        `Cloudflare Stream could not be reached for create the upload: ${reason}`,
+      );
+      expect(String(creating)).not.toContain("token_1");
+    },
+  );
+
+  it("names the operation of an answer that is cut off", async () => {
+    const { host } = hostAnswering(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(
+                new TypeError("terminated", { cause: new Error("other side closed") }),
+              );
+            },
+          }),
+        ),
+    );
+
+    await expect(host.status(video)).rejects.toThrow(
+      "Cloudflare Stream could not be reached for read the video: other side closed",
+    );
+  });
+
+  it.each(["<html>bad gateway</html>", "", "null", '{"success":true}'])(
+    "names the operation of a 200 it cannot read, without its text: %j",
+    async (body) => {
+      const { host } = hostAnswering(() => new Response(body));
+
+      const error = await errorOf(host.status(video));
+
+      expect(error?.message).toBe(
+        "Cloudflare Stream answered 200 to read the video with a body that cannot be read",
+      );
+    },
+  );
+
+  it("names the operation of an analytics answer it cannot read", async () => {
+    const { host } = hostAnswering(() => new Response("<html>"));
+
+    await expect(host.usage({ orgIds: ["org_1"], from: new Date(0), to: NOW })).rejects.toThrow(
+      "Cloudflare Stream answered 200 to read the minutes viewed with a body that cannot be read",
+    );
   });
 });
 

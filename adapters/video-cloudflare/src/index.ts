@@ -274,7 +274,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
         }),
       },
     );
-    const { data, errors } = JSON.parse(expectOk(answer).body) as MinutesViewed;
+    const { data, errors } = bodyOf<MinutesViewed>(expectOk(answer));
     const groups = data?.viewer?.accounts?.[0]?.streamMinutesViewedAdaptiveGroups;
     if (errors?.length || !groups) {
       const reason = errors?.map(({ message }) => message).join("; ") || "no account in the answer";
@@ -414,9 +414,24 @@ export class CloudflareStreamVideoHost implements VideoHost {
         const seconds = this.requestTimeoutMs / 1000;
         throw new Error(`Cloudflare Stream did not answer in ${seconds} s: ${action}`, { cause });
       }
-      throw cause;
+      throw new Error(`Cloudflare Stream could not be reached for ${action}: ${messageOf(cause)}`, {
+        cause,
+      });
     }
   }
+}
+
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const inner =
+    error instanceof AggregateError
+      ? error.errors.map(messageOf).join("; ")
+      : error.cause === undefined
+        ? ""
+        : messageOf(error.cause);
+  return inner || error.message || error.name;
 }
 
 function base64(value: string): string {
@@ -491,8 +506,31 @@ function expectOk(answer: Answer): Answer {
   return answer;
 }
 
+function bodyOf<T>(answer: Answer): T {
+  let body: unknown;
+  try {
+    body = JSON.parse(answer.body);
+  } catch {
+    throw unreadable(answer);
+  }
+  if (typeof body !== "object" || body === null) {
+    throw unreadable(answer);
+  }
+  return body as T;
+}
+
 function resultOf<T>(answer: Answer): T {
-  return (JSON.parse(answer.body) as { result: T }).result;
+  const { result } = bodyOf<{ result?: T | null }>(answer);
+  if (typeof result !== "object" || result === null) {
+    throw unreadable(answer);
+  }
+  return result;
+}
+
+function unreadable({ action, status }: Answer): Error {
+  return new Error(
+    `Cloudflare Stream answered ${status} to ${action} with a body that cannot be read`,
+  );
 }
 
 function storageMinutesIn(answer: Answer): number | null {
