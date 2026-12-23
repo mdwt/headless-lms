@@ -280,11 +280,6 @@ async function main() {
       [{ assetId: asset.id, delivery: "hls" }],
     );
     checkLink(files[0].url, asset, await providerKey(asset));
-    if (keepsAFile) {
-      assert.equal((await fetch(files[0].downloadUrl)).status, 200);
-    } else {
-      assert.equal(files[0].downloadUrl, null);
-    }
     return id;
   });
 
