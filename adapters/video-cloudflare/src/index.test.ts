@@ -1,0 +1,598 @@
+import { createHmac, generateKeyPairSync, verify } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { InvalidVideoNotificationError, VideoUploadRefusedError } from "@headless-lms/core/types";
+import {
+  CONTRACT_UPLOAD,
+  videoHostContract,
+  type VideoHostContractHarness,
+} from "@headless-lms/core/shared/video-host-contract";
+import { CloudflareStreamVideoHost, type CloudflareStreamConfig } from "./index.js";
+
+const BASE = "https://api.cloudflare.com/client/v4";
+const STREAM = `${BASE}/accounts/acct_1/stream`;
+const NOW = new Date("2026-03-04T05:06:07.890Z");
+const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
+const UID = "ea95132c15732412d22c1476fa83f27a";
+const WEBHOOK_SECRET = "85011ed3a913c6ad5f9cf6c5573cc0a7";
+
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const signingKey = Buffer.from(privateKey.export({ type: "pkcs1", format: "pem" })).toString(
+  "base64",
+);
+
+const config: CloudflareStreamConfig = {
+  accountId: "acct_1",
+  apiToken: "token_1",
+  customerCode: "abc",
+  signingKeyId: "key_1",
+  signingKey,
+};
+
+interface RecordedRequest {
+  method: string;
+  url: string;
+  headers: Headers;
+  body: string;
+}
+
+function recorder(answer: (request: RecordedRequest) => Response) {
+  const requests: RecordedRequest[] = [];
+  const fake: typeof fetch = async (input, init) => {
+    const request = {
+      method: init?.method ?? "GET",
+      url: String(input),
+      headers: new Headers(init?.headers),
+      body: typeof init?.body === "string" ? init.body : "",
+    };
+    requests.push(request);
+    return answer(request);
+  };
+  return { fetch: fake, requests };
+}
+
+function envelope(result: unknown, status = 200): Response {
+  return Response.json({ result, success: true, errors: [], messages: [] }, { status });
+}
+
+function refusal(status: number, code: number, message: string): Response {
+  return Response.json(
+    { result: null, success: false, errors: [{ code, message }], messages: [] },
+    { status },
+  );
+}
+
+function videoDetails(overrides: {
+  uid?: string;
+  state: string;
+  pctComplete?: string;
+  errorReasonCode?: string;
+  errorReasonText?: string;
+  duration?: number;
+  size?: number;
+}) {
+  const uid = overrides.uid ?? UID;
+  return {
+    uid,
+    creator: "org_1",
+    thumbnail: `https://customer-abc.cloudflarestream.com/${uid}/thumbnails/thumbnail.jpg`,
+    thumbnailTimestampPct: 0,
+    readyToStream: overrides.state === "ready",
+    status: {
+      state: overrides.state,
+      pctComplete: overrides.pctComplete ?? "",
+      errorReasonCode: overrides.errorReasonCode ?? "",
+      errorReasonText: overrides.errorReasonText ?? "",
+    },
+    meta: { name: "org_1/asset_1" },
+    created: "2026-03-04T05:06:07.890Z",
+    modified: "2026-03-04T05:06:07.890Z",
+    size: overrides.size ?? 0,
+    preview: `https://customer-abc.cloudflarestream.com/${uid}/watch`,
+    allowedOrigins: [],
+    requireSignedURLs: true,
+    uploaded: null,
+    uploadExpiry: "2026-03-04T11:06:07Z",
+    maxSizeBytes: null,
+    maxDurationSeconds: 14400,
+    duration: overrides.duration ?? -1,
+    input: { width: -1, height: -1 },
+    playback: {
+      hls: `https://customer-abc.cloudflarestream.com/${uid}/manifest/video.m3u8`,
+      dash: `https://customer-abc.cloudflarestream.com/${uid}/manifest/video.mpd`,
+    },
+    watermark: null,
+  };
+}
+
+function hostAnswering(
+  answer: (request: RecordedRequest) => Response,
+  overrides: Partial<CloudflareStreamConfig> = {},
+) {
+  const { fetch, requests } = recorder(answer);
+  const host = new CloudflareStreamVideoHost(
+    { ...config, ...overrides },
+    { fetch, now: () => NOW },
+  );
+  return { host, requests };
+}
+
+function setup(): VideoHostContractHarness {
+  const videos = new Map<string, ReturnType<typeof videoDetails>>();
+  let created = 0;
+  const { host, requests } = hostAnswering((request) => {
+    if (request.method === "POST") {
+      created += 1;
+      const uid = `video${created}`;
+      videos.set(uid, videoDetails({ uid, state: "pendingupload" }));
+      return new Response(null, {
+        status: 201,
+        headers: {
+          Location: `https://upload.cloudflarestream.com/tus/${uid}`,
+          "stream-media-id": uid,
+        },
+      });
+    }
+    const uid = request.url.slice(`${STREAM}/`.length);
+    const video = videos.get(uid);
+    if (!video) {
+      return refusal(404, 10003, "Not Found");
+    }
+    if (request.method === "DELETE") {
+      videos.delete(uid);
+      return new Response(null, { status: 200 });
+    }
+    return envelope(video);
+  });
+  return {
+    host,
+    provider: {
+      receiveUpload(key) {
+        videos.set(key, videoDetails({ uid: key, state: "queued" }));
+      },
+      finishProcessing(key, durationSeconds) {
+        videos.set(
+          key,
+          videoDetails({
+            uid: key,
+            state: "ready",
+            pctComplete: "100.000000",
+            duration: durationSeconds ?? -1,
+            size: CONTRACT_UPLOAD.size,
+          }),
+        );
+      },
+      failProcessing(key, reason) {
+        videos.set(
+          key,
+          videoDetails({
+            uid: key,
+            state: "error",
+            errorReasonCode: "ERR_MALFORMED_VIDEO",
+            errorReasonText: reason,
+          }),
+        );
+      },
+      calls: () => requests.length,
+    },
+    expects: { delivery: "hls", processes: true, downloadable: false, replacesKey: false },
+  };
+}
+
+describe("VideoHost contract", () => {
+  for (const c of videoHostContract(setup)) {
+    it(c.name, c.run);
+  }
+});
+
+describe("createUpload", () => {
+  const created = () =>
+    new Response(null, {
+      status: 201,
+      headers: {
+        Location: "https://upload.cloudflarestream.com/tus/link_1?tusv2=true",
+        "stream-media-id": UID,
+      },
+    });
+
+  function metadataOf(request: RecordedRequest | undefined) {
+    return Object.fromEntries(
+      (request?.headers.get("Upload-Metadata") ?? "").split(",").map((pair) => {
+        const [key = "", value] = pair.split(" ");
+        return [key, value === undefined ? null : Buffer.from(value, "base64").toString()];
+      }),
+    );
+  }
+
+  it("createUpload reserves a tus upload tagged with the org and the asset", async () => {
+    const { host, requests } = hostAnswering(created);
+
+    const plan = await host.createUpload(CONTRACT_UPLOAD);
+
+    expect(requests).toHaveLength(1);
+    const [request] = requests;
+    expect(request?.method).toBe("POST");
+    expect(request?.url).toBe(`${STREAM}?direct_user=true`);
+    expect(request?.headers.get("Authorization")).toBe("Bearer token_1");
+    expect(request?.headers.get("Tus-Resumable")).toBe("1.0.0");
+    expect(request?.headers.get("Upload-Length")).toBe("1503238553");
+    expect(request?.headers.get("Upload-Creator")).toBe("org_1");
+    expect(metadataOf(request)).toEqual({
+      maxDurationSeconds: "14400",
+      requiresignedurls: null,
+      expiry: "2026-03-04T11:06:07Z",
+      name: "org_1/asset_1",
+    });
+    expect(plan).toEqual({
+      key: UID,
+      upload: {
+        protocol: "tus",
+        url: "https://upload.cloudflarestream.com/tus/link_1?tusv2=true",
+        create: false,
+        headers: {},
+        metadata: {},
+        chunkSize: 52428800,
+        expiresInSeconds: 21600,
+      },
+    });
+  });
+
+  it("uses the configured reservation, link lifetime and API address", async () => {
+    const { host, requests } = hostAnswering(created, {
+      maxDurationSeconds: 3600,
+      uploadExpirySeconds: 600,
+      apiBaseUrl: "https://api.example.com/v4/",
+    });
+
+    const { upload } = await host.createUpload(CONTRACT_UPLOAD);
+
+    expect(requests[0]?.url).toBe(
+      "https://api.example.com/v4/accounts/acct_1/stream?direct_user=true",
+    );
+    expect(metadataOf(requests[0])).toMatchObject({
+      maxDurationSeconds: "3600",
+      expiry: "2026-03-04T05:16:07Z",
+    });
+    expect(upload.expiresInSeconds).toBe(600);
+  });
+
+  it.each([413, 429])("refuses the upload with Cloudflare's reason on a %i", async (status) => {
+    const { host } = hostAnswering(() =>
+      refusal(status, 10011, "Storage capacity exceeded. Please delete videos."),
+    );
+
+    const refused = host.createUpload(CONTRACT_UPLOAD);
+
+    await expect(refused).rejects.toBeInstanceOf(VideoUploadRefusedError);
+    await expect(refused).rejects.toThrow("Storage capacity exceeded. Please delete videos.");
+  });
+
+  it("fails with the status and Cloudflare's text on any other answer", async () => {
+    const { host } = hostAnswering(() => new Response("Decoding Error", { status: 400 }));
+
+    const failed = host.createUpload(CONTRACT_UPLOAD);
+
+    await expect(failed).rejects.toThrow(/400.*Decoding Error/);
+    await expect(failed).rejects.not.toBeInstanceOf(VideoUploadRefusedError);
+  });
+
+  it("fails when the answer names no video or no upload link", async () => {
+    const { host } = hostAnswering(() => new Response(null, { status: 201 }));
+
+    await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow(/stream-media-id/);
+  });
+});
+
+describe("status", () => {
+  const video = { orgId: "org_1", assetId: "asset_1", key: UID };
+
+  it.each([
+    [videoDetails({ state: "pendingupload" }), { state: "awaiting-upload" }],
+    [videoDetails({ state: "downloading" }), { state: "processing" }],
+    [videoDetails({ state: "queued" }), { state: "processing" }],
+    [
+      videoDetails({ state: "inprogress", pctComplete: "42.500000" }),
+      { state: "processing", percent: 42 },
+    ],
+    [
+      videoDetails({
+        state: "ready",
+        pctComplete: "100.000000",
+        duration: 780,
+        size: 1503238553,
+      }),
+      { state: "ready", size: 1503238553, durationSeconds: 780 },
+    ],
+    [
+      videoDetails({ state: "ready", duration: -1, size: 1503238553 }),
+      { state: "ready", size: 1503238553, durationSeconds: null },
+    ],
+    [videoDetails({ state: "ready", duration: 780 }), { state: "ready", durationSeconds: 780 }],
+    [
+      videoDetails({
+        state: "error",
+        errorReasonCode: "ERR_DURATION_EXCEED_CONSTRAINT",
+        errorReasonText: "The video is longer than the upload allows.",
+      }),
+      {
+        state: "failed",
+        stage: "processing",
+        reason: "The video is longer than the upload allows.",
+        code: "ERR_DURATION_EXCEED_CONSTRAINT",
+      },
+    ],
+    [
+      videoDetails({ state: "error" }),
+      {
+        state: "failed",
+        stage: "processing",
+        reason: "Cloudflare Stream could not process the video",
+      },
+    ],
+  ])("maps each Cloudflare state: $status.state $status.pctComplete", async (details, expected) => {
+    const { host, requests } = hostAnswering(() => envelope(details));
+
+    expect(await host.status(video)).toEqual(expected);
+    expect(await host.uploaded(video)).toEqual(expected);
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `GET ${STREAM}/${UID}`,
+      `GET ${STREAM}/${UID}`,
+    ]);
+    expect(requests[0]?.headers.get("Authorization")).toBe("Bearer token_1");
+  });
+
+  it("maps a 404 to a missing video", async () => {
+    const { host } = hostAnswering(() => refusal(404, 10003, "Not Found"));
+
+    const expected = { state: "failed", stage: "missing", reason: expect.any(String) };
+    expect(await host.status(video)).toEqual(expected);
+    expect(await host.uploaded(video)).toEqual(expected);
+  });
+
+  it("fails on a state it does not know and on an error answer", async () => {
+    const unknown = hostAnswering(() => envelope(videoDetails({ state: "live-inprogress" })));
+    const denied = hostAnswering(() => refusal(403, 10000, "Authentication error"));
+
+    await expect(unknown.host.status(video)).rejects.toThrow(/live-inprogress/);
+    await expect(denied.host.status(video)).rejects.toThrow(/403.*Authentication error/);
+  });
+});
+
+describe("playback", () => {
+  function open(url: string) {
+    const [, token = ""] =
+      /^https:\/\/customer-abc\.cloudflarestream\.com\/([^/]+)\/manifest\/video\.m3u8$/.exec(url) ??
+      [];
+    const [header = "", payload = "", signature = ""] = token.split(".");
+    const decode = (part: string): unknown => JSON.parse(Buffer.from(part, "base64url").toString());
+    return {
+      valid: verify(
+        "RSA-SHA256",
+        Buffer.from(`${header}.${payload}`),
+        publicKey,
+        Buffer.from(signature, "base64url"),
+      ),
+      header: decode(header),
+      payload: decode(payload),
+    };
+  }
+
+  it("playback signs an RS256 token for the video", async () => {
+    const { host, requests } = hostAnswering(() => envelope(null));
+
+    const { url, delivery } = await host.playback(UID, { expiresInSeconds: 21600 });
+
+    expect(delivery).toBe("hls");
+    expect(open(url)).toEqual({
+      valid: true,
+      header: { alg: "RS256", kid: "key_1" },
+      payload: { sub: UID, kid: "key_1", exp: NOW_SECONDS + 21600 },
+    });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("caps the token lifetime at 24 hours", async () => {
+    const { host } = hostAnswering(() => envelope(null));
+
+    const { url } = await host.playback(UID, { expiresInSeconds: 200000 });
+
+    expect(open(url).payload).toMatchObject({ exp: NOW_SECONDS + 86400 });
+  });
+
+  it("rejects a signing key it cannot read when it is constructed", () => {
+    expect(() => hostAnswering(() => envelope(null), { signingKey: "bm90IGEga2V5" })).toThrow(
+      /signingKey/,
+    );
+  });
+});
+
+describe("remove", () => {
+  it("remove deletes the video", async () => {
+    const { host, requests } = hostAnswering(() => new Response(null, { status: 200 }));
+
+    await host.remove(UID);
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `DELETE ${STREAM}/${UID}`,
+    ]);
+    expect(requests[0]?.headers.get("Authorization")).toBe("Bearer token_1");
+  });
+
+  it("fails when Cloudflare refuses", async () => {
+    const { host } = hostAnswering(() => refusal(500, 10002, "Internal error"));
+
+    await expect(host.remove(UID)).rejects.toThrow(/500.*Internal error/);
+  });
+});
+
+describe("notification", () => {
+  const event = (creator: string | null, name: string) =>
+    JSON.stringify({
+      ...videoDetails({ state: "ready", pctComplete: "100.000000", duration: 5.5, size: 383631 }),
+      creator,
+      meta: { name },
+    });
+
+  const sign = (time: number, body: string, secret = WEBHOOK_SECRET) =>
+    `time=${time},sig1=${createHmac("sha256", secret).update(`${time}.${body}`).digest("hex")}`;
+
+  async function notify(body: string, signature?: string) {
+    const { host } = hostAnswering(() => envelope(null), { webhookSecret: WEBHOOK_SECRET });
+    return host.notification?.({
+      headers: { "webhook-signature": signature },
+      rawBody: Buffer.from(body),
+    });
+  }
+
+  async function reasonOf(answer: Promise<unknown>) {
+    const error = await answer.then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    expect(error).toBeInstanceOf(InvalidVideoNotificationError);
+    return (error as InvalidVideoNotificationError).reason;
+  }
+
+  const body = event("org_1", "org_1/asset_1");
+
+  it("has no notification without a webhook secret", () => {
+    const { host } = hostAnswering(() => envelope(null));
+
+    expect(host.notification === undefined).toBe(true);
+  });
+
+  it("names the org and the asset of a signed webhook", async () => {
+    expect(await notify(body, sign(NOW_SECONDS, body))).toEqual({
+      orgId: "org_1",
+      assetId: "asset_1",
+    });
+  });
+
+  it.each([
+    ["org_1", "someone/else"],
+    ["org_1", "org_1/"],
+    ["org_1", "org_1/asset_1/more"],
+    [null, "small.mp4"],
+  ])("returns null when the name is not the creator's: %s, %s", async (creator, name) => {
+    const other = event(creator, name);
+    expect(await notify(other, sign(NOW_SECONDS, other))).toBeNull();
+  });
+
+  it.each([
+    ["none", undefined],
+    ["another secret", sign(NOW_SECONDS, body, "wrong")],
+    ["another body", sign(NOW_SECONDS, "{}")],
+    ["a short signature", `time=${NOW_SECONDS},sig1=60493e`],
+    ["no time", sign(NOW_SECONDS, body).split(",")[1]],
+    ["an altered time", sign(NOW_SECONDS, body).replace(/^time=\d+/, `time=${NOW_SECONDS + 1}`)],
+  ])("rejects a bad signature: %s", async (_, signature) => {
+    expect(await reasonOf(notify(body, signature))).toBe("signature");
+  });
+
+  it.each([-301, 301])(
+    "rejects a timestamp more than five minutes from now: %i s",
+    async (offset) => {
+      expect(await reasonOf(notify(body, sign(NOW_SECONDS + offset, body)))).toBe("signature");
+    },
+  );
+
+  it.each([-299, 299])("accepts a timestamp within five minutes of now: %i s", async (offset) => {
+    expect(await notify(body, sign(NOW_SECONDS + offset, body))).not.toBeNull();
+  });
+
+  it.each(["not json", "null", "[]", '"text"'])(
+    "rejects a body it cannot read: %s",
+    async (unreadable) => {
+      expect(await reasonOf(notify(unreadable, sign(NOW_SECONDS, unreadable)))).toBe("malformed");
+    },
+  );
+});
+
+describe("usage", () => {
+  const period = {
+    from: new Date("2026-03-03T00:00:00.000Z"),
+    to: new Date("2026-03-04T00:00:00.000Z"),
+  };
+
+  const views = (groups: { creator: string; minutesViewed: number }[]) =>
+    Response.json({
+      data: {
+        viewer: {
+          accounts: [
+            {
+              streamMinutesViewedAdaptiveGroups: groups.map(({ creator, minutesViewed }) => ({
+                dimensions: { creator },
+                sum: { minutesViewed },
+              })),
+            },
+          ],
+        },
+      },
+      errors: null,
+    });
+
+  const stored = (creator: string, totalStorageMinutes: number) =>
+    envelope({ creator, totalStorageMinutes, totalStorageMinutesLimit: 1000, videoCount: 1 });
+
+  it("usage reads delivered minutes by creator and stored minutes per org", async () => {
+    const { host, requests } = hostAnswering((request) =>
+      request.url === `${BASE}/graphql`
+        ? views([{ creator: "org_1", minutesViewed: 10 }])
+        : stored("org_1", 13),
+    );
+
+    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({
+      org_1: { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null },
+    });
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `POST ${BASE}/graphql`,
+      `GET ${STREAM}/storage-usage?creator=org_1`,
+    ]);
+    expect(requests[0]?.headers.get("Authorization")).toBe("Bearer token_1");
+    expect(requests[0]?.headers.get("Content-Type")).toBe("application/json");
+    const { query, variables } = JSON.parse(requests[0]?.body ?? "{}");
+    expect(query).toContain("streamMinutesViewedAdaptiveGroups");
+    expect(query).toContain('creator_in: ["org_1"]');
+    expect(variables).toEqual({
+      accountTag: "acct_1",
+      start: "2026-03-03T00:00:00.000Z",
+      end: "2026-03-04T00:00:00.000Z",
+    });
+  });
+
+  it("asks analytics once and storage once per org, and counts an unwatched org as 0", async () => {
+    const orgIds = Array.from({ length: 12 }, (_, i) => `org_${i}`);
+    const { host, requests } = hostAnswering((request) =>
+      request.method === "POST"
+        ? views([{ creator: "org_3", minutesViewed: 2 }])
+        : stored(request.url.split("=")[1] ?? "", 1),
+    );
+
+    const usage = await host.usage({ orgIds, ...period });
+
+    expect(requests.filter(({ method }) => method === "POST")).toHaveLength(1);
+    expect(requests.filter(({ method }) => method === "GET").map(({ url }) => url)).toEqual(
+      orgIds.map((orgId) => `${STREAM}/storage-usage?creator=${orgId}`),
+    );
+    expect(Object.keys(usage)).toEqual(orgIds);
+    expect(usage.org_3).toEqual({ deliveredSeconds: 120, storedSeconds: 60, storedBytes: null });
+    expect(usage.org_4).toEqual({ deliveredSeconds: 0, storedSeconds: 60, storedBytes: null });
+  });
+
+  it("asks nothing when there are no orgs", async () => {
+    const { host, requests } = hostAnswering(() => envelope(null));
+
+    expect(await host.usage({ orgIds: [], ...period })).toEqual({});
+    expect(requests).toHaveLength(0);
+  });
+
+  it("fails on the errors of a 200 analytics answer", async () => {
+    const { host } = hostAnswering(() =>
+      Response.json({ data: null, errors: [{ message: "not authorized for that account" }] }),
+    );
+
+    await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow(
+      /not authorized for that account/,
+    );
+  });
+});

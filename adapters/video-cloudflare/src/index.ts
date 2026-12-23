@@ -1,1 +1,396 @@
-export {};
+import { createHmac, createPrivateKey, sign, timingSafeEqual, type KeyObject } from "node:crypto";
+import {
+  InvalidVideoNotificationError,
+  VideoUploadRefusedError,
+  type HostedVideo,
+  type VideoHost,
+  type VideoNotification,
+  type VideoNotificationRequest,
+  type VideoPlayback,
+  type VideoStatus,
+  type VideoUploadInput,
+  type VideoUploadPlan,
+  type VideoUsage,
+} from "@headless-lms/core/types";
+
+export interface CloudflareStreamConfig {
+  accountId: string;
+  apiToken: string;
+  customerCode: string;
+  signingKeyId: string;
+  signingKey: string;
+  maxDurationSeconds?: number;
+  uploadExpirySeconds?: number;
+  webhookSecret?: string;
+  apiBaseUrl?: string;
+}
+
+export interface CloudflareStreamDeps {
+  fetch?: typeof fetch;
+  now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+interface Answer {
+  ok: boolean;
+  status: number;
+  headers: Headers;
+  body: string;
+}
+
+interface StreamVideo {
+  size?: number;
+  duration?: number;
+  status?: {
+    state?: string;
+    pctComplete?: string;
+    errorReasonCode?: string;
+    errorReasonText?: string;
+  };
+}
+
+interface StorageUsage {
+  totalStorageMinutes?: number;
+}
+
+interface MinutesViewed {
+  data?: {
+    viewer?: {
+      accounts?: {
+        streamMinutesViewedAdaptiveGroups: {
+          sum: { minutesViewed: number };
+          dimensions: { creator: string };
+        }[];
+      }[];
+    };
+  } | null;
+  errors?: { message: string }[] | null;
+}
+
+const CHUNK_SIZE = 50 * 1024 * 1024;
+const MAX_TOKEN_SECONDS = 24 * 60 * 60;
+const NOTIFICATION_TOLERANCE_SECONDS = 300;
+const STORAGE_CALLS_IN_FLIGHT = 5;
+
+export class CloudflareStreamVideoHost implements VideoHost {
+  readonly id = "cloudflare";
+  readonly notification?: (request: VideoNotificationRequest) => Promise<VideoNotification | null>;
+
+  private readonly config: CloudflareStreamConfig;
+  private readonly signingKey: KeyObject;
+  private readonly maxDurationSeconds: number;
+  private readonly uploadExpirySeconds: number;
+  private readonly apiBaseUrl: string;
+  private readonly fetch: typeof fetch;
+  private readonly now: () => Date;
+
+  constructor(config: CloudflareStreamConfig, deps: CloudflareStreamDeps = {}) {
+    this.config = config;
+    this.signingKey = readSigningKey(config.signingKey);
+    this.maxDurationSeconds = config.maxDurationSeconds ?? 14400;
+    this.uploadExpirySeconds = config.uploadExpirySeconds ?? 21600;
+    this.apiBaseUrl = (config.apiBaseUrl ?? "https://api.cloudflare.com/client/v4").replace(
+      /\/+$/,
+      "",
+    );
+    this.fetch = deps.fetch ?? fetch;
+    this.now = deps.now ?? (() => new Date());
+    const { webhookSecret } = config;
+    if (webhookSecret) {
+      this.notification = async (request) => this.readNotification(request, webhookSecret);
+    }
+  }
+
+  async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
+    const expiry = new Date(this.now().getTime() + this.uploadExpirySeconds * 1000);
+    const answer = await this.send("POST", `${this.streamUrl()}?direct_user=true`, {
+      headers: {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": String(input.size),
+        "Upload-Creator": input.orgId,
+        "Upload-Metadata": [
+          `maxDurationSeconds ${base64(String(this.maxDurationSeconds))}`,
+          "requiresignedurls",
+          `expiry ${base64(expiry.toISOString().replace(/\.\d+Z$/, "Z"))}`,
+          `name ${base64(`${input.orgId}/${input.assetId}`)}`,
+        ].join(","),
+      },
+    });
+    if (answer.status === 413 || answer.status === 429) {
+      throw new VideoUploadRefusedError(reasonIn(answer));
+    }
+    const { headers } = expectOk(answer, "create the upload");
+    const key = headers.get("stream-media-id");
+    const url = headers.get("Location");
+    if (!key || !url) {
+      throw new Error(
+        "Cloudflare Stream created an upload without a stream-media-id or a Location header",
+      );
+    }
+    return {
+      key,
+      upload: {
+        protocol: "tus",
+        url,
+        create: false,
+        headers: {},
+        metadata: {},
+        chunkSize: CHUNK_SIZE,
+        expiresInSeconds: this.uploadExpirySeconds,
+      },
+    };
+  }
+
+  async uploaded(video: HostedVideo): Promise<VideoStatus> {
+    return this.status(video);
+  }
+
+  async status(video: HostedVideo): Promise<VideoStatus> {
+    const answer = await this.send("GET", this.videoUrl(video.key));
+    if (answer.status === 404) {
+      return {
+        state: "failed",
+        stage: "missing",
+        reason: "Cloudflare Stream no longer has the video",
+      };
+    }
+    return toStatus(resultOf<StreamVideo>(expectOk(answer, "read the video")));
+  }
+
+  async playback(key: string, input: { expiresInSeconds: number }): Promise<VideoPlayback> {
+    const { customerCode, signingKeyId } = this.config;
+    const lifetime = Math.min(input.expiresInSeconds, MAX_TOKEN_SECONDS);
+    const unsigned = [
+      { alg: "RS256", kid: signingKeyId },
+      { sub: key, kid: signingKeyId, exp: Math.floor(this.now().getTime() / 1000) + lifetime },
+    ]
+      .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+      .join(".");
+    const signature = sign("RSA-SHA256", Buffer.from(unsigned), this.signingKey);
+    const token = `${unsigned}.${signature.toString("base64url")}`;
+    return {
+      url: `https://customer-${customerCode}.cloudflarestream.com/${token}/manifest/video.m3u8`,
+      delivery: "hls",
+    };
+  }
+
+  async remove(key: string): Promise<void> {
+    const answer = await this.send("DELETE", this.videoUrl(key));
+    if (answer.status !== 404) {
+      expectOk(answer, "delete the video");
+    }
+  }
+
+  async usage(input: {
+    orgIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<Record<string, VideoUsage>> {
+    const { orgIds } = input;
+    if (orgIds.length === 0) {
+      return {};
+    }
+    const viewed = await this.minutesViewed(input);
+    const usage: Record<string, VideoUsage> = {};
+    for (let first = 0; first < orgIds.length; first += STORAGE_CALLS_IN_FLIGHT) {
+      const batch = orgIds.slice(first, first + STORAGE_CALLS_IN_FLIGHT);
+      const stored = await Promise.all(batch.map((orgId) => this.minutesStored(orgId)));
+      batch.forEach((orgId, index) => {
+        const minutes = stored[index];
+        usage[orgId] = {
+          deliveredSeconds: (viewed.get(orgId) ?? 0) * 60,
+          storedSeconds: minutes === undefined ? null : minutes * 60,
+          storedBytes: null,
+        };
+      });
+    }
+    return usage;
+  }
+
+  private async minutesViewed(input: {
+    orgIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<Map<string, number>> {
+    const query = `query MinutesViewedByCreator($accountTag: string!, $start: Time!, $end: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
+      streamMinutesViewedAdaptiveGroups(
+        filter: { datetime_geq: $start, datetime_lt: $end, creator_in: ${JSON.stringify(input.orgIds)} }
+        limit: ${input.orgIds.length}
+      ) {
+        sum { minutesViewed }
+        dimensions { creator }
+      }
+    }
+  }
+}`;
+    const answer = await this.send("POST", `${this.apiBaseUrl}/graphql`, {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        variables: {
+          accountTag: this.config.accountId,
+          start: input.from.toISOString(),
+          end: input.to.toISOString(),
+        },
+      }),
+    });
+    const { data, errors } = JSON.parse(
+      expectOk(answer, "read the minutes viewed").body,
+    ) as MinutesViewed;
+    const groups = data?.viewer?.accounts?.[0]?.streamMinutesViewedAdaptiveGroups;
+    if (errors?.length || !groups) {
+      const reason = errors?.map(({ message }) => message).join("; ") || "no account in the answer";
+      throw new Error(`Cloudflare Stream could not read the minutes viewed: ${reason}`);
+    }
+    return new Map(groups.map(({ dimensions, sum }) => [dimensions.creator, sum.minutesViewed]));
+  }
+
+  private async minutesStored(orgId: string): Promise<number | undefined> {
+    const answer = await this.send(
+      "GET",
+      `${this.streamUrl()}/storage-usage?creator=${encodeURIComponent(orgId)}`,
+    );
+    return resultOf<StorageUsage>(expectOk(answer, "read the minutes stored")).totalStorageMinutes;
+  }
+
+  private readNotification(
+    request: VideoNotificationRequest,
+    secret: string,
+  ): VideoNotification | null {
+    const fields = new Map(
+      (request.headers["webhook-signature"] ?? "").split(",").map((field) => {
+        const [name = "", value = ""] = field.trim().split("=");
+        return [name, value] as const;
+      }),
+    );
+    const time = fields.get("time") ?? "";
+    const given = Buffer.from(fields.get("sig1") ?? "");
+    const expected = Buffer.from(
+      createHmac("sha256", secret).update(`${time}.`).update(request.rawBody).digest("hex"),
+    );
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      throw new InvalidVideoNotificationError("signature");
+    }
+    const age = Math.abs(this.now().getTime() / 1000 - Number(time));
+    if (!/^\d+$/.test(time) || age > NOTIFICATION_TOLERANCE_SECONDS) {
+      throw new InvalidVideoNotificationError("signature");
+    }
+    const { creator, meta } = readEvent(request.rawBody);
+    const name = meta?.name;
+    if (typeof creator !== "string" || !creator || typeof name !== "string") {
+      return null;
+    }
+    const assetId = name.startsWith(`${creator}/`) ? name.slice(creator.length + 1) : "";
+    return assetId && !assetId.includes("/") ? { orgId: creator, assetId } : null;
+  }
+
+  private streamUrl(): string {
+    return `${this.apiBaseUrl}/accounts/${this.config.accountId}/stream`;
+  }
+
+  private videoUrl(key: string): string {
+    return `${this.streamUrl()}/${encodeURIComponent(key)}`;
+  }
+
+  private async send(
+    method: string,
+    url: string,
+    init: { headers?: Record<string, string>; body?: string } = {},
+  ): Promise<Answer> {
+    const response = await this.fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${this.config.apiToken}`, ...init.headers },
+      ...(init.body === undefined ? {} : { body: init.body }),
+    });
+    return {
+      ok: response.ok,
+      status: response.status,
+      headers: response.headers,
+      body: await response.text(),
+    };
+  }
+}
+
+function base64(value: string): string {
+  return Buffer.from(value).toString("base64");
+}
+
+function readSigningKey(pem: string): KeyObject {
+  try {
+    return createPrivateKey(Buffer.from(pem, "base64"));
+  } catch (cause) {
+    throw new Error(
+      "Cloudflare Stream signingKey must be the base64 pem value that creating the key returned",
+      { cause },
+    );
+  }
+}
+
+function toStatus({ size, duration, status }: StreamVideo): VideoStatus {
+  switch (status?.state) {
+    case "pendingupload":
+      return { state: "awaiting-upload" };
+    case "downloading":
+    case "queued":
+    case "inprogress": {
+      const percent = Math.floor(Number.parseFloat(status.pctComplete ?? ""));
+      return { state: "processing", ...(Number.isNaN(percent) ? {} : { percent }) };
+    }
+    case "ready":
+      return {
+        state: "ready",
+        ...(size && size > 0 ? { size } : {}),
+        durationSeconds: duration && duration > 0 ? duration : null,
+      };
+    case "error":
+      return {
+        state: "failed",
+        stage: "processing",
+        reason: status.errorReasonText || "Cloudflare Stream could not process the video",
+        ...(status.errorReasonCode ? { code: status.errorReasonCode } : {}),
+      };
+    default:
+      throw new Error(`Cloudflare Stream answered an unknown video state: ${status?.state}`);
+  }
+}
+
+function readEvent(rawBody: Buffer): { creator?: unknown; meta?: { name?: unknown } | null } {
+  let event: unknown;
+  try {
+    event = JSON.parse(rawBody.toString("utf8"));
+  } catch {
+    throw new InvalidVideoNotificationError("malformed");
+  }
+  if (typeof event !== "object" || event === null || Array.isArray(event)) {
+    throw new InvalidVideoNotificationError("malformed");
+  }
+  return event;
+}
+
+function expectOk(answer: Answer, action: string): Answer {
+  if (!answer.ok) {
+    throw new Error(
+      `Cloudflare Stream answered ${answer.status} to ${action}: ${reasonIn(answer)}`,
+    );
+  }
+  return answer;
+}
+
+function resultOf<T>(answer: Answer): T {
+  return (JSON.parse(answer.body) as { result: T }).result;
+}
+
+function reasonIn({ status, body }: Answer): string {
+  try {
+    const { errors } = JSON.parse(body) as { errors?: { message?: string }[] };
+    const messages = (errors ?? []).flatMap(({ message }) => (message ? [message] : []));
+    if (messages.length > 0) {
+      return messages.join("; ");
+    }
+  } catch {
+    return body.trim().slice(0, 200) || `HTTP ${status}`;
+  }
+  return `HTTP ${status}`;
+}
