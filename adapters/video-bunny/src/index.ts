@@ -56,6 +56,13 @@ interface Read {
   budget?: ReadBudget;
 }
 
+interface CollectionJob {
+  guid: string;
+  figures: { deliveredSeconds: number; videos: number; unread: boolean; unlisted: boolean };
+  started: boolean;
+  waiting: string[];
+}
+
 interface Judge<T> {
   status: (response: Response) => T | undefined;
   body: (response: Response, text: string) => T;
@@ -64,7 +71,7 @@ interface Judge<T> {
 type Verdict<T> = { value: T } | { busy: Response } | { fatal: unknown };
 
 const PAGE_SIZE = 1000;
-const STATISTICS_IN_FLIGHT = 5;
+const USAGE_READS_IN_FLIGHT = 5;
 const THROTTLE_RETRIES = 5;
 const THROTTLE_WAIT_MS = 1000;
 const THROTTLE_MAX_WAIT_MS = 5000;
@@ -221,62 +228,58 @@ export class BunnyStreamVideoHost implements VideoHost {
       );
     }
 
-    const collectionsOf = new Map(input.orgIds.map((orgId) => [orgId, [] as Collection[]]));
-    for (const collection of collections) {
-      collectionsOf.get(collection.name)?.push(collection);
-    }
-    const usage: [string, VideoUsage][] = [];
-    for (const [orgId, owned] of collectionsOf) {
-      usage.push([orgId, await this.orgUsage(owned, input, read)]);
-    }
-    return Object.fromEntries(usage);
-  }
-
-  private async orgUsage(
-    collections: Collection[],
-    { from, to }: { from: Date; to: Date },
-    read: Read & { budget: ReadBudget },
-  ): Promise<VideoUsage> {
-    const { budget } = read;
-    const figures = { deliveredSeconds: 0, storedBytes: 0, unread: false, unlisted: false };
-    const videos: string[] = [];
-    for (const collection of collections) {
-      figures.storedBytes += collection.totalSize;
-      const search = { collection: collection.guid };
-      const listed = await unlessStopped(() =>
-        collect(this.pages<Video>("/videos", search, read)),
-      ).catch((error: unknown) => {
-        if (!(error instanceof ReadFailed)) {
-          throw error;
-        }
-        figures.unlisted = true;
-        return undefined;
+    const usage = new Map(
+      input.orgIds.map((orgId) => [
+        orgId,
+        { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false, unlisted: false },
+      ]),
+    );
+    const position = new Map([...usage.keys()].map((orgId, index) => [orgId, index]));
+    const jobs = collections
+      .filter(({ name }) => usage.has(name))
+      .sort((a, b) => position.get(a.name)! - position.get(b.name)!)
+      .map(({ guid, name, totalSize }): CollectionJob => {
+        const figures = usage.get(name)!;
+        figures.storedBytes += totalSize;
+        return { guid, figures, started: false, waiting: [] };
       });
-      if (!listed) {
-        figures.unread = true;
-        continue;
-      }
-      videos.push(...listed.map(({ guid }) => guid));
-    }
 
-    let next = 0;
-    const readStatistics = async () => {
-      while (next < videos.length && !budget.stopped.aborted) {
-        if (!budget.tryOpen()) {
+    let listing = 0;
+    const listVideos = async (job: CollectionJob) => {
+      job.started = true;
+      listing += 1;
+      try {
+        const search = { collection: job.guid };
+        const videos = await collect(this.pages<Video>("/videos", search, read));
+        job.figures.videos += videos.length;
+        job.waiting = videos.map(({ guid }) => guid);
+      } catch (error) {
+        job.figures.unlisted ||= error instanceof ReadFailed;
+        throw error;
+      } finally {
+        listing -= 1;
+      }
+    };
+    const readStatistics = async ({ figures, waiting }: CollectionJob) => {
+      const guid = waiting.shift()!;
+      const seconds = await this.watchedSeconds(guid, input.from, input.to, read);
+      figures.deliveredSeconds += seconds;
+    };
+    const work = async () => {
+      while (!budget.stopped.aborted) {
+        const job = jobs.find(({ started, waiting }) => !started || waiting.length > 0);
+        if (!job && listing === 0) {
+          return;
+        }
+        if (!job || !budget.tryOpen()) {
           await budget.changed();
           continue;
         }
-        const guid = videos[next++]!;
         try {
-          const seconds = await unlessStopped(() => this.watchedSeconds(guid, from, to, read));
-          if (seconds === undefined) {
-            figures.unread = true;
-          } else {
-            figures.deliveredSeconds += seconds;
-          }
+          await (job.started ? readStatistics(job) : listVideos(job));
         } catch (error) {
-          figures.unread = true;
-          if (!(error instanceof ReadFailed)) {
+          job.figures.unread = true;
+          if (!(error instanceof ReadFailed || error instanceof ReadStopped)) {
             throw error;
           }
         } finally {
@@ -284,16 +287,25 @@ export class BunnyStreamVideoHost implements VideoHost {
         }
       }
     };
-    await Promise.all(Array.from({ length: STATISTICS_IN_FLIGHT }, readStatistics));
+    await Promise.all(Array.from({ length: USAGE_READS_IN_FLIGHT }, work));
+    for (const { figures, started, waiting } of jobs) {
+      figures.unread ||= !started || waiting.length > 0;
+    }
 
-    const { deliveredSeconds, storedBytes, unlisted } = figures;
-    const unread = figures.unread || next < videos.length;
-    const unknown = unread || (videos.length > 0 && deliveredSeconds === 0);
-    return {
-      deliveredSeconds: unknown ? null : deliveredSeconds,
-      storedSeconds: null,
-      storedBytes: unlisted ? null : storedBytes,
-    };
+    return Object.fromEntries(
+      [...usage].map(([orgId, figures]) => {
+        const { deliveredSeconds, storedBytes, videos, unread, unlisted } = figures;
+        const unknown = unread || (videos > 0 && deliveredSeconds === 0);
+        return [
+          orgId,
+          {
+            deliveredSeconds: unknown ? null : deliveredSeconds,
+            storedSeconds: null,
+            storedBytes: unlisted ? null : storedBytes,
+          },
+        ];
+      }),
+    );
   }
 
   private watchedSeconds(guid: string, from: Date, to: Date, read: Read): Promise<number> {

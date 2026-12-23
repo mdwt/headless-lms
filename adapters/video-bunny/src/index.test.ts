@@ -867,34 +867,79 @@ describe("BunnyStreamVideoHost usage", () => {
     });
   });
 
-  it("finishes the first org before it lists the next, however slow the lists are", async () => {
-    const readWithSlowLists = async (orgIds: string[]) => {
-      let lists = 0;
-      const { bunny, usage } = clocked((url) => {
-        lists += url.pathname.endsWith("/videos") ? 1 : 0;
-        return lists === 2;
+  async function timed(
+    orgIds: string[],
+    videosPerOrg: number,
+    latency: { list: number; statistics: number },
+  ) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: NOW });
+    try {
+      const inFlight = { now: 0, max: 0 };
+      let calls = 0;
+      const collections = [...orgIds]
+        .sort()
+        .map((name) => ({ guid: `col-${name}`, name, totalSize: 100 }));
+      const host = new BunnyStreamVideoHost(CONFIG, {
+        requestTimeoutMs: 10_000,
+        fetch: (async (input: string | URL | Request) => {
+          const url = new URL(String(input));
+          const kind = url.pathname.split("/").pop();
+          calls += 1;
+          inFlight.now += 1;
+          inFlight.max = Math.max(inFlight.max, inFlight.now);
+          const wait = kind === "statistics" ? latency.statistics : latency.list;
+          await new Promise((resolve) => setTimeout(resolve, wait));
+          inFlight.now -= 1;
+          if (kind === "statistics") {
+            return json({ watchTimeChart: { "2026-09-30T00:00:00Z": 10 } });
+          }
+          const items =
+            kind === "collections"
+              ? collections
+              : Array.from({ length: videosPerOrg }, (_, i) => ({
+                  guid: `${url.searchParams.get("collection")}-${i}`,
+                }));
+          return json({ totalItems: items.length, items });
+        }) as typeof fetch,
       });
-      const answer = await usage(orgIds);
-      return { answer, paths: bunny.requests.map((r) => r.url.pathname.split("/").pop()) };
-    };
-    const reads = (count: number) => Array.from({ length: count }, () => "statistics");
+      let end = 0;
+      const usage = host.usage({ orgIds, ...period }).finally(() => (end = Date.now()));
+      while (end === 0) {
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      return { usage: await usage, calls, inFlight, took: end - NOW.getTime() };
+    } finally {
+      vi.useRealTimers();
+    }
+  }
 
-    expect(await readWithSlowLists(["org_1", "org_2", "org_3"])).toEqual({
-      answer: {
-        org_1: { deliveredSeconds: 120, storedSeconds: null, storedBytes: 100 },
-        org_2: { deliveredSeconds: null, storedSeconds: null, storedBytes: 200 },
-        org_3: nothing,
-      },
-      paths: ["collections", "videos", ...reads(12), "videos"],
+  const manyOrgs = (count: number) =>
+    Array.from({ length: count }, (_, i) => `org_${String(i).padStart(3, "0")}`);
+
+  it("keeps five calls in flight across orgs with few videos each", async () => {
+    const orgIds = manyOrgs(100);
+    const { usage, calls, inFlight, took } = await timed(orgIds, 2, {
+      list: 100,
+      statistics: 100,
     });
-    expect(await readWithSlowLists(["org_2", "org_1", "org_3"])).toEqual({
-      answer: {
-        org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
-        org_2: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 200 },
-        org_3: nothing,
-      },
-      paths: ["collections", "videos", ...reads(2), "videos"],
-    });
+
+    expect(usage).toEqual(Object.fromEntries(orgIds.map((orgId) => [orgId, figures(20)])));
+    expect(calls).toBe(1 + 100 * 3);
+    expect(inFlight.max).toBe(5);
+    expect(took).toBeLessThanOrEqual(100 * (1 + (100 * 3) / 5 + 2));
+  });
+
+  it("finishes the first orgs of the given order when the lists alone would outlast the run", async () => {
+    const inOrder = manyOrgs(500);
+
+    for (const orgIds of [inOrder, [...inOrder].reverse()]) {
+      const { usage } = await timed(orgIds, 2, { list: 8000, statistics: 1000 });
+      const finished = orgIds.filter((orgId) => usage[orgId]!.deliveredSeconds !== null);
+      expect(finished.length).toBeGreaterThan(200);
+      expect(finished.length).toBeLessThan(400);
+      expect(finished).toEqual(orgIds.slice(0, finished.length));
+      expect(usage[orgIds.at(-1)!]).toEqual(figures(null));
+    }
   });
 
   it("reports unknown watch time when the videos were not all listed in time", async () => {
@@ -1056,7 +1101,7 @@ describe("BunnyStreamVideoHost usage", () => {
       org_1: figures(10),
       org_2: figures(null),
       org_3: figures(null),
-      org_4: figures(null),
+      org_4: figures(0),
     });
     expect(new Set(statistics()).size).toBe(11);
     expect(statistics()).toHaveLength(21);
@@ -1099,24 +1144,26 @@ describe("BunnyStreamVideoHost usage", () => {
   });
 
   it("reads the orgs after one whose videos cannot be listed, up to the tenth failed read", async () => {
-    const readable = ["col-1", "col-11", "col-13"];
-    const { orgs, lists, statistics } = faulty((url) =>
-      url.pathname.endsWith("/videos") && !readable.includes(url.searchParams.get("collection")!)
-        ? 500
-        : undefined,
+    const failing = [2, 3, 4, 5, 6, 7, 8, 9, 10, 40];
+    const { orgs, lists } = faulty((url) =>
+      failing.some((org) => url.searchParams.get("collection") === `col-${org}`) ? 500 : undefined,
     );
-    const counts = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`org_${i + 1}`, 2]));
+    const counts = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`org_${i + 1}`, 2]));
 
     const usage = await orgs(counts);
 
-    expect(usage.org_1).toEqual(figures(20));
-    for (const failed of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12]) {
-      expect(usage[`org_${failed}`]).toEqual(figures(null, null));
+    for (const org of [1, ...Array.from({ length: 25 }, (_, i) => i + 11)]) {
+      expect(usage[`org_${org}`]).toEqual(figures(20));
     }
-    expect(usage.org_11).toEqual(figures(20));
-    expect(usage.org_13).toEqual(figures(null));
-    expect(lists()).toHaveLength(2 + 10 * 2);
-    expect(statistics()).toEqual(["g1", "g2", "g21", "g22"]);
+    for (const org of failing) {
+      expect(usage[`org_${org}`]).toEqual(figures(null, null));
+    }
+    for (const org of [60, 70, 80]) {
+      expect(usage[`org_${org}`]).toEqual(figures(null));
+      expect(lists().some((url) => url.searchParams.get("collection") === `col-${org}`)).toBe(
+        false,
+      );
+    }
   });
 
   const statisticsGuid = (url: URL) =>

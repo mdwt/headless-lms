@@ -108,10 +108,10 @@ way. A positive sum is reported as it is, and an org with no videos is 0. Treat
 delivered seconds as confirmed only once a real library shows raw HLS playback
 being counted.
 
-One `usage` call makes one statistics request per video of the asked orgs, five
-at a time, plus the collection and video lists, and runs once a day. It returns
-within 10 minutes: it starts no request in the last 10 seconds of that time,
-and waits at most 5 seconds before repeating a request.
+One `usage` call makes one statistics request per video of the asked orgs, plus
+the collection and video lists, five requests at a time, and runs once a day. It
+returns within 10 minutes: it starts no request in the last 10 seconds of that
+time, and waits at most 5 seconds before repeating a request.
 
 A `null` figure means unknown, not zero, and a partial sum is never reported.
 A read that fails with a network error, a timeout or a 5xx is repeated once, and
@@ -130,8 +130,10 @@ both figures of every org. Close to that limit it reads fewer videos at a time
 until one succeeds, then five again. `deliveredSeconds` is also `null` for an
 org with videos whose watch time sums to zero, as described above.
 
-The orgs are read one at a time, so an org with more videos than one run can
-read never gets a `deliveredSeconds` figure. On a day when that org comes first,
-the orgs after it that have a collection get none either.
+The orgs are taken in the order they are given and an earlier org's videos are
+read first, so an org with more videos than one run can read never gets a
+`deliveredSeconds` figure. On a day when that org comes first, the orgs after it
+that have a collection get none either, apart from the few that were read while
+its videos were being listed.
 
 Every request to Bunny is given up after 10 seconds.
