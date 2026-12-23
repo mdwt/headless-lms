@@ -105,7 +105,8 @@ export class MediaConvertVideoHost implements VideoHost {
         `MediaConvert tokenSecret must be at least ${MIN_TOKEN_SECRET_BYTES} bytes, the same value as in the KeyValueStore`,
       );
     }
-    for (const [option, value] of Object.entries(config.credentials ?? {})) {
+    for (const option of ["accessKeyId", "secretAccessKey", "sessionToken"] as const) {
+      const value = config.credentials?.[option];
       if (value !== undefined && !/^[\x21-\x7e]+$/.test(value)) {
         throw new Error(
           `MediaConvert credentials.${option} must not be empty or hold whitespace, control or non-ASCII characters`,

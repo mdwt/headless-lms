@@ -1291,7 +1291,13 @@ describe("MediaConvertVideoHost", () => {
       sessionToken: "given-session",
     };
     for (const option of ["accessKeyId", "secretAccessKey", "sessionToken"] as const) {
-      for (const value of ["", "hidden\nvalue", "hidden value", "hidden\u0000value"]) {
+      for (const value of [
+        "",
+        "hidden\nvalue",
+        "hidden value",
+        "hidden\u0000value",
+        "hidden\u00e9",
+      ]) {
         let message = "";
         try {
           build({ credentials: { ...given, [option]: value } });
@@ -1350,6 +1356,20 @@ describe("MediaConvertVideoHost", () => {
         secretAccessKey: "given-secret",
         sessionToken: "given-session",
       });
+      expect(headers.authorization).toContain("Credential=ASIAGIVEN/");
+      expect(headers["x-amz-security-token"]).toBe("given-session");
+    });
+
+    it("may be a resolved SDK identity, with an expiration and a source", async () => {
+      const identity = {
+        accessKeyId: "ASIAGIVEN",
+        secretAccessKey: "given-secret",
+        sessionToken: "given-session",
+        expiration: new Date(Date.now() + 3_600_000),
+        $source: { CREDENTIALS_STS_ASSUME_ROLE: "i" },
+        accountId: "",
+      };
+      const headers = await called(identity);
       expect(headers.authorization).toContain("Credential=ASIAGIVEN/");
       expect(headers["x-amz-security-token"]).toBe("given-session");
     });
