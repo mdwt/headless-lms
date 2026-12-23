@@ -259,10 +259,10 @@ After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/co
 ## Limits
 
 - **5 GiB.** The file goes up in one PUT, and S3 takes at most 5 GiB in one. A larger video is refused when the upload is registered. A PUT cannot be resumed: after a dropped connection it starts again from the first byte. It has to start within `STORAGE_UPLOAD_EXPIRY`, 300 seconds by default.
-- **The built-in ladder.** Without a job template the output is H.264 with AAC audio in 6 second segments. Sizes are measured on the shorter side, after a phone video is turned upright. The top quality is the source's own size, with its shorter side at most 1080, and 720 and 480 are added where they are smaller than the top. Nothing is scaled up. No side is over 4096, so a 5760x1080 recording gets a top quality of 4096x768. A video without sound gets no audio.
+- **The built-in ladder.** Without a job template the output is H.264 with AAC audio in 6 second segments. Sizes are measured on the shorter side, after a phone video is turned upright. The top quality is the source's own size, with its shorter side at most 1080, and 720 and 480 are added where they are smaller than the top. Nothing is scaled up. No side is over 4096, so a 5760x1080 recording gets a top quality of 4096x768. A video without sound gets no audio. When the size cannot be read, the output is one stream at the source's own size, and MediaConvert can refuse it with error 1040: export the video again as an H.264 MP4 with an even width and height.
 - **Too small to encode.** MediaConvert encodes no side under 32 pixels. Such a video, such as 30x30 or 5000x30, becomes `failed` with a reason that names its size, and no job starts.
 - **Job templates.** A template decides the encoding, and its outputs are used as they are. The server sets the input and the destination of the HLS output group. Other output groups keep the template's own destination, and deleting a video does not clear it.
-- **Silent videos on a template.** A silent video fails on a job template whose outputs ask for audio, with MediaConvert's error 1021. Leave the template out, or upload the video with an audio track.
+- **Silent videos on a template.** A silent video fails on a job template whose outputs ask for audio, with MediaConvert's error 1021. Leave the template out, or upload the video with an audio track. Without a template, error 1021 means that the file is silent and its tracks could not be read before the job.
 
 ### Quotas
 
@@ -283,21 +283,23 @@ The lookup of a running job ends after 10 seconds. Under heavy throttling, or on
 
 ## When a video stays waiting
 
-For a video that does not start processing after its upload, the API's log holds a `video not refreshed` line with the reason in its `error` field. The admin sees no reason. When MediaConvert is the cause, the error begins with one of these, followed by the call it came from:
+For a video that does not start processing after its upload, the API's log holds a `video not refreshed` line with the reason in its `error` field. The admin sees no reason. When MediaConvert is the cause, the error begins with one of these:
 
-- `MediaConvert refused`, with AWS's own message
-- `MediaConvert timed out`
-- `MediaConvert's request rate was exceeded`
+- `MediaConvert refused <operation>: <message>`: AWS answered with an error and this is its message. Check the permissions, the role, the queue and the job template.
+- `MediaConvert timed out: <operation>`: AWS did not answer within 10 seconds, or did not accept a connection within 5. Check the server's network.
+- `MediaConvert's request rate was exceeded: <operation>`: the call was still throttled after the SDK's tries. If it keeps happening, have AWS raise the [quota](#quotas).
+- `MediaConvert could not be reached for <operation>: <reason>`: no connection was made or the request could not be sent, for example a refused connection, a host name that does not resolve, or AWS credentials that were not found. Check the server's network, region and credentials.
 
-A storage permission error or a job template that does not exist reads differently, so read the whole error. The video recovers by itself once the role, the queue or the job template is corrected, because the refresh job asks again every 15 minutes.
+A storage permission error or a job template that does not exist reads differently, so read the whole error. The refresh job asks again every 15 minutes, so the video recovers by itself once the cause is corrected.
 
 ### What a delete can leave behind
 
 A delete removes the video's files whatever MediaConvert answers. It logs an error only when something may be left behind, and it logs it once, because nothing asks again:
 
-- A job is still running, or AWS did not say how a job stands. The error names each job that may still run.
-- The lookup of the video's job failed or ended before it had read every job. The error says that a running job could not be ruled out.
-- Object storage itself fails. The files stay, and the error says so.
+- **A job may still be running**, because it could not be cancelled or AWS did not say how it stands. The error names each such job, with its own reason when its cancellation or its read failed. AWS's refusal to cancel a job that has already started is not given as a reason. A job that has ended is not named.
+- **The lookup of the video's job failed.** The error says that a running job could not be ruled out, and names the jobs the lookup had found that may still run.
+- **The lookup ended before it had read every job** and found none for this video. The error says that a running job could not be ruled out.
+- **Object storage itself fails.** Files stay in the bucket, and the error says so, along with any job that may still run.
 
 A job that is still running may write output back. Once it has ended, delete the folder `org/<orgId>/video/<assetId>/` by hand.
 
