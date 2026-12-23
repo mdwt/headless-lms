@@ -14,6 +14,7 @@ import { APIContracts } from "@hatchet-dev/typescript-sdk/clients/rest/index.js"
 import {
   ConcurrencyLimitStrategy,
   HatchetClient as Hatchet,
+  type Duration,
 } from "@hatchet-dev/typescript-sdk/v1/index.js";
 import type { LogConstructor } from "@hatchet-dev/typescript-sdk/clients/hatchet-client/client-config.js";
 import {
@@ -33,6 +34,7 @@ const JOB_CRON_PREFIX = "hlms-job:";
 const RECONCILE_EVERY_MS = 5 * 60_000;
 const ACTION_RETRIES = 3;
 const JOB_RETRIES = 3;
+const JOB_TIMEOUT = "15m";
 const RETRY_BACKOFF = { factor: 5, maxSeconds: 300 };
 
 interface ActionTaskInput {
@@ -124,6 +126,7 @@ export interface HatchetClientLike {
     name: string;
     retries?: number;
     backoff?: { factor?: number; maxSeconds?: number };
+    executionTimeout?: Duration;
     concurrency?: {
       expression: string;
       maxRuns?: number;
@@ -291,6 +294,7 @@ export class HatchetAutomationEngine implements AutomationEngine, Scheduler {
       name: JOB_TASK_NAME,
       retries: JOB_RETRIES,
       backoff: RETRY_BACKOFF,
+      executionTimeout: JOB_TIMEOUT,
       concurrency: {
         expression: "input.job + ':' + input.key",
         maxRuns: 1,
