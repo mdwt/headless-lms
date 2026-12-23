@@ -16,7 +16,8 @@ import { useFilePicker } from "use-file-picker";
 
 import { cn } from "../lib/utils";
 import { type PickAssetKind, usePickAsset } from "../hooks/use-pick-asset";
-import { getErrorMessage, type UploadedFile, useUploadFile } from "../hooks/use-upload-file";
+import { type UploadedFile, useUploadFile } from "../hooks/use-upload-file";
+import { getErrorMessage } from "../lib/run-upload";
 
 import { BlockActionButton } from "./block-context-menu";
 import { Button } from "./button";
