@@ -83,6 +83,46 @@ export default defineConfig({
         replacement: r("./adapters/defaults/src/webhooks/index.ts"),
       },
       {
+        find: "@headless-lms/adapter-defaults/video",
+        replacement: r("./adapters/defaults/src/video/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-cloudflare",
+        replacement: r("./adapters/video-cloudflare/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-mux",
+        replacement: r("./adapters/video-mux/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-bunny",
+        replacement: r("./adapters/video-bunny/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-mediaconvert",
+        replacement: r("./adapters/video-mediaconvert/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/video-upload",
+        replacement: r("./packages/video-upload/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/video-upload-cloudflare",
+        replacement: r("./packages/video-upload-cloudflare/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/video-upload-mux",
+        replacement: r("./packages/video-upload-mux/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/video-upload-bunny",
+        replacement: r("./packages/video-upload-bunny/src/index.ts"),
+      },
+      {
+        find: "@headless-lms/video-upload-mediaconvert",
+        replacement: r("./packages/video-upload-mediaconvert/src/index.ts"),
+      },
+      {
         find: /^@headless-lms\/core\/shared\/([a-z-]+)$/,
         replacement: r("./packages/core/src/shared/$1.ts"),
       },

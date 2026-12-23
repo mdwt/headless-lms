@@ -36,7 +36,16 @@
       "@headless-lms/adapter-workflow-hatchet": ["./adapters/workflow-hatchet/src/index.ts"],
       "@headless-lms/adapter-storage-minio": ["./adapters/storage-minio/src/index.ts"],
       "@headless-lms/plugin-slack": ["./plugins/slack/src/index.ts"],
-      "@headless-lms/content-plate": ["./plugins/content-plate/src/index.ts"]
+      "@headless-lms/content-plate": ["./plugins/content-plate/src/index.ts"],
+      "@headless-lms/adapter-video-cloudflare": ["./adapters/video-cloudflare/src/index.ts"],
+      "@headless-lms/adapter-video-mux": ["./adapters/video-mux/src/index.ts"],
+      "@headless-lms/adapter-video-bunny": ["./adapters/video-bunny/src/index.ts"],
+      "@headless-lms/adapter-video-mediaconvert": ["./adapters/video-mediaconvert/src/index.ts"],
+      "@headless-lms/video-upload": ["./packages/video-upload/src/index.ts"],
+      "@headless-lms/video-upload-cloudflare": ["./packages/video-upload-cloudflare/src/index.ts"],
+      "@headless-lms/video-upload-mux": ["./packages/video-upload-mux/src/index.ts"],
+      "@headless-lms/video-upload-bunny": ["./packages/video-upload-bunny/src/index.ts"],
+      "@headless-lms/video-upload-mediaconvert": ["./packages/video-upload-mediaconvert/src/index.ts"]
     }
   }
 }
