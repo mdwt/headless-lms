@@ -56,8 +56,10 @@ const container = await createContainer(config, {
 });
 ```
 
-Keep this host wired while assets remain on it: a read of a video whose host is
-not wired fails.
+Keep this host wired while assets remain on it. A read of a video whose host is
+not wired succeeds, but the video comes back without a link: its `url`,
+`delivery` and `downloadUrl` are null, and lessons, downloads and events leave it
+out.
 
 ## Configuration
 
@@ -69,8 +71,11 @@ not wired fails.
 | `BUNNY_STREAM_TOKEN_KEY`     | yes      | `tokenKey`            | The pull zone's token authentication key.                                                         |
 | `BUNNY_STREAM_UPLOAD_EXPIRY` | no       | `uploadExpirySeconds` | Default 86400. An upload has to finish within this many seconds.                                  |
 | `BUNNY_STREAM_WEBHOOK_KEY`   | no       | `webhookKey`          | The library's read-only API key, which signs webhooks. Without it the host has no `notification`. |
+| `BUNNY_STREAM_API_URL`       | no       | `apiBaseUrl`          | Default `https://video.bunnycdn.com`.                                                             |
 
-`apiBaseUrl` defaults to `https://video.bunnycdn.com`.
+The host is not built with a value that cannot work: an API key that is empty or
+holds a space, a hostname with a scheme or a path, an empty token key, or an
+expiry that is not a positive whole number.
 
 ## Bunny setup
 
@@ -89,7 +94,10 @@ not wired fails.
 5. To use notifications, set the library's webhook URL to the API's
    `POST /api/video-hosts/bunny/notifications` route, such as
    `https://api.example.com/api/video-hosts/bunny/notifications`, and set
-   `BUNNY_STREAM_WEBHOOK_KEY` to the library's read-only API key.
+   `BUNNY_STREAM_WEBHOOK_KEY` to the library's read-only API key. The host
+   accepts a webhook only when its `X-BunnyStream-Signature` matches the body,
+   its `X-BunnyStream-Signature-Version` is `v1` and its
+   `X-BunnyStream-Signature-Algorithm` is `hmac-sha256`.
 
 ## Usage figures
 
@@ -97,7 +105,8 @@ Each org's videos sit in a collection named for the org id. Stored bytes are the
 total size of the org's collections. They are `null` when Bunny gives no size
 for one of them. Delivered seconds are the `watchTimeChart` of each video's
 statistics, summed over the reported days. Bunny's API reference gives no unit
-for the chart; it is read as seconds until the live suite says otherwise.
+for the chart. It is read as seconds, which has not been confirmed against a real
+library.
 
 Bunny documents that each Bunny Player session feeds its statistics. It does not
 say that playing the HLS playlist in another player, which is what the LMS does,
@@ -108,8 +117,10 @@ way. A positive sum is reported as it is, and an org with no videos is 0. Treat
 delivered seconds as confirmed only once a real library shows raw HLS playback
 being counted.
 
-One `usage` call makes one statistics request per video of the asked orgs, plus
-the collection and video lists, five requests at a time, and runs once a day. It
+One `usage` call makes at most one statistics request for each video of the asked
+orgs, apart from the repeats below, and none for the remaining videos of an org
+whose figure is already null. With the collection and video lists it sends five
+requests at a time, and it runs once a day. It
 returns within 10 minutes: it starts no request in the last 10 seconds of that
 time, and waits at most 5 seconds before repeating a request.
 
@@ -144,4 +155,16 @@ read first, so an org with more videos than one run can read never gets a
 that have a collection get none either, apart from the few that were read while
 its videos were being listed.
 
-Every request to Bunny is given up after 10 seconds.
+## Timeouts and errors
+
+Every request to Bunny is given up after 10 seconds. Deleting a video is tried once
+more after a timeout, a connection that fails, a 5xx or a 429. The second try waits
+a second, or after a 429 for the time Bunny asks for, up to 5 seconds.
+
+The error of a failed request names the operation: `Bunny Stream did not answer in 10 s:
+<operation>`, `Bunny Stream could not be reached for <operation>: <reason>`, or
+`Bunny Stream answered <status>: <operation>: <reason>`, with Bunny's own message as
+the reason when it gives one.
+
+A length or a stored size of 0 is what Bunny gives for a figure it does not know
+yet, so the video is ready with an unknown length or without a size.

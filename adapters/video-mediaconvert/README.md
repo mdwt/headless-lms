@@ -65,7 +65,9 @@ const container = await createContainer(config, {
 
 **Keep this host wired while assets remain on it.** To move new uploads to
 another provider, make that one `video` and pass this host in `videoHosts`. A
-read of a video whose host is not wired fails.
+read of a video whose host is not wired succeeds, but the video comes back
+without a link: its `url`, `delivery` and `downloadUrl` are null, and lessons,
+downloads and events leave it out.
 
 ## Configuration
 
@@ -75,12 +77,11 @@ read of a video whose host is not wired fails.
 | `AWS_MEDIACONVERT_ROLE_ARN`     | yes      | `roleArn`     | The role MediaConvert assumes to read and write the bucket.                                                                              |
 | `STORAGE_BUCKET`                | yes      | `bucket`      | The storage bucket; pass the storage config's value.                                                                                     |
 | `AWS_MEDIACONVERT_CDN_URL`      | yes      | `cdnUrl`      | The CloudFront address the token function serves, such as `https://media.example.com/v`. The host refuses one that does not end in `/v`. |
-| `AWS_MEDIACONVERT_TOKEN_SECRET` | yes      | `tokenSecret` | Signs the playback tokens. At least 32 random bytes, and the same value as in the KeyValueStore.                                         |
+| `AWS_MEDIACONVERT_TOKEN_SECRET` | yes      | `tokenSecret` | Signs the playback tokens. At least 32 random bytes, and the same value as in the KeyValueStore. The host refuses a shorter one.         |
 | `AWS_MEDIACONVERT_JOB_TEMPLATE` | no       | `jobTemplate` | Name of a job template with exactly one HLS output group. See [Job template](#job-template).                                             |
 | `AWS_MEDIACONVERT_QUEUE`        | no       | `queue`       | Name or ARN of a queue. Defaults to the template's queue, then the account's default queue.                                              |
 | `AWS_MEDIACONVERT_EVENTS_KEY`   | no       | `eventsKey`   | The key EventBridge sends. Without it the host takes no notifications.                                                                   |
-
-`endpoint` overrides the MediaConvert endpoint and has no variable.
+| `AWS_MEDIACONVERT_ENDPOINT`     | no       | `endpoint`    | Overrides the MediaConvert endpoint.                                                                                                     |
 
 `credentials` holds the AWS credentials that the MediaConvert calls are made with:
 `accessKeyId`, `secretAccessKey` and, for temporary ones, `sessionToken`. Without

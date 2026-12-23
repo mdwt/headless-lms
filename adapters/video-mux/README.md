@@ -21,9 +21,7 @@ env into a `MuxConfig` and `main.ts` injects the constructed adapter.
 | `MUX_CORS_ORIGIN`    | no       | `corsOrigin`          | Origin browsers upload from. Default `*`. Mux takes `*` or one origin, never a list.                        |
 | `MUX_UPLOAD_EXPIRY`  | no       | `uploadExpirySeconds` | Seconds the upload link stays valid, an integer from 60 to 604800. Default 86400. Startup fails outside it. |
 | `MUX_WEBHOOK_SECRET` | no       | `webhookSecret`       | Signing secret of the webhook. Without it the host takes no notifications.                                  |
-
-`apiBaseUrl` is a further config field with no variable. It defaults to
-`https://api.mux.com`.
+| `MUX_API_URL`        | no       | `apiBaseUrl`          | Default `https://api.mux.com`.                                                                              |
 
 ## Wiring
 
@@ -99,14 +97,25 @@ video. Links live for `DELIVERY_URL_EXPIRY`, six hours by default, which covers
 this. A deployment that shortens `DELIVERY_URL_EXPIRY` below its longest video
 breaks playback of that video.
 
-## Timeouts
+## Timeouts and second tries
 
 Every request to Mux is given up after 10 seconds. The daily usage run reads the
-account's delivery usage page by page and has 10 minutes. When that time passes
-before the last page is read, the run fails and reports no figure, because every
-org's sum would be partial.
+account's delivery usage page by page and returns within 10 minutes: it starts no
+request in the last 10 seconds of that time. When the last page has not been read
+by then, the run fails and reports no figure, because every org's sum would be
+partial.
+
+Each usage page is tried once more when it fails, and deleting a video is tried
+once more after a timeout, a connection that fails, a 5xx or a 429. The second try
+waits a second, or after a 429 for the time Mux asks for, up to 5 seconds.
+
+The error of a failed request names the operation: `Mux did not answer in 10 s: <operation>`,
+`Mux could not be reached for <operation>: <reason>`, or
+`Mux <method> <path> answered <status>: <reason>`.
 
 ## Changing provider
 
 Keep this host wired while assets remain on it. A video stays on the host it was
-uploaded to, and reading a video whose host is not wired fails.
+uploaded to. A read of a video whose host is not wired succeeds, but the video
+comes back without a link: its `url`, `delivery` and `downloadUrl` are null, and
+lessons, downloads and events leave it out.

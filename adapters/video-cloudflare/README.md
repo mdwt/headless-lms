@@ -64,7 +64,9 @@ const container = await createContainer(config, {
 `video` is the host that takes new uploads. **Keep this host wired while assets
 remain on it.** After moving to another provider, pass it in
 `videoHosts: [new CloudflareStreamVideoHost(cloudflareStream)]` and leave its
-variables in place; a video whose host is not wired cannot be read.
+variables in place. A read of a video whose host is not wired succeeds, but the
+video comes back without a link: its `url`, `delivery` and `downloadUrl` are null,
+and lessons, downloads and events leave it out.
 
 ## Cloudflare setup
 
@@ -135,7 +137,8 @@ not read by then gets null:
 - after 600 storage requests in a run, retries included;
 - 120 seconds after the run started.
 
-When the analytics query fails, every Cloudflare figure of the day is null.
+The analytics query is tried once more when it fails. When the second try fails
+too, every Cloudflare figure of the day is null.
 
 ## API rate limit
 
@@ -151,7 +154,14 @@ here, the stored figure from Cloudflare is therefore null every day for the orgs
 past the first 600; with slow answers the 120 seconds can end the run sooner.
 Their delivered figure is read as for every other org.
 
-A request that Cloudflare has not answered in 10 seconds is given up.
+A request that Cloudflare has not answered in 10 seconds is given up. Deleting a
+video is tried once more after a timeout, a connection that fails, a 5xx or a 429,
+and so is the analytics query after any failure. A 429 is waited out for the time
+Cloudflare asks for, up to 5 seconds.
+
+The error of a failed request names the operation: `Cloudflare Stream did not answer in 10 s:
+<operation>`, `Cloudflare Stream could not be reached for <operation>: <reason>`,
+or `Cloudflare Stream answered <status> to <operation>: <reason>`.
 
 ## Environment variables (reference installation)
 
@@ -165,5 +175,9 @@ A request that Cloudflare has not answered in 10 seconds is given up.
 | `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | no       | `maxDurationSeconds`  | Default 14400. The longest video accepted, and the reservation per upload. |
 | `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | no       | `uploadExpirySeconds` | Default 21600. How long an upload link lives.                              |
 | `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | no       | `webhookSecret`       | The `secret` of the webhook. Without it the host takes no notifications.   |
+| `CLOUDFLARE_STREAM_API_URL`              | no       | `apiBaseUrl`          | Default `https://api.cloudflare.com/client/v4`.                            |
 
-`apiBaseUrl` has no variable; it defaults to `https://api.cloudflare.com/client/v4`.
+The host is not built with a value that cannot work: an API token that is empty or
+holds a space, a customer code that is anything but the code itself, a signing key
+that is not the returned `pem`, or a duration or an expiry that is not a positive
+whole number.

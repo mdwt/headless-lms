@@ -77,8 +77,9 @@ the bucket once (console, CLI, or IaC); everything the app does is object-level.
    ]
    ```
 
-4. Set `STORAGE_ADAPTER=s3`, `STORAGE_REGION`, `STORAGE_BUCKET`, and optionally the keys. Leave
-   `STORAGE_ENDPOINT` and `STORAGE_FORCE_PATH_STYLE` unset for real AWS.
+4. Set `STORAGE_ADAPTER=s3`, `STORAGE_REGION`, `STORAGE_BUCKET`, and optionally
+   the keys. Leave `STORAGE_ENDPOINT` and `STORAGE_FORCE_PATH_STYLE` unset for
+   real AWS.
 
 ## Serving through CloudFront
 
