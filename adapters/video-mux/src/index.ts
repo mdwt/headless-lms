@@ -61,6 +61,8 @@ const USAGE_PAGE_SIZE = 100;
 const TIMESTAMP_TOLERANCE_SECONDS = 300;
 const REQUEST_TIMEOUT_MS = 10_000;
 const USAGE_DEADLINE_MS = 10 * 60_000;
+const RETRY_WAIT_MS = 1000;
+const MAX_RETRY_WAIT_MS = 5000;
 
 const ASSET_EVENTS = new Set(["video.asset.ready", "video.asset.errored", "video.asset.deleted"]);
 
@@ -76,6 +78,16 @@ const UPLOAD_FAILURES: Record<string, string> = {
   timed_out: "The upload link ran out",
 };
 
+class PassingFailure extends Error {
+  constructor(
+    message: string,
+    readonly waitMs: number,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
 export class MuxVideoHost implements VideoHost {
   readonly id = "mux";
   readonly notification?: (request: VideoNotificationRequest) => Promise<VideoNotification | null>;
@@ -88,6 +100,7 @@ export class MuxVideoHost implements VideoHost {
   private readonly uploadExpirySeconds: number;
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
+  private readonly sleep: (ms: number) => Promise<void>;
   private readonly requestTimeoutMs: number;
 
   constructor(config: MuxConfig, deps: MuxDeps = {}) {
@@ -99,6 +112,7 @@ export class MuxVideoHost implements VideoHost {
     this.uploadExpirySeconds = readUploadExpiry(config.uploadExpirySeconds);
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
+    this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     const secret = config.webhookSecret;
     if (secret) {
@@ -194,6 +208,18 @@ export class MuxVideoHost implements VideoHost {
 
   async remove(key: string): Promise<void> {
     const parsed = parseKey(key);
+    try {
+      await this.removeOnce(parsed);
+    } catch (error) {
+      if (!(error instanceof PassingFailure)) {
+        throw error;
+      }
+      await this.sleep(error.waitMs);
+      await this.removeOnce(parsed);
+    }
+  }
+
+  private async removeOnce(parsed: MuxKey): Promise<void> {
     if (parsed.kind === "asset") {
       await this.deleteAsset(parsed.assetId);
       return;
@@ -227,28 +253,23 @@ export class MuxVideoHost implements VideoHost {
     const delivered = new Map(input.orgIds.map((orgId) => [orgId, 0]));
     const from = Math.floor(input.from.getTime() / 1000);
     const to = Math.floor(input.to.getTime() / 1000);
-    const deadline = this.now().getTime() + USAGE_DEADLINE_MS;
+    const deadline = this.now().getTime() + USAGE_DEADLINE_MS - this.requestTimeoutMs;
     for (let page = 1; ; page++) {
       if (this.now().getTime() >= deadline) {
         throw new Error(
           `Mux usage did not read every page within its deadline of ${USAGE_DEADLINE_MS / 60_000} minutes`,
         );
       }
-      const query = new URLSearchParams([
-        ["timeframe[]", String(from)],
-        ["timeframe[]", String(to)],
-        ["limit", String(USAGE_PAGE_SIZE)],
-        ["page", String(page)],
-      ]);
-      const reply = await this.request<{ data: MuxUsageItem[]; limit?: number }>(
-        "read delivery usage",
-        "GET",
-        `/video/v1/delivery-usage?${query}`,
+      const { items, limit } = await this.usagePage(from, to, page).catch(
+        async (error: unknown) => {
+          const wait = error instanceof PassingFailure ? error.waitMs : RETRY_WAIT_MS;
+          if (this.now().getTime() + wait >= deadline) {
+            throw error;
+          }
+          await this.sleep(wait);
+          return this.usagePage(from, to, page);
+        },
       );
-      const items = reply.body?.data;
-      if (!items) {
-        throw new Error(`Mux answered no delivery usage (${reply.status})`);
-      }
       for (const item of items) {
         const orgId = parsePassthrough(item.passthrough)?.orgId;
         const total = orgId === undefined ? undefined : delivered.get(orgId);
@@ -256,7 +277,7 @@ export class MuxVideoHost implements VideoHost {
           delivered.set(orgId, total + item.delivered_seconds);
         }
       }
-      if (items.length === 0 || items.length < (reply.body?.limit ?? USAGE_PAGE_SIZE)) {
+      if (items.length === 0 || items.length < limit) {
         break;
       }
     }
@@ -266,6 +287,28 @@ export class MuxVideoHost implements VideoHost {
         { deliveredSeconds, storedSeconds: null, storedBytes: null },
       ]),
     );
+  }
+
+  private async usagePage(
+    from: number,
+    to: number,
+    page: number,
+  ): Promise<{ items: MuxUsageItem[]; limit: number }> {
+    const query = new URLSearchParams([
+      ["timeframe[]", String(from)],
+      ["timeframe[]", String(to)],
+      ["limit", String(USAGE_PAGE_SIZE)],
+      ["page", String(page)],
+    ]);
+    const { status, body } = await this.request<{ data?: MuxUsageItem[]; limit?: number }>(
+      "read delivery usage",
+      "GET",
+      `/video/v1/delivery-usage?${query}`,
+    );
+    if (!body?.data) {
+      throw new Error(`Mux answered no delivery usage (${status})`);
+    }
+    return { items: body.data, limit: body.limit ?? USAGE_PAGE_SIZE };
   }
 
   private async assetStatus(assetId: string): Promise<VideoStatus> {
@@ -346,9 +389,11 @@ export class MuxVideoHost implements VideoHost {
       return { status: response.status, body: null };
     }
     if (!response.ok) {
-      throw new Error(
-        `Mux ${method} ${path.split("?")[0]} answered ${response.status}: ${errorText(text)}`,
-      );
+      const { status, headers } = response;
+      const message = `Mux ${method} ${path.split("?")[0]} answered ${status}: ${errorText(text)}`;
+      throw status === 429 || status >= 500
+        ? new PassingFailure(message, retryWait(headers))
+        : new Error(message);
     }
     try {
       return { status: response.status, body: text ? (JSON.parse(text) as T) : null };
@@ -370,9 +415,16 @@ export class MuxVideoHost implements VideoHost {
       return { response, text: await response.text() };
     } catch (cause) {
       if (signal.aborted) {
-        throw new Error(`Mux did not answer in ${this.requestTimeoutMs / 1000} s: ${operation}`);
+        throw new PassingFailure(
+          `Mux did not answer in ${this.requestTimeoutMs / 1000} s: ${operation}`,
+          RETRY_WAIT_MS,
+        );
       }
-      throw new Error(`Mux could not be reached for ${operation}: ${messageOf(cause)}`, { cause });
+      throw new PassingFailure(
+        `Mux could not be reached for ${operation}: ${messageOf(cause)}`,
+        RETRY_WAIT_MS,
+        { cause },
+      );
     }
   }
 
@@ -420,6 +472,11 @@ export class MuxVideoHost implements VideoHost {
       throw new InvalidVideoNotificationError("signature");
     }
   }
+}
+
+function retryWait(headers: Headers): number {
+  const seconds = Number(headers.get("Retry-After"));
+  return seconds > 0 ? Math.min(seconds * 1000, MAX_RETRY_WAIT_MS) : RETRY_WAIT_MS;
 }
 
 function messageOf(error: unknown): string {

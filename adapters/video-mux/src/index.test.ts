@@ -646,6 +646,7 @@ function impatient(provider: { fetch: typeof globalThis.fetch }) {
   return new MuxVideoHost(CONFIG, {
     fetch: provider.fetch,
     now: () => NOW,
+    sleep: async () => {},
     requestTimeoutMs: 20,
   });
 }
@@ -761,6 +762,118 @@ describe("MuxVideoHost failures", () => {
   });
 });
 
+describe("MuxVideoHost second tries", () => {
+  type Step = { status: number; body?: string; retryAfter?: string } | Error;
+
+  function scripted(steps: Step[]) {
+    const lines: string[] = [];
+    const waits: number[] = [];
+    const host = new MuxVideoHost(CONFIG, {
+      now: () => NOW,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+      fetch: (async (input: string, init?: RequestInit) => {
+        const step = steps[lines.length];
+        lines.push(`${init?.method} ${new URL(input).pathname}`);
+        if (!step) {
+          throw new Error("no answer left");
+        }
+        if (step instanceof Error) {
+          throw step;
+        }
+        const { status, body, retryAfter } = step;
+        return new Response(body ?? null, {
+          status,
+          headers: retryAfter ? { "Retry-After": retryAfter } : {},
+        });
+      }) as typeof globalThis.fetch,
+    });
+    return { host, lines, waits };
+  }
+
+  const failures: [string, Step, number][] = [
+    ["a 5xx", { status: 503 }, 1000],
+    ["a 429", { status: 429 }, 1000],
+    ["a 429 with a Retry-After", { status: 429, retryAfter: "3" }, 3000],
+    ["a 429 that asks for a long wait", { status: 429, retryAfter: "3600" }, 5000],
+    ["a lost connection", new TypeError("fetch failed"), 1000],
+  ];
+  const ASSET = "DELETE /video/v1/assets/as_1";
+  const UPLOAD = "/video/v1/uploads/up_1";
+  const upload = (fields: object) => JSON.stringify({ data: { id: "up_1", ...fields } });
+
+  it.each(failures)("remove is tried once more after %s", async (_, failure, wait) => {
+    for (const status of [204, 404]) {
+      const { host, lines, waits } = scripted([failure, { status }]);
+      await host.remove("asset:as_1:pb_1");
+      expect(lines).toEqual([ASSET, ASSET]);
+      expect(waits).toEqual([wait]);
+    }
+  });
+
+  it("remove is tried once more after a request that is never answered", async () => {
+    const silent = silentFetch();
+    const provider = fakeMux({ assets: [{ id: "as_1", status: "ready" }] });
+    let calls = 0;
+    const fetch = ((input: string, init?: RequestInit) => {
+      calls += 1;
+      return (calls === 1 ? silent : provider).fetch(input, init);
+    }) as typeof globalThis.fetch;
+    await impatient({ fetch }).remove("asset:as_1:pb_1");
+    expect(provider.assets.size).toBe(0);
+  });
+
+  it("remove of an upload key reads the upload again before its second try", async () => {
+    const { host, lines } = scripted([
+      { status: 200, body: upload({ status: "waiting" }) },
+      { status: 502 },
+      { status: 200, body: upload({ status: "asset_created", asset_id: "as_1" }) },
+      { status: 204 },
+    ]);
+    await host.remove("upload:up_1");
+    expect(lines).toEqual([`GET ${UPLOAD}`, `PUT ${UPLOAD}/cancel`, `GET ${UPLOAD}`, ASSET]);
+  });
+
+  it("remove fails when the second try fails too, and does not try a refusal again", async () => {
+    const twice = scripted([{ status: 500 }, { status: 502, body: "bad gateway" }]);
+    await expect(twice.host.remove("asset:as_1:pb_1")).rejects.toThrow(
+      "Mux DELETE /video/v1/assets/as_1 answered 502: bad gateway",
+    );
+    expect(twice.lines).toHaveLength(2);
+
+    const refused = scripted([{ status: 401, body: "no" }]);
+    await expect(refused.host.remove("asset:as_1:pb_1")).rejects.toThrow("answered 401: no");
+    expect(refused.waits).toEqual([]);
+  });
+
+  const page = (seconds: number, limit: number) => ({
+    status: 200,
+    body: JSON.stringify({
+      data: [{ passthrough: "org_1:asset_1", delivered_seconds: seconds }],
+      limit,
+    }),
+  });
+  const read = (host: MuxVideoHost) => host.usage({ orgIds: ["org_1"], from: NOW, to: NOW });
+
+  it.each<[string, Step, number]>([
+    ...failures,
+    ["a body that is not JSON", { status: 200, body: "<html>" }, 1000],
+    ["an answer without a page", { status: 200, body: "{}" }, 1000],
+  ])("usage reads each page once more after %s", async (_, failure, wait) => {
+    const { host, lines, waits } = scripted([failure, page(10, 1), failure, page(5, 100)]);
+    expect((await read(host)).org_1?.deliveredSeconds).toBe(15);
+    expect(lines).toHaveLength(4);
+    expect(waits).toEqual([wait, wait]);
+  });
+
+  it("usage fails when a page fails twice", async () => {
+    const { host, lines } = scripted([page(10, 1), { status: 503 }, { status: 503 }]);
+    await expect(read(host)).rejects.toThrow("answered 503");
+    expect(lines).toHaveLength(3);
+  });
+});
+
 describe("MuxVideoHost usage deadline", () => {
   function pagedUsage(minutesPerPage: number, pages: number) {
     let clock = NOW.getTime();
@@ -781,6 +894,45 @@ describe("MuxVideoHost usage deadline", () => {
       "Mux usage did not read every page within its deadline of 10 minutes",
     );
     expect(calls).toHaveLength(2);
+  });
+
+  it("starts no request in the last ten seconds of its ten minutes", async () => {
+    for (const [spent, calls] of [
+      [589_999, 2],
+      [590_000, 1],
+    ] as const) {
+      let clock = NOW.getTime();
+      const provider = fakeFetch(({ url }) => {
+        clock += spent;
+        const data = [{ passthrough: "org_1:asset_1", delivered_seconds: 10 }];
+        return { body: { data, limit: url.searchParams.get("page") === "1" ? 1 : 100 } };
+      });
+      const host = new MuxVideoHost(CONFIG, { fetch: provider.fetch, now: () => new Date(clock) });
+      const usage = host.usage({ orgIds: ["org_1"], from: NOW, to: NOW });
+      await (calls === 2 ? usage : expect(usage).rejects.toThrow("deadline of 10 minutes"));
+      expect(provider.calls).toHaveLength(calls);
+    }
+  });
+
+  it("does not wait for a second try that could only start too late", async () => {
+    let clock = NOW.getTime();
+    const waits: number[] = [];
+    const provider = fakeFetch(() => {
+      clock += 589_000;
+      return { status: 503 };
+    });
+    const host = new MuxVideoHost(CONFIG, {
+      fetch: provider.fetch,
+      now: () => new Date(clock),
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    await expect(host.usage({ orgIds: ["org_1"], from: NOW, to: NOW })).rejects.toThrow(
+      "answered 503",
+    );
+    expect(provider.calls).toHaveLength(1);
+    expect(waits).toEqual([]);
   });
 
   it("answers when the last page arrives past the deadline", async () => {
