@@ -159,6 +159,108 @@ describe("pasteFilesBesideMedia", () => {
     }
   });
 
+  describe("over a selection that starts in a code block", () => {
+    const code = (...lines: string[]) => ({
+      type: "code_block",
+      children: lines.map((line) => ({ type: "code_line", children: [{ text: line }] })),
+    });
+    const words = (node: object): string =>
+      "text" in node
+        ? String(node.text)
+        : (node as { children: object[] }).children.map(words).join("|");
+
+    function pasteOver(
+      value: { type: string }[],
+      from: [number[], number],
+      to: [number[], number],
+    ) {
+      const editor = editorAt(value, from[0]);
+      const data = clipboard([clip()]);
+      editor.tf.select({
+        anchor: { path: from[0], offset: from[1] },
+        focus: { path: to[0], offset: to[1] },
+      });
+      if (!pasteFilesBesideMedia(editor, data)) {
+        editor.getPlugin(PlaceholderPlugin).handlers.onPaste?.({
+          ...getEditorPlugin(editor, PlaceholderPlugin),
+          event: { clipboardData: data, preventDefault() {}, stopPropagation() {} },
+        } as never);
+      }
+      const uploads = [...editor.api.nodes({ at: [], match: { type: "placeholder" } })].map(
+        ([, path]) => held(editor, path),
+      );
+      expect(uploads).toEqual(["clip.mp4"]);
+      return editor;
+    }
+    const blocks = (editor: ReturnType<typeof editorAt>) =>
+      editor.children.map((node) => `${node.type}: ${words(node)}`);
+
+    it.each([
+      ["forwards", false],
+      ["backwards", true],
+    ])("puts the file in place of the selected text, selected %s", (_, isBackward) => {
+      const start: [number[], number] = [[0, 0, 0], 2];
+      const end: [number[], number] = [[1, 0], 3];
+      const value = [code("aaaa", "bbbb"), text("world")];
+      const editor = isBackward ? pasteOver(value, end, start) : pasteOver(value, start, end);
+
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "p: ld"]);
+    });
+
+    it("gives the selected text back with one undo", () => {
+      const editor = pasteOver([code("aaaa"), text("world")], [[0, 0, 0], 2], [[1, 0], 3]);
+      editor.tf.undo();
+      expect(blocks(editor)).toEqual(["code_block: aaaa", "p: world"]);
+    });
+
+    it("does the same inside one code block and between two", () => {
+      const one = pasteOver([code("aaaa", "bbbb"), text("x")], [[0, 0, 0], 2], [[0, 1, 0], 2]);
+      expect(blocks(one)).toEqual(["code_block: aabb", "placeholder: ", "p: x"]);
+
+      const two = pasteOver([code("aaaa"), code("bbbb")], [[0, 0, 0], 2], [[1, 0, 0], 2]);
+      expect(blocks(two)).toEqual(["code_block: aa", "placeholder: ", "code_block: bb"]);
+    });
+
+    it("takes every block between the two ends", () => {
+      const value = [code("aaaa"), text("mid"), media("video"), text("world")];
+      const editor = pasteOver(value, [[0, 0, 0], 2], [[3, 0], 3]);
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "p: ld"]);
+    });
+
+    it("takes a video that follows the code block, and keeps the text after the selection", () => {
+      const value = [code("aaaa"), media("video"), text("world")];
+      const editor = pasteOver(value, [[0, 0, 0], 2], [[2, 0], 3]);
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "p: ld"]);
+    });
+
+    it("keeps a video that the selection ends on", () => {
+      const value = [code("aaaa"), text("mid"), media("video"), text("x")];
+      const editor = pasteOver(value, [[0, 0, 0], 2], [[2, 0], 0]);
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "video: ", "p: x"]);
+    });
+
+    it("keeps the paragraph whole when the selection only reaches its start", () => {
+      const editor = pasteOver([code("aaaa"), text("world")], [[0, 0, 0], 2], [[1, 0], 0]);
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "p: world"]);
+    });
+
+    it("replaces a code block that is selected whole", () => {
+      const editor = pasteOver([code("aaaa"), text("world")], [[0, 0, 0], 0], [[1, 0], 3]);
+      expect(blocks(editor)).toEqual(["placeholder: ", "p: ld"]);
+    });
+
+    it("keeps the columns when the selection crosses them", () => {
+      const column = (child: object) => ({ type: "column", children: [child] });
+      const group = {
+        type: "column_group",
+        children: [column(code("aaaa")), column(text("mid")), column(text("world"))],
+      };
+      const editor = pasteOver([group, text("")], [[0, 0, 0, 0, 0], 2], [[0, 2, 0, 0], 3]);
+      expect(held(editor, [0, 0, 1])).toBe("clip.mp4");
+      expect(words(editor.children[0]!)).toBe("aa||ld");
+    });
+  });
+
   it("fills an empty table cell and keeps the table", () => {
     const cell = () => ({ type: "td", children: [text("")] });
     const table = { type: "table", children: [{ type: "tr", children: [cell(), cell()] }] };
