@@ -707,11 +707,57 @@ describe("MuxVideoHost request timeout", () => {
     expect(timeout.mock.calls).toEqual([[10_000]]);
     timeout.mockRestore();
   });
+});
 
-  it("passes on a network failure as it is", async () => {
-    const failure = new TypeError("fetch failed");
-    const fetch = (() => Promise.reject(failure)) as typeof globalThis.fetch;
-    await expect(hostFor({ fetch }).status(video("asset:as_1:pb_1"))).rejects.toBe(failure);
+describe("MuxVideoHost failures", () => {
+  const failing = (answer: () => Promise<Response>) =>
+    hostFor({ fetch: answer as typeof globalThis.fetch });
+  const errorOf = (call: Promise<unknown>) =>
+    call.then(
+      () => undefined,
+      (thrown: Error) => thrown,
+    );
+
+  it("names the operation and the reason of a lost connection", async () => {
+    const refused = (address: string) => new Error(`connect ECONNREFUSED ${address}`);
+    for (const [cause, reason] of [
+      [
+        new TypeError("fetch failed", { cause: refused("127.0.0.1:1") }),
+        "connect ECONNREFUSED 127.0.0.1:1",
+      ],
+      [
+        new TypeError("fetch failed", {
+          cause: new AggregateError([refused("::1:1"), refused("127.0.0.1:1")]),
+        }),
+        "connect ECONNREFUSED ::1:1; connect ECONNREFUSED 127.0.0.1:1",
+      ],
+      [new TypeError("fetch failed"), "fetch failed"],
+    ] as const) {
+      const host = failing(() => Promise.reject(cause));
+      const reading = await errorOf(host.status(video("asset:as_1:pb_1")));
+      expect(reading?.message).toBe(`Mux could not be reached for read asset: ${reason}`);
+      expect(reading?.cause).toBe(cause);
+      const creating = await errorOf(host.createUpload(CONTRACT_UPLOAD));
+      expect(creating?.message).toBe(`Mux could not be reached for create upload: ${reason}`);
+      expect(creating?.message).not.toContain(CONFIG.tokenSecret);
+    }
+  });
+
+  it("names the operation of an answer that is cut off", async () => {
+    const cut = new TypeError("terminated", { cause: new Error("other side closed") });
+    const host = failing(async () =>
+      Object.assign(new Response("{}"), { text: () => Promise.reject(cut) }),
+    );
+    await expect(host.status(video("asset:as_1:pb_1"))).rejects.toThrow(
+      "Mux could not be reached for read asset: other side closed",
+    );
+  });
+
+  it("names the operation of a 200 that is not JSON, without its text", async () => {
+    const host = failing(async () => new Response('{"data":{"url":"https://signed.test/?token=x'));
+    const error = await errorOf(host.createUpload(CONTRACT_UPLOAD));
+    expect(error?.message).toBe("Mux answered 200 to create upload with a body that is not JSON");
+    expect(error?.cause).toBeUndefined();
   });
 });
 

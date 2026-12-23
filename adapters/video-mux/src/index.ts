@@ -350,7 +350,13 @@ export class MuxVideoHost implements VideoHost {
         `Mux ${method} ${path.split("?")[0]} answered ${response.status}: ${errorText(text)}`,
       );
     }
-    return { status: response.status, body: text ? (JSON.parse(text) as T) : null };
+    try {
+      return { status: response.status, body: text ? (JSON.parse(text) as T) : null };
+    } catch {
+      throw new Error(
+        `Mux answered ${response.status} to ${operation} with a body that is not JSON`,
+      );
+    }
   }
 
   private async send(
@@ -366,7 +372,7 @@ export class MuxVideoHost implements VideoHost {
       if (signal.aborted) {
         throw new Error(`Mux did not answer in ${this.requestTimeoutMs / 1000} s: ${operation}`);
       }
-      throw cause;
+      throw new Error(`Mux could not be reached for ${operation}: ${messageOf(cause)}`, { cause });
     }
   }
 
@@ -414,6 +420,19 @@ export class MuxVideoHost implements VideoHost {
       throw new InvalidVideoNotificationError("signature");
     }
   }
+}
+
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const inner =
+    error instanceof AggregateError
+      ? error.errors.map(messageOf).join("; ")
+      : error.cause === undefined
+        ? ""
+        : messageOf(error.cause);
+  return inner || error.message || error.name;
 }
 
 function readSigningKey(value: string): KeyObject {
