@@ -11,6 +11,7 @@ import {
   type VideoUploadPlan,
   type VideoUsage,
 } from "@headless-lms/core/types";
+import { signPath } from "./path-token.js";
 import { ReadBudget, ReadFailed } from "./read-budget.js";
 
 export interface BunnyStreamConfig {
@@ -254,10 +255,8 @@ export class BunnyStreamVideoHost implements VideoHost {
   ): Promise<VideoPlayback> {
     const directory = `/${key}/`;
     const expires = this.unixNow() + input.expiresInSeconds;
-    const token = createHmac("sha256", this.config.tokenKey)
-      .update(`${directory}${expires}token_path=${directory}`)
-      .digest("base64url");
-    const query = `bcdn_token=HS256-${token}&expires=${expires}&token_path=${encodeURIComponent(directory)}`;
+    const token = signPath(this.config.tokenKey, directory, expires);
+    const query = `bcdn_token=${token}&expires=${expires}&token_path=${encodeURIComponent(directory)}`;
     return {
       url: `https://${this.config.cdnHostname}/${query}${directory}playlist.m3u8`,
       delivery: "hls",
