@@ -1,1 +1,429 @@
-export {};
+import { createHmac, createPrivateKey, sign, timingSafeEqual, type KeyObject } from "node:crypto";
+import {
+  InvalidVideoNotificationError,
+  type HostedVideo,
+  type VideoHost,
+  type VideoNotification,
+  type VideoNotificationRequest,
+  type VideoPlayback,
+  type VideoStatus,
+  type VideoUploadInput,
+  type VideoUploadPlan,
+  type VideoUsage,
+} from "@headless-lms/core/types";
+
+export interface MuxConfig {
+  tokenId: string;
+  tokenSecret: string;
+  signingKeyId: string;
+  signingKey: string;
+  corsOrigin?: string;
+  uploadExpirySeconds?: number;
+  webhookSecret?: string;
+  apiBaseUrl?: string;
+}
+
+export interface MuxDeps {
+  fetch?: typeof fetch;
+  now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+interface MuxUpload {
+  id: string;
+  status: string;
+  url?: string;
+  asset_id?: string;
+  error?: { type?: string; message?: string };
+}
+
+interface MuxAsset {
+  id: string;
+  status: string;
+  duration?: number;
+  playback_ids?: { id: string; policy: string }[];
+  errors?: { type?: string; messages?: string[] };
+}
+
+interface MuxUsageItem {
+  passthrough?: string;
+  delivered_seconds: number;
+}
+
+interface MuxReply<T> {
+  status: number;
+  body: T | null;
+}
+
+const CHUNK_SIZE = 16 * 1024 * 1024;
+const USAGE_PAGE_SIZE = 100;
+const TIMESTAMP_TOLERANCE_SECONDS = 300;
+
+const ASSET_EVENTS = new Set(["video.asset.ready", "video.asset.errored", "video.asset.deleted"]);
+
+const UPLOAD_EVENTS = new Set([
+  "video.upload.asset_created",
+  "video.upload.errored",
+  "video.upload.cancelled",
+]);
+
+const UPLOAD_FAILURES: Record<string, string> = {
+  errored: "Mux could not make a video of the upload",
+  cancelled: "The upload was cancelled",
+  timed_out: "The upload link ran out",
+};
+
+export class MuxVideoHost implements VideoHost {
+  readonly id = "mux";
+  readonly notification?: (request: VideoNotificationRequest) => Promise<VideoNotification | null>;
+
+  private readonly baseUrl: string;
+  private readonly authorization: string;
+  private readonly signingKeyId: string;
+  private readonly signingKey: KeyObject;
+  private readonly corsOrigin: string;
+  private readonly uploadExpirySeconds: number;
+  private readonly fetch: typeof fetch;
+  private readonly now: () => Date;
+
+  constructor(config: MuxConfig, deps: MuxDeps = {}) {
+    this.baseUrl = (config.apiBaseUrl ?? "https://api.mux.com").replace(/\/+$/, "");
+    this.authorization = `Basic ${Buffer.from(`${config.tokenId}:${config.tokenSecret}`).toString("base64")}`;
+    this.signingKeyId = config.signingKeyId;
+    this.signingKey = createPrivateKey(Buffer.from(config.signingKey, "base64").toString("utf8"));
+    this.corsOrigin = config.corsOrigin ?? "*";
+    this.uploadExpirySeconds = config.uploadExpirySeconds ?? 86400;
+    this.fetch = deps.fetch ?? fetch;
+    this.now = deps.now ?? (() => new Date());
+    const secret = config.webhookSecret;
+    if (secret) {
+      this.notification = async (request) => this.readNotification(secret, request);
+    }
+  }
+
+  async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
+    const upload = await this.request<{ data: MuxUpload }>("POST", "/video/v1/uploads", {
+      cors_origin: this.corsOrigin,
+      timeout: this.uploadExpirySeconds,
+      new_asset_settings: {
+        playback_policies: ["signed"],
+        passthrough: `${input.orgId}:${input.assetId}`,
+        meta: { creator_id: input.orgId, external_id: input.assetId },
+      },
+    });
+    const data = upload.body?.data;
+    if (!data?.url) {
+      throw new Error(`Mux created no direct upload (${upload.status})`);
+    }
+    return {
+      key: `upload:${data.id}`,
+      upload: {
+        protocol: "chunked-put",
+        url: data.url,
+        chunkSize: CHUNK_SIZE,
+        expiresInSeconds: this.uploadExpirySeconds,
+      },
+    };
+  }
+
+  uploaded(video: HostedVideo): Promise<VideoStatus> {
+    return this.status(video);
+  }
+
+  async status(video: HostedVideo): Promise<VideoStatus> {
+    const key = parseKey(video.key);
+    if (key.kind === "asset") {
+      return this.assetStatus(key.assetId);
+    }
+    const upload = await this.readUpload(key.uploadId);
+    if (!upload) {
+      return missing("Mux no longer has this upload");
+    }
+    if (upload.status === "waiting") {
+      return { state: "awaiting-upload" };
+    }
+    if (upload.status === "asset_created") {
+      if (!upload.asset_id) {
+        throw new Error(`Mux upload ${upload.id} created an asset and names none`);
+      }
+      return this.assetStatus(upload.asset_id);
+    }
+    const reason = UPLOAD_FAILURES[upload.status];
+    if (!reason) {
+      throw new Error(`Mux upload ${upload.id} has an unknown status: ${upload.status}`);
+    }
+    return {
+      state: "failed",
+      stage: "upload",
+      reason: upload.error?.message || reason,
+      ...(upload.error?.type ? { code: upload.error.type } : {}),
+    };
+  }
+
+  async playback(key: string, input: { expiresInSeconds: number }): Promise<VideoPlayback> {
+    const parsed = parseKey(key);
+    if (parsed.kind !== "asset") {
+      throw new Error(`Mux video has no playback id yet: ${key}`);
+    }
+    const unsigned = [
+      { alg: "RS256", kid: this.signingKeyId },
+      {
+        sub: parsed.playbackId,
+        aud: "v",
+        exp: Math.floor(this.now().getTime() / 1000) + input.expiresInSeconds,
+      },
+    ]
+      .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+      .join(".");
+    const signature = sign("RSA-SHA256", Buffer.from(unsigned), this.signingKey);
+    return {
+      url: `https://stream.mux.com/${parsed.playbackId}.m3u8?token=${unsigned}.${signature.toString("base64url")}`,
+      delivery: "hls",
+    };
+  }
+
+  async remove(key: string): Promise<void> {
+    const parsed = parseKey(key);
+    if (parsed.kind === "asset") {
+      await this.deleteAsset(parsed.assetId);
+      return;
+    }
+    const upload = await this.readUpload(parsed.uploadId);
+    if (upload?.asset_id) {
+      await this.deleteAsset(upload.asset_id);
+      return;
+    }
+    if (upload?.status !== "waiting") {
+      return;
+    }
+    const path = `/video/v1/uploads/${encodeURIComponent(upload.id)}/cancel`;
+    const cancelled = await this.request("PUT", path, undefined, [403, 404]);
+    if (cancelled.status !== 403) {
+      return;
+    }
+    const current = await this.readUpload(upload.id);
+    if (current?.asset_id) {
+      await this.deleteAsset(current.asset_id);
+    } else if (current?.status === "waiting") {
+      throw new Error(`Mux refused to cancel upload ${upload.id}`);
+    }
+  }
+
+  async usage(input: {
+    orgIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<Record<string, VideoUsage>> {
+    const delivered = new Map(input.orgIds.map((orgId) => [orgId, 0]));
+    const from = Math.floor(input.from.getTime() / 1000);
+    const to = Math.floor(input.to.getTime() / 1000);
+    for (let page = 1; ; page++) {
+      const query = new URLSearchParams([
+        ["timeframe[]", String(from)],
+        ["timeframe[]", String(to)],
+        ["limit", String(USAGE_PAGE_SIZE)],
+        ["page", String(page)],
+      ]);
+      const reply = await this.request<{ data: MuxUsageItem[]; limit?: number }>(
+        "GET",
+        `/video/v1/delivery-usage?${query}`,
+      );
+      const items = reply.body?.data;
+      if (!items) {
+        throw new Error(`Mux answered no delivery usage (${reply.status})`);
+      }
+      for (const item of items) {
+        const orgId = parsePassthrough(item.passthrough)?.orgId;
+        const total = orgId === undefined ? undefined : delivered.get(orgId);
+        if (orgId !== undefined && total !== undefined) {
+          delivered.set(orgId, total + item.delivered_seconds);
+        }
+      }
+      if (items.length === 0 || items.length < (reply.body?.limit ?? USAGE_PAGE_SIZE)) {
+        break;
+      }
+    }
+    return Object.fromEntries(
+      [...delivered].map(([orgId, deliveredSeconds]) => [
+        orgId,
+        { deliveredSeconds, storedSeconds: null, storedBytes: null },
+      ]),
+    );
+  }
+
+  private async assetStatus(assetId: string): Promise<VideoStatus> {
+    const reply = await this.request<{ data: MuxAsset }>(
+      "GET",
+      `/video/v1/assets/${encodeURIComponent(assetId)}`,
+      undefined,
+      [404],
+    );
+    if (reply.status === 404) {
+      return missing("Mux no longer has this video");
+    }
+    const asset = reply.body?.data;
+    if (!asset) {
+      throw new Error(`Mux answered no asset for ${assetId}`);
+    }
+    if (asset.status === "errored") {
+      return {
+        state: "failed",
+        stage: "processing",
+        reason: asset.errors?.messages?.join(" ") || "Mux could not encode the video",
+        ...(asset.errors?.type ? { code: asset.errors.type } : {}),
+      };
+    }
+    const playbackId = asset.playback_ids?.find((p) => p.policy === "signed")?.id;
+    const key = playbackId ? `asset:${assetId}:${playbackId}` : undefined;
+    if (asset.status === "preparing") {
+      return { state: "processing", ...(key ? { key } : {}) };
+    }
+    if (asset.status !== "ready") {
+      throw new Error(`Mux asset ${assetId} has an unknown status: ${asset.status}`);
+    }
+    if (!key) {
+      throw new Error(`Mux asset ${assetId} has no signed playback id`);
+    }
+    return { state: "ready", key, durationSeconds: asset.duration ?? null };
+  }
+
+  private async readUpload(uploadId: string): Promise<MuxUpload | null> {
+    const reply = await this.request<{ data: MuxUpload }>(
+      "GET",
+      `/video/v1/uploads/${encodeURIComponent(uploadId)}`,
+      undefined,
+      [404],
+    );
+    if (reply.status === 404) {
+      return null;
+    }
+    if (!reply.body?.data) {
+      throw new Error(`Mux answered no upload for ${uploadId}`);
+    }
+    return reply.body.data;
+  }
+
+  private async deleteAsset(assetId: string): Promise<void> {
+    const path = `/video/v1/assets/${encodeURIComponent(assetId)}`;
+    await this.request("DELETE", path, undefined, [404]);
+  }
+
+  private async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    allowed: number[] = [],
+  ): Promise<MuxReply<T>> {
+    const response = await this.fetch(`${this.baseUrl}${path}`, {
+      method,
+      headers: {
+        Authorization: this.authorization,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    if (allowed.includes(response.status)) {
+      return { status: response.status, body: null };
+    }
+    if (!response.ok) {
+      throw new Error(
+        `Mux ${method} ${path.split("?")[0]} answered ${response.status}: ${errorText(text)}`,
+      );
+    }
+    return { status: response.status, body: text ? (JSON.parse(text) as T) : null };
+  }
+
+  private readNotification(
+    secret: string,
+    request: VideoNotificationRequest,
+  ): VideoNotification | null {
+    this.verify(secret, request);
+    const event = parseObject(request.rawBody.toString("utf8"));
+    const type = event?.type;
+    if (typeof type !== "string") {
+      throw new InvalidVideoNotificationError("malformed");
+    }
+    if (!ASSET_EVENTS.has(type) && !UPLOAD_EVENTS.has(type)) {
+      return null;
+    }
+    const data = asObject(event?.data);
+    if (!data) {
+      throw new InvalidVideoNotificationError("malformed");
+    }
+    if (ASSET_EVENTS.has(type)) {
+      return parsePassthrough(data.passthrough);
+    }
+    if (typeof data.id !== "string" || !data.id) {
+      throw new InvalidVideoNotificationError("malformed");
+    }
+    return { key: `upload:${data.id}` };
+  }
+
+  private verify(secret: string, request: VideoNotificationRequest): void {
+    const header = Object.entries(request.headers).find(
+      ([name]) => name.toLowerCase() === "mux-signature",
+    )?.[1];
+    const fields = (header ?? "").split(",").map((field) => field.trim().split("="));
+    const timestamp = fields.find(([name]) => name === "t")?.[1] ?? "";
+    const expected = Buffer.from(
+      createHmac("sha256", secret).update(`${timestamp}.`).update(request.rawBody).digest("hex"),
+    );
+    const matches = fields.some(([name, value]) => {
+      const given = Buffer.from(value ?? "");
+      return name === "v1" && given.length === expected.length && timingSafeEqual(given, expected);
+    });
+    const age = Math.abs(this.now().getTime() / 1000 - Number(timestamp));
+    if (!matches || !/^\d+$/.test(timestamp) || age > TIMESTAMP_TOLERANCE_SECONDS) {
+      throw new InvalidVideoNotificationError("signature");
+    }
+  }
+}
+
+type MuxKey =
+  { kind: "upload"; uploadId: string } | { kind: "asset"; assetId: string; playbackId: string };
+
+function parseKey(key: string): MuxKey {
+  const [kind, id, playbackId] = key.split(":");
+  if (kind === "upload" && id) {
+    return { kind, uploadId: id };
+  }
+  if (kind === "asset" && id && playbackId) {
+    return { kind, assetId: id, playbackId };
+  }
+  throw new Error(`Not a Mux video key: ${key}`);
+}
+
+function parsePassthrough(value: unknown): { orgId: string; assetId: string } | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const separator = value.indexOf(":");
+  const orgId = value.slice(0, separator);
+  const assetId = value.slice(separator + 1);
+  return separator > 0 && assetId ? { orgId, assetId } : null;
+}
+
+function missing(reason: string): VideoStatus {
+  return { state: "failed", stage: "missing", reason };
+}
+
+function asObject(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function parseObject(text: string): Record<string, unknown> | null {
+  try {
+    return asObject(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+function errorText(body: string): string {
+  const error = asObject(parseObject(body)?.error);
+  const messages = Array.isArray(error?.messages) ? error.messages.join(" ") : "";
+  return messages || body.slice(0, 200);
+}

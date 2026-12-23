@@ -1,0 +1,102 @@
+# @headless-lms/adapter-video-mux
+
+Mux implementation of the `VideoHost` port from `@headless-lms/core/types`, with
+the host id `mux`. The browser uploads straight to a Mux direct upload, in
+chunks. Mux encodes the video and serves it as HLS through links the adapter
+signs locally. Mux hands out no file, so a video on this host is not
+downloadable. Delivered seconds per org come from Mux's delivery usage; Mux
+reports no stored size.
+
+The adapter reads no environment itself. The installation's `config.ts` parses
+env into a `MuxConfig` and `main.ts` injects the constructed adapter.
+
+## Configuration
+
+| Variable             | Required | Maps to               | Notes                                                                                |
+| -------------------- | -------- | --------------------- | ------------------------------------------------------------------------------------ |
+| `MUX_TOKEN_ID`       | yes      | `tokenId`             | Access token with read and write on Mux Video.                                       |
+| `MUX_TOKEN_SECRET`   | yes      | `tokenSecret`         | Secret of that token.                                                                |
+| `MUX_SIGNING_KEY_ID` | yes      | `signingKeyId`        | Id of the signing key.                                                               |
+| `MUX_SIGNING_KEY`    | yes      | `signingKey`          | The `private_key` of the signing key, a base64-encoded PEM, as returned.             |
+| `MUX_CORS_ORIGIN`    | no       | `corsOrigin`          | Origin browsers upload from. Default `*`. Mux takes `*` or one origin, never a list. |
+| `MUX_UPLOAD_EXPIRY`  | no       | `uploadExpirySeconds` | Seconds the upload link stays valid, 60 to 604800. Default 86400.                    |
+| `MUX_WEBHOOK_SECRET` | no       | `webhookSecret`       | Signing secret of the webhook. Without it the host takes no notifications.           |
+
+`apiBaseUrl` is a further config field with no variable. It defaults to
+`https://api.mux.com`.
+
+## Wiring
+
+In `config.ts`:
+
+```ts
+import type { MuxConfig } from "@headless-lms/adapter-video-mux";
+
+export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig | undefined {
+  const required = ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_KEY"];
+  const missing = required.filter((name) => !env[name]);
+  if (missing.length === required.length) {
+    return undefined;
+  }
+  if (missing.length > 0) {
+    throw new Error(`Mux is missing ${missing.join(", ")}`);
+  }
+  return {
+    tokenId: env.MUX_TOKEN_ID!,
+    tokenSecret: env.MUX_TOKEN_SECRET!,
+    signingKeyId: env.MUX_SIGNING_KEY_ID!,
+    signingKey: env.MUX_SIGNING_KEY!,
+    ...(env.MUX_CORS_ORIGIN ? { corsOrigin: env.MUX_CORS_ORIGIN } : {}),
+    ...(env.MUX_UPLOAD_EXPIRY ? { uploadExpirySeconds: Number(env.MUX_UPLOAD_EXPIRY) } : {}),
+    ...(env.MUX_WEBHOOK_SECRET ? { webhookSecret: env.MUX_WEBHOOK_SECRET } : {}),
+  };
+}
+```
+
+In `main.ts`:
+
+```ts
+import { MuxVideoHost } from "@headless-lms/adapter-video-mux";
+
+const muxConfig = loadMuxConfig();
+
+const container = await createContainer(config, {
+  adapters: {
+    video: muxConfig && new MuxVideoHost(muxConfig),
+  },
+});
+```
+
+`video` is the active host, the one new videos go to. A host that is not active
+and still holds videos goes in `videoHosts`.
+
+## Mux setup
+
+1. Create an access token in the Mux dashboard and set `MUX_TOKEN_ID` and
+   `MUX_TOKEN_SECRET`.
+2. Create a signing key, once:
+
+   ```sh
+   curl -X POST https://api.mux.com/system/v1/signing-keys \
+     -u "$MUX_TOKEN_ID:$MUX_TOKEN_SECRET"
+   ```
+
+   Set `MUX_SIGNING_KEY_ID` to `data.id` and `MUX_SIGNING_KEY` to
+   `data.private_key`. The token that makes this call needs the System write permission.
+
+3. To use notifications, add
+   `https://your-api.example.com/api/video-hosts/mux/notifications` as a webhook
+   in the Mux dashboard and set `MUX_WEBHOOK_SECRET` to its signing secret.
+   Without a webhook the server's refresh job still moves videos forward.
+
+## Link lifetime
+
+Mux says a playback token should expire later than now plus the length of the
+video. Links live for `DELIVERY_URL_EXPIRY`, six hours by default, which covers
+this. A deployment that shortens `DELIVERY_URL_EXPIRY` below its longest video
+breaks playback of that video.
+
+## Changing provider
+
+Keep this host wired while assets remain on it. A video stays on the host it was
+uploaded to, and reading a video whose host is not wired fails.
