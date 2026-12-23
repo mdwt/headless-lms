@@ -2,9 +2,11 @@
 // Vidstack island for the video nodes. Emits media facts to the host's
 // MediaTracking context; plays a file or an HLS manifest. The resume
 // choreography lives in media-playback.ts, tested there.
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { VideoOffIcon } from "lucide-react";
 import {
+  HLSProviderLoader,
+  isHLSSrc,
   MediaPlayer,
   MediaProvider as VidstackMediaProvider,
   type MediaPlayerInstance,
@@ -19,6 +21,8 @@ import {
   configureHls,
   consumeSeekSuppression,
   createResumeState,
+  type HlsLibrary,
+  loadHlsLibrary,
   resumeTarget,
   videoSource,
 } from "./media-playback";
@@ -94,6 +98,28 @@ function useIsHydrated() {
   );
 }
 
+function useHlsLibrary(isHls: boolean) {
+  const [library, setLibrary] = useState<HlsLibrary | "failed" | null>(null);
+
+  useEffect(() => {
+    if (!isHls || !HLSProviderLoader.supported) return;
+    let isCurrent = true;
+    loadHlsLibrary().then(
+      (loaded) => {
+        if (isCurrent) setLibrary(() => loaded);
+      },
+      () => {
+        if (isCurrent) setLibrary("failed");
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [isHls]);
+
+  return library;
+}
+
 function VideoPlayer({
   assetId,
   url,
@@ -105,6 +131,11 @@ function VideoPlayer({
   const playerRef = useRef<MediaPlayerInstance>(null);
   const stateRef = useRef(createResumeState());
   const isHydrated = useIsHydrated();
+  const source = videoSource(url, name, delivery);
+  const isHls = isHLSSrc(source);
+  const library = useHlsLibrary(isHls);
+  const isProviderReady =
+    !isHls || library !== null || (isHydrated && !HLSProviderLoader.supported);
 
   const duration = () => {
     const raw = playerRef.current?.duration;
@@ -115,13 +146,17 @@ function VideoPlayer({
     onEvent({ assetId, kind, seconds, duration: duration() });
   };
 
+  if (library === "failed") return <VideoProblem problem="failed" />;
+
   return (
     <MediaPlayer
       ref={playerRef}
       className="isolate overflow-hidden rounded-sm"
-      src={videoSource(url, name, delivery)}
+      src={source}
       playsInline
-      onProviderChange={configureHls}
+      onProviderChange={(provider) => {
+        if (library) configureHls(provider, library);
+      }}
       onHlsUnsupported={() => onFailure("unsupported")}
       onError={() =>
         onFailure(playerRef.current?.state.source.src === "" ? "unsupported" : "failed")
@@ -152,7 +187,7 @@ function VideoPlayer({
       onEnded={() => emit("ended", playerRef.current?.duration ?? 0)}
       onTimeUpdate={(detail: MediaTimeUpdateEventDetail) => emit("timeupdate", detail.currentTime)}
     >
-      {(delivery !== "hls" || isHydrated) && <VidstackMediaProvider />}
+      {isProviderReady && <VidstackMediaProvider />}
       <DefaultVideoLayout icons={defaultLayoutIcons} />
     </MediaPlayer>
   );

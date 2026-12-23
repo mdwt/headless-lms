@@ -82,8 +82,15 @@ function isHlsProvider(provider: unknown): provider is { type: "hls"; library?: 
   );
 }
 
-export function configureHls(provider: unknown): void {
+export type HlsLibrary = typeof import("hls.js").default;
+
+export async function loadHlsLibrary(): Promise<HlsLibrary> {
+  const { default: library } = await import("hls.js");
+  return library;
+}
+
+export function configureHls(provider: unknown, library: HlsLibrary): void {
   if (isHlsProvider(provider)) {
-    provider.library = () => import("hls.js");
+    provider.library = library;
   }
 }
