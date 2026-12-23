@@ -91,6 +91,7 @@ const cutAt =
   (sent, xhr) => {
     if (times > 0 && sent.headers["Upload-Offset"] === String(offset)) {
       times -= 1;
+      stored += 8;
       xhr.cut();
       return;
     }
@@ -227,8 +228,9 @@ describe("upload to Bunny Stream on the real tus-js-client", () => {
 
     await upload(file, ticket, { onProgress });
 
-    expect(steps()).toEqual(["POST", "PATCH 0", "PATCH 16", "HEAD", "PATCH 16", "PATCH 32"]);
-    expect(onProgress.mock.calls).toEqual([[0.4], [0.8], [1]]);
+    expect(steps()).toEqual(["POST", "PATCH 0", "PATCH 16", "HEAD", "PATCH 24"]);
+    expect(requests.at(-1)?.size).toBe(16);
+    expect(onProgress.mock.calls).toEqual([[0.4], [0.6], [1]]);
     expect(listeners.size).toBe(0);
   });
 
@@ -245,7 +247,8 @@ describe("upload to Bunny Stream on the real tus-js-client", () => {
     comeOnline();
     await done;
 
-    expect(steps()).toEqual(["POST", "PATCH 0", "PATCH 16", "HEAD", "PATCH 16", "PATCH 32"]);
+    expect(steps()).toEqual(["POST", "PATCH 0", "PATCH 16", "HEAD", "PATCH 24"]);
+    expect(requests.at(-1)?.size).toBe(16);
     expect(stored).toBe(SIZE);
     expect(listeners.size).toBe(0);
   });
