@@ -154,6 +154,14 @@ function setup(): VideoHostContractHarness {
           errors: { type: "invalid_input", messages: [reason] },
         });
       },
+      holds(key) {
+        const [kind, id = ""] = key.split(":");
+        if (kind === "asset") {
+          return mux.assets.has(id);
+        }
+        const upload = mux.uploads.get(id);
+        return upload?.asset_id ? mux.assets.has(upload.asset_id) : upload?.status === "waiting";
+      },
       calls: () => mux.calls.length,
     },
     expects: { delivery: "hls", processes: true, downloadable: false, replacesKey: true },
@@ -171,6 +179,28 @@ describe("MuxVideoHost", () => {
     const host = hostFor(fakeMux());
     expect(host.id).toBe("mux");
     expect("download" in host).toBe(false);
+  });
+
+  it("rejects a signing key that is not a base64-encoded PEM and keeps it out of the error", () => {
+    for (const signingKey of [privateKey, Buffer.from("not a key").toString("base64"), ""]) {
+      let error: Error | undefined;
+      try {
+        hostFor(fakeMux(), { signingKey });
+      } catch (cause) {
+        error = cause as Error;
+      }
+      expect(error?.message).toBe("Mux signingKey must be the base64-encoded PEM private key");
+      expect(error?.cause).toBeUndefined();
+    }
+  });
+
+  it("rejects an upload expiry that is not an integer from 60 to 604800", () => {
+    for (const uploadExpirySeconds of [Number.NaN, 59, 604801, 3600.5]) {
+      expect(() => hostFor(fakeMux(), { uploadExpirySeconds })).toThrow(/uploadExpirySeconds/);
+    }
+    for (const uploadExpirySeconds of [60, 604800]) {
+      expect(() => hostFor(fakeMux(), { uploadExpirySeconds })).not.toThrow();
+    }
   });
 
   it("createUpload creates a direct upload tagged with the org and the asset", async () => {

@@ -90,9 +90,9 @@ export class MuxVideoHost implements VideoHost {
     this.baseUrl = (config.apiBaseUrl ?? "https://api.mux.com").replace(/\/+$/, "");
     this.authorization = `Basic ${Buffer.from(`${config.tokenId}:${config.tokenSecret}`).toString("base64")}`;
     this.signingKeyId = config.signingKeyId;
-    this.signingKey = createPrivateKey(Buffer.from(config.signingKey, "base64").toString("utf8"));
+    this.signingKey = readSigningKey(config.signingKey);
     this.corsOrigin = config.corsOrigin ?? "*";
-    this.uploadExpirySeconds = config.uploadExpirySeconds ?? 86400;
+    this.uploadExpirySeconds = readUploadExpiry(config.uploadExpirySeconds);
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
     const secret = config.webhookSecret;
@@ -378,6 +378,21 @@ export class MuxVideoHost implements VideoHost {
       throw new InvalidVideoNotificationError("signature");
     }
   }
+}
+
+function readSigningKey(value: string): KeyObject {
+  try {
+    return createPrivateKey(Buffer.from(value, "base64").toString("utf8"));
+  } catch {
+    throw new Error("Mux signingKey must be the base64-encoded PEM private key");
+  }
+}
+
+function readUploadExpiry(value = 86400): number {
+  if (!Number.isInteger(value) || value < 60 || value > 604800) {
+    throw new Error("Mux uploadExpirySeconds must be an integer from 60 to 604800");
+  }
+  return value;
 }
 
 type MuxKey =

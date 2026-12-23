@@ -12,15 +12,15 @@ env into a `MuxConfig` and `main.ts` injects the constructed adapter.
 
 ## Configuration
 
-| Variable             | Required | Maps to               | Notes                                                                                |
-| -------------------- | -------- | --------------------- | ------------------------------------------------------------------------------------ |
-| `MUX_TOKEN_ID`       | yes      | `tokenId`             | Access token with read and write on Mux Video.                                       |
-| `MUX_TOKEN_SECRET`   | yes      | `tokenSecret`         | Secret of that token.                                                                |
-| `MUX_SIGNING_KEY_ID` | yes      | `signingKeyId`        | Id of the signing key.                                                               |
-| `MUX_SIGNING_KEY`    | yes      | `signingKey`          | The `private_key` of the signing key, a base64-encoded PEM, as returned.             |
-| `MUX_CORS_ORIGIN`    | no       | `corsOrigin`          | Origin browsers upload from. Default `*`. Mux takes `*` or one origin, never a list. |
-| `MUX_UPLOAD_EXPIRY`  | no       | `uploadExpirySeconds` | Seconds the upload link stays valid, 60 to 604800. Default 86400.                    |
-| `MUX_WEBHOOK_SECRET` | no       | `webhookSecret`       | Signing secret of the webhook. Without it the host takes no notifications.           |
+| Variable             | Required | Maps to               | Notes                                                                                                       |
+| -------------------- | -------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `MUX_TOKEN_ID`       | yes      | `tokenId`             | Access token with read and write on Mux Video.                                                              |
+| `MUX_TOKEN_SECRET`   | yes      | `tokenSecret`         | Secret of that token.                                                                                       |
+| `MUX_SIGNING_KEY_ID` | yes      | `signingKeyId`        | Id of the signing key.                                                                                      |
+| `MUX_SIGNING_KEY`    | yes      | `signingKey`          | The `private_key` of the signing key, a base64-encoded PEM, as returned.                                    |
+| `MUX_CORS_ORIGIN`    | no       | `corsOrigin`          | Origin browsers upload from. Default `*`. Mux takes `*` or one origin, never a list.                        |
+| `MUX_UPLOAD_EXPIRY`  | no       | `uploadExpirySeconds` | Seconds the upload link stays valid, an integer from 60 to 604800. Default 86400. Startup fails outside it. |
+| `MUX_WEBHOOK_SECRET` | no       | `webhookSecret`       | Signing secret of the webhook. Without it the host takes no notifications.                                  |
 
 `apiBaseUrl` is a further config field with no variable. It defaults to
 `https://api.mux.com`.
@@ -72,18 +72,21 @@ and still holds videos goes in `videoHosts`.
 
 ## Mux setup
 
-1. Create an access token in the Mux dashboard and set `MUX_TOKEN_ID` and
-   `MUX_TOKEN_SECRET`.
-2. Create a signing key, once:
+1. Create a signing key, once, in the Mux dashboard under Settings, Signing
+   Keys. Or call the API with a temporary access token that has the System write
+   permission, and delete that token afterwards:
 
    ```sh
    curl -X POST https://api.mux.com/system/v1/signing-keys \
-     -u "$MUX_TOKEN_ID:$MUX_TOKEN_SECRET"
+     -u "$TEMPORARY_TOKEN_ID:$TEMPORARY_TOKEN_SECRET"
    ```
 
-   Set `MUX_SIGNING_KEY_ID` to `data.id` and `MUX_SIGNING_KEY` to
-   `data.private_key`. The token that makes this call needs the System write permission.
+   Set `MUX_SIGNING_KEY_ID` to the key's id (`data.id`) and `MUX_SIGNING_KEY` to
+   its base64-encoded private key (`data.private_key`), not a decoded PEM.
 
+2. Create the access token the server runs with, with read and write on Mux
+   Video and no System permission, and set `MUX_TOKEN_ID` and
+   `MUX_TOKEN_SECRET`.
 3. To use notifications, add
    `https://your-api.example.com/api/video-hosts/mux/notifications` as a webhook
    in the Mux dashboard and set `MUX_WEBHOOK_SECRET` to its signing secret.
