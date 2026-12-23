@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Video upload harness</title>
+    <link rel="icon" href="data:," />
+    <script type="importmap">
+      { "imports": { "tus-js-client": "./tus-shim.js" } }
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      const query = new URLSearchParams(location.search);
+      const { dataset } = document.body;
+
+      function randomBlob(size) {
+        const parts = [];
+        for (let left = size; left > 0; left -= 65536) {
+          parts.push(crypto.getRandomValues(new Uint8Array(Math.min(left, 65536))));
+        }
+        return new Blob(parts, { type: "video/mp4" });
+      }
+
+      async function sha256(blob) {
+        const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+        return [...new Uint8Array(digest)]
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      try {
+        const { upload } = await import(`./packages/${query.get("package")}.js`);
+        const blob = randomBlob(Number(query.get("size")));
+        dataset.sha256 = await sha256(blob);
+        await upload(blob, JSON.parse(query.get("ticket")), {
+          onProgress: (fraction) => {
+            dataset.progress = String(fraction);
+          },
+        });
+        dataset.result = "done";
+      } catch (error) {
+        dataset.result = String(error);
+      }
+    </script>
+  </body>
+</html>
