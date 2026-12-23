@@ -463,7 +463,17 @@ export class AssetsServiceImpl implements AssetsService {
         this.logger.error('assets on a video host that is not wired', { host, count });
       }
     }
-    await Promise.all([...this.hosts.values()].map((host) => host.check?.()));
+    await Promise.all([...this.hosts.values()].map((host) => this.checkHost(host)));
+  }
+
+  private async checkHost(host: VideoHost): Promise<void> {
+    try {
+      await host.check?.();
+    } catch (err) {
+      throw new Error(`the video host "${host.id}" failed its check: ${describeError(err)}`, {
+        cause: err,
+      });
+    }
   }
 
   async refreshVideo(orgId: string, assetId: string, hostId?: string): Promise<Asset | null> {

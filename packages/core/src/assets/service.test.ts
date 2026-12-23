@@ -1768,6 +1768,25 @@ describe('library videos and their hosts', () => {
     expect(cloudflare.check).toHaveBeenCalledTimes(2);
   });
 
+  it('auditVideoHosts names the host whose check failed and keeps its error', async () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    const files = { ...storageHost(fakeStorage()), check: vi.fn(async () => {}) };
+    const cloudflare = {
+      ...cloudflareHost(),
+      check: vi.fn(async () => {
+        throw refused;
+      }),
+    };
+    const { svc } = service({ hosts: [files, cloudflare], activeHost: 'storage' });
+
+    const error = await svc.auditVideoHosts().catch((err: unknown) => err);
+
+    expect(error).toMatchObject({
+      message: 'the video host "cloudflare" failed its check: connect ECONNREFUSED',
+      cause: refused,
+    });
+  });
+
   it('two hosts with one id fail construction', () => {
     expect(() =>
       service({ hosts: [cloudflareHost(), cloudflareHost()], activeHost: 'cloudflare' }),
