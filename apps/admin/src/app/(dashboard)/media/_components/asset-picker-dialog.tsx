@@ -10,7 +10,7 @@
  */
 
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
@@ -20,6 +20,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./asset-card";
 import { listAssetsAction } from "../actions";
+import { keepReadyRows } from "../asset-state";
+import { startPoll } from "../poll";
+import { answerOf } from "../upload-flow";
 
 // Must be one of the page sizes `Pagination` offers, or its Rows select renders blank.
 const PAGE_SIZE = 20;
@@ -85,19 +88,25 @@ export function AssetPickerDialog({
     return () => window.clearTimeout(t);
   }, [search]);
 
+  const read = useCallback(
+    () =>
+      listAssetsAction(
+        {
+          page,
+          pageSize,
+          search: debounced || undefined,
+          filters: kind ? { kind: [kind] } : undefined,
+        },
+        { contentId, downloadable, delivery },
+      ),
+    [kind, downloadable, delivery, debounced, page, pageSize, contentId],
+  );
+
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
 
-    void listAssetsAction(
-      {
-        page,
-        pageSize,
-        search: debounced || undefined,
-        filters: kind ? { kind: [kind] } : undefined,
-      },
-      { contentId, downloadable, delivery },
-    )
+    void read()
       .then((res) => {
         if (cancelled) return;
         if (isRefusal(res)) {
@@ -115,7 +124,23 @@ export function AssetPickerDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, kind, downloadable, delivery, debounced, page, pageSize, requestKey, contentId]);
+  }, [open, read, requestKey]);
+
+  const isAwaiting = open && !loading && rows.some((asset) => asset.status === "processing");
+
+  useEffect(() => {
+    if (!isAwaiting) return;
+    return startPoll(async (isCurrent) => {
+      const res = await answerOf(read);
+      if (!isCurrent() || !res || isRefusal(res)) return;
+      setResult((shown) => ({
+        key: requestKey,
+        rows: keepReadyRows(shown?.rows ?? [], res.rows),
+        total: res.total,
+        error: null,
+      }));
+    });
+  }, [isAwaiting, read, requestKey]);
 
   const noun = kind ? KIND_LABEL[kind] : "file";
 
