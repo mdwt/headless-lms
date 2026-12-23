@@ -1,4 +1,4 @@
-import type { VideoUpload } from "@headless-lms/video-upload";
+import type { UploadError, VideoUpload } from "@headless-lms/video-upload";
 
 export type {
   UploadError,
@@ -8,10 +8,34 @@ export type {
   VideoUpload,
 } from "@headless-lms/video-upload";
 
-const RETRY_DELAYS = [0, 1000, 3000, 5000];
+const unsupported = (message: string) =>
+  Object.assign(new Error(message), {
+    code: "upload_unsupported" as const,
+  }) satisfies UploadError;
 
-const refusal = (status: number, text: string) =>
-  new Error(`Mux refused the upload (${status}): ${text}`);
+const refused = (status: number, text: string) =>
+  Object.assign(new Error(`Mux refused the upload (${status}): ${text}`), {
+    code: "upload_refused" as const,
+    status,
+  }) satisfies UploadError;
+
+const interrupted = (message: string, cause?: unknown) =>
+  Object.assign(new Error(message, { cause }), {
+    code: "upload_interrupted" as const,
+  }) satisfies UploadError;
+
+const rejection = (status: number, text: string) => {
+  if (status >= 400) {
+    return refused(status, text);
+  }
+  return interrupted(
+    status === 308
+      ? "The upload to Mux stopped moving forward"
+      : `Mux gave an answer the upload cannot use (${status}): ${text}`,
+  );
+};
+
+const RETRY_DELAYS = [0, 1000, 3000, 5000];
 
 const retryable = (status: number) => status === 408 || status === 429 || status >= 500;
 
@@ -26,6 +50,23 @@ const wait = (ms: number, signal?: AbortSignal) =>
       signal?.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+const isOffline = () => globalThis.navigator?.onLine === false;
+
+const online = (signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const onAbort = () => {
+      globalThis.removeEventListener("online", onOnline);
+      reject(signal?.reason);
+    };
+    const onOnline = () => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    };
+    globalThis.addEventListener("online", onOnline, { once: true });
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 
@@ -54,9 +95,9 @@ const put = (
       reject(signal?.reason);
       xhr.abort();
     };
-    const lost = () => {
+    const lost = (event: ProgressEvent) => {
       signal?.removeEventListener("abort", onAbort);
-      reject(new Error("The upload to Mux lost its connection"));
+      reject(event);
     };
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Range", contentRange);
@@ -77,7 +118,7 @@ const put = (
 
 export const upload: VideoUpload = async (file, ticket, opts) => {
   if (ticket.protocol !== "chunked-put") {
-    throw new Error(
+    throw unsupported(
       `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     );
   }
@@ -92,7 +133,11 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
   const report = (fraction: number) => {
     if (fraction > reported) {
       reported = fraction;
-      opts?.onProgress?.(fraction);
+      try {
+        opts?.onProgress?.(fraction);
+      } catch (error) {
+        globalThis.reportError?.(error);
+      }
     }
   };
   const reportStored = (bytes: number) => {
@@ -118,7 +163,7 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
       );
     } catch (error) {
       signal?.throwIfAborted();
-      failure = error;
+      failure = interrupted("The upload to Mux lost its connection", error);
     }
     if (answer) {
       const { status, text, range } = answer;
@@ -138,17 +183,21 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
           continue;
         }
       }
-      failure = refusal(status, text);
+      failure = rejection(status, text);
       if (status !== 308 && !retryable(status)) {
         throw failure;
       }
+    }
+    lost = true;
+    if (isOffline()) {
+      await online(signal);
+      continue;
     }
     const delay = RETRY_DELAYS[failures];
     if (delay === undefined) {
       throw failure;
     }
     failures += 1;
-    lost = true;
     await wait(delay, signal);
   }
   report(1);

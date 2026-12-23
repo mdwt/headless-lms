@@ -111,7 +111,7 @@ const stubXhr = (
     status: number;
     responseText: string;
     onload: (() => void) | null;
-    onerror: (() => void) | null;
+    onerror: ((event: Event) => void) | null;
   }) => void,
 ) => {
   const send = vi.fn();
@@ -122,7 +122,7 @@ const stubXhr = (
       status = 0;
       responseText = "";
       onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
       open() {}
       setRequestHeader() {}
       getResponseHeader() {
@@ -136,6 +136,37 @@ const stubXhr = (
     },
   );
   return send;
+};
+
+const stubBrowser = (onLine: boolean) => {
+  const browser = { onLine };
+  const listeners = new Map<() => void, { once?: boolean } | undefined>();
+  vi.stubGlobal("navigator", browser);
+  vi.stubGlobal(
+    "addEventListener",
+    (type: string, listener: () => void, options?: { once?: boolean }) => {
+      if (type === "online") {
+        listeners.set(listener, options);
+      }
+    },
+  );
+  vi.stubGlobal("removeEventListener", (_type: string, listener: () => void) => {
+    listeners.delete(listener);
+  });
+  return {
+    browser,
+    listeners,
+    paused: () => vi.waitFor(() => expect(listeners.size).toBe(1)),
+    comeOnline: () => {
+      browser.onLine = true;
+      for (const [listener, options] of [...listeners]) {
+        if (options?.once) {
+          listeners.delete(listener);
+        }
+        listener();
+      }
+    },
+  };
 };
 
 const settleWithTimers = async (result: Promise<unknown>) => {
@@ -326,17 +357,24 @@ describe("upload to Mux", () => {
   it("rejects with the status and the message of a refused chunk", async () => {
     answer = reply(403, "expired");
 
-    await expect(upload(file, ticket())).rejects.toThrow("Mux refused the upload (403): expired");
+    await expect(upload(file, ticket())).rejects.toMatchObject({
+      code: "upload_refused",
+      status: 403,
+      message: "Mux refused the upload (403): expired",
+    });
     expect(requests).toHaveLength(1);
   });
 
   it("gives up after five failed attempts in a row", async () => {
     vi.useFakeTimers();
-    const send = stubXhr((xhr) => xhr.onerror?.());
+    const lost = new Event("error");
+    const send = stubXhr((xhr) => xhr.onerror?.(lost));
 
-    const result = expect(upload(file, ticket())).rejects.toThrow(
-      "The upload to Mux lost its connection",
-    );
+    const result = expect(upload(file, ticket())).rejects.toMatchObject({
+      code: "upload_interrupted",
+      message: "The upload to Mux lost its connection",
+      cause: lost,
+    });
 
     await vi.advanceTimersByTimeAsync(0);
     expect(send).toHaveBeenCalledTimes(2);
@@ -357,9 +395,11 @@ describe("upload to Mux", () => {
       xhr.onload?.();
     });
 
-    const result = expect(upload(file, ticket())).rejects.toThrow(
-      "Mux refused the upload (429): slow down",
-    );
+    const result = expect(upload(file, ticket())).rejects.toMatchObject({
+      code: "upload_refused",
+      status: 429,
+      message: "Mux refused the upload (429): slow down",
+    });
 
     await vi.advanceTimersByTimeAsync(9000);
     await result;
@@ -460,9 +500,10 @@ describe("upload to Mux", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     answer = reply(308, "", { Range: "bytes=0-7" });
 
-    await expect(settleWithTimers(upload(file, ticket()))).rejects.toThrow(
-      "Mux refused the upload (308): ",
-    );
+    await expect(settleWithTimers(upload(file, ticket()))).rejects.toMatchObject({
+      code: "upload_interrupted",
+      message: "The upload to Mux stopped moving forward",
+    });
     expect(ranges()).toEqual([
       "bytes 0-15/40",
       "bytes 8-23/40",
@@ -498,6 +539,112 @@ describe("upload to Mux", () => {
     expect(stored.equals(bytes)).toBe(true);
   });
 
+  it("waits for the browser to come back online, then goes on from the host's offset", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { listeners, paused, comeOnline } = stubBrowser(false);
+    answer = once(isChunk(16), keep(8, drop));
+    const done = upload(file, ticket());
+    await paused();
+
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40"]);
+
+    comeOnline();
+    await done;
+
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40", "bytes */40", "bytes 24-39/40"]);
+    expect(stored.equals(bytes)).toBe(true);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("counts only the failures while online", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const send = stubXhr((xhr) => xhr.onerror?.(new Event("error")));
+    const { browser, listeners, paused, comeOnline } = stubBrowser(false);
+    const done = upload(file, ticket());
+    done.catch(() => {});
+    for (let outage = 1; outage <= 7; outage += 1) {
+      await paused();
+      expect(send).toHaveBeenCalledTimes(outage);
+      if (outage < 7) {
+        comeOnline();
+        browser.onLine = false;
+      }
+    }
+    comeOnline();
+
+    await expect(settleWithTimers(done)).rejects.toMatchObject({ code: "upload_interrupted" });
+    expect(send).toHaveBeenCalledTimes(7 + 5);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("stops waiting for the browser to come back online when the signal aborts", async () => {
+    const send = stubXhr((xhr) => xhr.onerror?.(new Event("error")));
+    const { listeners, paused, comeOnline } = stubBrowser(false);
+    const controller = new AbortController();
+    const reason = new Error("cancelled");
+    const done = upload(file, ticket(), { signal: controller.signal });
+    done.catch(() => {});
+    await paused();
+
+    controller.abort(reason);
+
+    await expect(done).rejects.toBe(reason);
+    expect(listeners.size).toBe(0);
+    comeOnline();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a refused chunk at once while the browser is offline", async () => {
+    const { listeners } = stubBrowser(false);
+    answer = reply(403, "expired");
+
+    await expect(upload(file, ticket())).rejects.toMatchObject({
+      code: "upload_refused",
+      status: 403,
+    });
+    expect(requests).toHaveLength(1);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("rejects as interrupted when a 2xx answer is not one it can use", async () => {
+    answer = reply(202, "queued");
+
+    const error = await upload(file, ticket()).catch((cause: unknown) => cause);
+
+    expect(error).toMatchObject({
+      code: "upload_interrupted",
+      message: "Mux gave an answer the upload cannot use (202): queued",
+    });
+    expect(error).not.toHaveProperty("status");
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each([
+    ["a file of one chunk", 40, [[0.5], [1]], ["bytes 0-39/40"]],
+    [
+      "a file of three chunks",
+      16,
+      [[0.4], [0.8], [1]],
+      ["bytes 0-15/40", "bytes 16-31/40", "bytes 32-39/40"],
+    ],
+  ])("stores %s although onProgress throws", async (_name, chunkSize, calls, sent) => {
+    pieceSize = chunkSize === 40 ? 20 : 0;
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const error = new Error("callback");
+    const onProgress = vi.fn(() => {
+      throw error;
+    });
+
+    await upload(file, { protocol: "chunked-put", uploadUrl: url, chunkSize }, { onProgress });
+
+    expect(stored.equals(bytes)).toBe(true);
+    expect(ranges()).toEqual(sent);
+    expect(onProgress.mock.calls).toEqual(calls);
+    expect(report.mock.calls).toEqual(calls.map(() => [error]));
+  });
+
   it("stops when the signal aborts", async () => {
     const controller = new AbortController();
     const reason = new Error("cancelled");
@@ -512,7 +659,7 @@ describe("upload to Mux", () => {
 
   it("stops while waiting to try again", async () => {
     vi.useFakeTimers();
-    const send = stubXhr((xhr) => xhr.onerror?.());
+    const send = stubXhr((xhr) => xhr.onerror?.(new Event("error")));
     const controller = new AbortController();
     const reason = new Error("cancelled");
 
@@ -546,9 +693,10 @@ describe("upload to Mux", () => {
       chunkSize: null,
     };
 
-    await expect(upload(file, other)).rejects.toThrow(
-      `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "tus" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
-    );
+    await expect(upload(file, other)).rejects.toMatchObject({
+      code: "upload_unsupported",
+      message: `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "tus" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+    });
     expect(requests).toHaveLength(0);
   });
 });
