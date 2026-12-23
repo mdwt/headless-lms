@@ -66,7 +66,7 @@ export function VideoPricingCalculator() {
               type="button"
               aria-pressed={preset === scenario.id}
               onClick={() => setState(fromScenario(scenario))}
-              className="flex cursor-pointer flex-col rounded-[9px] bg-raised px-3 py-2.5 text-left ring-1 ring-line outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] aria-pressed:ring-[1.5px] aria-pressed:ring-foreground motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out pointer-fine:hover:not-aria-pressed:ring-line-strong"
+              className="flex cursor-pointer flex-col rounded-[9px] bg-raised px-3 py-2.5 text-left ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] aria-pressed:ring-[1.5px] aria-pressed:ring-foreground motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out pointer-fine:hover:not-aria-pressed:ring-line-strong"
             >
               <span className="text-[14px] font-medium text-foreground">{scenario.name}</span>
               <span className="mt-0.5 max-w-28 text-[12.5px] text-balance leading-[1.4] text-muted-foreground tabular-nums">
@@ -174,7 +174,7 @@ function Answer({
       <dd
         ref={answer}
         tabIndex={-1}
-        className="mt-1 flex flex-col rounded-[6px] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="mt-1 flex flex-col rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         <span className="text-[32px] leading-[1.15] font-semibold tracking-[-0.03em] text-foreground">
           {total === null ? "No published price" : formatMoney(total)}
@@ -198,7 +198,7 @@ function Answer({
                 answer.current?.focus();
                 onUseFlatRate();
               }}
-              className="mt-2.5 inline-flex min-h-11 cursor-pointer items-center self-start rounded-[8px] bg-raised px-3 py-1.5 text-[14px] font-medium text-foreground ring-1 ring-line-strong outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface"
+              className="mt-2.5 inline-flex min-h-11 cursor-pointer items-center self-start rounded-[8px] bg-raised px-3 py-1.5 text-[14px] font-medium text-foreground ring-1 ring-line-strong focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface"
             >
               Use flat-rate billing
             </button>
@@ -260,7 +260,7 @@ function CopyLink({ link }: { link: () => string }) {
       type="button"
       onClick={copy}
       className={cn(
-        "inline-flex min-h-11 min-w-56 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-raised py-2 pr-3.5 pl-3 text-[14px] font-medium text-foreground ring-1 ring-line-strong outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface",
+        "inline-flex min-h-11 min-w-56 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-raised py-2 pr-3.5 pl-3 text-[14px] font-medium text-foreground ring-1 ring-line-strong focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out @2xl:min-h-9 @2xl:text-[13.5px] pointer-fine:hover:bg-surface",
       )}
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
