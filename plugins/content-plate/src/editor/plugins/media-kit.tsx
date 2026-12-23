@@ -4,6 +4,7 @@ import { CaptionPlugin } from "@platejs/caption/react";
 import {
   AudioPlugin,
   FilePlugin,
+  type FileSize,
   ImagePlugin,
   MediaEmbedPlugin,
   PlaceholderPlugin,
@@ -20,8 +21,21 @@ import { ImagePreview } from "../../ui/media-preview-dialog";
 import { MediaUploadToast } from "../../ui/media-upload-toast";
 import { MediaVideoElement } from "../../ui/media-video-node";
 
+const UNLIMITED_FILE_SIZE = `${Number.MAX_SAFE_INTEGER}B` as FileSize;
+
 export const MediaKit = [
   PlaceholderPlugin.configure({
+    options: {
+      maxFileCount: Number.POSITIVE_INFINITY,
+      uploadConfig: {
+        ...PlaceholderPlugin.options.uploadConfig,
+        video: {
+          maxFileCount: Number.POSITIVE_INFINITY,
+          maxFileSize: UNLIMITED_FILE_SIZE,
+          mediaType: KEYS.video,
+        },
+      },
+    },
     render: {
       afterEditable: MediaUploadToast,
       node: PlaceholderElement,

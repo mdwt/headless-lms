@@ -69,6 +69,15 @@ describe("videoSource", () => {
 });
 
 describe("configureHls", () => {
+  it("gives Vidstack's hls provider the bundled hls.js", async () => {
+    const hls: { type: string; library?: unknown } = { type: "hls" };
+    configureHls(hls);
+    const loaded = await (hls.library as () => Promise<typeof import("hls.js")>)();
+
+    expect(loaded.default.isSupported).toBeTypeOf("function");
+    expect(loaded.default.version).toMatch(/^1\./);
+  });
+
   it("gives Vidstack's hls provider a loader and leaves other providers alone", () => {
     const hls: { type: string; library?: unknown } = { type: "hls" };
     const video: { type: string; library?: unknown } = { type: "video" };

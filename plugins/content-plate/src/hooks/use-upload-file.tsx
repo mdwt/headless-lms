@@ -58,11 +58,13 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
   const [stage, setStage] = useState<UploadStage>("uploading");
   const [processingPercent, setProcessingPercent] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function uploadFile(file: File, kind: EditorMediaKind) {
     setIsUploading(true);
     setStage("uploading");
     setProcessingPercent(null);
+    setError(null);
     setUploadingFile(file);
 
     try {
@@ -98,9 +100,11 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
       onUploadComplete?.(result);
 
       return result;
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-      onUploadError?.(error);
+    } catch (cause) {
+      const reason = getErrorMessage(cause);
+      setError(reason);
+      toast.error(reason);
+      onUploadError?.(cause);
       return undefined;
     } finally {
       setProgress(0);
@@ -110,6 +114,7 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
   }
 
   return {
+    error,
     isUploading,
     processingPercent,
     progress,

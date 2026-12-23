@@ -8,7 +8,7 @@ import {
   usePlaceholderPopoverState,
 } from "@platejs/media/react";
 import { AudioLinesIcon, FileUpIcon, FilmIcon, ImageIcon } from "lucide-react";
-import { KEYS } from "platejs";
+import { KEYS, PathApi } from "platejs";
 import { PlateElement, type PlateElementProps, useEditorPlugin, withHOC } from "platejs/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
@@ -25,11 +25,12 @@ import { mediaNodeProps } from "./media-node-props";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Spinner } from "./spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+import { UploadAnnouncement, UploadStatus } from "./upload-status";
 
 const CONTENT: Record<
   string,
   {
-    content: ReactNode;
+    content: string;
     icon: ReactNode;
   }
 > = {
@@ -82,34 +83,28 @@ export const PlaceholderElement = withHOC(PlaceholderProvider, (props: PlateElem
       <MediaPlaceholderPopover upload={upload}>
         {(!progressing || !isImage) && (
           <div
+            aria-disabled={upload.isUploading}
             className={cn(
-              "flex cursor-pointer select-none items-center rounded-sm bg-muted p-3 pr-9 transition-bg-ease hover:bg-primary/10",
+              "flex select-none items-center rounded-sm bg-muted p-3 pr-9",
+              !upload.isUploading && "cursor-pointer transition-bg-ease hover:bg-primary/10",
             )}
             contentEditable={false}
             role="button"
           >
-            <div className="relative mr-3 flex text-muted-foreground/80 [&_svg]:size-6">
+            <div className="relative mr-3 flex shrink-0 text-muted-foreground/80 [&_svg]:size-6">
               {currentContent.icon}
             </div>
-            <div className="whitespace-nowrap text-muted-foreground text-sm">
-              <div>{progressing ? file?.name : currentContent.content}</div>
-
-              {progressing && !isImage && (
-                <div className="mt-1 flex items-center gap-1.5">
-                  <div>{formatBytes(file.size)}</div>
-                  <div>–</div>
-                  <div className="flex items-center tabular-nums">
-                    <Spinner className="mr-1 size-3.5" />
-                    {upload.stage === "processing"
-                      ? processingLabel(upload.processingPercent)
-                      : `${progress ?? 0}%`}
-                  </div>
-                </div>
-              )}
-            </div>
+            <UploadStatus
+              file={file}
+              idle={currentContent.content}
+              progress={progress ?? 0}
+              upload={upload}
+            />
           </div>
         )}
       </MediaPlaceholderPopover>
+
+      <UploadAnnouncement file={file} upload={upload} />
 
       {isImage && progressing && file && (
         <ImageProgress file={file} imageRef={imageRef} progress={progress} />
@@ -161,10 +156,6 @@ const MEDIA_CONFIG: Record<
     pickKind: "video",
   },
 };
-
-function processingLabel(percent: number | null) {
-  return percent === null ? "Processing" : `Processing ${percent}%`;
-}
 
 function MediaPlaceholderPopover({
   children,
@@ -219,7 +210,12 @@ function MediaPlaceholderPopover({
       replaceCurrentPlaceholder(firstFile);
 
       if (restFiles.length > 0) {
-        tf.insert.media(restFiles as unknown as FileList);
+        const path = editor.api.findPath(element);
+
+        tf.insert.media(
+          restFiles as unknown as FileList,
+          path && { at: PathApi.next(path), nextBlock: false },
+        );
       }
     },
   });
@@ -298,8 +294,12 @@ function MediaPlaceholderPopover({
     [editor, mediaType],
   );
 
+  const onOpenChange = (next: boolean) => {
+    setOpen(next && !isUploading);
+  };
+
   useEffect(() => {
-    setOpen(selected);
+    setOpen(selected && !isUploading);
   }, [selected, setOpen]);
 
   useEffect(() => {
@@ -317,7 +317,7 @@ function MediaPlaceholderPopover({
   if (readOnly) return <>{children}</>;
 
   return (
-    <Popover modal={false} onOpenChange={setOpen} open={open}>
+    <Popover modal={false} onOpenChange={onOpenChange} open={open && !isUploading}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
 
       <PopoverContent
@@ -424,25 +424,4 @@ function ImageProgress({
       )}
     </div>
   );
-}
-
-function formatBytes(
-  bytes: number,
-  opts: {
-    decimals?: number;
-    sizeType?: "accurate" | "normal";
-  } = {},
-) {
-  const { decimals = 0, sizeType = "normal" } = opts;
-
-  const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
-  const accurateSizes = ["Bytes", "KiB", "MiB", "GiB", "TiB"];
-
-  if (bytes === 0) return "0 Byte";
-
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-
-  return `${(bytes / 1024 ** i).toFixed(decimals)} ${
-    sizeType === "accurate" ? (accurateSizes[i] ?? "Bytest") : (sizes[i] ?? "Bytes")
-  }`;
 }

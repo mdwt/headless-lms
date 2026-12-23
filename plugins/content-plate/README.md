@@ -54,7 +54,14 @@ object URLs.
 Every upload passes the kind of the block it is for: `video` from the video
 block, `file` from the File block. The upload placeholder shows the upload
 percent, then "Processing" once the host reports `onStage("processing")`, with
-the encoding percent (0 to 100) when the host sends one.
+the encoding percent (0 to 100) when the host sends one. When `uploadFile`
+rejects, the block shows the error's message until another upload starts from
+it.
+
+The editor sets no limit on the size or the number of videos: the host decides
+what it accepts, and each video gets its own block. Other files that are
+dropped, pasted or added after the first of a selection keep Plate's limits per
+kind (`editor/plugins/media-kit.tsx`).
 
 ## Asset links
 
@@ -80,7 +87,8 @@ the configs it hands to `onSave` and `onChange`. External media keeps its own
 An asset-backed video plays through `ui/media-video-player.tsx` (Vidstack), in
 the editing surface and in the rendered content. An `hls` video plays with
 `hls.js`, which is bundled with the package and loaded only when an `hls` video
-is shown.
+is shown. A video with no link, one that fails to load, and one the browser
+cannot play show a message in place of the player.
 
 ## Styling
 
