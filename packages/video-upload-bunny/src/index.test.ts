@@ -1,0 +1,183 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { upload, type UploadTicket } from "./index.js";
+
+const { FakeUpload } = vi.hoisted(() => {
+  class FakeUpload {
+    static instances: FakeUpload[] = [];
+    start = vi.fn();
+    abort = vi.fn(async () => {});
+
+    constructor(
+      readonly file: Blob,
+      readonly options: import("tus-js-client").Upload["options"],
+    ) {
+      FakeUpload.instances.push(this);
+    }
+  }
+  return { FakeUpload };
+});
+
+vi.mock("tus-js-client", () => ({ Upload: FakeUpload }));
+
+const ticket = {
+  protocol: "tus",
+  uploadUrl: "https://video.bunnycdn.com/tusupload",
+  create: true,
+  headers: {
+    AuthorizationSignature: "sig",
+    AuthorizationExpire: "1798070400",
+    VideoId: "g1",
+    LibraryId: "1234",
+  },
+  metadata: { filetype: "video/mp4", title: "org_1/asset_1", collection: "c1" },
+  chunkSize: null,
+} satisfies UploadTicket;
+
+const file = new Blob(["video"], { type: "video/mp4" });
+
+async function begin(opts?: Parameters<typeof upload>[2]) {
+  const done = upload(file, ticket, opts);
+  done.catch(() => {});
+  await vi.waitFor(() => expect(FakeUpload.instances).toHaveLength(1));
+  const fake = FakeUpload.instances[0]!;
+  return { done, fake, options: fake.options };
+}
+
+function succeed(options: InstanceType<typeof FakeUpload>["options"]) {
+  options.onSuccess!({ lastResponse: {} as never });
+}
+
+beforeEach(() => {
+  FakeUpload.instances = [];
+});
+
+describe("upload to Bunny Stream", () => {
+  it("creates the upload at the endpoint with the ticket's metadata", async () => {
+    const { fake, options } = await begin();
+
+    expect(fake.file).toBe(file);
+    expect(options.endpoint).toBe(ticket.uploadUrl);
+    expect(options.uploadUrl).toBeUndefined();
+    expect(options.metadata).toEqual(ticket.metadata);
+    expect(fake.start).toHaveBeenCalledOnce();
+  });
+
+  it("sends the ticket's headers on every request", async () => {
+    const { options } = await begin();
+
+    expect(options.headers).toEqual(ticket.headers);
+  });
+
+  it("leaves the chunk size to the library when the ticket has none", async () => {
+    const { options } = await begin();
+
+    expect(options).not.toHaveProperty("chunkSize");
+  });
+
+  it("stores no fingerprint of the file", async () => {
+    const { options } = await begin();
+
+    expect(options.storeFingerprintForResuming).toBe(false);
+  });
+
+  it("retries a dropped connection", async () => {
+    const { options } = await begin();
+
+    expect(options.retryDelays).toEqual([0, 1000, 3000, 5000, 10000]);
+  });
+
+  it("reports progress as a fraction", async () => {
+    const onProgress = vi.fn();
+    const { done, options } = await begin({ onProgress });
+
+    options.onProgress!(26214400, 52428800);
+    expect(onProgress).toHaveBeenLastCalledWith(0.5);
+
+    succeed(options);
+    await expect(done).resolves.toBeUndefined();
+    expect(onProgress).toHaveBeenLastCalledWith(1);
+  });
+
+  it("reports progress that never falls", async () => {
+    const onProgress = vi.fn();
+    const { options } = await begin({ onProgress });
+
+    options.onProgress!(30, 100);
+    options.onProgress!(10, 100);
+    options.onProgress!(40, 100);
+
+    expect(onProgress.mock.calls).toEqual([[0.3], [0.3], [0.4]]);
+  });
+
+  it("stops when the signal aborts", async () => {
+    const controller = new AbortController();
+    const { done, fake } = await begin({ signal: controller.signal });
+    const reason = new Error("cancelled");
+
+    controller.abort(reason);
+
+    await expect(done).rejects.toBe(reason);
+    expect(fake.abort).toHaveBeenCalledOnce();
+  });
+
+  it("sends nothing when the signal has already aborted", async () => {
+    const reason = new Error("cancelled");
+
+    await expect(upload(file, ticket, { signal: AbortSignal.abort(reason) })).rejects.toBe(reason);
+    expect(FakeUpload.instances).toHaveLength(0);
+  });
+
+  it("sends nothing when the signal aborts before the upload is built", async () => {
+    const controller = new AbortController();
+    const reason = new Error("cancelled");
+    const done = upload(file, ticket, { signal: controller.signal });
+
+    controller.abort(reason);
+
+    await expect(done).rejects.toBe(reason);
+    expect(FakeUpload.instances).toHaveLength(0);
+  });
+
+  it("rejects with the status and the message of a refused upload", async () => {
+    const { done, options } = await begin();
+
+    options.onError!(
+      Object.assign(new Error("tus: unexpected response"), {
+        originalResponse: { getStatus: () => 403, getBody: () => "expired" },
+      }) as never,
+    );
+
+    await expect(done).rejects.toThrow("Bunny Stream refused the upload (403): expired");
+  });
+
+  it("rejects with the library's error when the endpoint gave no answer", async () => {
+    const { done, options } = await begin();
+    const error = Object.assign(new Error("tus: failed to upload chunk"), {
+      originalResponse: null,
+    });
+
+    options.onError!(error);
+
+    await expect(done).rejects.toBe(error);
+  });
+
+  it("refuses a ticket of another protocol", async () => {
+    const other: UploadTicket = {
+      protocol: "put",
+      uploadUrl: "https://upload.test/put",
+      headers: {},
+    };
+
+    await expect(upload(file, other)).rejects.toThrow(
+      '@headless-lms/video-upload-bunny uploads with "tus" and was given a "put" ticket: the frontend and the deployment\'s VIDEO_HOST do not match',
+    );
+    expect(FakeUpload.instances).toHaveLength(0);
+  });
+
+  it("refuses a ticket that names an existing upload", async () => {
+    await expect(upload(file, { ...ticket, create: false })).rejects.toThrow(
+      "@headless-lms/video-upload-bunny uploads with",
+    );
+    expect(FakeUpload.instances).toHaveLength(0);
+  });
+});
