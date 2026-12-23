@@ -16,3 +16,10 @@ export interface UploadOptions {
 }
 
 export type VideoUpload = (file: Blob, ticket: UploadTicket, opts?: UploadOptions) => Promise<void>;
+
+export type UploadErrorCode = "upload_refused" | "upload_interrupted" | "upload_unsupported";
+
+export interface UploadError extends Error {
+  code: UploadErrorCode;
+  status?: number;
+}

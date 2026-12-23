@@ -64,4 +64,10 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
   });
 };
 
-export type { UploadOptions, UploadTicket, VideoUpload } from "@headless-lms/video-upload";
+export type {
+  UploadError,
+  UploadErrorCode,
+  UploadOptions,
+  UploadTicket,
+  VideoUpload,
+} from "@headless-lms/video-upload";

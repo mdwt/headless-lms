@@ -1,6 +1,12 @@
 import type { VideoUpload } from "@headless-lms/video-upload";
 
-export type { UploadOptions, UploadTicket, VideoUpload } from "@headless-lms/video-upload";
+export type {
+  UploadError,
+  UploadErrorCode,
+  UploadOptions,
+  UploadTicket,
+  VideoUpload,
+} from "@headless-lms/video-upload";
 
 export const upload: VideoUpload = async (file, ticket, opts) => {
   if (ticket.protocol !== "put") {

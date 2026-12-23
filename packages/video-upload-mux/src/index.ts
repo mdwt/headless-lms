@@ -1,6 +1,12 @@
 import type { VideoUpload } from "@headless-lms/video-upload";
 
-export type { UploadOptions, UploadTicket, VideoUpload } from "@headless-lms/video-upload";
+export type {
+  UploadError,
+  UploadErrorCode,
+  UploadOptions,
+  UploadTicket,
+  VideoUpload,
+} from "@headless-lms/video-upload";
 
 const RETRY_DELAYS = [0, 1000, 3000, 5000];
 
