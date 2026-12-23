@@ -36,4 +36,17 @@ describe("MediaVideoPlayer", () => {
     expect(html).toContain("This browser cannot play this video.");
     expect(html).toContain('role="alert"');
   });
+
+  it("leaves an HLS video to the browser, which alone knows whether it can play it", () => {
+    const hls = renderToString(
+      <MediaVideoPlayer assetId="asset_1" delivery="hls" url="https://play.test/m.m3u8" />,
+    );
+    expect(hls).toContain("vds-video-layout");
+    expect(hls).not.toContain("<video");
+
+    const file = renderToString(
+      <MediaVideoPlayer assetId="asset_1" delivery="file" url="https://play.test/v.mp4" />,
+    );
+    expect(file).toContain("<video");
+  });
 });

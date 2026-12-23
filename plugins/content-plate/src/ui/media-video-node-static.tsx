@@ -15,7 +15,10 @@ export function MediaVideoElementStatic(
   return (
     <SlateElement className="py-2.5" {...props}>
       <div style={{ textAlign: align }}>
-        <figure className="group relative m-0 inline-block cursor-default" style={{ width }}>
+        <figure
+          className="group relative m-0 inline-block max-w-full cursor-default"
+          style={{ width }}
+        >
           <MediaVideoPlayer
             assetId={typeof assetId === "string" ? assetId : undefined}
             url={url}

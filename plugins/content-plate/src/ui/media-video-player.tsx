@@ -2,7 +2,7 @@
 // Vidstack island for the video nodes. Emits media facts to the host's
 // MediaTracking context; plays a file or an HLS manifest. The resume
 // choreography lives in media-playback.ts, tested there.
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { VideoOffIcon } from "lucide-react";
 import {
   MediaPlayer,
@@ -56,7 +56,7 @@ export function VideoProblem({ problem }: { problem: Problem }) {
   return (
     <div
       aria-label="Video"
-      className="flex aspect-video w-[550px] min-w-full max-w-full select-none flex-col items-center justify-center gap-2 rounded-sm bg-muted p-4 text-center text-muted-foreground text-sm"
+      className="flex aspect-video w-screen max-w-full select-none flex-col items-center justify-center gap-2 rounded-sm bg-muted p-4 text-center text-muted-foreground text-sm"
       role="group"
     >
       <VideoOffIcon aria-hidden className="size-6 shrink-0" />
@@ -84,6 +84,16 @@ export function MediaVideoPlayer({ url, ...props }: Omit<VideoProps, "url"> & { 
   );
 }
 
+const subscribeToNothing = () => () => {};
+
+function useIsHydrated() {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+}
+
 function VideoPlayer({
   assetId,
   url,
@@ -94,6 +104,7 @@ function VideoPlayer({
   const { onEvent, startPosition } = useMediaTracking();
   const playerRef = useRef<MediaPlayerInstance>(null);
   const stateRef = useRef(createResumeState());
+  const isHydrated = useIsHydrated();
 
   const duration = () => {
     const raw = playerRef.current?.duration;
@@ -141,7 +152,7 @@ function VideoPlayer({
       onEnded={() => emit("ended", playerRef.current?.duration ?? 0)}
       onTimeUpdate={(detail: MediaTimeUpdateEventDetail) => emit("timeupdate", detail.currentTime)}
     >
-      <VidstackMediaProvider />
+      {(delivery !== "hls" || isHydrated) && <VidstackMediaProvider />}
       <DefaultVideoLayout icons={defaultLayoutIcons} />
     </MediaPlayer>
   );
