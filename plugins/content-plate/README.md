@@ -27,7 +27,7 @@ src/
   renderer.tsx      # RSC-safe contract Renderer — PlateStatic + BaseEditorKit
   validate.ts       # shallow node-array check
   asset-ids.ts      # contract assetIds — host asset ids the content shows
-  asset-urls.ts     # applies the host's assetUrls (url, delivery) to asset nodes
+  asset-urls.ts     # applies the host's assetUrls (links, delivery) to asset nodes
   editor/
     editor-kit.tsx        # assembled interactive plugin kit
     editor-base-kit.tsx   # assembled static (server) kit
@@ -74,13 +74,18 @@ an `assetId` (a non-persistent local preview) is not linked.
 ## Asset URLs
 
 The host passes `assetUrls` to `Editor` and `Renderer`: a link per linked file,
-`{ url, delivery }`, keyed by asset id. `delivery` is `file` when the URL is the
-file and `hls` when it is an HLS manifest. A stored config holds a media node's
-`assetId` and never its URL or delivery. Both entries give every asset node the
-link from the map before rendering, and an asset node the host did not serve
-has none. The editor drops the URL and the delivery of every asset node from
-the configs it hands to `onSave` and `onChange`. External media keeps its own
-`url`.
+`{ url, delivery, downloadUrl }`, keyed by asset id. `delivery` is `file` when
+the URL is the file and `hls` when it is an HLS manifest. `downloadUrl` saves the
+file, and is null for a file that cannot be saved. A stored config holds a media
+node's `assetId` and never a link or a delivery. Both entries give every asset
+node the link from the map before rendering, and an asset node the host did not
+serve has none. The editor drops the links and the delivery of every asset node
+from the configs it hands to `onSave` and `onChange`. External media keeps its
+own `url`.
+
+A File block links to `downloadUrl`, never to the `url` of an asset. Without a
+`downloadUrl` the rendered block shows the file's name and no link. In the editor
+the link is the toolbar's "Original" button; a click on the block opens its menu.
 
 ## Video playback
 

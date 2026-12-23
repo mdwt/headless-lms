@@ -21,17 +21,21 @@ export interface UploadedEditorFile {
   /** URL the editor embeds to display the media. */
   url: string;
   delivery: "file" | "hls";
+  /** Link that saves the file. Null when the file cannot be saved. */
+  downloadUrl: string | null;
 }
 
 export interface AssetLink {
   url: string;
   delivery: "file" | "hls";
+  /** Link that saves the file. Null when the file cannot be saved. */
+  downloadUrl: string | null;
 }
 
 /**
  * Links for the host assets a config references, keyed by asset id: the map
  * the host's API returned with the content. A config stores the asset id of a
- * media node and never its URL or delivery; both come from this map.
+ * media node and never a link or a delivery; they come from this map.
  */
 export type AssetUrls = Readonly<Record<string, AssetLink>>;
 
@@ -82,7 +86,7 @@ export interface EditorModule {
   /** Entry must be RSC-safe: no 'use client', no hooks/browser APIs at top level.
    *  May render 'use client' islands internally. Props passed into islands must be
    *  serializable; composition across the boundary only via children.
-   *  Asset-backed media nodes take their URL and delivery from `assetUrls`. */
+   *  Asset-backed media nodes take their links and delivery from `assetUrls`. */
   Renderer: ComponentType<{ config: unknown; assetUrls: AssetUrls }>;
   validate?: (config: unknown) => { ok: true } | { ok: false; errors: string[] };
   assetIds: (config: unknown) => string[];

@@ -6,7 +6,10 @@ import type { Activity, ActivitySettings, ContentType } from "./types";
 
 export function activityAssetUrls(activity: Pick<Activity, "files">): AssetUrls {
   return Object.fromEntries(
-    activity.files.map(({ assetId, url, delivery }) => [assetId, { url, delivery }]),
+    activity.files.map(({ assetId, url, delivery, downloadUrl }) => [
+      assetId,
+      { url, delivery, downloadUrl },
+    ]),
   );
 }
 

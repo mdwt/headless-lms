@@ -48832,6 +48832,11 @@
                               ],
                               "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video."
                             },
+                            "downloadUrl": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that downloads the file under its filename. Null for a video whose host has no file to hand out.",
+                              "type": "string"
+                            },
                             "filename": {
                               "type": "string",
                               "description": "The name the file was uploaded with."
@@ -48861,6 +48866,7 @@
                             "seq",
                             "url",
                             "delivery",
+                            "downloadUrl",
                             "filename",
                             "contentType",
                             "size",
@@ -49127,6 +49133,11 @@
                             ],
                             "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video."
                           },
+                          "downloadUrl": {
+                            "nullable": true,
+                            "description": "A short-lived signed URL that downloads the file under its filename. Null for a video whose host has no file to hand out.",
+                            "type": "string"
+                          },
                           "filename": {
                             "type": "string",
                             "description": "The name the file was uploaded with."
@@ -49156,6 +49167,7 @@
                           "seq",
                           "url",
                           "delivery",
+                          "downloadUrl",
                           "filename",
                           "contentType",
                           "size",

@@ -14,8 +14,8 @@ describe("withAssetUrls", () => {
 
     expect(
       withAssetUrls(config, {
-        ast_video: { url: "https://new/video", delivery: "hls" },
-        ast_image: { url: "https://new/image", delivery: "file" },
+        ast_video: { url: "https://new/video", delivery: "hls", downloadUrl: null },
+        ast_image: { url: "https://new/image", delivery: "file", downloadUrl: "https://new/image" },
       }),
     ).toEqual([
       {
@@ -42,7 +42,7 @@ describe("withAssetUrls", () => {
 
   it("puts the url and the delivery on an asset-backed node", () => {
     const [node] = withAssetUrls([{ type: "video", assetId: "asset_1", children: [] }], {
-      asset_1: { url: "https://play.test/m.m3u8", delivery: "hls" },
+      asset_1: { url: "https://play.test/m.m3u8", delivery: "hls", downloadUrl: null },
     });
 
     expect(node).toEqual({
@@ -52,6 +52,64 @@ describe("withAssetUrls", () => {
       delivery: "hls",
       children: [],
     });
+  });
+
+  it("puts the download link on a File node, null when the file has none", () => {
+    const config = [
+      { type: "file", assetId: "ast_video", children: [] },
+      { type: "column", children: [{ type: "file", assetId: "ast_streamed", children: [] }] },
+    ];
+
+    expect(
+      withAssetUrls(config, {
+        ast_video: {
+          url: "https://play.test/a.m3u8",
+          delivery: "hls",
+          downloadUrl: "https://files.test/a.mp4",
+        },
+        ast_streamed: { url: "https://play.test/b.m3u8", delivery: "hls", downloadUrl: null },
+      }),
+    ).toEqual([
+      {
+        type: "file",
+        assetId: "ast_video",
+        url: "https://play.test/a.m3u8",
+        delivery: "hls",
+        downloadUrl: "https://files.test/a.mp4",
+        children: [],
+      },
+      {
+        type: "column",
+        children: [
+          {
+            type: "file",
+            assetId: "ast_streamed",
+            url: "https://play.test/b.m3u8",
+            delivery: "hls",
+            downloadUrl: null,
+            children: [],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("strips every link from a File node whose asset has no link", () => {
+    expect(
+      withAssetUrls(
+        [
+          {
+            type: "file",
+            assetId: "ast_gone",
+            url: "https://x",
+            delivery: "file",
+            downloadUrl: "https://x",
+            children: [],
+          },
+        ],
+        {},
+      ),
+    ).toEqual([{ type: "file", assetId: "ast_gone", children: [] }]);
   });
 
   it("strips both from a node whose asset has no link", () => {
@@ -95,11 +153,22 @@ describe("withoutAssetUrls", () => {
     ]);
   });
 
-  it("withoutAssetUrls strips the url and the delivery", () => {
+  it("strips the url, the delivery and the download link", () => {
     expect(
       withoutAssetUrls([
+        {
+          type: "file",
+          assetId: "asset_2",
+          url: "https://signed",
+          delivery: "hls",
+          downloadUrl: "https://saved",
+          children: [],
+        },
         { type: "video", assetId: "asset_1", url: "https://signed", delivery: "hls", children: [] },
       ]),
-    ).toEqual([{ type: "video", assetId: "asset_1", children: [] }]);
+    ).toEqual([
+      { type: "file", assetId: "asset_2", children: [] },
+      { type: "video", assetId: "asset_1", children: [] },
+    ]);
   });
 });

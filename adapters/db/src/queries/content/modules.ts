@@ -76,7 +76,9 @@ export async function listModules(
   );
 }
 
-type LinkedFile = Omit<ActivityFile, "url" | "delivery"> & StoredFile;
+type FileLinks = Pick<ActivityFile, "url" | "delivery" | "downloadUrl">;
+
+type LinkedFile = Omit<ActivityFile, keyof FileLinks> & StoredFile;
 
 type ActivityRecord = {
   org_id: string | null;
@@ -90,36 +92,33 @@ type ActivityRecord = {
   files: LinkedFile[];
 };
 
-type PlayedAs = Pick<ActivityFile, "url" | "delivery">;
-
-async function playedAs(ports: ContentQueryPorts, file: LinkedFile): Promise<PlayedAs | null> {
+async function linksOf(ports: ContentQueryPorts, file: LinkedFile): Promise<FileLinks | null> {
   if (!isLibraryVideo(file)) {
-    return { url: await ports.links.sign(file.key, file.filename), delivery: "file" };
+    const url = await ports.links.sign(file.key, file.filename);
+    return { url, delivery: "file", downloadUrl: url };
   }
+  const video = { id: file.assetId, host: file.host, key: file.key };
   return nullWhenRefused(async () => {
-    const { url, delivery } = await ports.links.video(
-      { id: file.assetId, host: file.host, key: file.key },
-      file.filename,
-    );
-    return { url, delivery };
+    const { url, delivery } = await ports.links.video(video, file.filename);
+    return { url, delivery, downloadUrl: await ports.links.videoDownload(video, file.filename) };
   });
 }
 
 function signedOnce(ports: ContentQueryPorts) {
-  const signed = new Map<string, Promise<PlayedAs | null>>();
+  const signed = new Map<string, Promise<FileLinks | null>>();
   return async (file: LinkedFile): Promise<ActivityFile | null> => {
-    const signing = signed.get(file.assetId) ?? playedAs(ports, file);
+    const signing = signed.get(file.assetId) ?? linksOf(ports, file);
     signed.set(file.assetId, signing);
-    const played = await signing;
+    const links = await signing;
     return (
-      played && {
+      links && {
         assetId: file.assetId,
         seq: file.seq,
         filename: file.filename,
         contentType: file.contentType,
         size: file.size,
         kind: file.kind,
-        ...played,
+        ...links,
       }
     );
   };

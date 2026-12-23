@@ -60,6 +60,7 @@ export function useAssetPicker(contentId: string): {
         type: asset.contentType,
         url: asset.url,
         delivery: asset.delivery,
+        downloadUrl: asset.downloadUrl,
       });
     },
     [settle],

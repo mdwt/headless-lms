@@ -78,7 +78,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         ? { url: withName(`https://video.test/${id}/${key}`, saveAs), delivery: "file" }
         : { url: withName(`https://${host}.test/${id}/${key}.m3u8`, saveAs), delivery: "hls" },
     videoDownload: async ({ id, host, key }, saveAs) =>
-      host === "storage" ? withName(`https://saved.test/${id}/${key}`, saveAs) : null,
+      host === "cloudflare" ? null : withName(`https://saved.test/${id}/${key}`, saveAs),
   });
   const ALL: PermissionReach = { org: true, content: [] };
   const NONE: PermissionReach = { org: false, content: [] };
@@ -691,6 +691,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             seq: 0,
             url: `https://video.test/${files.video}/${org}/${files.video}?as=hello.mp4`,
             delivery: "file",
+            downloadUrl: `https://saved.test/${files.video}/${org}/${files.video}?as=hello.mp4`,
             filename: "hello.mp4",
             contentType: "video/mp4",
             size: 5000,
@@ -701,6 +702,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             seq: 1,
             url: `https://signed.test/${org}/${files.slides}?as=hello.pdf`,
             delivery: "file",
+            downloadUrl: `https://signed.test/${org}/${files.slides}?as=hello.pdf`,
             filename: "hello.pdf",
             contentType: "application/pdf",
             size: 300,
@@ -775,7 +777,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       await pool.query("delete from activities where org_id = $1 and id = $2", [org, lesson]);
     });
 
-    it("an activity file of a hosted video carries delivery hls and its playback link", async () => {
+    it("a video on a host with no file carries its playback link and no download link", async () => {
       const [video] = await filesOf();
 
       expect(video).toEqual({
@@ -783,6 +785,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         seq: 0,
         url: `https://cloudflare.test/${videos.streamed}/${org}/${videos.streamed}.m3u8?as=lesson-1.mp4`,
         delivery: "hls",
+        downloadUrl: null,
         filename: "lesson-1.mp4",
         contentType: "video/mp4",
         size: 5000,
@@ -790,13 +793,81 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       });
     });
 
-    it("an activity file that is not a video is a file", async () => {
+    it("an activity file that is not a video is a file whose download link is its link", async () => {
       const handout = (await filesOf()).find((file) => file.assetId === videos.handout);
 
       expect(handout).toMatchObject({
         url: `https://signed.test/${org}/${videos.handout}?as=handout.pdf`,
         delivery: "file",
+        downloadUrl: `https://signed.test/${org}/${videos.handout}?as=handout.pdf`,
       });
+    });
+
+    it("a video that plays as HLS and can be saved carries both links, signed once for the lessons that use it", async () => {
+      const both = genId("asset");
+      const calls: string[] = [];
+      const counted = new DrizzleContentQueries(drizzle(pool), {
+        roles: orgRoleSet(),
+        fileUrls,
+        links: {
+          ...links,
+          sign: (key, saveAs) => {
+            calls.push(`sign ${key}`);
+            return links.sign(key, saveAs);
+          },
+          video: (file, saveAs) => {
+            calls.push(`video ${file.id}`);
+            return links.video(file, saveAs);
+          },
+          videoDownload: (file, saveAs) => {
+            calls.push(`videoDownload ${file.id}`);
+            return links.videoDownload(file, saveAs);
+          },
+        },
+        categoryLists,
+        logger: noopLogger,
+      });
+      await asset(both, "lesson-5.mp4", "video/mp4", 5000, "ready", "mediaconvert");
+      try {
+        await pool.query(
+          "insert into activity_assets (org_id, id, activity_id, asset_id, seq) values ($1, $2, $3, $4, 9), ($1, $5, $6, $4, 9), ($1, $7, $6, $8, 10)",
+          [
+            org,
+            genId("activityAsset"),
+            lesson,
+            both,
+            genId("activityAsset"),
+            lessons.numbers,
+            genId("activityAsset"),
+            videos.handout,
+          ],
+        );
+
+        const activities = await counted.listActivities(courses.basics, admin);
+
+        const file = {
+          assetId: both,
+          seq: 9,
+          url: `https://mediaconvert.test/${both}/${org}/${both}.m3u8?as=lesson-5.mp4`,
+          delivery: "hls",
+          downloadUrl: `https://saved.test/${both}/${org}/${both}?as=lesson-5.mp4`,
+          filename: "lesson-5.mp4",
+          contentType: "video/mp4",
+          size: 5000,
+          kind: "video",
+        };
+        for (const id of [lesson, lessons.numbers]) {
+          expect(activities.find((found) => found.id === id)?.files).toContainEqual(file);
+        }
+        expect(
+          calls.filter((call) => call.includes(both) || call.includes(videos.handout)).sort(),
+        ).toEqual([`sign ${org}/${videos.handout}`, `video ${both}`, `videoDownload ${both}`]);
+      } finally {
+        await pool.query(
+          "delete from activity_assets where org_id = $1 and (asset_id = $2 or activity_id = $3)",
+          [org, both, lessons.numbers],
+        );
+      }
     });
 
     it.each([

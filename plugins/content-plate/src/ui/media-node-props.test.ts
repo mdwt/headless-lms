@@ -10,6 +10,7 @@ const asset = {
   type: "video/mp4",
   url: "https://storage.example.com/lecture.mp4?sig=abc",
   delivery: "file" as const,
+  downloadUrl: "https://storage.example.com/lecture.mp4?sig=abc&save",
 };
 
 describe("mediaNodeProps", () => {
@@ -55,5 +56,14 @@ describe("mediaNodeProps", () => {
   it("carries the delivery of the uploaded or picked file", () => {
     expect(mediaNodeProps({ ...asset, delivery: "hls" }, "video").delivery).toBe("hls");
     expect(mediaNodeProps(asset, "video").delivery).toBe("file");
+  });
+
+  it("carries the download link for file nodes alone", () => {
+    expect(mediaNodeProps(asset, KEYS.file)).toHaveProperty("downloadUrl", asset.downloadUrl);
+    expect(mediaNodeProps({ ...asset, downloadUrl: null }, KEYS.file)).toHaveProperty(
+      "downloadUrl",
+      null,
+    );
+    expect(mediaNodeProps(asset, KEYS.video)).not.toHaveProperty("downloadUrl");
   });
 });

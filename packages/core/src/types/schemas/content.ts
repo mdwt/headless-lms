@@ -235,6 +235,12 @@ export const activityFileSchema = z
     delivery: videoDeliverySchema.describe(
       'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.',
     ),
+    downloadUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'A short-lived signed URL that downloads the file under its filename. Null for a video whose host has no file to hand out.',
+      ),
     filename: z.string().describe('The name the file was uploaded with.'),
     contentType: z.string().describe('The media type stored with the file, such as `video/mp4`.'),
     size: z.number().int().min(0).describe('In bytes.'),

@@ -20,6 +20,7 @@ export interface UploadedFile {
   type: string;
   url: string;
   delivery: "file" | "hls";
+  downloadUrl: string | null;
 }
 
 export type UploadStage = "uploading" | "processing";
@@ -85,13 +86,15 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
         // No host uploader configured — keep the file locally so the editor
         // stays usable, but warn: the media won't survive a reload.
         toast.warning("Uploads are not configured; this file is not persisted.");
+        const url = URL.createObjectURL(file);
         result = {
           id: "",
           name: file.name,
           size: file.size,
           type: file.type,
-          url: URL.createObjectURL(file),
+          url,
           delivery: "file",
+          downloadUrl: url,
         };
         setProgress(100);
       }
