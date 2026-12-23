@@ -9,6 +9,7 @@ import { isNotReady } from "@/app/(dashboard)/media/upload-flow";
 import { waitUntilReady, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
 import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
+import { joinSignals } from "@/lib/join-signals";
 
 interface EditorUploadOptions {
   send: SendFile;
@@ -31,8 +32,8 @@ async function sendAndWait(
     signal,
   });
   if (isRefusal(sent)) return sent;
-  const signals = [signal, leaveSignal].filter((given) => given !== undefined);
-  return waitUntilReady(sent, { onStage, signal: AbortSignal.any(signals) });
+  const joined = joinSignals([signal, leaveSignal]);
+  return waitUntilReady(sent, { onStage, signal: joined.signal });
 }
 
 function rejectionOf(refusal: Refusal): Error {

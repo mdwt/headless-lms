@@ -11,6 +11,7 @@ import { upload } from "@headless-lms/video-upload-cloudflare";
 
 import type { Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
+import { joinSignals } from "@/lib/join-signals";
 
 import {
   confirmAssetAction,
@@ -104,20 +105,25 @@ export function followedUploads(follow: LibrarySession["follow"]) {
     file: File,
     options: Parameters<typeof sendToLibrary>[1] = {},
   ): Promise<Asset | Refusal> =>
-    follow(({ signal, onSent }) =>
-      sendToLibrary(
-        file,
-        {
-          ...options,
-          signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
-          onSent: () => {
-            onSent();
-            options.onSent?.();
+    follow(async ({ signal, onSent }) => {
+      const joined = joinSignals([options.signal, signal]);
+      try {
+        return await sendToLibrary(
+          file,
+          {
+            ...options,
+            signal: joined.signal,
+            onSent: () => {
+              onSent();
+              options.onSent?.();
+            },
           },
-        },
-        deps,
-      ),
-    );
+          deps,
+        );
+      } finally {
+        joined.release();
+      }
+    });
   return {
     uploadToLibrary,
     uploadAndAttach: (file: File, attachment: Attachment): Promise<void> =>

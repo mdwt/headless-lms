@@ -143,10 +143,25 @@ describe("a file sent from a page", () => {
     expect(session.state().sentElsewhere).toBe(0);
   });
 
-  it("is stopped and answered in a browser without Promise.withResolvers", async () => {
+  it("leaves nothing on the caller's or the session's signal once it has ended", async () => {
+    sending();
+    upload.mockResolvedValue(undefined);
+    const added = vi.spyOn(AbortSignal.prototype, "addEventListener");
+    const removed = vi.spyOn(AbortSignal.prototype, "removeEventListener");
+    await page().uploadToLibrary(file, { signal: new AbortController().signal });
+    const targets = new Set(added.mock.contexts);
+    expect(targets.size).toBe(2);
+    expect(new Set(removed.mock.contexts)).toEqual(targets);
+    added.mockRestore();
+    removed.mockRestore();
+  });
+
+  it("is stopped and answered in a browser without withResolvers and AbortSignal.any", async () => {
     sending();
     const { withResolvers } = Promise;
+    const { any } = AbortSignal;
     Object.assign(Promise, { withResolvers: undefined });
+    Object.assign(AbortSignal, { any: undefined });
     try {
       const { session, uploadToLibrary } = page();
       const sent = uploadToLibrary(file);
@@ -156,6 +171,7 @@ describe("a file sent from a page", () => {
       await expect(sent).resolves.toHaveProperty("refused");
     } finally {
       Object.assign(Promise, { withResolvers });
+      Object.assign(AbortSignal, { any });
     }
   });
 

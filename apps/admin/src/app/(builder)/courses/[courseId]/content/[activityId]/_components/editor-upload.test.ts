@@ -96,6 +96,18 @@ describe("uploadEditorFile", () => {
     expect(waited?.aborted).toBe(true);
   });
 
+  it("waits in a browser without AbortSignal.any", async () => {
+    const { any } = AbortSignal;
+    Object.assign(AbortSignal, { any: undefined });
+    try {
+      const { signal } = new AbortController();
+      const sent = uploadEditorFile("crs_1", file, { send, kind: "video", signal });
+      await expect(sent).resolves.toMatchObject({ id: "ast_1" });
+    } finally {
+      Object.assign(AbortSignal, { any });
+    }
+  });
+
   it("keeps sending when only the page was left, and then says nothing to it", async () => {
     const page = new AbortController();
     wait.mockImplementation(async () => {
