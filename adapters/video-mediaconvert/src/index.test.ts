@@ -1223,7 +1223,7 @@ describe("MediaConvertVideoHost", () => {
         [
           await host.remove(KEY).catch((e: unknown) => e),
           "GetJob",
-          `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job 1766484000000-job001 may still be running and may write output back to ${PREFIX}hls/. MediaConvert timed out: CancelJob; `,
+          `The files of ${STORAGE_KEY} were deleted, but the MediaConvert job 1766484000000-job001 may still be running and may write output back to ${PREFIX}hls/. MediaConvert timed out: CancelJob | `,
         ],
       ] as const;
       for (const [error, operation, left = ""] of errors) {
@@ -1525,7 +1525,7 @@ describe("MediaConvertVideoHost", () => {
     ctx.client.refusals.set(GetJobCommand, awsError("AccessDeniedException", 403));
     expect(await removed()).toBe(
       left(
-        `The lookup had found the job ${id}, which may still be running (MediaConvert's request rate was exceeded: CancelJob; MediaConvert refused GetJob: AccessDeniedException). `,
+        `The lookup had found the job ${id}, which may still be running (MediaConvert's request rate was exceeded: CancelJob | MediaConvert refused GetJob: AccessDeniedException). `,
       ),
     );
 
@@ -1644,8 +1644,32 @@ describe("MediaConvertVideoHost", () => {
     refuse.set(`CancelJobCommand ${first}`, throttled());
     refuse.set(`GetJobCommand ${first}`, awsError("AccessDeniedException", 403));
     expect(await removed()).toBe(
-      `${files} the MediaConvert job ${ids} may still be running and may write output back to ${PREFIX}hls/. ${second}, ${first}: ${reason}; ${first}: ${denied}`,
+      `${files} the MediaConvert job ${ids} may still be running and may write output back to ${PREFIX}hls/. ${second}, ${first}: ${reason} | ${first}: ${denied}`,
     );
+  });
+
+  it("remove keeps the reasons of two jobs apart when one holds several", async () => {
+    const key = await started();
+    const first = key.split("#")[1]!;
+    const second = "1766484000000-second";
+    ctx.client.jobs.set(second, { ...jobOf(key), Id: second });
+    for (const id of [first, second]) {
+      ctx.client.jobs.get(id)!.Status = "PROGRESSING";
+    }
+    const refused = (address: string) => new Error(`connect ECONNREFUSED ${address}:443`);
+    const send = ctx.client.send.bind(ctx.client);
+    ctx.client.send = async (command) => {
+      if (command instanceof CancelJobCommand) {
+        throw command.input.Id === second
+          ? new AggregateError([refused("10.0.0.1"), refused("10.0.0.2")])
+          : throttled();
+      }
+      return send(command);
+    };
+    await expect(ctx.host.remove(STORAGE_KEY)).rejects.toThrow(
+      `hls/. ${second}: MediaConvert could not be reached for CancelJob: connect ECONNREFUSED 10.0.0.1:443; connect ECONNREFUSED 10.0.0.2:443 | ${first}: MediaConvert's request rate was exceeded: CancelJob`,
+    );
+    expect(ctx.storage.objects.size).toBe(0);
   });
 
   it("remove keeps what it knows of a job when the storage fails", async () => {

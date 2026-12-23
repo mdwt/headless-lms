@@ -527,7 +527,7 @@ function reasonsOf(left: LeftJob[]): string {
   }
   return [...jobsOf]
     .map(([reason, ids]) => (left.length > 1 ? `${[...ids].join(", ")}: ${reason}` : reason))
-    .join("; ");
+    .join(" | ");
 }
 
 function hasEnded(job: Job): boolean {

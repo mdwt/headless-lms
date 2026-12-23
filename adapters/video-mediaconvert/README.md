@@ -350,8 +350,9 @@ message of the job.
 
 `MediaConvert timed out: <operation>` in the API's log means that AWS did not
 answer a request within 10 seconds, or did not accept a connection within 5. The
-AWS SDK tries again before the error is logged. A `client` that you pass to the
-host yourself keeps its own timeouts.
+AWS SDK tries again before the error is logged. A connection that is reset before
+AWS answers gives the same message, after three immediate attempts. A `client`
+that you pass to the host yourself keeps its own timeouts.
 
 `MediaConvert could not be reached for <operation>: <reason>` means that the
 request got no answer because no connection was made or the request could not be
