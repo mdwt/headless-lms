@@ -228,7 +228,7 @@ describe("a row's spoken name", () => {
     await openPrerendered("/?students=2000000&cloudfront=flat-rate");
     await hydrate();
     expect(spokenRow("s3-cloudfront")).toBe(
-      "S3 + CloudFront, No published price This is 10,547 TB a month. CloudFront's largest published flat-rate plan covers 600 TB, so there is no published price. AWS quotes a custom one. It would be $297,563.03 a month on CloudFront pay as you go.",
+      "S3 + CloudFront, No published price. This is 10,547 TB a month. CloudFront's largest published flat-rate plan covers 600 TB, so there is no published price. AWS quotes a custom one. It would be $297,563.03 a month on CloudFront pay as you go.",
     );
   });
 });

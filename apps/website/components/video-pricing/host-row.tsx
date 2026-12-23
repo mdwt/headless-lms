@@ -82,6 +82,7 @@ export function HostRow({
           {row.total === null ? (
             <span className="max-w-32 justify-self-end text-right text-[14px] leading-[1.35] font-medium text-foreground @2xl:col-start-3 @2xl:row-start-1 @2xl:text-[13.5px]">
               No published price
+              <span className="sr-only">. </span>
             </span>
           ) : (
             <span className="text-right text-[17px] font-semibold text-foreground tabular-nums @2xl:col-start-3 @2xl:row-start-1 @2xl:text-[15px]">
