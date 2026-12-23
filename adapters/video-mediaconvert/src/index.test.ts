@@ -29,7 +29,7 @@ import { MediaConvertVideoHost, type MediaConvertConfig } from "./index.js";
 const NOW = new Date("2026-12-23T10:00:00.000Z");
 const STORAGE_KEY = CONTRACT_UPLOAD.storageKey;
 const PREFIX = "org/org_1/video/asset_1/";
-const SECRET = "token-secret";
+const SECRET = "token-secret-of-at-least-32-bytes";
 const TOKEN_LIFETIME_MS = 60_000;
 const BURST = 100;
 const REQUESTS_A_SECOND = new Map<unknown, number>([
@@ -1236,6 +1236,45 @@ describe("MediaConvertVideoHost", () => {
       }
       expect(storage.objects.size).toBe(0);
     });
+  });
+
+  it("refuses a token secret under 32 bytes without quoting it", () => {
+    for (const tokenSecret of ["", "changeme", "s".repeat(31), "\u00e9".repeat(15)]) {
+      let message = "";
+      try {
+        build({ tokenSecret });
+      } catch (error) {
+        message = String(error);
+      }
+      expect(message).toMatch(/MediaConvert tokenSecret must be at least 32 bytes/);
+      if (tokenSecret) {
+        expect(message).not.toContain(tokenSecret);
+      }
+    }
+    for (const tokenSecret of ["s".repeat(32), "\u00e9".repeat(16)]) {
+      expect(() => build({ tokenSecret })).not.toThrow();
+    }
+  });
+
+  it("refuses AWS credentials that no header can carry, without quoting them", () => {
+    const given = {
+      accessKeyId: "AKIDGIVEN",
+      secretAccessKey: "given-secret",
+      sessionToken: "given-session",
+    };
+    for (const option of ["accessKeyId", "secretAccessKey", "sessionToken"] as const) {
+      for (const value of ["", "hidden\nvalue", "hidden value", "hidden\u0000value"]) {
+        let message = "";
+        try {
+          build({ credentials: { ...given, [option]: value } });
+        } catch (error) {
+          message = String(error);
+        }
+        expect(message).toContain(`MediaConvert credentials.${option} must`);
+        expect(message).not.toContain("hidden");
+      }
+    }
+    expect(() => build({ credentials: given })).not.toThrow();
   });
 
   describe("the AWS credentials", () => {

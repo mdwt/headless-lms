@@ -46,6 +46,7 @@ const JOBS_PER_PAGE = 20;
 const LOOKUP_PAGES = 5;
 const TIMEOUT_MS = 10_000;
 const CONNECTION_TIMEOUT_MS = 5_000;
+const MIN_TOKEN_SECRET_BYTES = 32;
 const CDN_URL = /^https?:\/\/[^/?#]+\/v$/;
 const EVENTS_KEY_HEADER = "x-video-events-key";
 const JOB_EVENT = "MediaConvert Job State Change";
@@ -97,6 +98,18 @@ export class MediaConvertVideoHost implements VideoHost {
       timeoutMs?: number;
     } = {},
   ) {
+    if (Buffer.byteLength(config.tokenSecret) < MIN_TOKEN_SECRET_BYTES) {
+      throw new Error(
+        `MediaConvert tokenSecret must be at least ${MIN_TOKEN_SECRET_BYTES} bytes, the same value as in the KeyValueStore`,
+      );
+    }
+    for (const [option, value] of Object.entries(config.credentials ?? {})) {
+      if (value !== undefined && !/^[\x21-\x7e]+$/.test(value)) {
+        throw new Error(
+          `MediaConvert credentials.${option} must not be empty or hold whitespace, control or non-ASCII characters`,
+        );
+      }
+    }
     this.timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
     this.client =
       deps.client ??
