@@ -39,6 +39,7 @@ export type {
   EventBus,
   EventDefinition,
   ObjectStorage,
+  VideoHost,
 } from '@headless-lms/core/shared/ports';
 export type { Mailer } from '@headless-lms/core/shared/mailer';
 export type { AutomationEngine, WebhookSender } from '@headless-lms/core/automations';
