@@ -86,6 +86,7 @@ export interface PageEditorProps {
       kind: EditorMediaKind;
       onProgress?: (fraction: number) => void;
       onStage?: (stage: "uploading" | "processing", percent?: number | null) => void;
+      signal?: AbortSignal;
     },
   ) => Promise<UploadedEditorFile>;
   /**
