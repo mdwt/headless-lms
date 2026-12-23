@@ -6,9 +6,9 @@
  * itself lives in `upload-flow.ts`, tested there.
  */
 
+import type { UploadError, UploadErrorCode, UploadOptions } from "@headless-lms/video-upload";
 import { upload } from "@headless-lms/video-upload-cloudflare";
 
-import { ApiError } from "@/lib/api/http";
 import type { Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
@@ -28,21 +28,32 @@ export function putToStorage(
   url: string,
   headers: Record<string, string>,
   file: File,
-  onProgress?: (fraction: number) => void,
+  { onProgress, signal }: UploadOptions = {},
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const xhr = new XMLHttpRequest();
+    const stop = () => {
+      xhr.abort();
+      reject(signal?.reason);
+    };
+    const fail = (code: UploadErrorCode, message: string, status?: number) =>
+      reject(Object.assign(new Error(message), { code, status }) satisfies UploadError);
     xhr.open("PUT", url);
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
     };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new ApiError(xhr.status, "Upload to storage failed"));
+      const { status } = xhr;
+      if (status >= 200 && status < 300) resolve();
+      else if (status >= 400) fail("upload_refused", "Storage refused the upload", status);
+      else fail("upload_interrupted", `Storage answered the upload with ${status}`);
     };
     xhr.onerror = () =>
-      reject(new ApiError(0, "Couldn't reach storage (check the bucket's CORS configuration)"));
+      fail("upload_interrupted", "Couldn't reach storage (check the bucket's CORS configuration)");
+    xhr.onloadend = () => signal?.removeEventListener("abort", stop);
+    signal?.addEventListener("abort", stop, { once: true });
     xhr.send(file);
   });
 }
@@ -71,12 +82,7 @@ const deps: UploadFlowDeps = {
 
 export function uploadToLibrary(
   file: File,
-  options: {
-    contentId?: string;
-    asFile?: boolean;
-    onProgress?: (fraction: number) => void;
-    onSent?: () => void;
-  } = {},
+  options: Parameters<typeof sendToLibrary>[1] = {},
 ): Promise<Asset | Refusal> {
   return sendToLibrary(file, options, deps);
 }

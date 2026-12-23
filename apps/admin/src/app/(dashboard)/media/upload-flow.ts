@@ -1,6 +1,6 @@
 import { unstable_rethrow } from "next/navigation";
 import type { UploadNotReadyCode } from "@headless-lms/editor";
-import type { VideoUpload } from "@headless-lms/video-upload";
+import type { UploadError, UploadOptions, VideoUpload } from "@headless-lms/video-upload";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
@@ -18,7 +18,7 @@ export interface UploadFlowDeps {
     url: string,
     headers: Record<string, string>,
     file: File,
-    onProgress?: (fraction: number) => void,
+    options: UploadOptions,
   ): Promise<void>;
   upload: VideoUpload;
   confirm(id: string): Promise<Asset | Refusal>;
@@ -82,26 +82,38 @@ function notReady({ id, status }: Pick<Asset, "id" | "status">): NotReady {
 }
 
 export function sendFailureText(err: unknown): string {
-  const { status, originalResponse, message } = (err ?? {}) as {
-    status?: number;
-    originalResponse?: unknown;
-    message?: string;
-  };
-  if (status === 0 || originalResponse === null) {
-    return "The connection was lost while the file was being sent. Upload it again.";
+  const { code, status } = (err ?? {}) as Partial<UploadError>;
+  switch (code) {
+    case "upload_unsupported":
+      return "This admin app is built for another video provider than the server uses, so uploading the file again will not help. Tell the person who runs the site.";
+    case "upload_interrupted":
+      return "The upload was interrupted while the file was being sent. Upload it again.";
+    case "upload_refused":
+      return status === 413
+        ? "The file is too large to upload. Upload a smaller one."
+        : "The upload was refused, which can happen when it takes too long. Upload the file again.";
+    default:
+      return "The file could not be sent. Upload it again.";
   }
-  const refusedWith = status ?? Number(/refused the upload \((\d+)\)/.exec(message ?? "")?.[1]);
-  if (refusedWith === 413) return "The file is too large to upload. Upload a smaller one.";
-  if (refusedWith) {
-    return "The upload was refused, which can happen when it takes too long. Upload the file again.";
-  }
-  return "The file could not be sent. Upload it again.";
+}
+
+async function removeUnsent(id: string, remove: UploadFlowDeps["remove"]): Promise<void> {
+  await remove(id).catch(() => null);
+}
+
+export async function refuseMissing(
+  asset: Asset,
+  remove: UploadFlowDeps["remove"],
+): Promise<Asset | Refusal> {
+  if (asset.status !== "pending" || asset.host !== "storage") return asset;
+  await removeUnsent(asset.id, remove);
+  return { refused: "The file did not arrive. Upload it again." };
 }
 
 async function confirmStored(asset: Asset, deps: UploadFlowDeps): Promise<Asset | Refusal> {
   for (let lost = 0; ; lost++) {
     const answer = await answerOf(() => deps.confirm(asset.id));
-    if (answer) return answer;
+    if (answer) return isRefusal(answer) ? answer : refuseMissing(answer, deps.remove);
     if (lost === LOST_ANSWERS_ALLOWED) return notReady(asset);
     await deps.sleep(readDelay(lost));
   }
@@ -112,12 +124,15 @@ export async function sendToLibrary(
   options: {
     contentId?: string;
     asFile?: boolean;
+    onTicket?: (ticket: UploadTicket) => void;
     onProgress?: (fraction: number) => void;
     onSent?: () => void;
+    signal?: AbortSignal;
   },
   deps: UploadFlowDeps,
 ): Promise<Asset | Refusal> {
-  const { contentId, asFile, onProgress, onSent } = options;
+  const { contentId, asFile, onTicket, onProgress, onSent, signal } = options;
+  signal?.throwIfAborted();
   const ticket = await deps.request({
     filename: file.name,
     contentType: contentTypeOf(file),
@@ -126,15 +141,18 @@ export async function sendToLibrary(
     ...(asFile && { asFile }),
   });
   if (isRefusal(ticket)) return ticket;
+  onTicket?.(ticket);
   try {
+    signal?.throwIfAborted();
     if (ticket.protocol === "put") {
-      await deps.put(ticket.uploadUrl, ticket.headers, file, onProgress);
+      await deps.put(ticket.uploadUrl, ticket.headers, file, { onProgress, signal });
     } else {
-      await deps.upload(file, ticket, { onProgress });
+      await deps.upload(file, ticket, { onProgress, signal });
     }
   } catch (err) {
+    await removeUnsent(ticket.asset.id, deps.remove);
+    signal?.throwIfAborted();
     console.error("upload failed:", err);
-    await deps.remove(ticket.asset.id).catch(() => null);
     return { refused: sendFailureText(err) };
   }
   onSent?.();
@@ -164,9 +182,6 @@ export async function waitForVideo(
     if (current.status === "ready") return current;
     if (current.status === "failed") {
       return { refused: current.failureReason ?? "The video could not be processed." };
-    }
-    if (current.status === "pending" && current.host === "storage") {
-      return { refused: "The file did not arrive. Upload it again." };
     }
 
     if (!askNow) {

@@ -51,23 +51,67 @@ describe("uploadEditorFile", () => {
     });
   });
 
-  it("reports uploading first and hands the later stages and the signal to the wait", async () => {
+  it("reports uploading first and hands the later stages to the wait", async () => {
     const onStage = vi.fn();
-    const { signal } = new AbortController();
     send.mockImplementation(async () => {
       expect(onStage.mock.calls).toEqual([["uploading"]]);
       return pending as never;
     });
     wait.mockImplementation(async (asset, options) => {
       expect(asset).toBe(pending);
-      expect(options?.signal).toBe(signal);
       options?.onStage?.("processing", 37);
       return ready as never;
     });
 
-    await uploadEditorFile("crs_1", file, { kind: "video", onStage, signal });
+    await uploadEditorFile("crs_1", file, { kind: "video", onStage });
 
     expect(onStage.mock.calls).toEqual([["uploading"], ["processing", 37]]);
+  });
+
+  it("stops the send on the editor's signal, and rejects with its reason", async () => {
+    const block = new AbortController();
+    const reason = new Error("block deleted");
+    const stopped = async () => {
+      block.abort(reason);
+      throw reason;
+    };
+    const options = { kind: "video", signal: block.signal } as const;
+
+    send.mockImplementation(async (_, given) => {
+      expect(given?.signal).toBe(block.signal);
+      return stopped();
+    });
+    await expect(uploadEditorFile("crs_1", file, options)).rejects.toBe(reason);
+  });
+
+  it.each(["signal", "leaveSignal"] as const)("ends the wait on the %s", async (name) => {
+    const stop = new AbortController();
+    let waited: AbortSignal | undefined;
+    wait.mockImplementation(async (_, options) => {
+      waited = options?.signal;
+      return ready as never;
+    });
+    await uploadEditorFile("crs_1", file, { kind: "video", [name]: stop.signal });
+    expect(waited?.aborted).toBe(false);
+    stop.abort();
+    expect(waited?.aborted).toBe(true);
+  });
+
+  it("keeps sending when only the page was left, and then says nothing to it", async () => {
+    const page = new AbortController();
+    wait.mockImplementation(async () => {
+      page.abort();
+      throw page.signal.reason;
+    });
+    const settled = vi.fn();
+    void uploadEditorFile("crs_1", file, { kind: "video", leaveSignal: page.signal }).then(
+      settled,
+      settled,
+    );
+    await vi.waitFor(() => expect(wait).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(send.mock.calls[0]![1]?.signal).toBeUndefined();
+    expect(settled).not.toHaveBeenCalled();
   });
 
   it("rejects with the reason of a refused upload and does not wait", async () => {

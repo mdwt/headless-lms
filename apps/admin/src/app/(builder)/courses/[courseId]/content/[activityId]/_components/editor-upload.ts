@@ -15,19 +15,23 @@ interface EditorUploadOptions {
   onProgress?: (fraction: number) => void;
   onStage?: (stage: "uploading" | "processing", percent?: number | null) => void;
   signal?: AbortSignal;
+  leaveSignal?: AbortSignal;
 }
 
 async function sendAndWait(
   courseId: string,
   file: File,
-  { kind, onProgress, onStage, signal }: EditorUploadOptions,
+  { kind, onProgress, onStage, signal, leaveSignal }: EditorUploadOptions,
 ): Promise<Asset | Refusal> {
   const sent = await uploadToLibrary(file, {
     contentId: courseId,
     asFile: kind === "file",
     onProgress,
+    signal,
   });
-  return isRefusal(sent) ? sent : waitUntilReady(sent, { onStage, signal });
+  if (isRefusal(sent)) return sent;
+  const signals = [signal, leaveSignal].filter((given) => given !== undefined);
+  return waitUntilReady(sent, { onStage, signal: AbortSignal.any(signals) });
 }
 
 function rejectionOf(refusal: Refusal): Error {
@@ -44,7 +48,8 @@ export async function uploadEditorFile(
   opts.onStage?.("uploading");
   const asset = await sendAndWait(courseId, file, opts).catch((err: unknown) => {
     unstable_rethrow(err);
-    if (opts.signal?.aborted) return new Promise<never>(() => {});
+    opts.signal?.throwIfAborted();
+    if (opts.leaveSignal?.aborted) return new Promise<never>(() => {});
     throw new Error(UNREACHABLE);
   });
   if (isRefusal(asset)) throw rejectionOf(asset);

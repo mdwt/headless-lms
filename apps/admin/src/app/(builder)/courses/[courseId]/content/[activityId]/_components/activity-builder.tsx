@@ -459,7 +459,7 @@ export function ActivityBuilder({
                 pickAsset={pickAsset}
                 assetUrls={assetUrls}
                 uploadFile={(file, opts) =>
-                  uploadEditorFile(course.id, file, { ...opts, signal: leaveSignal() })
+                  uploadEditorFile(course.id, file, { ...opts, leaveSignal: leaveSignal() })
                 }
                 slots={slots}
               />

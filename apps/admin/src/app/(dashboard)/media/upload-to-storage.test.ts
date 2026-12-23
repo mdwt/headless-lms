@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Asset, UploadTicket } from "@/lib/api/types";
+
+const actions = vi.hoisted(() => ({
+  requestUploadAction: vi.fn(),
+  confirmAssetAction: vi.fn(),
+  getAssetAction: vi.fn(),
+  deleteAssetAction: vi.fn(),
+}));
+const upload = vi.hoisted(() => vi.fn());
+vi.mock("./actions", () => actions);
+vi.mock("@headless-lms/video-upload-cloudflare", () => ({ upload }));
+
+import { putToStorage, uploadToLibrary } from "./upload-to-storage";
+
+class Request {
+  static last: Request;
+  upload: { onprogress?: (e: unknown) => void } = {};
+  status = 0;
+  onload = () => {};
+  onerror = () => {};
+  onloadend = () => {};
+  open = vi.fn();
+  setRequestHeader = vi.fn();
+  send = vi.fn();
+  abort = vi.fn(() => this.onloadend());
+  constructor() {
+    Request.last = this;
+  }
+  answer(status: number) {
+    this.status = status;
+    this.onload();
+    this.onloadend();
+  }
+}
+
+const file = new File(["12345"], "clip.mp4", { type: "video/mp4" });
+const put = (options?: Parameters<typeof putToStorage>[3]) =>
+  putToStorage("https://storage.test/put", { "content-type": "video/mp4" }, file, options);
+
+beforeEach(() => {
+  vi.stubGlobal("XMLHttpRequest", Request);
+  vi.clearAllMocks();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("putToStorage", () => {
+  it("sends the file with the ticket's headers and reports its progress", async () => {
+    const onProgress = vi.fn();
+    const sent = put({ onProgress });
+    const request = Request.last;
+    expect(request.open.mock.calls).toEqual([["PUT", "https://storage.test/put"]]);
+    expect(request.setRequestHeader.mock.calls).toEqual([["content-type", "video/mp4"]]);
+    expect(request.send.mock.calls).toEqual([[file]]);
+    request.upload.onprogress?.({ lengthComputable: true, loaded: 2, total: 5 });
+    expect(onProgress.mock.calls).toEqual([[0.4]]);
+    request.answer(200);
+    await expect(sent).resolves.toBeUndefined();
+  });
+
+  it.each([400, 403, 413, 503])("rejects a %i as refused, with its status", async (status) => {
+    const sent = put();
+    Request.last.answer(status);
+    await expect(sent).rejects.toMatchObject({ code: "upload_refused", status });
+  });
+
+  it("rejects a lost connection, or an answer it cannot use, as interrupted", async () => {
+    const lost = put();
+    Request.last.onerror();
+    await expect(lost).rejects.toMatchObject({ code: "upload_interrupted", status: undefined });
+
+    const odd = put();
+    Request.last.answer(304);
+    await expect(odd).rejects.toMatchObject({ code: "upload_interrupted", status: undefined });
+  });
+
+  it("stops when the signal aborts, with the signal's reason", async () => {
+    const stop = new AbortController();
+    const reason = new Error("deleted");
+    const sent = put({ signal: stop.signal });
+    stop.abort(reason);
+    await expect(sent).rejects.toBe(reason);
+    expect(Request.last.abort).toHaveBeenCalledTimes(1);
+
+    const request = Request.last;
+    await expect(put({ signal: stop.signal })).rejects.toBe(reason);
+    expect(Request.last).toBe(request);
+  });
+});
+
+describe("uploadToLibrary", () => {
+  it("tells the caller each step of a hosted video, and hands the signal on", async () => {
+    const asset = { id: "ast_1", host: "cloudflare", status: "pending" } as Asset;
+    const ticket = { asset, protocol: "tus" } as UploadTicket;
+    actions.requestUploadAction.mockResolvedValue(ticket);
+    const { signal } = new AbortController();
+    const steps: string[] = [];
+    upload.mockImplementation(async (_file, _ticket, options) => {
+      expect(options.signal).toBe(signal);
+      options.onProgress(0.5);
+    });
+
+    const sent = await uploadToLibrary(file, {
+      contentId: "crs_1",
+      onTicket: (given) => steps.push(`ticket ${given.asset.id}`),
+      onProgress: (fraction) => steps.push(`progress ${fraction}`),
+      onSent: () => steps.push("sent"),
+      signal,
+    });
+
+    expect(sent).toBe(asset);
+    expect(steps).toEqual(["ticket ast_1", "progress 0.5", "sent"]);
+    expect(actions.requestUploadAction.mock.calls[0]![0]).toMatchObject({ contentId: "crs_1" });
+  });
+});

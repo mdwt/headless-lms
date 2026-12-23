@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { redirect } from "next/navigation";
+import type { UploadError } from "@headless-lms/video-upload";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
-import { ApiError } from "@/lib/api/http";
 import type { Refusal } from "@/lib/api/refusal";
 
 import {
@@ -104,7 +104,7 @@ describe("sendToLibrary", () => {
       "https://storage.test/put",
       { "content-type": "video/mp4" },
       clip,
-      onProgress,
+      { onProgress },
     );
     expect(d.upload).not.toHaveBeenCalled();
   });
@@ -219,6 +219,23 @@ describe("sendToLibrary", () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
+  it("removes a file that never reached storage, and asks for it again", async () => {
+    const order: string[] = [];
+    const d = deps({
+      confirm: async () => asset({ status: "pending", host: "storage" }),
+      remove: async (id) => {
+        await Promise.resolve();
+        order.push(`removed ${id}`);
+        return null;
+      },
+    });
+    const answer = await sendToLibrary(clip, {}, d);
+    order.push("answered");
+    expect(answer).toEqual({ refused: "The file did not arrive. Upload it again." });
+    expect(order).toEqual(["removed ast_1", "answered"]);
+    expect(d.confirm).toHaveBeenCalledTimes(1);
+  });
+
   it("returns a refused confirm of a storage file at once", async () => {
     const forbidden = { refused: "Not allowed", status: 403 };
     const d = deps({ confirm: answers(forbidden) });
@@ -250,39 +267,84 @@ describe("sendToLibrary", () => {
       expect(d.confirm).not.toHaveBeenCalled();
     }
   });
+
+  it("tells the caller the ticket before the bytes are sent", async () => {
+    const order: string[] = [];
+    await sendToLibrary(
+      clip,
+      { onTicket: ({ asset: { id }, protocol }) => order.push(`${protocol} ${id}`) },
+      deps({ put: async () => void order.push("bytes") }),
+    );
+    expect(order).toEqual(["put ast_1", "bytes"]);
+  });
+
+  it.each([PUT_TICKET, TUS_TICKET])(
+    "hands the signal to the send, and removes the asset of a send that was stopped",
+    async (ticket) => {
+      const log = vi.spyOn(console, "error").mockReset();
+      const stop = new AbortController();
+      const reason = new Error("block deleted");
+      const stopped = async (signal?: AbortSignal) => {
+        expect(signal).toBe(stop.signal);
+        stop.abort(reason);
+        throw reason;
+      };
+      const d = deps({
+        request: async () => ticket,
+        put: (_url, _headers, _file, { signal }) => stopped(signal),
+        upload: (_file, _ticket, options) => stopped(options?.signal),
+      });
+      await expect(sendToLibrary(clip, { signal: stop.signal }, d)).rejects.toBe(reason);
+      expect(d.remove.mock.calls).toEqual([["ast_1"]]);
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sends nothing when it was stopped while it was registered, or before", async () => {
+    const stop = new AbortController();
+    const d = deps({
+      request: async () => {
+        stop.abort();
+        return PUT_TICKET;
+      },
+    });
+    await expect(sendToLibrary(clip, { signal: stop.signal }, d)).rejects.toThrow();
+    expect(d.put).not.toHaveBeenCalled();
+    expect(d.remove.mock.calls).toEqual([["ast_1"]]);
+
+    const before = deps();
+    await expect(sendToLibrary(clip, { signal: stop.signal }, before)).rejects.toThrow();
+    expect(before.request).not.toHaveBeenCalled();
+  });
 });
 
 describe("sendFailureText", () => {
-  it("says the connection was lost when nothing answered", () => {
-    const text = "The connection was lost while the file was being sent. Upload it again.";
-    expect(sendFailureText(new ApiError(0, "Couldn't reach storage"))).toBe(text);
-    expect(
-      sendFailureText(
-        Object.assign(new Error("tus: failed to upload chunk at offset 0"), {
-          originalResponse: null,
-        }),
-      ),
-    ).toBe(text);
-  });
+  const failure = (code: UploadError["code"], status?: number): UploadError =>
+    Object.assign(new Error("Cloudflare Stream refused the upload (413): words"), { code, status });
 
-  it("says what to do about a refused upload, without the host's words", () => {
-    const large = "The file is too large to upload. Upload a smaller one.";
+  it("reads the code and the status, and never the words", () => {
     const refused =
       "The upload was refused, which can happen when it takes too long. Upload the file again.";
-    expect(sendFailureText(new ApiError(413, "x"))).toBe(large);
-    expect(sendFailureText(new ApiError(403, "x"))).toBe(refused);
-    expect(
-      sendFailureText(new Error("Cloudflare Stream refused the upload (413): Entity too large")),
-    ).toBe(large);
-    expect(sendFailureText(new Error("Cloudflare Stream refused the upload (410): gone"))).toBe(
-      refused,
+    expect(sendFailureText(failure("upload_refused", 413))).toBe(
+      "The file is too large to upload. Upload a smaller one.",
+    );
+    expect(sendFailureText(failure("upload_refused", 403))).toBe(refused);
+    expect(sendFailureText(failure("upload_refused"))).toBe(refused);
+    expect(sendFailureText(failure("upload_interrupted"))).toBe(
+      "The upload was interrupted while the file was being sent. Upload it again.",
+    );
+  });
+
+  it("does not ask for the file again when this app is built for another provider", () => {
+    expect(sendFailureText(failure("upload_unsupported"))).toBe(
+      "This admin app is built for another video provider than the server uses, so uploading the file again will not help. Tell the person who runs the site.",
     );
   });
 
   it("keeps any other error's words to itself", () => {
-    expect(sendFailureText(new Error("the frontend and VIDEO_HOST do not match"))).toBe(
-      "The file could not be sent. Upload it again.",
-    );
+    for (const other of [new Error("refused the upload (413)"), undefined, "no"]) {
+      expect(sendFailureText(other)).toBe("The file could not be sent. Upload it again.");
+    }
   });
 });
 
@@ -395,14 +457,6 @@ describe("waitForVideo", () => {
     ).rejects.toBe(left);
     expect(d.confirm).toHaveBeenCalledTimes(1);
     expect(d.sleep).not.toHaveBeenCalled();
-  });
-
-  it("refuses a file that never reached storage, which only a new upload can move", async () => {
-    const d = deps();
-    expect(await waitForVideo(asset({ status: "pending", host: "storage" }), {}, d)).toEqual({
-      refused: "The file did not arrive. Upload it again.",
-    });
-    expect(d.read).not.toHaveBeenCalled();
   });
 
   it("stops reading when the signal aborts", async () => {
