@@ -19,6 +19,7 @@ import { API_URL } from "./api-url";
 import { adminRequestOrigin } from "./request-origin";
 import { requireOrgSession } from "../auth/server-session";
 import { ApiError } from "./http";
+import { UNREACHABLE } from "./refusal";
 import { logger } from "../log";
 
 const log = logger.child({ name: "api" });
@@ -62,9 +63,10 @@ configureSdk({
           issues?: { path: string; message: string }[];
         }
       | undefined;
-    const status = response?.status ?? 500;
+    if (!response) return new ApiError(502, UNREACHABLE);
+    const { status } = response;
     const message =
-      body?.message ?? body?.error ?? response?.statusText ?? `Request failed (${status})`;
+      body?.message ?? body?.error ?? response.statusText ?? `Request failed (${status})`;
     return new ApiError(
       status,
       message,
