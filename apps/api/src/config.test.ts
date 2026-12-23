@@ -1,4 +1,4 @@
-import { createPrivateKey, generateKeyPairSync } from "node:crypto";
+import { createPrivateKey, createPublicKey, generateKeyPairSync, verify } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -10,6 +10,7 @@ import {
   parseList,
   parseMemberImageMaxBytes,
 } from "./config.js";
+import { buildStorage } from "./storage.js";
 
 const original = process.env.MEMBER_IMAGE_MAX_BYTES;
 const PUSH_VARS = [
@@ -193,6 +194,8 @@ describe("loadStorageConfig", () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const PEM = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
   const PKCS1_PEM = privateKey.export({ type: "pkcs1", format: "pem" }) as string;
+  const KEY_MESSAGE =
+    "invalid STORAGE_CLOUDFRONT_PRIVATE_KEY (expected an RSA 2048 or ECDSA P-256 private key as a PEM, not base64-encoded, with its line breaks or \\n in their place)";
   const CLOUDFRONT = {
     STORAGE_CLOUDFRONT_URL: "https://media.example.com",
     STORAGE_CLOUDFRONT_KEY_PAIR_ID: "K123",
@@ -454,10 +457,56 @@ describe("loadStorageConfig", () => {
     ]) {
       Object.assign(process.env, S3, CLOUDFRONT, { STORAGE_CLOUDFRONT_PRIVATE_KEY: value });
       const error = startupError();
-      expect(error.message).toBe(
-        "invalid STORAGE_CLOUDFRONT_PRIVATE_KEY (expected a PEM private key, not base64-encoded, with its line breaks or \\n in their place)",
-      );
+      expect(error.message).toBe(KEY_MESSAGE);
       expect(error.cause).toBeUndefined();
+    }
+  });
+
+  it("a CloudFront key of a type CloudFront accepts signs a file link", async () => {
+    const ec = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey;
+    for (const pem of [
+      PEM,
+      PKCS1_PEM,
+      ec.export({ type: "pkcs8", format: "pem" }) as string,
+      ec.export({ type: "sec1", format: "pem" }) as string,
+    ]) {
+      Object.assign(process.env, S3, CLOUDFRONT, { STORAGE_CLOUDFRONT_PRIVATE_KEY: pem });
+      const link = await buildStorage(loadStorageConfig()).presignDownload({
+        key: "a.mp4",
+        expiresInSeconds: 60,
+      });
+      const { searchParams } = new URL(link);
+      const policy = JSON.stringify({
+        Statement: [
+          {
+            Resource: link.slice(0, link.indexOf("&Expires=")),
+            Condition: { DateLessThan: { "AWS:EpochTime": Number(searchParams.get("Expires")) } },
+          },
+        ],
+      });
+      const signature = searchParams
+        .get("Signature")!
+        .replace(/-/g, "+")
+        .replace(/_/g, "=")
+        .replace(/~/g, "/");
+      expect(
+        verify("sha1", Buffer.from(policy), createPublicKey(pem), Buffer.from(signature, "base64")),
+      ).toBe(true);
+    }
+  });
+
+  it("a CloudFront key of a type CloudFront does not accept fails startup", () => {
+    const refused = {
+      ed25519: generateKeyPairSync("ed25519").privateKey,
+      "rsa-pss": generateKeyPairSync("rsa-pss", { modulusLength: 2048 }).privateKey,
+      "rsa 4096": generateKeyPairSync("rsa", { modulusLength: 4096 }).privateKey,
+      "ec p-384": generateKeyPairSync("ec", { namedCurve: "P-384" }).privateKey,
+    };
+    for (const [type, key] of Object.entries(refused)) {
+      Object.assign(process.env, S3, CLOUDFRONT, {
+        STORAGE_CLOUDFRONT_PRIVATE_KEY: key.export({ type: "pkcs8", format: "pem" }),
+      });
+      expect(startupError().message, type).toBe(KEY_MESSAGE);
     }
   });
 

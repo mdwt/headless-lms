@@ -165,13 +165,23 @@ function requireFullUrl(name: string): void {
   }
 }
 
+function isCloudFrontKey(pem: string): boolean {
+  try {
+    const { asymmetricKeyType, asymmetricKeyDetails } = createPrivateKey(pem);
+    return (
+      (asymmetricKeyType === "rsa" && asymmetricKeyDetails?.modulusLength === 2048) ||
+      (asymmetricKeyType === "ec" && asymmetricKeyDetails?.namedCurve === "prime256v1")
+    );
+  } catch {
+    return false;
+  }
+}
+
 function readCloudFrontKey(value: string): string {
   const pem = value.replace(/(?:\\r)?\\n/g, "\n");
-  try {
-    createPrivateKey(pem);
-  } catch {
+  if (!isCloudFrontKey(pem)) {
     throw new Error(
-      "invalid STORAGE_CLOUDFRONT_PRIVATE_KEY (expected a PEM private key, not base64-encoded, with its line breaks or \\n in their place)",
+      "invalid STORAGE_CLOUDFRONT_PRIVATE_KEY (expected an RSA 2048 or ECDSA P-256 private key as a PEM, not base64-encoded, with its line breaks or \\n in their place)",
     );
   }
   return pem;
