@@ -190,6 +190,38 @@ describe('POST /api/video-hosts/:hostId/notifications', () => {
     expect((await from('203.0.113.8')).statusCode).toBe(204);
   });
 
+  it('refuses an address over its limit before its body arrives', async () => {
+    const address = { 'x-forwarded-for': '203.0.113.9' };
+    for (let sent = 0; sent < 300; sent += 1) {
+      await send('{}', { ...JSON_TYPE, ...address });
+    }
+
+    const { port } = app.server.address() as AddressInfo;
+    const status = await new Promise<number | string>((resolve, reject) => {
+      const req = httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          path: PATH,
+          method: 'POST',
+          headers: { ...JSON_TYPE, ...address, 'content-length': '262144' },
+        },
+        (res) => {
+          resolve(res.statusCode ?? 0);
+          req.destroy();
+        },
+      );
+      req.on('error', reject);
+      req.setTimeout(1000, () => {
+        resolve('waits for the body');
+        req.destroy();
+      });
+      req.flushHeaders();
+    });
+
+    expect(status).toBe(429);
+  });
+
   it('is not in the OpenAPI document', () => {
     const { paths } = app.swagger() as { paths: Record<string, unknown> };
 

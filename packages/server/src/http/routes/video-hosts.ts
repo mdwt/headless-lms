@@ -41,7 +41,7 @@ export async function videoHostRoutes(app: FastifyInstance, container: Container
     {
       bodyLimit: BODY_LIMIT_BYTES,
       schema: { hide: true },
-      preHandler: limitByClientIp(container, fixedWindowLimit({ windowSeconds: 60, max: 300 })),
+      onRequest: limitByClientIp(container, fixedWindowLimit({ windowSeconds: 60, max: 300 })),
     },
     async (request, reply) => {
       const { hostId } = request.params;
