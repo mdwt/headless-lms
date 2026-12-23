@@ -9803,11 +9803,11 @@ export type ListDownloadsResponses = {
        */
       thumbnailUrl: string | null;
       /**
-       * How many files the download holds.
+       * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
        */
       fileCount: number;
       /**
-       * The size of those files together, in bytes.
+       * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
        */
       totalSize: number;
     }>;
@@ -9934,11 +9934,11 @@ export type CreateDownloadResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -10170,11 +10170,11 @@ export type GetDownloadResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -10355,11 +10355,11 @@ export type UpdateDownloadResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -10537,11 +10537,11 @@ export type AddDownloadAssetResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -10716,11 +10716,11 @@ export type ReorderDownloadAssetsResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -10886,11 +10886,11 @@ export type RemoveDownloadAssetResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -11061,11 +11061,11 @@ export type RenameDownloadAssetResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * How many files the download holds.
+     * How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     fileCount: number;
     /**
-     * The size of those files together, in bytes.
+     * The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.
      */
     totalSize: number;
     /**
@@ -11608,7 +11608,7 @@ export type CreateEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -11909,7 +11909,7 @@ export type GetEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -12236,7 +12236,7 @@ export type UpdateEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -12547,7 +12547,7 @@ export type CancelEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -12794,7 +12794,7 @@ export type AddEventAssetResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -13037,7 +13037,7 @@ export type ReorderEventAssetsResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -13272,7 +13272,7 @@ export type RemoveEventAssetResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -13511,7 +13511,7 @@ export type RenameEventAssetResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files
      */
     files: Array<{
       orgId: string;

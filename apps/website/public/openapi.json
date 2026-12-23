@@ -23972,13 +23972,13 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "How many files the download holds."
+                            "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                           },
                           "totalSize": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "The size of those files together, in bytes."
+                            "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                           }
                         },
                         "required": [
@@ -24254,13 +24254,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -24632,13 +24632,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -24995,13 +24995,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -25649,13 +25649,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -26077,13 +26077,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -26511,13 +26511,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -26896,13 +26896,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -28304,7 +28304,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -28868,7 +28868,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -29603,7 +29603,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -30622,7 +30622,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -31261,7 +31261,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -31900,7 +31900,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -32545,7 +32545,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -33141,7 +33141,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
