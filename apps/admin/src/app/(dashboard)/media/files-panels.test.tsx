@@ -8,6 +8,7 @@ import type { Asset } from "@/lib/api/types";
 import type { Attachment } from "./attach-upload";
 
 const api = vi.hoisted(() => ({ add: vi.fn(), read: vi.fn() }));
+const refresh = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
@@ -17,7 +18,7 @@ const toast = vi.hoisted(() => ({
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({
   unstable_rethrow: () => undefined,
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh }),
 }));
 vi.mock("../events/actions", () => ({
   addEventAssetAction: api.add,
@@ -79,7 +80,7 @@ const shown = () => document.body.textContent;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  for (const mock of [...Object.values(api), ...Object.values(toast)]) mock.mockReset();
+  for (const mock of [...Object.values(api), ...Object.values(toast), refresh]) mock.mockReset();
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
 
@@ -112,6 +113,7 @@ describe.each(panels)("a conflict on adding a file to %s", (_, panel) => {
       expect(toast.success.mock.calls.map(([title]) => title)).toEqual(["File added"]);
       expect(toast.error).not.toHaveBeenCalled();
       expect(shown()).toContain("new.pdf");
+      expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     it("is refused with the API's reason when the item does not hold it", async () => {
@@ -151,6 +153,14 @@ describe.each(panels)("a conflict on adding a file to %s", (_, panel) => {
       await tryAgain();
       expect(toast.success.mock.calls.map(([title]) => title)).toEqual(["File added"]);
     });
+  });
+
+  it("asks for a fresh page itself, which an answered add does not need", async () => {
+    api.add.mockResolvedValue(filesOf("old", "new"));
+    await open();
+    await choose();
+    expect(shown()).toContain("new.pdf");
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("is the only refusal that is looked into", async () => {

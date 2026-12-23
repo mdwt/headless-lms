@@ -282,6 +282,7 @@ export function DownloadAssetsPanel({
             : updated;
           if (isRefusal(files)) return files;
           setAssets(files);
+          if (isRefusal(updated)) router.refresh();
           return null;
         },
       });

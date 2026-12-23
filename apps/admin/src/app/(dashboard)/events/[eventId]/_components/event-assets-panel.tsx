@@ -255,6 +255,7 @@ export function EventFilesPanel({
             : updated;
           if (isRefusal(files)) return files;
           setAssets(files);
+          if (isRefusal(updated)) router.refresh();
           return null;
         },
       });
