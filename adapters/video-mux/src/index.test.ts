@@ -489,6 +489,26 @@ describe("MuxVideoHost notifications", () => {
     });
   });
 
+  it("accepts the signature of Mux's own published example, and only within its body", async () => {
+    const { notification } = new MuxVideoHost(
+      { ...CONFIG, webhookSecret: "SuperSecret123" },
+      { now: () => new Date(1565125718 * 1000) },
+    );
+    const request = (body: string) => ({
+      headers: {
+        "mux-signature":
+          "t=1565125718,v1=854ece4c22acef7c66b57d4e504153bc512595e8e9c772ece2a68150548c19a7",
+      },
+      rawBody: Buffer.from(body),
+    });
+    await expect(notification!(request('{"test":"body"}'))).rejects.toMatchObject({
+      reason: "malformed",
+    });
+    await expect(notification!(request('{"test":"other"}'))).rejects.toMatchObject({
+      reason: "signature",
+    });
+  });
+
   it("names the key of an upload event", async () => {
     expect(await notify(signed(uploadEvent("video.upload.asset_created")))).toEqual({
       key: "upload:up_1",
