@@ -76,10 +76,22 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const STORAGE_CALLS_IN_FLIGHT = 5;
 const MAX_STORAGE_REQUESTS = 600;
 const LAST_STORAGE_REQUEST_MS = 120_000;
-const STORAGE_RETRY_WAIT_MS = 500;
+const RETRY_WAIT_MS = 500;
 const MAX_STORAGE_RETRIES = 8;
 const MAX_STORAGE_FAILURES = 3;
 const MAX_RATE_LIMIT_WAIT_SECONDS = 2;
+const RATE_LIMIT_WAIT_SECONDS = 1;
+const MAX_RETRY_WAIT_SECONDS = 5;
+
+class PassingFailure extends Error {
+  constructor(
+    message: string,
+    readonly waitMs: number,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
 
 export class CloudflareStreamVideoHost implements VideoHost {
   readonly id = "cloudflare";
@@ -207,10 +219,15 @@ export class CloudflareStreamVideoHost implements VideoHost {
   }
 
   async remove(key: string): Promise<void> {
-    const answer = await this.send("delete the video", "DELETE", this.videoUrl(key));
-    if (answer.status !== 404) {
-      expectOk(answer);
-    }
+    await this.twice(
+      async () => {
+        const answer = await this.send("delete the video", "DELETE", this.videoUrl(key));
+        if (answer.status !== 404) {
+          expectOk(answer);
+        }
+      },
+      (error) => error instanceof PassingFailure,
+    );
   }
 
   async usage(input: {
@@ -223,7 +240,10 @@ export class CloudflareStreamVideoHost implements VideoHost {
       return {};
     }
     const startedAt = this.now().getTime();
-    const viewed = await this.minutesViewed(input);
+    const viewed = await this.twice(
+      () => this.minutesViewed(input),
+      () => true,
+    );
     const stored = await this.minutesStored(orgIds, startedAt);
     return Object.fromEntries(
       orgIds.map((orgId) => {
@@ -333,7 +353,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
         }
         retried = true;
         retries += 1;
-        await this.sleep(STORAGE_RETRY_WAIT_MS);
+        await this.sleep(RETRY_WAIT_MS);
       }
     };
     const work = async () => {
@@ -353,8 +373,11 @@ export class CloudflareStreamVideoHost implements VideoHost {
     request: VideoNotificationRequest,
     secret: string,
   ): VideoNotification | null {
+    const signature = Object.entries(request.headers).find(
+      ([name]) => name.toLowerCase() === "webhook-signature",
+    )?.[1];
     const fields = new Map(
-      (request.headers["webhook-signature"] ?? "").split(",").map((field) => {
+      (signature ?? "").split(",").map((field) => {
         const [name = "", value = ""] = field.trim().split("=");
         return [name, value] as const;
       }),
@@ -388,6 +411,18 @@ export class CloudflareStreamVideoHost implements VideoHost {
     return `${this.streamUrl()}/${encodeURIComponent(key)}`;
   }
 
+  private async twice<T>(run: () => Promise<T>, again: (error: unknown) => boolean): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (!again(error)) {
+        throw error;
+      }
+      await this.sleep(error instanceof PassingFailure ? error.waitMs : RETRY_WAIT_MS);
+      return run();
+    }
+  }
+
   private async send(
     action: string,
     method: string,
@@ -412,11 +447,17 @@ export class CloudflareStreamVideoHost implements VideoHost {
     } catch (cause) {
       if (signal.aborted) {
         const seconds = this.requestTimeoutMs / 1000;
-        throw new Error(`Cloudflare Stream did not answer in ${seconds} s: ${action}`, { cause });
+        throw new PassingFailure(
+          `Cloudflare Stream did not answer in ${seconds} s: ${action}`,
+          RETRY_WAIT_MS,
+          { cause },
+        );
       }
-      throw new Error(`Cloudflare Stream could not be reached for ${action}: ${messageOf(cause)}`, {
-        cause,
-      });
+      throw new PassingFailure(
+        `Cloudflare Stream could not be reached for ${action}: ${messageOf(cause)}`,
+        RETRY_WAIT_MS,
+        { cause },
+      );
     }
   }
 }
@@ -499,9 +540,13 @@ function readEvent(rawBody: Buffer): { creator?: unknown; meta?: { name?: unknow
 
 function expectOk(answer: Answer): Answer {
   if (!answer.ok) {
-    throw new Error(
-      `Cloudflare Stream answered ${answer.status} to ${answer.action}: ${reasonIn(answer)}`,
-    );
+    const { action, status } = answer;
+    const message = `Cloudflare Stream answered ${status} to ${action}: ${reasonIn(answer)}`;
+    if (status === 429) {
+      const seconds = retryAfterIn(answer) ?? RATE_LIMIT_WAIT_SECONDS;
+      throw new PassingFailure(message, Math.min(seconds, MAX_RETRY_WAIT_SECONDS) * 1000);
+    }
+    throw status >= 500 ? new PassingFailure(message, RETRY_WAIT_MS) : new Error(message);
   }
   return answer;
 }

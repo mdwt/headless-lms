@@ -345,7 +345,9 @@ describe("a request that hangs", () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe(`Cloudflare Stream did not answer in 0.02 s: ${name}`);
     expect(String(error)).not.toContain("token_1");
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(
+      ["delete the video", "read the minutes viewed"].includes(name) ? 2 : 1,
+    );
   });
 
   it("is given up when the body stops half way", { timeout: 1000 }, async () => {
@@ -639,10 +641,51 @@ describe("remove", () => {
     expect(requests[0]?.headers.get("Authorization")).toBe("Bearer token_1");
   });
 
-  it("fails when Cloudflare refuses", async () => {
-    const { host } = hostAnswering(() => refusal(500, "Internal error"));
+  const passing: [string, Answer, number][] = [
+    ["a 5xx", () => refusal(503), 500],
+    ["a 429", () => refusal(429), 1000],
+    ["a 429 with a retry-after", () => rateLimited("2"), 2000],
+    ["a 429 that asks for a long wait", () => rateLimited("300"), 5000],
+    ["a 429 with a retry-after it cannot read", () => rateLimited("soon"), 1000],
+    ["a lost connection", () => Promise.reject(new TypeError("fetch failed")), 500],
+    ["a request that hangs", never, 500],
+  ];
+
+  it.each(passing)("is tried once more after %s", async (_, failure, wait) => {
+    for (const second of [new Response(null, { status: 200 }), refusal(404)]) {
+      let calls = 0;
+      const { host, requests, waits } = hostAnswering(
+        (request) => {
+          calls += 1;
+          return calls === 1 ? failure(request) : second;
+        },
+        {},
+        { requestTimeoutMs: 20 },
+      );
+
+      await host.remove(UID);
+
+      expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+        `DELETE ${STREAM}/${UID}`,
+        `DELETE ${STREAM}/${UID}`,
+      ]);
+      expect(waits).toEqual([wait]);
+    }
+  });
+
+  it("fails when the second try fails too", async () => {
+    const { host, requests } = hostAnswering(() => refusal(500, "Internal error"));
 
     await expect(host.remove(UID)).rejects.toThrow(/500.*Internal error/);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("does not try a refusal again", async () => {
+    const { host, requests, waits } = hostAnswering(() => refusal(403, "Authentication error"));
+
+    await expect(host.remove(UID)).rejects.toThrow(/403.*Authentication error/);
+    expect(requests).toHaveLength(1);
+    expect(waits).toEqual([]);
   });
 });
 
@@ -681,6 +724,19 @@ describe("notification", () => {
 
     expect(host.notification === undefined).toBe(true);
   });
+
+  it.each(["Webhook-Signature", "WEBHOOK-SIGNATURE", "webhook-signature"])(
+    "finds the signature in any letter case: %s",
+    async (name) => {
+      const { host } = hostAnswering(() => envelope(null), { webhookSecret: WEBHOOK_SECRET });
+      expect(
+        await host.notification?.({
+          headers: { "content-type": "application/json", [name]: sign(NOW_SECONDS, body) },
+          rawBody: Buffer.from(body),
+        }),
+      ).toEqual({ orgId: "org_1", assetId: "asset_1" });
+    },
+  );
 
   it("names the org and the asset of a signed webhook", async () => {
     expect(await notify(body, sign(NOW_SECONDS, body))).toEqual({
@@ -1038,11 +1094,63 @@ describe("usage", () => {
       expect(most).toBe(5);
     });
 
-    it("still fails when the analytics query fails", async () => {
-      const { host, requests } = hostAnswering(() => refusal(503));
+    it("still fails when the analytics query fails twice", async () => {
+      const { host, requests, waits } = hostAnswering(() => refusal(503));
 
       await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow(/503/);
-      expect(requests).toHaveLength(1);
+      expect(requests).toHaveLength(2);
+      expect(waits).toEqual([500]);
+    });
+
+    const analyticsFailures: [string, Answer, number][] = [
+      ...failures.map(([name, failure]): [string, Answer, number] => [name, failure, 500]),
+      ["errors in a 200", () => Response.json({ data: null, errors: [{ message: "busy" }] }), 500],
+      ["a 429", () => refusal(429), 1000],
+      ["a 429 with a retry-after", () => rateLimited("3"), 3000],
+      ["a 429 that asks for a long wait", () => rateLimited("300"), 5000],
+    ];
+
+    it.each(analyticsFailures)(
+      "asks the analytics query once more after %s",
+      async (_, failure, wait) => {
+        let queries = 0;
+        const { host, requests, waits } = hostAnswering(
+          (request) => {
+            if (request.method === "GET") {
+              return stored("org_0", 1);
+            }
+            queries += 1;
+            return queries === 1
+              ? failure(request)
+              : views([{ creator: "org_0", minutesViewed: 10 }]);
+          },
+          {},
+          { requestTimeoutMs: 20 },
+        );
+
+        expect(await host.usage({ orgIds: ["org_0"], ...period })).toEqual({ org_0: whole });
+        expect(requests.map(({ method }) => method)).toEqual(["POST", "POST", "GET"]);
+        expect(waits).toEqual([wait]);
+      },
+    );
+
+    it("counts both analytics queries in the 120 seconds", async () => {
+      let elapsed = 0;
+      const { host, requests } = hostAnswering(
+        (request) => {
+          elapsed += 61_000;
+          return elapsed === 61_000
+            ? refusal(503)
+            : request.method === "POST"
+              ? views([{ creator: "org_0", minutesViewed: 10 }])
+              : stored("org_0", 1);
+        },
+        {},
+        { now: () => new Date(NOW.getTime() + elapsed) },
+      );
+
+      expect(await host.usage({ orgIds: ["org_0"], ...period })).toEqual({ org_0: unstored });
+      expect(requests).toHaveLength(2);
     });
   });
 });
