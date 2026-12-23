@@ -394,31 +394,21 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       }
       const elsewhereOnly = { org: false, content: [draft] };
       await expect(
-        members(
-          {},
-          { ...as("liam"), communities: { reads: elsewhereOnly, moderates: elsewhereOnly } },
-        ),
+        members({}, { ...as("liam"), communities: { reads: elsewhereOnly, moderates: elsewhereOnly } }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("does not find an unknown community or one of another organization", async () => {
       await expect(members({}, staff, "cmy_missing")).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        members(
-          {},
-          { ...staff, orgId: elsewhere, communities: { reads: nowhere, moderates: nowhere } },
-        ),
+        members({}, { ...staff, orgId: elsewhere, communities: { reads: nowhere, moderates: nowhere } }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("reads one organization only", async () => {
       const there = await members(
         {},
-        {
-          orgId: elsewhere,
-          viewerId: outsider,
-          communities: { reads: nowhere, moderates: nowhere },
-        },
+        { orgId: elsewhere, viewerId: outsider, communities: { reads: nowhere, moderates: nowhere } },
       );
 
       expect(there.rows.map((row) => [row.orgUserId, row.firstName])).toEqual([

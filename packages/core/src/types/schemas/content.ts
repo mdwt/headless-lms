@@ -493,8 +493,20 @@ export const downloadListItemSchema = downloadSchema
       .describe(
         'The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.',
       ),
-    fileCount: z.number().int().min(0).describe('How many files the download holds.'),
-    totalSize: z.number().int().min(0).describe('The size of those files together, in bytes.'),
+    fileCount: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.',
+      ),
+    totalSize: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.',
+      ),
   })
   .strict();
 export type DownloadListItem = z.output<typeof downloadListItemSchema>;
