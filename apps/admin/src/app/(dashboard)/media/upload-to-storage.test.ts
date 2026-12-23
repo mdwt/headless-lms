@@ -96,7 +96,7 @@ describe("putToStorage", () => {
 
 const page = () => {
   const session = createLibrarySession({ ...backgroundCalls, list: vi.fn() });
-  return { session, ...followedUploads(session.follow) };
+  return { session, ...followedUploads(session) };
 };
 
 describe("a file sent from a page", () => {
@@ -182,7 +182,13 @@ describe("a file sent from a page", () => {
       const { session, ...uploads } = page();
       const settled = vi.fn();
       const attach = vi.fn();
-      const attachment = { contentId: "evt_1", done: "Added", failed: "Not added", attach };
+      const attachment = {
+        contentId: "evt_1",
+        aim: "added",
+        done: "Added",
+        failed: "Not added",
+        attach,
+      };
       const sent =
         name === "uploadToLibrary"
           ? uploads.uploadToLibrary(file)

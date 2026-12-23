@@ -5,16 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Asset } from "@/lib/api/types";
 
-import type { Attachment } from "./attach-upload";
+import type { Attachment, Offer } from "./attach-upload";
 
 const api = vi.hoisted(() => ({ add: vi.fn(), read: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  info: vi.fn(),
-  loading: vi.fn(),
-}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const offered = vi.hoisted(() => [] as Offer[]);
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({
   unstable_rethrow: () => undefined,
@@ -38,6 +34,8 @@ vi.mock("./library-session-provider", async () => {
           send: async () => asset,
           confirm: vi.fn(),
           remove: vi.fn(),
+          offer: (offer) => offered.push(offer),
+          withdraw: vi.fn(),
         }),
     }),
   };
@@ -64,8 +62,8 @@ const UNREACHABLE = "We couldn't reach the server. Try again in a moment.";
 let root: Root;
 
 const panels: [string, (files: Files) => ReactNode][] = [
-  ["an event", (files) => <EventFilesPanel eventId="evt_1" assets={files} canEdit />],
-  ["a download", (files) => <DownloadAssetsPanel downloadId="dl_1" assets={files} canEdit />],
+  ["event", (files) => <EventFilesPanel eventId="evt_1" assets={files} canEdit />],
+  ["download", (files) => <DownloadAssetsPanel downloadId="dl_1" assets={files} canEdit />],
 ];
 
 const choose = () =>
@@ -74,13 +72,13 @@ const choose = () =>
     Object.defineProperty(input, "files", { value: [new File(["1"], "new.pdf")] });
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
-const tryAgain = () =>
-  act(async () => toast.info.mock.calls.at(-1)![1].action.onClick(new Event("click")));
+const tryAgain = () => act(async () => offered.at(-1)!.press());
 const shown = () => document.body.textContent;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   for (const mock of [...Object.values(api), ...Object.values(toast), refresh]) mock.mockReset();
+  offered.length = 0;
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
 
@@ -90,7 +88,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe.each(panels)("a conflict on adding a file to %s", (_, panel) => {
+describe.each(panels)("a conflict on adding a file to the %s", (item, panel) => {
   const open = () => act(async () => root.render(panel(filesOf("old"))));
 
   describe.each([
@@ -100,7 +98,7 @@ describe.each(panels)("a conflict on adding a file to %s", (_, panel) => {
       async () => {
         api.add.mockRejectedValueOnce(new TypeError("Failed to fetch"));
         await choose();
-        expect(toast.info.mock.calls[0]![0]).toBe("Couldn't add file");
+        expect(offered).toMatchObject([{ name: "new.pdf", label: "Try again" }]);
         await tryAgain();
       },
     ],
@@ -145,10 +143,10 @@ describe.each(panels)("a conflict on adding a file to %s", (_, panel) => {
       await open();
       await attach();
       expect(toast.success).not.toHaveBeenCalled();
-      expect(toast.info.mock.calls.at(-1)).toMatchObject([
-        "Couldn't add file",
-        { description: expect.stringContaining(UNREACHABLE) },
-      ]);
+      expect(offered.at(-1)).toMatchObject({
+        text: `${UNREACHABLE} The file may not be added to the ${item} yet.`,
+        isBusy: false,
+      });
       api.read.mockResolvedValue(filesOf("old", "new"));
       await tryAgain();
       expect(toast.success.mock.calls.map(([title]) => title)).toEqual(["File added"]);

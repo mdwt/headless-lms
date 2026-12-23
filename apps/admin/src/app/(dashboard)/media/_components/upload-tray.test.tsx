@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publishHeight } from "@/lib/publish-height";
 
+import type { Offer } from "../attach-upload";
 import type { UploadItem } from "../library-session";
 
 import { UploadTray } from "./upload-tray";
@@ -28,14 +29,28 @@ const upload = (patch: Partial<UploadItem> = {}): UploadItem => ({
   ...patch,
 });
 
-function Tray({ uploads }: { uploads: UploadItem[] }) {
+const waiting = (patch: Partial<Offer> = {}): Offer => ({
+  id: "o0",
+  name: "cover.png",
+  text: "The file was sent but is not added to the event yet.",
+  closing: "stays in the library but is not added to the event.",
+  label: "Check again",
+  isBusy: false,
+  press: () => {},
+  ...patch,
+});
+const withdrawn = vi.fn();
+
+function Tray({ uploads, offers = [] }: { uploads: UploadItem[]; offers?: Offer[] }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   return (
     <UploadTray
       uploads={uploads}
+      offers={offers}
       isCollapsed={isCollapsed}
       onCollapse={setIsCollapsed}
       onDismiss={() => {}}
+      onWithdraw={({ id }) => withdrawn(id)}
     />
   );
 }
@@ -56,6 +71,7 @@ const room = () => document.documentElement.style.getPropertyValue("--upload-tra
 const line = () => document.querySelector('[role="status"]')!;
 
 beforeEach(() => {
+  withdrawn.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -163,6 +179,82 @@ describe("a failure while the tray is collapsed", () => {
     await press();
     expect(header().textContent).toBe(text);
     expect(header().getAttribute("aria-label")).toBeNull();
+  });
+});
+
+describe("a file that waits to be finished", () => {
+  const wait = (offers: Offer[], uploads: UploadItem[] = []) =>
+    act(async () => root.render(<Tray uploads={uploads} offers={offers} />));
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].find(
+      (b) => (b.getAttribute("aria-label") ?? b.textContent) === label,
+    );
+  const click = (label: string) => act(async () => button(label)!.click());
+  const region = () => document.querySelector('[role="status"][aria-live="polite"]')!;
+
+  it("is said in a region that was there before it, and again when its text changes", async () => {
+    await wait([]);
+    const said = region();
+    expect(said.textContent).toBe("");
+    await wait([waiting()]);
+    expect(region()).toBe(said);
+    expect(said.textContent).toBe(
+      "cover.png: The file was sent but is not added to the event yet.",
+    );
+    expect(said.getAttribute("aria-atomic")).toBe("false");
+    await wait([waiting({ text: "Checking the file", isBusy: true })]);
+    expect(said.textContent).toBe("cover.png: Checking the file");
+  });
+
+  it("is put aside with the tray and brought back, and stays counted", async () => {
+    const press = vi.fn();
+    await wait([waiting({ press })]);
+    expect(header().textContent).toBe("1 to finish");
+    await act(async () => header().click());
+    expect(button("Check again: cover.png")).toBeUndefined();
+    expect(button("Dismiss cover.png")).toBeUndefined();
+    expect(header().textContent).toBe("1 to finish");
+    expect(withdrawn).not.toHaveBeenCalled();
+    await act(async () => header().click());
+    await click("Check again: cover.png");
+    expect(press).toHaveBeenCalledTimes(1);
+  });
+
+  it("is counted beside the uploads", async () => {
+    const failed = upload({ id: "u1", status: "error", reason: "Too large" });
+    await wait([waiting(), waiting({ id: "o1" })], [upload(), failed]);
+    expect(header().textContent).toBe("Uploading 1, 2 to finish, 1 failed");
+    await wait([waiting()], [failed]);
+    expect(header().textContent).toBe("1 to finish, 1 failed");
+  });
+
+  it("keeps the focus on its button while it is tried, and takes no second press", async () => {
+    const press = vi.fn();
+    await wait([waiting({ press })]);
+    const pressed = button("Check again: cover.png")!;
+    pressed.focus();
+    await wait([waiting({ press, isBusy: true, text: "Checking the file" })]);
+    expect(document.activeElement).toBe(pressed);
+    expect(pressed.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => pressed.click());
+    expect(press).not.toHaveBeenCalled();
+    expect(button("Dismiss cover.png")).toBeUndefined();
+  });
+
+  it("is given up only after a question that says what it costs", async () => {
+    await wait([waiting()]);
+    await click("Dismiss cover.png");
+    const dialog = () => document.querySelector('[role="dialog"]');
+    expect(dialog()!.textContent).toContain(
+      "cover.png stays in the library but is not added to the event.",
+    );
+    await click("Cancel");
+    expect(dialog()).toBeNull();
+    expect(withdrawn).not.toHaveBeenCalled();
+    await click("Dismiss cover.png");
+    await click("Dismiss file");
+    expect(withdrawn.mock.calls).toEqual([["o0"]]);
+    expect(dialog()).toBeNull();
   });
 });
 

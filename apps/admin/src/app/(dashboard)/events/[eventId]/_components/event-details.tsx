@@ -194,7 +194,8 @@ function CoverField({
     try {
       await uploadAndAttach(file, {
         contentId: eventId,
-        toastId: `cover-${eventId}`,
+        field: `cover-${eventId}`,
+        aim: "set as the event's cover",
         done: "Cover updated",
         failed: "Couldn't update cover",
         attach: async (asset) => {

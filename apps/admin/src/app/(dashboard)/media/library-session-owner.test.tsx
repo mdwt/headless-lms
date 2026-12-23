@@ -28,6 +28,15 @@ import BuilderLayout from "@/app/(builder)/layout";
 import DashboardLayout from "../layout";
 import { useLibrarySession } from "./library-session-provider";
 
+const OFFER = {
+  id: "o1",
+  name: "cover.png",
+  text: "Not added yet.",
+  closing: "stays in the library.",
+  label: "Check again",
+  isBusy: false,
+  press: () => {},
+};
 const clip = new File(["12345"], "clip.mp4", { type: "video/mp4" });
 
 let root: Root;
@@ -36,16 +45,22 @@ let signals: AbortSignal[];
 function Page() {
   const session = useLibrarySession();
   return (
-    <button type="button" onClick={() => void session.send(clip)}>
-      Send
-    </button>
+    <>
+      <button type="button" onClick={() => void session.send(clip)}>
+        Send
+      </button>
+      <button type="button" onClick={() => session.offer(OFFER)}>
+        Offer
+      </button>
+    </>
   );
 }
 
-const upload = () =>
+const press = (label: string) =>
   act(async () => {
-    [...document.querySelectorAll("button")].find((b) => b.textContent === "Send")!.click();
+    [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click();
   });
+const upload = () => press("Send");
 const tray = () => document.querySelector('[aria-label="Uploads"]')?.textContent ?? null;
 
 beforeEach(() => {
@@ -99,5 +114,25 @@ describe.each([
 
     await upload();
     expect(tray()).toContain("Uploading 1");
+  });
+});
+
+describe("a file that waits to be finished", () => {
+  it("follows the author from the dashboard to the builder and back, and no one else", async () => {
+    const show = async (Layout: typeof DashboardLayout, userId: string) => {
+      signedIn.userId = userId;
+      const layout = await Layout({ children: <Page /> });
+      await act(async () => root.unmount());
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => root.render(layout));
+    };
+    await show(DashboardLayout, "waiting usr_1");
+    await press("Offer");
+    await show(BuilderLayout, "waiting usr_1");
+    expect(tray()).toContain("1 to finish");
+    await show(DashboardLayout, "waiting usr_1");
+    expect(tray()).toContain("Check again");
+    await show(DashboardLayout, "waiting usr_2");
+    expect(tray()).toBeNull();
   });
 });

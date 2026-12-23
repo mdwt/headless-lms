@@ -6,6 +6,7 @@ import type { Asset, ListParams, Paginated, UploadTicket } from "@/lib/api/types
 import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 
 import { keepReadyRows } from "./asset-state";
+import type { Offer } from "./attach-upload";
 import { startPoll } from "./poll";
 import {
   answerOf,
@@ -37,6 +38,7 @@ interface LibraryState {
   rows: Asset[];
   total: number;
   uploads: UploadItem[];
+  offers: Offer[];
   sentElsewhere: number;
   isTrayCollapsed: boolean;
   sent: ReadonlyMap<string, Asset["status"]>;
@@ -78,6 +80,7 @@ export function createLibrarySession(calls: LibraryCalls) {
     rows: [],
     total: 0,
     uploads: [],
+    offers: [],
     sentElsewhere: 0,
     isTrayCollapsed: false,
     sent: new Map(),
@@ -312,6 +315,22 @@ export function createLibrarySession(calls: LibraryCalls) {
     return STOPPED;
   }
 
+  function offer(given: Offer) {
+    const { offers } = state;
+    if (offers.some(({ id }) => id === given.id)) {
+      update({ offers: offers.map((held) => (held.id === given.id ? given : held)) });
+      return;
+    }
+    const others = offers.filter(({ field }) => !field || field !== given.field);
+    update({ offers: [...others, given], isTrayCollapsed: false });
+  }
+
+  function withdraw({ id, field }: Pick<Offer, "id" | "field">) {
+    update({
+      offers: state.offers.filter((held) => held.id !== id && (!field || held.field !== field)),
+    });
+  }
+
   return {
     state: () => state,
     subscribe(notify: () => void) {
@@ -364,6 +383,8 @@ export function createLibrarySession(calls: LibraryCalls) {
     },
     send,
     follow,
+    offer,
+    withdraw,
     dismiss,
   };
 }

@@ -100,7 +100,11 @@ export const backgroundCalls = {
 
 export type SendFile = ReturnType<typeof followedUploads>["uploadToLibrary"];
 
-export function followedUploads(follow: LibrarySession["follow"]) {
+export function followedUploads({
+  follow,
+  offer,
+  withdraw,
+}: Pick<LibrarySession, "follow" | "offer" | "withdraw">) {
   const uploadToLibrary = (
     file: File,
     options: Parameters<typeof sendToLibrary>[1] = {},
@@ -131,6 +135,8 @@ export function followedUploads(follow: LibrarySession["follow"]) {
         send: uploadToLibrary,
         confirm: deps.confirm,
         remove: deps.remove,
+        offer,
+        withdraw,
       }),
   };
 }

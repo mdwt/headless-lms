@@ -273,6 +273,7 @@ export function DownloadAssetsPanel({
     try {
       await uploadAndAttach(file, {
         contentId: downloadId,
+        aim: "added to the download",
         done: "File added",
         failed: "Couldn't add file",
         attach: async (asset) => {

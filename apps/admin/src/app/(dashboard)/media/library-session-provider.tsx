@@ -61,7 +61,7 @@ export function useLibrarySession(): LibrarySession {
 
 export function useUploads() {
   const session = useLibrarySession();
-  return useMemo(() => followedUploads(session.follow), [session]);
+  return useMemo(() => followedUploads(session), [session]);
 }
 
 function Uploads({ session }: { session: LibrarySession }) {
@@ -70,9 +70,11 @@ function Uploads({ session }: { session: LibrarySession }) {
   return (
     <UploadTray
       uploads={state.uploads}
+      offers={state.offers}
       isCollapsed={state.isTrayCollapsed}
       onCollapse={session.collapseTray}
       onDismiss={session.dismiss}
+      onWithdraw={session.withdraw}
     />
   );
 }

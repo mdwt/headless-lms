@@ -141,7 +141,8 @@ function ThumbnailField({
     try {
       await uploadAndAttach(file, {
         contentId: downloadId,
-        toastId: `thumbnail-${downloadId}`,
+        field: `thumbnail-${downloadId}`,
+        aim: "set as the download's thumbnail",
         done: "Thumbnail updated",
         failed: "Couldn't update thumbnail",
         attach: async (asset) => {

@@ -246,6 +246,7 @@ export function EventFilesPanel({
     try {
       await uploadAndAttach(file, {
         contentId: eventId,
+        aim: "added to the event",
         done: "File added",
         failed: "Couldn't add file",
         attach: async (asset) => {
