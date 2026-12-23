@@ -4,8 +4,9 @@ import { useId, type ReactNode, type Ref } from "react";
 import { NumberField } from "@base-ui/react/number-field";
 import { Slider } from "@base-ui/react/slider";
 import { formatNumber } from "@/lib/video-pricing/src/format";
-import { stopAt } from "@/lib/video-pricing/src/scale";
+import { stopAfter, stopAt } from "@/lib/video-pricing/src/scale";
 import { within, type Limit } from "@/lib/video-pricing/src/state";
+import { cn } from "@/lib/utils";
 
 export function NumberInput({
   id,
@@ -14,6 +15,7 @@ export function NumberInput({
   unit,
   limit,
   inputRef,
+  className,
   onChange,
 }: {
   id: string;
@@ -22,6 +24,7 @@ export function NumberInput({
   unit?: string;
   limit: Limit;
   inputRef?: Ref<HTMLInputElement>;
+  className?: string;
   onChange: (value: number) => void;
 }) {
   return (
@@ -40,7 +43,12 @@ export function NumberInput({
         }
       }}
     >
-      <NumberField.Group className="flex h-10 w-34 items-center rounded-[9px] bg-raised pr-3 ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-ring @2xl:h-9">
+      <NumberField.Group
+        className={cn(
+          "flex h-10 w-34 items-center rounded-[9px] bg-raised pr-3 ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-ring @2xl:h-9",
+          className,
+        )}
+      >
         <NumberField.Input
           ref={inputRef}
           aria-describedby={unit ? `${id}-unit` : undefined}
@@ -66,7 +74,7 @@ export function RangeSlider({
   label: string;
   value: number;
   max: number;
-  onChange: (value: number) => void;
+  onChange: (value: number, steps: number | null) => void;
   valueText: (value: number) => string;
 }) {
   return (
@@ -77,9 +85,15 @@ export function RangeSlider({
       step={1}
       largeStep={5}
       thumbAlignment="edge"
-      onValueChange={(next) => onChange(Math.round(next))}
+      onValueChange={(next, { reason, event }) => {
+        const position = Math.round(next);
+        const stepped =
+          reason === "input-change" ||
+          (reason === "keyboard" && !["Home", "End"].includes((event as KeyboardEvent).key));
+        onChange(position, stepped ? position - Math.round(value) || null : null);
+      }}
     >
-      <Slider.Control className="flex h-8 w-full touch-none items-center select-none @2xl:h-6">
+      <Slider.Control className="flex h-11 w-full touch-none items-center select-none @2xl:h-6 @2xl:pointer-coarse:h-11">
         <Slider.Track className="h-1 w-full rounded-full bg-line-strong">
           <Slider.Indicator className="rounded-full bg-foreground" />
           <Slider.Thumb
@@ -126,12 +140,14 @@ export function QuantityField({
           onChange={onChange}
         />
       </div>
-      <div className="mt-1.5">
+      <div className="@2xl:mt-1.5 @2xl:pointer-coarse:mt-0">
         <RangeSlider
           label={label}
           value={stopAt(value, stops)}
           max={stops.length - 1}
-          onChange={(index) => onChange(stops[index])}
+          onChange={(index, steps) =>
+            onChange(steps === null ? stops[index] : stopAfter(value, stops, steps))
+          }
           valueText={(position) => {
             const shown =
               stopAt(value, stops) === position ? value : (stops[Math.round(position)] ?? value);
@@ -154,7 +170,7 @@ export function FieldGroup({
 }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-3.5">
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-2 @2xl:gap-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <p id={id} className="text-[15px] font-semibold text-foreground">
           {title}

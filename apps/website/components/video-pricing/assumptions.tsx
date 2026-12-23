@@ -4,8 +4,9 @@ import { useId, useRef } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NumberInput, RangeSlider } from "./fields";
 import { formatNumber } from "@/lib/video-pricing/src/format";
+import { NumberInput, RangeSlider } from "./fields";
+import { HIT_AREA } from "./hit-area";
 import {
   LIMITS,
   NEW_MINUTES_PERCENT,
@@ -97,7 +98,10 @@ export function Assumptions({
                     newMinutes.current?.focus();
                     onChange({ ...state, newMinutes: { from: "library" } });
                   }}
-                  className="cursor-pointer rounded-[4px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={cn(
+                    HIT_AREA,
+                    "cursor-pointer rounded-[4px] font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  )}
                 >
                   Use {NEW_MINUTES_PERCENT}% of the library
                 </button>
@@ -132,6 +136,7 @@ export function Assumptions({
             <div className="mt-2 flex flex-col gap-2">
               <ShareSlider
                 label="Southeast Asia"
+                name="viewers-southeast-asia"
                 share={viewers.southeastAsia}
                 onChange={(southeastAsia) =>
                   onChange({
@@ -143,6 +148,7 @@ export function Assumptions({
               />
               <ShareSlider
                 label="South America"
+                name="viewers-south-america"
                 share={viewers.southAmerica}
                 onChange={(southAmerica) =>
                   onChange({
@@ -196,26 +202,43 @@ export function Assumptions({
 
 function ShareSlider({
   label,
+  name,
   share,
   onChange,
 }: {
   label: string;
+  name: string;
   share: number;
   onChange: (share: number) => void;
 }) {
+  const id = useId();
   return (
-    <div className="grid grid-cols-[7.5rem_1fr_2.75rem] items-center gap-3 text-[14px] text-body @2xl:text-[13.5px]">
-      <span aria-hidden="true">{label}</span>
-      <RangeSlider
-        label={`Viewers in ${label}`}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 @md:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
+      <label htmlFor={id} className="text-[15px] text-body @2xl:text-[13.5px]">
+        {label}
+      </label>
+      <NumberInput
+        id={id}
+        name={name}
         value={share}
-        max={100}
-        onChange={onChange}
-        valueText={(value) => `${value}%`}
+        unit="%"
+        limit={LIMITS.share}
+        className="w-20"
+        onChange={(next) => {
+          if (next !== share) {
+            onChange(next);
+          }
+        }}
       />
-      <span aria-hidden="true" className="text-right font-medium text-foreground tabular-nums">
-        {share}%
-      </span>
+      <div className="col-span-2 @md:col-span-1 @md:col-start-2 @md:row-start-1">
+        <RangeSlider
+          label={`Viewers in ${label}`}
+          value={share}
+          max={100}
+          onChange={onChange}
+          valueText={(value) => `${value}%`}
+        />
+      </div>
     </div>
   );
 }
