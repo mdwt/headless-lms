@@ -12,6 +12,7 @@ import { cn } from "../lib/utils";
 
 import { Caption, CaptionTextarea } from "./caption";
 import { MediaToolbar } from "./media-toolbar";
+import { deleteVideoBlock, pasteAtVideoBlock } from "./media-video-editing";
 import { MediaVideoPlayer } from "./media-video-player";
 import { mediaResizeHandleVariants, Resizable, ResizeHandle } from "./resize-handle";
 
@@ -95,12 +96,29 @@ export const MediaVideoElement = withHOC(
 
               {/* TODO: Lazy load */}
               {typeof assetId === "string" && isEditorMounted && (
-                <MediaVideoPlayer
-                  assetId={assetId}
-                  delivery={delivery}
-                  name={name}
-                  url={unsafeUrl}
-                />
+                <div
+                  onKeyDown={(event) => {
+                    if (readOnly || !event.currentTarget.contains(event.target as Node)) return;
+                    if (deleteVideoBlock(props.editor, props.element, event.key)) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }
+                  }}
+                  onPaste={(event) => {
+                    if (readOnly || !event.currentTarget.contains(event.target as Node)) return;
+                    if (pasteAtVideoBlock(props.editor, props.element, event.clipboardData)) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }
+                  }}
+                >
+                  <MediaVideoPlayer
+                    assetId={assetId}
+                    delivery={delivery}
+                    name={name}
+                    url={unsafeUrl}
+                  />
+                </div>
               )}
 
               {isUpload && typeof assetId !== "string" && isEditorMounted && (
