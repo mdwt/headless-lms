@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react";
 import { unstable_rethrow } from "next/navigation";
 
 import type { Asset } from "@/lib/api/types";
@@ -56,10 +55,4 @@ export function startDownload(url: string): void {
   frame.src = url;
   document.body.append(frame);
   setTimeout(() => frame.remove(), DOWNLOAD_STARTED_AFTER);
-}
-
-export function downloadInPlace(event: MouseEvent<HTMLAnchorElement>): void {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  startDownload(event.currentTarget.href);
 }

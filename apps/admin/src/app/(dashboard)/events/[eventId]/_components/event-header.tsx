@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition, type MouseEvent } from "react";
 import Link from "@/components/ui/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { CalendarPlus, ChevronLeft } from "lucide-react";
@@ -9,17 +9,18 @@ import { toast } from "sonner";
 import { EventStatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { UNREACHABLE } from "@/lib/api/refusal";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { EventItem } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
+import { isPlainClick, saveFile } from "@/lib/save-file";
 
 import {
   cancelEventAction,
   deleteEventAndRedirectAction,
+  eventCalendarAction,
   setEventPublishedAction,
 } from "../../actions";
-import { downloadInPlace } from "../../../media/asset-link";
 import { formatEventDate, hasEnded } from "../../_lib/event-time";
 import { EventTabsNav } from "./event-tabs-nav";
 
@@ -58,6 +59,28 @@ export function EventHeader({
   const canceled = event.status === "canceled";
   const canRun = permissions.has("events:write", event.id) && !canceled;
   const canDelete = permissions.has("events:delete", event.id);
+
+  const isReadingCalendar = useRef(false);
+
+  async function onCalendarClick(click: MouseEvent) {
+    if (!isPlainClick(click)) return;
+    click.preventDefault();
+    if (isReadingCalendar.current) return;
+    isReadingCalendar.current = true;
+    try {
+      const calendar = await eventCalendarAction(event.id);
+      if (isRefusal(calendar)) {
+        toast.error("Couldn't download the calendar file", { description: calendar.refused });
+        return;
+      }
+      saveFile(`${event.id}.ics`, new Blob([calendar.text], { type: "text/calendar" }));
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't download the calendar file", { description: UNREACHABLE });
+    } finally {
+      isReadingCalendar.current = false;
+    }
+  }
 
   function onTogglePublish() {
     const next = event.status === "published" ? "draft" : "published";
@@ -142,7 +165,7 @@ export function EventHeader({
             <a
               href={`${API_URL}/api/events/${event.id}/calendar`}
               download
-              onClick={downloadInPlace}
+              onClick={onCalendarClick}
             >
               <CalendarPlus />
               Calendar file

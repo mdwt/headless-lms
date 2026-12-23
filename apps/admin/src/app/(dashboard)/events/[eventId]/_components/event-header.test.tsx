@@ -6,9 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PermissionsProvider } from "@/lib/auth/permissions-context";
 import type { EventItem } from "@/lib/api/types";
 
-vi.mock("../../actions", () => ({}));
+const eventCalendarAction = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("../../actions", () => ({ eventCalendarAction }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
+  unstable_rethrow: () => undefined,
   usePathname: () => "/events/evt_1",
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -27,6 +31,10 @@ const event = {
 
 let root: Root;
 
+const CALENDAR = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
+let saved: { name: string; href: string; isInPage: boolean }[];
+let blobs: Blob[];
+
 const link = () => document.querySelector<HTMLAnchorElement>("a[download]")!;
 const click = (init: MouseEventInit = {}) => {
   const press = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
@@ -37,10 +45,27 @@ const click = (init: MouseEventInit = {}) => {
   };
   window.addEventListener("click", stay, { once: true });
   link().dispatchEvent(press);
+  window.removeEventListener("click", stay);
   return isLeft;
 };
 
 beforeEach(async () => {
+  vi.clearAllMocks();
+  eventCalendarAction.mockResolvedValue({ text: CALENDAR });
+  saved = [];
+  blobs = [];
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: (blob: Blob) => `blob:test/${blobs.push(blob)}`,
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push({ name: this.download, href: this.href, isInPage: this.isConnected });
+  });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () =>
@@ -56,19 +81,53 @@ afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("the calendar file of an event", () => {
-  it("is downloaded in a hidden frame, so the page is not left", () => {
+  it("is read with the author's session and saved from the page, without a frame", async () => {
     expect(click()).toBe(false);
-    const frame = document.querySelector("iframe")!;
-    expect(frame.hidden).toBe(true);
-    expect(frame.src).toBe(link().href);
-    expect(frame.src).toMatch(/\/api\/events\/evt_1\/calendar$/);
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(eventCalendarAction.mock.calls).toEqual([["evt_1"]]);
+    expect(saved).toEqual([{ name: "evt_1.ics", href: "blob:test/1", isInPage: true }]);
+    expect(blobs[0]!.type).toBe("text/calendar");
+    expect(blobs[0]!.size).toBe(CALENDAR.length);
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(document.querySelectorAll("a[download]")).toHaveLength(1);
   });
 
-  it("is left to the browser when a key asks for another tab", () => {
-    expect(click({ ctrlKey: true })).toBe(true);
-    expect(document.querySelector("iframe")).toBeNull();
+  it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
+    "is left to the browser when %s is held",
+    (key) => {
+      expect(click({ [key]: true })).toBe(true);
+      expect(eventCalendarAction).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is read once for two presses in a row", async () => {
+    click();
+    click();
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(eventCalendarAction).toHaveBeenCalledTimes(1);
+    click();
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+  });
+
+  it.each([
+    ["refused", async () => ({ refused: "Event not found", status: 404 }), "Event not found"],
+    [
+      "lost",
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "We couldn't reach the server. Try again in a moment.",
+    ],
+  ])("says why nothing was saved when the read is %s", async (_, answer, description) => {
+    eventCalendarAction.mockImplementation(answer);
+    expect(click()).toBe(false);
+    await vi.waitFor(() =>
+      expect(toast.error.mock.calls).toEqual([
+        ["Couldn't download the calendar file", { description }],
+      ]),
+    );
+    expect(saved).toEqual([]);
   });
 });
