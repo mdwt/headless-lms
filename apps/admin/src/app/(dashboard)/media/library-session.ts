@@ -91,7 +91,12 @@ export function createLibrarySession(calls: LibraryCalls) {
   const listeners = new Set<() => void>();
   const running = new Map<string, { controller: AbortController; done?: Promise<void> }>();
   const elsewhere = new Map<AbortController, Promise<unknown>>();
-  let reopened = Promise.withResolvers<void>();
+  let openAgain = () => {};
+  const untilOpenAgain = () =>
+    new Promise<void>((resolve) => {
+      openAgain = resolve;
+    });
+  let reopened = untilOpenAgain();
   const sentAt = new Map<string, number>();
 
   function update(patch: Partial<LibraryState>) {
@@ -285,7 +290,7 @@ export function createLibrarySession(calls: LibraryCalls) {
   async function follow(
     send: (options: { signal: AbortSignal; onSent: () => void }) => Promise<Asset | Refusal>,
   ): Promise<Asset | Refusal> {
-    const { promise: isOpenAgain } = reopened;
+    const isOpenAgain = reopened;
     const controller = new AbortController();
     const { signal } = controller;
     const count = () => update({ sentElsewhere: elsewhere.size });
@@ -351,8 +356,8 @@ export function createLibrarySession(calls: LibraryCalls) {
       await Promise.allSettled(stopped);
     },
     reopen() {
-      reopened.resolve();
-      reopened = Promise.withResolvers();
+      openAgain();
+      reopened = untilOpenAgain();
     },
     collapseTray(isTrayCollapsed: boolean) {
       update({ isTrayCollapsed });

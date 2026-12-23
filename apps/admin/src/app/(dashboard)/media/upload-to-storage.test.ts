@@ -143,6 +143,22 @@ describe("a file sent from a page", () => {
     expect(session.state().sentElsewhere).toBe(0);
   });
 
+  it("is stopped and answered in a browser without Promise.withResolvers", async () => {
+    sending();
+    const { withResolvers } = Promise;
+    Object.assign(Promise, { withResolvers: undefined });
+    try {
+      const { session, uploadToLibrary } = page();
+      const sent = uploadToLibrary(file);
+      await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+      await session.close();
+      session.reopen();
+      await expect(sent).resolves.toHaveProperty("refused");
+    } finally {
+      Object.assign(Promise, { withResolvers });
+    }
+  });
+
   it.each(["uploadToLibrary", "uploadAndAttach"] as const)(
     "is known to the session through %s, and its asset is removed when the session closes",
     async (name) => {
