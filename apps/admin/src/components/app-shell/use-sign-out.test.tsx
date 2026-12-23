@@ -142,6 +142,20 @@ describe("signing out", () => {
     );
   });
 
+  it.each([
+    [["Send"], "Stopping the upload and signing out."],
+    [["Send", "Send a cover"], "Stopping 2 uploads and signing out."],
+  ])("says from the press to the login page that it stops %j", async (sends, text) => {
+    for (const label of sends) await press(label);
+    await press("Leave");
+    await press("Sign out", dialog()!);
+    expect(dialog()!.textContent).toContain(text);
+    await vi.waitFor(() => expect(steps).toContain("/login"));
+    await act(async () => {});
+    expect(dialog()!.textContent).toContain(text);
+    expect(dialog()!.textContent).not.toContain("finished");
+  });
+
   it("warns before the tab closes while a page sends a file, and not after", async () => {
     const isWarned = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     expect(isWarned()).toBe(false);

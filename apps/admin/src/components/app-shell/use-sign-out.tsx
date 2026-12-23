@@ -15,16 +15,24 @@ function warningFor(sending: number): string {
     : `${sending} files are still uploading. Signing out stops the uploads, and you will need to upload the files again.`;
 }
 
+function leavingWith(stopping: number): string {
+  if (stopping === 0) return "Signing out.";
+  return stopping === 1
+    ? "Stopping the upload and signing out."
+    : `Stopping ${stopping} uploads and signing out.`;
+}
+
 export function useSignOut(): { ask: () => void; pending: boolean; dialog: ReactNode } {
   const router = useRouter();
   const session = useLibrarySession();
   const count = () => countSending(session.state());
   const sending = useSyncExternalStore(session.subscribe, count, count);
   const [confirming, setConfirming] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [stopping, setStopping] = useState<number | null>(null);
+  const pending = stopping !== null;
 
   async function leave() {
-    setPending(true);
+    setStopping(count());
     await session.close();
     await signOut();
     router.replace("/login");
@@ -38,7 +46,7 @@ export function useSignOut(): { ask: () => void; pending: boolean; dialog: React
         open={confirming}
         onOpenChange={setConfirming}
         title="Sign out"
-        description={warningFor(sending)}
+        description={pending ? leavingWith(stopping) : warningFor(sending)}
         confirmLabel="Sign out"
         pending={pending}
         onConfirm={() => void leave()}
