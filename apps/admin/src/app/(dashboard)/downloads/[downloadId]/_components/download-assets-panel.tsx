@@ -41,7 +41,7 @@ import { formatBytes } from "@/lib/format";
 import type { DownloadAsset } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { uploadToLibrary } from "../../../media/upload-to-storage";
+import { uploadAndAttach } from "../../../media/upload-to-storage";
 import {
   addDownloadAssetAction,
   removeDownloadAssetAction,
@@ -268,21 +268,17 @@ export function DownloadAssetsPanel({
   async function onFileSelected(file: File) {
     setAdding(true);
     try {
-      const confirmed = await uploadToLibrary(file, { contentId: downloadId });
-      if (isRefusal(confirmed)) {
-        toast.error("Couldn't add file", { description: confirmed.refused });
-        return;
-      }
-      const updated = await addDownloadAssetAction(downloadId, confirmed.id);
-      if (isRefusal(updated)) {
-        toast.error("Couldn't add file", { description: updated.refused });
-        return;
-      }
-      setAssets(updated);
-      toast.success("File added");
-    } catch (e) {
-      unstable_rethrow(e);
-      toast.error("Couldn't add file", { description: UNREACHABLE });
+      await uploadAndAttach(file, {
+        contentId: downloadId,
+        done: "File added",
+        failed: "Couldn't add file",
+        attach: async (asset) => {
+          const updated = await addDownloadAssetAction(downloadId, asset.id);
+          if (isRefusal(updated)) return updated;
+          setAssets(updated);
+          return null;
+        },
+      });
     } finally {
       setAdding(false);
     }

@@ -18,6 +18,7 @@ import {
   getAssetAction,
   requestUploadAction,
 } from "./actions";
+import { attachUpload, type Attachment } from "./attach-upload";
 import { sendToLibrary, waitForVideo, type UploadFlowDeps } from "./upload-flow";
 
 /**
@@ -85,6 +86,14 @@ export function uploadToLibrary(
   options: Parameters<typeof sendToLibrary>[1] = {},
 ): Promise<Asset | Refusal> {
   return sendToLibrary(file, options, deps);
+}
+
+export function uploadAndAttach(file: File, attachment: Attachment): Promise<void> {
+  return attachUpload(file, attachment, {
+    send: uploadToLibrary,
+    confirm: deps.confirm,
+    remove: deps.remove,
+  });
 }
 
 export function waitUntilReady(

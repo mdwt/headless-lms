@@ -17,7 +17,7 @@ import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { useResetWhen } from "@/lib/use-reset-form";
 import type { Download } from "@/lib/api/types";
 
-import { uploadToLibrary } from "../../../media/upload-to-storage";
+import { uploadAndAttach } from "../../../media/upload-to-storage";
 import { updateDownloadAction } from "../../actions";
 
 const schema = z.object({
@@ -138,24 +138,21 @@ function ThumbnailField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const asset = await uploadToLibrary(file, { contentId: downloadId });
-      if (isRefusal(asset)) {
-        toast.error("Couldn't update thumbnail", { description: asset.refused });
-        return;
-      }
-      // Thumbnail-only patch: omit every other field so a concurrent edit to
-      // the title/category/description elsewhere isn't clobbered.
-      const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: asset.id });
-      if (isRefusal(saved)) {
-        toast.error("Couldn't update thumbnail", { description: saved.refused });
-        return;
-      }
-      setUploadedUrl(asset.url);
-      toast.success("Thumbnail updated");
-      router.refresh();
-    } catch (e) {
-      unstable_rethrow(e);
-      toast.error("Couldn't update thumbnail", { description: UNREACHABLE });
+      await uploadAndAttach(file, {
+        contentId: downloadId,
+        toastId: `thumbnail-${downloadId}`,
+        done: "Thumbnail updated",
+        failed: "Couldn't update thumbnail",
+        attach: async (asset) => {
+          // Thumbnail-only patch: omit every other field so a concurrent edit to
+          // the title/category/description elsewhere isn't clobbered.
+          const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: asset.id });
+          if (isRefusal(saved)) return saved;
+          setUploadedUrl(asset.url);
+          router.refresh();
+          return null;
+        },
+      });
     } finally {
       setUploading(false);
     }
