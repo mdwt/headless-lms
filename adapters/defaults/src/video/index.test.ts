@@ -55,6 +55,7 @@ function harness(): VideoHostContractHarness {
       receiveUpload: (key) => upload(objects, key),
       finishProcessing: () => undefined,
       failProcessing: () => undefined,
+      holds: (key) => objects.has(key),
       calls,
     },
     expects: { delivery: "file", processes: false, downloadable: true, replacesKey: false },
@@ -145,6 +146,16 @@ describe("StorageVideoHost", () => {
       expiresInSeconds: 21600,
       downloadFilename: "lesson-1.mp4",
     });
+  });
+
+  it("remove deletes the object from storage", async () => {
+    const { host, storage, objects } = setup();
+    upload(objects, KEY);
+
+    await host.remove(KEY);
+
+    expect(objects.has(KEY)).toBe(false);
+    expect(storage.remove).toHaveBeenCalledWith(KEY);
   });
 
   it("has no notification, check or usage", () => {
