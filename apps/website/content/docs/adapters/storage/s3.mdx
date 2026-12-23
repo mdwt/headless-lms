@@ -90,26 +90,28 @@ Without CloudFront, a private file's link is a presigned S3 link. With it, the l
 4. On the default behavior, restrict viewer access to the key group. Use a cache policy whose cache key holds only the query strings `response-content-disposition` and `response-cache-control`, and the managed `CORS-S3Origin` origin request policy.
 5. Set `STORAGE_CLOUDFRONT_URL` to the distribution's domain or your alias, `STORAGE_CLOUDFRONT_KEY_PAIR_ID` to the public key's id and `STORAGE_CLOUDFRONT_PRIVATE_KEY` to the private key. `STORAGE_PUBLIC_URL` defaults to the CloudFront URL.
 
+   The private key must be an RSA 2048 or ECDSA P-256 (`prime256v1`) key in PEM, not base64-encoded, with real line breaks or `\n` in their place. The URLs must be full `http` or `https` URLs, and so must `STORAGE_ENDPOINT` when you set it. The API refuses to start with any other key or URL.
+
 Every private file is served with `Cache-Control: public, max-age=31536000, immutable`: an asset's bytes never change under its key.
 
 ## Environment variables
 
 These are the variables the reference installation (`apps/api`) maps to the adapter's config, with `STORAGE_ADAPTER=s3`. Values are trimmed, an empty value counts as unset, and a missing or invalid one stops the server at startup with the variable's name. `STORAGE_PORT` and `STORAGE_USE_SSL` are not read.
 
-| Variable                         | Required | Maps to                 | Notes                                                                                                     |
-| -------------------------------- | -------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `STORAGE_ADAPTER`                | yes      |                         | `s3`. The default is `minio`.                                                                             |
-| `STORAGE_REGION`                 | yes      | `region`                | The bucket's region.                                                                                      |
-| `STORAGE_BUCKET`                 | yes      | `bucket`                | Must exist.                                                                                               |
-| `STORAGE_ACCESS_KEY`             | no       | `accessKeyId`           | Set both keys or neither. Neither means the default AWS credential chain.                                 |
-| `STORAGE_SECRET_KEY`             | no       | `secretAccessKey`       | See above.                                                                                                |
-| `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                              |
-| `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                                     |
-| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.                   |
-| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`, a full `http` or `https` URL. Required unless `STORAGE_CLOUDFRONT_URL` is set. |
-| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.     |
-| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                             |
-| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | PEM private key, not base64-encoded, with its line breaks or `\n` in their place.                         |
+| Variable                         | Required | Maps to                 | Notes                                                                                                              |
+| -------------------------------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `STORAGE_ADAPTER`                | yes      |                         | `s3`. The default is `minio`.                                                                                      |
+| `STORAGE_REGION`                 | yes      | `region`                | The bucket's region.                                                                                               |
+| `STORAGE_BUCKET`                 | yes      | `bucket`                | Must exist.                                                                                                        |
+| `STORAGE_ACCESS_KEY`             | no       | `accessKeyId`           | Set both keys or neither. Neither means the default AWS credential chain.                                          |
+| `STORAGE_SECRET_KEY`             | no       | `secretAccessKey`       | See above.                                                                                                         |
+| `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                                       |
+| `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                                              |
+| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.                            |
+| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`, a full `http` or `https` URL. Required unless `STORAGE_CLOUDFRONT_URL` is set.          |
+| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.              |
+| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                                      |
+| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | RSA 2048 or ECDSA P-256 private key in PEM, with real line breaks or `\n`. Any other key stops the API at startup. |
 
 ## S3-compatible stores
 
