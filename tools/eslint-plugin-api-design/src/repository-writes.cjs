@@ -117,6 +117,7 @@ const READS = [
   "subscriptionsOfItem",
   "topicsInUse",
   "unreadSubjectIds",
+  "videoUsageByOrg",
 ];
 
 const WRITES = [
@@ -170,6 +171,7 @@ const WRITES = [
   "insertPostFlag",
   "insertRun",
   "insertSpaceMember",
+  "insertUsageReport",
   "insertUser",
   "joinChat",
   "lock",

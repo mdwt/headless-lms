@@ -3,6 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { ConflictError } from "@headless-lms/core/shared/errors";
 import { genId, prefixId } from "@headless-lms/core/shared/id";
+import type { AssetUsageReport } from "@headless-lms/core/assets";
 import type { Asset } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAssetsRepository } from "./assets.js";
@@ -415,6 +416,99 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
 
       expect(await repo.findByHostKey("mux", key)).toEqual(row);
       expect(await repo.findByHostKey("cloudflare", key)).toBeNull();
+    });
+
+    describe("usage", () => {
+      function report(over: Partial<AssetUsageReport> = {}): AssetUsageReport {
+        return {
+          orgId: org,
+          host: prefixId("cloudflare"),
+          day: "2026-12-23",
+          videos: 1,
+          storedSeconds: 780.5,
+          storedBytes: 1503238553,
+          provider: { deliveredSeconds: 600, storedSeconds: 0, storedBytes: null },
+          ...over,
+        };
+      }
+
+      async function saved(host: string) {
+        const { rows } = await pool.query(
+          `select org_id, day::text, videos, stored_seconds, stored_bytes::text,
+             provider_delivered_seconds, provider_stored_seconds, provider_stored_bytes
+           from asset_usage_reports where host = $1 order by org_id, day`,
+          [host],
+        );
+        return rows;
+      }
+
+      it("videoUsageByOrg sums the ready library videos of each org on one host", async () => {
+        const host = prefixId("cloudflare");
+        const ready = { host, status: "ready", size: 3_000_000_000 } as const;
+        await video({ ...ready, durationSeconds: 780.5 });
+        await video({ ...ready, durationSeconds: 60 });
+        await video({ ...ready, orgId: otherOrg, durationSeconds: null });
+        await video({ ...ready, status: "processing", durationSeconds: 60 });
+        await video({ ...ready, status: "failed", durationSeconds: 60 });
+        await video({ ...ready, kind: "image", durationSeconds: 60 });
+        await video({ ...ready, source: "member", durationSeconds: 60 });
+        await video({ ...ready, host: prefixId("mux"), durationSeconds: 60 });
+
+        const usage = await repo.videoUsageByOrg(host);
+
+        expect(usage).toHaveLength(2);
+        expect(usage).toEqual(
+          expect.arrayContaining([
+            { orgId: org, videos: 2, storedSeconds: 840.5, storedBytes: 6_000_000_000 },
+            { orgId: otherOrg, videos: 1, storedSeconds: 0, storedBytes: 3_000_000_000 },
+          ]),
+        );
+      });
+
+      it("videoUsageByOrg is one statement", async () => {
+        const { repo: recorder, statements } = repoWith();
+        expect(await recorder.videoUsageByOrg("cloudflare")).toEqual([]);
+        expect(statements).toHaveLength(1);
+      });
+
+      it("insertUsageReport inserts once per org, host and day", async () => {
+        const first = report();
+        const row = {
+          org_id: org,
+          day: "2026-12-23",
+          videos: 1,
+          stored_seconds: 780.5,
+          stored_bytes: "1503238553",
+          provider_delivered_seconds: 600,
+          provider_stored_seconds: 0,
+          provider_stored_bytes: null,
+        };
+
+        expect(await repo.insertUsageReport(first)).toBe(true);
+        expect(await repo.insertUsageReport({ ...first, videos: 9, storedBytes: 9 })).toBe(false);
+        expect(await saved(first.host)).toEqual([row]);
+
+        expect(await repo.insertUsageReport({ ...first, day: "2026-12-24" })).toBe(true);
+        expect(await repo.insertUsageReport({ ...first, host: prefixId("mux") })).toBe(true);
+        expect(await saved(first.host)).toEqual([row, { ...row, day: "2026-12-24" }]);
+      });
+
+      it("usage reports go when the organization is deleted", async () => {
+        const leaving = genId("organization");
+        await pool.query(
+          `insert into organizations (id, name, slug, created_by)
+           select $1, 'Greek in 90 Days', $1, created_by from organizations where id = $2`,
+          [leaving, org],
+        );
+        const kept = report();
+        await repo.insertUsageReport(kept);
+        await repo.insertUsageReport({ ...kept, orgId: leaving });
+        expect(await saved(kept.host)).toHaveLength(2);
+
+        await pool.query("delete from organizations where id = $1", [leaving]);
+
+        expect((await saved(kept.host)).map(({ org_id }) => org_id)).toEqual([org]);
+      });
     });
   });
 });

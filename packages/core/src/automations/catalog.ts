@@ -713,6 +713,12 @@ const TRIGGERS: CatalogTrigger[] = [
     category: 'Assets',
     description: 'an asset was deleted',
   },
+  {
+    event: assetEvents.assetUsageReported,
+    label: 'Video usage reported',
+    category: 'Assets',
+    description: "a day's video usage on one host was reported",
+  },
 ];
 
 export function catalogTriggers(): Omit<AvailableTriggers['triggers'][number], 'emailTemplates'>[] {

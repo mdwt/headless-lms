@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
-import type { AssetsRepository } from "@headless-lms/core/assets";
+import type { AssetsRepository, AssetUsageReport, OrgVideoUsage } from "@headless-lms/core/assets";
 import type { Asset, AssetKind, AssetSource, AssetStatus, Logger } from "@headless-lms/core/types";
-import { assets } from "../schema/assets.js";
+import { assets, assetUsageReports } from "../schema/assets.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { DbExecutor } from "../client.js";
 import { ConflictError } from "@headless-lms/core/shared/errors";
@@ -296,6 +296,42 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .where(and(eq(assets.host, host), eq(assets.key, key)))
       .limit(1);
     return row ? toAsset(row) : null;
+  }
+
+  videoUsageByOrg(host: string): Promise<OrgVideoUsage[]> {
+    return this.db
+      .select({
+        orgId: assets.orgId,
+        videos: count(),
+        storedSeconds: sql`coalesce(sum(${assets.durationSeconds}), 0)`.mapWith(Number),
+        storedBytes: sql`sum(${assets.size})`.mapWith(Number),
+      })
+      .from(assets)
+      .where(
+        and(
+          eq(assets.host, host),
+          eq(assets.kind, "video"),
+          eq(assets.source, "library"),
+          eq(assets.status, "ready"),
+        ),
+      )
+      .groupBy(assets.orgId)
+      .orderBy(asc(assets.orgId));
+  }
+
+  async insertUsageReport(report: AssetUsageReport): Promise<boolean> {
+    const { provider, ...stored } = report;
+    const rows = await this.db
+      .insert(assetUsageReports)
+      .values({
+        ...stored,
+        providerDeliveredSeconds: provider.deliveredSeconds,
+        providerStoredSeconds: provider.storedSeconds,
+        providerStoredBytes: provider.storedBytes,
+      })
+      .onConflictDoNothing()
+      .returning({ orgId: assetUsageReports.orgId });
+    return rows.length > 0;
   }
 }
 translateDbErrors(DrizzleAssetsRepository);

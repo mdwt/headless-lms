@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assetSchema } from '../types/schemas/index.js';
+import { assetSchema, assetUsageReportSchema } from '../types/schemas/index.js';
 import { defineEvent, type EventOf, type EventOfValues } from '../shared/ports.js';
 
 const publicAsset = assetSchema
@@ -68,6 +68,12 @@ export const assetEvents = {
     data: assetSchema,
     publicData: publicAsset,
   }),
+  assetUsageReported: defineEvent({
+    type: 'asset.usage.reported',
+    version: 1,
+    data: assetUsageReportSchema,
+    publicData: assetUsageReportSchema,
+  }),
 };
 
 export type AssetCreated = EventOf<typeof assetEvents.assetCreated>;
@@ -76,4 +82,5 @@ export type AssetProcessingProgressed = EventOf<typeof assetEvents.assetProcessi
 export type AssetReady = EventOf<typeof assetEvents.assetReady>;
 export type AssetFailed = EventOf<typeof assetEvents.assetFailed>;
 export type AssetDeleted = EventOf<typeof assetEvents.assetDeleted>;
+export type AssetUsageReported = EventOf<typeof assetEvents.assetUsageReported>;
 export type AssetEvent = EventOfValues<typeof assetEvents>;

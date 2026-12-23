@@ -23,7 +23,7 @@ import {
   UnavailableError,
 } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
-import type { AssetUse, ContentType } from '../types/index.js';
+import type { AssetUse, ContentType, VideoUsage } from '../types/index.js';
 
 const ITEMS: Record<string, ContentType> = {
   crs_1: 'course',
@@ -211,6 +211,8 @@ function fakeRepo(referenced: Set<string> = new Set()) {
       const asset = assets.find((a) => a.host === host && a.key === key);
       return asset ? { ...asset } : null;
     }),
+    videoUsageByOrg: vi.fn(async () => []),
+    insertUsageReport: vi.fn(async () => true),
   };
   const content = {
     contentTypeOf: async (_orgId: string, contentId: string) => ITEMS[contentId] ?? null,
@@ -2571,6 +2573,300 @@ describe('library videos and their hosts', () => {
         expect(cloudflare.status).not.toHaveBeenCalled();
         expect(entries).toEqual([]);
       });
+    });
+  });
+
+  describe('reporting usage', () => {
+    const RUN = new Date('2026-12-24T14:00:00Z');
+    const DAY = 24 * 60 * 60 * 1000;
+    const UNREAD: VideoUsage = { deliveredSeconds: null, storedSeconds: null, storedBytes: null };
+    const sums = (orgId: string) => ({
+      orgId,
+      videos: 1,
+      storedSeconds: 780,
+      storedBytes: 1503238553,
+    });
+
+    function reporting(onHost: Record<string, string[]> = { cloudflare: ['org_1', 'org_2'] }) {
+      const { logger, entries } = createCapturingLogger();
+      const { repo } = fakeRepo();
+      vi.mocked(repo.videoUsageByOrg).mockImplementation(async (host) =>
+        (onHost[host] ?? []).map(sums),
+      );
+      const { uow, appended } = fakeUow(repo);
+      const run = vi.spyOn(uow, 'run');
+      const usage = vi.fn<NonNullable<VideoHost['usage']>>(async () => ({}));
+      const cloudflare = { ...cloudflareHost(), usage };
+      const { svc } = service({
+        repo,
+        uow,
+        hosts: [storageHost(fakeStorage()), cloudflare],
+        activeHost: 'cloudflare',
+        logger,
+      });
+      const reports = () => appended.map(({ type, data }) => ({ type, data }));
+      return { svc, repo, run, usage, reports, entries };
+    }
+
+    const reported = (orgId: string, host: string, provider: VideoUsage = UNREAD) => ({
+      type: 'asset.usage.reported',
+      data: { ...sums(orgId), host, day: '2026-12-23', provider },
+    });
+
+    it('reports the UTC day before the run', async () => {
+      const { svc, usage, reports } = reporting();
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 2, failed: 0 });
+
+      expect(usage.mock.calls).toEqual([
+        [
+          {
+            orgIds: ['org_1', 'org_2'],
+            from: new Date('2026-12-23T00:00:00.000Z'),
+            to: new Date('2026-12-24T00:00:00.000Z'),
+          },
+        ],
+      ]);
+      expect(reports().map(({ data }) => (data as { day: string }).day)).toEqual([
+        '2026-12-23',
+        '2026-12-23',
+      ]);
+    });
+
+    it('emits one asset.usage.reported per org and host with the LMS figures', async () => {
+      const { svc, repo, reports } = reporting({
+        cloudflare: ['org_1', 'org_2'],
+        storage: ['org_1'],
+      });
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 3, failed: 0 });
+
+      const expected = [
+        reported('org_1', 'cloudflare'),
+        reported('org_2', 'cloudflare'),
+        reported('org_1', 'storage'),
+      ];
+      expect(reports()).toHaveLength(3);
+      expect(reports()).toEqual(expect.arrayContaining(expected));
+      const saved = vi.mocked(repo.insertUsageReport).mock.calls.map(([report]) => report);
+      expect(saved).toHaveLength(3);
+      expect(saved).toEqual(expect.arrayContaining(expected.map(({ data }) => data)));
+    });
+
+    it("carries the provider's figures", async () => {
+      const { svc, usage, reports } = reporting({ cloudflare: ['org_1'] });
+      const provider = { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null };
+      usage.mockResolvedValue({ org_1: provider });
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(reports()).toEqual([reported('org_1', 'cloudflare', provider)]);
+    });
+
+    it('a figure of zero stays zero and a figure the host could not read stays null', async () => {
+      const { svc, usage, reports } = reporting({ cloudflare: ['org_1'] });
+      const provider = { deliveredSeconds: null, storedSeconds: 0, storedBytes: 0 };
+      usage.mockResolvedValue({ org_1: provider });
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(reports()).toEqual([reported('org_1', 'cloudflare', provider)]);
+    });
+
+    it('an org the provider did not answer for gets nulls', async () => {
+      const { svc, usage, reports } = reporting();
+      const provider = { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null };
+      usage.mockResolvedValue({ org_1: provider });
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(reports()).toEqual([
+        reported('org_1', 'cloudflare', provider),
+        reported('org_2', 'cloudflare', UNREAD),
+      ]);
+    });
+
+    it('a host without usage gives null provider figures', async () => {
+      const { svc, usage, reports } = reporting({ storage: ['org_1'] });
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(reports()).toEqual([reported('org_1', 'storage', UNREAD)]);
+      expect(usage).not.toHaveBeenCalled();
+    });
+
+    it('an org with no video on a host gets no event', async () => {
+      const { svc, repo, usage, reports, entries } = reporting({});
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 0, failed: 0 });
+
+      expect(vi.mocked(repo.videoUsageByOrg).mock.calls).toEqual([['storage'], ['cloudflare']]);
+      expect(repo.insertUsageReport).not.toHaveBeenCalled();
+      expect(usage).not.toHaveBeenCalled();
+      expect(reports()).toEqual([]);
+      expect(entries).toEqual([]);
+    });
+
+    it('calls usage once per host', async () => {
+      const { svc, usage } = reporting();
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(usage).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls the hosts side by side and saves the reports of one that has answered', async () => {
+      const { repo } = fakeRepo();
+      vi.mocked(repo.videoUsageByOrg).mockImplementation(async () => [sums('org_1')]);
+      const { uow, appended } = fakeUow(repo);
+      let answer: (usage: Record<string, VideoUsage>) => void = () => {};
+      const slow = vi.fn(
+        () =>
+          new Promise<Record<string, VideoUsage>>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const quick = vi.fn(async () => ({}));
+      const { svc } = service({
+        repo,
+        uow,
+        hosts: [
+          { ...cloudflareHost(), usage: slow },
+          { ...cloudflareHost(), id: 'mux', usage: quick },
+        ],
+        activeHost: 'cloudflare',
+      });
+      const hosts = () => appended.map(({ data }) => (data as { host: string }).host);
+
+      const run = svc.reportVideoUsage(RUN);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(slow).toHaveBeenCalledTimes(1);
+      expect(quick).toHaveBeenCalledTimes(1);
+      expect(hosts()).toEqual(['mux']);
+      answer({});
+
+      expect(await run).toEqual({ reported: 2, failed: 0 });
+      expect(hosts()).toEqual(['mux', 'cloudflare']);
+    });
+
+    it('passes the orgs in an order that changes each day', async () => {
+      const { svc, usage } = reporting();
+
+      await svc.reportVideoUsage(RUN);
+      await svc.reportVideoUsage(new Date(RUN.getTime() + DAY));
+
+      expect(usage.mock.calls.map(([{ orgIds }]) => orgIds)).toEqual([
+        ['org_1', 'org_2'],
+        ['org_2', 'org_1'],
+      ]);
+    });
+
+    it('a host that reads 600 of 1,000 orgs a run reads every org within three days', async () => {
+      const orgs = Array.from({ length: 1000 }, (_, i) => `org_${i}`);
+      const { svc, usage } = reporting({ cloudflare: orgs });
+
+      for (const days of [0, 1, 2]) {
+        await svc.reportVideoUsage(new Date(RUN.getTime() + days * DAY));
+      }
+
+      const calls = usage.mock.calls.map(([{ orgIds }]) => orgIds);
+      expect(calls.map((orgIds) => new Set(orgIds).size)).toEqual([1000, 1000, 1000]);
+      expect(new Set(calls.flatMap((orgIds) => orgIds.slice(0, 600))).size).toBe(1000);
+    });
+
+    it('a usage call that fails is logged and its figures are null', async () => {
+      const { svc, usage, reports, entries } = reporting();
+      usage.mockRejectedValue(new Error('provider down'));
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 2, failed: 0 });
+
+      expect(entries.filter((e) => e.level === 'error')).toEqual([
+        {
+          level: 'error',
+          msg: 'video usage not read',
+          meta: { host: 'cloudflare', day: '2026-12-23', error: 'provider down' },
+        },
+      ]);
+      expect(reports()).toEqual([
+        reported('org_1', 'cloudflare', UNREAD),
+        reported('org_2', 'cloudflare', UNREAD),
+      ]);
+    });
+
+    it('a retried run emits no second event', async () => {
+      const { svc, repo, reports } = reporting();
+      vi.mocked(repo.insertUsageReport).mockResolvedValue(false);
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 0, failed: 0 });
+
+      expect(repo.insertUsageReport).toHaveBeenCalledTimes(2);
+      expect(reports()).toEqual([]);
+    });
+
+    it('an org whose report cannot be saved is logged and the rest go on', async () => {
+      const { svc, repo, reports, entries } = reporting();
+      vi.mocked(repo.insertUsageReport).mockRejectedValueOnce(new Error('connection terminated'));
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 1, failed: 1 });
+
+      expect(reports()).toEqual([reported('org_2', 'cloudflare')]);
+      expect(entries.filter((e) => e.level === 'error')).toEqual([
+        {
+          level: 'error',
+          msg: 'video usage not saved',
+          meta: {
+            orgId: 'org_1',
+            host: 'cloudflare',
+            day: '2026-12-23',
+            error: 'connection terminated',
+          },
+        },
+      ]);
+      expect(entries.filter((e) => e.level === 'info').map((e) => e.meta)).toEqual([
+        { day: '2026-12-23', reported: 1, failed: 1 },
+      ]);
+    });
+
+    it('the row and the event are saved together', async () => {
+      const { repo } = fakeRepo();
+      vi.mocked(repo.videoUsageByOrg).mockImplementation(async (host) =>
+        host === 'cloudflare' ? [sums('org_1'), sums('org_2')] : [],
+      );
+      const transactions: string[][] = [];
+      const uow: AssetsUnitOfWork = {
+        async run(fn) {
+          const steps: string[] = [];
+          transactions.push(steps);
+          return fn({
+            assets: {
+              ...repo,
+              insertUsageReport: async ({ orgId }) => {
+                steps.push(`row ${orgId}`);
+                return true;
+              },
+            },
+            outbox: {
+              append: async (events) => {
+                steps.push(...events.map(({ type, orgId }) => `${type} ${orgId}`));
+              },
+            },
+          });
+        },
+      };
+      const { svc } = service({
+        repo,
+        uow,
+        hosts: [cloudflareHost()],
+        activeHost: 'cloudflare',
+      });
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(transactions).toEqual([
+        ['row org_1', 'asset.usage.reported org_1'],
+        ['row org_2', 'asset.usage.reported org_2'],
+      ]);
+      expect(repo.insertUsageReport).not.toHaveBeenCalled();
     });
   });
 });

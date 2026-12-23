@@ -1,4 +1,4 @@
-import type { Asset, RequestUploadInput } from './model.js';
+import type { Asset, AssetUsageReport, RequestUploadInput } from './model.js';
 import type { OutboxAppender, UnitOfWork, VideoNotificationRequest } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import type { AssetKind, AssetUse, ContentType } from '../types/index.js';
@@ -62,6 +62,7 @@ export interface AssetsService
   refreshVideo(orgId: string, assetId: string, hostId?: string): Promise<Asset | null>;
   videoNotification(hostId: string, request: VideoNotificationRequest): Promise<void>;
   refreshDueVideos(now: Date): Promise<{ refreshed: number; failed: number }>;
+  reportVideoUsage(now: Date): Promise<{ reported: number; failed: number }>;
 }
 
 export interface ContentTypeReader {
@@ -78,6 +79,13 @@ export interface AssetUseReader {
 
 export interface OrgDirectory {
   orgIds(): Promise<string[]>;
+}
+
+export interface OrgVideoUsage {
+  orgId: string;
+  videos: number;
+  storedSeconds: number;
+  storedBytes: number;
 }
 
 export interface AssetsRepository {
@@ -114,6 +122,8 @@ export interface AssetsRepository {
     neverAsked: string,
   ): Promise<{ orgId: string; id: string; host: string }[]>;
   findByHostKey(host: string, key: string): Promise<Asset | null>;
+  videoUsageByOrg(host: string): Promise<OrgVideoUsage[]>;
+  insertUsageReport(report: AssetUsageReport): Promise<boolean>;
 }
 
 export interface AssetsWriteScope {

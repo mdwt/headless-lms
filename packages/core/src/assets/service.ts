@@ -9,6 +9,7 @@ import {
   type VideoStatus,
   type VideoUploadInput,
   type VideoUploadPlan,
+  type VideoUsage,
 } from '../shared/ports.js';
 import { PUBLIC_PREFIX } from '../types/index.js';
 import {
@@ -21,7 +22,7 @@ import {
 import type { Actor } from '../shared/actor.js';
 import type { AssetSource, AssetUse, ContentType } from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
-import type { Asset, AssetKind, RequestUploadInput } from './model.js';
+import type { Asset, AssetKind, AssetUsageReport, RequestUploadInput } from './model.js';
 import type {
   AssetUsageReader,
   AssetUseReader,
@@ -30,6 +31,7 @@ import type {
   AssetsUnitOfWork,
   ContentTypeReader,
   MemberUpload,
+  OrgVideoUsage,
   PendingUpload,
   ReadyFile,
 } from './ports.js';
@@ -47,6 +49,14 @@ const LATE_UPLOAD_GRACE_MS = 24 * 60 * MINUTE_MS;
 const DUE_VIDEOS_PER_HOST = 100;
 const REFRESHES_IN_FLIGHT = 5;
 const REFRESH_BUDGET_MS = 40_000;
+
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const DAILY_ORG_STRIDE = 2_654_435_761;
+const NO_PROVIDER_USAGE: VideoUsage = {
+  deliveredSeconds: null,
+  storedSeconds: null,
+  storedBytes: null,
+};
 
 export const MEMBER_IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|avif)$/i;
 
@@ -126,6 +136,17 @@ function startOfMinute(at: Date): Date {
   return new Date(Math.floor(at.getTime() / MINUTE_MS) * MINUTE_MS);
 }
 
+function dayBefore(at: Date): UsageDay {
+  const to = new Date(Math.floor(at.getTime() / DAY_MS) * DAY_MS);
+  const from = new Date(to.getTime() - DAY_MS);
+  return { day: from.toISOString().slice(0, 10), from, to };
+}
+
+function orderOfDay(orgIds: string[], from: Date): string[] {
+  const first = ((from.getTime() / DAY_MS) * DAILY_ORG_STRIDE) % orgIds.length;
+  return [...orgIds.slice(first), ...orgIds.slice(0, first)];
+}
+
 function savedAsFile(type: ContentType | null): boolean {
   return type === 'download' || type === 'event';
 }
@@ -136,6 +157,10 @@ function pendingUpload(asset: Asset, upload: UploadInstruction): PendingUpload {
     ? { asset, uploadUrl: url, ...instruction, method: 'PUT' }
     : { asset, uploadUrl: url, ...instruction };
 }
+
+type UsageDay = { day: string; from: Date; to: Date };
+
+type UsageOutcome = 'reported' | 'already-reported' | 'failed';
 
 type Refresh = { asset: Asset | null } | { asset: Asset; error: unknown };
 
@@ -714,6 +739,78 @@ export class AssetsServiceImpl implements AssetsService {
       ...(saved.failureReason !== null && { reason: saved.failureReason }),
     });
     return saved;
+  }
+
+  async reportVideoUsage(now: Date): Promise<{ reported: number; failed: number }> {
+    const period = dayBefore(now);
+    const stored = await Promise.all(
+      [...this.hosts.values()].map(async (host) => ({
+        host,
+        orgs: await this.repo.videoUsageByOrg(host.id),
+      })),
+    );
+    const used = stored.filter(({ orgs }) => orgs.length > 0);
+    if (used.length === 0) {
+      return { reported: 0, failed: 0 };
+    }
+    const saved = await Promise.all(
+      used.map(({ host, orgs }) => this.reportHostUsage(host, orgs, period)),
+    );
+    const outcomes = saved.flat();
+    const reported = outcomes.filter((outcome) => outcome === 'reported').length;
+    const failed = outcomes.filter((outcome) => outcome === 'failed').length;
+    this.logger.info('video usage reported', { day: period.day, reported, failed });
+    return { reported, failed };
+  }
+
+  private async reportHostUsage(
+    host: VideoHost,
+    orgs: OrgVideoUsage[],
+    period: UsageDay,
+  ): Promise<UsageOutcome[]> {
+    const orgIds = orgs.map(({ orgId }) => orgId);
+    const provider = await this.providerUsage(host, orgIds, period);
+    const outcomes: UsageOutcome[] = [];
+    for (const org of orgs) {
+      outcomes.push(
+        await this.saveUsage({
+          ...org,
+          host: host.id,
+          day: period.day,
+          provider: provider[org.orgId] ?? NO_PROVIDER_USAGE,
+        }),
+      );
+    }
+    return outcomes;
+  }
+
+  private async providerUsage(
+    host: VideoHost,
+    orgIds: string[],
+    { day, from, to }: UsageDay,
+  ): Promise<Record<string, VideoUsage>> {
+    try {
+      return (await host.usage?.({ orgIds: orderOfDay(orgIds, from), from, to })) ?? {};
+    } catch (err) {
+      this.logger.error('video usage not read', { host: host.id, day, error: describeError(err) });
+      return {};
+    }
+  }
+
+  private async saveUsage(report: AssetUsageReport): Promise<UsageOutcome> {
+    const { orgId, host, day } = report;
+    try {
+      return await this.uow.run(async ({ assets, outbox }) => {
+        if (!(await assets.insertUsageReport(report))) {
+          return 'already-reported';
+        }
+        await outbox.append([assetEvents.assetUsageReported.make({ orgId, data: report })]);
+        return 'reported';
+      });
+    } catch (err) {
+      this.logger.error('video usage not saved', { orgId, host, day, error: describeError(err) });
+      return 'failed';
+    }
   }
 
   async readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>> {

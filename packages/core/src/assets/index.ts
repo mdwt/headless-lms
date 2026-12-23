@@ -9,6 +9,7 @@ export { assetEvents } from './events.js';
 export {
   UPLOADS_REMOVE_UNATTACHED_JOB,
   VIDEOS_REFRESH_JOB,
+  VIDEOS_REPORT_USAGE_JOB,
   assetsJobs,
   assetsRecurringJobs,
 } from './jobs.js';
@@ -24,6 +25,7 @@ export type {
   MemberUpload,
   MemberUploadReader,
   OrgDirectory,
+  OrgVideoUsage,
   PendingUpload,
   ReadyFile,
 } from './ports.js';
@@ -46,5 +48,13 @@ export type {
   AssetProcessing,
   AssetProcessingProgressed,
   AssetReady,
+  AssetUsageReported,
 } from './events.js';
-export type { Asset, AssetKind, AssetSource, AssetStatus, RequestUploadInput } from './model.js';
+export type {
+  Asset,
+  AssetKind,
+  AssetSource,
+  AssetStatus,
+  AssetUsageReport,
+  RequestUploadInput,
+} from './model.js';

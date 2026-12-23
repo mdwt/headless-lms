@@ -39,6 +39,25 @@ export const assetSchema = z
 export type Asset = z.output<typeof assetSchema>;
 export type AssetInput = z.input<typeof assetSchema>;
 
+export const assetUsageReportSchema = z
+  .object({
+    orgId: idSchema,
+    host: z.string().trim().min(1),
+    day: z.string().trim().min(1).describe('The UTC day the report is for, as YYYY-MM-DD.'),
+    videos: z.number().int().min(0),
+    storedSeconds: z.number().min(0),
+    storedBytes: z.number().int().min(0),
+    provider: z
+      .object({
+        deliveredSeconds: z.number().nullable(),
+        storedSeconds: z.number().nullable(),
+        storedBytes: z.number().nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+export type AssetUsageReport = z.infer<typeof assetUsageReportSchema>;
+
 export const assetListItemSchema = z
   .object({
     orgId: idSchema.describe('The organization the file belongs to.'),

@@ -78,6 +78,23 @@ describe('the public shape of an asset event', () => {
     }
   });
 
+  it('publishes a usage report as it is stored', () => {
+    const report = {
+      orgId: 'org_1',
+      host: 'cloudflare',
+      day: '2026-12-23',
+      videos: 1,
+      storedSeconds: 780,
+      storedBytes: 1503238553,
+      provider: { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null },
+    };
+    expect(assetEvents.assetUsageReported).toMatchObject({
+      type: 'asset.usage.reported',
+      version: 1,
+    });
+    expect(assetEvents.assetUsageReported.publicData.parse(report)).toEqual(report);
+  });
+
   it('publicRunEvent returns the data of an event stored without them', () => {
     const shown = publicRunEvent({
       type: 'asset.ready',
