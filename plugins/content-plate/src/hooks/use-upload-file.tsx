@@ -2,7 +2,8 @@
 
 // Host-provided uploads. The app embedding the editor supplies an
 // `UploadHandler` wired to its own media API (for the LMS admin:
-// POST /api/assets → presigned PUT to storage → POST /api/assets/:id/confirm).
+// POST /api/assets → the bytes sent as the returned ticket says →
+// POST /api/assets/:id/confirm).
 // Media components consume it through `useUploadFile`. Without a handler the file is
 // kept as a local object URL so the editor still works in demos — but nothing
 // is persisted.

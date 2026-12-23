@@ -72,9 +72,9 @@ export interface PageEditorProps {
   onChange?: (config: unknown) => void;
   /**
    * Host-provided media upload, wired to the host's own media API (for the
-   * LMS admin: POST /api/assets → presigned PUT → confirm). Editors that
-   * support media call this and embed the returned URL; when absent, editors
-   * may fall back to non-persistent local previews.
+   * LMS admin: POST /api/assets → the bytes sent as the returned ticket says
+   * → confirm). Editors that support media call this and embed the returned
+   * URL; when absent, editors may fall back to non-persistent local previews.
    *
    * Rejects with an `UploadNotReadyError` when the host has the file, or was
    * sent it, and it cannot be used yet; with any other error when the upload
