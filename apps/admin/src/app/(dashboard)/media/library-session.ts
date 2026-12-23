@@ -64,6 +64,7 @@ export interface LibraryCalls {
 }
 
 const DONE_SHOWN_FOR = 2500;
+const STOPPED: Refusal = { refused: "The upload was stopped. Upload the file again." };
 
 export function countSending({ uploads, sentElsewhere }: LibraryState): number {
   return uploads.filter((upload) => upload.status === "uploading").length + sentElsewhere;
@@ -90,6 +91,7 @@ export function createLibrarySession(calls: LibraryCalls) {
   const listeners = new Set<() => void>();
   const running = new Map<string, { controller: AbortController; done?: Promise<void> }>();
   const elsewhere = new Map<AbortController, Promise<unknown>>();
+  let reopened = Promise.withResolvers<void>();
   const sentAt = new Map<string, number>();
 
   function update(patch: Partial<LibraryState>) {
@@ -280,9 +282,10 @@ export function createLibrarySession(calls: LibraryCalls) {
     }
   }
 
-  async function follow<T>(
-    send: (options: { signal: AbortSignal; onSent: () => void }) => Promise<T>,
-  ): Promise<T> {
+  async function follow(
+    send: (options: { signal: AbortSignal; onSent: () => void }) => Promise<Asset | Refusal>,
+  ): Promise<Asset | Refusal> {
+    const { promise: isOpenAgain } = reopened;
     const controller = new AbortController();
     const { signal } = controller;
     const count = () => update({ sentElsewhere: elsewhere.size });
@@ -293,11 +296,15 @@ export function createLibrarySession(calls: LibraryCalls) {
     elsewhere.set(controller, sending);
     count();
     try {
-      return await sending;
+      const answer = await sending;
+      if (!signal.aborted) return answer;
+    } catch (err) {
+      if (!signal.aborted) throw err;
     } finally {
       onSent();
-      if (signal.aborted) await new Promise<never>(() => {});
     }
+    await isOpenAgain;
+    return STOPPED;
   }
 
   return {
@@ -342,6 +349,10 @@ export function createLibrarySession(calls: LibraryCalls) {
       elsewhere.clear();
       update({ uploads: [], sentElsewhere: 0, sent: new Map() });
       await Promise.allSettled(stopped);
+    },
+    reopen() {
+      reopened.resolve();
+      reopened = Promise.withResolvers();
     },
     collapseTray(isTrayCollapsed: boolean) {
       update({ isTrayCollapsed });

@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const steps = vi.hoisted(() => [] as string[]);
 const send = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth/client", () => ({ signOut: async () => void steps.push("signed out") }));
+const signOut = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/auth/client", () => ({ signOut }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ replace: (to: string) => steps.push(to) }),
@@ -25,6 +28,7 @@ import { useSignOut } from "./use-sign-out";
 let root: Root;
 let owner = 0;
 let onSent: (() => void)[];
+let heard: unknown[];
 
 function Page() {
   const session = useLibrarySession();
@@ -36,7 +40,11 @@ function Page() {
       </button>
       <button
         type="button"
-        onClick={() => void session.follow((options) => send({ name: "cover.png" }, options))}
+        onClick={() =>
+          void session
+            .follow((options) => send({ name: "cover.png" }, options))
+            .then((answer) => heard.push(answer))
+        }
       >
         Send a cover
       </button>
@@ -65,6 +73,12 @@ beforeEach(async () => {
     },
   );
   onSent = [];
+  heard = [];
+  toast.error.mockReset();
+  signOut.mockReset().mockImplementation(async () => {
+    steps.push("signed out");
+    return { data: { success: true }, error: null };
+  });
   send.mockImplementation(
     (_file: File, options: { signal: AbortSignal; onSent: () => void }) =>
       new Promise((resolve, reject) => {
@@ -152,6 +166,7 @@ describe("signing out", () => {
     expect(dialog()!.textContent).toContain(text);
     await vi.waitFor(() => expect(steps).toContain("/login"));
     await act(async () => {});
+    expect(heard).toEqual([]);
     expect(dialog()!.textContent).toContain(text);
     expect(dialog()!.textContent).not.toContain("finished");
   });
@@ -170,6 +185,72 @@ describe("signing out", () => {
     watch.disconnect();
     expect(dialog()!.querySelector('[role="status"]')).toBe(region);
     expect(said).toEqual(["Stopping the upload and signing out."]);
+  });
+
+  describe.each([
+    [
+      "is lost",
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "We couldn't reach the server. Try again in a moment.",
+    ],
+    [
+      "is refused",
+      async () => ({ data: null, error: { status: 429, message: "Too many requests" } }),
+      "Too many requests",
+    ],
+  ])("when the request %s", (_, answer, description) => {
+    const button = (label: string) =>
+      [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    const reported = () =>
+      vi.waitFor(() =>
+        expect(toast.error.mock.calls).toEqual([["Couldn't sign out", { description }]]),
+      );
+
+    it.each([
+      [["Send"], "Signing out did not finish. The upload was stopped."],
+      [["Send", "Send a cover"], "Signing out did not finish. 2 uploads were stopped."],
+    ])("says so after stopping %j, and can be pressed again", async (sends, text) => {
+      signOut.mockImplementationOnce(answer);
+      for (const label of sends) await press(label);
+      await press("Leave");
+      await press("Sign out", dialog()!);
+      await reported();
+      await act(async () => {});
+      expect(dialog()!.textContent).toContain(text);
+      expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe("");
+      expect(steps).toEqual(sends.map(() => "asset removed"));
+      const refused = "The upload was stopped. Upload the file again.";
+      expect(heard).toEqual(sends.includes("Send a cover") ? [{ refused }] : []);
+
+      await press("Sign out", dialog()!);
+      await vi.waitFor(() => expect(steps.slice(sends.length)).toEqual(["signed out", "/login"]));
+    });
+
+    it("can be cancelled, and asks afresh about a later upload", async () => {
+      signOut.mockImplementationOnce(answer);
+      await press("Send");
+      await press("Leave");
+      await press("Sign out", dialog()!);
+      await reported();
+      await act(async () => {});
+      await press("Cancel", dialog()!);
+      expect(dialog()).toBeNull();
+      await press("Send");
+      await press("Leave");
+      expect(dialog()!.textContent).toContain("A file is still uploading.");
+      await act(async () => onSent[1]!());
+      expect(dialog()!.textContent).toContain("The upload has finished.");
+    });
+
+    it("gives the page its button back when nothing was sending", async () => {
+      signOut.mockImplementationOnce(answer);
+      await press("Leave");
+      await reported();
+      await act(async () => {});
+      expect(dialog()).toBeNull();
+      expect(button("Leave").disabled).toBe(false);
+      expect(steps).toEqual([]);
+    });
   });
 
   it("warns before the tab closes while a page sends a file, and not after", async () => {

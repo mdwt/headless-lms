@@ -9,6 +9,8 @@ const actions = vi.hoisted(() => ({
   deleteAssetAction: vi.fn(),
 }));
 const upload = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => actions);
 vi.mock("@headless-lms/video-upload-cloudflare", () => ({ upload }));
 
@@ -162,6 +164,16 @@ describe("a file sent from a page", () => {
       expect(session.state().sentElsewhere).toBe(0);
       expect(settled).not.toHaveBeenCalled();
       expect(attach).not.toHaveBeenCalled();
+
+      session.reopen();
+      await sent;
+      expect(attach).not.toHaveBeenCalled();
+      const refused = "The upload was stopped. Upload the file again.";
+      if (name === "uploadToLibrary") expect(settled.mock.calls).toEqual([[{ refused }]]);
+      else expect(toast.error.mock.calls).toMatchObject([["Not added", { description: refused }]]);
+
+      upload.mockResolvedValue(undefined);
+      await expect(uploads.uploadToLibrary(file)).resolves.toMatchObject({ id: "ast_1" });
     },
   );
 });
