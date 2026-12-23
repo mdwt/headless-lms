@@ -222,7 +222,7 @@ Every host tags a video with its org when the upload is created.
 
 ### Usage events
 
-`assets.videos.reportUsage` runs daily at 14:00 UTC and emits `asset.usage.reported`, once per org and host, for the UTC day before. A run that starts late, up to noon UTC the next day, still reports the day it was due for. The day is taken from 12 hours before the run starts. A day whose run never happened has no report.
+`assets.videos.reportUsage` runs daily at 14:00 UTC and emits `asset.usage.reported`, once per org and host, for the UTC day before. A run that starts late, up to noon UTC the next day, still reports the day it was due for. A day whose run never happened has no report.
 
 An org gets no event for a host on which it has no `ready` video at the run, whose reports for the two days before showed no video, and whose report for the day before showed no delivered seconds. So the last day of an org that removed its videos is still reported.
 
@@ -252,7 +252,7 @@ Progress raises these from the reports the player already sends, whatever the ho
 | `progress.video.watched`  | The flush job runs for a learner and a video whose `watched` seconds rose since the last event. At most once a minute per learner, activity and video. | The seconds watched since the last event |
 | `progress.video.finished` | The first report whose `furthest` is within two seconds of a known `duration`. Once per learner, activity and video.                                   | The seconds watched since the last event |
 
-Each carries `orgId`, `orgUserId`, `activityId`, `courseId`, `assetId`, `seconds`, `furthest`, `watchedSeconds` (the total), `addedSeconds` and `duration`. `watchedSeconds` is the highest total accepted, and events are computed from it, so a lower total from a second device drops nothing. `addedSeconds` is rounded to a thousandth of a second. The sum of `addedSeconds` over a learner's events for a video in an activity is the seconds they watched, apart from time watched before their first event, which is never emitted as added seconds and shows only in `watchedSeconds`. These figures are what the learner's player reported, not what a provider delivered or billed.
+Each carries `orgId`, `orgUserId`, `activityId`, `courseId`, `assetId`, `seconds`, `furthest`, `watchedSeconds` (the total), `addedSeconds` and `duration`. `watchedSeconds` is the highest total accepted, and events are computed from it, so a lower total from a second device drops nothing. `addedSeconds` is rounded to a thousandth of a second. The sum of `addedSeconds` over a learner's events for a video in an activity is what they watched, leaving out only the total already stored for the video before their first report, which is time watched before this release. A new learner has nothing stored: `started` carries an `addedSeconds` of 0, and the total of that first report goes out as added seconds in the next `watched` or `finished` event, so do not add the `watchedSeconds` of `started` to the sum. `watchedSeconds` is the total including what was stored before. These figures are what the learner's player reported, not what a provider delivered or billed.
 
 ## Changing provider
 
