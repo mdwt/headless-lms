@@ -35,15 +35,15 @@ type AssetUrls = Readonly<Record<string, AssetLink>>;
 
 ### Editor props
 
-| Prop                                              | What it is                                                                    |
-| ------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `initialConfig`                                   | The stored content. `null` or invalid starts empty.                           |
-| `assetUrls`                                       | Links for the assets the initial content uses, as `AssetUrls`.                |
-| `onSave(config)`                                  | Persists the content. The config carries asset ids, not links.                |
-| `onChange(config)`                                | Called on every edit, for host-owned save buttons and dirty state.            |
-| `uploadFile(file, { kind, onProgress, onStage })` | Host upload. Resolves an `UploadedEditorFile`.                                |
-| `pickAsset({ kind })`                             | Host media library picker. Resolves the same shape, or `null` when cancelled. |
-| `slots`                                           | DOM elements for the `toolbar` and `blocks` slots.                            |
+| Prop                                                      | What it is                                                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `initialConfig`                                           | The stored content. `null` or invalid starts empty.                           |
+| `assetUrls`                                               | Links for the assets the initial content uses, as `AssetUrls`.                |
+| `onSave(config)`                                          | Persists the content. The config carries asset ids, not links.                |
+| `onChange(config)`                                        | Called on every edit, for host-owned save buttons and dirty state.            |
+| `uploadFile(file, { kind, onProgress, onStage, signal })` | Host upload. Resolves an `UploadedEditorFile`.                                |
+| `pickAsset({ kind })`                                     | Host media library picker. Resolves the same shape, or `null` when cancelled. |
+| `slots`                                                   | DOM elements for the `toolbar` and `blocks` slots.                            |
 
 An `UploadedEditorFile` is `{ id, name, size, type, url, delivery }`.
 
@@ -54,6 +54,9 @@ An `UploadedEditorFile` is `{ id, name, size, type, url, delivery }`.
 | `kind`       | The kind of block the file is for: `image`, `video`, `audio` or `file`.                                                                                                  |
 | `onProgress` | Called with the fraction of the bytes sent.                                                                                                                              |
 | `onStage`    | Called with `"uploading"` or `"processing"`, and the encoding percent when the host reports one. `"processing"` means the bytes are sent and the video is being encoded. |
+| `signal`     | An `AbortSignal`, optional. The editor aborts it when the author deletes the block that is uploading.                                                                    |
+
+A host passes `signal` on to its upload, such as the [`upload` of a video package](/docs/video-hosting#uploading-from-a-frontend), and rejects with the signal's reason. The editor shows nothing for an upload it stopped. The admin app then deletes the asset it registered, unless every byte was already sent: such a file stays in the library.
 
 When the file cannot be used yet but does not have to be sent again, a host rejects `uploadFile` with an `UploadNotReadyError`, an `Error` whose `code` says where the file is:
 
