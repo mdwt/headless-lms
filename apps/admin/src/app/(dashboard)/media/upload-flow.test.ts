@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { redirect } from "next/navigation";
 import type { UploadError } from "@headless-lms/video-upload";
@@ -277,6 +278,28 @@ describe("sendToLibrary", () => {
     );
     expect(order).toEqual(["put ast_1", "bytes"]);
   });
+
+  it.each([PUT_TICKET, TUS_TICKET])(
+    "logs why a send failed without the link it was sent to",
+    async (ticket) => {
+      const log = vi.spyOn(console, "error").mockReset();
+      const fail = async () => {
+        const cause = new Error(`tus: PATCH ${ticket.uploadUrl} failed`);
+        const err = new Error("The upload was refused.", { cause });
+        throw Object.assign(err, { code: "upload_refused", status: 403, url: ticket.uploadUrl });
+      };
+      await sendToLibrary(clip, {}, deps({ request: async () => ticket, put: fail, upload: fail }));
+
+      expect(log.mock.calls).toEqual([
+        [
+          "upload failed:",
+          { code: "upload_refused", status: 403, message: "The upload was refused." },
+        ],
+      ]);
+      const logged = inspect(log.mock.calls, { depth: null, showHidden: true });
+      expect(logged).not.toContain(new URL(ticket.uploadUrl).host);
+    },
+  );
 
   it.each([PUT_TICKET, TUS_TICKET])(
     "hands the signal to the send, and removes the asset of a send that was stopped",

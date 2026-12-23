@@ -121,6 +121,11 @@ async function confirmStored(asset: Asset, deps: UploadFlowDeps): Promise<Asset 
   }
 }
 
+function logUploadFailure(err: unknown) {
+  const { code, status, message } = (err ?? {}) as Partial<UploadError>;
+  console.error("upload failed:", { code, status, message });
+}
+
 export async function sendToLibrary(
   file: File,
   options: {
@@ -154,7 +159,7 @@ export async function sendToLibrary(
   } catch (err) {
     await removeUnsent(ticket.asset.id, deps.remove);
     signal?.throwIfAborted();
-    console.error("upload failed:", err);
+    logUploadFailure(err);
     return { refused: sendFailureText(err) };
   }
   onSent?.();
