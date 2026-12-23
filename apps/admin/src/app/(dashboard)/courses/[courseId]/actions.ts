@@ -172,7 +172,9 @@ export async function setCoursePublishedAction(
  * its settings and thumbnail, then recreate every module and activity in
  * order (activities carry their settings blob and their files verbatim).
  */
-export async function duplicateCourseAction(courseId: string): Promise<Course | Refusal> {
+export async function duplicateCourseAction(
+  courseId: string,
+): Promise<{ course: Course; incompleteLessons: string[] } | Refusal> {
   return refusableValue(async () => {
     const headers = await authHeaders();
     const [course, modules, activities] = await Promise.all([
@@ -198,6 +200,7 @@ export async function duplicateCourseAction(courseId: string): Promise<Course | 
       headers,
     );
 
+    const incompleteLessons: string[] = [];
     const copiedModuleIds = new Set<string>();
     for (const mod of modules) {
       const tree = await Content.createModule({ courseId: copy.id, title: mod.title }, headers);
@@ -212,14 +215,18 @@ export async function duplicateCourseAction(courseId: string): Promise<Course | 
           !Array.isArray(activity.settings)
             ? activity.settings
             : null;
-        await copyActivityFiles(editorModule, activity, async (assetIds) => {
+        const complete = await copyActivityFiles(editorModule, activity, async (assetIds) => {
           await Content.createActivity({ moduleId: newModule.id, settings, assetIds }, headers);
         });
+        if (!complete) {
+          const { title } = (settings ?? {}) as ActivitySettings;
+          incompleteLessons.push(title || "Untitled activity");
+        }
       }
     }
 
     revalidateBuilder();
-    return copy;
+    return { course: copy, incompleteLessons };
   });
 }
 

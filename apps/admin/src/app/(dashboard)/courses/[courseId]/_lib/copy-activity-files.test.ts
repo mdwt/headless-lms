@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Activity } from "@/lib/api/types";
 
-import { copyActivityFiles } from "./copy-activity-files";
+import { copyActivityFiles, copyNotice } from "./copy-activity-files";
 
 const editor = {
   meta: { type: "plate", version: 1 },
@@ -30,12 +30,13 @@ class FakeApiError extends Error {
 describe("copyActivityFiles", () => {
   it("links the media the lesson's content uses, a video the read left out among them", async () => {
     const create = vi.fn(async () => undefined);
-    await copyActivityFiles(
+    const complete = await copyActivityFiles(
       editor,
       activity(["ast_image"], { ids: ["ast_image", "ast_video"] }),
       create,
     );
     expect(create.mock.calls).toEqual([[["ast_image", "ast_video"]]]);
+    expect(complete).toBe(true);
   });
 
   it("falls back to the files when the content gives none", async () => {
@@ -47,7 +48,7 @@ describe("copyActivityFiles", () => {
     ];
     for (const lesson of lessons) {
       const create = vi.fn(async () => undefined);
-      await copyActivityFiles(editor, lesson, create);
+      expect(await copyActivityFiles(editor, lesson, create)).toBe(true);
       expect(create.mock.calls).toEqual([[["ast_pdf"]]]);
     }
   });
@@ -57,12 +58,13 @@ describe("copyActivityFiles", () => {
       .fn<(assetIds: string[]) => Promise<void>>()
       .mockRejectedValueOnce(new FakeApiError(409, "Not available: ast_video"))
       .mockResolvedValueOnce(undefined);
-    await copyActivityFiles(
+    const complete = await copyActivityFiles(
       editor,
       activity(["ast_image"], { ids: ["ast_image", "ast_video"] }),
       create,
     );
     expect(create.mock.calls).toEqual([[["ast_image", "ast_video"]], [["ast_image"]]]);
+    expect(complete).toBe(false);
   });
 
   it("throws every other failure, and a refusal of the files themselves", async () => {
@@ -77,5 +79,20 @@ describe("copyActivityFiles", () => {
     const refusing = vi.fn(async () => Promise.reject(conflict));
     await expect(copyActivityFiles(editor, activity(["ast_pdf"]), refusing)).rejects.toBe(conflict);
     expect(refusing).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("copyNotice", () => {
+  it("is empty when every lesson was copied whole", () => {
+    expect(copyNotice([])).toBeNull();
+  });
+
+  it("names each lesson whose video was not ready and says what to do", () => {
+    expect(copyNotice(["Welcome"])).toBe(
+      "A video in “Welcome” was not ready and is missing from the copy. Remove its block there and add the video again.",
+    );
+    expect(copyNotice(["Welcome", "Week 1", "Week 2"])).toBe(
+      "Videos in “Welcome”, “Week 1” and “Week 2” were not ready and are missing from the copy. Remove their blocks there and add the videos again.",
+    );
   });
 });
