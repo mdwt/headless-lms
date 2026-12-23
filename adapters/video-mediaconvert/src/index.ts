@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import {
   CancelJobCommand,
   CreateJobCommand,
@@ -39,6 +39,7 @@ import {
   videoSource,
   type VideoSource,
 } from "./job-settings.js";
+import { signToken } from "./token.js";
 
 const MAX_PUT_BYTES = 5 * 1024 ** 3;
 const REMOVES_AT_ONCE = 25;
@@ -588,12 +589,6 @@ function jobStatus(job: Job): VideoStatus {
     state: "processing",
     ...(typeof job.JobPercentComplete === "number" ? { percent: job.JobPercentComplete } : {}),
   };
-}
-
-function signToken(payload: { exp: number; p: string }, secret: string): string {
-  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const signed = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(payload)}`;
-  return `${signed}.${createHmac("sha256", secret).update(signed).digest("base64url")}`;
 }
 
 function readNotification(
