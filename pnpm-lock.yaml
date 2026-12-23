@@ -473,6 +473,9 @@ importers:
       '@headless-lms/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@headless-lms/video-upload':
+        specifier: workspace:*
+        version: link:../../packages/video-upload
       '@headless-lms/video-upload-cloudflare':
         specifier: workspace:*
         version: link:../../packages/video-upload-cloudflare

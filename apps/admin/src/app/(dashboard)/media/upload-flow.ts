@@ -1,6 +1,6 @@
 import { unstable_rethrow } from "next/navigation";
 import type { UploadNotReadyCode } from "@headless-lms/editor";
-import type { VideoUpload } from "@headless-lms/video-upload-cloudflare";
+import type { VideoUpload } from "@headless-lms/video-upload";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
