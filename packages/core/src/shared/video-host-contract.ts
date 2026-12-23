@@ -78,6 +78,31 @@ function keyAfter(answer: VideoStatus, key: string): string {
   return ('key' in answer ? answer.key : undefined) ?? key;
 }
 
+function inRange(answer: VideoStatus): void {
+  if (answer.state !== 'processing' && answer.state !== 'ready') {
+    return;
+  }
+  if (answer.key !== undefined) {
+    filled('key', answer.key);
+  }
+  if (answer.state === 'processing') {
+    const { percent } = answer;
+    if (percent !== undefined && !(Number.isInteger(percent) && percent >= 0 && percent <= 100)) {
+      throw new Error(`expected percent to be a whole number from 0 to 100, got ${percent}`);
+    }
+    return;
+  }
+  const { size, durationSeconds } = answer;
+  if (size !== undefined && !(Number.isSafeInteger(size) && size >= 0)) {
+    throw new Error(`expected size to be a whole number of at least 0, got ${size}`);
+  }
+  if (durationSeconds !== null && !(Number.isFinite(durationSeconds) && durationSeconds >= 0)) {
+    throw new Error(
+      `expected durationSeconds to be null or a number of at least 0, got ${durationSeconds}`,
+    );
+  }
+}
+
 async function uploadedVideo({ host, provider }: VideoHostContractHarness) {
   const { key } = await host.createUpload(CONTRACT_UPLOAD);
   await provider.receiveUpload(key);
@@ -162,6 +187,17 @@ const CHECKS: Check[] = [
     },
   },
   {
+    name: 'status answers ready in range when the provider knows no duration',
+    applies: ({ processes }) => processes,
+    async check(harness) {
+      const { key } = await uploadedVideo(harness);
+      await harness.provider.finishProcessing(key, null);
+      const answer = await harness.host.status(video(key));
+      inState(answer, 'ready');
+      inRange(answer);
+    },
+  },
+  {
     name: 'status answers failed with a reason when processing fails',
     applies: ({ processes }) => processes,
     async check(harness) {
@@ -171,6 +207,19 @@ const CHECKS: Check[] = [
       inState(answer, 'failed');
       same('stage', answer.stage, 'processing');
       filled('reason', answer.reason);
+    },
+  },
+  {
+    name: 'every answer holds a key, a percent, a size and a duration in range',
+    applies: always,
+    async check(harness) {
+      const { key, answer } = await uploadedVideo(harness);
+      inRange(answer);
+      if (harness.expects.processes) {
+        inRange(await harness.host.status(video(key)));
+        await harness.provider.finishProcessing(key, DURATION_SECONDS);
+        inRange(await harness.host.status(video(key)));
+      }
     },
   },
   {

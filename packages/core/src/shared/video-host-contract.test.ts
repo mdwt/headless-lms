@@ -146,6 +146,8 @@ function fileHost(): VideoHostContractHarness {
 const REMOVE = 'remove deletes the video and succeeds again when it is gone';
 const REMOVE_READY = 'remove deletes a video that is ready';
 const PLAYBACK = 'playback signs a link of the expected delivery without a network call';
+const IN_RANGE = 'every answer holds a key, a percent, a size and a duration in range';
+const UNKNOWN_DURATION = 'status answers ready in range when the provider knows no duration';
 const DOWNLOAD = 'download signs a link without a network call';
 
 async function runCase(name: string, setup: () => VideoHostContractHarness): Promise<void> {
@@ -154,6 +156,19 @@ async function runCase(name: string, setup: () => VideoHostContractHarness): Pro
     throw new Error(`no case is named ${name}`);
   }
   await contractCase.run();
+}
+
+function answering(change: (answer: VideoStatus) => VideoStatus): VideoHostContractHarness {
+  const { host, provider, expects } = encodingHost();
+  return {
+    host: {
+      ...host,
+      uploaded: async (video) => change(await host.uploaded(video)),
+      status: async (video) => change(await host.status(video)),
+    },
+    provider,
+    expects,
+  };
 }
 
 describe('videoHostContract', () => {
@@ -224,6 +239,32 @@ describe('videoHostContract', () => {
     await expect(runCase(REMOVE_READY, setup)).resolves.toBeUndefined();
   });
 
+  it.each<[string, Partial<Extract<VideoStatus, { state: 'processing' }>>, string]>([
+    ['a fractional percent', { percent: 33.3 }, 'percent'],
+    ['a percent over 100', { percent: 101 }, 'percent'],
+    ['a percent below 0', { percent: -1 }, 'percent'],
+    ['an empty key', { key: '' }, 'key'],
+  ])('the range case fails for a processing answer with %s', async (_name, wrong, figure) => {
+    await expect(
+      runCase(IN_RANGE, () =>
+        answering((answer) => (answer.state === 'processing' ? { ...answer, ...wrong } : answer)),
+      ),
+    ).rejects.toThrow(`expected ${figure} to be`);
+  });
+
+  it.each<[string, Partial<Extract<VideoStatus, { state: 'ready' }>>, string]>([
+    ['a negative duration', { durationSeconds: -1 }, 'durationSeconds'],
+    ['a duration that is not a number', { durationSeconds: Number.NaN }, 'durationSeconds'],
+    ['a fractional size', { size: 10.5 }, 'size'],
+    ['a negative size', { size: -1 }, 'size'],
+    ['an empty key', { key: '' }, 'key'],
+  ])('the range cases fail for a ready answer with %s', async (_name, wrong, figure) => {
+    const setup = () =>
+      answering((answer) => (answer.state === 'ready' ? { ...answer, ...wrong } : answer));
+    await expect(runCase(IN_RANGE, setup)).rejects.toThrow(`expected ${figure} to be`);
+    await expect(runCase(UNKNOWN_DURATION, setup)).rejects.toThrow(`expected ${figure} to be`);
+  });
+
   it('takes a synchronous setup only', () => {
     expectTypeOf(videoHostContract).parameter(0).returns.toEqualTypeOf<VideoHostContractHarness>();
   });
@@ -234,7 +275,9 @@ describe('videoHostContract', () => {
       'uploaded answers awaiting-upload before the bytes arrive',
       'uploaded answers processing once the bytes arrived',
       'status answers ready with the duration when processing ends',
+      UNKNOWN_DURATION,
       'status answers failed with a reason when processing fails',
+      IN_RANGE,
       'a replaced key is carried by the answer and works for later calls',
       'uploaded called twice starts one job and answers the same',
       'remove deletes the video and succeeds again when it is gone',
@@ -246,6 +289,7 @@ describe('videoHostContract', () => {
       'createUpload returns a key and an upload instruction',
       'uploaded answers awaiting-upload before the bytes arrive',
       'uploaded answers ready once the bytes arrived',
+      IN_RANGE,
       'uploaded called twice starts one job and answers the same',
       'remove deletes the video and succeeds again when it is gone',
       'remove deletes a video that is ready',

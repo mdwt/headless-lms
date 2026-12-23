@@ -2174,6 +2174,66 @@ describe('library videos and their hosts', () => {
       });
     });
 
+    it.each([
+      [33.3, 33],
+      [99.6, 100],
+      [101, 100],
+      [-4, 0],
+      [Number.NaN, null],
+      [Number.POSITIVE_INFINITY, null],
+    ])('a percent of %s is kept as %s', async (percent, kept) => {
+      for (const status of ['pending', 'processing'] as const) {
+        const { svc, assets, cloudflare, entries } = wired();
+        assets.push(video({ status }));
+        cloudflare.uploaded.mockResolvedValue({ state: 'processing', percent });
+        cloudflare.status.mockResolvedValue({ state: 'processing', percent });
+
+        expect(await svc.confirm('asset_1', owner)).toMatchObject({
+          status: 'processing',
+          processingPercent: kept,
+        });
+        expect(errors(entries)).toEqual([]);
+      }
+    });
+
+    it.each([
+      ['a negative duration', { durationSeconds: -1 }, { durationSeconds: null }],
+      [
+        'a duration that is not a number',
+        { durationSeconds: Number.NaN },
+        { durationSeconds: null },
+      ],
+      ['an endless duration', { durationSeconds: Infinity }, { durationSeconds: null }],
+      ['a fractional duration', { durationSeconds: 780.25 }, { durationSeconds: 780.25 }],
+      ['a fractional size', { durationSeconds: 780, size: 10.5 }, { size: 1503238553 }],
+      ['a negative size', { durationSeconds: 780, size: -1 }, { size: 1503238553 }],
+      ['a size of 0', { durationSeconds: 780, size: 0 }, { size: 0 }],
+      ['an empty key', { durationSeconds: 780, key: '' }, { key: 'uid_1' }],
+      ['a key of spaces', { durationSeconds: 780, key: '  ' }, { key: 'uid_1' }],
+    ])('a ready answer with %s makes the video ready', async (_name, answer, kept) => {
+      const { svc, assets, appended, cloudflare } = wired();
+      assets.push(processing());
+      cloudflare.status.mockResolvedValue({ state: 'ready', ...answer });
+
+      expect(await svc.confirm('asset_1', owner)).toMatchObject({ status: 'ready', ...kept });
+
+      expect(assets[0]).toMatchObject({ status: 'ready', ...kept });
+      expect(appended.map((e) => e.type)).toEqual(['asset.ready']);
+    });
+
+    it('an empty key in a processing answer keeps the key', async () => {
+      const { svc, assets, appended, cloudflare } = wired();
+      assets.push(pending());
+      cloudflare.uploaded.mockResolvedValue({ state: 'processing', key: '' });
+      cloudflare.status.mockResolvedValue({ state: 'processing', key: '' });
+
+      await svc.refreshVideo('org_1', 'asset_1');
+      await svc.refreshVideo('org_1', 'asset_1');
+
+      expect(assets[0]).toMatchObject({ status: 'processing', key: 'uid_1' });
+      expect(appended.map((e) => e.type)).toEqual(['asset.processing']);
+    });
+
     it('a stored type that is not one type keeps the registered one, and the kind stays video', async () => {
       for (const [stored, saved] of [
         ['video/mp4, video/mp4', 'video/mp4'],
@@ -2877,6 +2937,21 @@ describe('library videos and their hosts', () => {
       await svc.reportVideoUsage(RUN);
 
       expect(reports()).toEqual([reported('org_1', 'cloudflare', provider)]);
+    });
+
+    it('a figure out of range is null and the rest of the report is saved', async () => {
+      const { svc, usage, reports } = reporting();
+      usage.mockResolvedValue({
+        org_1: { deliveredSeconds: Number.NaN, storedSeconds: 780.5, storedBytes: 10.5 },
+        org_2: { deliveredSeconds: 600.25, storedSeconds: -1, storedBytes: Infinity },
+      });
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 2, failed: 0 });
+
+      expect(reports()).toEqual([
+        reported('org_1', 'cloudflare', { ...UNREAD, storedSeconds: 780.5 }),
+        reported('org_2', 'cloudflare', { ...UNREAD, deliveredSeconds: 600.25 }),
+      ]);
     });
 
     it('an org the provider did not answer for gets nulls', async () => {

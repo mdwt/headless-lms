@@ -40,6 +40,7 @@ import type {
 import { STORAGE_HOST, publicImageKey, publicImagePrefix } from './file-urls.js';
 import { describeError, noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
+import { answerInRange, usageInRange } from './host-answers.js';
 import { VIDEOS_REMOVE_JOB } from './jobs.js';
 import { inUseMessage } from './uses.js';
 
@@ -58,11 +59,6 @@ const REMOVAL_DELAY_MS = 10_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const USAGE_DAY_GRACE_MS = DAY_MS / 2;
 const GOLDEN_RATIO = 0.6180339887498949;
-const NO_PROVIDER_USAGE: VideoUsage = {
-  deliveredSeconds: null,
-  storedSeconds: null,
-  storedBytes: null,
-};
 
 export const MEMBER_IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|avif)$/i;
 
@@ -671,7 +667,9 @@ export class AssetsServiceImpl implements AssetsService {
     const video = { orgId, assetId, key };
     let answer: VideoStatus;
     try {
-      answer = await (status === 'pending' ? host.uploaded(video) : host.status(video));
+      answer = answerInRange(
+        await (status === 'pending' ? host.uploaded(video) : host.status(video)),
+      );
     } catch (error) {
       return { asset: checked, error };
     }
@@ -843,7 +841,7 @@ export class AssetsServiceImpl implements AssetsService {
           ...org,
           host: host.id,
           day: period.day,
-          provider: provider[org.orgId] ?? NO_PROVIDER_USAGE,
+          provider: usageInRange(provider[org.orgId]),
         }),
       );
     }
