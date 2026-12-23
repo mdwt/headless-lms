@@ -1,12 +1,16 @@
 import { createHmac, generateKeyPairSync, verify } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { InvalidVideoNotificationError, VideoUploadRefusedError } from "@headless-lms/core/types";
 import {
   CONTRACT_UPLOAD,
   videoHostContract,
   type VideoHostContractHarness,
 } from "@headless-lms/core/shared/video-host-contract";
-import { CloudflareStreamVideoHost, type CloudflareStreamConfig } from "./index.js";
+import {
+  CloudflareStreamVideoHost,
+  type CloudflareStreamConfig,
+  type CloudflareStreamDeps,
+} from "./index.js";
 
 const BASE = "https://api.cloudflare.com/client/v4";
 const STREAM = `${BASE}/accounts/acct_1/stream`;
@@ -33,6 +37,7 @@ interface RecordedRequest {
   url: string;
   headers: Headers;
   body: string;
+  signal: AbortSignal | undefined;
 }
 
 type Answer = (request: RecordedRequest) => Response | Promise<Response>;
@@ -45,11 +50,18 @@ function recorder(answer: Answer) {
       url: String(input),
       headers: new Headers(init?.headers),
       body: typeof init?.body === "string" ? init.body : "",
+      signal: init?.signal ?? undefined,
     };
     requests.push(request);
     return answer(request);
   };
   return { fetch: fake, requests };
+}
+
+function never({ signal }: RecordedRequest): Promise<Response> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
 }
 
 function envelope(result: unknown, status = 200): Response {
@@ -118,7 +130,11 @@ function videoDetails(overrides: {
   };
 }
 
-function hostAnswering(answer: Answer, overrides: Partial<CloudflareStreamConfig> = {}) {
+function hostAnswering(
+  answer: Answer,
+  overrides: Partial<CloudflareStreamConfig> = {},
+  deps: CloudflareStreamDeps = {},
+) {
   const { fetch, requests } = recorder(answer);
   const waits: number[] = [];
   const sleep = async (ms: number) => {
@@ -126,7 +142,7 @@ function hostAnswering(answer: Answer, overrides: Partial<CloudflareStreamConfig
   };
   const host = new CloudflareStreamVideoHost(
     { ...config, ...overrides },
-    { fetch, now: () => NOW, sleep },
+    { fetch, now: () => NOW, sleep, ...deps },
   );
   return { host, requests, waits };
 }
@@ -302,6 +318,68 @@ describe("createUpload", () => {
     const { host } = hostAnswering(() => new Response(null, { status: 201 }));
 
     await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow(/stream-media-id/);
+  });
+});
+
+describe("a request that hangs", () => {
+  const video = { orgId: "org_1", assetId: "asset_1", key: UID };
+  const operations: [string, (host: CloudflareStreamVideoHost) => Promise<unknown>][] = [
+    ["create the upload", (host) => host.createUpload(CONTRACT_UPLOAD)],
+    ["read the video", (host) => host.uploaded(video)],
+    ["read the video", (host) => host.status(video)],
+    ["delete the video", (host) => host.remove(UID)],
+    [
+      "read the minutes viewed",
+      (host) => host.usage({ orgIds: ["org_1"], from: new Date(0), to: NOW }),
+    ],
+  ];
+
+  it.each(operations)("is given up and named: %s", { timeout: 1000 }, async (name, run) => {
+    const { host, requests } = hostAnswering(never, {}, { requestTimeoutMs: 20 });
+
+    const error = await run(host).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(`Cloudflare Stream did not answer in 0.02 s: ${name}`);
+    expect(String(error)).not.toContain("token_1");
+    expect(requests).toHaveLength(1);
+  });
+
+  it("is given up when the body stops half way", { timeout: 1000 }, async () => {
+    const { host } = hostAnswering(
+      ({ signal }) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"result":'));
+              signal?.addEventListener("abort", () => controller.error(signal.reason));
+            },
+          }),
+        ),
+      {},
+      { requestTimeoutMs: 20 },
+    );
+
+    await expect(host.status(video)).rejects.toThrow(/did not answer in 0.02 s: read the video/);
+  });
+
+  it("has ten seconds by default", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { host } = hostAnswering(() => envelope(videoDetails({ state: "queued" })));
+
+    await host.status(video);
+
+    expect(timeout.mock.calls).toEqual([[10000]]);
+    timeout.mockRestore();
+  });
+
+  it("leaves another network error as it is", async () => {
+    const { host } = hostAnswering(() => Promise.reject(new TypeError("fetch failed")));
+
+    await expect(host.status(video)).rejects.toThrow("fetch failed");
   });
 });
 
@@ -645,12 +723,16 @@ describe("usage", () => {
 
     function hostStoring(
       orgIds: string[],
-      storage: (orgId: string) => Response | Promise<Response>,
+      storage: (orgId: string, request: RecordedRequest) => Response | Promise<Response>,
+      deps: CloudflareStreamDeps = {},
     ) {
-      const { host, requests, waits } = hostAnswering((request) =>
-        request.method === "POST"
-          ? views(orgIds.map((creator) => ({ creator, minutesViewed: 10 })))
-          : storage(request.url.split("=")[1] ?? ""),
+      const { host, requests, waits } = hostAnswering(
+        (request) =>
+          request.method === "POST"
+            ? views(orgIds.map((creator) => ({ creator, minutesViewed: 10 })))
+            : storage(request.url.split("=")[1] ?? "", request),
+        {},
+        { requestTimeoutMs: 20, ...deps },
       );
       return {
         read: () => host.usage({ orgIds, ...period }),
@@ -665,15 +747,18 @@ describe("usage", () => {
     const whole = { deliveredSeconds: 600, storedSeconds: 60, storedBytes: null };
     const unstored = { deliveredSeconds: 600, storedSeconds: null, storedBytes: null };
 
-    it.each([
+    const failures: [string, Answer][] = [
       ["a 5xx", () => refusal(503)],
       ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
       ["a body it cannot read", () => new Response("<html>")],
-    ])("asks again after %s and takes the answer", async (_, failure) => {
+      ["a request that hangs", never],
+    ];
+
+    it.each(failures)("asks again after %s and takes the answer", async (_, failure) => {
       let calls = 0;
-      const { read, asked, waits } = hostStoring(["org_0"], (orgId) => {
+      const { read, asked, waits } = hostStoring(["org_0"], (orgId, request) => {
         calls += 1;
-        return calls === 1 ? failure() : stored(orgId, 1);
+        return calls === 1 ? failure(request) : stored(orgId, 1);
       });
 
       expect(await read()).toEqual({ org_0: whole });
@@ -769,12 +854,72 @@ describe("usage", () => {
       expect(waits).toEqual([1000]);
     });
 
-    it("asks for 1,000 orgs without a wait when every call answers", async () => {
-      const { read, asked, waits } = hostStoring(orgs(1000), (orgId) => stored(orgId, 1));
+    it("asks for 600 orgs without a wait when every call answers", async () => {
+      const { read, asked, waits } = hostStoring(orgs(600), (orgId) => stored(orgId, 1));
 
-      expect(await read()).toEqual(Object.fromEntries(orgs(1000).map((orgId) => [orgId, whole])));
-      expect(asked()).toBe(1000);
+      expect(await read()).toEqual(Object.fromEntries(orgs(600).map((orgId) => [orgId, whole])));
+      expect(asked()).toBe(600);
       expect(waits).toEqual([]);
+    });
+
+    it("makes at most 600 storage requests, and keeps the delivered minutes of the rest", async () => {
+      const { read, asked } = hostStoring(orgs(1000), (orgId) => stored(orgId, 1));
+
+      expect(await read()).toEqual(
+        Object.fromEntries(orgs(1000).map((orgId, i) => [orgId, i < 600 ? whole : unstored])),
+      );
+      expect(asked()).toBe(600);
+    });
+
+    it("counts retries among the 600 requests", async () => {
+      const failing = new Set(["org_3", "org_400"]);
+      const { read, asked } = hostStoring(orgs(1000), (orgId) =>
+        failing.delete(orgId) ? refusal(503) : stored(orgId, 1),
+      );
+
+      const usage = await read();
+
+      expect(asked()).toBe(600);
+      expect(Object.values(usage).filter(({ storedSeconds }) => storedSeconds === 60)).toHaveLength(
+        598,
+      );
+    });
+
+    it("starts no storage request once 120 seconds of the call have passed", async () => {
+      let elapsed = 0;
+      const startedAt: number[] = [];
+      const { read, asked } = hostStoring(
+        orgs(100),
+        (orgId) => {
+          startedAt.push(elapsed);
+          elapsed += 3000;
+          return stored(orgId, 1);
+        },
+        { now: () => new Date(NOW.getTime() + elapsed) },
+      );
+
+      const usage = await read();
+
+      expect(Math.max(...startedAt)).toBe(120000);
+      expect(asked()).toBe(41);
+      expect(usage.org_40).toEqual(whole);
+      expect(usage.org_41).toEqual(unstored);
+      expect(usage.org_99).toEqual(unstored);
+    });
+
+    it("does not retry once 120 seconds of the call have passed", async () => {
+      let elapsed = 0;
+      const { read, asked } = hostStoring(
+        ["org_0"],
+        () => {
+          elapsed = 120001;
+          return refusal(503);
+        },
+        { now: () => new Date(NOW.getTime() + elapsed) },
+      );
+
+      expect(await read()).toEqual({ org_0: unstored });
+      expect(asked()).toBe(1);
     });
 
     it("has at most five storage calls in flight, retries included", async () => {

@@ -131,7 +131,9 @@ not read by then gets null:
 - at once when Cloudflare limits the token, unless it asks for a wait of two
   seconds or less, which is waited out one time;
 - when three orgs have failed for another reason. Such a call is retried once, up
-  to eight retries in a run.
+  to eight retries in a run;
+- after 600 storage requests in a run, retries included;
+- 120 seconds after the run started.
 
 When the analytics query fails, every Cloudflare figure of the day is null.
 
@@ -143,9 +145,13 @@ Uploads, refreshes, deletions and the daily storage calls share that allowance;
 playback links are signed by the API and use none of it. While Cloudflare is
 blocking, a new upload answers 503 and can be tried again.
 
-With more orgs holding videos here than that allowance, the stored figure cannot
-be read for all of them in one run: the storage calls stop at the limit, and the
-rest are null for the day.
+A daily run makes at most 600 storage requests, half of that allowance, so the run
+alone cannot block the deployment's uploads. With more than 600 orgs holding videos
+here, the stored figure from Cloudflare is therefore null every day for the orgs
+past the first 600; with slow answers the 120 seconds can end the run sooner.
+Their delivered figure is read as for every other org.
+
+A request that Cloudflare has not answered in 10 seconds is given up.
 
 ## Environment variables (reference installation)
 

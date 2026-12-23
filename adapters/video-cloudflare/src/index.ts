@@ -29,9 +29,11 @@ export interface CloudflareStreamDeps {
   fetch?: typeof fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
+  requestTimeoutMs?: number;
 }
 
 interface Answer {
+  action: string;
   ok: boolean;
   status: number;
   headers: Headers;
@@ -70,7 +72,10 @@ interface MinutesViewed {
 const CHUNK_SIZE = 50 * 1024 * 1024;
 const MAX_TOKEN_SECONDS = 24 * 60 * 60;
 const NOTIFICATION_TOLERANCE_SECONDS = 300;
+const REQUEST_TIMEOUT_MS = 10_000;
 const STORAGE_CALLS_IN_FLIGHT = 5;
+const MAX_STORAGE_REQUESTS = 600;
+const LAST_STORAGE_REQUEST_MS = 120_000;
 const STORAGE_RETRY_WAIT_MS = 500;
 const MAX_STORAGE_RETRIES = 8;
 const MAX_STORAGE_FAILURES = 3;
@@ -88,6 +93,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly requestTimeoutMs: number;
 
   constructor(config: CloudflareStreamConfig, deps: CloudflareStreamDeps = {}) {
     if (/[^\x21-\x7e]/.test(config.apiToken)) {
@@ -106,6 +112,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
     this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     const { webhookSecret } = config;
     if (webhookSecret) {
       this.notification = async (request) => this.readNotification(request, webhookSecret);
@@ -114,24 +121,29 @@ export class CloudflareStreamVideoHost implements VideoHost {
 
   async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
     const expiry = new Date(this.now().getTime() + this.uploadExpirySeconds * 1000);
-    const answer = await this.send("POST", `${this.streamUrl()}?direct_user=true`, {
-      headers: {
-        "Tus-Resumable": "1.0.0",
-        "Upload-Length": String(input.size),
-        "Upload-Creator": input.orgId,
-        "Upload-Metadata": [
-          `maxDurationSeconds ${base64(String(this.maxDurationSeconds))}`,
-          "requiresignedurls",
-          `expiry ${base64(expiry.toISOString().replace(/\.\d+Z$/, "Z"))}`,
-          `name ${base64(`${input.orgId}/${input.assetId}`)}`,
-        ].join(","),
+    const answer = await this.send(
+      "create the upload",
+      "POST",
+      `${this.streamUrl()}?direct_user=true`,
+      {
+        headers: {
+          "Tus-Resumable": "1.0.0",
+          "Upload-Length": String(input.size),
+          "Upload-Creator": input.orgId,
+          "Upload-Metadata": [
+            `maxDurationSeconds ${base64(String(this.maxDurationSeconds))}`,
+            "requiresignedurls",
+            `expiry ${base64(expiry.toISOString().replace(/\.\d+Z$/, "Z"))}`,
+            `name ${base64(`${input.orgId}/${input.assetId}`)}`,
+          ].join(","),
+        },
       },
-    });
+    );
     const overLimits = answer.status === 429 && !answer.headers.has("retry-after");
     if (answer.status === 413 || overLimits) {
       throw new VideoUploadRefusedError(reasonIn(answer));
     }
-    const { headers } = expectOk(answer, "create the upload");
+    const { headers } = expectOk(answer);
     const key = headers.get("stream-media-id");
     const url = headers.get("Location");
     if (!key || !url) {
@@ -158,7 +170,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
   }
 
   async status(video: HostedVideo): Promise<VideoStatus> {
-    const answer = await this.send("GET", this.videoUrl(video.key));
+    const answer = await this.send("read the video", "GET", this.videoUrl(video.key));
     if (answer.status === 404) {
       return {
         state: "failed",
@@ -166,7 +178,7 @@ export class CloudflareStreamVideoHost implements VideoHost {
         reason: "Cloudflare Stream no longer has the video",
       };
     }
-    return toStatus(resultOf<StreamVideo>(expectOk(answer, "read the video")));
+    return toStatus(resultOf<StreamVideo>(expectOk(answer)));
   }
 
   async playback(key: string, input: { expiresInSeconds: number }): Promise<VideoPlayback> {
@@ -187,9 +199,9 @@ export class CloudflareStreamVideoHost implements VideoHost {
   }
 
   async remove(key: string): Promise<void> {
-    const answer = await this.send("DELETE", this.videoUrl(key));
+    const answer = await this.send("delete the video", "DELETE", this.videoUrl(key));
     if (answer.status !== 404) {
-      expectOk(answer, "delete the video");
+      expectOk(answer);
     }
   }
 
@@ -202,8 +214,9 @@ export class CloudflareStreamVideoHost implements VideoHost {
     if (orgIds.length === 0) {
       return {};
     }
+    const startedAt = this.now().getTime();
     const viewed = await this.minutesViewed(input);
-    const stored = await this.minutesStored(orgIds);
+    const stored = await this.minutesStored(orgIds, startedAt);
     return Object.fromEntries(
       orgIds.map((orgId) => {
         const minutes = stored.get(orgId);
@@ -237,20 +250,23 @@ export class CloudflareStreamVideoHost implements VideoHost {
     }
   }
 }`;
-    const answer = await this.send("POST", `${this.apiBaseUrl}/graphql`, {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query,
-        variables: {
-          accountTag: this.config.accountId,
-          start: input.from.toISOString(),
-          end: input.to.toISOString(),
-        },
-      }),
-    });
-    const { data, errors } = JSON.parse(
-      expectOk(answer, "read the minutes viewed").body,
-    ) as MinutesViewed;
+    const answer = await this.send(
+      "read the minutes viewed",
+      "POST",
+      `${this.apiBaseUrl}/graphql`,
+      {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query,
+          variables: {
+            accountTag: this.config.accountId,
+            start: input.from.toISOString(),
+            end: input.to.toISOString(),
+          },
+        }),
+      },
+    );
+    const { data, errors } = JSON.parse(expectOk(answer).body) as MinutesViewed;
     const groups = data?.viewer?.accounts?.[0]?.streamMinutesViewedAdaptiveGroups;
     if (errors?.length || !groups) {
       const reason = errors?.map(({ message }) => message).join("; ") || "no account in the answer";
@@ -259,10 +275,11 @@ export class CloudflareStreamVideoHost implements VideoHost {
     return new Map(groups.map(({ dimensions, sum }) => [dimensions.creator, sum.minutesViewed]));
   }
 
-  private async minutesStored(orgIds: string[]): Promise<Map<string, number>> {
+  private async minutesStored(orgIds: string[], startedAt: number): Promise<Map<string, number>> {
     const stored = new Map<string, number>();
     const waiting = [...orgIds];
     let stopped = false;
+    let requests = 0;
     let retries = 0;
     let failures = 0;
     let pause: Promise<void> | null = null;
@@ -270,11 +287,16 @@ export class CloudflareStreamVideoHost implements VideoHost {
       let retried = false;
       for (;;) {
         await pause;
+        stopped ||=
+          requests === MAX_STORAGE_REQUESTS ||
+          this.now().getTime() - startedAt > LAST_STORAGE_REQUEST_MS;
         if (stopped) {
           return;
         }
+        requests += 1;
         const paused = pause !== null;
         const answer = await this.send(
+          "read the minutes stored",
           "GET",
           `${this.streamUrl()}/storage-usage?creator=${encodeURIComponent(orgId)}`,
         ).catch(() => null);
@@ -359,21 +381,33 @@ export class CloudflareStreamVideoHost implements VideoHost {
   }
 
   private async send(
+    action: string,
     method: string,
     url: string,
     init: { headers?: Record<string, string>; body?: string } = {},
   ): Promise<Answer> {
-    const response = await this.fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${this.config.apiToken}`, ...init.headers },
-      ...(init.body === undefined ? {} : { body: init.body }),
-    });
-    return {
-      ok: response.ok,
-      status: response.status,
-      headers: response.headers,
-      body: await response.text(),
-    };
+    const signal = AbortSignal.timeout(this.requestTimeoutMs);
+    try {
+      const response = await this.fetch(url, {
+        method,
+        headers: { Authorization: `Bearer ${this.config.apiToken}`, ...init.headers },
+        signal,
+        ...(init.body === undefined ? {} : { body: init.body }),
+      });
+      return {
+        action,
+        ok: response.ok,
+        status: response.status,
+        headers: response.headers,
+        body: await response.text(),
+      };
+    } catch (cause) {
+      if (signal.aborted) {
+        const seconds = this.requestTimeoutMs / 1000;
+        throw new Error(`Cloudflare Stream did not answer in ${seconds} s: ${action}`, { cause });
+      }
+      throw cause;
+    }
   }
 }
 
@@ -433,10 +467,10 @@ function readEvent(rawBody: Buffer): { creator?: unknown; meta?: { name?: unknow
   return event;
 }
 
-function expectOk(answer: Answer, action: string): Answer {
+function expectOk(answer: Answer): Answer {
   if (!answer.ok) {
     throw new Error(
-      `Cloudflare Stream answered ${answer.status} to ${action}: ${reasonIn(answer)}`,
+      `Cloudflare Stream answered ${answer.status} to ${answer.action}: ${reasonIn(answer)}`,
     );
   }
   return answer;
