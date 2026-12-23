@@ -5,21 +5,31 @@
 // the failure. Catches anything thrown while rendering a dashboard page —
 // including a failed server-side API fetch — instead of letting it 500 the route.
 import { useEffect } from "react";
-import Link from "@/components/ui/link";
 import { RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function DashboardError({
   error,
-  reset,
+  unstable_retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  unstable_retry: () => void;
 }) {
   useEffect(() => {
     // Surface the real error to the console/monitoring; the UI stays generic.
     console.error("dashboard route error:", error);
   }, [error]);
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (event.defaultPrevented && link && link.pathname === window.location.pathname) {
+        unstable_retry();
+      }
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [unstable_retry]);
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
@@ -33,12 +43,13 @@ export default function DashboardError({
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="primary" onClick={reset}>
+        <Button variant="primary" onClick={() => unstable_retry()}>
           <RotateCw className="size-4" />
           Try again
         </Button>
         <Button variant="secondary" asChild>
-          <Link href="/">Go to overview</Link>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/">Go to overview</a>
         </Button>
       </div>
       {error.digest ? <p className="font-mono text-xs text-ink-4">ref: {error.digest}</p> : null}
