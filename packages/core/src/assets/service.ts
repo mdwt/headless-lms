@@ -544,7 +544,12 @@ export class AssetsServiceImpl implements AssetsService {
       }
     };
     await Promise.all(Array.from({ length: REMOVALS_IN_FLIGHT }, work));
-    this.logger.info('videos of a deleted organization removed', { orgId, removed, failed });
+    this.logger.info('videos of a deleted organization removed', {
+      orgId,
+      videos,
+      removed,
+      failed,
+    });
     return { removed, failed };
   }
 

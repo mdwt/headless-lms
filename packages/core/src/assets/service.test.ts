@@ -1994,20 +1994,42 @@ describe('library videos and their hosts', () => {
 
     it('the job removes each video at its own host', async () => {
       const { run, files, cloudflare, entries } = removing();
+      const videos = [
+        { host: 'cloudflare', key: 'uid_1' },
+        { host: 'storage', key: 'org/org_1/video/asset_5/lesson-1.mp4' },
+        { host: 'cloudflare', key: 'uid_2' },
+      ];
 
-      await run({
-        orgId: 'org_1',
-        videos: [
-          { host: 'cloudflare', key: 'uid_1' },
-          { host: 'storage', key: 'org/org_1/video/asset_5/lesson-1.mp4' },
-          { host: 'cloudflare', key: 'uid_2' },
-        ],
-      });
+      await run({ orgId: 'org_1', videos });
 
       expect(cloudflare.remove.mock.calls).toEqual([['uid_1'], ['uid_2']]);
       expect(files.remove.mock.calls).toEqual([['org/org_1/video/asset_5/lesson-1.mp4']]);
       expect(entries.map(({ level, meta }) => [level, meta])).toEqual([
-        ['info', { orgId: 'org_1', removed: 3, failed: 0 }],
+        ['info', { orgId: 'org_1', videos, removed: 3, failed: 0 }],
+      ]);
+    });
+
+    it('the line that ends a run names the same videos as the line that starts it', async () => {
+      const { svc, run, cloudflare, entries } = removing();
+      cloudflare.remove.mockImplementation(async (key) => {
+        if (key === 'uid_250') {
+          throw new Error('provider down');
+        }
+      });
+      await svc.scheduleVideoRemoval('org_1', keys(0, 401));
+      const starts = entries.splice(0).map(({ meta }) => meta!.videos);
+      const payloads = at.mock.calls.map(([, , , payload]) => payload);
+
+      for (const payload of [...payloads].reverse()) {
+        await run(payload).catch(() => {});
+      }
+
+      const ends = entries.filter(({ level }) => level === 'info').map(({ meta }) => meta);
+      expect(starts).toHaveLength(3);
+      expect(ends).toEqual([
+        { orgId: 'org_1', videos: starts[2], removed: 1, failed: 0 },
+        { orgId: 'org_1', videos: starts[1], removed: 199, failed: 1 },
+        { orgId: 'org_1', videos: starts[0], removed: 200, failed: 0 },
       ]);
     });
 
