@@ -202,10 +202,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
     const collection = await this.collectionFor(input.orgId);
     const title = `${input.orgId}/${input.assetId}`;
-    const { guid } = await this.json<Video>("create upload", "/videos", {
-      title,
-      collectionId: collection,
-    });
+    const guid = await this.create("video", "/videos", { title, collectionId: collection });
     const expire = String(this.unixNow() + this.uploadExpirySeconds);
     const signature = createHash("sha256")
       .update(`${this.config.libraryId}${this.config.apiKey}${expire}${guid}`)
@@ -464,8 +461,7 @@ export class BunnyStreamVideoHost implements VideoHost {
         return match.guid;
       }
     }
-    const created = await this.json<Collection>("create upload", "/collections", { name: orgId });
-    return created.guid;
+    return this.create("collection", "/collections", { name: orgId });
   }
 
   private async *pages<T extends { guid: string }>(
@@ -616,8 +612,13 @@ export class BunnyStreamVideoHost implements VideoHost {
     await this.sleep(wait, budget?.stopped);
   }
 
-  private async json<T>(operation: string, path: string, body: unknown): Promise<T> {
-    return bodyOf<T>(await this.request(operation, "POST", path, body));
+  private async create(what: string, path: string, body: unknown): Promise<string> {
+    const answer = await this.request("create upload", "POST", path, body);
+    const { guid } = bodyOf<{ guid?: unknown }>(answer);
+    if (typeof guid !== "string" || !guid) {
+      throw new Error(`Bunny Stream created a ${what} without a guid`);
+    }
+    return guid;
   }
 
   private async request(
@@ -771,8 +772,8 @@ function toStatus(video: Video): VideoStatus {
     case 4:
       return {
         state: "ready",
-        durationSeconds: video.length,
-        size: video.storageSize,
+        durationSeconds: video.length > 0 ? video.length : null,
+        ...(video.storageSize > 0 ? { size: video.storageSize } : {}),
       };
     case 5:
       return {

@@ -393,6 +393,51 @@ describe("BunnyStreamVideoHost", () => {
     expect(bunny.requests[0]!.headers).toMatchObject({ AccessKey: "api-key" });
   });
 
+  it("does not know a length or a size of 0", async () => {
+    const { bunny, host } = setup();
+    const video = bunny.addVideo({ status: 4, length: 0, storageSize: 0 });
+
+    expect(await host.status(hosted(video.guid))).toEqual({
+      state: "ready",
+      durationSeconds: null,
+    });
+
+    Object.assign(video, { length: 780 });
+    expect(await host.status(hosted(video.guid))).toEqual({
+      state: "ready",
+      durationSeconds: 780,
+    });
+
+    Object.assign(video, { length: 0, storageSize: 1503238553 });
+    expect(await host.status(hosted(video.guid))).toEqual({
+      state: "ready",
+      durationSeconds: null,
+      size: 1503238553,
+    });
+  });
+
+  it("createUpload refuses a created collection or video without a guid", async () => {
+    for (const [path, what] of [
+      ["/library/1234/collections", "collection"],
+      ["/library/1234/videos", "video"],
+    ]) {
+      for (const answered of [{}, { guid: "" }, { guid: null }]) {
+        const { bunny } = setup();
+        const host = new BunnyStreamVideoHost(CONFIG, {
+          fetch: (async (input: string | URL | Request, init?: RequestInit) =>
+            init?.method === "POST" && new URL(String(input)).pathname === path
+              ? json(answered)
+              : bunny.fetch(input, init)) as typeof fetch,
+        });
+
+        await expect(host.createUpload(CONTRACT_UPLOAD)).rejects.toThrow(
+          `Bunny Stream created a ${what} without a guid`,
+        );
+        expect(bunny.videos.size).toBe(0);
+      }
+    }
+  });
+
   it("throws on an answer it cannot use", async () => {
     const { bunny, host } = setup();
     const video = bunny.addVideo({ status: 99 });
