@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { moveStart } from "../../lib/video-pricing/src/reorder";
 
 export function useReorderMotion(list: RefObject<HTMLElement | null>, order: string) {
   const tops = useRef(new Map<string, number>());
@@ -20,7 +21,7 @@ export function useReorderMotion(list: RefObject<HTMLElement | null>, order: str
           key,
           row.animate(
             [
-              { transform: `translateY(${before + inFlight - top}px)` },
+              { transform: `translateY(${moveStart(before, inFlight, top)}px)` },
               { transform: "translateY(0)" },
             ],
             { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
