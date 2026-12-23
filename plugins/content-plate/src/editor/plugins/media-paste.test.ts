@@ -1,10 +1,12 @@
 import { PlaceholderPlugin } from "@platejs/media/react";
 import type { Value } from "platejs";
-import { createPlateEditor } from "platejs/react";
+import { createPlateEditor, getEditorPlugin } from "platejs/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { CodeBlockKit } from "./code-block-kit";
 import { MediaKit } from "./media-kit";
 import { pasteFilesBesideMedia } from "./media-paste";
+import { TableKit } from "./table-kit";
 
 vi.mock("react-tweet", () => ({ Tweet: () => null }));
 
@@ -16,7 +18,10 @@ const text = (value: string) => ({ type: "p", children: [{ text: value }] });
 const media = (type: string) => ({ type, id: `${type}-1`, children: [{ text: "" }] });
 
 function editorAt(value: { type: string }[], path: number[]) {
-  const editor = createPlateEditor({ plugins: MediaKit, value: value as Value });
+  const editor = createPlateEditor({
+    plugins: [...CodeBlockKit, ...TableKit, ...MediaKit],
+    value: value as Value,
+  });
   editor.tf.select({ path, offset: 0 });
   return editor;
 }
@@ -67,6 +72,58 @@ describe("pasteFilesBesideMedia", () => {
     expect(types(editor)).toEqual(["column_group", "p"]);
     expect(editor.api.node([0, 0, 0])?.[0].type).toBe("video");
     expect(editor.api.node([0, 1, 0])?.[0].type).toBe("placeholder");
+  });
+
+  it("leaves an empty code block to Plate, which puts the upload in its place", () => {
+    const code = {
+      type: "code_block",
+      children: [{ type: "code_line", children: [{ text: "" }] }],
+    };
+    const editor = editorAt([code, text("after")], [0, 0, 0]);
+
+    expect(pasteFilesBesideMedia(editor, clipboard([clip()]))).toBe(false);
+    expect(types(editor)).toEqual(["code_block", "p"]);
+
+    const event = {
+      clipboardData: clipboard([clip()]),
+      preventDefault: () => undefined,
+      stopPropagation: () => undefined,
+    };
+    const { handlers } = editor.getPlugin(PlaceholderPlugin);
+    handlers.onPaste?.({ ...getEditorPlugin(editor, PlaceholderPlugin), event } as never);
+    expect(types(editor)).toEqual(["placeholder", "p"]);
+  });
+
+  it("adds a file after an empty code block in a column and keeps the video beside it", () => {
+    const code = {
+      type: "code_block",
+      children: [{ type: "code_line", children: [{ text: "" }] }],
+    };
+    const column = (child: object) => ({ type: "column", children: [child] });
+    const group = { type: "column_group", children: [column(media("video")), column(code)] };
+    const editor = editorAt([group, text("after")], [0, 1, 0, 0, 0]);
+
+    expect(pasteFilesBesideMedia(editor, clipboard([clip()]))).toBe(true);
+
+    expect(editor.api.node([0, 0, 0])?.[0].type).toBe("video");
+    expect(editor.api.node([0, 1, 0])?.[0].type).toBe("code_block");
+    expect(editor.api.node([0, 1, 1])?.[0].type).toBe("placeholder");
+  });
+
+  it("fills an empty table cell and keeps the table", () => {
+    const cell = () => ({ type: "td", children: [text("")] });
+    const table = { type: "table", children: [{ type: "tr", children: [cell(), cell()] }] };
+    const editor = editorAt([table, text("after")], [0, 0, 1, 0, 0]);
+
+    expect(pasteFilesBesideMedia(editor, clipboard([clip()]))).toBe(true);
+
+    expect(types(editor)).toEqual(["table", "p"]);
+    const placeholder = editor.api.node([0, 0, 1, 0])?.[0];
+    expect(placeholder?.type).toBe("placeholder");
+    expect(
+      editor.getApi(PlaceholderPlugin).placeholder.getUploadingFile(placeholder?.id as string)
+        ?.name,
+    ).toBe("clip.mp4");
   });
 
   it("leaves an empty placeholder, text and pasted HTML to Plate", () => {

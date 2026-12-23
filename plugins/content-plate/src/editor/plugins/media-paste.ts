@@ -1,5 +1,5 @@
 import { PlaceholderPlugin } from "@platejs/media/react";
-import { KEYS, NodeApi, PathApi } from "platejs";
+import { KEYS, NodeApi, PathApi, type TElement } from "platejs";
 import { createPlatePlugin, type PlateEditor } from "platejs/react";
 
 export function pasteFilesBesideMedia(editor: PlateEditor, data: DataTransfer): boolean {
@@ -9,20 +9,21 @@ export function pasteFilesBesideMedia(editor: PlateEditor, data: DataTransfer): 
   const highest = editor.api.block({ highest: true });
   if (!lowest || !highest || NodeApi.string(highest[0]).length > 0) return false;
 
-  const [node, path] = lowest;
+  const [node, path] =
+    lowest[0].type === editor.getType(KEYS.codeLine)
+      ? (editor.api.parent<TElement>(lowest[1]) ?? lowest)
+      : lowest;
   const insert = editor.getTransforms(PlaceholderPlugin).insert.media;
 
-  if (editor.api.isVoid(node)) {
-    const empty =
-      node.type === editor.getType(KEYS.placeholder) &&
-      !editor.getApi(PlaceholderPlugin).placeholder.getUploadingFile(node.id as string);
-    if (empty && PathApi.equals(path, highest[1])) return false;
-    if (!empty) {
-      insert(data.files, { at: PathApi.next(path), nextBlock: false });
-      return true;
-    }
-  } else if (PathApi.equals(path, highest[1])) {
-    return false;
+  const isEmptyPlaceholder =
+    node.type === editor.getType(KEYS.placeholder) &&
+    !editor.getApi(PlaceholderPlugin).placeholder.getUploadingFile(node.id as string);
+  const isTopLevel = PathApi.equals(path, highest[1]);
+  if (isTopLevel && (isEmptyPlaceholder || !editor.api.isVoid(node))) return false;
+
+  if (!isEmptyPlaceholder && node.type !== editor.getType(KEYS.p)) {
+    insert(data.files, { at: PathApi.next(path), nextBlock: false });
+    return true;
   }
 
   editor.tf.withoutNormalizing(() => {
