@@ -28,11 +28,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (session.status !== "authenticated") redirect("/onboarding");
   const permissions = await getMyPermissions();
   const organization = session.organization!;
+  const owner = `${session.user.id} ${organization.id}`;
 
   return (
     <SessionProvider session={session}>
       <PermissionsProvider permissions={permissions}>
-        <LibrarySessionProvider owner={`${session.user.id} ${organization.id}`}>
+        <LibrarySessionProvider key={owner} owner={owner}>
           <AppShell user={session.user} organization={organization}>
             {children}
           </AppShell>

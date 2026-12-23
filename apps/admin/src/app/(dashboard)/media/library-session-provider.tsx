@@ -16,7 +16,8 @@ let held: { owner: string; session: LibrarySession } | null = null;
 function sessionOf(owner: string): LibrarySession {
   if (typeof window === "undefined") return createLibrarySession(CALLS);
   if (held?.owner !== owner) {
-    held?.session.close();
+    const previous = held?.session;
+    if (previous) queueMicrotask(() => previous.close());
     held = { owner, session: createLibrarySession(CALLS) };
   }
   return held.session;
