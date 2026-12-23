@@ -1,0 +1,25 @@
+import { useLayoutEffect, useRef, type RefObject } from "react";
+
+export function useReorderMotion(list: RefObject<HTMLElement | null>, order: string) {
+  const tops = useRef(new Map<string, number>());
+  const shownOrder = useRef(order);
+
+  useLayoutEffect(() => {
+    const rows = Array.from(list.current?.children ?? []) as HTMLElement[];
+    const moved = shownOrder.current !== order;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const row of rows) {
+      const key = row.dataset.row ?? "";
+      const before = tops.current.get(key);
+      const top = row.offsetTop;
+      if (moved && !still && before !== undefined && before !== top) {
+        row.animate(
+          [{ transform: `translateY(${before - top}px)` }, { transform: "translateY(0)" }],
+          { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+        );
+      }
+      tops.current.set(key, top);
+    }
+    shownOrder.current = order;
+  });
+}
