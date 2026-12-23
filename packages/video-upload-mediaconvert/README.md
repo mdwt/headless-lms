@@ -1,6 +1,6 @@
 # @headless-lms/video-upload-mediaconvert
 
-Uploads a video from the browser to AWS MediaConvert's input storage, for a headless LMS frontend whose deployment sets `VIDEO_HOST=mediaconvert`. The server side is `@headless-lms/adapter-video-mediaconvert`.
+Uploads a video to the storage bucket AWS MediaConvert reads from, for a [headless LMS](https://github.com/mdwt/headless-lms) frontend built for a deployment whose `VIDEO_HOST` is `mediaconvert`. The bytes go from the browser to a presigned link with one PUT.
 
 ```sh
 pnpm add @headless-lms/video-upload-mediaconvert
@@ -12,23 +12,49 @@ import { upload } from "@headless-lms/video-upload-mediaconvert";
 await upload(file, ticket, { onProgress });
 ```
 
-## Ticket
+## The ticket
 
-`ticket` is the response of `POST /api/assets`, passed in as it is. This package takes the `put` ticket:
+`ticket` is the response of `POST /api/assets`, passed in as it is. This package takes the `put` ticket AWS MediaConvert issues:
 
-```ts
-{ protocol: "put", uploadUrl: string, headers: Record<string, string> }
-```
+| Field       | Value                             |
+| ----------- | --------------------------------- |
+| `protocol`  | `"put"`                           |
+| `uploadUrl` | The presigned link to the bucket. |
+| `headers`   | Sent with the PUT.                |
 
-The file is sent to the presigned link with one PUT. One PUT cannot be resumed: after a failure the file is sent again from the start. The link must be used within `STORAGE_UPLOAD_EXPIRY`.
+The upload has to start within the deployment's `STORAGE_UPLOAD_EXPIRY`.
 
 ## Options
 
-- `onProgress(fraction)`: called while the bytes are sent, with fractions from 0 to 1 that never fall.
-- `signal`: aborting it stops the upload and rejects with the signal's reason.
+| Option       |                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `onProgress` | Called with fractions from 0 to 1 that never fall, ending at 1.                                            |
+| `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
+
+A dropped connection is not retried, and one PUT cannot be resumed: call `upload` again and the file is sent from the first byte.
 
 ## Errors
 
-- A ticket of another protocol, before any request: `@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match`
-- A refused upload: `AWS MediaConvert refused the upload (<status>): <response text>`
-- A failed connection: `The upload to AWS MediaConvert lost its connection`
+A ticket AWS MediaConvert does not issue rejects before any request:
+
+```
+@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match
+```
+
+A refused upload rejects with an `Error` holding the status and the response text:
+
+```
+AWS MediaConvert refused the upload (<status>): <text>
+```
+
+A connection that gives no answer rejects with:
+
+```
+The upload to AWS MediaConvert lost its connection
+```
+
+An error thrown by `onProgress` can leave the promise unsettled after the file is stored. Catch your own errors inside it.
+
+## Server side
+
+The server side is [`@headless-lms/adapter-video-mediaconvert`](https://github.com/mdwt/headless-lms/tree/main/adapters/video-mediaconvert).
