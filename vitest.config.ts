@@ -153,7 +153,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["**/src/**/*.test.{ts,tsx}"],
+    include: ["**/src/**/*.test.{ts,tsx}", "apps/website/components/**/*.test.{ts,tsx}"],
     globalSetup: ["./vitest.global-setup.ts"],
     exclude: ["**/node_modules/**", "**/dist/**"],
   },
