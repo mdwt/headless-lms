@@ -14,9 +14,9 @@ description: Upload, encode and play course videos on Cloudflare Stream.
 | Ready      | The server asks Cloudflare for the video's state, on confirm, from the [refresh job](/docs/video-hosting#the-refresh-job) and after a notification. Cloudflare reports a percent encoded. |
 | `delivery` | `hls`. The server signs each link itself with your signing key. Every video requires a signed link, so a video id alone plays nothing.                                                    |
 | File       | None. A video on this host is [not downloadable](/docs/video-hosting#downloads).                                                                                                          |
-| Usage      | `provider.deliveredSeconds` and `provider.storedSeconds` for each org. `provider.storedBytes` is null.                                                                                    |
+| Usage      | `provider.deliveredSeconds` and `provider.storedSeconds` for each organization. `provider.storedBytes` is null.                                                                           |
 
-Each video carries its org as Cloudflare's `creator` and `<orgId>/<assetId>` as its name.
+Each video carries its organization as Cloudflare's `creator` and `<orgId>/<assetId>` as its name.
 
 ## Configure the server
 
@@ -32,7 +32,7 @@ Each video carries its org as Cloudflare's `creator` and `<orgId>/<assetId>` as 
 | `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | No       |                                        | The secret of the webhook. Without it the host takes no notifications. |
 | `CLOUDFLARE_STREAM_API_URL`              | No       | `https://api.cloudflare.com/client/v4` | The API address.                                                       |
 
-Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup.
+Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a customer code with anything but lowercase letters and digits, a maximum duration or an upload expiry that is not a positive whole number, and an API token with a control character in it. The error names the variable.
 
 Cloudflare Stream stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
 
@@ -100,12 +100,21 @@ Then add this line to the `adapters` of that call, beside `storage`:
 video: cloudflare && new CloudflareStreamVideoHost(cloudflare),
 ```
 
+The loader checks only that the values are set. The adapter's constructor checks the values themselves, when `main.ts` runs and before the server listens, and it throws on:
+
+- an `apiToken` that is empty or holds whitespace, a control character or a character outside ASCII;
+- a `customerCode` that is empty or holds anything but lowercase letters and digits;
+- a `signingKey` that is not the base64 `pem` value;
+- a `maxDurationSeconds` or an `uploadExpirySeconds` that is not a positive integer, such as the `NaN` that `Number("6h")` gives.
+
+The error names the option and never quotes a secret.
+
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
 ## Set up the provider
 
 1. Turn on Stream for your Cloudflare account and buy storage minutes.
-2. Take the account id from the dashboard, and the customer code from any Stream link: it is the `<code>` of `customer-<code>.cloudflarestream.com`.
+2. Take the account id from the dashboard. The [customer code](https://developers.cloudflare.com/stream/faq/) is on the **Stream** page of the dashboard: it is the `<code>` of `customer-<code>.cloudflarestream.com`, and every video of the account has the same one.
 3. Create an account API token with these two permissions, and set it as `CLOUDFLARE_STREAM_API_TOKEN`:
    - **Stream: Edit**, for uploads, video state, deletions, the webhook and the stored minutes.
    - **Account Analytics: Read**, for the delivered minutes of the daily usage figures.
@@ -167,7 +176,7 @@ After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/co
 - **Longest video.** A video longer than that maximum fails with `ERR_DURATION_EXCEED_CONSTRAINT`.
 - **Link lifetime.** A playback link lives for `DELIVERY_URL_EXPIRY`, and for 24 hours at most.
 - **API allowance.** Cloudflare allows 1,200 API requests in five minutes, counted per user across all their tokens, and blocks every call for the next five minutes after that. Uploads, refreshes, deletions and the daily storage calls share the allowance; playback links use none of it. While Cloudflare is blocking, a new upload answers 503 and can be tried again.
-- **Stored minutes per org.** The daily usage run makes one storage call per org and at most 600 calls, so with more than 600 orgs on this host, the orgs past the first 600 get a null `provider.storedSeconds` that day. The order changes each day. The run also stops these calls after 120 seconds, and when Cloudflare refuses the token or limits it.
+- **Stored minutes per organization.** The daily usage run makes one storage call per organization and at most 600 calls, so with more than 600 organizations on this host, the organizations past the first 600 get a null `provider.storedSeconds` that day. The order changes each day. The run also stops these calls after 120 seconds, and when Cloudflare refuses the token or limits it.
 - **Delivered minutes** are sampled by Cloudflare, so they can differ from the invoice.
 - **Deletions at Cloudflare.** Cloudflare sends no notification when a video is deleted there. A `ready` video deleted at Cloudflare stays `ready` and its link stops playing.
 

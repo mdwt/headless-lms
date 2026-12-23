@@ -14,9 +14,9 @@ description: Upload, encode and play course videos on Bunny Stream.
 | Ready      | The server asks Bunny for the video's state, on confirm, from the [refresh job](/docs/video-hosting#the-refresh-job) and after a notification. Bunny reports a percent encoded. |
 | `delivery` | `hls`. The server signs each link itself with the pull zone's token key, for the video's whole directory, so one token covers the playlist and every segment.                   |
 | File       | None. A video on this host is [not downloadable](/docs/video-hosting#downloads).                                                                                                |
-| Usage      | `provider.deliveredSeconds` and `provider.storedBytes` for each org. `provider.storedSeconds` is null.                                                                          |
+| Usage      | `provider.deliveredSeconds` and `provider.storedBytes` for each organization. `provider.storedSeconds` is null.                                                                 |
 
-Each org's videos sit in a collection named for the org id, and each video's title is `<orgId>/<assetId>`.
+Each organization's videos sit in a collection named for the organization id, and each video's title is `<orgId>/<assetId>`.
 
 ## Configure the server
 
@@ -25,12 +25,12 @@ Each org's videos sit in a collection named for the org id, and each video's tit
 | `BUNNY_STREAM_LIBRARY_ID`    | Yes      |                              | The id of the video library.                                                         |
 | `BUNNY_STREAM_API_KEY`       | Yes      |                              | The library's API key.                                                               |
 | `BUNNY_STREAM_CDN_HOSTNAME`  | Yes      |                              | The library's pull zone hostname, such as `vz-abc123.b-cdn.net`.                     |
-| `BUNNY_STREAM_TOKEN_KEY`     | Yes      |                              | The token authentication key of the pull zone, not of the library.                   |
+| `BUNNY_STREAM_TOKEN_KEY`     | Yes      |                              | The URL Token Authentication Key of the pull zone, not of the library.               |
 | `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | `86400`                      | An upload has to finish within this many seconds.                                    |
 | `BUNNY_STREAM_WEBHOOK_KEY`   | No       |                              | The library's read-only API key, which signs webhooks. Without it: no notifications. |
 | `BUNNY_STREAM_API_URL`       | No       | `https://video.bunnycdn.com` | The API address.                                                                     |
 
-Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup.
+Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key with a control character in it. The error names the variable.
 
 Bunny Stream stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
 
@@ -90,14 +90,23 @@ Then add this line to the `adapters` of that call, beside `storage`:
 video: bunny && new BunnyStreamVideoHost(bunny),
 ```
 
+The loader checks only that the values are set. The adapter's constructor checks the values themselves, when `main.ts` runs and before the server listens, and it throws on:
+
+- an `apiKey` that is empty or holds whitespace, a control character or a character outside ASCII;
+- a `cdnHostname` that is not a bare host name: no scheme, no slash and no space;
+- an empty `tokenKey`;
+- an `uploadExpirySeconds` that is not a positive integer, such as the `NaN` that `Number("1d")` gives.
+
+The error names the option and never quotes a secret.
+
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
 ## Set up the provider
 
 1. Create a Stream video library. Note its id, API key and pull zone hostname.
-2. Turn on token authentication for the library's pull zone, so an unsigned playlist link is refused, and copy its token authentication key.
+2. Turn on [token authentication](https://bunny.net/docs/cdn/security/token-authentication) for the library's pull zone, so an unsigned playlist link is refused. In the Bunny dashboard go to **CDN**, select the pull zone with the hostname you noted and click **Security**. Turn **Token Authentication** on, copy the **URL Token Authentication Key** and set it as `BUNNY_STREAM_TOKEN_KEY`. The key for embed view token authentication, in the library's own security settings, does not sign these links.
 3. In the library's security settings, leave MediaCage DRM off, because players load the signed playlist from the pull zone and not through the Bunny embed. If "Block direct URL file access" is on, add the domains of your apps to the allowed domains.
-4. In the library's encoding settings, turn **Keep original files**, **MP4 Fallback** and **Early-Play** off. The token in a playlist link authorises the video's whole directory, so with the first two on a learner can edit the link and download `/<guid>/original` or `/<guid>/play_720p.mp4`. Early-Play exposes the original file publicly.
+4. In the library's encoding settings, turn **Keep original files**, **MP4 Fallback** and **Early-Play** off. The token in a playlist link authorises the video's whole directory, so with the first two on a student can edit the link and download `/<guid>/original` or `/<guid>/play_720p.mp4`. Early-Play exposes the original file publicly.
 
 ## Notifications
 
@@ -132,15 +141,28 @@ if (ticket.protocol === "put") {
 
 After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
 
+### The admin app in the repository
+
+The admin app (`apps/admin`) is built for Cloudflare Stream, and its upload package rejects a Bunny Stream ticket. Until you change it, every video it sends to Bunny Stream fails. In these four files under `apps/admin`, replace `@headless-lms/video-upload-cloudflare` with `@headless-lms/video-upload-bunny`:
+
+| File                                             | What to change                                   |
+| ------------------------------------------------ | ------------------------------------------------ |
+| `package.json`                                   | The dependency. Keep the version, `workspace:*`. |
+| `next.config.ts`                                 | The entry in `transpilePackages`.                |
+| `src/app/(dashboard)/media/upload-to-storage.ts` | The import of `upload`.                          |
+| `src/app/(dashboard)/media/upload-flow.ts`       | The import of the type `VideoUpload`.            |
+
+Then run `pnpm install` and build the app again.
+
 ## Limits
 
-- **What the statistics count.** Bunny documents its video statistics for its own player only. It does not say that playing the HLS playlist in another player, which is what the LMS apps do, is counted, and it answers zero both when nobody watched and when nothing was measured. An org that has videos and a sum of zero for the day is therefore reported with a null `provider.deliveredSeconds`, so delivered minutes may read as unknown.
+- **What the statistics count.** Bunny documents its video statistics for its own player only. It does not say that playing the HLS playlist in another player, which is what the LMS apps do, is counted, and it answers zero both when nobody watched and when nothing was measured. An organization that has videos and a sum of zero for the day is therefore reported with a null `provider.deliveredSeconds`, so delivered minutes may read as unknown.
 - **Unit of the statistics.** Bunny's API reference gives no unit for its watch time figures. They are read as seconds, which has not been confirmed against a real library.
-- **One call per video.** The daily usage run makes one statistics call for each video, five requests at a time across orgs, and returns within 10 minutes. It takes the orgs in an order that changes each day. An org has a `provider.deliveredSeconds` figure only when its video list and every one of its videos were read; a partial sum is never reported.
-- **Empty figures.** An answer for one org's video list or statistics that cannot be used (a failed read, a 4xx other than 401, 403 and 429, or a body that is not JSON or has an unexpected shape, such as statistics without a watch time chart, an unknown date key or a list item without an id) is tried again, once, or up to five times when Bunny answers 429. If it still cannot be used, that org's figure is null for the day and the other orgs keep theirs: `provider.deliveredSeconds` for a video's statistics, both figures for the list. Once an org's `provider.deliveredSeconds` is null, no further statistics are read for it. A video deleted between the list and the read of its statistics leaves its org's `provider.deliveredSeconds` null that day, unless the list is read again without it.
-- **Complete lists.** A list counts as read only when every page gives the same count and the number of distinct entries read equals it. Otherwise it is read once more from the start. If it is still not complete, both figures of that org are null for the day, and for the list of collections the run fails. A collection Bunny gives no size for leaves its org's `provider.storedBytes` null.
+- **At most one call per video.** The daily usage run makes at most one statistics call for each video, apart from the repeats below, and none for the remaining videos of an organization whose figure is already null. It sends five requests at a time across organizations, and returns within 10 minutes. It takes the organizations in an order that changes each day. An organization has a `provider.deliveredSeconds` figure only when its video list and every one of its videos were read; a partial sum is never reported.
+- **Empty figures.** An answer for one organization's video list or statistics that cannot be used (a failed read, a 4xx other than 401, 403 and 429, or a body that is not JSON or has an unexpected shape, such as statistics without a watch time chart, an unknown date key or a list item without an id) is tried again, once, or up to five times when Bunny answers 429. If it still cannot be used, that organization's figure is null for the day and the other organizations keep theirs: `provider.deliveredSeconds` for a video's statistics, both figures for the list. Once an organization's `provider.deliveredSeconds` is null, no further statistics are read for it. A video deleted between the list and the read of its statistics leaves its organization's `provider.deliveredSeconds` null that day, unless the list is read again without it.
+- **Complete lists.** A list counts as read only when every page gives the same count and the number of distinct entries read equals it. Otherwise it is read once more from the start. If it is still not complete, both figures of that organization are null for the day, and for the list of collections the run fails. A collection Bunny gives no size for leaves its organization's `provider.storedBytes` null.
 - **Failed and stopped runs.** The run fails as a whole, with no Bunny figures, only when the collections cannot be listed or Bunny answers 401 or 403. After ten failed reads or ten minutes it starts no further request, and every figure it has not finished is null.
-- **Very large orgs.** An org with more videos than one run can read never gets a `provider.deliveredSeconds` figure. On a day when that org comes first, the orgs after it that have a collection get none either, apart from the few read while its videos were being listed.
+- **Very large organizations.** An organization with more videos than one run can read never gets a `provider.deliveredSeconds` figure. On a day when that organization comes first, the organizations after it that have a collection get none either, apart from the few read while its videos were being listed.
 - **Encoding errors** carry Bunny's messages as their `failureReason`, when Bunny gives any, and no error code.
 
 ## Cost

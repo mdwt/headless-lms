@@ -14,9 +14,9 @@ description: Upload, encode and play course videos on Mux.
 | Ready      | The server asks Mux for the state of the upload or the asset, on confirm, from the [refresh job](/docs/video-hosting#the-refresh-job) and after a notification. Mux reports no percent encoded. |
 | `delivery` | `hls`. The server signs each link itself with your signing key. Every video gets a signed playback policy.                                                                                      |
 | File       | None. A video on this host is [not downloadable](/docs/video-hosting#downloads).                                                                                                                |
-| Usage      | `provider.deliveredSeconds` for each org. `provider.storedSeconds` and `provider.storedBytes` are null.                                                                                         |
+| Usage      | `provider.deliveredSeconds` for each organization. `provider.storedSeconds` and `provider.storedBytes` are null.                                                                                |
 
-Each Mux asset carries its org as `meta.creator_id`, its asset id as `meta.external_id`, and `<orgId>:<assetId>` as `passthrough`.
+Each Mux asset carries its organization as `meta.creator_id`, its asset id as `meta.external_id`, and `<orgId>:<assetId>` as `passthrough`.
 
 ## Configure the server
 
@@ -31,7 +31,7 @@ Each Mux asset carries its org as `meta.creator_id`, its asset id as `meta.exter
 | `MUX_WEBHOOK_SECRET` | No       |                       | The signing secret of the webhook. Without it the host takes no notifications.         |
 | `MUX_API_URL`        | No       | `https://api.mux.com` | The API address.                                                                       |
 
-Set `VIDEO_HOST=mux` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup.
+Set `VIDEO_HOST=mux` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does an upload expiry outside its range, and a signing key that is not the base64 value.
 
 Mux stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
 
@@ -84,6 +84,13 @@ Then add this line to the `adapters` of that call, beside `storage`:
 video: mux && new MuxVideoHost(mux),
 ```
 
+The loader checks only that the values are set. The adapter's constructor checks the values themselves, when `main.ts` runs and before the server listens, and it throws on:
+
+- a `signingKey` that is not a base64-encoded PEM;
+- an `uploadExpirySeconds` that is not an integer from 60 to 604800, such as the `NaN` that `Number("1d")` gives.
+
+The error names the option and never quotes a secret.
+
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
 ## Set up the provider
@@ -135,14 +142,27 @@ if (ticket.protocol === "put") {
 
 After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
 
+### The admin app in the repository
+
+The admin app (`apps/admin`) is built for Cloudflare Stream, and its upload package rejects a Mux ticket. Until you change it, every video it sends to Mux fails. In these four files under `apps/admin`, replace `@headless-lms/video-upload-cloudflare` with `@headless-lms/video-upload-mux`:
+
+| File                                             | What to change                                   |
+| ------------------------------------------------ | ------------------------------------------------ |
+| `package.json`                                   | The dependency. Keep the version, `workspace:*`. |
+| `next.config.ts`                                 | The entry in `transpilePackages`.                |
+| `src/app/(dashboard)/media/upload-to-storage.ts` | The import of `upload`.                          |
+| `src/app/(dashboard)/media/upload-flow.ts`       | The import of the type `VideoUpload`.            |
+
+Then run `pnpm install` and build the app again.
+
 ## Limits
 
 - **No percent.** Mux reports no encoding percent, so a video on this host raises no `asset.processing.progressed` event.
 - **No stored size.** The asset keeps the size declared when the upload was registered.
 - **Link lifetime.** Mux says a playback token should expire later than now plus the length of the video. Links live for `DELIVERY_URL_EXPIRY`, six hours by default. A shorter value than your longest video breaks its playback.
-- **Resuming.** After a failed chunk the upload package reads how much Mux holds from the `Range` header of Mux's answer, so Mux's CORS answer has to expose `Range`. Without it the package starts again from the first byte after a failed chunk.
+- **Resuming.** After a failed chunk the upload package reads how much Mux holds from the `Range` header of Mux's answer and goes on from there. A browser shows that header to a page only when Mux's answer exposes it, and there is nothing for you to set. Whether Mux exposes it has not been checked against a real account. Where it is not shown, the package starts again from the first byte after a failed chunk.
 - **Usage window.** Mux serves delivery usage up to twelve hours before the request and no later. The daily run at 14:00 UTC reports the day before.
-- **Usage run time.** The run reads the account's delivery usage page by page and has 10 minutes. When the last page is not read in that time, the run has no Mux figure for any org, because every sum would be partial.
+- **Usage run time.** The run reads the account's delivery usage page by page and has 10 minutes. When the last page is not read in that time, the run has no Mux figure for any organization, because every sum would be partial.
 - **Usage permission.** Reading delivery usage with a token that has only Mux Video read and write has not been tried against a real Mux account. A refusal shows in the API's log, and `provider.deliveredSeconds` is null.
 
 ## Cost
