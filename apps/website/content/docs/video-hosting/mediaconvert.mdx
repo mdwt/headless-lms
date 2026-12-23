@@ -24,16 +24,16 @@ The originals and the encoded files of an organization are under `org/<orgId>/vi
 
 ## Configure the server
 
-| Variable                        | Required | Default          | What it is                                                                                                  |
-| ------------------------------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| `AWS_MEDIACONVERT_REGION`       | Yes      |                  | The region the jobs run in. Use the bucket's region.                                                        |
-| `AWS_MEDIACONVERT_ROLE_ARN`     | Yes      |                  | The role MediaConvert assumes to read and write the bucket.                                                 |
-| `AWS_MEDIACONVERT_CDN_URL`      | Yes      |                  | The CloudFront address the token function serves, such as `https://media.example.com/v`. Ends in `/v`.      |
-| `AWS_MEDIACONVERT_TOKEN_SECRET` | Yes      |                  | Signs the playback tokens. At least 32 bytes, chosen at random, and the same value as in the KeyValueStore. |
-| `AWS_MEDIACONVERT_JOB_TEMPLATE` | No       |                  | A job template with exactly one HLS output group. Without it the server builds its own ladder.              |
-| `AWS_MEDIACONVERT_QUEUE`        | No       |                  | Name or ARN of a queue. Without it: the template's queue, then the account's default queue.                 |
-| `AWS_MEDIACONVERT_EVENTS_KEY`   | No       |                  | The key EventBridge sends. Without it the host takes no notifications.                                      |
-| `AWS_MEDIACONVERT_ENDPOINT`     | No       | The AWS endpoint | Overrides the MediaConvert endpoint.                                                                        |
+| Variable                        | Required | What it is                                                                                                  |
+| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `AWS_MEDIACONVERT_REGION`       | Yes      | The region the jobs run in. Use the bucket's region.                                                        |
+| `AWS_MEDIACONVERT_ROLE_ARN`     | Yes      | The role MediaConvert assumes to read and write the bucket.                                                 |
+| `AWS_MEDIACONVERT_CDN_URL`      | Yes      | The CloudFront address the token function serves, such as `https://media.example.com/v`. Ends in `/v`.      |
+| `AWS_MEDIACONVERT_TOKEN_SECRET` | Yes      | Signs the playback tokens. At least 32 bytes, chosen at random, and the same value as in the KeyValueStore. |
+| `AWS_MEDIACONVERT_JOB_TEMPLATE` | No       | A job template with exactly one HLS output group. Without it the server builds its own ladder.              |
+| `AWS_MEDIACONVERT_QUEUE`        | No       | Name or ARN of a queue. Without it: the template's queue, then the account's default queue.                 |
+| `AWS_MEDIACONVERT_EVENTS_KEY`   | No       | The key EventBridge sends. Without it the host takes no notifications.                                      |
+| `AWS_MEDIACONVERT_ENDPOINT`     | No       | Overrides the MediaConvert endpoint. Default: the AWS endpoint.                                             |
 
 The bucket is the storage bucket, `STORAGE_BUCKET`. The server calls MediaConvert with the credentials the storage adapter uses: `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` when both are set, and otherwise the default AWS credential chain (IAM role, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a shared profile). Those credentials need the MediaConvert actions of [step 3](#set-up-the-provider).
 
@@ -229,7 +229,13 @@ Replace `your-bucket`, `<account>` and the ids with your own.
    - the token function on the **viewer request** event
    - a response headers policy with CORS on, which allows `GET` and `HEAD` from the origins of your apps, such as `https://learn.example.com`. Without it no browser plays the stream.
 
-8. **Check that the default behavior serves nothing from the bucket without a signature.** Take the playback link of a video that plays, `https://media.example.com/v/<token>/org/…/hls/index.m3u8`, and request it without `/v/<token>`:
+8. **Check that the default behavior serves nothing from the bucket without a signature.** Take the playback link of a video that plays:
+
+   ```text
+   https://media.example.com/v/<token>/org/…/hls/index.m3u8
+   ```
+
+   Request it without `/v/<token>`:
 
    ```sh
    curl -s -o /dev/null -w '%{http_code}\n' https://media.example.com/org/…/hls/index.m3u8

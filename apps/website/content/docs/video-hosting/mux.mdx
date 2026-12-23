@@ -20,16 +20,16 @@ Each Mux asset carries its organization as `meta.creator_id`, its asset id as `m
 
 ## Configure the server
 
-| Variable             | Required | Default               | What it is                                                                             |
-| -------------------- | -------- | --------------------- | -------------------------------------------------------------------------------------- |
-| `MUX_TOKEN_ID`       | Yes      |                       | An access token with read and write on Mux Video.                                      |
-| `MUX_TOKEN_SECRET`   | Yes      |                       | The secret of that token.                                                              |
-| `MUX_SIGNING_KEY_ID` | Yes      |                       | The id of the signing key.                                                             |
-| `MUX_SIGNING_KEY`    | Yes      |                       | The `private_key` of the signing key, a base64-encoded PEM, exactly as Mux returns it. |
-| `MUX_CORS_ORIGIN`    | No       | `*`                   | The origin browsers upload from. Mux takes `*` or one origin, never a list.            |
-| `MUX_UPLOAD_EXPIRY`  | No       | `86400`               | How long an upload link lives, in seconds, from 60 to 604800.                          |
-| `MUX_WEBHOOK_SECRET` | No       |                       | The signing secret of the webhook. Without it the host takes no notifications.         |
-| `MUX_API_URL`        | No       | `https://api.mux.com` | The API address.                                                                       |
+| Variable             | Required | What it is                                                                               |
+| -------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `MUX_TOKEN_ID`       | Yes      | An access token with read and write on Mux Video.                                        |
+| `MUX_TOKEN_SECRET`   | Yes      | The secret of that token.                                                                |
+| `MUX_SIGNING_KEY_ID` | Yes      | The id of the signing key.                                                               |
+| `MUX_SIGNING_KEY`    | Yes      | The `private_key` of the signing key, a base64-encoded PEM, exactly as Mux returns it.   |
+| `MUX_CORS_ORIGIN`    | No       | The origin browsers upload from. Mux takes `*` or one origin, never a list. Default `*`. |
+| `MUX_UPLOAD_EXPIRY`  | No       | How long an upload link lives, in seconds, from 60 to 604800. Default `86400`.           |
+| `MUX_WEBHOOK_SECRET` | No       | The signing secret of the webhook. Without it the host takes no notifications.           |
+| `MUX_API_URL`        | No       | The API address. Default `https://api.mux.com`.                                          |
 
 Set `VIDEO_HOST=mux` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does an upload expiry outside its range, and a signing key that is not the base64 value.
 

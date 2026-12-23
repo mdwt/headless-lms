@@ -220,7 +220,7 @@ These are the variables the reference installation (`apps/api`) maps to the adap
 | `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                                       |
 | `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                                              |
 | `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.                            |
-| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`, a full `http` or `https` URL. Required unless `STORAGE_CLOUDFRONT_URL` is set.          |
+| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`, a full `http` or `https` URL. Required unless the CloudFront URL below is set.          |
 | `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.              |
 | `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                                      |
 | `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | RSA 2048 or ECDSA P-256 private key in PEM, with real line breaks or `\n`. Any other key stops the API at startup. |

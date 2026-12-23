@@ -20,17 +20,19 @@ Each video carries its organization as Cloudflare's `creator` and `<orgId>/<asse
 
 ## Configure the server
 
-| Variable                                 | Required | Default                                | What it is                                                             |
-| ---------------------------------------- | -------- | -------------------------------------- | ---------------------------------------------------------------------- |
-| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | Yes      |                                        | The account id.                                                        |
-| `CLOUDFLARE_STREAM_API_TOKEN`            | Yes      |                                        | An API token with **Stream: Edit** and **Account Analytics: Read**.    |
-| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | Yes      |                                        | The `<code>` of `customer-<code>.cloudflarestream.com`.                |
-| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | Yes      |                                        | The `id` of the signing key.                                           |
-| `CLOUDFLARE_STREAM_SIGNING_KEY`          | Yes      |                                        | The `pem` of the signing key, base64 exactly as Cloudflare returns it. |
-| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | No       | `14400`                                | The longest video accepted, and the minutes each upload reserves.      |
-| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | No       | `21600`                                | How long an upload link lives, in seconds.                             |
-| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | No       |                                        | The secret of the webhook. Without it the host takes no notifications. |
-| `CLOUDFLARE_STREAM_API_URL`              | No       | `https://api.cloudflare.com/client/v4` | The API address.                                                       |
+| Variable                                 | Required | What it is                                                                         |
+| ---------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | Yes      | The account id.                                                                    |
+| `CLOUDFLARE_STREAM_API_TOKEN`            | Yes      | An API token with **Stream: Edit** and **Account Analytics: Read**.                |
+| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | Yes      | The `<code>` of `customer-<code>.cloudflarestream.com`.                            |
+| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | Yes      | The `id` of the signing key.                                                       |
+| `CLOUDFLARE_STREAM_SIGNING_KEY`          | Yes      | The `pem` of the signing key, base64 exactly as Cloudflare returns it.             |
+| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | No       | The longest video accepted, and the minutes each upload reserves. Default `14400`. |
+| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | No       | How long an upload link lives, in seconds. Default `21600`.                        |
+| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | No       | The secret of the webhook. Without it the host takes no notifications.             |
+| `CLOUDFLARE_STREAM_API_URL`              | No       | The API address. Default: Cloudflare's own.                                        |
+
+When `CLOUDFLARE_STREAM_API_URL` is not set, the address is `https://api.cloudflare.com/client/v4`.
 
 Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a customer code with anything but lowercase letters and digits, a maximum duration or an upload expiry that is not a positive whole number, and an API token that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 

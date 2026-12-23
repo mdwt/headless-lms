@@ -20,15 +20,15 @@ Each organization's videos sit in a collection named for the organization id, an
 
 ## Configure the server
 
-| Variable                     | Required | Default                      | What it is                                                                           |
-| ---------------------------- | -------- | ---------------------------- | ------------------------------------------------------------------------------------ |
-| `BUNNY_STREAM_LIBRARY_ID`    | Yes      |                              | The id of the video library.                                                         |
-| `BUNNY_STREAM_API_KEY`       | Yes      |                              | The library's API key.                                                               |
-| `BUNNY_STREAM_CDN_HOSTNAME`  | Yes      |                              | The library's pull zone hostname, such as `vz-abc123.b-cdn.net`.                     |
-| `BUNNY_STREAM_TOKEN_KEY`     | Yes      |                              | The URL Token Authentication Key of the pull zone, not of the library.               |
-| `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | `86400`                      | An upload has to finish within this many seconds.                                    |
-| `BUNNY_STREAM_WEBHOOK_KEY`   | No       |                              | The library's read-only API key, which signs webhooks. Without it: no notifications. |
-| `BUNNY_STREAM_API_URL`       | No       | `https://video.bunnycdn.com` | The API address.                                                                     |
+| Variable                     | Required | What it is                                                                           |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------ |
+| `BUNNY_STREAM_LIBRARY_ID`    | Yes      | The id of the video library.                                                         |
+| `BUNNY_STREAM_API_KEY`       | Yes      | The library's API key.                                                               |
+| `BUNNY_STREAM_CDN_HOSTNAME`  | Yes      | The library's pull zone hostname, such as `vz-abc123.b-cdn.net`.                     |
+| `BUNNY_STREAM_TOKEN_KEY`     | Yes      | The URL Token Authentication Key of the pull zone, not of the library.               |
+| `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                   |
+| `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications. |
+| `BUNNY_STREAM_API_URL`       | No       | The API address. Default `https://video.bunnycdn.com`.                               |
 
 Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
