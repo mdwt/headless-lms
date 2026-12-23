@@ -28,32 +28,39 @@ The upload has to start within the deployment's `STORAGE_UPLOAD_EXPIRY`.
 
 | Option       |                                                                                                            |
 | ------------ | ---------------------------------------------------------------------------------------------------------- |
-| `onProgress` | Called with fractions from 0 to 1 that never fall, ending at 1.                                            |
+| `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded.                            |
 | `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
 
-A dropped connection is not retried, and one PUT cannot be resumed: call `upload` again and the file is sent from the first byte.
+A dropped connection is not retried, and one PUT cannot be resumed: call `upload` again and the file is sent from the first byte. The upload does not wait while the browser is offline: it rejects with `upload_interrupted`.
 
 ## Errors
 
-A ticket AWS MediaConvert does not issue rejects before any request:
+A failed upload rejects with an `UploadError`: an `Error` with a `code` and, for a refusal, a `status`. Its type and `UploadErrorCode` are exported beside `upload`. Read the `code`, not the wording.
+
+| `code`               | When                                                                                                | What to do                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | Object storage answered with a status of 400 or more, held in `status`.                             | Let the author upload the file again, with a new ticket. A link used after it ran out is refused too.                               |
+| `upload_interrupted` | The connection was lost, the request could not be sent, or the answer was below 400 and no success. | Let the author upload the file again, with a new ticket.                                                                            |
+| `upload_unsupported` | The ticket is not one AWS MediaConvert issues. Nothing is sent.                                     | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
+
+The messages:
+
+```
+AWS MediaConvert refused the upload (<status>)
+AWS MediaConvert gave an answer the upload cannot use (<status>)
+The upload to AWS MediaConvert lost its connection
+The upload to AWS MediaConvert could not be sent
+```
+
+An `upload_unsupported` error says which ticket the package was given:
 
 ```
 @headless-lms/video-upload-mediaconvert uploads with "put" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match
 ```
 
-A refused upload rejects with an `Error` holding the status and the response text:
+The `message` is safe to show or log: it never holds the ticket's upload link, headers or metadata. The `cause` can hold the signed upload link. It is the text of the answer, or the browser's error. Do not send it to a third party, such as an error tracker, and log `code`, `status` and `message` in place of the whole error, because a browser's console prints the `cause` too.
 
-```
-AWS MediaConvert refused the upload (<status>): <text>
-```
-
-A connection that gives no answer rejects with:
-
-```
-The upload to AWS MediaConvert lost its connection
-```
-
-An error thrown by `onProgress` can leave the promise unsettled after the file is stored. Catch your own errors inside it.
+An error thrown by `onProgress` neither stops nor fails the upload. It is passed to `reportError`.
 
 ## Server side
 
