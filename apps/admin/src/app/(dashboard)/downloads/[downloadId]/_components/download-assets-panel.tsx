@@ -274,7 +274,11 @@ export function DownloadAssetsPanel({
         failed: "Couldn't add file",
         attach: async (asset) => {
           const updated = await addDownloadAssetAction(downloadId, asset.id);
-          if (isRefusal(updated)) return updated;
+          if (isRefusal(updated)) {
+            if (updated.code !== "conflict") return updated;
+            router.refresh();
+            return null;
+          }
           setAssets(updated);
           return null;
         },

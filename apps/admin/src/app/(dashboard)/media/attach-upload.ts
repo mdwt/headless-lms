@@ -20,12 +20,26 @@ export interface AttachCalls {
   remove(id: string): Promise<Refusal | null>;
 }
 
-const SENT = "The file was sent, so there is no need to upload it again. Check again to finish.";
+interface Offer {
+  title: string;
+  description: string;
+  label: string;
+  busy: string;
+  step(): Promise<void>;
+}
+
+const CLOSING =
+  "If you close this, the file stays in the library but is not added here, and adding it later means uploading it again.";
 
 const ACTION_BELOW = {
   toast: "flex-wrap",
   content: "min-w-0 flex-[1_1_calc(100%-2rem)]",
   actionButton: "ml-6!",
+};
+
+const ACTION_BUSY = {
+  ...ACTION_BELOW,
+  actionButton: "ml-6! cursor-default! opacity-60",
 };
 
 export async function attachUpload(
@@ -50,24 +64,37 @@ export async function attachUpload(
     });
   }
 
-  function offerCheck(assetId: string, description = SENT) {
-    say("info", "File not confirmed yet", {
-      description,
+  function offer({ title, description, label, busy, step }: Offer) {
+    say("info", title, {
+      description: `${description} ${CLOSING}`,
       duration: Infinity,
       closeButton: true,
       classNames: ACTION_BELOW,
       action: {
-        label: "Check again",
+        label,
         onClick: (event) => {
           event.preventDefault();
-          void run(() => check(assetId));
+          say("loading", busy, {
+            classNames: ACTION_BUSY,
+            action: { label, onClick: (again) => again.preventDefault() },
+          });
+          void run(step);
         },
       },
     });
   }
 
+  function offerCheck(assetId: string, description = "The file was sent. Check again to finish.") {
+    offer({
+      title: "File not confirmed yet",
+      description,
+      label: "Check again",
+      busy: "Checking the file",
+      step: () => check(assetId),
+    });
+  }
+
   async function check(assetId: string) {
-    say("loading", "Checking the file");
     const answer = await answerOf(() => calls.confirm(assetId));
     if (!answer) return offerCheck(assetId, UNREACHABLE);
     if (isRefusal(answer)) {
@@ -87,16 +114,40 @@ export async function attachUpload(
       return;
     }
     if (answer.status !== "ready") return offerCheck(answer.id);
-    const refusal = await attach(answer);
-    if (refusal) say("error", failed, { description: refusal.refused });
-    else say("success", done);
+    return finish(answer);
+  }
+
+  async function finish(asset: Asset) {
+    const attached = await answerOf(async () => (await attach(asset)) ?? asset);
+    if (!attached) {
+      offer({
+        title: failed,
+        description: UNREACHABLE,
+        label: "Try again",
+        busy: "Trying again",
+        step: () => finish(asset),
+      });
+    } else if (isRefusal(attached)) {
+      say("error", failed, { description: attached.refused });
+    } else {
+      say("success", done);
+    }
+  }
+
+  function letRedirectThrough(err: unknown) {
+    try {
+      unstable_rethrow(err);
+    } catch (redirect) {
+      if (shownId !== undefined) toast.dismiss(shownId);
+      throw redirect;
+    }
   }
 
   async function run(step: () => Promise<void>) {
     try {
       await step();
     } catch (err) {
-      unstable_rethrow(err);
+      letRedirectThrough(err);
       say("error", failed, { description: UNREACHABLE });
     }
   }

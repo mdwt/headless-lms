@@ -247,7 +247,11 @@ export function EventFilesPanel({
         failed: "Couldn't add file",
         attach: async (asset) => {
           const updated = await addEventAssetAction(eventId, asset.id);
-          if (isRefusal(updated)) return updated;
+          if (isRefusal(updated)) {
+            if (updated.code !== "conflict") return updated;
+            router.refresh();
+            return null;
+          }
           setAssets(updated);
           return null;
         },
