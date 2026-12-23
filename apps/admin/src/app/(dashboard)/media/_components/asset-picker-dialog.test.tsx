@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pickFilters } from "../../../(builder)/courses/[courseId]/content/[activityId]/_components/editor-pick-filters";
+import { pickFilters } from "@/app/(builder)/courses/[courseId]/content/[activityId]/_components/editor-pick-filters";
 
 const listAssetsAction = vi.hoisted(() => vi.fn());
 

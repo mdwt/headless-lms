@@ -23,13 +23,8 @@ vi.mock("@headless-lms/sdk", () => ({
   configureSdk: vi.fn(),
 }));
 
-vi.mock("@/lib/api/refusal", () => import("../../../lib/api/refusal"));
-vi.mock("@/lib/api/server-call", () => import("../../../lib/api/server-call"));
-vi.mock("@/lib/api/shared", () => import("../../../lib/api/shared"));
-
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
-
-import { UNREACHABLE } from "../../../lib/api/refusal";
 
 import { confirmAssetAction, getAssetAction } from "./actions";
 import { waitForVideo, type UploadFlowDeps } from "./upload-flow";

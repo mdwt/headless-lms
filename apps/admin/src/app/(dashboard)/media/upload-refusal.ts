@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-import type { Refusal } from "../../../lib/api/refusal";
+import type { Refusal } from "@/lib/api/refusal";
 
 import { isNotReady } from "./upload-flow";
 

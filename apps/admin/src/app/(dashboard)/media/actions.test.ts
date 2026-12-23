@@ -6,7 +6,6 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@headless-lms/sdk", () => ({ Assets: { listAssets } }));
 vi.mock("@/lib/api/refusal", () => ({ refusableValue: (read: () => unknown) => read() }));
 vi.mock("@/lib/api/server-call", () => ({ authHeaders: async () => ({ headers: {} }) }));
-vi.mock("@/lib/api/shared", () => import("../../../lib/api/shared"));
 
 const { listAssetsAction } = await import("./actions");
 

@@ -1,16 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  uploadToLibrary,
-  waitUntilReady,
-} from "../../../../../../(dashboard)/media/upload-to-storage";
-
 import type { UploadNotReadyError } from "@headless-lms/editor";
+
+import { uploadToLibrary, waitUntilReady } from "@/app/(dashboard)/media/upload-to-storage";
 
 import { uploadEditorFile } from "./editor-upload";
 
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined }));
-vi.mock("../../../../../../(dashboard)/media/upload-to-storage", () => ({
+vi.mock("@/app/(dashboard)/media/upload-to-storage", () => ({
   uploadToLibrary: vi.fn(),
   waitUntilReady: vi.fn(),
 }));

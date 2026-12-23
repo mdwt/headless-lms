@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
-import { ApiError } from "../../../lib/api/http";
-import type { Refusal } from "../../../lib/api/refusal";
+import { ApiError } from "@/lib/api/http";
+import type { Refusal } from "@/lib/api/refusal";
 
 import {
   contentTypeOf,

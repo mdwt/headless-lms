@@ -4,7 +4,7 @@ import type { VideoUpload } from "@headless-lms/video-upload";
 
 import type { Asset, UploadTicket } from "@/lib/api/types";
 
-import { isRefusal, type Refusal } from "../../../lib/api/refusal";
+import { isRefusal, type Refusal } from "@/lib/api/refusal";
 
 export interface UploadFlowDeps {
   request(meta: {

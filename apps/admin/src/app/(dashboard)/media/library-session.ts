@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import type { Asset, ListParams, Paginated } from "@/lib/api/types";
 
-import { isRefusal, UNREACHABLE, type Refusal } from "../../../lib/api/refusal";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 
 import { keepReadyRows } from "./asset-state";
 import { answerOf, ENDED_BY, isNotReady, NOT_READY_TEXT, readDelay } from "./upload-flow";

@@ -2,7 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import type { Asset } from "@/lib/api/types";
 
-import { isRefusal, UNREACHABLE, type Refusal } from "../../../lib/api/refusal";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 
 export async function freshLink(
   id: string,

@@ -5,14 +5,10 @@ import type {
   UploadNotReadyError,
 } from "@headless-lms/editor";
 
+import { isNotReady } from "@/app/(dashboard)/media/upload-flow";
+import { uploadToLibrary, waitUntilReady } from "@/app/(dashboard)/media/upload-to-storage";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
-
-import { isNotReady } from "../../../../../../(dashboard)/media/upload-flow";
-import {
-  uploadToLibrary,
-  waitUntilReady,
-} from "../../../../../../(dashboard)/media/upload-to-storage";
-import { isRefusal, UNREACHABLE, type Refusal } from "../../../../../../../lib/api/refusal";
 
 interface EditorUploadOptions {
   kind: EditorMediaKind;

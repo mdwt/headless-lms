@@ -1,6 +1,6 @@
 import type { Asset } from "@/lib/api/types";
 
-import { isRefusal, UNREACHABLE, type Refusal } from "../../../lib/api/refusal";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 
 import { answerOf, ENDED_BY } from "./upload-flow";
 
