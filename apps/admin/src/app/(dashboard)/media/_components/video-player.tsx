@@ -14,13 +14,7 @@ import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/l
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
-type Failure = "failed" | "unsupported";
-
-const FAILURE_TEXT: Record<Failure, string> = {
-  failed: "This video could not be loaded. Reload the page to try again.",
-  unsupported:
-    "This browser cannot play this video. Open the page in a current version of Chrome, Edge, Firefox or Safari.",
-};
+import { FAILURE_TEXT, failureEvents, type Failure } from "./video-failure";
 
 function fileType(contentType: string): VideoMimeType {
   return contentType === "video/webm" || contentType === "video/ogg" ? contentType : "video/mp4";
@@ -44,8 +38,9 @@ export function VideoPlayer({
   const player = useRef<MediaPlayerInstance>(null);
   const [menus, setMenus] = useState<HTMLDivElement | null>(null);
   const [failure, setFailure] = useState<{ url: string; kind: Failure } | null>(null);
-  const fail = (kind: Failure) =>
-    setFailure((current) => (current?.url === url ? current : { url, kind }));
+  const events = failureEvents((kind) =>
+    setFailure((current) => (current?.url === url ? current : { url, kind })),
+  );
 
   if (failure?.url === url) {
     return (
@@ -73,12 +68,9 @@ export function VideoPlayer({
         playsInline
         className="isolate overflow-hidden rounded-md [&_video]:max-h-[45dvh]"
         onProviderChange={loadHls}
-        onHlsUnsupported={() => fail("unsupported")}
-        onError={() => fail(player.current?.state.source.src === "" ? "unsupported" : "failed")}
-        onErrorCapture={(e) => {
-          const fromSource = e.target instanceof HTMLSourceElement;
-          if (fromSource && player.current?.provider?.type === "video") fail("failed");
-        }}
+        onHlsUnsupported={events.onHlsUnsupported}
+        onError={() => events.onError(player.current)}
+        onErrorCapture={(e) => events.onErrorCapture(player.current, e.target)}
       >
         <MediaProvider />
         <DefaultVideoLayout icons={defaultLayoutIcons} menuContainer={menus} />
