@@ -3,6 +3,7 @@ import type { Value } from "platejs";
 import { createPlateEditor, getEditorPlugin } from "platejs/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { CalloutKit } from "./callout-kit";
 import { CodeBlockKit } from "./code-block-kit";
 import { MediaKit } from "./media-kit";
 import { pasteFilesBesideMedia } from "./media-paste";
@@ -19,7 +20,7 @@ const media = (type: string) => ({ type, id: `${type}-1`, children: [{ text: "" 
 
 function editorAt(value: { type: string }[], path: number[]) {
   const editor = createPlateEditor({
-    plugins: [...CodeBlockKit, ...TableKit, ...MediaKit],
+    plugins: [...CodeBlockKit, ...CalloutKit, ...TableKit, ...MediaKit],
     value: value as Value,
   });
   editor.tf.select({ path, offset: 0 });
@@ -249,6 +250,60 @@ describe("pasteFilesBesideMedia", () => {
       expect(blocks(editor)).toEqual(["placeholder: ", "p: ld"]);
     });
 
+    const cell = (...children: object[]) => ({ type: "td", children });
+    const table = (...rows: object[][]) => ({
+      type: "table",
+      children: rows.map((children) => ({ type: "tr", children })),
+    });
+
+    it.each([
+      ["a table", table([cell(text("one")), cell(text("two"))])],
+      ["a callout", { type: "callout", children: [{ text: "note" }] }],
+      ["a second code block", code("bbbb", "cccc")],
+    ])("takes %s that lies wholly inside the selection", (_, block) => {
+      const value = [code("aaaa"), block, text("world")];
+      const editor = pasteOver(value, [[0, 0, 0], 2], [[2, 0], 3]);
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "p: ld"]);
+      editor.tf.undo();
+      expect(blocks(editor)).toEqual(value.map((node) => `${node.type}: ${words(node)}`));
+    });
+
+    it("takes a block that the selection covers to its last character", () => {
+      const value = [code("aaaa"), text("mid"), text("world"), text("after")];
+      const editor = pasteOver(value, [[0, 0, 0], 2], [[2, 0], 5]);
+      expect(blocks(editor)).toEqual(["code_block: aa", "placeholder: ", "p: after"]);
+    });
+
+    it("keeps the lines after the selection in the code block it ends in", () => {
+      const value = [code("aaaa"), code("bbbb", "world", "dddd"), text("x")];
+      const editor = pasteOver(value, [[0, 0, 0], 2], [[1, 1, 0], 3]);
+      expect(blocks(editor)).toEqual([
+        "code_block: aa",
+        "placeholder: ",
+        "code_block: ld|dddd",
+        "p: x",
+      ]);
+    });
+
+    it("empties the cells between the two ends and keeps the table", () => {
+      const value = [
+        table(
+          [cell(code("aaaa")), cell(text("one"), text("two"))],
+          [cell(text("three")), cell(text("world"))],
+        ),
+        text("x"),
+      ];
+      const editor = pasteOver(value, [[0, 0, 0, 0, 0, 0], 2], [[0, 1, 1, 0, 0], 3]);
+      expect(blocks(editor)).toEqual(["table: aa||||ld", "p: x"]);
+      expect(held(editor, [0, 0, 0, 1])).toBe("clip.mp4");
+      expect(editor.children[0]).toMatchObject(
+        table(
+          [cell(code("aa"), { type: "placeholder" }), cell(text(""))],
+          [cell(text("")), cell(text("ld"))],
+        ),
+      );
+    });
+
     it("keeps the columns when the selection crosses them", () => {
       const column = (child: object) => ({ type: "column", children: [child] });
       const group = {
@@ -259,6 +314,24 @@ describe("pasteFilesBesideMedia", () => {
       expect(held(editor, [0, 0, 1])).toBe("clip.mp4");
       expect(words(editor.children[0]!)).toBe("aa||ld");
     });
+  });
+
+  it("leaves the code selection as it is when the clipboard also holds HTML", () => {
+    const code = {
+      type: "code_block",
+      children: [{ type: "code_line", children: [{ text: "const a = 1;" }] }],
+    };
+    const editor = editorAt([code, text("after")], [0, 0, 0]);
+    editor.tf.select({
+      anchor: { path: [0, 0, 0], offset: 2 },
+      focus: { path: [1, 0], offset: 3 },
+    });
+    const { selection } = editor;
+
+    expect(pasteFilesBesideMedia(editor, clipboard([clip()], ["Files", "text/html"]))).toBe(false);
+
+    expect(editor.children).toMatchObject([code, text("after")]);
+    expect(editor.selection).toEqual(selection);
   });
 
   it("fills an empty table cell and keeps the table", () => {

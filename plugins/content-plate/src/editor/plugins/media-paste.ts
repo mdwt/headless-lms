@@ -3,6 +3,7 @@ import {
   ElementApi,
   KEYS,
   NodeApi,
+  type Path,
   PathApi,
   type Point,
   PointApi,
@@ -29,19 +30,40 @@ function deleteSelectionFromCode(editor: PlateEditor): void {
 }
 
 function deleteBetween(editor: PlateEditor, codeEnd: Point, end: Point): void {
-  const endRef = editor.api.pointRef(end);
-  const voids = [
-    ...editor.api.nodes({
-      at: { anchor: codeEnd, focus: end },
-      match: (node) => ElementApi.isElement(node) && editor.api.isVoid(node),
-      voids: true,
-    }),
-  ].filter(([, path]) => !PathApi.isAncestor(path, end.path));
-  for (const [, path] of voids.reverse()) editor.tf.removeNodes({ at: path, voids: true });
+  const row = editor.getType(KEYS.tr);
+  const cells = [KEYS.td, KEYS.th].map((key) => editor.getType(key));
 
-  const from = editor.api.after(codeEnd);
+  const isSelectedWhole = (path: Path) => {
+    const first = editor.api.start(path);
+    const last = editor.api.end(path);
+    if (!first || !last || !PointApi.isAfter(first, codeEnd)) return false;
+    return PointApi.isBefore(first, end) && !PointApi.isAfter(last, end);
+  };
+
+  const endRef = editor.api.pointRef(end);
+  const covered = [
+    ...editor.api.nodes<TElement>({
+      at: { anchor: codeEnd, focus: end },
+      match: (node, path) =>
+        ElementApi.isElement(node) &&
+        editor.api.isBlock(node) &&
+        node.type !== row &&
+        isSelectedWhole(path),
+      mode: "highest",
+    }),
+  ];
+  for (const [node, path] of covered.reverse()) {
+    if (cells.includes(node.type)) {
+      editor.tf.replaceNodes(editor.api.create.block(), { at: path, children: true });
+    } else {
+      editor.tf.removeNodes({ at: path });
+    }
+  }
+
   const to = endRef.unref();
-  if (from && to && PointApi.isAfter(to, from)) {
+  const last = to && editor.api.block({ at: to });
+  const from = last && editor.api.start(last[1]);
+  if (from && PointApi.isAfter(to, from)) {
     editor.tf.delete({ at: { anchor: from, focus: to } });
   }
 }
