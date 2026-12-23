@@ -1,4 +1,5 @@
 import type {
+  Container,
   CreateJobCommandInput,
   Input,
   JobSettings,
@@ -7,6 +8,11 @@ import type {
   OutputGroup,
 } from "@aws-sdk/client-mediaconvert";
 
+export interface VideoSource {
+  size: { width: number; height: number } | null;
+  hasAudio: boolean;
+}
+
 const AUDIO_SELECTOR = "Audio Selector 1";
 const LADDER = [
   { height: 1080, maxBitrate: 5_000_000 },
@@ -14,35 +20,77 @@ const LADDER = [
   { height: 480, maxBitrate: 1_400_000 },
 ];
 
-const BUILT_IN_INPUT: Input = {
-  AudioSelectors: { [AUDIO_SELECTOR]: { DefaultSelection: "DEFAULT" } },
-  VideoSelector: { Rotate: "AUTO" },
-  TimecodeSource: "ZEROBASED",
-};
+const TURNED_CONTAINERS = ["mp4", "quicktime"];
 
-const BUILT_IN_HLS_GROUP: OutputGroup = {
-  Name: "HLS",
-  OutputGroupSettings: {
-    Type: "HLS_GROUP_SETTINGS",
-    HlsGroupSettings: {
-      SegmentControl: "SEGMENTED_FILES",
-      SegmentLength: 6,
-      MinSegmentLength: 0,
-      DirectoryStructure: "SINGLE_DIRECTORY",
-      ManifestDurationFormat: "FLOATING_POINT",
-      OutputSelection: "MANIFESTS_AND_SEGMENTS",
-      StreamInfResolution: "INCLUDE",
-    },
-  },
-  Outputs: LADDER.map(rendition),
-};
-
-function rendition({ height, maxBitrate }: (typeof LADDER)[number]): Output {
+export function videoSource(container: Container | undefined): VideoSource {
+  const tracks = container?.Tracks ?? [];
+  const video = tracks.find((track) => track.TrackType === "video")?.VideoProperties;
+  const { Width: width, Height: height } = video ?? {};
+  const turned =
+    TURNED_CONTAINERS.includes(container?.Format ?? "") && isQuarterTurn(video?.Rotation ?? 0);
   return {
-    NameModifier: `_${height}p`,
+    size:
+      width && height ? { width: turned ? height : width, height: turned ? width : height } : null,
+    hasAudio: tracks.length === 0 || tracks.some((track) => track.TrackType === "audio"),
+  };
+}
+
+function isQuarterTurn(rotation: number): boolean {
+  return [90, 270].some((quarter) => Math.abs(rotation - quarter) <= 1);
+}
+
+function builtInInput(hasAudio: boolean): Input {
+  return {
+    ...(hasAudio ? { AudioSelectors: { [AUDIO_SELECTOR]: { DefaultSelection: "DEFAULT" } } } : {}),
+    VideoSelector: { Rotate: "AUTO" },
+    TimecodeSource: "ZEROBASED",
+  };
+}
+
+function builtInHlsGroup({ size, hasAudio }: VideoSource): OutputGroup {
+  return {
+    Name: "HLS",
+    OutputGroupSettings: {
+      Type: "HLS_GROUP_SETTINGS",
+      HlsGroupSettings: {
+        SegmentControl: "SEGMENTED_FILES",
+        SegmentLength: 6,
+        MinSegmentLength: 0,
+        DirectoryStructure: "SINGLE_DIRECTORY",
+        ManifestDurationFormat: "FLOATING_POINT",
+        OutputSelection: "MANIFESTS_AND_SEGMENTS",
+        StreamInfResolution: "INCLUDE",
+      },
+    },
+    Outputs: renditions(size).map((rendition) => output(rendition, hasAudio)),
+  };
+}
+
+interface Rendition {
+  name: string;
+  size: { Width: number; Height: number } | null;
+  maxBitrate: number;
+}
+
+function renditions(source: VideoSource["size"]): Rendition[] {
+  if (!source) {
+    return [{ name: "source", size: null, maxBitrate: LADDER[0]!.maxBitrate }];
+  }
+  return LADDER.filter(
+    ({ height }, index) => height <= source.height || index === LADDER.length - 1,
+  ).map(({ height, maxBitrate }) => ({
+    name: `${height}p`,
+    size: { Width: 2 * Math.round((source.width * height) / source.height / 2), Height: height },
+    maxBitrate,
+  }));
+}
+
+function output({ name, size, maxBitrate }: Rendition, hasAudio: boolean): Output {
+  return {
+    NameModifier: `_${name}`,
     ContainerSettings: { Container: "M3U8", M3u8Settings: {} },
     VideoDescription: {
-      Height: height,
+      ...size,
       CodecSettings: {
         Codec: "H_264",
         H264Settings: {
@@ -50,21 +98,27 @@ function rendition({ height, maxBitrate }: (typeof LADDER)[number]): Output {
           MaxBitrate: maxBitrate,
           QualityTuningLevel: "SINGLE_PASS_HQ",
           FramerateControl: "INITIALIZE_FROM_SOURCE",
-          GopSize: 2,
-          GopSizeUnits: "SECONDS",
-          GopClosedCadence: 1,
+          GopSizeUnits: "AUTO",
         },
       },
     },
-    AudioDescriptions: [
-      {
-        AudioSourceName: AUDIO_SELECTOR,
-        CodecSettings: {
-          Codec: "AAC",
-          AacSettings: { Bitrate: 128_000, CodingMode: "CODING_MODE_2_0", SampleRate: 48_000 },
-        },
-      },
-    ],
+    ...(hasAudio
+      ? {
+          AudioDescriptions: [
+            {
+              AudioSourceName: AUDIO_SELECTOR,
+              CodecSettings: {
+                Codec: "AAC",
+                AacSettings: {
+                  Bitrate: 128_000,
+                  CodingMode: "CODING_MODE_2_0",
+                  SampleRate: 48_000,
+                },
+              },
+            },
+          ],
+        }
+      : {}),
   };
 }
 
@@ -89,18 +143,27 @@ function writeTo(group: OutputGroup, destination: string): OutputGroup {
   };
 }
 
-export function jobSettings(
-  template: JobTemplate | null,
+export function templateSettings(
+  template: JobTemplate,
   files: { input: string; hlsDestination: string },
 ): JobSettings {
-  const input = template ? template.Settings?.Inputs?.[0] : BUILT_IN_INPUT;
-  const groups = template?.Settings?.OutputGroups ?? [BUILT_IN_HLS_GROUP];
   return {
-    ...(template ? template.Settings : { TimecodeConfig: { Source: "ZEROBASED" } }),
-    Inputs: [{ ...input, FileInput: files.input }],
-    OutputGroups: groups.map((group) =>
+    ...template.Settings,
+    Inputs: [{ ...(template.Settings?.Inputs?.[0] ?? builtInInput(true)), FileInput: files.input }],
+    OutputGroups: (template.Settings?.OutputGroups ?? []).map((group) =>
       isHls(group) ? writeTo(group, files.hlsDestination) : group,
     ),
+  };
+}
+
+export function builtInSettings(
+  source: VideoSource,
+  files: { input: string; hlsDestination: string },
+): JobSettings {
+  return {
+    TimecodeConfig: { Source: "ZEROBASED" },
+    Inputs: [{ ...builtInInput(source.hasAudio), FileInput: files.input }],
+    OutputGroups: [writeTo(builtInHlsGroup(source), files.hlsDestination)],
   };
 }
 

@@ -18,14 +18,14 @@ interface ViewerRequest {
 }
 type Handler = (event: { request: ViewerRequest }) => Promise<Record<string, unknown>>;
 
-function load(get: (key: string) => Promise<string>): Handler {
+function load(get: (key: string) => Promise<string>, kvs = () => ({ get })): Handler {
   const body = SOURCE.replace(/^import cf from "cloudfront";$/m, "").replace(
     /^import crypto from "crypto";$/m,
     "",
   );
   expect(body).not.toMatch(/^\s*import\b/m);
   return new Function("cf", "crypto", `"use strict";${body}\nreturn handler;`)(
-    { kvs: () => ({ get }) },
+    { kvs },
     crypto,
   ) as Handler;
 }
@@ -155,6 +155,19 @@ describe("the CloudFront viewer request function", () => {
     const empty = load(async () => "");
     const unsigned = sign({ exp: inSeconds(3600), p: PREFIX }, "");
     expect(await request(`/v/${unsigned}/${MANIFEST}`, empty)).toEqual(REFUSED);
+  });
+
+  it("opens the KeyValueStore once, outside the handler", async () => {
+    let opened = 0;
+    const get = async () => SECRET;
+    const run = load(get, () => {
+      opened += 1;
+      return { get };
+    });
+    expect(opened).toBe(1);
+    await request(`/v/${VALID}/${MANIFEST}`, run);
+    await request(`/v/${VALID}/${MANIFEST}`, run);
+    expect(opened).toBe(1);
   });
 
   it("fits the runtime", () => {

@@ -7,6 +7,7 @@ import {
   GetJobTemplateCommand,
   GetJobsQueryResultsCommand,
   MediaConvertClient,
+  ProbeCommand,
   StartJobsQueryCommand,
   type CreateJobCommandOutput,
   type GetJobCommandOutput,
@@ -14,6 +15,7 @@ import {
   type GetJobsQueryResultsCommandOutput,
   type Job,
   type JobTemplate,
+  type ProbeCommandOutput,
   type StartJobsQueryCommandOutput,
 } from "@aws-sdk/client-mediaconvert";
 import {
@@ -29,13 +31,21 @@ import {
   type VideoUploadInput,
   type VideoUploadPlan,
 } from "@headless-lms/core/types";
-import { hlsGroupCount, jobOptions, jobSettings } from "./job-settings.js";
+import {
+  builtInSettings,
+  hlsGroupCount,
+  jobOptions,
+  templateSettings,
+  videoSource,
+  type VideoSource,
+} from "./job-settings.js";
 
 const MAX_PUT_BYTES = 5 * 1024 ** 3;
 const REMOVES_AT_ONCE = 25;
 const JOBS_PER_SEARCH = 20;
 const SEARCH_POLL_MS = 500;
 const SEARCH_LIMIT_SECONDS = 30;
+const CDN_URL = /^https?:\/\/[^/?#]+\/v$/;
 const EVENTS_KEY_HEADER = "x-video-events-key";
 const JOB_EVENT = "MediaConvert Job State Change";
 
@@ -86,6 +96,11 @@ export class MediaConvertVideoHost implements VideoHost {
     this.now = deps.now ?? (() => new Date());
     this.wait = deps.wait ?? ((ms) => setTimeout(ms));
     this.cdnUrl = config.cdnUrl.replace(/\/+$/, "");
+    if (!CDN_URL.test(this.cdnUrl)) {
+      throw new Error(
+        `cdnUrl must be the CloudFront address followed by /v, such as https://media.example.com/v, got "${config.cdnUrl}"`,
+      );
+    }
     const { eventsKey } = config;
     if (eventsKey) {
       this.notification = async (request) => readNotification(request, eventsKey);
@@ -117,17 +132,21 @@ export class MediaConvertVideoHost implements VideoHost {
     if (existing) {
       return { state: "processing", key: `${storageKey}#${existing}` };
     }
+    const files = {
+      input: this.fileUrl(storageKey),
+      hlsDestination: this.fileUrl(`${folder}hls/index`),
+    };
     const template = await this.template();
+    const settings = template
+      ? templateSettings(template, files)
+      : builtInSettings(await this.probe(files.input), files);
     const { Job: job } = (await this.client.send(
       new CreateJobCommand({
         ...jobOptions(template, this.config.queue),
         Role: this.config.roleArn,
         ClientRequestToken: video.assetId,
         UserMetadata: { orgId: video.orgId, assetId: video.assetId },
-        Settings: jobSettings(template, {
-          input: this.fileUrl(storageKey),
-          hlsDestination: this.fileUrl(`${folder}hls/index`),
-        }),
+        Settings: settings,
       }),
     )) as CreateJobCommandOutput;
     if (!job?.Id) {
@@ -226,6 +245,20 @@ export class MediaConvertVideoHost implements VideoHost {
       );
     }
     return answer.JobTemplate;
+  }
+
+  private async probe(fileUrl: string): Promise<VideoSource> {
+    try {
+      const { ProbeResults } = (await this.client.send(
+        new ProbeCommand({ InputFiles: [{ FileUrl: fileUrl }] }),
+      )) as ProbeCommandOutput;
+      return videoSource(ProbeResults?.[0]?.Container);
+    } catch (error) {
+      if (isUnreadableFile(error)) {
+        return videoSource(undefined);
+      }
+      throw error;
+    }
   }
 
   private async job(id: string): Promise<Job | null> {
@@ -388,6 +421,14 @@ function sha256(value: string): Buffer {
 }
 
 function isNotFound(error: unknown): boolean {
+  return isAwsError(error, "NotFoundException", 404);
+}
+
+function isUnreadableFile(error: unknown): boolean {
+  return isAwsError(error, "UnprocessableEntityException", 422);
+}
+
+function isAwsError(error: unknown, name: string, httpStatusCode: number): boolean {
   const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-  return e?.name === "NotFoundException" || e?.$metadata?.httpStatusCode === 404;
+  return e?.name === name || e?.$metadata?.httpStatusCode === httpStatusCode;
 }

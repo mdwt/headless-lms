@@ -1,6 +1,7 @@
 import cf from "cloudfront";
 import crypto from "crypto";
 
+const kvs = cf.kvs();
 const SECRET_KEY = "video-token-secret";
 const MOUNT = "/v/";
 const TRAVERSAL = ["..", "//", "\\", "%2e", "%2f", "%5c"];
@@ -55,7 +56,7 @@ async function handler(event) {
     return UNAUTHORIZED;
   }
   try {
-    const secret = await cf.kvs().get(SECRET_KEY);
+    const secret = await kvs.get(SECRET_KEY);
     if (!secret) {
       return UNAUTHORIZED;
     }

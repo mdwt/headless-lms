@@ -5,7 +5,9 @@ import {
   GetJobCommand,
   GetJobTemplateCommand,
   GetJobsQueryResultsCommand,
+  ProbeCommand,
   StartJobsQueryCommand,
+  type Container,
   type Job,
   type JobTemplate,
 } from "@aws-sdk/client-mediaconvert";
@@ -39,11 +41,25 @@ function awsError(name: string, httpStatusCode: number): Error {
   return Object.assign(new Error(name), { name, $metadata: { httpStatusCode } });
 }
 
+function source(
+  video: { Width?: number; Height?: number; Rotation?: number } | null,
+  { audio = true, format = "mp4" }: { audio?: boolean; format?: Container["Format"] } = {},
+): Container {
+  return {
+    Format: format,
+    Tracks: [
+      ...(video ? [{ Index: 1, TrackType: "video" as const, VideoProperties: video }] : []),
+      ...(audio ? [{ Index: 2, TrackType: "audio" as const }] : []),
+    ],
+  };
+}
+
 class FakeMediaConvert {
   readonly commands: unknown[] = [];
   readonly jobs = new Map<string, Job>();
   readonly templates = new Map<string, JobTemplate>();
   queryError: Error | null = null;
+  probed: Container | Error | undefined = source({ Width: 1920, Height: 1080 });
   private readonly tokens = new Map<string, { id: string; at: number }>();
   queryStatus: "COMPLETE" | "PROGRESSING" | "ERROR" = "COMPLETE";
   private readonly nextTokens = new Map<string, string>();
@@ -107,6 +123,12 @@ class FakeMediaConvert {
         Jobs: query.jobs,
         NextToken: this.nextTokens.get(command.input.Id!),
       };
+    }
+    if (command instanceof ProbeCommand) {
+      if (this.probed instanceof Error) {
+        throw this.probed;
+      }
+      return { ProbeResults: [{ Container: this.probed }] };
     }
     if (command instanceof GetJobCommand) {
       return { Job: this.job(command.input.Id!) };
@@ -312,6 +334,20 @@ describe("MediaConvertVideoHost", () => {
     expect(ctx.host.id).toBe("mediaconvert");
   });
 
+  it("refuses a cdnUrl the token function does not serve", () => {
+    for (const cdnUrl of [
+      "https://media.example.com",
+      "https://media.example.com/",
+      "https://media.example.com/video",
+      "https://media.example.com/media/v",
+      "media.example.com/v",
+      "",
+    ]) {
+      expect(() => build({ cdnUrl }), cdnUrl).toThrow(/cdnUrl/);
+    }
+    expect(() => build({ cdnUrl: "https://media.example.com/v/" })).not.toThrow();
+  });
+
   it("createUpload refuses a file over 5 GiB", async () => {
     await expect(
       ctx.host.createUpload({ ...CONTRACT_UPLOAD, size: 5368709121 }),
@@ -374,15 +410,32 @@ describe("MediaConvertVideoHost", () => {
     expect(queued.client.sent(CreateJobCommand)[0]!.input.Queue).toBe("lms-queue");
   });
 
-  it("the built-in ladder is H.264 at 1080p, 720p and 480p", async () => {
-    await started();
-    const { Settings } = ctx.client.sent(CreateJobCommand)[0]!.input;
+  async function outputsFor(probed: Container | Error | undefined) {
+    const context = build();
+    context.client.probed = probed;
+    await started(context);
+    const { Settings } = context.client.sent(CreateJobCommand)[0]!.input;
     const outputs = Settings!.OutputGroups![0]!.Outputs!;
-    expect(outputs.map((output) => output.VideoDescription!.Height)).toEqual([1080, 720, 480]);
-    expect(outputs.map((output) => output.VideoDescription!.Width)).toEqual([
-      undefined,
-      undefined,
-      undefined,
+    return {
+      input: Settings!.Inputs![0]!,
+      outputs,
+      sizes: outputs.map(({ VideoDescription }) => [
+        VideoDescription!.Width,
+        VideoDescription!.Height,
+      ]),
+    };
+  }
+
+  it("the built-in ladder is H.264 at 1080p, 720p and 480p with even widths", async () => {
+    await started();
+    expect(ctx.client.sent(ProbeCommand)[0]!.input).toEqual({
+      InputFiles: [{ FileUrl: `s3://lms/${STORAGE_KEY}` }],
+    });
+    const { input, outputs, sizes } = await outputsFor(source({ Width: 1920, Height: 1080 }));
+    expect(sizes).toEqual([
+      [1920, 1080],
+      [1280, 720],
+      [854, 480],
     ]);
     expect(outputs.map((output) => output.VideoDescription!.CodecSettings!.Codec)).toEqual([
       "H_264",
@@ -390,8 +443,110 @@ describe("MediaConvertVideoHost", () => {
       "H_264",
     ]);
     expect(new Set(outputs.map((output) => output.NameModifier)).size).toBe(3);
-    expect(Settings!.Inputs![0]!.VideoSelector).toEqual({ Rotate: "AUTO" });
+    expect(outputs.map((output) => output.AudioDescriptions!.length)).toEqual([1, 1, 1]);
+    expect(input.AudioSelectors).toEqual({ "Audio Selector 1": { DefaultSelection: "DEFAULT" } });
+    expect(input.VideoSelector).toEqual({ Rotate: "AUTO" });
     expect(ctx.client.sent(GetJobTemplateCommand)).toEqual([]);
+  });
+
+  it("MediaConvert chooses the GOP of every built-in output", async () => {
+    const { outputs } = await outputsFor(source({ Width: 1920, Height: 1080 }));
+    for (const output of outputs) {
+      const settings = output.VideoDescription!.CodecSettings!.H264Settings!;
+      expect(settings.GopSizeUnits).toBe("AUTO");
+      expect(settings).not.toHaveProperty("GopSize");
+      expect(settings).not.toHaveProperty("GopClosedCadence");
+    }
+  });
+
+  it("leaves out the heights above the source's and keeps the lowest", async () => {
+    const sizes = async (Width: number, Height: number) =>
+      (await outputsFor(source({ Width, Height }))).sizes;
+    expect(await sizes(3840, 2160)).toEqual([
+      [1920, 1080],
+      [1280, 720],
+      [854, 480],
+    ]);
+    expect(await sizes(1280, 720)).toEqual([
+      [1280, 720],
+      [854, 480],
+    ]);
+    expect(await sizes(1919, 1079)).toEqual([
+      [1280, 720],
+      [854, 480],
+    ]);
+    expect(await sizes(640, 480)).toEqual([[640, 480]]);
+    expect(await sizes(320, 240)).toEqual([[640, 480]]);
+  });
+
+  it("measures a turned phone video as it is shown", async () => {
+    const sizes = async (Rotation: number, format: Container["Format"]) =>
+      (await outputsFor(source({ Width: 1920, Height: 1080, Rotation }, { format }))).sizes;
+    const upright = [
+      [608, 1080],
+      [406, 720],
+      [270, 480],
+    ];
+    const level = [
+      [1920, 1080],
+      [1280, 720],
+      [854, 480],
+    ];
+    expect(await sizes(90, "mp4")).toEqual(upright);
+    expect(await sizes(270, "quicktime")).toEqual(upright);
+    expect(await sizes(91, "mp4")).toEqual(upright);
+    expect(await sizes(180, "mp4")).toEqual(level);
+    expect(await sizes(45, "mp4")).toEqual(level);
+    expect(await sizes(90, "matroska")).toEqual(level);
+  });
+
+  it("asks for no audio when the source has none", async () => {
+    const { input, outputs } = await outputsFor(
+      source({ Width: 1920, Height: 1080 }, { audio: false }),
+    );
+    expect(outputs).toHaveLength(3);
+    for (const output of outputs) {
+      expect(output).not.toHaveProperty("AudioDescriptions");
+    }
+    expect(input).not.toHaveProperty("AudioSelectors");
+    expect(input.VideoSelector).toEqual({ Rotate: "AUTO" });
+  });
+
+  it("encodes at the source's size when the probe gives none", async () => {
+    for (const probed of [
+      undefined,
+      source({}),
+      source(null),
+      awsError("UnprocessableEntityException", 422),
+    ]) {
+      const { outputs, sizes } = await outputsFor(probed);
+      expect(sizes).toEqual([[undefined, undefined]]);
+      expect(outputs[0]!.AudioDescriptions).toHaveLength(1);
+    }
+  });
+
+  it("starts no job when the probe is refused", async () => {
+    ctx.client.probed = awsError("ForbiddenException", 403);
+    await expect(started()).rejects.toThrow("ForbiddenException");
+    expect(ctx.client.sent(CreateJobCommand)).toEqual([]);
+  });
+
+  it("a job template without an input gets the built-in one", async () => {
+    for (const Inputs of [undefined, []]) {
+      const templated = build({ jobTemplate: "lms" });
+      const given = template(["HLS_GROUP_SETTINGS"]);
+      given.Settings!.Inputs = Inputs;
+      templated.client.templates.set("lms", given);
+      await started(templated);
+      expect(templated.client.sent(CreateJobCommand)[0]!.input.Settings!.Inputs).toEqual([
+        {
+          FileInput: `s3://lms/${STORAGE_KEY}`,
+          AudioSelectors: { "Audio Selector 1": { DefaultSelection: "DEFAULT" } },
+          VideoSelector: { Rotate: "AUTO" },
+          TimecodeSource: "ZEROBASED",
+        },
+      ]);
+    }
   });
 
   it("a job template gives the settings and the adapter sets the input and the destination", async () => {
@@ -406,6 +561,7 @@ describe("MediaConvertVideoHost", () => {
       AccelerationSettings: { Mode: "PREFERRED" },
     });
     expect(input).not.toHaveProperty("JobTemplate");
+    expect(templated.client.sent(ProbeCommand)).toEqual([]);
     expect(input.Settings).toEqual({
       TimecodeConfig: { Source: "EMBEDDED" },
       Inputs: [

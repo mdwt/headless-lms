@@ -64,16 +64,16 @@ read of a video whose host is not wired fails.
 
 ## Configuration
 
-| Variable                        | Required | Maps to       | Notes                                                                                                  |
-| ------------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------ |
-| `AWS_MEDIACONVERT_REGION`       | yes      | `region`      | The region the jobs run in. Use the bucket's region.                                                   |
-| `AWS_MEDIACONVERT_ROLE_ARN`     | yes      | `roleArn`     | The role MediaConvert assumes to read and write the bucket.                                            |
-| `STORAGE_BUCKET`                | yes      | `bucket`      | The storage bucket; pass the storage config's value.                                                   |
-| `AWS_MEDIACONVERT_CDN_URL`      | yes      | `cdnUrl`      | The CloudFront address the token function serves, such as `https://media.example.com/v`. Ends in `/v`. |
-| `AWS_MEDIACONVERT_TOKEN_SECRET` | yes      | `tokenSecret` | Signs the playback tokens. The same value as in the KeyValueStore, at most 1 KB.                       |
-| `AWS_MEDIACONVERT_JOB_TEMPLATE` | no       | `jobTemplate` | Name of a job template with exactly one HLS output group. See [Job template](#job-template).           |
-| `AWS_MEDIACONVERT_QUEUE`        | no       | `queue`       | Name or ARN of a queue. Defaults to the template's queue, then the account's default queue.            |
-| `AWS_MEDIACONVERT_EVENTS_KEY`   | no       | `eventsKey`   | The key EventBridge sends. Without it the host takes no notifications.                                 |
+| Variable                        | Required | Maps to       | Notes                                                                                                                                    |
+| ------------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `AWS_MEDIACONVERT_REGION`       | yes      | `region`      | The region the jobs run in. Use the bucket's region.                                                                                     |
+| `AWS_MEDIACONVERT_ROLE_ARN`     | yes      | `roleArn`     | The role MediaConvert assumes to read and write the bucket.                                                                              |
+| `STORAGE_BUCKET`                | yes      | `bucket`      | The storage bucket; pass the storage config's value.                                                                                     |
+| `AWS_MEDIACONVERT_CDN_URL`      | yes      | `cdnUrl`      | The CloudFront address the token function serves, such as `https://media.example.com/v`. The host refuses one that does not end in `/v`. |
+| `AWS_MEDIACONVERT_TOKEN_SECRET` | yes      | `tokenSecret` | Signs the playback tokens. At least 32 random bytes, and the same value as in the KeyValueStore.                                         |
+| `AWS_MEDIACONVERT_JOB_TEMPLATE` | no       | `jobTemplate` | Name of a job template with exactly one HLS output group. See [Job template](#job-template).                                             |
+| `AWS_MEDIACONVERT_QUEUE`        | no       | `queue`       | Name or ARN of a queue. Defaults to the template's queue, then the account's default queue.                                              |
+| `AWS_MEDIACONVERT_EVENTS_KEY`   | no       | `eventsKey`   | The key EventBridge sends. Without it the host takes no notifications.                                                                   |
 
 `endpoint` overrides the MediaConvert endpoint and has no variable.
 
@@ -146,9 +146,15 @@ The credentials the API runs with need the MediaConvert calls, and
         "mediaconvert:CancelJob",
         "mediaconvert:StartJobsQuery",
         "mediaconvert:GetJobsQueryResults",
-        "mediaconvert:GetJobTemplate"
+        "mediaconvert:GetJobTemplate",
+        "mediaconvert:Probe"
       ],
       "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::your-bucket/org/*"
     },
     {
       "Effect": "Allow",
@@ -165,6 +171,9 @@ The credentials the API runs with need the MediaConvert calls, and
 The two query actions find a job that was started and never recorded, so that a
 video is not encoded and billed twice, and so that deleting it stops its job.
 
+`Probe` reads the original's size and tracks before a job starts. The request
+names no role, so these credentials need `s3:GetObject` on the originals too.
+
 AWS cancels only a job that still waits in the queue. Deleting a video while it
 is transcoded removes its files and then reports an error that names the job:
 once that job has ended, delete what it wrote to the video's `hls/` folder.
@@ -176,9 +185,13 @@ token in the path, refuses any path that could leave the video's folder, and
 removes the token before the cache and the bucket see the request. Every other
 request is answered with 401.
 
-1. Create a CloudFront KeyValueStore and put the token secret in it under the
-   key `video-token-secret`. The value is `AWS_MEDIACONVERT_TOKEN_SECRET`.
-2. Create a CloudFront function with the runtime `cloudfront-js-2.0`, associate
+1. Generate the token secret from at least 32 random bytes, for example with
+   `openssl rand -base64 48`, and set it as `AWS_MEDIACONVERT_TOKEN_SECRET`.
+   Every viewer holds a token signed with it and can guess at the secret offline,
+   and a guessed secret opens the videos of every organization.
+2. Create a CloudFront KeyValueStore and put the same value in it under the key
+   `video-token-secret`. A KeyValueStore value is at most 1 KB.
+3. Create a CloudFront function with the runtime `cloudfront-js-2.0`, associate
    the KeyValueStore with it, paste the file as its code and publish it.
 
 To change the secret, update the KeyValueStore and the variable together. Links
@@ -187,19 +200,29 @@ signed with the old secret stop working.
 ### 5. The distribution
 
 1. Create a distribution with the bucket as its origin and origin access
-   control, and let only that distribution read the bucket. The bucket policy is
-   in the README of `@headless-lms/adapter-storage-s3`.
-2. Add a behavior for `/v/*`:
+   control. Do not let it read the bucket yet.
+2. Close the default behavior. It reads the same bucket, so an open one serves
+   every video without a token. Put the token function on its **viewer request**
+   event, which answers 401 to every path outside `/v/`, or restrict viewer
+   access to a key group, as the S3 storage adapter's CloudFront setup does.
+3. Add a behavior for `/v/*`:
    - allowed methods `GET` and `HEAD`
    - the managed cache policy `CachingOptimized`
    - the token function on the **viewer request** event
    - a response headers policy with CORS on, which allows the methods `GET` and
      `HEAD` from the origins of your apps, such as `https://learn.example.com`.
      Without it no browser plays the stream.
-3. Close the default behavior. It reads the same bucket, so an open one serves
-   every video without a token. Restrict viewer access to a key group, as the S3
-   storage adapter's CloudFront setup does, or put the token function on it too,
-   which answers 401 to every path outside `/v/`.
+4. Let only that distribution read the bucket. The bucket policy is in the README
+   of `@headless-lms/adapter-storage-s3`.
+5. Check that the default behavior is closed. Take the playback link of a video
+   that plays, `https://media.example.com/v/<token>/org/…/hls/index.m3u8`, and
+   request it without `/v/<token>`:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' https://media.example.com/org/…/hls/index.m3u8
+   ```
+
+   It must print 401 or 403. If it prints 200, everyone can watch every video.
 
 `AWS_MEDIACONVERT_CDN_URL` is the distribution's domain or your alias, followed
 by `/v`.
@@ -230,12 +253,20 @@ With them AWS tells the API at once.
 
 ## Job template
 
-Without a template the host encodes H.264 with AAC audio at 1080p, 720p and
-480p, in 6 second segments. The width follows the source, and a phone video is
-turned the way it was filmed.
+Without a template the host reads the original's size and tracks, then encodes
+H.264 with AAC audio at 1080p, 720p and 480p, in 6 second segments. It leaves out
+the heights above the original's and always keeps 480p. The width follows the
+original, a phone video is turned the way it was filmed, and a video without
+sound gets no audio. When the size cannot be read, the host asks for one stream
+at the original's size.
 
 With `jobTemplate` the template decides the encoding, the acceleration, the
-priority and the queue. The host sets the input, and the destination of the HLS
-output group: `org/<orgId>/video/<assetId>/hls/index` in the storage bucket. The
-server does not start on a template that is missing or that does not have exactly
-one HLS output group.
+priority and the queue, and its outputs are used as they are, whatever the
+original's size and tracks. The host sets the input file, and the destination of
+the HLS output group: `org/<orgId>/video/<assetId>/hls/index` in the storage
+bucket. A template without an input gets the host's own: the original's audio, and
+the rotation of a phone video. The server does not start on a template that is
+missing or that does not have exactly one HLS output group.
+
+**Other output groups keep the template's own destination.** Every video of every
+organization is written to that same place, and deleting a video never clears it.
