@@ -211,6 +211,12 @@ export class AssetsServiceImpl implements AssetsService {
         status: 'pending',
         uploadedBy: input.uploadedBy,
         contentId: input.contentId,
+        host: 'storage',
+        durationSeconds: null,
+        failureReason: null,
+        processingPercent: null,
+        uploadExpiresAt: null,
+        checkedAt: null,
         createdAt: now,
         updatedAt: now,
       });

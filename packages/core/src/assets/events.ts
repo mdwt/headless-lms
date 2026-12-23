@@ -12,6 +12,10 @@ const publicAsset = assetSchema
     size: true,
     status: true,
     uploadedBy: true,
+    host: true,
+    durationSeconds: true,
+    failureReason: true,
+    processingPercent: true,
     createdAt: true,
     updatedAt: true,
   })

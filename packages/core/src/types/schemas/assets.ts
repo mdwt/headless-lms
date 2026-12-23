@@ -7,8 +7,11 @@ export type AssetKind = z.infer<typeof assetKindSchema>;
 export const assetSourceSchema = z.enum(['library', 'member']);
 export type AssetSource = z.infer<typeof assetSourceSchema>;
 
-export const assetStatusSchema = z.enum(['pending', 'ready']);
+export const assetStatusSchema = z.enum(['pending', 'processing', 'ready', 'failed']);
 export type AssetStatus = z.infer<typeof assetStatusSchema>;
+
+export const videoDeliverySchema = z.enum(['file', 'hls']);
+export type VideoDelivery = z.infer<typeof videoDeliverySchema>;
 
 export const assetSchema = z
   .object({
@@ -23,6 +26,12 @@ export const assetSchema = z
     status: assetStatusSchema,
     uploadedBy: idSchema,
     contentId: idSchema.nullable(),
+    host: z.string().trim().min(1),
+    durationSeconds: z.number().min(0).nullable(),
+    failureReason: z.string().nullable(),
+    processingPercent: z.number().int().min(0).max(100).nullable(),
+    uploadExpiresAt: z.coerce.date().nullable(),
+    checkedAt: z.coerce.date().nullable(),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })

@@ -1,0 +1,253 @@
+import type { HostedVideo, VideoHost, VideoStatus, VideoUploadInput } from './ports.js';
+
+export interface VideoHostContractHarness {
+  host: VideoHost;
+  provider: {
+    receiveUpload(key: string): void | Promise<void>;
+    finishProcessing(key: string, durationSeconds: number | null): void | Promise<void>;
+    failProcessing(key: string, reason: string): void | Promise<void>;
+    calls(): number;
+  };
+  expects: {
+    delivery: 'file' | 'hls';
+    processes: boolean;
+    downloadable: boolean;
+    replacesKey: boolean;
+  };
+}
+
+export interface VideoHostContractCase {
+  name: string;
+  run(): Promise<void>;
+}
+
+export const CONTRACT_UPLOAD: VideoUploadInput = {
+  orgId: 'org_1',
+  assetId: 'asset_1',
+  filename: 'lesson-1.mp4',
+  contentType: 'video/mp4',
+  size: 1503238553,
+  storageKey: 'org/org_1/video/asset_1/lesson-1.mp4',
+};
+
+const LINK = { expiresInSeconds: 3600, filename: CONTRACT_UPLOAD.filename };
+const DURATION_SECONDS = 780;
+const PROTOCOLS = ['put', 'chunked-put', 'tus'];
+
+type Expects = VideoHostContractHarness['expects'];
+
+interface Check {
+  name: string;
+  applies(expects: Expects): boolean;
+  check(harness: VideoHostContractHarness): Promise<void>;
+}
+
+const always = () => true;
+
+function video(key: string): HostedVideo {
+  return { orgId: CONTRACT_UPLOAD.orgId, assetId: CONTRACT_UPLOAD.assetId, key };
+}
+
+function show(value: unknown): string {
+  return JSON.stringify(value) ?? String(value);
+}
+
+function same(what: string, actual: unknown, expected: unknown): void {
+  if (actual !== expected) {
+    throw new Error(`expected ${what} to be ${show(expected)}, got ${show(actual)}`);
+  }
+}
+
+function filled(what: string, actual: unknown): void {
+  if (typeof actual !== 'string' || actual.trim() === '') {
+    throw new Error(`expected ${what} to be a non-empty string, got ${show(actual)}`);
+  }
+}
+
+function inState<S extends VideoStatus['state']>(
+  answer: VideoStatus,
+  state: S,
+): asserts answer is Extract<VideoStatus, { state: S }> {
+  if (answer.state !== state) {
+    throw new Error(`expected state ${show(state)}, got ${show(answer)}`);
+  }
+}
+
+function keyAfter(answer: VideoStatus, key: string): string {
+  return ('key' in answer ? answer.key : undefined) ?? key;
+}
+
+async function uploadedVideo({ host, provider }: VideoHostContractHarness) {
+  const { key } = await host.createUpload(CONTRACT_UPLOAD);
+  await provider.receiveUpload(key);
+  const answer = await host.uploaded(video(key));
+  return { created: key, key: keyAfter(answer, key), answer };
+}
+
+async function playableVideo(harness: VideoHostContractHarness) {
+  const { created, key } = await uploadedVideo(harness);
+  if (!harness.expects.processes) {
+    return { created, key };
+  }
+  await harness.provider.finishProcessing(key, DURATION_SECONDS);
+  const answer = await harness.host.status(video(key));
+  inState(answer, 'ready');
+  return { created, key: keyAfter(answer, key) };
+}
+
+const CHECKS: Check[] = [
+  {
+    name: 'createUpload returns a key and an upload instruction',
+    applies: always,
+    async check({ host }) {
+      const { key, upload } = await host.createUpload(CONTRACT_UPLOAD);
+      filled('key', key);
+      if (!PROTOCOLS.includes(upload.protocol)) {
+        throw new Error(
+          `expected upload.protocol to be one of ${show(PROTOCOLS)}, got ${show(upload.protocol)}`,
+        );
+      }
+      if (!(upload.expiresInSeconds > 0)) {
+        throw new Error(
+          `expected upload.expiresInSeconds to be above 0, got ${show(upload.expiresInSeconds)}`,
+        );
+      }
+    },
+  },
+  {
+    name: 'uploaded answers awaiting-upload before the bytes arrive',
+    applies: always,
+    async check({ host }) {
+      const { key } = await host.createUpload(CONTRACT_UPLOAD);
+      inState(await host.uploaded(video(key)), 'awaiting-upload');
+    },
+  },
+  {
+    name: 'uploaded answers processing once the bytes arrived',
+    applies: ({ processes }) => processes,
+    async check(harness) {
+      const { answer } = await uploadedVideo(harness);
+      inState(answer, 'processing');
+    },
+  },
+  {
+    name: 'uploaded answers ready once the bytes arrived',
+    applies: ({ processes }) => !processes,
+    async check(harness) {
+      const { answer } = await uploadedVideo(harness);
+      inState(answer, 'ready');
+      same('durationSeconds', answer.durationSeconds, null);
+    },
+  },
+  {
+    name: 'status answers ready with the duration when processing ends',
+    applies: ({ processes }) => processes,
+    async check(harness) {
+      const { key } = await uploadedVideo(harness);
+      await harness.provider.finishProcessing(key, DURATION_SECONDS);
+      const answer = await harness.host.status(video(key));
+      inState(answer, 'ready');
+      same('durationSeconds', answer.durationSeconds, DURATION_SECONDS);
+    },
+  },
+  {
+    name: 'status answers failed with a reason when processing fails',
+    applies: ({ processes }) => processes,
+    async check(harness) {
+      const { key } = await uploadedVideo(harness);
+      await harness.provider.failProcessing(key, 'bad input');
+      const answer = await harness.host.status(video(key));
+      inState(answer, 'failed');
+      same('stage', answer.stage, 'processing');
+      filled('reason', answer.reason);
+    },
+  },
+  {
+    name: 'a replaced key is carried by the answer and works for later calls',
+    applies: ({ replacesKey }) => replacesKey,
+    async check(harness) {
+      const { created, key } = await playableVideo(harness);
+      if (key === created) {
+        throw new Error(`expected an answer to carry a key other than ${show(created)}, none did`);
+      }
+      inState(await harness.host.status(video(key)), 'ready');
+      filled('url', (await harness.host.playback(key, LINK)).url);
+      await harness.host.remove(key);
+    },
+  },
+  {
+    name: 'uploaded called twice starts one job and answers the same',
+    applies: always,
+    async check(harness) {
+      const { created, key, answer } = await uploadedVideo(harness);
+      const again = await harness.host.uploaded(video(created));
+      same('the second state', again.state, answer.state);
+      same('the second key', keyAfter(again, created), key);
+    },
+  },
+  {
+    name: 'remove deletes the video and succeeds again when it is gone',
+    applies: always,
+    async check(harness) {
+      const { key } = await uploadedVideo(harness);
+      await harness.host.remove(key);
+      await harness.host.remove(key);
+    },
+  },
+  {
+    name: 'playback signs a link of the expected delivery without a network call',
+    applies: always,
+    async check(harness) {
+      const { key } = await playableVideo(harness);
+      const before = harness.provider.calls();
+      const { url, delivery } = await harness.host.playback(key, LINK);
+      same('delivery', delivery, harness.expects.delivery);
+      filled('url', url);
+      same('the number of provider calls', harness.provider.calls(), before);
+    },
+  },
+  {
+    name: 'download signs a link without a network call',
+    applies: ({ downloadable }) => downloadable,
+    async check(harness) {
+      const { key } = await playableVideo(harness);
+      const before = harness.provider.calls();
+      filled('the download link', await harness.host.download?.(key, LINK));
+      same('the number of provider calls', harness.provider.calls(), before);
+    },
+  },
+  {
+    name: 'has no download',
+    applies: ({ downloadable }) => !downloadable,
+    async check({ host }) {
+      if (host.download !== undefined) {
+        throw new Error('expected download to be undefined, got a method');
+      }
+    },
+  },
+];
+
+export function videoHostContract(
+  setup: () => VideoHostContractHarness | Promise<VideoHostContractHarness>,
+): VideoHostContractCase[] {
+  const first = setup();
+  if (first instanceof Promise) {
+    first.catch(() => undefined);
+  }
+  return CHECKS.filter(({ applies }) => first instanceof Promise || applies(first.expects)).map(
+    ({ name, applies, check }) => ({
+      name,
+      async run() {
+        try {
+          const harness = await setup();
+          if (applies(harness.expects)) {
+            await check(harness);
+          }
+        } catch (cause) {
+          const difference = cause instanceof Error ? cause.message : String(cause);
+          throw new Error(`${name}: ${difference}`, { cause });
+        }
+      },
+    }),
+  );
+}

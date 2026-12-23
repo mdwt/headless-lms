@@ -16,6 +16,15 @@ import type { AssetUse, ContentType } from '../types/index.js';
 
 const ITEMS: Record<string, ContentType> = { crs_1: 'course', crs_2: 'course', dl_1: 'download' };
 
+const onStorage = {
+  host: 'storage',
+  durationSeconds: null,
+  failureReason: null,
+  processingPercent: null,
+  uploadExpiresAt: null,
+  checkedAt: null,
+};
+
 function admin(id = 'ou_admin', orgId = 'org-1') {
   return actorWith({ id, orgId, org: ['media:read', 'media:write', 'media:delete'] });
 }
@@ -162,7 +171,11 @@ describe('AssetsService', () => {
       'asset removed',
     ]);
     expect(appended.map((e) => e.type)).toEqual(['asset.created', 'asset.ready', 'asset.deleted']);
-    expect(appended[0]?.data).toMatchObject({ id: ticket.asset.id, status: 'pending' });
+    expect(appended[0]?.data).toMatchObject({
+      id: ticket.asset.id,
+      status: 'pending',
+      ...onStorage,
+    });
   });
 
   it('registers a library upload by default and a member upload on request', async () => {
@@ -356,6 +369,7 @@ describe('AssetsService', () => {
       status: 'ready',
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: now,
       updatedAt: now,
     });
@@ -396,6 +410,7 @@ describe('AssetsService', () => {
       status: 'ready',
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: now,
       updatedAt: now,
     });
@@ -445,6 +460,7 @@ describe('AssetsService', () => {
       status: 'ready' as const,
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: old,
       updatedAt: old,
     };
@@ -493,6 +509,7 @@ describe('AssetsService', () => {
       status: 'ready',
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: old,
       updatedAt: old,
     });
@@ -528,6 +545,7 @@ describe('AssetsService', () => {
       status: 'ready' as const,
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: old,
       updatedAt: old,
     };
@@ -825,6 +843,7 @@ describe('AssetsService', () => {
       size: 10,
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: now,
       updatedAt: now,
     };
@@ -894,6 +913,7 @@ describe('AssetsService', () => {
       contentType: 'application/pdf',
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: now,
       updatedAt: now,
     };
@@ -950,6 +970,7 @@ describe('public images', () => {
     size: 10,
     uploadedBy: 'ou_1',
     contentId: null,
+    ...onStorage,
     createdAt: now,
     updatedAt: now,
   };
@@ -1154,6 +1175,7 @@ describe('the sweep asks the contexts that use files', () => {
       source: 'member' as const,
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: old,
       updatedAt: old,
     };
@@ -1235,6 +1257,7 @@ describe('the refusal names where a file is used', () => {
       status: 'ready',
       uploadedBy: 'ou_1',
       contentId: null,
+      ...onStorage,
       createdAt: now,
       updatedAt: now,
     });

@@ -22,6 +22,12 @@ function toAsset(row: Row): Asset {
     status: row.status as AssetStatus,
     uploadedBy: row.uploadedBy,
     contentId: row.contentId,
+    host: row.host,
+    durationSeconds: row.durationSeconds,
+    failureReason: row.failureReason,
+    processingPercent: row.processingPercent,
+    uploadExpiresAt: row.uploadExpiresAt,
+    checkedAt: row.checkedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -51,6 +57,12 @@ export class DrizzleAssetsRepository implements AssetsRepository {
         status: asset.status,
         uploadedBy: asset.uploadedBy,
         contentId: asset.contentId,
+        host: asset.host,
+        durationSeconds: asset.durationSeconds,
+        failureReason: asset.failureReason,
+        processingPercent: asset.processingPercent,
+        uploadExpiresAt: asset.uploadExpiresAt,
+        checkedAt: asset.checkedAt,
         createdAt: new Date(asset.createdAt),
       })
       .returning();

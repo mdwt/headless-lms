@@ -1,7 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { afterAll, beforeAll, describe, it, expect } from "vitest";
+import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { ConflictError } from "@headless-lms/core/shared/errors";
+import { genId } from "@headless-lms/core/shared/id";
+import type { Asset } from "@headless-lms/core/types";
+import { runMigrations } from "../migrate.js";
 import { DrizzleAssetsRepository } from "./assets.js";
+
+const url = process.env.TEST_DATABASE_URL;
 
 type Statement = { text: string; params: unknown[] };
 
@@ -58,5 +64,75 @@ describe("DrizzleAssetsRepository", () => {
       /^select "key" from "assets" where \("assets"."org_id" = \$1 and "assets"."key" in \(\$2\)\)/,
     );
     expect(statements[0]?.params).toEqual(["org1", "org/org1/uploads/a/x.png"]);
+  });
+});
+
+describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
+  let pool: pg.Pool;
+  let repo: DrizzleAssetsRepository;
+  const org = genId("organization");
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url });
+    repo = new DrizzleAssetsRepository(drizzle(pool));
+    const owner = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
+    await pool.query(
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Spanish in 90 Days', $1, $2)",
+      [org, owner],
+    );
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it("insert and findById round-trip the host and the video columns", async () => {
+    const asset: Asset = {
+      orgId: org,
+      id: genId("asset"),
+      key: "uid_1",
+      kind: "video",
+      source: "library",
+      filename: "lesson-1.mp4",
+      contentType: "video/mp4",
+      size: 1503238553,
+      status: "processing",
+      uploadedBy: genId("orgUser"),
+      contentId: null,
+      host: "cloudflare",
+      durationSeconds: null,
+      failureReason: null,
+      processingPercent: 40,
+      uploadExpiresAt: new Date("2026-12-23T18:00:00Z"),
+      checkedAt: null,
+      createdAt: new Date("2026-12-23T12:00:00Z"),
+      updatedAt: new Date("2026-12-23T12:00:00Z"),
+    };
+
+    const inserted = await repo.insert(org, asset);
+
+    expect(inserted).toEqual({ ...asset, updatedAt: expect.any(Date) });
+    expect(await repo.findById(org, asset.id)).toEqual(inserted);
+  });
+
+  it("a row written without a host is on storage", async () => {
+    const id = genId("asset");
+    await pool.query(
+      `insert into assets (org_id, id, key, kind, filename, content_type, uploaded_by)
+       values ($1, $2, $3, 'image', 'logo.png', 'image/png', $4)`,
+      [org, id, `org/${org}/image/${id}/logo.png`, genId("orgUser")],
+    );
+
+    expect(await repo.findById(org, id)).toMatchObject({
+      id,
+      host: "storage",
+      durationSeconds: null,
+      failureReason: null,
+      processingPercent: null,
+      uploadExpiresAt: null,
+      checkedAt: null,
+    });
   });
 });

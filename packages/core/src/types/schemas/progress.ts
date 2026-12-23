@@ -21,6 +21,18 @@ export const progressRecordSchema = z
 export type ProgressRecord = z.output<typeof progressRecordSchema>;
 export type ProgressRecordInput = z.input<typeof progressRecordSchema>;
 
+export const progressMediaSchema = z.record(
+  z.string(),
+  z
+    .object({
+      emittedWatched: z.number().min(0),
+      flushDueAt: z.string().nullable(),
+      finished: z.boolean(),
+    })
+    .strict(),
+);
+export type ProgressMedia = z.infer<typeof progressMediaSchema>;
+
 export const progressTargetSchema = z
   .object({
     orgUserId: idSchema,
