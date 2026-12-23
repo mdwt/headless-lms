@@ -2,7 +2,7 @@
 // Vidstack island for the video nodes. Emits media facts to the host's
 // MediaTracking context; plays a file or an HLS manifest. The resume
 // choreography lives in media-playback.ts, tested there.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { VideoOffIcon } from "lucide-react";
 import {
   HLSProviderLoader,
@@ -16,6 +16,7 @@ import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/l
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
+import { cn } from "../lib/utils";
 import { useMediaTracking, type MediaTrackingEvent } from "../media";
 import {
   configureHls,
@@ -74,18 +75,17 @@ export function VideoProblem({ problem }: { problem: Problem }) {
 export function MediaVideoPlayer({ url, ...props }: Omit<VideoProps, "url"> & { url?: string }) {
   const [failure, setFailure] = useState<VideoFailure | null>(null);
   const problem = videoProblem(url, failure);
+  const onFailure = useCallback(
+    (next: VideoFailure["problem"]) => {
+      if (!url) return;
+      setFailure((current) => (current?.url === url ? current : { url, problem: next }));
+    },
+    [url],
+  );
 
   if (problem || !url) return <VideoProblem problem={problem ?? "missing"} />;
 
-  return (
-    <VideoPlayer
-      {...props}
-      onFailure={(next) =>
-        setFailure((current) => (current?.url === url ? current : { url, problem: next }))
-      }
-      url={url}
-    />
-  );
+  return <VideoPlayer key={props.assetId ?? url} {...props} onFailure={onFailure} url={url} />;
 }
 
 const subscribeToNothing = () => () => {};
@@ -98,24 +98,24 @@ function useIsHydrated() {
   );
 }
 
-function useHlsLibrary(isHls: boolean) {
-  const [library, setLibrary] = useState<HlsLibrary | "failed" | null>(null);
+function useHlsLibrary(isNeeded: boolean, onFailure: (problem: "failed") => void) {
+  const [library, setLibrary] = useState<HlsLibrary | null>(null);
 
   useEffect(() => {
-    if (!isHls || !HLSProviderLoader.supported) return;
+    if (!isNeeded) return;
     let isCurrent = true;
     loadHlsLibrary().then(
       (loaded) => {
         if (isCurrent) setLibrary(() => loaded);
       },
       () => {
-        if (isCurrent) setLibrary("failed");
+        if (isCurrent) onFailure("failed");
       },
     );
     return () => {
       isCurrent = false;
     };
-  }, [isHls]);
+  }, [isNeeded, onFailure]);
 
   return library;
 }
@@ -133,7 +133,9 @@ function VideoPlayer({
   const isHydrated = useIsHydrated();
   const source = videoSource(url, name, delivery);
   const isHls = isHLSSrc(source);
-  const library = useHlsLibrary(isHls);
+  const [isInView, setIsInView] = useState(false);
+  const [hasOwnSize, setHasOwnSize] = useState(false);
+  const library = useHlsLibrary(isHls && isInView && HLSProviderLoader.supported, onFailure);
   const isProviderReady =
     !isHls || library !== null || (isHydrated && !HLSProviderLoader.supported);
 
@@ -146,14 +148,18 @@ function VideoPlayer({
     onEvent({ assetId, kind, seconds, duration: duration() });
   };
 
-  if (library === "failed") return <VideoProblem problem="failed" />;
-
   return (
     <MediaPlayer
       ref={playerRef}
-      className="isolate overflow-hidden rounded-sm"
+      className={cn(
+        "isolate overflow-hidden rounded-sm",
+        isHls && !hasOwnSize && "w-screen! max-w-full",
+      )}
       src={source}
+      viewType="video"
       playsInline
+      onCanLoad={() => setIsInView(true)}
+      onLoadedMetadata={() => setHasOwnSize(true)}
       onProviderChange={(provider) => {
         if (library) configureHls(provider, library);
       }}

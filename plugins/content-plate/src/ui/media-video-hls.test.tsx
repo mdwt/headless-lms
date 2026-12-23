@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
+import { HLSProviderLoader } from "@vidstack/react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MANIFEST = "https://play.test/m.m3u8";
+const OTHER_MANIFEST = "https://play.test/other.m3u8";
+const FILE = "https://play.test/v.mp4";
 
 const loaded: string[] = [];
+let arrivals: (() => Promise<void>)[] = [];
+let requests = 0;
 
 class Hls {
   static Events = {};
@@ -19,13 +24,29 @@ class Hls {
   destroy() {}
 }
 
+const observers = new Set<Observer>();
+let isInView = true;
+
 class Observer {
-  constructor(private readonly callback: (entries: unknown[], observer: unknown) => void) {}
-  observe(target: Element) {
-    this.callback([{ isIntersecting: true, target }], this);
+  private readonly targets = new Set<Element>();
+  constructor(private readonly callback: (entries: unknown[], observer: unknown) => void) {
+    observers.add(this);
   }
-  unobserve() {}
-  disconnect() {}
+  observe(target: Element) {
+    this.targets.add(target);
+    this.report();
+  }
+  report() {
+    for (const target of this.targets) {
+      this.callback([{ isIntersecting: isInView, target }], this);
+    }
+  }
+  unobserve(target: Element) {
+    this.targets.delete(target);
+  }
+  disconnect() {
+    this.targets.clear();
+  }
 }
 
 function browserThatPlaysHls(container: HTMLElement) {
@@ -34,7 +55,8 @@ function browserThatPlaysHls(container: HTMLElement) {
     for (const source of container.querySelectorAll("video > source")) {
       setTimeout(() => {
         const video = source.parentElement;
-        if (video && !video.hasAttribute("src")) loads.push(source.getAttribute("src") ?? "");
+        const src = source.getAttribute("src") ?? "";
+        if (video && !video.hasAttribute("src") && !loads.includes(src)) loads.push(src);
       });
     }
   });
@@ -43,16 +65,34 @@ function browserThatPlaysHls(container: HTMLElement) {
 }
 
 function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
-describe("an HLS video in a browser that also plays HLS by itself", () => {
+async function offline() {
+  throw new Error("offline");
+}
+
+describe("an HLS video", () => {
   let container: HTMLElement;
   let root: Root;
+  let browser: ReturnType<typeof browserThatPlaysHls>;
 
   beforeEach(() => {
     vi.resetModules();
     loaded.length = 0;
+    arrivals = [];
+    requests = 0;
+    isInView = true;
+    observers.clear();
+    vi.doMock("./media-playback", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("./media-playback")>()),
+      loadHlsLibrary: async () => {
+        requests += 1;
+        await arrivals.shift()?.();
+        return Hls;
+      },
+    }));
+    HLSProviderLoader.supported = true;
     vi.stubGlobal("MediaSource", { isTypeSupported: () => true });
     vi.stubGlobal("IntersectionObserver", Observer);
     vi.stubGlobal("ResizeObserver", Observer);
@@ -66,9 +106,11 @@ describe("an HLS video in a browser that also plays HLS by itself", () => {
     vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("maybe");
     container = document.body.appendChild(document.createElement("div"));
     root = createRoot(container);
+    browser = browserThatPlaysHls(container);
   });
 
   afterEach(async () => {
+    browser.stop();
     root.unmount();
     await wait(0);
     container.remove();
@@ -76,25 +118,60 @@ describe("an HLS video in a browser that also plays HLS by itself", () => {
   });
 
   it("is loaded by hls.js alone, however late hls.js arrives", async () => {
-    vi.doMock("hls.js", async () => {
-      await wait(150);
-      return { default: Hls };
-    });
+    arrivals = [() => wait(150)];
     const { MediaVideoPlayer } = await import("./media-video-player");
-    const browser = browserThatPlaysHls(container);
 
     root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
     await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
     await wait(0);
-    browser.stop();
 
     expect(browser.loads).toEqual([]);
   });
 
-  it("says that the video could not be loaded when hls.js does not arrive", async () => {
-    vi.doMock("hls.js", () => {
-      throw new Error("offline");
-    });
+  it("keeps the shape and the width of a video until the video has its own", async () => {
+    let arrive = () => {};
+    arrivals = [
+      () =>
+        new Promise((resolve) => {
+          arrive = resolve;
+        }),
+    ];
+    const { MediaVideoPlayer } = await import("./media-video-player");
+
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+    await vi.waitFor(() => expect(requests).toBe(1));
+
+    const player = container.querySelector("[data-media-player]");
+    expect(container.querySelector("video")).toBeNull();
+    expect(player?.getAttribute("data-view-type")).toBe("video");
+    expect(player?.classList.contains("w-screen!")).toBe(true);
+
+    arrive();
+    await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
+    expect(player?.classList.contains("w-screen!")).toBe(true);
+    const video = container.querySelector("video");
+    video?.dispatchEvent(new Event("loadstart"));
+    video?.dispatchEvent(new Event("loadedmetadata"));
+    await vi.waitFor(() => expect(player?.classList.contains("w-screen!")).toBe(false));
+  });
+
+  it("asks for hls.js when it comes into view, not before", async () => {
+    isInView = false;
+    const { MediaVideoPlayer } = await import("./media-video-player");
+
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+    await vi.waitFor(() => expect(container.querySelector("[data-media-player]")).not.toBeNull());
+    await wait(50);
+    expect(requests).toBe(0);
+
+    isInView = true;
+    for (const observer of observers) observer.report();
+    await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
+    expect(requests).toBe(1);
+  });
+
+  it("says that it could not be loaded when hls.js does not arrive", async () => {
+    arrivals = [offline];
     const { MediaVideoPlayer } = await import("./media-video-player");
 
     root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
@@ -102,5 +179,77 @@ describe("an HLS video in a browser that also plays HLS by itself", () => {
     await vi.waitFor(() =>
       expect(container.textContent).toContain("This video could not be loaded."),
     );
+  });
+
+  it("does not take a later file video down with it when hls.js does not arrive", async () => {
+    arrivals = [offline];
+    const { MediaVideoPlayer } = await import("./media-video-player");
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+    await vi.waitFor(() => expect(container.textContent).toContain("could not be loaded"));
+
+    root.render(<MediaVideoPlayer assetId="asset_2" delivery="file" url={FILE} />);
+
+    await vi.waitFor(() => expect(browser.loads).toEqual([FILE]));
+    expect(container.textContent).not.toContain("could not be loaded");
+  });
+
+  it.each([
+    ["another video", "asset_2", OTHER_MANIFEST],
+    ["a fresh link to the same video", "asset_1", `${MANIFEST}?fresh`],
+  ])("asks for hls.js again for %s after it did not arrive", async (_, assetId, url) => {
+    arrivals = [offline];
+    const { MediaVideoPlayer } = await import("./media-video-player");
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+    await vi.waitFor(() => expect(container.textContent).toContain("could not be loaded"));
+
+    root.render(<MediaVideoPlayer assetId={assetId} delivery="hls" url={url} />);
+
+    await vi.waitFor(() => expect(loaded).toEqual([url]));
+    expect(requests).toBe(2);
+    expect(container.textContent).not.toContain("could not be loaded");
+  });
+
+  it("gives its place to a file video", async () => {
+    const { MediaVideoPlayer } = await import("./media-video-player");
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+    await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
+
+    root.render(<MediaVideoPlayer assetId="asset_2" delivery="file" url={FILE} />);
+
+    await vi.waitFor(() => expect(browser.loads).toEqual([FILE]));
+  });
+
+  it("resumes at its own position after another video", async () => {
+    const { MediaProvider } = await import("../media");
+    const { MediaVideoPlayer } = await import("./media-video-player");
+    const saved: Record<string, number> = { asset_1: 4, asset_2: 6 };
+    const watch = async (assetId: string, url: string) => {
+      root.render(
+        <MediaProvider startPosition={(id) => saved[id]}>
+          <MediaVideoPlayer assetId={assetId} delivery="hls" url={url} />
+        </MediaProvider>,
+      );
+      await vi.waitFor(() => expect(loaded).toContain(url));
+      const video = container.querySelector("video") as HTMLVideoElement;
+      video.dispatchEvent(new Event("loadstart"));
+      video.dispatchEvent(new Event("canplay"));
+      return video;
+    };
+
+    const first = await watch("asset_1", MANIFEST);
+    await vi.waitFor(() => expect(first.currentTime).toBe(4));
+    const second = await watch("asset_2", OTHER_MANIFEST);
+    await vi.waitFor(() => expect(second.currentTime).toBe(6));
+  });
+
+  it("goes to the browser's own engine where there are no Media Source Extensions", async () => {
+    HLSProviderLoader.supported = false;
+    vi.stubGlobal("MediaSource", undefined);
+    const { MediaVideoPlayer } = await import("./media-video-player");
+
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+
+    await vi.waitFor(() => expect(browser.loads).toEqual([MANIFEST]));
+    expect(requests).toBe(0);
   });
 });
