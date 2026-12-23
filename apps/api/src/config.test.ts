@@ -1,3 +1,4 @@
+import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -189,11 +190,13 @@ describe("loadStorageConfig", () => {
     STORAGE_PUBLIC_URL: "https://lms.s3.amazonaws.com",
   };
   const KEYS = { STORAGE_ACCESS_KEY: "access", STORAGE_SECRET_KEY: "secret" };
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const PEM = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const PKCS1_PEM = privateKey.export({ type: "pkcs1", format: "pem" }) as string;
   const CLOUDFRONT = {
     STORAGE_CLOUDFRONT_URL: "https://media.example.com",
     STORAGE_CLOUDFRONT_KEY_PAIR_ID: "K123",
-    STORAGE_CLOUDFRONT_PRIVATE_KEY:
-      "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n",
+    STORAGE_CLOUDFRONT_PRIVATE_KEY: PEM.replace(/\n/g, "\\n"),
   };
   const STORAGE_VARS = [
     ...Object.keys({ ...MINIO, ...S3, ...CLOUDFRONT }),
@@ -216,6 +219,15 @@ describe("loadStorageConfig", () => {
       }
     }
   });
+
+  const startupError = (): Error => {
+    try {
+      loadStorageConfig();
+    } catch (err) {
+      return err as Error;
+    }
+    throw new Error("loadStorageConfig did not throw");
+  };
 
   it("no STORAGE_ADAPTER gives the MinIO config it gave before", () => {
     const defaults = {
@@ -280,7 +292,7 @@ describe("loadStorageConfig", () => {
         cloudFront: {
           url: "https://media.example.com",
           keyPairId: "K123",
-          privateKey: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n",
+          privateKey: PEM,
         },
         uploadExpirySeconds: 900,
       },
@@ -359,6 +371,27 @@ describe("loadStorageConfig", () => {
     }
   });
 
+  it("s3 with a public or CloudFront URL that is not a full URL", () => {
+    for (const name of ["STORAGE_PUBLIC_URL", "STORAGE_CLOUDFRONT_URL"]) {
+      for (const value of ["media.example.com", "//media.example.com", "s3://lms", "https://"]) {
+        Object.assign(process.env, S3, CLOUDFRONT, { [name]: value });
+        expect(() => loadStorageConfig()).toThrow(new RegExp(`${name}.*full URL`));
+      }
+    }
+  });
+
+  it("a refused URL is not shown in the message", () => {
+    for (const name of ["STORAGE_ENDPOINT", "STORAGE_PUBLIC_URL", "STORAGE_CLOUDFRONT_URL"]) {
+      Object.assign(process.env, S3, CLOUDFRONT, {
+        STORAGE_ENDPOINT: "",
+        [name]: "ftp://user:hunter2@files.example.net",
+      });
+      const { message } = startupError();
+      expect(message).toContain(name);
+      expect(message).not.toMatch(/user|hunter2|files\.example\.net/);
+    }
+  });
+
   it("s3 with a path style that is not true or false", () => {
     Object.assign(process.env, S3, { STORAGE_FORCE_PATH_STYLE: "false" });
     expect(loadStorageConfig()).toMatchObject({ s3: { forcePathStyle: false } });
@@ -394,10 +427,38 @@ describe("loadStorageConfig", () => {
     expect(storage).not.toHaveProperty("s3.publicBaseUrl");
   });
 
-  it("a CloudFront key with real line breaks is kept", () => {
-    const pem = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----";
-    Object.assign(process.env, S3, CLOUDFRONT, { STORAGE_CLOUDFRONT_PRIVATE_KEY: pem });
-    expect(loadStorageConfig()).toMatchObject({ s3: { cloudFront: { privateKey: pem } } });
+  it("a CloudFront key loads with real or written line breaks", () => {
+    for (const pem of [PEM, PKCS1_PEM]) {
+      for (const lineBreak of ["\n", "\r\n", "\\n", "\\r\\n"]) {
+        Object.assign(process.env, S3, CLOUDFRONT, {
+          STORAGE_CLOUDFRONT_PRIVATE_KEY: pem.replace(/\n/g, lineBreak),
+        });
+        const storage = loadStorageConfig();
+        const loaded = storage.adapter === "s3" ? storage.s3.cloudFront!.privateKey : "";
+        expect(createPrivateKey(loaded).equals(privateKey)).toBe(true);
+      }
+    }
+  });
+
+  it("a CloudFront key that is not a PEM private key fails startup without showing it", () => {
+    const publicPem = generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({
+      type: "spki",
+      format: "pem",
+    }) as string;
+    for (const value of [
+      Buffer.from(PEM).toString("base64"),
+      "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",
+      PEM.replace(/\n/g, " "),
+      PEM.slice(0, 400),
+      publicPem,
+    ]) {
+      Object.assign(process.env, S3, CLOUDFRONT, { STORAGE_CLOUDFRONT_PRIVATE_KEY: value });
+      const error = startupError();
+      expect(error.message).toBe(
+        "invalid STORAGE_CLOUDFRONT_PRIVATE_KEY (expected a PEM private key, not base64-encoded, with its line breaks or \\n in their place)",
+      );
+      expect(error.cause).toBeUndefined();
+    }
   });
 
   it("an unknown STORAGE_ADAPTER", () => {

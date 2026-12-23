@@ -1,6 +1,7 @@
 // Reads all runtime configuration from the environment and builds the
 // ServerConfig that @headless-lms/server consumes. The only file that
 // touches process.env.
+import { createPrivateKey } from "node:crypto";
 import type { ServerConfig, ContainerConfig, PushConfig } from "@headless-lms/server";
 import type { ResendEmailConfig } from "@headless-lms/adapter-email-resend";
 import type { MinioStorageConfig } from "@headless-lms/adapter-storage-minio";
@@ -155,6 +156,27 @@ function loadMinioConfig(): MinioStorageConfig {
   };
 }
 
+function requireFullUrl(name: string): void {
+  const value = trimmedEnv(name);
+  if (value && !(/^https?:\/\//i.test(value) && URL.canParse(value))) {
+    throw new Error(
+      `invalid ${name} (the S3 adapter takes a full URL, such as https://files.example.com)`,
+    );
+  }
+}
+
+function readCloudFrontKey(value: string): string {
+  const pem = value.replace(/(?:\\r)?\\n/g, "\n");
+  try {
+    createPrivateKey(pem);
+  } catch {
+    throw new Error(
+      "invalid STORAGE_CLOUDFRONT_PRIVATE_KEY (expected a PEM private key, not base64-encoded, with its line breaks or \\n in their place)",
+    );
+  }
+  return pem;
+}
+
 function loadS3Config(): S3StorageConfig {
   const missing = ["STORAGE_REGION", "STORAGE_BUCKET"].filter((name) => !trimmedEnv(name));
   if (missing.length > 0) {
@@ -165,11 +187,8 @@ function loadS3Config(): S3StorageConfig {
       "incomplete S3 storage credentials: set both STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY, or neither to use the default AWS credential chain",
     );
   }
-  const endpoint = trimmedEnv("STORAGE_ENDPOINT");
-  if (endpoint && !(/^https?:\/\//i.test(endpoint) && URL.canParse(endpoint))) {
-    throw new Error(
-      `invalid STORAGE_ENDPOINT "${endpoint}" (the S3 adapter takes a full URL, such as https://s3.example.com)`,
-    );
+  for (const name of ["STORAGE_ENDPOINT", "STORAGE_PUBLIC_URL", "STORAGE_CLOUDFRONT_URL"]) {
+    requireFullUrl(name);
   }
   const forcePathStyle = trimmedEnv("STORAGE_FORCE_PATH_STYLE");
   if (forcePathStyle && forcePathStyle !== "true" && forcePathStyle !== "false") {
@@ -201,7 +220,7 @@ function loadS3Config(): S3StorageConfig {
       cloudFront: {
         url: cloudFront.STORAGE_CLOUDFRONT_URL!,
         keyPairId: cloudFront.STORAGE_CLOUDFRONT_KEY_PAIR_ID!,
-        privateKey: cloudFront.STORAGE_CLOUDFRONT_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+        privateKey: readCloudFrontKey(cloudFront.STORAGE_CLOUDFRONT_PRIVATE_KEY!),
       },
     }),
     uploadExpirySeconds: 300,
