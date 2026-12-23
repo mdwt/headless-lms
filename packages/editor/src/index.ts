@@ -23,6 +23,25 @@ export interface UploadedEditorFile {
   delivery: "file" | "hls";
 }
 
+/**
+ * Why `uploadFile` rejects although the host has the file, or was sent it:
+ *
+ * - `upload_processing`: the file is in the host's library and the host is
+ *   still preparing it.
+ * - `upload_unconfirmed`: every byte was sent, but the host could not confirm
+ *   yet that the file arrived.
+ */
+export type UploadNotReadyCode = "upload_processing" | "upload_unconfirmed";
+
+/**
+ * What `uploadFile` rejects with when the file does not have to be sent again.
+ * An editor shows the `message` and where to find the file, and never asks for
+ * the file again. Any other rejection is a failed upload.
+ */
+export interface UploadNotReadyError extends Error {
+  code: UploadNotReadyCode;
+}
+
 export interface AssetLink {
   url: string;
   delivery: "file" | "hls";
@@ -56,6 +75,10 @@ export interface PageEditorProps {
    * LMS admin: POST /api/assets → presigned PUT → confirm). Editors that
    * support media call this and embed the returned URL; when absent, editors
    * may fall back to non-persistent local previews.
+   *
+   * Rejects with an `UploadNotReadyError` when the host has the file, or was
+   * sent it, and it cannot be used yet; with any other error when the upload
+   * failed.
    */
   uploadFile?: (
     file: File,

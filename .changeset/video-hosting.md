@@ -26,3 +26,7 @@ What changed on the wire:
 - `size` is required when registering a library video. `asFile` keeps a video as a plain file.
 - Asset reads and activity files carry `delivery` (`file` or `hls`).
 - Assets have two new statuses, `processing` and `failed`.
+
+What changed in the editor contract:
+
+- `uploadFile` rejects with an `UploadNotReadyError` when the host has the file, or was sent it, and it cannot be used yet. Its `code` is `upload_processing` or `upload_unconfirmed`. Show its `message` and where to find the file, and do not ask for the file again.
