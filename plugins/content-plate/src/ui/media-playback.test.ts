@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  configureHls,
   consumeSeekSuppression,
   createResumeState,
   resumeTarget,
   videoMimeType,
+  videoSource,
 } from "./media-playback";
 
 describe("resume choreography", () => {
@@ -32,6 +34,50 @@ describe("resume choreography", () => {
     const st = resumeTarget(createResumeState(), 612, 1475).next;
     const { target } = resumeTarget(st, 612, 1475);
     expect(target).toBeNull();
+  });
+
+  it("resumes an hls source at the saved position and reports no seek for it", () => {
+    const { target, next } = resumeTarget(createResumeState(), 600, 780);
+    expect(target).toBe(600);
+    const seek = consumeSeekSuppression(next);
+    expect(seek.report).toBe(false);
+    expect(consumeSeekSuppression(seek.next).report).toBe(true);
+  });
+
+  it("a finished hls video starts from the top", () => {
+    expect(resumeTarget(createResumeState(), 779.5, 780).target).toBeNull();
+  });
+});
+
+describe("videoSource", () => {
+  const url = "https://play.test/video?sig=abc";
+
+  it("an hls source is typed application/x-mpegurl", () => {
+    expect(videoSource(url, "lesson-1.mp4", "hls")).toEqual({
+      src: url,
+      type: "application/x-mpegurl",
+    });
+  });
+
+  it("a file source is typed from its filename", () => {
+    expect(videoSource(url, "lesson-1.mov", "file").type).toBe("video/mp4");
+  });
+
+  it("a node without a delivery is a file", () => {
+    expect(videoSource(url, "a.webm", undefined).type).toBe("video/webm");
+  });
+});
+
+describe("configureHls", () => {
+  it("gives Vidstack's hls provider a loader and leaves other providers alone", () => {
+    const hls: { type: string; library?: unknown } = { type: "hls" };
+    const video: { type: string; library?: unknown } = { type: "video" };
+    configureHls(hls);
+    configureHls(video);
+    configureHls(null);
+
+    expect(hls.library).toBeTypeOf("function");
+    expect(video).not.toHaveProperty("library");
   });
 });
 

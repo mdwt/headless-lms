@@ -10,8 +10,8 @@ export interface MediaNodeSize {
 /**
  * Node props for a media block backed by a host asset. Shared by the upload
  * path and the library-pick path so both persist the same durable `assetId`.
- * The `url` shows the file in this session; the editor drops it from every
- * config it hands back, and the host serves the URL with the content.
+ * The `url` and `delivery` show the file in this session; the editor drops both
+ * from every config it hands back, and the host serves them with the content.
  * `assetId` is omitted when the host tracks no asset (local object-URL fallback).
  */
 export function mediaNodeProps(
@@ -28,6 +28,7 @@ export function mediaNodeProps(
     placeholderId: opts.placeholderId,
     type: mediaType,
     url: file.url,
+    delivery: file.delivery,
     ...(file.id ? { assetId: file.id } : {}),
   };
 }

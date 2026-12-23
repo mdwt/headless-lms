@@ -27,7 +27,7 @@ src/
   renderer.tsx      # RSC-safe contract Renderer — PlateStatic + BaseEditorKit
   validate.ts       # shallow node-array check
   asset-ids.ts      # contract assetIds — host asset ids the content shows
-  asset-urls.ts     # applies the host's assetUrls to asset-backed nodes
+  asset-urls.ts     # applies the host's assetUrls (url, delivery) to asset nodes
   editor/
     editor-kit.tsx        # assembled interactive plugin kit
     editor-base-kit.tsx   # assembled static (server) kit
@@ -51,6 +51,11 @@ and `hooks/use-upload-file.tsx` exposes it to the media components via
 `UploadProvider`. Without a handler, files fall back to non-persistent local
 object URLs.
 
+Every upload passes the kind of the block it is for: `video` from the video
+block, `file` from the File block. The upload placeholder shows the upload
+percent, then "Processing" once the host reports `onStage("processing")`, with
+the encoding percent (0 to 100) when the host sends one.
+
 ## Asset links
 
 The contract's required `assetIds(config)` returns every `assetId` on a node of
@@ -61,13 +66,21 @@ an `assetId` (a non-persistent local preview) is not linked.
 
 ## Asset URLs
 
-The API returns each activity with `assetUrls`, a signed URL per linked file
-keyed by asset id, and the host passes it to `Editor` and `Renderer` as
-`assetUrls`. A stored config holds a media node's `assetId` and never its URL.
-Both entries give every asset node the URL from the map before rendering, and
-an asset node the host did not serve has none. The editor drops the URL of
-every asset node from the configs it hands to `onSave` and `onChange`. External
-media keeps its own `url`.
+The host passes `assetUrls` to `Editor` and `Renderer`: a link per linked file,
+`{ url, delivery }`, keyed by asset id. `delivery` is `file` when the URL is the
+file and `hls` when it is an HLS manifest. A stored config holds a media node's
+`assetId` and never its URL or delivery. Both entries give every asset node the
+link from the map before rendering, and an asset node the host did not serve
+has none. The editor drops the URL and the delivery of every asset node from
+the configs it hands to `onSave` and `onChange`. External media keeps its own
+`url`.
+
+## Video playback
+
+An asset-backed video plays through `ui/media-video-player.tsx` (Vidstack), in
+the editing surface and in the rendered content. An `hls` video plays with
+`hls.js`, which is bundled with the package and loaded only when an `hls` video
+is shown.
 
 ## Styling
 

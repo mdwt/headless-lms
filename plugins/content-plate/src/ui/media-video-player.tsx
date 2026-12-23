@@ -1,7 +1,7 @@
 "use client";
-// Vidstack island for the static video node. Emits media facts to the host's
-// MediaTracking context; plays plain progressive sources (no hls.js). The
-// resume choreography lives in media-playback.ts, tested there.
+// Vidstack island for the video nodes. Emits media facts to the host's
+// MediaTracking context; plays a file or an HLS manifest. The resume
+// choreography lives in media-playback.ts, tested there.
 import { useRef } from "react";
 import {
   MediaPlayer,
@@ -15,20 +15,23 @@ import "@vidstack/react/player/styles/default/layouts/video.css";
 
 import { useMediaTracking, type MediaTrackingEvent } from "../media";
 import {
+  configureHls,
   consumeSeekSuppression,
   createResumeState,
   resumeTarget,
-  videoMimeType,
+  videoSource,
 } from "./media-playback";
 
 export function MediaVideoPlayer({
   assetId,
   url,
   name,
+  delivery,
 }: {
   assetId?: string;
   url: string;
   name?: string;
+  delivery?: "file" | "hls";
 }) {
   const { onEvent, startPosition } = useMediaTracking();
   const playerRef = useRef<MediaPlayerInstance>(null);
@@ -47,8 +50,9 @@ export function MediaVideoPlayer({
     <MediaPlayer
       ref={playerRef}
       className="overflow-hidden rounded-sm"
-      src={{ src: url, type: videoMimeType(name) }}
+      src={videoSource(url, name, delivery)}
       playsInline
+      onProviderChange={configureHls}
       onCanPlay={() => {
         const saved = assetId ? startPosition?.(assetId) : undefined;
         const { target, next } = resumeTarget(stateRef.current, saved, duration());

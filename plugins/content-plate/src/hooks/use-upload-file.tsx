@@ -10,6 +10,8 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import type { EditorMediaKind } from "@headless-lms/editor";
+
 export interface UploadedFile {
   /** Host-side asset id (empty for local object-URL fallbacks). */
   id: string;
@@ -17,11 +19,18 @@ export interface UploadedFile {
   size: number;
   type: string;
   url: string;
+  delivery: "file" | "hls";
 }
+
+export type UploadStage = "uploading" | "processing";
 
 export type UploadHandler = (
   file: File,
-  opts: { onProgress: (fraction: number) => void },
+  opts: {
+    kind: EditorMediaKind;
+    onProgress: (fraction: number) => void;
+    onStage: (stage: UploadStage, percent?: number | null) => void;
+  },
 ) => Promise<UploadedFile>;
 
 const UploadContext = createContext<UploadHandler | null>(null);
@@ -46,10 +55,14 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
   const [uploadedFile, setUploadedFile] = useState<UploadedFile>();
   const [uploadingFile, setUploadingFile] = useState<File>();
   const [progress, setProgress] = useState<number>(0);
+  const [stage, setStage] = useState<UploadStage>("uploading");
+  const [processingPercent, setProcessingPercent] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  async function uploadFile(file: File) {
+  async function uploadFile(file: File, kind: EditorMediaKind) {
     setIsUploading(true);
+    setStage("uploading");
+    setProcessingPercent(null);
     setUploadingFile(file);
 
     try {
@@ -57,7 +70,14 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
 
       if (handler) {
         result = await handler(file, {
+          kind,
           onProgress: (fraction) => setProgress(Math.min(Math.round(fraction * 100), 100)),
+          onStage: (next, percent) => {
+            setStage(next);
+            setProcessingPercent(
+              next === "processing" && percent != null ? Math.min(Math.round(percent), 100) : null,
+            );
+          },
         });
       } else {
         // No host uploader configured — keep the file locally so the editor
@@ -69,6 +89,7 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
           size: file.size,
           type: file.type,
           url: URL.createObjectURL(file),
+          delivery: "file",
         };
         setProgress(100);
       }
@@ -90,7 +111,9 @@ export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFile
 
   return {
     isUploading,
+    processingPercent,
     progress,
+    stage,
     uploadedFile,
     uploadFile,
     uploadingFile,

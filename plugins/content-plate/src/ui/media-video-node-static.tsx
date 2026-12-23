@@ -10,6 +10,7 @@ export function MediaVideoElementStatic(
   // Stable asset reference persisted by the upload flow; absent on external URLs.
   const assetId = (props.element as { assetId?: unknown }).assetId;
   const name = (props.element as { name?: unknown }).name;
+  const { delivery } = props.element as { delivery?: "file" | "hls" };
 
   return (
     <SlateElement className="py-2.5" {...props}>
@@ -19,6 +20,7 @@ export function MediaVideoElementStatic(
             assetId={typeof assetId === "string" ? assetId : undefined}
             url={url}
             name={typeof name === "string" ? name : undefined}
+            delivery={delivery}
           />
           {caption && <figcaption>{NodeApi.string(caption[0])}</figcaption>}
         </figure>

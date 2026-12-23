@@ -62,6 +62,8 @@ export const PlaceholderElement = withHOC(PlaceholderProvider, (props: PlateElem
   const file: File | undefined = updatedFiles?.[0];
   const progress = file ? progresses?.[file.name] : undefined;
 
+  const upload = useUploadFile();
+
   const imageRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (!imageRef.current) return;
@@ -77,7 +79,7 @@ export const PlaceholderElement = withHOC(PlaceholderProvider, (props: PlateElem
 
   return (
     <PlateElement className="my-1" {...props}>
-      <MediaPlaceholderPopover>
+      <MediaPlaceholderPopover upload={upload}>
         {(!progressing || !isImage) && (
           <div
             className={cn(
@@ -96,9 +98,11 @@ export const PlaceholderElement = withHOC(PlaceholderProvider, (props: PlateElem
                 <div className="mt-1 flex items-center gap-1.5">
                   <div>{formatBytes(file.size)}</div>
                   <div>–</div>
-                  <div className="flex items-center">
+                  <div className="flex items-center tabular-nums">
                     <Spinner className="mr-1 size-3.5" />
-                    {progress ?? 0}%
+                    {upload.stage === "processing"
+                      ? processingLabel(upload.processingPercent)
+                      : `${progress ?? 0}%`}
                   </div>
                 </div>
               )}
@@ -158,7 +162,17 @@ const MEDIA_CONFIG: Record<
   },
 };
 
-function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
+function processingLabel(percent: number | null) {
+  return percent === null ? "Processing" : `Processing ${percent}%`;
+}
+
+function MediaPlaceholderPopover({
+  children,
+  upload,
+}: {
+  children: ReactNode;
+  upload: ReturnType<typeof useUploadFile>;
+}) {
   const { api, editor, getOption, tf } = useEditorPlugin(PlaceholderPlugin);
 
   const {
@@ -178,17 +192,17 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
 
   const multiple = getOption("multiple") ?? true;
 
-  const { isUploading, progress, uploadedFile, uploadFile, uploadingFile } = useUploadFile();
+  const { isUploading, progress, uploadedFile, uploadFile, uploadingFile } = upload;
 
   const pickAsset = usePickAsset();
 
   const replaceCurrentPlaceholder = useCallback(
     (file: File) => {
       setUpdatedFiles([file]);
-      void uploadFile(file);
+      void uploadFile(file, currentMedia.pickKind);
       api.placeholder.addUploadingFile(element.id as string, file);
     },
-    [element.id, setUpdatedFiles, uploadFile, api.placeholder],
+    [element.id, setUpdatedFiles, uploadFile, currentMedia.pickKind, api.placeholder],
   );
 
   /** Open file picker */
@@ -338,9 +352,11 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
             <Button className="w-full" onClick={openFilePicker} variant="brand">
               {currentMedia.buttonText}
             </Button>
-            <div className="mt-3 text-muted-foreground text-xs">
-              The maximum size per file is 5MB
-            </div>
+            {mediaType !== KEYS.video && (
+              <div className="mt-3 text-muted-foreground text-xs">
+                The maximum size per file is 5MB
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent className="w-[300px] px-3 pt-2 pb-3 text-center" value="embed">

@@ -20,24 +20,30 @@ export interface UploadedEditorFile {
   type: string;
   /** URL the editor embeds to display the media. */
   url: string;
+  delivery: "file" | "hls";
+}
+
+export interface AssetLink {
+  url: string;
+  delivery: "file" | "hls";
 }
 
 /**
- * Displayable URLs for the host assets a config references, keyed by asset id:
- * the map the host's API returned with the content. A config stores the asset
- * id of a media node and never its URL; the URL comes from this map.
+ * Links for the host assets a config references, keyed by asset id: the map
+ * the host's API returned with the content. A config stores the asset id of a
+ * media node and never its URL or delivery; both come from this map.
  */
-export type AssetUrls = Readonly<Record<string, string>>;
+export type AssetUrls = Readonly<Record<string, AssetLink>>;
 
 export type EditorSlot = "toolbar" | "blocks";
 
 export interface PageEditorProps {
   /** The stored editor config blob, verbatim. `null`/invalid → start empty. */
   initialConfig: unknown;
-  /** URLs for the host assets the initial config references. */
+  /** Links for the host assets the initial config references. */
   assetUrls: AssetUrls;
   /** Persist the current config. The editor awaits this for pending state.
-   *  Configs handed to `onSave` and `onChange` carry asset ids, not URLs. */
+   *  Configs handed to `onSave` and `onChange` carry asset ids, not links. */
   onSave: (config: unknown) => Promise<void>;
   /**
    * Fired with the current config on every edit. Lets the host own the save
@@ -53,7 +59,11 @@ export interface PageEditorProps {
    */
   uploadFile?: (
     file: File,
-    opts: { onProgress?: (fraction: number) => void },
+    opts: {
+      kind: EditorMediaKind;
+      onProgress?: (fraction: number) => void;
+      onStage?: (stage: "uploading" | "processing", percent?: number | null) => void;
+    },
   ) => Promise<UploadedEditorFile>;
   /**
    * Host-provided picker over the host's existing media, letting authors reuse
@@ -72,7 +82,7 @@ export interface EditorModule {
   /** Entry must be RSC-safe: no 'use client', no hooks/browser APIs at top level.
    *  May render 'use client' islands internally. Props passed into islands must be
    *  serializable; composition across the boundary only via children.
-   *  Asset-backed media nodes take their URL from `assetUrls`. */
+   *  Asset-backed media nodes take their URL and delivery from `assetUrls`. */
   Renderer: ComponentType<{ config: unknown; assetUrls: AssetUrls }>;
   validate?: (config: unknown) => { ok: true } | { ok: false; errors: string[] };
   assetIds: (config: unknown) => string[];
