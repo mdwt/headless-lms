@@ -41,9 +41,11 @@ import { formatBytes } from "@/lib/format";
 import type { DownloadAsset } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
+import { filesAfterConflict } from "../../../media/files-after-conflict";
 import { useUploads } from "../../../media/library-session-provider";
 import {
   addDownloadAssetAction,
+  downloadFilesAction,
   removeDownloadAssetAction,
   renameDownloadAssetAction,
   reorderDownloadAssetsAction,
@@ -275,12 +277,11 @@ export function DownloadAssetsPanel({
         failed: "Couldn't add file",
         attach: async (asset) => {
           const updated = await addDownloadAssetAction(downloadId, asset.id);
-          if (isRefusal(updated)) {
-            if (updated.code !== "conflict") return updated;
-            router.refresh();
-            return null;
-          }
-          setAssets(updated);
+          const files = isRefusal(updated)
+            ? await filesAfterConflict(updated, asset.id, () => downloadFilesAction(downloadId))
+            : updated;
+          if (isRefusal(files)) return files;
+          setAssets(files);
           return null;
         },
       });

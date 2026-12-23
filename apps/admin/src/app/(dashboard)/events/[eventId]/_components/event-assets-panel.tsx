@@ -41,9 +41,11 @@ import { formatBytes } from "@/lib/format";
 import type { EventFile } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
+import { filesAfterConflict } from "../../../media/files-after-conflict";
 import { useUploads } from "../../../media/library-session-provider";
 import {
   addEventAssetAction,
+  eventFilesAction,
   removeEventAssetAction,
   renameEventAssetAction,
   reorderEventAssetsAction,
@@ -248,12 +250,11 @@ export function EventFilesPanel({
         failed: "Couldn't add file",
         attach: async (asset) => {
           const updated = await addEventAssetAction(eventId, asset.id);
-          if (isRefusal(updated)) {
-            if (updated.code !== "conflict") return updated;
-            router.refresh();
-            return null;
-          }
-          setAssets(updated);
+          const files = isRefusal(updated)
+            ? await filesAfterConflict(updated, asset.id, () => eventFilesAction(eventId))
+            : updated;
+          if (isRefusal(files)) return files;
+          setAssets(files);
           return null;
         },
       });
