@@ -1,0 +1,604 @@
+import { createHash, createHmac } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import { InvalidVideoNotificationError } from "@headless-lms/core/types";
+import {
+  CONTRACT_UPLOAD,
+  videoHostContract,
+  type VideoHostContractHarness,
+} from "@headless-lms/core/shared/video-host-contract";
+import { BunnyStreamVideoHost, type BunnyStreamConfig } from "./index.js";
+
+const BASE = "https://video.bunnycdn.com";
+const NOW = new Date("2026-10-01T12:00:00.000Z");
+const NOW_SECONDS = NOW.getTime() / 1000;
+
+const CONFIG: BunnyStreamConfig = {
+  libraryId: "1234",
+  apiKey: "api-key",
+  cdnHostname: "vz-abc123.b-cdn.net",
+  tokenKey: "token-key",
+  webhookKey: "read-only-key",
+};
+
+interface Recorded {
+  method: string;
+  url: URL;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+interface FakeVideo {
+  guid: string;
+  title: string;
+  collectionId: string;
+  status: number;
+  length: number;
+  storageSize: number;
+  encodeProgress: number;
+  transcodingMessages: { level: number; issueCode: number; message: string; value: string }[];
+  watchTimeChart: Record<string, number>;
+}
+
+interface FakeCollection {
+  guid: string;
+  name: string;
+  totalSize: number;
+}
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+function page<T>(all: T[], url: URL, pageSize: number): Response {
+  const current = Number(url.searchParams.get("page") ?? 1);
+  return json({
+    totalItems: all.length,
+    currentPage: current,
+    itemsPerPage: pageSize,
+    items: all.slice((current - 1) * pageSize, current * pageSize),
+  });
+}
+
+function fakeBunny(options: { pageSize?: number } = {}) {
+  const collections: FakeCollection[] = [];
+  const videos = new Map<string, FakeVideo>();
+  const requests: Recorded[] = [];
+  const throttled = new Map<string, number>();
+  const inFlight = { now: 0, max: 0 };
+  let created = 0;
+
+  function addCollection(name: string, totalSize = 0): FakeCollection {
+    const collection = { guid: `col-${collections.length + 1}`, name, totalSize };
+    collections.push(collection);
+    return collection;
+  }
+
+  function addVideo(fields: Partial<FakeVideo> = {}): FakeVideo {
+    created += 1;
+    const video: FakeVideo = {
+      guid: `g${created}`,
+      title: "org_1/asset_1",
+      collectionId: "col-1",
+      status: 0,
+      length: 0,
+      storageSize: 0,
+      encodeProgress: 0,
+      transcodingMessages: [],
+      watchTimeChart: {},
+      ...fields,
+    };
+    videos.set(video.guid, video);
+    return video;
+  }
+
+  function videoModel(video: FakeVideo) {
+    const { watchTimeChart: _, ...model } = video;
+    return { videoLibraryId: 1234, ...model };
+  }
+
+  function route(method: string, url: URL, body: unknown): Response {
+    const path = url.pathname.replace(/^\/library\/1234/, "");
+    const pageSize = options.pageSize ?? 1000;
+    if (path === "/collections" && method === "GET") {
+      const search = (url.searchParams.get("search") ?? "").toLowerCase();
+      return page(
+        collections
+          .filter((c) => c.name.toLowerCase().includes(search))
+          .map((c) => ({ videoLibraryId: 1234, ...c })),
+        url,
+        pageSize,
+      );
+    }
+    if (path === "/collections" && method === "POST") {
+      const collection = addCollection((body as { name: string }).name);
+      return json({ videoLibraryId: 1234, ...collection });
+    }
+    if (path === "/videos" && method === "GET") {
+      const collectionId = url.searchParams.get("collection");
+      return page(
+        [...videos.values()].filter((v) => v.collectionId === collectionId).map(videoModel),
+        url,
+        pageSize,
+      );
+    }
+    if (path === "/videos" && method === "POST") {
+      const input = body as { title: string; collectionId: string };
+      return json(videoModel(addVideo(input)));
+    }
+    if (path === "/statistics") {
+      const video = videos.get(url.searchParams.get("videoGuid")!);
+      return video
+        ? json({ viewsChart: {}, watchTimeChart: video.watchTimeChart })
+        : new Response(null, { status: 404 });
+    }
+    const guid = /^\/videos\/([^/]+)$/.exec(path)?.[1];
+    const video = guid === undefined ? undefined : videos.get(guid);
+    if (guid !== undefined && !video) {
+      return new Response(null, { status: 404 });
+    }
+    if (video && method === "GET") {
+      return json(videoModel(video));
+    }
+    if (video && method === "DELETE") {
+      videos.delete(video.guid);
+      return json({ success: true, message: "OK", statusCode: 200 });
+    }
+    throw new Error(`unexpected request ${method} ${url.href}`);
+  }
+
+  const fetchFake = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const body = init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined;
+    requests.push({
+      method,
+      url,
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body,
+    });
+    const guid = url.searchParams.get("videoGuid") ?? url.pathname;
+    const remaining = throttled.get(guid) ?? 0;
+    if (remaining > 0) {
+      throttled.set(guid, remaining - 1);
+      return new Response(null, { status: 429 });
+    }
+    inFlight.now += 1;
+    inFlight.max = Math.max(inFlight.max, inFlight.now);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    inFlight.now -= 1;
+    return route(method, url, body);
+  });
+
+  return {
+    fetch: fetchFake as unknown as typeof fetch,
+    requests,
+    collections,
+    videos,
+    throttled,
+    inFlight,
+    addCollection,
+    addVideo,
+  };
+}
+
+function setup(config: Partial<BunnyStreamConfig> = {}, options: { pageSize?: number } = {}) {
+  const bunny = fakeBunny(options);
+  const sleep = vi.fn(async () => {});
+  const host = new BunnyStreamVideoHost(
+    { ...CONFIG, ...config },
+    { fetch: bunny.fetch, now: () => NOW, sleep },
+  );
+  return { bunny, host, sleep };
+}
+
+function harness(): VideoHostContractHarness {
+  const { bunny, host } = setup();
+  return {
+    host,
+    provider: {
+      receiveUpload(key) {
+        Object.assign(bunny.videos.get(key)!, { status: 1 });
+      },
+      finishProcessing(key, durationSeconds) {
+        Object.assign(bunny.videos.get(key)!, {
+          status: 4,
+          length: durationSeconds ?? 0,
+          encodeProgress: 100,
+          storageSize: 1503238553,
+        });
+      },
+      failProcessing(key, reason) {
+        Object.assign(bunny.videos.get(key)!, {
+          status: 5,
+          transcodingMessages: [{ level: 3, issueCode: 7, message: reason, value: "" }],
+        });
+      },
+      calls: () => bunny.requests.length,
+    },
+    expects: { delivery: "hls", processes: true, downloadable: false, replacesKey: false },
+  };
+}
+
+describe("VideoHost contract", () => {
+  for (const c of videoHostContract(harness)) {
+    it(c.name, c.run);
+  }
+});
+
+const hosted = (key: string) => ({ orgId: "org_1", assetId: "asset_1", key });
+
+function lines(requests: Recorded[]): string[] {
+  return requests.map((r) => `${r.method} ${r.url.origin}${r.url.pathname}`);
+}
+
+describe("BunnyStreamVideoHost", () => {
+  it("has the id bunny", () => {
+    expect(setup().host.id).toBe("bunny");
+  });
+
+  it("createUpload uses the collection named exactly for the org", async () => {
+    const { bunny, host } = setup();
+    bunny.addCollection("org_10");
+    const exact = bunny.addCollection("org_1");
+
+    await host.createUpload(CONTRACT_UPLOAD);
+
+    expect(bunny.requests[0]!.url.searchParams.get("search")).toBe("org_1");
+    expect(bunny.collections).toHaveLength(2);
+    expect(bunny.requests.at(-1)!.body).toMatchObject({ collectionId: exact.guid });
+  });
+
+  it("createUpload finds the exact collection on a later page", async () => {
+    const { bunny, host } = setup({}, { pageSize: 1 });
+    bunny.addCollection("org_10");
+    const exact = bunny.addCollection("org_1");
+
+    await host.createUpload(CONTRACT_UPLOAD);
+
+    expect(bunny.collections).toHaveLength(2);
+    expect(bunny.requests.at(-1)!.body).toMatchObject({ collectionId: exact.guid });
+  });
+
+  it("createUpload creates the collection when none has the exact name", async () => {
+    const { bunny, host } = setup();
+    bunny.addCollection("org_10");
+
+    await host.createUpload(CONTRACT_UPLOAD);
+
+    expect(lines(bunny.requests)).toEqual([
+      `GET ${BASE}/library/1234/collections`,
+      `POST ${BASE}/library/1234/collections`,
+      `POST ${BASE}/library/1234/videos`,
+    ]);
+    expect(bunny.requests[1]!.body).toEqual({ name: "org_1" });
+  });
+
+  it("createUpload creates the video and returns a tus creation ticket", async () => {
+    const { bunny, host } = setup();
+    const collection = bunny.addCollection("org_1");
+
+    const plan = await host.createUpload(CONTRACT_UPLOAD);
+
+    const video = bunny.requests.at(-1)!;
+    expect(lines([video])).toEqual([`POST ${BASE}/library/1234/videos`]);
+    expect(video.headers).toMatchObject({
+      AccessKey: "api-key",
+      "Content-Type": "application/json",
+    });
+    expect(video.body).toEqual({ title: "org_1/asset_1", collectionId: collection.guid });
+    const expire = NOW_SECONDS + 86400;
+    expect(plan).toEqual({
+      key: "g1",
+      upload: {
+        protocol: "tus",
+        url: `${BASE}/tusupload`,
+        create: true,
+        headers: {
+          AuthorizationSignature: createHash("sha256")
+            .update(`1234api-key${expire}g1`)
+            .digest("hex"),
+          AuthorizationExpire: String(expire),
+          VideoId: "g1",
+          LibraryId: "1234",
+        },
+        metadata: { filetype: "video/mp4", title: "org_1/asset_1", collection: collection.guid },
+        chunkSize: null,
+        expiresInSeconds: 86400,
+      },
+    });
+  });
+
+  it("takes the upload lifetime and the API address from the config", async () => {
+    const { bunny, host } = setup({
+      uploadExpirySeconds: 7200,
+      apiBaseUrl: "https://bunny.test/",
+    });
+    bunny.addCollection("org_1");
+
+    const { upload } = await host.createUpload(CONTRACT_UPLOAD);
+
+    expect(upload).toMatchObject({
+      url: "https://bunny.test/tusupload",
+      expiresInSeconds: 7200,
+      headers: { AuthorizationExpire: String(NOW_SECONDS + 7200) },
+    });
+    expect(bunny.requests[0]!.url.origin).toBe("https://bunny.test");
+  });
+
+  it("maps each Bunny status", async () => {
+    const { bunny, host } = setup();
+    const video = bunny.addVideo();
+    const answer = (fields: Partial<FakeVideo>) => {
+      Object.assign(video, fields);
+      return host.status(hosted(video.guid));
+    };
+
+    expect(await answer({ status: 0 })).toEqual({ state: "awaiting-upload" });
+    for (const status of [1, 2, 3, 7, 8]) {
+      expect(await answer({ status, encodeProgress: 40 })).toEqual({
+        state: "processing",
+        percent: 40,
+      });
+    }
+    expect(await answer({ status: 4, length: 780, storageSize: 1503238553 })).toEqual({
+      state: "ready",
+      durationSeconds: 780,
+      size: 1503238553,
+    });
+    expect(await answer({ status: 5 })).toMatchObject({ state: "failed", stage: "processing" });
+    expect(await answer({ status: 6 })).toMatchObject({ state: "failed", stage: "upload" });
+    expect(await host.status(hosted("gone"))).toEqual({
+      state: "failed",
+      stage: "missing",
+      reason: expect.any(String),
+    });
+    expect(await host.uploaded(hosted("gone"))).toMatchObject({ stage: "missing" });
+    expect(lines(bunny.requests.slice(0, 1))).toEqual([`GET ${BASE}/library/1234/videos/g1`]);
+    expect(bunny.requests[0]!.headers).toMatchObject({ AccessKey: "api-key" });
+  });
+
+  it("throws on an answer it cannot use", async () => {
+    const { bunny, host } = setup();
+    const video = bunny.addVideo({ status: 99 });
+    await expect(host.status(hosted(video.guid))).rejects.toThrow("99");
+
+    const refusing = new BunnyStreamVideoHost(CONFIG, {
+      fetch: (async () => new Response(null, { status: 401 })) as typeof fetch,
+    });
+    await expect(refusing.status(hosted("g1"))).rejects.toThrow("401");
+    await expect(refusing.remove("g1")).rejects.toThrow("401");
+  });
+
+  it("the reason is the transcoding message, else a fixed sentence", async () => {
+    const { bunny, host } = setup();
+    const video = bunny.addVideo({
+      status: 5,
+      transcodingMessages: [
+        { level: 3, issueCode: 7, message: "The file is corrupted", value: "" },
+        { level: 3, issueCode: 4, message: "Invalid framerate", value: "" },
+      ],
+    });
+
+    expect(await host.status(hosted(video.guid))).toEqual({
+      state: "failed",
+      stage: "processing",
+      reason: "The file is corrupted; Invalid framerate",
+    });
+
+    video.transcodingMessages = [];
+    expect(await host.status(hosted(video.guid))).toEqual({
+      state: "failed",
+      stage: "processing",
+      reason: "Bunny could not encode the video",
+    });
+
+    video.status = 6;
+    expect(await host.status(hosted(video.guid))).toEqual({
+      state: "failed",
+      stage: "upload",
+      reason: "The upload failed",
+    });
+  });
+
+  it("playback signs a path token over the video's directory", async () => {
+    const { bunny, host } = setup();
+    const expires = NOW_SECONDS + 21600;
+    const token = `HS256-${createHmac("sha256", "token-key")
+      .update(`/g1/${expires}token_path=/g1/`)
+      .digest("base64url")}`;
+
+    expect(await host.playback("g1", { expiresInSeconds: 21600, filename: "a.mp4" })).toEqual({
+      url: `https://vz-abc123.b-cdn.net/bcdn_token=${token}&expires=${expires}&token_path=%2Fg1%2F/g1/playlist.m3u8`,
+      delivery: "hls",
+    });
+    expect(token).not.toContain("=");
+    expect(bunny.requests).toEqual([]);
+  });
+
+  it("has no download", () => {
+    expect("download" in setup().host).toBe(false);
+  });
+
+  it("remove deletes the video", async () => {
+    const { bunny, host } = setup();
+    const video = bunny.addVideo();
+
+    await host.remove(video.guid);
+
+    expect(lines(bunny.requests)).toEqual([`DELETE ${BASE}/library/1234/videos/g1`]);
+    expect(bunny.videos.size).toBe(0);
+  });
+});
+
+describe("BunnyStreamVideoHost notification", () => {
+  function signed(body: string, key = "read-only-key") {
+    return {
+      headers: {
+        "x-bunnystream-signature-version": "v1",
+        "x-bunnystream-signature-algorithm": "hmac-sha256",
+        "x-bunnystream-signature": createHmac("sha256", key).update(body).digest("hex"),
+      } as Record<string, string | undefined>,
+      rawBody: Buffer.from(body),
+    };
+  }
+
+  const event = (fields: Record<string, unknown> = {}) =>
+    JSON.stringify({ VideoLibraryId: 1234, VideoGuid: "g1", Status: 3, ...fields });
+
+  async function reasonOf(request: ReturnType<typeof signed>) {
+    const error: unknown = await setup().host.notification!(request).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(InvalidVideoNotificationError);
+    return (error as InvalidVideoNotificationError).reason;
+  }
+
+  it("names the key of a signed webhook and calls nothing", async () => {
+    const { bunny, host } = setup();
+    expect(await host.notification!(signed(event()))).toEqual({ key: "g1" });
+    expect(bunny.requests).toEqual([]);
+  });
+
+  it("reads the headers in any letter case", async () => {
+    const { headers, rawBody } = signed(event());
+    const request = {
+      rawBody,
+      headers: {
+        "X-BunnyStream-Signature-Version": headers["x-bunnystream-signature-version"],
+        "X-BunnyStream-Signature-Algorithm": headers["x-bunnystream-signature-algorithm"],
+        "X-BunnyStream-Signature": headers["x-bunnystream-signature"],
+      },
+    };
+    expect(await setup().host.notification!(request)).toEqual({ key: "g1" });
+  });
+
+  it("does not judge the age of an event", async () => {
+    const request = signed(event({ Timestamp: "2020-01-01T00:00:00.0000000Z" }));
+    expect(await setup().host.notification!(request)).toEqual({ key: "g1" });
+  });
+
+  it("returns null for another library", async () => {
+    expect(await setup().host.notification!(signed(event({ VideoLibraryId: 999 })))).toBeNull();
+  });
+
+  it("rejects a bad signature", async () => {
+    expect(await reasonOf(signed(event(), "another-key"))).toBe("signature");
+
+    const altered = signed(event());
+    altered.rawBody = Buffer.from(event({ VideoGuid: "g2" }));
+    expect(await reasonOf(altered)).toBe("signature");
+
+    for (const [name, value] of [
+      ["x-bunnystream-signature", undefined],
+      ["x-bunnystream-signature", "abc"],
+      ["x-bunnystream-signature-version", "v2"],
+      ["x-bunnystream-signature-algorithm", "md5"],
+    ] as const) {
+      const request = signed(event());
+      request.headers[name] = value;
+      expect(await reasonOf(request)).toBe("signature");
+    }
+  });
+
+  it("rejects a body it cannot read", async () => {
+    for (const body of ["not json", "null", "[]", "{}", event({ VideoGuid: 7 })]) {
+      expect(await reasonOf(signed(body))).toBe("malformed");
+    }
+  });
+
+  it("has no notification without a webhook key", () => {
+    expect(setup({ webhookKey: undefined }).host.notification).toBeUndefined();
+  });
+});
+
+describe("BunnyStreamVideoHost usage", () => {
+  const period = {
+    from: new Date("2026-09-30T00:00:00.000Z"),
+    to: new Date("2026-10-01T00:00:00.000Z"),
+  };
+
+  function seeded(pageSize?: number) {
+    const context = setup({}, { pageSize });
+    const { bunny } = context;
+    const first = bunny.addCollection("org_1", 1000);
+    const similar = bunny.addCollection("org_10", 7);
+    const second = bunny.addCollection("org_1", 500);
+    for (let i = 0; i < 12; i += 1) {
+      bunny.addVideo({
+        collectionId: i < 8 ? first.guid : second.guid,
+        watchTimeChart: { "2026-09-30T00:00:00Z": 10, "2026-10-01T00:00:00Z": 99 },
+      });
+    }
+    bunny.addVideo({
+      collectionId: similar.guid,
+      watchTimeChart: { "2026-09-30T00:00:00Z": 500 },
+    });
+    return context;
+  }
+
+  const statisticsOf = (requests: Recorded[]) =>
+    requests.filter((r) => r.url.pathname === "/library/1234/statistics");
+
+  it("usage sums watch time over the org's videos and size over its collections", async () => {
+    const { bunny, host } = seeded();
+
+    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({
+      org_1: { deliveredSeconds: 120, storedSeconds: null, storedBytes: 1500 },
+    });
+
+    const statistics = statisticsOf(bunny.requests);
+    expect(statistics.map((r) => r.url.searchParams.get("videoGuid")).sort()).toEqual(
+      Array.from({ length: 12 }, (_, i) => `g${i + 1}`).sort(),
+    );
+    expect(statistics[0]!.url.searchParams.get("dateFrom")).toBe("2026-09-30T00:00:00.000Z");
+    expect(statistics[0]!.url.searchParams.get("dateTo")).toBe("2026-10-01T00:00:00.000Z");
+    expect(bunny.inFlight.max).toBe(5);
+  });
+
+  it("reads every page of collections and videos", async () => {
+    const { host } = seeded(2);
+    expect(await host.usage({ orgIds: ["org_1", "org_10", "org_2"], ...period })).toEqual({
+      org_1: { deliveredSeconds: 120, storedSeconds: null, storedBytes: 1500 },
+      org_10: { deliveredSeconds: 500, storedSeconds: null, storedBytes: 7 },
+      org_2: { deliveredSeconds: 0, storedSeconds: null, storedBytes: 0 },
+    });
+  });
+
+  it("usage waits and retries when Bunny answers 429", async () => {
+    const { bunny, host, sleep } = seeded();
+    bunny.throttled.set("g1", 1);
+
+    const usage = await host.usage({ orgIds: ["org_1"], ...period });
+
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledWith(1000);
+    expect(usage.org_1!.deliveredSeconds).toBe(120);
+  });
+
+  it("gives up when Bunny keeps answering 429", async () => {
+    const { bunny, host, sleep } = seeded();
+    bunny.throttled.set("g1", 100);
+
+    await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow("429");
+    expect(sleep).toHaveBeenCalledTimes(5);
+  });
+
+  it("waits as long as Retry-After says", async () => {
+    const sleep = vi.fn(async () => {});
+    let calls = 0;
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep,
+      fetch: (async () => {
+        calls += 1;
+        return calls === 1
+          ? new Response(null, { status: 429, headers: { "Retry-After": "7" } })
+          : json({ totalItems: 0, currentPage: 1, itemsPerPage: 1000, items: [] });
+      }) as typeof fetch,
+    });
+
+    await host.usage({ orgIds: ["org_1"], ...period });
+
+    expect(sleep).toHaveBeenCalledWith(7000);
+  });
+});
