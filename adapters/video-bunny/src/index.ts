@@ -26,6 +26,7 @@ export interface BunnyStreamDeps {
   fetch?: typeof fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
+  requestTimeoutMs?: number;
 }
 
 interface Video {
@@ -48,12 +49,40 @@ interface Page<T> {
   items: T[] | null;
 }
 
+interface Read {
+  operation: string;
+  deadline: number;
+}
+
 const PAGE_SIZE = 1000;
 const STATISTICS_IN_FLIGHT = 5;
 const THROTTLE_RETRIES = 5;
 const THROTTLE_WAIT_MS = 1000;
-const REQUEST_THROTTLE_WAIT_MS = 5000;
+const THROTTLE_MAX_WAIT_MS = 5000;
+const REQUEST_TIMEOUT_MS = 10_000;
+const USAGE_DEADLINE_MS = 10 * 60_000;
 const ERROR_LEVEL = 3;
+
+class DeadlinePassed extends Error {}
+
+async function unlessLate<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof DeadlinePassed) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+async function collect<T>(items: AsyncIterable<T>): Promise<T[]> {
+  const collected: T[] = [];
+  for await (const item of items) {
+    collected.push(item);
+  }
+  return collected;
+}
 
 export class BunnyStreamVideoHost implements VideoHost {
   readonly id = "bunny";
@@ -65,6 +94,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly requestTimeoutMs: number;
 
   constructor(config: BunnyStreamConfig, deps: BunnyStreamDeps = {}) {
     this.config = config;
@@ -73,6 +103,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? (() => new Date());
     this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     const { webhookKey } = config;
     if (webhookKey) {
       this.notification = async (request) => this.readNotification(request, webhookKey);
@@ -82,7 +113,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
     const collection = await this.collectionFor(input.orgId);
     const title = `${input.orgId}/${input.assetId}`;
-    const { guid } = await this.json<Video>("POST", "/videos", {
+    const { guid } = await this.json<Video>("create upload", "/videos", {
       title,
       collectionId: collection,
     });
@@ -114,7 +145,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   async status({ key }: HostedVideo): Promise<VideoStatus> {
-    const response = await this.request("GET", videoPath(key));
+    const response = await this.request("read video", "GET", videoPath(key));
     if (response.status === 404) {
       return { state: "failed", stage: "missing", reason: "Bunny no longer has the video" };
     }
@@ -138,7 +169,7 @@ export class BunnyStreamVideoHost implements VideoHost {
   }
 
   async remove(key: string): Promise<void> {
-    const response = await this.request("DELETE", videoPath(key));
+    const response = await this.request("remove video", "DELETE", videoPath(key));
     if (response.status !== 404) {
       this.ok(response);
     }
@@ -149,57 +180,93 @@ export class BunnyStreamVideoHost implements VideoHost {
     from: Date;
     to: Date;
   }): Promise<Record<string, VideoUsage>> {
+    const deadline = this.now().getTime() + USAGE_DEADLINE_MS - this.requestTimeoutMs;
+    const read = { operation: "read usage", deadline };
+    const collections = await unlessLate(() =>
+      collect(this.pages<Collection>("/collections", {}, read)),
+    );
+    if (!collections) {
+      return Object.fromEntries(
+        input.orgIds.map((orgId) => [
+          orgId,
+          { deliveredSeconds: null, storedSeconds: null, storedBytes: null },
+        ]),
+      );
+    }
+
     const usage = new Map(
-      input.orgIds.map((orgId) => [orgId, { deliveredSeconds: 0, storedBytes: 0, videos: 0 }]),
+      input.orgIds.map((orgId) => [
+        orgId,
+        { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false },
+      ]),
     );
     const videos: { orgId: string; guid: string }[] = [];
-    for await (const collection of this.pages<Collection>("/collections", {})) {
+    for (const collection of collections) {
       const figures = usage.get(collection.name);
       if (!figures) {
         continue;
       }
       figures.storedBytes += collection.totalSize;
       const search = { collection: collection.guid };
-      for await (const video of this.pages<Video>("/videos", search)) {
-        videos.push({ orgId: collection.name, guid: video.guid });
-        figures.videos += 1;
+      const listed = await unlessLate(() => collect(this.pages<Video>("/videos", search, read)));
+      if (!listed) {
+        figures.unread = true;
+        continue;
       }
+      figures.videos += listed.length;
+      videos.push(...listed.map(({ guid }) => ({ orgId: collection.name, guid })));
     }
 
     let next = 0;
     const readStatistics = async () => {
       while (next < videos.length) {
         const video = videos[next++]!;
-        const seconds = await this.watchedSeconds(video.guid, input.from, input.to).catch(
-          (error: unknown) => {
-            next = videos.length;
-            throw error;
-          },
-        );
-        usage.get(video.orgId)!.deliveredSeconds += seconds;
+        const seconds = await unlessLate(() =>
+          this.watchedSeconds(video.guid, input.from, input.to, deadline),
+        ).catch((error: unknown) => {
+          next = videos.length;
+          throw error;
+        });
+        const figures = usage.get(video.orgId)!;
+        if (seconds === undefined) {
+          figures.unread = true;
+        } else {
+          figures.deliveredSeconds += seconds;
+        }
       }
     };
     await Promise.all(Array.from({ length: STATISTICS_IN_FLIGHT }, readStatistics));
 
     return Object.fromEntries(
-      [...usage].map(([orgId, { deliveredSeconds, storedBytes, videos }]) => [
-        orgId,
-        {
-          deliveredSeconds: videos > 0 && deliveredSeconds === 0 ? null : deliveredSeconds,
-          storedSeconds: null,
-          storedBytes,
-        },
-      ]),
+      [...usage].map(([orgId, { deliveredSeconds, storedBytes, videos, unread }]) => {
+        const unknown = unread || (videos > 0 && deliveredSeconds === 0);
+        return [
+          orgId,
+          {
+            deliveredSeconds: unknown ? null : deliveredSeconds,
+            storedSeconds: null,
+            storedBytes,
+          },
+        ];
+      }),
     );
   }
 
-  private async watchedSeconds(guid: string, from: Date, to: Date): Promise<number> {
+  private async watchedSeconds(
+    guid: string,
+    from: Date,
+    to: Date,
+    deadline: number,
+  ): Promise<number> {
     const query = new URLSearchParams({
       videoGuid: guid,
       dateFrom: from.toISOString(),
       dateTo: to.toISOString(),
     });
-    const response = await this.throttled(`/statistics?${query}`);
+    const response = await this.throttled(`/statistics?${query}`, {
+      operation: "read usage",
+      deadline,
+    });
     if (response.status === 404) {
       return 0;
     }
@@ -222,21 +289,21 @@ export class BunnyStreamVideoHost implements VideoHost {
     const matches = this.pages<Collection>(
       "/collections",
       { search: orgId },
-      REQUEST_THROTTLE_WAIT_MS,
+      { operation: "create upload", deadline: Infinity },
     );
     for await (const collection of matches) {
       if (collection.name === orgId) {
         return collection.guid;
       }
     }
-    const created = await this.json<Collection>("POST", "/collections", { name: orgId });
+    const created = await this.json<Collection>("create upload", "/collections", { name: orgId });
     return created.guid;
   }
 
   private async *pages<T extends { guid: string }>(
     path: string,
     filter: Record<string, string>,
-    maxWaitMs = Infinity,
+    read: Read,
   ): AsyncGenerator<T> {
     const yielded = new Set<string>();
     let seen = 0;
@@ -246,7 +313,7 @@ export class BunnyStreamVideoHost implements VideoHost {
         itemsPerPage: String(PAGE_SIZE),
         ...filter,
       });
-      const response = await this.throttled(`${path}?${query}`, maxWaitMs);
+      const response = await this.throttled(`${path}?${query}`, read);
       const { items, totalItems } = (await this.ok(response).json()) as Page<T>;
       for (const item of items ?? []) {
         if (!yielded.has(item.guid)) {
@@ -261,33 +328,60 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
   }
 
-  private async throttled(path: string, maxWaitMs = Infinity): Promise<Response> {
+  private async throttled(path: string, { operation, deadline }: Read): Promise<Response> {
     for (let retry = 0; ; retry += 1) {
-      const response = await this.request("GET", path);
+      if (this.now().getTime() >= deadline) {
+        throw new DeadlinePassed();
+      }
+      const response = await this.request(operation, "GET", path);
       if (response.status !== 429 || retry === THROTTLE_RETRIES) {
         return response;
       }
       const after = Number(response.headers.get("Retry-After"));
-      const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** retry;
-      await this.sleep(Math.min(wait, maxWaitMs));
+      const asked = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** retry;
+      const wait = Math.min(asked, THROTTLE_MAX_WAIT_MS);
+      if (this.now().getTime() + wait >= deadline) {
+        throw new DeadlinePassed();
+      }
+      await this.sleep(wait);
     }
   }
 
-  private async json<T>(method: string, path: string, body: unknown): Promise<T> {
-    return (await this.ok(await this.request(method, path, body)).json()) as T;
+  private async json<T>(operation: string, path: string, body: unknown): Promise<T> {
+    return (await this.ok(await this.request(operation, "POST", path, body)).json()) as T;
   }
 
-  private request(method: string, path: string, body?: unknown): Promise<Response> {
+  private async request(
+    operation: string,
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<Response> {
     const url = `${this.apiBaseUrl}/library/${encodeURIComponent(this.config.libraryId)}${path}`;
-    return this.fetch(url, {
-      method,
-      headers: {
-        AccessKey: this.config.apiKey,
-        Accept: "application/json",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    const signal = AbortSignal.timeout(this.requestTimeoutMs);
+    try {
+      const response = await this.fetch(url, {
+        method,
+        headers: {
+          AccessKey: this.config.apiKey,
+          Accept: "application/json",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal,
+      });
+      const answer = await response.text();
+      return new Response(answer || null, {
+        status: response.status,
+        headers: response.headers,
+      });
+    } catch (error) {
+      if (signal.aborted) {
+        const seconds = this.requestTimeoutMs / 1000;
+        throw new Error(`Bunny Stream did not answer in ${seconds} s: ${operation}`);
+      }
+      throw error;
+    }
   }
 
   private ok(response: Response): Response {

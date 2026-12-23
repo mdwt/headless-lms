@@ -486,6 +486,68 @@ describe("BunnyStreamVideoHost", () => {
   });
 });
 
+describe("BunnyStreamVideoHost request timeout", () => {
+  function aborted(signal: AbortSignal): Promise<never> {
+    return new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  }
+
+  const silent = (async (_: string | URL | Request, init?: RequestInit) =>
+    aborted(init!.signal!)) as typeof fetch;
+
+  const stalled = (async (_: string | URL | Request, init?: RequestInit) =>
+    new Response(
+      new ReadableStream({
+        start: (controller) =>
+          aborted(init!.signal!).catch((reason: unknown) => controller.error(reason)),
+      }),
+    )) as typeof fetch;
+
+  const operations: [string, (host: BunnyStreamVideoHost) => Promise<unknown>][] = [
+    ["create upload", (host) => host.createUpload(CONTRACT_UPLOAD)],
+    ["read video", (host) => host.status(hosted("g1"))],
+    ["remove video", (host) => host.remove("g1")],
+    [
+      "read usage",
+      (host) => host.usage({ orgIds: ["org_1"], from: new Date(0), to: new Date(86400000) }),
+    ],
+  ];
+
+  for (const [operation, call] of operations) {
+    it(`gives up on a request that never answers: ${operation}`, async () => {
+      const host = new BunnyStreamVideoHost(CONFIG, { fetch: silent, requestTimeoutMs: 20 });
+      await expect(call(host)).rejects.toThrow(
+        new Error(`Bunny Stream did not answer in 0.02 s: ${operation}`),
+      );
+    });
+  }
+
+  it("gives up on an answer whose body never ends", async () => {
+    const host = new BunnyStreamVideoHost(CONFIG, { fetch: stalled, requestTimeoutMs: 20 });
+    await expect(host.status(hosted("g1"))).rejects.toThrow("did not answer in 0.02 s");
+  });
+
+  it("allows each request ten seconds and names no secret when it runs out", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      fetch: (async (_: string | URL | Request, init?: RequestInit) => {
+        throw init!.signal!.reason;
+      }) as typeof fetch,
+    });
+
+    const error = (await host.createUpload(CONTRACT_UPLOAD).catch((e: unknown) => e)) as Error;
+
+    expect(timeout).toHaveBeenCalledWith(10000);
+    timeout.mockRestore();
+    expect(error.message).toBe("Bunny Stream did not answer in 10 s: create upload");
+    expect(error.cause).toBeUndefined();
+    for (const secret of [CONFIG.apiKey, CONFIG.tokenKey, CONFIG.webhookKey!]) {
+      expect(error.message).not.toContain(secret);
+    }
+  });
+});
+
 describe("BunnyStreamVideoHost notification", () => {
   function signed(body: string, key = "read-only-key") {
     return {
@@ -693,10 +755,10 @@ describe("BunnyStreamVideoHost usage", () => {
     bunny.throttled.set("g1", 100);
 
     await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow("429");
-    expect(sleep.mock.calls).toEqual([[1000], [2000], [4000], [8000], [16000]]);
+    expect(sleep.mock.calls).toEqual([[1000], [2000], [4000], [5000], [5000]]);
   });
 
-  it("waits as long as Retry-After says", async () => {
+  it("waits as long as Retry-After says, up to five seconds", async () => {
     const sleep = vi.fn(async () => {});
     let calls = 0;
     const host = new BunnyStreamVideoHost(CONFIG, {
@@ -704,13 +766,102 @@ describe("BunnyStreamVideoHost usage", () => {
       fetch: (async () => {
         calls += 1;
         return calls === 1
-          ? new Response(null, { status: 429, headers: { "Retry-After": "7" } })
-          : json({ totalItems: 0, currentPage: 1, itemsPerPage: 1000, items: [] });
+          ? new Response(null, { status: 429, headers: { "Retry-After": "3" } })
+          : calls === 2
+            ? new Response(null, { status: 429, headers: { "Retry-After": "3600" } })
+            : json({ totalItems: 0, currentPage: 1, itemsPerPage: 1000, items: [] });
       }) as typeof fetch,
     });
 
     await host.usage({ orgIds: ["org_1"], ...period });
 
-    expect(sleep).toHaveBeenCalledWith(7000);
+    expect(sleep.mock.calls).toEqual([[3000], [5000]]);
+  });
+
+  const LAST_START_MS = 590_000;
+
+  function clocked(lateFrom: (url: URL) => boolean, options: { pageSize?: number } = {}) {
+    const bunny = fakeBunny(options);
+    const sleep = vi.fn(async () => {});
+    let elapsed = 0;
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep,
+      now: () => new Date(NOW.getTime() + elapsed),
+      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        const answer = bunny.fetch(input, init);
+        if (lateFrom(new URL(String(input)))) {
+          elapsed = LAST_START_MS;
+        }
+        return answer;
+      }) as typeof fetch,
+    });
+    const small = bunny.addCollection("org_2", 200);
+    const large = bunny.addCollection("org_1", 100);
+    for (let i = 0; i < 14; i += 1) {
+      bunny.addVideo({
+        collectionId: i < 2 ? small.guid : large.guid,
+        watchTimeChart: { "2026-09-30T00:00:00Z": 10 },
+      });
+    }
+    const usage = () => host.usage({ orgIds: ["org_1", "org_2", "org_3"], ...period });
+    return { bunny, sleep, usage };
+  }
+
+  const nothing = { deliveredSeconds: 0, storedSeconds: null, storedBytes: 0 };
+
+  it("reports null, never a partial sum, for an org whose videos were not all read in time", async () => {
+    const { bunny, usage } = clocked((url) => url.searchParams.get("videoGuid") === "g3");
+
+    expect(await usage()).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
+      org_2: { deliveredSeconds: 20, storedSeconds: null, storedBytes: 200 },
+      org_3: nothing,
+    });
+    expect(statisticsOf(bunny.requests)).toHaveLength(3);
+  });
+
+  it("reports unknown watch time when the videos were not all listed in time", async () => {
+    const { bunny, usage } = clocked((url) => url.pathname.endsWith("/videos"));
+
+    expect(await usage()).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 100 },
+      org_2: { deliveredSeconds: null, storedSeconds: null, storedBytes: 200 },
+      org_3: nothing,
+    });
+    expect(bunny.requests.map((r) => r.url.pathname)).toEqual([
+      "/library/1234/collections",
+      "/library/1234/videos",
+    ]);
+  });
+
+  it("reports both figures unknown when the collections were not all listed in time", async () => {
+    const { bunny, usage } = clocked((url) => url.pathname.endsWith("/collections"), {
+      pageSize: 1,
+    });
+    const unknown = { deliveredSeconds: null, storedSeconds: null, storedBytes: null };
+
+    expect(await usage()).toEqual({ org_1: unknown, org_2: unknown, org_3: unknown });
+    expect(bunny.requests).toHaveLength(1);
+  });
+
+  it("does not wait for a retry that could only start after the deadline", async () => {
+    let elapsed = 0;
+    const sleep = vi.fn(async () => {});
+    let calls = 0;
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep,
+      now: () => new Date(NOW.getTime() + elapsed),
+      fetch: (async () => {
+        calls += 1;
+        elapsed = LAST_START_MS - 1000;
+        return new Response(null, { status: 429, headers: { "Retry-After": "3600" } });
+      }) as typeof fetch,
+    });
+
+    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: null },
+    });
+    expect(sleep).not.toHaveBeenCalled();
+    expect(calls).toBe(1);
   });
 });

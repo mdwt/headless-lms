@@ -107,3 +107,13 @@ with `deliveredSeconds` `null`, unknown; a day when nobody watched reads the sam
 way. A positive sum is reported as it is, and an org with no videos is 0. Treat
 delivered seconds as confirmed only once a real library shows raw HLS playback
 being counted.
+
+One `usage` call makes one statistics request per video of the asked orgs, five
+at a time, plus the collection and video lists, and runs once a day. It returns
+within 10 minutes: it starts no request in the last 10 seconds of that time,
+and waits at most 5 seconds before repeating a request Bunny answered with 429. Past
+the deadline, an org whose videos were not all read gets `deliveredSeconds`
+`null`, and if the collections were not all listed every org gets `null` for
+both figures. A partial sum is never reported.
+
+Every request to Bunny is given up after 10 seconds.
