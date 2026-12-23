@@ -503,6 +503,10 @@ export class AssetsServiceImpl implements AssetsService {
       const chunk = videos
         .slice(first, first + VIDEOS_PER_REMOVAL)
         .map(({ host, key }) => ({ host, key }));
+      this.logger.info('videos of a deleted organization to remove at their hosts', {
+        orgId,
+        videos: chunk,
+      });
       try {
         await this.scheduler.at(
           VIDEOS_REMOVE_JOB,

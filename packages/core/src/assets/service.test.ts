@@ -1944,6 +1944,23 @@ describe('library videos and their hosts', () => {
       expect(cloudflare.remove).not.toHaveBeenCalled();
     });
 
+    it('logs the host and key of every video of a run before it schedules the run', async () => {
+      const { svc, entries } = removing();
+      const videos = [...keys(0, 200), { host: 'mux', key: 'upl_1' }];
+      const loggedAtSchedule: number[] = [];
+      at.mockImplementation(async () => {
+        loggedAtSchedule.push(entries.length);
+      });
+
+      await svc.scheduleVideoRemoval('org_1', videos);
+
+      expect(entries.map(({ level, meta }) => [level, meta])).toEqual([
+        ['info', { orgId: 'org_1', videos: videos.slice(0, 200) }],
+        ['info', { orgId: 'org_1', videos: [{ host: 'mux', key: 'upl_1' }] }],
+      ]);
+      expect(loggedAtSchedule).toEqual([1, 2]);
+    });
+
     it('schedules nothing for an org without videos', async () => {
       const { svc, entries } = removing();
 
@@ -1963,7 +1980,7 @@ describe('library videos and their hosts', () => {
       await expect(svc.scheduleVideoRemoval('org_1', videos)).resolves.toBeUndefined();
 
       expect(at).toHaveBeenCalledTimes(3);
-      expect(entries).toEqual([
+      expect(entries.filter((e) => e.level === 'error')).toEqual([
         expect.objectContaining({
           level: 'error',
           meta: {
