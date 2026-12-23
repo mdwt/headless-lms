@@ -27,18 +27,16 @@ const LibrarySessionContext = createContext<LibrarySession | null>(null);
 
 export function LibrarySessionProvider({
   owner,
-  trayClassName,
   children,
 }: {
   owner: string;
-  trayClassName?: string;
   children: ReactNode;
 }) {
   const [session] = useState(() => sessionOf(owner));
   return (
     <LibrarySessionContext value={session}>
       {children}
-      <Uploads session={session} trayClassName={trayClassName} />
+      <Uploads session={session} />
     </LibrarySessionContext>
   );
 }
@@ -49,7 +47,7 @@ export function useLibrarySession(): LibrarySession {
   return session;
 }
 
-function Uploads({ session, trayClassName }: { session: LibrarySession; trayClassName?: string }) {
+function Uploads({ session }: { session: LibrarySession }) {
   const { uploads, isTrayCollapsed } = useSyncExternalStore(
     session.subscribe,
     session.state,
@@ -62,7 +60,6 @@ function Uploads({ session, trayClassName }: { session: LibrarySession; trayClas
       isCollapsed={isTrayCollapsed}
       onCollapse={session.collapseTray}
       onDismiss={session.dismiss}
-      className={trayClassName}
     />
   );
 }

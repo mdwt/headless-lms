@@ -3,6 +3,8 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { publishHeight } from "@/lib/publish-height";
+
 import type { UploadItem } from "../library-session";
 
 import { UploadTray } from "./upload-tray";
@@ -158,5 +160,25 @@ describe("the room the page keeps for the tray", () => {
     expect(room()).toBe("52px");
     await show();
     expect(room()).toBe("");
+  });
+
+  it("starts above the page's bottom bar, and at the page's edge without one", async () => {
+    const height = () => document.documentElement.style.getPropertyValue("--bottom-bar-height");
+    const bar = publishHeight("--bottom-bar-height");
+    const place = "bottom-[calc(1rem+var(--bottom-bar-height,0px))]";
+    trayHeight = 69;
+    await act(async () =>
+      root.render(
+        <>
+          <nav ref={bar} />
+          <Tray uploads={[upload()]} />
+        </>,
+      ),
+    );
+    expect(height()).toBe("69px");
+    expect(document.querySelector('[aria-label="Uploads"]')!.classList).toContain(place);
+    await show(upload());
+    expect(height()).toBe("");
+    expect(document.querySelector('[aria-label="Uploads"]')!.classList).toContain(place);
   });
 });

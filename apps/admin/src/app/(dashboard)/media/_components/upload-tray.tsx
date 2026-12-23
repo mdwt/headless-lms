@@ -3,40 +3,25 @@
 import { useId } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Clock, CloudOff, Loader2, X } from "lucide-react";
 
+import { publishHeight } from "@/lib/publish-height";
 import { useIsOnline } from "@/lib/use-is-online";
 import { cn } from "@/lib/utils";
 
 import type { UploadItem } from "../library-session";
 import { isPaused, uploadText } from "../upload-text";
 
-const ROOM = "--upload-tray-room";
-
-function keepRoom(tray: HTMLElement | null) {
-  if (!tray) return;
-  const page = document.documentElement;
-  const observer = new ResizeObserver(() => {
-    const below = parseFloat(getComputedStyle(page).fontSize);
-    page.style.setProperty(ROOM, `${tray.offsetHeight + below}px`);
-  });
-  observer.observe(tray);
-  return () => {
-    observer.disconnect();
-    page.style.removeProperty(ROOM);
-  };
-}
+const keepRoom = publishHeight("--upload-tray-room", 1);
 
 export function UploadTray({
   uploads,
   isCollapsed,
   onCollapse,
   onDismiss,
-  className,
 }: {
   uploads: UploadItem[];
   isCollapsed: boolean;
   onCollapse: (isCollapsed: boolean) => void;
   onDismiss: (id: string) => void;
-  className?: string;
 }) {
   const isOnline = useIsOnline();
   const listId = useId();
@@ -50,9 +35,8 @@ export function UploadTray({
       ref={keepRoom}
       aria-label="Uploads"
       className={cn(
-        "fixed right-4 bottom-4 z-40 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_16px_40px_-16px_rgba(24,24,27,0.3)]",
+        "fixed right-4 bottom-[calc(1rem+var(--bottom-bar-height,0px))] z-40 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_16px_40px_-16px_rgba(24,24,27,0.3)]",
         !isCollapsed && "w-72",
-        className,
       )}
     >
       <button

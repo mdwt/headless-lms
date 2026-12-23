@@ -40,6 +40,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
+import { publishHeight } from "@/lib/publish-height";
 import { useLeaveSignal } from "@/lib/use-leave-signal";
 import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,8 @@ function toDefaults(settings: ActivitySettings): ActivityFormValues {
     comments: settings.comments ?? "inherit",
   };
 }
+
+const keepAboveBar = publishHeight("--bottom-bar-height");
 
 const PANELS: { id: BuilderPanel; label: string; title: string; icon: LucideIcon }[] = [
   { id: "curriculum", label: "Curriculum", title: "Curriculum", icon: ListTree },
@@ -493,6 +496,7 @@ export function ActivityBuilder({
       </div>
 
       <nav
+        ref={keepAboveBar}
         aria-label="Builder panels"
         className="flex shrink-0 justify-around border-t border-line px-2 py-1 lg:hidden"
       >

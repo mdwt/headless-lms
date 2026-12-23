@@ -25,7 +25,7 @@ export default async function BuilderLayout({ children }: { children: ReactNode 
   return (
     <SessionProvider session={session}>
       <PermissionsProvider permissions={permissions}>
-        <LibrarySessionProvider key={owner} owner={owner} trayClassName="max-lg:bottom-21">
+        <LibrarySessionProvider key={owner} owner={owner}>
           {children}
         </LibrarySessionProvider>
       </PermissionsProvider>
