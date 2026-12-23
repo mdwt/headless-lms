@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { HostedVideo, VideoHost, VideoStatus } from './ports.js';
 import { videoHostContract, type VideoHostContractHarness } from './video-host-contract.js';
 
@@ -73,6 +73,7 @@ function encodingHost(options: { signsRemotely?: boolean } = {}): VideoHostContr
       failProcessing: (key, why) => {
         provider.jobs.set(jobOf(key), { state: 'broken', duration: null, why });
       },
+      holds: (key) => provider.uploads.has(jobOf(key)),
       calls: () => provider.calls,
     },
     expects: { delivery: 'hls', processes: true, downloadable: false, replacesKey: true },
@@ -123,10 +124,23 @@ function fileHost(): VideoHostContractHarness {
       },
       finishProcessing: () => {},
       failProcessing: () => {},
+      holds: (key) => files.has(key),
       calls: () => calls,
     },
     expects: { delivery: 'file', processes: false, downloadable: true, replacesKey: false },
   };
+}
+
+const REMOVE = 'remove deletes the video and succeeds again when it is gone';
+const PLAYBACK = 'playback signs a link of the expected delivery without a network call';
+const DOWNLOAD = 'download signs a link without a network call';
+
+async function runCase(name: string, setup: () => VideoHostContractHarness): Promise<void> {
+  const contractCase = videoHostContract(setup).find((each) => each.name === name);
+  if (!contractCase) {
+    throw new Error(`no case is named ${name}`);
+  }
+  await contractCase.run();
 }
 
 describe('videoHostContract', () => {
@@ -143,11 +157,46 @@ describe('videoHostContract', () => {
   });
 
   it('the playback case fails for a host that calls its provider while signing', async () => {
-    const name = 'playback signs a link of the expected delivery without a network call';
-    const playback = videoHostContract(() => encodingHost({ signsRemotely: true })).find(
-      (contractCase) => contractCase.name === name,
+    await expect(runCase(PLAYBACK, () => encodingHost({ signsRemotely: true }))).rejects.toThrow(
+      'the number of provider calls',
     );
-    await expect(playback?.run()).rejects.toThrow(name);
+  });
+
+  it.each([PLAYBACK, DOWNLOAD])('"%s" fails when calls() counts nothing', async (name) => {
+    const uncounted = () => {
+      const { host, provider, expects } = fileHost();
+      return { host, provider: { ...provider, calls: () => 0 }, expects };
+    };
+    await expect(runCase(name, uncounted)).rejects.toThrow(
+      'calls() to count every request the host sends',
+    );
+  });
+
+  it.each([
+    ['processes', () => encodingHost()],
+    ['is ready at once', fileHost],
+  ])('the remove case fails for a host that %s and removes nothing', async (_, setup) => {
+    const keeping = () => {
+      const { host, provider, expects } = setup();
+      return { host: { ...host, remove: async () => {} }, provider, expects };
+    };
+    await expect(runCase(REMOVE, keeping)).rejects.toThrow(
+      'expected holds(key) after the first remove to be false, got true',
+    );
+  });
+
+  it('the remove case fails when holds() never finds the video', async () => {
+    const blind = () => {
+      const { host, provider, expects } = fileHost();
+      return { host, provider: { ...provider, holds: () => false }, expects };
+    };
+    await expect(runCase(REMOVE, blind)).rejects.toThrow(
+      'expected holds(key) after the upload to be true, got false',
+    );
+  });
+
+  it('takes a synchronous setup only', () => {
+    expectTypeOf(videoHostContract).parameter(0).returns.toEqualTypeOf<VideoHostContractHarness>();
   });
 
   it('names its cases', () => {

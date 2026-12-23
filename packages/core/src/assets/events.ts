@@ -12,12 +12,14 @@ const publicAsset = assetSchema
     size: true,
     status: true,
     uploadedBy: true,
-    host: true,
-    durationSeconds: true,
-    failureReason: true,
-    processingPercent: true,
     createdAt: true,
     updatedAt: true,
+  })
+  .extend({
+    host: assetSchema.shape.host.default('storage'),
+    durationSeconds: assetSchema.shape.durationSeconds.default(null),
+    failureReason: assetSchema.shape.failureReason.default(null),
+    processingPercent: assetSchema.shape.processingPercent.default(null),
   })
   .strip();
 

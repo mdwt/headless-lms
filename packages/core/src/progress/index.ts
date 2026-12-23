@@ -11,7 +11,7 @@ export type {
   CourseReader,
   SystemActors,
 } from './ports.js';
-export type { ProgressRecord, ProgressTargetType } from './model.js';
+export type { ProgressRecord, ProgressMedia, ProgressTargetType } from './model.js';
 export type {
   ProgressId,
   ProgressTarget,

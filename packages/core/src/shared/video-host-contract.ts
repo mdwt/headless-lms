@@ -6,6 +6,7 @@ export interface VideoHostContractHarness {
     receiveUpload(key: string): void | Promise<void>;
     finishProcessing(key: string, durationSeconds: number | null): void | Promise<void>;
     failProcessing(key: string, reason: string): void | Promise<void>;
+    holds(key: string): boolean | Promise<boolean>;
     calls(): number;
   };
   expects: {
@@ -93,6 +94,16 @@ async function playableVideo(harness: VideoHostContractHarness) {
   const answer = await harness.host.status(video(key));
   inState(answer, 'ready');
   return { created, key: keyAfter(answer, key) };
+}
+
+function countedCalls({ provider }: VideoHostContractHarness): number {
+  const calls = provider.calls();
+  if (!(calls > 0)) {
+    throw new Error(
+      `expected the harness's calls() to count every request the host sends, to the provider's API and to object storage, got ${show(calls)} after the upload`,
+    );
+  }
+  return calls;
 }
 
 const CHECKS: Check[] = [
@@ -190,8 +201,11 @@ const CHECKS: Check[] = [
     applies: always,
     async check(harness) {
       const { key } = await uploadedVideo(harness);
+      same('holds(key) after the upload', await harness.provider.holds(key), true);
       await harness.host.remove(key);
+      same('holds(key) after the first remove', await harness.provider.holds(key), false);
       await harness.host.remove(key);
+      same('holds(key) after the second remove', await harness.provider.holds(key), false);
     },
   },
   {
@@ -199,7 +213,7 @@ const CHECKS: Check[] = [
     applies: always,
     async check(harness) {
       const { key } = await playableVideo(harness);
-      const before = harness.provider.calls();
+      const before = countedCalls(harness);
       const { url, delivery } = await harness.host.playback(key, LINK);
       same('delivery', delivery, harness.expects.delivery);
       filled('url', url);
@@ -211,7 +225,7 @@ const CHECKS: Check[] = [
     applies: ({ downloadable }) => downloadable,
     async check(harness) {
       const { key } = await playableVideo(harness);
-      const before = harness.provider.calls();
+      const before = countedCalls(harness);
       filled('the download link', await harness.host.download?.(key, LINK));
       same('the number of provider calls', harness.provider.calls(), before);
     },
@@ -227,27 +241,17 @@ const CHECKS: Check[] = [
   },
 ];
 
-export function videoHostContract(
-  setup: () => VideoHostContractHarness | Promise<VideoHostContractHarness>,
-): VideoHostContractCase[] {
-  const first = setup();
-  if (first instanceof Promise) {
-    first.catch(() => undefined);
-  }
-  return CHECKS.filter(({ applies }) => first instanceof Promise || applies(first.expects)).map(
-    ({ name, applies, check }) => ({
-      name,
-      async run() {
-        try {
-          const harness = await setup();
-          if (applies(harness.expects)) {
-            await check(harness);
-          }
-        } catch (cause) {
-          const difference = cause instanceof Error ? cause.message : String(cause);
-          throw new Error(`${name}: ${difference}`, { cause });
-        }
-      },
-    }),
-  );
+export function videoHostContract(setup: () => VideoHostContractHarness): VideoHostContractCase[] {
+  const { expects } = setup();
+  return CHECKS.filter(({ applies }) => applies(expects)).map(({ name, check }) => ({
+    name,
+    async run() {
+      try {
+        await check(setup());
+      } catch (cause) {
+        const difference = cause instanceof Error ? cause.message : String(cause);
+        throw new Error(`${name}: ${difference}`, { cause });
+      }
+    },
+  }));
 }
