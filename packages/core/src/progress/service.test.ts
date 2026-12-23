@@ -467,7 +467,7 @@ describe('video playback events', () => {
       [
         FLUSH,
         new Date(START + 60_000),
-        `${records[0]!.id}:ast_v1`,
+        `${records[0]!.id}:ast_v1:${START + 60_000}`,
         { ...flushInput(), dueAt: new Date(START + 60_000).toISOString() },
       ],
     ]);
@@ -867,6 +867,92 @@ describe('video playback events', () => {
     },
   );
 
+  function movingScheduler(made: ReturnType<typeof setup>) {
+    const runs: { key: string; runAt: number; armedFor?: number; payload: JsonValue }[] = [];
+    made.at.mockImplementation(async (_job, runAt, key, payload) => {
+      const waiting = runs.find((run) => run.key === key);
+      if (waiting) {
+        waiting.runAt = runAt.getTime();
+        return;
+      }
+      runs.push({ key, runAt: runAt.getTime(), payload });
+    });
+    const arm = () => {
+      for (const run of runs) {
+        if (run.runAt <= Date.now() + 5_000) {
+          run.armedFor = run.runAt;
+        }
+      }
+    };
+    const fireDue = async () => {
+      for (const run of [...runs]) {
+        if ((run.armedFor ?? run.runAt) <= Date.now()) {
+          runs.splice(runs.indexOf(run), 1);
+          await made.svc.flushVideo(run.payload as Parameters<typeof made.svc.flushVideo>[0]);
+        }
+      }
+    };
+    return { runs, arm, fireDue };
+  }
+
+  it('a run about to fire when a newer flush is scheduled leaves no second unemitted', async () => {
+    const made = setup();
+    const { report, added, media } = made;
+    const { runs, arm, fireDue } = movingScheduler(made);
+    await report(video(45));
+    vi.setSystemTime(START + 56_000);
+    arm();
+    vi.setSystemTime(START + 60_300);
+    await report(video(105));
+    vi.setSystemTime(START + 60_400);
+    await fireDue();
+    expect(added()).toBe(105);
+    for (let seconds = 70; seconds <= 110; seconds += 10) {
+      vi.setSystemTime(START + seconds * 1000);
+      await report(video(seconds + 45));
+    }
+    vi.setSystemTime(START + 200_000);
+    await fireDue();
+    expect(added()).toBe(155);
+    expect(runs).toEqual([]);
+    expect((await media()).ast_v1).toMatchObject({ emittedWatched: 155, flushDueAt: null });
+  });
+
+  it('a late run and the run of a newer due time both fire and emit each second once', async () => {
+    const made = setup();
+    const { report, ofType, media } = made;
+    const { runs, fireDue } = movingScheduler(made);
+    await report(video(45));
+    vi.setSystemTime(START + 61_000);
+    await report(video(106));
+    expect(runs).toHaveLength(2);
+    vi.setSystemTime(START + 63_000);
+    await fireDue();
+    vi.setSystemTime(START + 71_000);
+    await report(video(116));
+    expect(runs).toHaveLength(1);
+    vi.setSystemTime(START + 121_000);
+    await fireDue();
+    expect(ofType('progress.video.watched').map((e) => e.data)).toEqual([
+      expect.objectContaining({ addedSeconds: 106 }),
+      expect.objectContaining({ addedSeconds: 10 }),
+    ]);
+    expect(runs).toEqual([]);
+    expect((await media()).ast_v1).toMatchObject({ flushDueAt: null });
+  });
+
+  it('what rounding leaves out is carried into the next event', async () => {
+    const { report, flush, added, ofType } = setup();
+    let total = 0;
+    for (let n = 1; n <= 1000; n++) {
+      total = n * 10.0004;
+      await report(video(total, { duration: null }));
+      await flush();
+      expect(Math.abs(added() - total)).toBeLessThan(0.001);
+    }
+    expect(ofType('progress.video.watched')).toHaveLength(1000);
+  });
+
   it('a flush that runs before its due time clears it, and the next report schedules a new one', async () => {
     const { report, at, runScheduled, media, added } = setup();
     await report(video(45));
@@ -894,7 +980,7 @@ describe('video playback events', () => {
     expect(at).toHaveBeenCalledTimes(2);
   });
 
-  it('addedSeconds is rounded to a thousandth of a second, the stored totals are not', async () => {
+  it('addedSeconds is rounded to a thousandth of a second, the highest total is not', async () => {
     const { report, flush, ofType, media } = setup();
     const addedEach = () =>
       ofType('progress.video.watched').map(
@@ -915,7 +1001,14 @@ describe('video playback events', () => {
     await report(video(70.7008));
     await flush();
     expect(addedEach()).toEqual([10.1, 60.6, 0.001]);
-    expect((await media()).ast_v1).toMatchObject({ emittedWatched: 70.7008 });
+    expect((await media()).ast_v1).toMatchObject({
+      highestWatched: 70.7008,
+      emittedWatched: 70.7 + 0.001,
+    });
+    await report(video(70.7009));
+    await report(video(70.7009, { furthest: 779 }));
+    expect(ofType('progress.video.finished')).toMatchObject([{ data: { addedSeconds: 0 } }]);
+    expect((await media()).ast_v1).toMatchObject({ emittedWatched: 70.7 + 0.001 });
   });
 
   it.each([' ast_v1', 'ast_v1 ', '   '])(

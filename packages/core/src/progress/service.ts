@@ -119,7 +119,7 @@ function isOwnDueTime(flushDueAt: string | null, dueAt: string | undefined): boo
 }
 
 function secondsToEmit(entry: VideoMedia): number {
-  return Math.round((highestOf(entry) - entry.emittedWatched) * 1000) / 1000;
+  return Math.max(0, Math.round((highestOf(entry) - entry.emittedWatched) * 1000) / 1000);
 }
 
 function videoEvent(
@@ -267,7 +267,7 @@ export class ProgressServiceImpl implements ProgressService {
         ...media,
         [assetId]: {
           ...entry,
-          emittedWatched: added > 0 ? highest : entry.emittedWatched,
+          emittedWatched: entry.emittedWatched + added,
           flushDueAt: clears ? null : entry.flushDueAt,
         },
       });
@@ -328,7 +328,7 @@ export class ProgressServiceImpl implements ProgressService {
         );
         entry = {
           ...entry,
-          emittedWatched: added > 0 ? highestWatched : entry.emittedWatched,
+          emittedWatched: entry.emittedWatched + added,
           finished: true,
         };
       } else if (
@@ -357,7 +357,8 @@ export class ProgressServiceImpl implements ProgressService {
     const { orgId, id: recordId } = record;
     for (const { assetId, dueAt } of flushes) {
       try {
-        await this.scheduler.at(VIDEO_FLUSH_JOB, dueAt, `${recordId}:${assetId}`, {
+        const key = `${recordId}:${assetId}:${dueAt.getTime()}`;
+        await this.scheduler.at(VIDEO_FLUSH_JOB, dueAt, key, {
           orgId,
           recordId,
           assetId,
