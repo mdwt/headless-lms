@@ -136,7 +136,7 @@ After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/co
 
 - **What the statistics count.** Bunny documents its video statistics for its own player only. It does not say that playing the HLS playlist in another player, which is what the LMS apps do, is counted, and it answers zero both when nobody watched and when nothing was measured. An org that has videos and a sum of zero for the day is therefore reported with a null `deliveredSeconds`, so delivered minutes may read as unknown.
 - **Unit of the statistics.** Bunny's API reference gives no unit for its watch time figures. They are read as seconds, which has not been confirmed against a real library.
-- **One call per video.** The daily usage run makes one statistics call for each video, five at a time, and returns within 10 minutes. A figure it could not read in full is null, never a partial sum.
+- **One call per video.** The daily usage run makes one statistics call for each video, five at a time, and returns within 10 minutes. A figure it could not read in full is null, never a partial sum. The orgs are read one at a time, so an org with more videos than one run can read never gets a `deliveredSeconds` figure, and on a day when that org comes first, the orgs after it that have a collection get none either.
 - **Encoding errors** carry Bunny's messages as their `failureReason`, when Bunny gives any, and no error code.
 
 ## Cost
