@@ -4,12 +4,20 @@ import { videoHostContract, type VideoHostContractHarness } from './video-host-c
 
 type Provider = {
   uploads: Set<string>;
+  outputs: Set<string>;
   jobs: Map<string, { state: 'running' | 'done' | 'broken'; duration: number | null; why: string }>;
   calls: number;
 };
 
-function encodingHost(options: { signsRemotely?: boolean } = {}): VideoHostContractHarness {
-  const provider: Provider = { uploads: new Set(), jobs: new Map(), calls: 0 };
+function encodingHost(
+  options: { signsRemotely?: boolean; keepsOutput?: boolean } = {},
+): VideoHostContractHarness {
+  const provider: Provider = {
+    uploads: new Set(),
+    outputs: new Set(),
+    jobs: new Map(),
+    calls: 0,
+  };
   const jobOf = (key: string) => key.replace(/^(upload|asset):/, '');
 
   async function read({ key }: HostedVideo): Promise<VideoStatus> {
@@ -58,6 +66,9 @@ function encodingHost(options: { signsRemotely?: boolean } = {}): VideoHostContr
       provider.calls += 1;
       provider.uploads.delete(jobOf(key));
       provider.jobs.delete(jobOf(key));
+      if (!options.keepsOutput) {
+        provider.outputs.delete(jobOf(key));
+      }
     },
   };
 
@@ -69,11 +80,12 @@ function encodingHost(options: { signsRemotely?: boolean } = {}): VideoHostContr
       },
       finishProcessing: (key, duration) => {
         provider.jobs.set(jobOf(key), { state: 'done', duration, why: '' });
+        provider.outputs.add(jobOf(key));
       },
       failProcessing: (key, why) => {
         provider.jobs.set(jobOf(key), { state: 'broken', duration: null, why });
       },
-      holds: (key) => provider.uploads.has(jobOf(key)),
+      holds: (key) => provider.uploads.has(jobOf(key)) || provider.outputs.has(jobOf(key)),
       calls: () => provider.calls,
     },
     expects: { delivery: 'hls', processes: true, downloadable: false, replacesKey: true },
@@ -132,6 +144,7 @@ function fileHost(): VideoHostContractHarness {
 }
 
 const REMOVE = 'remove deletes the video and succeeds again when it is gone';
+const REMOVE_READY = 'remove deletes a video that is ready';
 const PLAYBACK = 'playback signs a link of the expected delivery without a network call';
 const DOWNLOAD = 'download signs a link without a network call';
 
@@ -195,6 +208,22 @@ describe('videoHostContract', () => {
     );
   });
 
+  it('only the ready remove case fails for a host that keeps what processing produced', async () => {
+    const keeping = () => encodingHost({ keepsOutput: true });
+    await expect(runCase(REMOVE, keeping)).resolves.toBeUndefined();
+    await expect(runCase(REMOVE_READY, keeping)).rejects.toThrow(
+      'expected holds(key) after the remove to be false, got true',
+    );
+  });
+
+  it.each([
+    ['processes', () => encodingHost()],
+    ['is ready at once', fileHost],
+  ])('both remove cases pass for a host that %s and removes everything', async (_, setup) => {
+    await expect(runCase(REMOVE, setup)).resolves.toBeUndefined();
+    await expect(runCase(REMOVE_READY, setup)).resolves.toBeUndefined();
+  });
+
   it('takes a synchronous setup only', () => {
     expectTypeOf(videoHostContract).parameter(0).returns.toEqualTypeOf<VideoHostContractHarness>();
   });
@@ -209,6 +238,7 @@ describe('videoHostContract', () => {
       'a replaced key is carried by the answer and works for later calls',
       'uploaded called twice starts one job and answers the same',
       'remove deletes the video and succeeds again when it is gone',
+      'remove deletes a video that is ready',
       'playback signs a link of the expected delivery without a network call',
       'has no download',
     ]);
@@ -218,6 +248,7 @@ describe('videoHostContract', () => {
       'uploaded answers ready once the bytes arrived',
       'uploaded called twice starts one job and answers the same',
       'remove deletes the video and succeeds again when it is gone',
+      'remove deletes a video that is ready',
       'playback signs a link of the expected delivery without a network call',
       'download signs a link without a network call',
     ]);

@@ -209,6 +209,16 @@ const CHECKS: Check[] = [
     },
   },
   {
+    name: 'remove deletes a video that is ready',
+    applies: always,
+    async check(harness) {
+      const { key } = await playableVideo(harness);
+      same('holds(key) once the video is ready', await harness.provider.holds(key), true);
+      await harness.host.remove(key);
+      same('holds(key) after the remove', await harness.provider.holds(key), false);
+    },
+  },
+  {
     name: 'playback signs a link of the expected delivery without a network call',
     applies: always,
     async check(harness) {
