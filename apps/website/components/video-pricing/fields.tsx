@@ -3,7 +3,7 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { NumberField } from "@base-ui/react/number-field";
 import { Slider } from "@base-ui/react/slider";
-import { formatNumber } from "./format";
+import { formatNumber } from "@/lib/video-pricing/src/format";
 import { stopAt } from "@/lib/video-pricing/src/scale";
 import { within, type Limit } from "@/lib/video-pricing/src/state";
 

@@ -5,7 +5,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NumberInput, RangeSlider } from "./fields";
-import { formatNumber } from "./format";
+import { formatNumber } from "@/lib/video-pricing/src/format";
 import {
   LIMITS,
   NEW_MINUTES_PERCENT,

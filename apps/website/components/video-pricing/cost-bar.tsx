@@ -5,7 +5,7 @@ import { chargesOf, drawnParts } from "@/lib/video-pricing/src/drawn-parts";
 import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
 import { COST_PARTS, COVERED_FILL } from "./cost-parts";
-import { formatMoney } from "./format";
+import { formatMoney } from "@/lib/video-pricing/src/format";
 import type { CostScale } from "@/lib/video-pricing/src/scale";
 
 export function Gridlines({ scale }: { scale: CostScale }) {

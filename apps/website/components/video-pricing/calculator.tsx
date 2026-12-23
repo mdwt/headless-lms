@@ -9,7 +9,7 @@ import { SCENARIOS } from "@/lib/video-pricing/src/scenarios";
 import { cn } from "@/lib/utils";
 import { Assumptions } from "./assumptions";
 import { FieldGroup, QuantityField } from "./fields";
-import { formatDate, formatHours, formatList, formatMoney, formatNumber } from "./format";
+import { formatDate, formatHours, formatList, formatMoney, formatNumber } from "@/lib/video-pricing/src/format";
 import { Results } from "./results";
 import {
   LIMITS,

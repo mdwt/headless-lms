@@ -8,7 +8,7 @@ import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
 import { PartMark } from "./cost-bar";
 import { COST_PARTS } from "./cost-parts";
-import { formatMoney, formatRate, formatTicks } from "./format";
+import { formatMoney, formatRate, formatTicks } from "@/lib/video-pricing/src/format";
 import { HostRow, ROW_GRID } from "./host-row";
 import { costScale, type CostScale } from "@/lib/video-pricing/src/scale";
 import { useReorderMotion } from "./use-reorder-motion";

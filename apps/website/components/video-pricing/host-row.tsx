@@ -9,7 +9,7 @@ import type { BackendEstimate } from "@/lib/video-pricing/src/model";
 import { cn } from "@/lib/utils";
 import { CostBar, Gridlines, PartMark, partsOf } from "./cost-bar";
 import { planLabel, pricingPages } from "./cost-parts";
-import { formatMoney, formatRate } from "./format";
+import { formatMoney, formatRate } from "@/lib/video-pricing/src/format";
 import type { CostScale } from "@/lib/video-pricing/src/scale";
 
 export const ROW_GRID =
