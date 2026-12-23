@@ -1,5 +1,8 @@
 import { generateKeyPairSync, verify } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { inspect } from "node:util";
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopyObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { PUBLIC_CACHE_CONTROL } from "@headless-lms/core/types";
 import { S3StorageAdapter } from "./index.js";
@@ -146,6 +149,139 @@ describe("S3StorageAdapter", () => {
       "base64",
     );
     expect(verify("RSA-SHA1", Buffer.from(policy), KEYS.publicKey, signature)).toBe(true);
+  });
+});
+
+describe("S3StorageAdapter against a server", () => {
+  let server: Server | undefined;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    server?.closeAllConnections();
+    server?.close();
+  });
+
+  async function serving(listener: RequestListener, requestTimeoutMs?: number) {
+    const started = createServer(listener);
+    server = started;
+    await new Promise<void>((resolve) => started.listen(0, "127.0.0.1", resolve));
+    const { port } = started.address() as AddressInfo;
+    return new S3StorageAdapter(
+      {
+        region: "us-east-1",
+        bucket: "lms",
+        accessKeyId: "AKIDEXAMPLE",
+        secretAccessKey: "secret-example",
+        endpoint: `http://127.0.0.1:${port}`,
+        forcePathStyle: true,
+        uploadExpirySeconds: 600,
+      },
+      undefined,
+      { requestTimeoutMs },
+    );
+  }
+
+  const KEY = "org/o/video/a/hls/index.m3u8";
+  const calls: [string, (s3: S3StorageAdapter) => Promise<unknown>][] = [
+    ["stat", (s3) => s3.stat(KEY)],
+    ["list", (s3) => s3.list("org/o/video/a/")],
+    ["remove", (s3) => s3.remove(KEY)],
+  ];
+
+  it.each(calls)("gives %s up when S3 never answers, and names it", async (operation, call) => {
+    const s3 = await serving(() => {}, 50);
+    const error = await call(s3).then(
+      () => undefined,
+      (thrown: Error) => thrown,
+    );
+    expect(error?.message).toBe(`S3 did not answer in 0.05 s: ${operation}`);
+    for (const secret of ["AKIDEXAMPLE", "secret-example"]) {
+      expect(inspect(error, { depth: 10 })).not.toContain(secret);
+    }
+  });
+
+  it.each(calls)("gives %s up while the SDK waits to send it again", async (operation, call) => {
+    const s3 = await serving((_, response) => {
+      response.writeHead(503, { "Retry-After": "2", "Content-Length": "0" }).end();
+    }, 100);
+    await expect(call(s3)).rejects.toThrow(`S3 did not answer in 0.1 s: ${operation}`);
+  });
+
+  it("gives a list up when a later page never comes", async () => {
+    let pages = 0;
+    const s3 = await serving((_, response) => {
+      pages += 1;
+      if (pages === 1) {
+        response
+          .writeHead(200, { "Content-Type": "application/xml" })
+          .end(
+            "<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken></ListBucketResult>",
+          );
+      }
+    }, 200);
+    await expect(s3.list("org/o/")).rejects.toThrow("S3 did not answer in 0.2 s: list");
+    expect(pages).toBe(2);
+  });
+
+  it("gives stat, list and remove ten seconds each, and copies and links no limit", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    vi.spyOn(S3Client.prototype, "send").mockResolvedValue({} as never);
+    const s3 = adapter();
+    await s3.copy({ from: "a", to: "b" });
+    await s3.publish({ from: "a", to: "b" });
+    await s3.presignUpload({ key: "a" });
+    await s3.presignDownload({ key: "a", expiresInSeconds: 60 });
+    expect(timeout).not.toHaveBeenCalled();
+    for (const [, call] of calls) {
+      await call(s3);
+    }
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000], [10_000]]);
+  });
+
+  it("lets a copy take longer than the limit", async () => {
+    const s3 = await serving((_, response) => {
+      setTimeout(() => {
+        response
+          .writeHead(200, { "Content-Type": "application/xml" })
+          .end("<CopyObjectResult><ETag>x</ETag></CopyObjectResult>");
+      }, 150);
+    }, 50);
+    await expect(s3.copy({ from: "a", to: "b" })).resolves.toBeUndefined();
+  });
+
+  it("stat describes an object that is there", async () => {
+    const requests: string[] = [];
+    const s3 = await serving((request, response) => {
+      requests.push(`${request.method} ${request.url}`);
+      response
+        .writeHead(200, {
+          "Content-Length": "42",
+          "Content-Type": "video/mp4",
+          "Last-Modified": "Thu, 22 Oct 2026 10:00:00 GMT",
+        })
+        .end();
+    });
+    expect(await s3.stat(KEY)).toEqual({
+      key: KEY,
+      size: 42,
+      contentType: "video/mp4",
+      lastModified: "2026-10-22T10:00:00.000Z",
+    });
+    expect(requests).toEqual([`HEAD /lms/${KEY}`]);
+  });
+
+  it("stat answers null for an object that is not there", async () => {
+    const s3 = await serving((_, response) => {
+      response.writeHead(404).end();
+    });
+    expect(await s3.stat(KEY)).toBeNull();
+  });
+
+  it("stat throws when S3 refuses to say whether the object is there", async () => {
+    const s3 = await serving((_, response) => {
+      response.writeHead(403).end();
+    });
+    await expect(s3.stat(KEY)).rejects.toMatchObject({ $metadata: { httpStatusCode: 403 } });
   });
 });
 
