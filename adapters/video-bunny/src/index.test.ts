@@ -516,7 +516,11 @@ describe("BunnyStreamVideoHost request timeout", () => {
 
   for (const [operation, call] of operations) {
     it(`gives up on a request that never answers: ${operation}`, async () => {
-      const host = new BunnyStreamVideoHost(CONFIG, { fetch: silent, requestTimeoutMs: 20 });
+      const host = new BunnyStreamVideoHost(CONFIG, {
+        fetch: silent,
+        requestTimeoutMs: 20,
+        sleep: async () => {},
+      });
       await expect(call(host)).rejects.toThrow(
         new Error(`Bunny Stream did not answer in 0.02 s: ${operation}`),
       );
@@ -754,7 +758,9 @@ describe("BunnyStreamVideoHost usage", () => {
     const { bunny, host, sleep } = seeded();
     bunny.throttled.set("g1", 100);
 
-    await expect(host.usage({ orgIds: ["org_1"], ...period })).rejects.toThrow("429");
+    expect(await host.usage({ orgIds: ["org_1"], ...period })).toEqual({
+      org_1: { deliveredSeconds: null, storedSeconds: null, storedBytes: 1500 },
+    });
     expect(sleep.mock.calls).toEqual([[1000], [2000], [4000], [5000], [5000]]);
   });
 
@@ -863,5 +869,140 @@ describe("BunnyStreamVideoHost usage", () => {
     });
     expect(sleep).not.toHaveBeenCalled();
     expect(calls).toBe(1);
+  });
+
+  function faulty(fault: (url: URL) => number | "network" | undefined) {
+    const bunny = fakeBunny();
+    const sleep = vi.fn(async () => {});
+    const sent: URL[] = [];
+    const host = new BunnyStreamVideoHost(CONFIG, {
+      sleep,
+      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input));
+        sent.push(url);
+        const broken = fault(url);
+        if (broken === "network") {
+          throw new TypeError("fetch failed");
+        }
+        return broken ? new Response(null, { status: broken }) : bunny.fetch(input, init);
+      }) as typeof fetch,
+    });
+    const orgs = (counts: Record<string, number>) => {
+      for (const [name, count] of Object.entries(counts)) {
+        const collection = bunny.addCollection(name, 100);
+        for (let i = 0; i < count; i += 1) {
+          bunny.addVideo({
+            collectionId: collection.guid,
+            watchTimeChart: { "2026-09-30T00:00:00Z": 10 },
+          });
+        }
+      }
+      return host.usage({ orgIds: Object.keys(counts), ...period });
+    };
+    const statistics = () =>
+      sent
+        .filter((url) => url.pathname.endsWith("/statistics"))
+        .map((url) => url.searchParams.get("videoGuid")!);
+    const lists = () => sent.filter((url) => url.pathname.endsWith("/videos"));
+    return { bunny, orgs, sleep, sent, statistics, lists };
+  }
+
+  const figures = (deliveredSeconds: number | null, storedBytes: number | null = 100) => ({
+    deliveredSeconds,
+    storedSeconds: null,
+    storedBytes,
+  });
+
+  for (const broken of ["network", 500, 503] as const) {
+    it(`retries a statistics read once, then gives only its org up: ${broken}`, async () => {
+      const { orgs, sleep, statistics } = faulty((url) =>
+        url.searchParams.get("videoGuid") === "g3" ? broken : undefined,
+      );
+
+      expect(await orgs({ org_1: 2, org_2: 2, org_3: 2 })).toEqual({
+        org_1: figures(20),
+        org_2: figures(null),
+        org_3: figures(20),
+      });
+      expect(statistics().filter((guid) => guid === "g3")).toHaveLength(2);
+      expect(sleep.mock.calls).toEqual([[1000]]);
+    });
+  }
+
+  it("keeps the sum when the retry of a read succeeds", async () => {
+    let failures = 1;
+    const { orgs } = faulty((url) =>
+      url.searchParams.get("videoGuid") === "g1" && failures-- > 0 ? "network" : undefined,
+    );
+
+    expect(await orgs({ org_1: 2 })).toEqual({ org_1: figures(20) });
+  });
+
+  it("gives up both figures of an org whose videos cannot be listed", async () => {
+    const { orgs, lists } = faulty((url) =>
+      url.searchParams.get("collection") === "col-2" ? 500 : undefined,
+    );
+
+    expect(await orgs({ org_1: 2, org_2: 2, org_3: 2 })).toEqual({
+      org_1: figures(20),
+      org_2: figures(null, null),
+      org_3: figures(20),
+    });
+    expect(lists()).toHaveLength(4);
+  });
+
+  it("throws when the collections cannot be listed, after one retry", async () => {
+    const { orgs, sent } = faulty(() => 502);
+
+    await expect(orgs({ org_1: 1 })).rejects.toThrow("502");
+    expect(sent).toHaveLength(2);
+  });
+
+  for (const [path, status] of [
+    ["/collections", 401],
+    ["/videos", 403],
+    ["/statistics", 403],
+  ] as const) {
+    it(`throws at once on ${status} from ${path}`, async () => {
+      const { orgs, sleep, sent } = faulty((url) =>
+        url.pathname.endsWith(path) ? status : undefined,
+      );
+
+      await expect(orgs({ org_1: 1 })).rejects.toThrow(`answered ${status}: read usage`);
+      expect(sent.filter((url) => url.pathname.endsWith(path))).toHaveLength(1);
+      expect(sleep).not.toHaveBeenCalled();
+    });
+  }
+
+  it("stops reading statistics at the tenth failed read", async () => {
+    const { orgs, statistics } = faulty((url) =>
+      url.pathname.endsWith("/statistics") && url.searchParams.get("videoGuid") !== "g1"
+        ? 500
+        : undefined,
+    );
+
+    expect(await orgs({ org_1: 1, org_2: 30, org_3: 2, org_4: 0 })).toEqual({
+      org_1: figures(10),
+      org_2: figures(null),
+      org_3: figures(null),
+      org_4: figures(0),
+    });
+    expect(new Set(statistics()).size).toBe(11);
+    expect(statistics()).toHaveLength(21);
+  });
+
+  it("stops listing videos at the tenth failed read", async () => {
+    const { orgs, lists, statistics } = faulty((url) =>
+      url.pathname.endsWith("/videos") ? "network" : undefined,
+    );
+    const counts = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`org_${i + 1}`, 1]));
+
+    const usage = await orgs(counts);
+
+    expect(lists()).toHaveLength(20);
+    expect(statistics()).toEqual([]);
+    expect(usage.org_10).toEqual(figures(null, null));
+    expect(usage.org_11).toEqual(figures(null));
+    expect(usage.org_12).toEqual(figures(null));
   });
 });

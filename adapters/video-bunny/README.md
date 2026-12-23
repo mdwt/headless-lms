@@ -111,9 +111,22 @@ being counted.
 One `usage` call makes one statistics request per video of the asked orgs, five
 at a time, plus the collection and video lists, and runs once a day. It returns
 within 10 minutes: it starts no request in the last 10 seconds of that time,
-and waits at most 5 seconds before repeating a request Bunny answered with 429. Past
-the deadline, an org whose videos were not all read gets `deliveredSeconds`
-`null`, and if the collections were not all listed every org gets `null` for
-both figures. A partial sum is never reported.
+and waits at most 5 seconds before repeating a request.
+
+A `null` figure means unknown, not zero, and a partial sum is never reported.
+A read that fails with a network error, a timeout or a 5xx is repeated once, and
+one Bunny answers with 429 up to five times. When it still fails:
+
+- a video's statistics: the org that owns the video gets `deliveredSeconds`
+  `null`, and the other orgs keep their figures;
+- the video list of an org's collection: that org gets `null` for both figures;
+- the list of the library's collections: `usage` fails, and the day has no
+  figures for this host.
+
+A 401 or 403 fails `usage` at once, because the key cannot read the library. A
+run stops early after ten failed reads, or past the deadline: every figure it
+has not finished is `null`, and if the collections were not all listed, that is
+both figures of every org. `deliveredSeconds` is also `null` for an org with
+videos whose watch time sums to zero, as described above.
 
 Every request to Bunny is given up after 10 seconds.

@@ -52,6 +52,7 @@ interface Page<T> {
 interface Read {
   operation: string;
   deadline: number;
+  givesUp: boolean;
 }
 
 const PAGE_SIZE = 1000;
@@ -61,9 +62,17 @@ const THROTTLE_WAIT_MS = 1000;
 const THROTTLE_MAX_WAIT_MS = 5000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const USAGE_DEADLINE_MS = 10 * 60_000;
+const RETRY_WAIT_MS = 1000;
+const FAILED_READS_LIMIT = 10;
 const ERROR_LEVEL = 3;
 
 class DeadlinePassed extends Error {}
+
+class ReadFailed extends Error {
+  constructor(readonly reason: unknown) {
+    super("read failed");
+  }
+}
 
 async function unlessLate<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
@@ -181,10 +190,12 @@ export class BunnyStreamVideoHost implements VideoHost {
     to: Date;
   }): Promise<Record<string, VideoUsage>> {
     const deadline = this.now().getTime() + USAGE_DEADLINE_MS - this.requestTimeoutMs;
-    const read = { operation: "read usage", deadline };
+    const read = { operation: "read usage", deadline, givesUp: true };
     const collections = await unlessLate(() =>
       collect(this.pages<Collection>("/collections", {}, read)),
-    );
+    ).catch((error: unknown) => {
+      throw error instanceof ReadFailed ? error.reason : error;
+    });
     if (!collections) {
       return Object.fromEntries(
         input.orgIds.map((orgId) => [
@@ -197,9 +208,16 @@ export class BunnyStreamVideoHost implements VideoHost {
     const usage = new Map(
       input.orgIds.map((orgId) => [
         orgId,
-        { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false },
+        { deliveredSeconds: 0, storedBytes: 0, videos: 0, unread: false, unlisted: false },
       ]),
     );
+    let failed = 0;
+    const giveUpOn = (error: unknown) => {
+      if (!(error instanceof ReadFailed)) {
+        throw error;
+      }
+      failed += 1;
+    };
     const videos: { orgId: string; guid: string }[] = [];
     for (const collection of collections) {
       const figures = usage.get(collection.name);
@@ -207,8 +225,18 @@ export class BunnyStreamVideoHost implements VideoHost {
         continue;
       }
       figures.storedBytes += collection.totalSize;
+      if (failed >= FAILED_READS_LIMIT) {
+        figures.unread = true;
+        continue;
+      }
       const search = { collection: collection.guid };
-      const listed = await unlessLate(() => collect(this.pages<Video>("/videos", search, read)));
+      const listed = await unlessLate(() =>
+        collect(this.pages<Video>("/videos", search, read)),
+      ).catch((error: unknown) => {
+        giveUpOn(error);
+        figures.unlisted = true;
+        return undefined;
+      });
       if (!listed) {
         figures.unread = true;
         continue;
@@ -218,55 +246,60 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
 
     let next = 0;
+    let reading = 0;
     const readStatistics = async () => {
-      while (next < videos.length) {
+      while (next < videos.length && failed + reading < FAILED_READS_LIMIT) {
         const video = videos[next++]!;
-        const seconds = await unlessLate(() =>
-          this.watchedSeconds(video.guid, input.from, input.to, deadline),
-        ).catch((error: unknown) => {
-          next = videos.length;
-          throw error;
-        });
         const figures = usage.get(video.orgId)!;
-        if (seconds === undefined) {
+        reading += 1;
+        try {
+          const seconds = await unlessLate(() =>
+            this.watchedSeconds(video.guid, input.from, input.to, read),
+          );
+          if (seconds === undefined) {
+            figures.unread = true;
+          } else {
+            figures.deliveredSeconds += seconds;
+          }
+        } catch (error) {
           figures.unread = true;
-        } else {
-          figures.deliveredSeconds += seconds;
+          if (!(error instanceof ReadFailed)) {
+            next = videos.length;
+          }
+          giveUpOn(error);
+        } finally {
+          reading -= 1;
         }
       }
     };
     await Promise.all(Array.from({ length: STATISTICS_IN_FLIGHT }, readStatistics));
+    for (const { orgId } of videos.slice(next)) {
+      usage.get(orgId)!.unread = true;
+    }
 
     return Object.fromEntries(
-      [...usage].map(([orgId, { deliveredSeconds, storedBytes, videos, unread }]) => {
+      [...usage].map(([orgId, figures]) => {
+        const { deliveredSeconds, storedBytes, videos, unread, unlisted } = figures;
         const unknown = unread || (videos > 0 && deliveredSeconds === 0);
         return [
           orgId,
           {
             deliveredSeconds: unknown ? null : deliveredSeconds,
             storedSeconds: null,
-            storedBytes,
+            storedBytes: unlisted ? null : storedBytes,
           },
         ];
       }),
     );
   }
 
-  private async watchedSeconds(
-    guid: string,
-    from: Date,
-    to: Date,
-    deadline: number,
-  ): Promise<number> {
+  private async watchedSeconds(guid: string, from: Date, to: Date, read: Read): Promise<number> {
     const query = new URLSearchParams({
       videoGuid: guid,
       dateFrom: from.toISOString(),
       dateTo: to.toISOString(),
     });
-    const response = await this.throttled(`/statistics?${query}`, {
-      operation: "read usage",
-      deadline,
-    });
+    const response = await this.throttled(`/statistics?${query}`, read);
     if (response.status === 404) {
       return 0;
     }
@@ -289,7 +322,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     const matches = this.pages<Collection>(
       "/collections",
       { search: orgId },
-      { operation: "create upload", deadline: Infinity },
+      { operation: "create upload", deadline: Infinity, givesUp: false },
     );
     for await (const collection of matches) {
       if (collection.name === orgId) {
@@ -328,23 +361,57 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
   }
 
-  private async throttled(path: string, { operation, deadline }: Read): Promise<Response> {
-    for (let retry = 0; ; retry += 1) {
+  private async throttled(path: string, read: Read): Promise<Response> {
+    const { operation, deadline, givesUp } = read;
+    let throttles = 0;
+    let retried = false;
+    for (;;) {
       if (this.now().getTime() >= deadline) {
         throw new DeadlinePassed();
       }
-      const response = await this.request(operation, "GET", path);
-      if (response.status !== 429 || retry === THROTTLE_RETRIES) {
-        return response;
+      let response: Response;
+      try {
+        response = await this.request(operation, "GET", path);
+      } catch (error) {
+        if (!givesUp) {
+          throw error;
+        }
+        if (retried) {
+          throw new ReadFailed(error);
+        }
+        retried = true;
+        await this.pause(RETRY_WAIT_MS, deadline);
+        continue;
       }
-      const after = Number(response.headers.get("Retry-After"));
-      const asked = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** retry;
-      const wait = Math.min(asked, THROTTLE_MAX_WAIT_MS);
-      if (this.now().getTime() + wait >= deadline) {
-        throw new DeadlinePassed();
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(`Bunny Stream answered ${response.status}: ${operation}`);
       }
-      await this.sleep(wait);
+      if (response.status === 429) {
+        if (throttles < THROTTLE_RETRIES) {
+          const after = Number(response.headers.get("Retry-After"));
+          const wait = after > 0 ? after * 1000 : THROTTLE_WAIT_MS * 2 ** throttles;
+          throttles += 1;
+          await this.pause(wait, deadline);
+          continue;
+        }
+      } else if (response.status >= 500 && givesUp && !retried) {
+        retried = true;
+        await this.pause(RETRY_WAIT_MS, deadline);
+        continue;
+      }
+      if (givesUp && (response.status === 429 || response.status >= 500)) {
+        throw new ReadFailed(new Error(`Bunny Stream answered ${response.status}`));
+      }
+      return response;
     }
+  }
+
+  private async pause(asked: number, deadline: number): Promise<void> {
+    const wait = Math.min(asked, THROTTLE_MAX_WAIT_MS);
+    if (this.now().getTime() + wait >= deadline) {
+      throw new DeadlinePassed();
+    }
+    await this.sleep(wait);
   }
 
   private async json<T>(operation: string, path: string, body: unknown): Promise<T> {
