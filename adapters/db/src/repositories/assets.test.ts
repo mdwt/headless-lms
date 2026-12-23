@@ -454,7 +454,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         await video({ ...ready, source: "member", durationSeconds: 60 });
         await video({ ...ready, host: prefixId("mux"), durationSeconds: 60 });
 
-        const usage = await repo.videoUsageByOrg(host);
+        const usage = await repo.videoUsageByOrg(host, "2026-12-23");
 
         expect(usage).toHaveLength(2);
         expect(usage).toEqual(
@@ -465,9 +465,79 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         );
       });
 
+      const noVideo = { orgId: org, videos: 0, storedSeconds: 0, storedBytes: 0 };
+      const undelivered = { deliveredSeconds: null, storedSeconds: null, storedBytes: null };
+
+      it("videoUsageByOrg lists an org whose videos are gone for one more day", async () => {
+        const first = report({ day: "2026-12-22", provider: undelivered });
+        await repo.insertUsageReport(first);
+
+        expect(await repo.videoUsageByOrg(first.host, "2026-12-23")).toEqual([noVideo]);
+        expect(await repo.videoUsageByOrg(first.host, "2026-12-24")).toEqual([]);
+        expect(await repo.videoUsageByOrg(prefixId("mux"), "2026-12-23")).toEqual([]);
+
+        for (const [day, deliveredSeconds] of [
+          ["2026-12-23", null],
+          ["2026-12-25", 0],
+        ] as const) {
+          await repo.insertUsageReport({
+            ...first,
+            ...noVideo,
+            day,
+            provider: { ...undelivered, deliveredSeconds, storedSeconds: 60, storedBytes: 9 },
+          });
+        }
+        expect(await repo.videoUsageByOrg(first.host, "2026-12-24")).toEqual([]);
+        expect(await repo.videoUsageByOrg(first.host, "2026-12-26")).toEqual([]);
+      });
+
+      it("videoUsageByOrg lists an org with delivered seconds in its last report and no video", async () => {
+        const last = report({
+          ...noVideo,
+          day: "2026-12-31",
+          provider: { ...undelivered, deliveredSeconds: 0.5 },
+        });
+        await repo.insertUsageReport(last);
+
+        expect(await repo.videoUsageByOrg(last.host, "2027-01-01")).toEqual([noVideo]);
+      });
+
+      it("videoUsageByOrg lists an org with videos and a last report once, with its videos", async () => {
+        const last = report({ day: "2026-12-22", videos: 9 });
+        await repo.insertUsageReport(last);
+        await video({ host: last.host, status: "ready", size: 5, durationSeconds: 60 });
+
+        expect(await repo.videoUsageByOrg(last.host, "2026-12-23")).toEqual([
+          { orgId: org, videos: 1, storedSeconds: 60, storedBytes: 5 },
+        ]);
+      });
+
+      it("videoUsageByOrg leaves out the orgs already reported for the day on the host", async () => {
+        const host = prefixId("cloudflare");
+        const gone = genId("organization");
+        await pool.query(
+          `insert into organizations (id, name, slug, created_by)
+           select $1, 'Dutch in 90 Days', $1, created_by from organizations where id = $2`,
+          [gone, org],
+        );
+        await video({ host, status: "ready", size: 5 });
+        await video({ host, status: "ready", size: 5, orgId: otherOrg });
+        await repo.insertUsageReport(report({ host, orgId: gone, day: "2026-12-22" }));
+        await repo.insertUsageReport(report({ host, orgId: otherOrg, day: "2026-12-22" }));
+        await repo.insertUsageReport(report({ orgId: otherOrg }));
+        const listed = async () =>
+          (await repo.videoUsageByOrg(host, "2026-12-23")).map(({ orgId }) => orgId).sort();
+
+        expect(await listed()).toEqual([org, otherOrg, gone].sort());
+        await repo.insertUsageReport(report({ host }));
+        expect(await listed()).toEqual([otherOrg, gone].sort());
+        await repo.insertUsageReport(report({ host, orgId: gone }));
+        expect(await listed()).toEqual([otherOrg]);
+      });
+
       it("videoUsageByOrg is one statement", async () => {
         const { repo: recorder, statements } = repoWith();
-        expect(await recorder.videoUsageByOrg("cloudflare")).toEqual([]);
+        expect(await recorder.videoUsageByOrg("cloudflare", "2026-12-23")).toEqual([]);
         expect(statements).toHaveLength(1);
       });
 

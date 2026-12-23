@@ -1,4 +1,18 @@
-import { and, asc, count, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { AssetsRepository, AssetUsageReport, OrgVideoUsage } from "@headless-lms/core/assets";
 import type { Asset, AssetKind, AssetSource, AssetStatus, Logger } from "@headless-lms/core/types";
 import { assets, assetUsageReports } from "../schema/assets.js";
@@ -298,13 +312,13 @@ export class DrizzleAssetsRepository implements AssetsRepository {
     return row ? toAsset(row) : null;
   }
 
-  videoUsageByOrg(host: string): Promise<OrgVideoUsage[]> {
-    return this.db
+  videoUsageByOrg(host: string, day: string): Promise<OrgVideoUsage[]> {
+    const ready = this.db
       .select({
         orgId: assets.orgId,
-        videos: count(),
-        storedSeconds: sql`coalesce(sum(${assets.durationSeconds}), 0)`.mapWith(Number),
-        storedBytes: sql`sum(${assets.size})`.mapWith(Number),
+        videos: count().as("videos"),
+        storedSeconds: sql`sum(${assets.durationSeconds})`.as("stored_seconds"),
+        storedBytes: sql`sum(${assets.size})`.as("stored_bytes"),
       })
       .from(assets)
       .where(
@@ -316,7 +330,43 @@ export class DrizzleAssetsRepository implements AssetsRepository {
         ),
       )
       .groupBy(assets.orgId)
-      .orderBy(asc(assets.orgId));
+      .as("ready");
+    const last = this.db
+      .select({ orgId: assetUsageReports.orgId })
+      .from(assetUsageReports)
+      .where(
+        and(
+          eq(assetUsageReports.host, host),
+          eq(assetUsageReports.day, sql`${day}::date - 1`),
+          or(gt(assetUsageReports.videos, 0), gt(assetUsageReports.providerDeliveredSeconds, 0)),
+        ),
+      )
+      .as("last");
+    const orgId = sql<string>`coalesce(${ready.orgId}, ${last.orgId})`;
+    return this.db
+      .select({
+        orgId,
+        videos: sql`coalesce(${ready.videos}, 0)`.mapWith(Number),
+        storedSeconds: sql`coalesce(${ready.storedSeconds}, 0)`.mapWith(Number),
+        storedBytes: sql`coalesce(${ready.storedBytes}, 0)`.mapWith(Number),
+      })
+      .from(ready)
+      .fullJoin(last, eq(last.orgId, ready.orgId))
+      .where(
+        notExists(
+          this.db
+            .select({ orgId: assetUsageReports.orgId })
+            .from(assetUsageReports)
+            .where(
+              and(
+                eq(assetUsageReports.orgId, orgId),
+                eq(assetUsageReports.host, host),
+                eq(assetUsageReports.day, day),
+              ),
+            ),
+        ),
+      )
+      .orderBy(orgId);
   }
 
   async insertUsageReport(report: AssetUsageReport): Promise<boolean> {

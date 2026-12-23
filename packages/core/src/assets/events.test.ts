@@ -95,6 +95,24 @@ describe('the public shape of an asset event', () => {
     expect(assetEvents.assetUsageReported.publicData.parse(report)).toEqual(report);
   });
 
+  it('refuses a usage report whose day is not YYYY-MM-DD', () => {
+    const report = {
+      orgId: 'org_1',
+      host: 'cloudflare',
+      videos: 1,
+      storedSeconds: 780,
+      storedBytes: 1503238553,
+      provider: { deliveredSeconds: null, storedSeconds: null, storedBytes: null },
+    };
+    const accepted = (day: string) =>
+      assetEvents.assetUsageReported.publicData.safeParse({ ...report, day }).success;
+
+    expect(accepted('2026-12-23')).toBe(true);
+    for (const day of ['23/12/2026', '2026-12-23T00:00:00.000Z', '2026-12-32', '2026-1-2', '']) {
+      expect([day, accepted(day)]).toEqual([day, false]);
+    }
+  });
+
   it('publicRunEvent returns the data of an event stored without them', () => {
     const shown = publicRunEvent({
       type: 'asset.ready',

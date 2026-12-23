@@ -51,7 +51,8 @@ const REFRESHES_IN_FLIGHT = 5;
 const REFRESH_BUDGET_MS = 40_000;
 
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const DAILY_ORG_STRIDE = 2_654_435_761;
+const USAGE_DAY_GRACE_MS = DAY_MS / 2;
+const GOLDEN_RATIO = 0.6180339887498949;
 const NO_PROVIDER_USAGE: VideoUsage = {
   deliveredSeconds: null,
   storedSeconds: null,
@@ -136,15 +137,20 @@ function startOfMinute(at: Date): Date {
   return new Date(Math.floor(at.getTime() / MINUTE_MS) * MINUTE_MS);
 }
 
-function dayBefore(at: Date): UsageDay {
-  const to = new Date(Math.floor(at.getTime() / DAY_MS) * DAY_MS);
+function usageDay(now: Date): UsageDay {
+  const due = now.getTime() - USAGE_DAY_GRACE_MS;
+  const to = new Date(Math.floor(due / DAY_MS) * DAY_MS);
   const from = new Date(to.getTime() - DAY_MS);
   return { day: from.toISOString().slice(0, 10), from, to };
 }
 
-function orderOfDay(orgIds: string[], from: Date): string[] {
-  const first = ((from.getTime() / DAY_MS) * DAILY_ORG_STRIDE) % orgIds.length;
-  return [...orgIds.slice(first), ...orgIds.slice(0, first)];
+export function firstOfDay(count: number, from: Date): number {
+  return Math.floor((((from.getTime() / DAY_MS) * GOLDEN_RATIO) % 1) * count);
+}
+
+function orderOfDay(orgs: OrgVideoUsage[], from: Date): OrgVideoUsage[] {
+  const first = firstOfDay(orgs.length, from);
+  return [...orgs.slice(first), ...orgs.slice(0, first)];
 }
 
 function savedAsFile(type: ContentType | null): boolean {
@@ -742,11 +748,11 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   async reportVideoUsage(now: Date): Promise<{ reported: number; failed: number }> {
-    const period = dayBefore(now);
+    const period = usageDay(now);
     const stored = await Promise.all(
       [...this.hosts.values()].map(async (host) => ({
         host,
-        orgs: await this.repo.videoUsageByOrg(host.id),
+        orgs: orderOfDay(await this.repo.videoUsageByOrg(host.id, period.day), period.from),
       })),
     );
     const used = stored.filter(({ orgs }) => orgs.length > 0);
@@ -790,7 +796,7 @@ export class AssetsServiceImpl implements AssetsService {
     { day, from, to }: UsageDay,
   ): Promise<Record<string, VideoUsage>> {
     try {
-      return (await host.usage?.({ orgIds: orderOfDay(orgIds, from), from, to })) ?? {};
+      return (await host.usage?.({ orgIds, from, to })) ?? {};
     } catch (err) {
       this.logger.error('video usage not read', { host: host.id, day, error: describeError(err) });
       return {};

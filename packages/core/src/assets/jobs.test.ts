@@ -94,6 +94,23 @@ describe('assets jobs', () => {
     expect(orgIds).not.toHaveBeenCalled();
   });
 
+  it('the usage job fails when a report could not be saved', async () => {
+    const jobs = assetsJobs({
+      assets: {
+        removeUnattached: async () => 0,
+        refreshDueVideos,
+        reportVideoUsage: async () => ({ reported: 4, failed: 2 }),
+      },
+      orgs: { orgIds: async () => [] },
+    });
+
+    await expect(
+      jobs
+        .find(({ job }) => job === VIDEOS_REPORT_USAGE_JOB)!
+        .run(null, { id: 'f', startedAt: new Date('2026-12-24T14:00:00Z') }),
+    ).rejects.toThrow('2 video usage reports could not be saved');
+  });
+
   it('the usage job runs daily at 14:00 UTC', () => {
     expect(assetsRecurringJobs).toContainEqual({
       job: 'assets.videos.reportUsage',

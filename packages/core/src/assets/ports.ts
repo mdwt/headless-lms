@@ -122,7 +122,7 @@ export interface AssetsRepository {
     neverAsked: string,
   ): Promise<{ orgId: string; id: string; host: string }[]>;
   findByHostKey(host: string, key: string): Promise<Asset | null>;
-  videoUsageByOrg(host: string): Promise<OrgVideoUsage[]>;
+  videoUsageByOrg(host: string, day: string): Promise<OrgVideoUsage[]>;
   insertUsageReport(report: AssetUsageReport): Promise<boolean>;
 }
 

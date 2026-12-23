@@ -43,7 +43,7 @@ export const assetUsageReportSchema = z
   .object({
     orgId: idSchema,
     host: z.string().trim().min(1),
-    day: z.string().trim().min(1).describe('The UTC day the report is for, as YYYY-MM-DD.'),
+    day: z.iso.date(),
     videos: z.number().int().min(0),
     storedSeconds: z.number().min(0),
     storedBytes: z.number().int().min(0),

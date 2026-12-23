@@ -41,7 +41,10 @@ export function assetsJobs(deps: AssetsJobDeps): ScheduledJob[] {
     {
       job: VIDEOS_REPORT_USAGE_JOB,
       async run(_payload, fire) {
-        await deps.assets.reportVideoUsage(fire.startedAt);
+        const { failed } = await deps.assets.reportVideoUsage(fire.startedAt);
+        if (failed > 0) {
+          throw new Error(`${failed} video usage reports could not be saved`);
+        }
       },
     },
   ];
