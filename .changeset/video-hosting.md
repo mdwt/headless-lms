@@ -14,6 +14,7 @@
 "@headless-lms/video-upload-mux": minor
 "@headless-lms/video-upload-bunny": minor
 "@headless-lms/video-upload-mediaconvert": minor
+"@headless-lms/adapter-workflow-hatchet": patch
 "create-headless-lms": patch
 ---
 

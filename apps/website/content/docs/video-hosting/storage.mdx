@@ -3,7 +3,7 @@ title: Storage
 description: The default video host, which keeps videos as files in object storage.
 ---
 
-`StorageVideoHost`, id `storage`, is the default [video host](/docs/video-hosting). It keeps each video as a file in the deployment's object storage, such as [MinIO](/docs/adapters/storage/minio) or S3.
+`StorageVideoHost`, id `storage`, is the default [video host](/docs/video-hosting). It keeps each video as a file in the deployment's object storage, such as [MinIO](/docs/adapters/storage/minio) or [S3](/docs/adapters/storage/s3). The reference API (`apps/api`) chooses between the two with `STORAGE_ADAPTER`: `minio`, the default, or `s3`.
 
 ## Setup
 
