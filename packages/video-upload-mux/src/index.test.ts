@@ -1,4 +1,12 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  request,
+  type ClientRequest,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { upload, type UploadTicket } from "./index";
@@ -19,6 +27,127 @@ let url: string;
 let requests: Seen[];
 let stored: Buffer;
 let answer: Answer;
+let pieceSize: number;
+
+class HttpXhr {
+  upload: { onprogress: ((event: { loaded: number; total: number }) => void) | null } = {
+    onprogress: null,
+  };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  status = 0;
+  responseText = "";
+  private method = "";
+  private target = "";
+  private headers: Record<string, string> = {};
+  private received: IncomingHttpHeaders = {};
+  private outgoing: ClientRequest | null = null;
+  private aborted = false;
+
+  open(method: string, target: string) {
+    this.method = method;
+    this.target = target;
+  }
+
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+
+  getResponseHeader(name: string) {
+    const value = this.received[name.toLowerCase()];
+    return typeof value === "string" ? value : null;
+  }
+
+  send(body: Blob | null) {
+    void this.transmit(body);
+  }
+
+  abort() {
+    this.aborted = true;
+    this.outgoing?.destroy();
+    this.onabort?.();
+  }
+
+  private async transmit(body: Blob | null) {
+    const data = body ? Buffer.from(await body.arrayBuffer()) : Buffer.alloc(0);
+    if (this.aborted) {
+      return;
+    }
+    const outgoing = request(this.target, {
+      method: this.method,
+      headers: { ...this.headers, "Content-Length": data.length },
+    });
+    this.outgoing = outgoing;
+    const failed = () => {
+      if (!this.aborted) {
+        this.onerror?.();
+      }
+    };
+    outgoing.on("error", failed);
+    outgoing.on("response", (response) => {
+      const parts: Buffer[] = [];
+      response.on("data", (part: Buffer) => parts.push(part));
+      response.on("error", failed);
+      response.on("end", () => {
+        this.status = response.statusCode ?? 0;
+        this.received = response.headers;
+        this.responseText = Buffer.concat(parts).toString();
+        this.onload?.();
+      });
+    });
+    const step = pieceSize || data.length;
+    for (let sent = 0; sent < data.length; sent += step) {
+      const piece = data.subarray(sent, sent + step);
+      outgoing.write(piece);
+      this.upload.onprogress?.({ loaded: sent + piece.length, total: data.length });
+    }
+    outgoing.end();
+  }
+}
+
+const stubXhr = (
+  outcome: (xhr: {
+    status: number;
+    responseText: string;
+    onload: (() => void) | null;
+    onerror: (() => void) | null;
+  }) => void,
+) => {
+  const send = vi.fn();
+  vi.stubGlobal(
+    "XMLHttpRequest",
+    class {
+      upload = {};
+      status = 0;
+      responseText = "";
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      open() {}
+      setRequestHeader() {}
+      getResponseHeader() {
+        return null;
+      }
+      abort() {}
+      send() {
+        send();
+        queueMicrotask(() => outcome(this));
+      }
+    },
+  );
+  return send;
+};
+
+const settleWithTimers = async (result: Promise<unknown>) => {
+  let settled = false;
+  const tracked = result.finally(() => (settled = true));
+  tracked.catch(() => {});
+  while (!settled) {
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+  return tracked;
+};
 
 const incomplete = (res: ServerResponse) => {
   res.statusCode = 308;
@@ -30,7 +159,7 @@ const incomplete = (res: ServerResponse) => {
 
 const accept: Answer = (seen, res) => {
   const chunk = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(seen.range);
-  if (chunk) {
+  if (chunk && Number(chunk[1]) <= stored.length) {
     stored = Buffer.concat([stored.subarray(0, Number(chunk[1])), seen.body]);
   }
   if (stored.length === bytes.length) {
@@ -55,6 +184,18 @@ const once = (match: (seen: Seen) => boolean, act: Answer): Answer => {
 const isChunk = (first: number) => (seen: Seen) => seen.range.startsWith(`bytes ${first}-`);
 const isStatus = (seen: Seen) => seen.range === "bytes */40";
 
+const keep =
+  (count: number, then: Answer): Answer =>
+  (seen, res, req) => {
+    stored = Buffer.concat([stored, seen.body.subarray(0, count)]);
+    return then(seen, res, req);
+  };
+
+const partly: Answer = (_seen, res) => {
+  incomplete(res);
+  return true;
+};
+
 const drop: Answer = (_seen, _res, req) => {
   req.socket.destroy();
   return true;
@@ -75,6 +216,8 @@ beforeEach(async () => {
   requests = [];
   stored = Buffer.alloc(0);
   answer = () => false;
+  pieceSize = 0;
+  vi.stubGlobal("XMLHttpRequest", HttpXhr);
   server = createServer((req, res) => {
     const parts: Buffer[] = [];
     req.on("data", (part: Buffer) => parts.push(part));
@@ -119,17 +262,11 @@ describe("upload to Mux", () => {
   });
 
   it("asks where the upload stands after a failed chunk and resumes after the reported byte", async () => {
-    answer = once(isChunk(16), drop);
+    answer = once(isChunk(16), keep(8, drop));
 
     await upload(file, ticket());
 
-    expect(ranges()).toEqual([
-      "bytes 0-15/40",
-      "bytes 16-31/40",
-      "bytes */40",
-      "bytes 16-31/40",
-      "bytes 32-39/40",
-    ]);
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40", "bytes */40", "bytes 24-39/40"]);
     expect(requests[2]?.body.length).toBe(0);
     expect(stored.equals(bytes)).toBe(true);
   });
@@ -175,26 +312,30 @@ describe("upload to Mux", () => {
 
   it("gives up after five failed attempts in a row", async () => {
     vi.useFakeTimers();
-    const fetchStub = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
-    vi.stubGlobal("fetch", fetchStub);
+    const send = stubXhr((xhr) => xhr.onerror?.());
 
-    const result = expect(upload(file, ticket())).rejects.toThrow("fetch failed");
+    const result = expect(upload(file, ticket())).rejects.toThrow(
+      "The upload to Mux lost its connection",
+    );
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(fetchStub).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(fetchStub).toHaveBeenCalledTimes(3);
+    expect(send).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(3000);
-    expect(fetchStub).toHaveBeenCalledTimes(4);
+    expect(send).toHaveBeenCalledTimes(4);
     await vi.advanceTimersByTimeAsync(5000);
     await result;
-    expect(fetchStub).toHaveBeenCalledTimes(5);
+    expect(send).toHaveBeenCalledTimes(5);
   });
 
   it("rejects with the last answer when the provider keeps failing", async () => {
     vi.useFakeTimers();
-    const fetchStub = vi.fn(async () => new Response("slow down", { status: 429 }));
-    vi.stubGlobal("fetch", fetchStub);
+    const send = stubXhr((xhr) => {
+      xhr.status = 429;
+      xhr.responseText = "slow down";
+      xhr.onload?.();
+    });
 
     const result = expect(upload(file, ticket())).rejects.toThrow(
       "Mux refused the upload (429): slow down",
@@ -202,7 +343,51 @@ describe("upload to Mux", () => {
 
     await vi.advanceTimersByTimeAsync(9000);
     await result;
-    expect(fetchStub).toHaveBeenCalledTimes(5);
+    expect(send).toHaveBeenCalledTimes(5);
+  });
+
+  it("goes on from the byte after the Range of a chunk's own 308", async () => {
+    answer = once(isChunk(16), keep(8, partly));
+
+    await upload(file, ticket());
+
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40", "bytes 24-39/40"]);
+    expect(stored.equals(bytes)).toBe(true);
+  });
+
+  it("goes on from the end of the chunk when a 308 shows no Range", async () => {
+    answer = once(isChunk(0), keep(16, reply(308)));
+
+    await upload(file, ticket());
+
+    expect(ranges()).toEqual(["bytes 0-15/40", "bytes 16-31/40", "bytes 32-39/40"]);
+    expect(stored.equals(bytes)).toBe(true);
+  });
+
+  it("gives up when the stored Range never moves forward", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    answer = reply(308, "", { Range: "bytes=0-7" });
+
+    await expect(settleWithTimers(upload(file, ticket()))).rejects.toThrow(
+      "Mux refused the upload (308): ",
+    );
+    expect(ranges()).toEqual([
+      "bytes 0-15/40",
+      "bytes 8-23/40",
+      ...Array.from({ length: 4 }, () => ["bytes */40", "bytes 8-23/40"]).flat(),
+    ]);
+  });
+
+  it("reports progress within a chunk and never lets it fall after a resume", async () => {
+    pieceSize = 4;
+    answer = once(isChunk(16), keep(4, reply(503)));
+    const onProgress = vi.fn();
+
+    await upload(file, ticket(), { onProgress });
+
+    expect(ranges()).toContain("bytes 20-35/40");
+    expect(onProgress.mock.calls.flat()).toEqual([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+    expect(stored.equals(bytes)).toBe(true);
   });
 
   it("counts failures again from zero once the upload advances", async () => {
@@ -216,15 +401,8 @@ describe("upload to Mux", () => {
       attempts.set(seen.range, attempt);
       return attempt <= 2 && reply(500)(seen, res, req);
     };
-    let settled = false;
 
-    const result = upload(file, ticket()).finally(() => (settled = true));
-    while (!settled) {
-      await new Promise((resolve) => setImmediate(resolve));
-      await vi.advanceTimersByTimeAsync(1000);
-    }
-
-    await result;
+    await settleWithTimers(upload(file, ticket()));
     expect(stored.equals(bytes)).toBe(true);
   });
 
@@ -242,8 +420,7 @@ describe("upload to Mux", () => {
 
   it("stops while waiting to try again", async () => {
     vi.useFakeTimers();
-    const fetchStub = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
-    vi.stubGlobal("fetch", fetchStub);
+    const send = stubXhr((xhr) => xhr.onerror?.());
     const controller = new AbortController();
     const reason = new Error("cancelled");
 
@@ -254,7 +431,7 @@ describe("upload to Mux", () => {
     controller.abort(reason);
 
     await result;
-    expect(fetchStub).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
 

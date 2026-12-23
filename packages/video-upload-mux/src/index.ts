@@ -25,8 +25,49 @@ const wait = (ms: number, signal?: AbortSignal) =>
 
 const storedBytes = (range: string | null) => {
   const last = /-(\d+)$/.exec(range ?? "")?.[1];
-  return last === undefined ? 0 : Number(last) + 1;
+  return last === undefined ? undefined : Number(last) + 1;
 };
+
+interface Answer {
+  status: number;
+  text: string;
+  range: string | null;
+}
+
+const put = (
+  url: string,
+  contentRange: string,
+  body: Blob | null,
+  signal: AbortSignal | undefined,
+  onSent: (bytes: number) => void,
+) =>
+  new Promise<Answer>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    const onAbort = () => {
+      reject(signal?.reason);
+      xhr.abort();
+    };
+    const lost = () => {
+      signal?.removeEventListener("abort", onAbort);
+      reject(new Error("The upload to Mux lost its connection"));
+    };
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Range", contentRange);
+    xhr.upload.onprogress = (event) => onSent(event.loaded);
+    xhr.onload = () => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve({
+        status: xhr.status,
+        text: xhr.responseText,
+        range: xhr.getResponseHeader("Range"),
+      });
+    };
+    xhr.onerror = lost;
+    xhr.onabort = lost;
+    signal?.addEventListener("abort", onAbort, { once: true });
+    xhr.send(body);
+  });
 
 export const upload: VideoUpload = async (file, ticket, opts) => {
   if (ticket.protocol !== "chunked-put") {
@@ -41,47 +82,57 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
   let furthest = 0;
   let failures = 0;
   let lost = false;
+  let reported = 0;
+  const report = (fraction: number) => {
+    if (fraction > reported) {
+      reported = fraction;
+      opts?.onProgress?.(fraction);
+    }
+  };
+  const reportStored = (bytes: number) => {
+    if (bytes < total) {
+      report(bytes / total);
+    }
+  };
 
   for (;;) {
     signal?.throwIfAborted();
     const asking = lost;
-    const end = Math.min(offset + chunkSize, total);
-    let response: Response | undefined;
+    const start = offset;
+    const end = Math.min(start + chunkSize, total);
+    let answer: Answer | undefined;
     let failure: unknown;
     try {
-      response = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Range": asking ? `bytes */${total}` : `bytes ${offset}-${end - 1}/${total}`,
-        },
-        body: asking ? undefined : file.slice(offset, end),
+      answer = await put(
+        uploadUrl,
+        asking ? `bytes */${total}` : `bytes ${start}-${end - 1}/${total}`,
+        asking ? null : file.slice(start, end),
         signal,
-      });
+        (sent) => reportStored(start + sent),
+      );
     } catch (error) {
       signal?.throwIfAborted();
       failure = error;
     }
-    if (response) {
-      const { status } = response;
+    if (answer) {
+      const { status, text, range } = answer;
       if (status === 200 || status === 201) {
         break;
       }
       if (status === 308) {
-        offset = asking ? storedBytes(response.headers.get("Range")) : end;
+        offset = storedBytes(range) ?? (asking ? 0 : end);
+        const moved = asking || offset > start;
         lost = false;
         if (offset > furthest) {
           furthest = offset;
           failures = 0;
-          if (offset < total) {
-            opts?.onProgress?.(offset / total);
-          }
+          reportStored(offset);
         }
-        if (offset < total) {
+        if (moved && offset < total) {
           continue;
         }
       }
-      failure = refusal(status, await response.text().catch(() => ""));
-      signal?.throwIfAborted();
+      failure = refusal(status, text);
       if (status !== 308 && !retryable(status)) {
         throw failure;
       }
@@ -94,5 +145,5 @@ export const upload: VideoUpload = async (file, ticket, opts) => {
     lost = true;
     await wait(delay, signal);
   }
-  opts?.onProgress?.(1);
+  report(1);
 };
