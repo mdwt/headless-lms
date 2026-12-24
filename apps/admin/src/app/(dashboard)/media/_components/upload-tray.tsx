@@ -37,7 +37,7 @@ export function UploadTray({
   isCollapsed: boolean;
   onCollapse: (isCollapsed: boolean) => void;
   onDismiss: (id: string) => void;
-  onWithdraw: (offer: Offer) => void;
+  onWithdraw: (offer: Pick<Offer, "id">) => void;
 }) {
   const [leaving, setLeaving] = useState<Offer | null>(null);
   return (
@@ -71,7 +71,7 @@ export function UploadTray({
         }
         confirmLabel="Dismiss file"
         onConfirm={() => {
-          if (leaving) onWithdraw(leaving);
+          if (leaving) onWithdraw({ id: leaving.id });
           setLeaving(null);
         }}
       />

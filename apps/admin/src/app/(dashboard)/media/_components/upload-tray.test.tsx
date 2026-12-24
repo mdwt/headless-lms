@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { publishHeight } from "@/lib/publish-height";
 
 import type { Offer } from "../attach-upload";
-import type { UploadItem } from "../library-session";
+import { createLibrarySession, type LibraryCalls, type UploadItem } from "../library-session";
 
 import { UploadTray } from "./upload-tray";
 
@@ -255,6 +255,32 @@ describe("a file that waits to be finished", () => {
     await click("Dismiss file");
     expect(withdrawn.mock.calls).toEqual([["o0"]]);
     expect(dialog()).toBeNull();
+  });
+
+  it("is given up alone when another file has taken its place under the question", async () => {
+    const session = createLibrarySession({} as LibraryCalls);
+    const field = "cover-evt_1";
+    const showOffers = () =>
+      act(async () =>
+        root.render(
+          <UploadTray
+            uploads={[]}
+            offers={session.state().offers}
+            isCollapsed={false}
+            onCollapse={() => {}}
+            onDismiss={() => {}}
+            onWithdraw={session.withdraw}
+          />,
+        ),
+      );
+    session.offer(waiting({ field, name: "first.png" }));
+    await showOffers();
+    await click("Dismiss first.png");
+    session.offer(waiting({ id: "o1", field, name: "second.png" }));
+    await showOffers();
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("first.png");
+    await click("Dismiss file");
+    expect(session.state().offers).toMatchObject([{ id: "o1", name: "second.png" }]);
   });
 });
 
