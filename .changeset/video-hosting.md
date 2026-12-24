@@ -27,6 +27,11 @@ What changed on the wire:
 - Asset reads and activity files carry `delivery` (`file` or `hls`).
 - Assets have two new statuses, `processing` and `failed`.
 - A progress report holds at most 100 items, and an item's `asset` at most 128 characters.
+- `POST /api/assets` answers 503 when the video host does not answer. Nothing is registered.
+- A pending library video's `size` is the size declared when it was registered, replaced by the video host's figure when the host reports one. It was 0 while pending.
+- A `ready` video whose link could not be signed has a null `url` and `downloadUrl`. A video whose host has no file to hand out has a null `downloadUrl`.
+- Adding a file to a download, or attaching one to an event, answers 409 when it is a video whose host has no file to save.
+- `getDownload`, `getEvent` and an activity's files leave out a library video whose link could not be signed. A download's and an event's files also leave out a video whose host has no file to hand out.
 
 What changed in the editor contract:
 
@@ -38,6 +43,7 @@ What changed in the editor contract:
 What changed in a project `create-headless-lms` scaffolds:
 
 - `DELIVERY_URL_EXPIRY` must be an integer from 1 to 604800. Any other value stops startup, and the message names the variable.
+- `src/main.ts` calls `container.assets.auditVideoHosts()` before the server starts, and exits with code 1 when a configured video host fails its check.
 
 What changed for an installation with its own container or database adapter:
 
@@ -47,3 +53,14 @@ What changed for an installation with its own container or database adapter:
 - `OrganizationServiceImpl` takes `videos`, the assets service's `LibraryVideos`. Deleting an organization reads its library videos first and schedules the job `assets.videos.remove`, which removes them at their hosts.
 - `AssetsRepository` has thirteen new methods: `libraryVideos`, `hostCounts`, `markChecked`, `startProcessing`, `raisePercent`, `replaceKey`, `markVideoReady`, `markFailed`, `expireUpload`, `dueVideos`, `findByHostKey`, `videoUsageByOrg` and `insertUsageReport`. `delete` returns the deleted asset, or null, in place of a boolean.
 - `ProgressRepository` has three new methods: `findById`, `readMedia` and `saveMedia`.
+- The `Asset` type has six new required fields: `host`, `durationSeconds`, `failureReason`, `processingPercent`, `uploadExpiresAt` and `checkedAt`. A repository of your own must return them.
+- `PendingUpload` is a union on `protocol`. Only the `put` member has `method`.
+- `LibraryAssetReader.libraryAssetsFor` returns a required `downloadable` for each asset, and `LibraryAssetRef` has a required `downloadable`.
+- `AssetLinks` has three new required methods: `video`, `videoDownload` and `downloadableHosts`.
+- `AssetsService` has the new methods `libraryVideos`, `scheduleVideoRemoval`, `auditVideoHosts`, `removeVideos`, `refreshVideo`, `videoNotification`, `refreshDueVideos` and `reportVideoUsage`.
+- `ProgressService` has a new method, `flushVideo`.
+- `ContentQueryPorts`, the ports of `DrizzleContentQueries`, has a required `logger`.
+
+What changed in the Hatchet adapter:
+
+- Every job run through the job task has an execution timeout of 15 minutes. Before, the Hatchet SDK's default applied.
