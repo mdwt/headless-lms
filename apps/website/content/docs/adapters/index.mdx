@@ -67,7 +67,7 @@ The `video` slot holds the [video host](/docs/video-hosting) new course videos g
 `@headless-lms/adapter-video-cloudflare`, `@headless-lms/adapter-video-mux`, `@headless-lms/adapter-video-bunny`
 or `@headless-lms/adapter-video-mediaconvert`, from the package's `/server` entry. The `/client` entry of the same
 package is the upload for a frontend. `videoHosts` holds the other hosts that still have videos. Await
-`container.assets.auditVideoHosts()` before the server listens: it stops a host whose configuration cannot work.
+`container.assets.auditVideoHosts()` before the server listens: it checks each host and throws when its check fails.
 
 A workflow adapter implements two ports: `AutomationEngine`, which runs automations and notification deliveries, and
 `Scheduler`, which runs the jobs the contexts define at a time or on a cron, such as publishing a scheduled post or
