@@ -109,7 +109,7 @@ export async function attachUpload(
     if (!attached) return offerAttach(asset);
     if (isRefusal(attached)) return fail(attached.refused);
     calls.withdraw({ id, field });
-    toast.success(done, { id: field });
+    toast.success(done, { id: field, description: undefined });
   }
 
   function fail(description?: string) {
