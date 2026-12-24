@@ -609,6 +609,16 @@ describe("HatchetAutomationEngine as Scheduler", () => {
     );
   });
 
+  it("gives a job fifteen minutes to run", () => {
+    const fake = fakeHatchetClient();
+    // eslint-disable-next-line no-new -- constructing for its side effect of declaring tasks
+    new HatchetAutomationEngine(fake.client);
+
+    expect(fake.client.task).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "scheduled-job", executionTimeout: "15m" }),
+    );
+  });
+
   it("at schedules a new run with the job and key as metadata when none is pending", async () => {
     const fake = fakeHatchetClient();
     const engine = new HatchetAutomationEngine(fake.client);

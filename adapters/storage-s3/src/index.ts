@@ -47,17 +47,26 @@ export interface S3StorageConfig {
   uploadExpirySeconds: number;
 }
 
+const REQUEST_TIMEOUT_MS = 10_000;
+
+export interface S3StorageDeps {
+  requestTimeoutMs?: number;
+}
+
 export class S3StorageAdapter implements ObjectStorage {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly publicBase: string | null;
   private readonly cloudFront: CloudFrontSigningConfig | null;
+  private readonly requestTimeoutMs: number;
   readonly uploadExpirySeconds: number;
 
   constructor(
     config: S3StorageConfig,
     private readonly logger?: Logger,
+    deps: S3StorageDeps = {},
   ) {
+    this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.client = new S3Client({
       region: config.region,
       ...(config.endpoint ? { endpoint: config.endpoint } : {}),
@@ -128,7 +137,9 @@ export class S3StorageAdapter implements ObjectStorage {
 
   async stat(key: string): Promise<StoredObjectInfo | null> {
     try {
-      const s = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      const s = await this.answered("stat", (abortSignal) =>
+        this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }), { abortSignal }),
+      );
       return {
         key,
         size: s.ContentLength ?? 0,
@@ -143,7 +154,11 @@ export class S3StorageAdapter implements ObjectStorage {
     }
   }
 
-  async list(prefix: string): Promise<StoredObjectInfo[]> {
+  list(prefix: string): Promise<StoredObjectInfo[]> {
+    return this.answered("list", (abortSignal) => this.listAll(prefix, abortSignal));
+  }
+
+  private async listAll(prefix: string, abortSignal: AbortSignal): Promise<StoredObjectInfo[]> {
     const objects: StoredObjectInfo[] = [];
     let token: string | undefined;
     do {
@@ -153,6 +168,7 @@ export class S3StorageAdapter implements ObjectStorage {
           Prefix: prefix,
           ...(token ? { ContinuationToken: token } : {}),
         }),
+        { abortSignal },
       );
       for (const item of page.Contents ?? []) {
         if (!item.Key) {
@@ -203,7 +219,27 @@ export class S3StorageAdapter implements ObjectStorage {
   }
 
   async remove(key: string): Promise<void> {
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+    await this.answered("remove", (abortSignal) =>
+      this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }), { abortSignal }),
+    );
+  }
+
+  private async answered<T>(
+    operation: string,
+    call: (abortSignal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const signal = AbortSignal.timeout(this.requestTimeoutMs);
+    const late = new Promise<never>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+    try {
+      return await Promise.race([call(signal), late]);
+    } catch (error) {
+      if (signal.aborted) {
+        throw new Error(`S3 did not answer in ${this.requestTimeoutMs / 1000} s: ${operation}`);
+      }
+      throw error;
+    }
   }
 }
 

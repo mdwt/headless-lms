@@ -94,6 +94,19 @@ export async function deleteEventAndRedirectAction(eventId: string): Promise<Ref
   redirect("/events");
 }
 
+export async function eventCalendarAction(eventId: string): Promise<{ text: string } | Refusal> {
+  return refusableValue(async () => ({
+    text: await Events.getEventCalendar({ eventId }, await authHeaders()),
+  }));
+}
+
+export async function eventFilesAction(eventId: string): Promise<EventFile[] | Refusal> {
+  return refusableValue(async () => {
+    const event = await Events.getEvent({ eventId }, await authHeaders());
+    return event.files;
+  });
+}
+
 export async function addEventAttendeeAction(
   eventId: string,
   orgUserId: string,

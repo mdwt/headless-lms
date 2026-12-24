@@ -23,7 +23,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { API_URL } from "../api/api-url";
-import { logger } from "@/lib/log";
+import { ApiError } from "../api/http";
+import { UNREACHABLE } from "../api/refusal";
+import { logger } from "../log";
 
 const log = logger.child({ name: "auth" });
 
@@ -36,19 +38,34 @@ export type ServerSession = {
   status: "authenticated" | "no-organization" | "no-active-org";
 };
 
+async function askAuth(path: string, cookie: string): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/auth/${path}`, { headers: { cookie }, cache: "no-store" });
+  } catch (err) {
+    log.error({ err, path }, "session check could not be sent");
+    throw new ApiError(502, UNREACHABLE);
+  }
+  if (res.status === 401) {
+    log.warn({ path }, "session rejected by api");
+    return null;
+  }
+  if (!res.ok) {
+    log.error({ status: res.status, path }, "session check not answered");
+    throw new ApiError(res.status === 429 || res.status >= 500 ? res.status : 502, UNREACHABLE);
+  }
+  return res.json();
+}
+
 export const getServerSession = cache(async (): Promise<ServerSession | null> => {
   const cookie = (await cookies()).toString();
   if (!cookie) return null;
 
-  const [res, orgsRes] = await Promise.all([
-    fetch(`${API_URL}/api/auth/get-session`, { headers: { cookie }, cache: "no-store" }),
-    fetch(`${API_URL}/api/auth/organization/list`, { headers: { cookie }, cache: "no-store" }),
+  const [answer, raw] = await Promise.all([
+    askAuth("get-session", cookie),
+    askAuth("organization/list", cookie),
   ]);
-  if (!res.ok) {
-    log.warn({ status: res.status }, "session rejected by api");
-    return null;
-  }
-  const data = (await res.json()) as {
+  const data = answer as {
     user?: SessionPerson;
     session?: { activeOrganizationId?: string | null };
   } | null;
@@ -59,7 +76,6 @@ export const getServerSession = cache(async (): Promise<ServerSession | null> =>
 
   const activeOrgId = data.session?.activeOrganizationId ?? null;
 
-  const raw: unknown = orgsRes.ok ? await orgsRes.json() : [];
   const organizations: ServerSession["organizations"] = Array.isArray(raw)
     ? raw
         .filter(

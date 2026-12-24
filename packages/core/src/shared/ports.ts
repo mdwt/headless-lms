@@ -26,6 +26,16 @@ import type {
   DeliveryResult,
   PushDevice,
   PushMessage,
+  VideoHost,
+  VideoUploadInput,
+  VideoUploadPlan,
+  HostedVideo,
+  UploadInstruction,
+  VideoStatus,
+  VideoPlayback,
+  VideoNotificationRequest,
+  VideoNotification,
+  VideoUsage,
 } from '../types/index.js';
 import type { Actor } from './actor.js';
 
@@ -57,7 +67,18 @@ export type {
   DeliveryResult,
   PushDevice,
   PushMessage,
+  VideoHost,
+  VideoUploadInput,
+  VideoUploadPlan,
+  HostedVideo,
+  UploadInstruction,
+  VideoStatus,
+  VideoPlayback,
+  VideoNotificationRequest,
+  VideoNotification,
+  VideoUsage,
 };
+export { InvalidVideoNotificationError, VideoUploadRefusedError } from '../types/index.js';
 export {
   InvalidDomainEventError,
   defineEvent,

@@ -48,6 +48,9 @@ function sample(schema: unknown, depth = 0): unknown {
       if (def.format === 'url') {
         return 'https://example.com/hook';
       }
+      if (def.format === 'date') {
+        return '2026-12-23';
+      }
       return 'x'.repeat(minLength(def));
     }
     case 'number':

@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
   useOpenState,
 } from "./dropdown-menu";
+import { fileLink, type LinkedFileNode } from "./file-link";
 import { Toolbar, ToolbarButton, toolbarButtonVariants } from "./toolbar";
 
 export function MediaToolbar({ className, ...props }: ComponentProps<typeof Toolbar>) {
@@ -47,6 +48,7 @@ export function MediaToolbar({ className, ...props }: ComponentProps<typeof Tool
       className={cn(
         "group-data-[readonly=true]/editor:hidden",
         "top-1 right-1 opacity-0 group-hover/media:opacity-100",
+        "pointer-events-none group-hover/media:pointer-events-auto group-has-data-[state=open]/media:pointer-events-auto",
         "group-has-data-[resizing=true]/media:opacity-0 group-has-data-[state=open]/media:opacity-100 group-data-[state=open]/context-menu:opacity-0",
       )}
       variant="media"
@@ -77,7 +79,8 @@ type MediaToolbarVariant = "media" | "default";
 export function MediaToolbarButtons({ variant = "media" }: { variant?: MediaToolbarVariant }) {
   const size = variant === "media" ? "none" : "sm";
   const editor = useEditorRef();
-  const element = useElement<TMediaElement>();
+  const element = useElement<TMediaElement & LinkedFileNode>();
+  const original = element.type === KEYS.img ? null : fileLink(element);
   const state = useMediaControllerState();
   const { MediaControllerDropDownMenuProps: mediaToolbarDropDownMenuProps } =
     useMediaController(state);
@@ -119,10 +122,10 @@ export function MediaToolbarButtons({ variant = "media" }: { variant?: MediaTool
         </ToolbarButton>
       )}
 
-      {element.type !== KEYS.img && (
+      {original && (
         <ToolbarButton
           onClick={() => {
-            window.open(element.url, "_blank");
+            window.open(original, "_blank");
           }}
           size={size}
           tooltip="Original"

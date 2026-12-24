@@ -1,0 +1,48 @@
+---
+title: Storage host
+description: The default video host, which keeps videos as files in object storage.
+---
+
+`StorageVideoHost`, id `storage`, is the default [video host](/docs/video-hosting). It keeps each video as a file in the deployment's object storage, such as [MinIO](/docs/adapters/storage/minio) or [S3](/docs/adapters/storage/s3). The reference API (`apps/api`) chooses between the two with `STORAGE_ADAPTER`: `minio`, the default, or `s3`.
+
+## Setup
+
+There is nothing to set up. The container builds it on whatever adapter fills the `storage` slot, and it is always wired. It is the active host when no video provider is configured, or when `VIDEO_HOST=storage`.
+
+It also holds these videos when another host is active:
+
+- a video registered with `asFile`;
+- a video uploaded for a download or an event.
+
+## What it does
+
+| Port method    | Does                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createUpload` | Presigns a PUT to the file's storage key. The ticket's `protocol` is `put`.                                                                                               |
+| `uploaded`     | Looks up the object. Missing: still waiting for the upload. Present: `ready`, with the stored size and the content type when storage reports one. It reports no duration. |
+| `status`       | The same as `uploaded`.                                                                                                                                                   |
+| `playback`     | A presigned link to the object. `delivery` is `file`.                                                                                                                     |
+| `download`     | A presigned download link that saves the file under its name.                                                                                                             |
+| `remove`       | Removes the object.                                                                                                                                                       |
+
+It has no `notification`, `check` or `usage`.
+
+## Upload and playback
+
+The client sends the whole file to the presigned link with one PUT. A dropped connection starts it again from the first byte. On S3 one PUT takes at most 5 GiB. The storage host does not check the size, so a larger video is registered and S3 then refuses the upload. The upload has to start within `STORAGE_UPLOAD_EXPIRY`, 300 seconds by default.
+
+The video becomes `ready` when the client confirms it. The refresh job does not ask the storage host, so a video whose upload never arrives stays `pending`, and an error from storage is the answer to the confirm request.
+
+The storage host does not encode. A student gets the file that was uploaded, at one bitrate, whatever their connection.
+
+## Downloads
+
+Every video here is downloadable. It can be added to a download or attached to an event.
+
+## Usage
+
+Its videos are counted in [`asset.usage.reported`](/docs/video-hosting#usage-events) with the LMS's figures. The provider figures are null, and the host reports no duration for a video.
+
+## When to move to a provider
+
+Move when students need quality that adapts to their connection, or when the cost of delivering full files grows past what an encoding host costs. The [pricing](/docs/video-hosting/pricing) page compares both with your own numbers. To move, see [changing provider](/docs/video-hosting#changing-provider); videos already in storage keep playing from there.

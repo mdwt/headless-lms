@@ -77,7 +77,7 @@ Decide from permissions, never from a role's key or name. An organization can re
 Responses carry every file's URL in its file fields, so a frontend puts them straight into `src` or `href` and never asks for a file by asset id. There are two kinds of URL:
 
 - **Public images.** A profile photo, the thumbnail of a published course, download, community or event (published or canceled), the cover of a published post, and the cover, background and icon of a space in a published community, is a public storage URL (`STORAGE_PUBLIC_URL`, the CDN or bucket origin). It needs no cookie, is cached for good, and changes when the image changes. Allow that origin wherever your frontend restricts image hosts, such as Next.js `images.remotePatterns`.
-- **Signed storage URLs** for everything else. The read that returns the file has already checked access, so the URL goes straight to storage (or the CDN in front of it) and needs no cookie. It expires; read the item again for a fresh one.
+- **Signed URLs** for everything else. The read that returns the file has already checked access, so the URL goes straight to storage (or the CDN in front of it), or for a hosted video to the video host, and needs no cookie. It expires; read the item again for a fresh one.
 
 | File                                   | Field                                                                                                                                                                                                                                                   | Who gets the URL                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -92,12 +92,20 @@ Responses carry every file's URL in its file fields, so a frontend puts them str
 
 Nobody else gets the URL.
 
+A video in a lesson says in `delivery` how to play its URL: `file` is the file itself, and `hls` is an HLS manifest, which needs an HLS player. `HlsPlayer` below stands for one, such as a component built on hls.js. See [Playback and `delivery`](/docs/video-hosting#playback-and-delivery). To upload a video from a frontend, see [Uploading from a frontend](/docs/video-hosting#uploading-from-a-frontend).
+
 ```tsx
-{course.thumbnailUrl && <img src={course.thumbnailUrl} alt="" />}
-<video src={activity.files[0].url} controls />
-<a href={file.url} download>
-  {file.displayName ?? file.filename}
-</a>
+<>
+  {course.thumbnailUrl && <img src={course.thumbnailUrl} alt="" />}
+  {activity.files[0].delivery === "hls" ? (
+    <HlsPlayer src={activity.files[0].url} />
+  ) : (
+    <video src={activity.files[0].url} controls />
+  )}
+  <a href={file.url} download>
+    {file.displayName ?? file.filename}
+  </a>
+</>
 ```
 
 ### Link lifetimes
@@ -106,7 +114,7 @@ A public image URL never expires. A signed URL is signed when the read is made a
 
 ## Lesson content
 
-A lesson's content is in its activity's `settings.content`, as `{ type, version, config }`. `config` is in the editor's own format: render it with the editor's `Renderer`, passing as `assetUrls` a map from the `assetId` of each of the activity's `files` to its `url`. See [Custom editor](/docs/editor).
+A lesson's content is in its activity's `settings.content`, as `{ type, version, config }`. `config` is in the editor's own format: render it with the editor's `Renderer`, passing as `assetUrls` a map from the `assetId` of each of the activity's `files` to its `{ url, delivery }`. See [Custom editor](/docs/editor).
 
 ## Live chat
 

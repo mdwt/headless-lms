@@ -1,4 +1,4 @@
 {
   "title": "Storage",
-  "pages": ["minio"]
+  "pages": ["minio", "s3"]
 }

@@ -90,6 +90,7 @@ const ACTIVITY: ActivityDetail = {
       assetId: 'ast_video',
       seq: 0,
       url: 'https://signed.test/ast_video',
+      delivery: 'hls',
       filename: 'hello.mp4',
       contentType: 'video/mp4',
       size: 5000,

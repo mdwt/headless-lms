@@ -1,7 +1,8 @@
 // progress — Drizzle repository (implements the core outbound port).
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
+  ProgressMedia,
   ProgressRecord,
   ProgressRepository,
   ProgressTarget,
@@ -12,7 +13,20 @@ import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "../sql/pg-errors.js";
 
-type Row = typeof progressRecords.$inferSelect;
+const RECORD_COLUMNS = {
+  id: progressRecords.id,
+  orgId: progressRecords.orgId,
+  orgUserId: progressRecords.orgUserId,
+  targetType: progressRecords.targetType,
+  targetId: progressRecords.targetId,
+  startedAt: progressRecords.startedAt,
+  position: progressRecords.position,
+  completedAt: progressRecords.completedAt,
+  createdAt: progressRecords.createdAt,
+  updatedAt: progressRecords.updatedAt,
+};
+
+type Row = Pick<typeof progressRecords.$inferSelect, keyof typeof RECORD_COLUMNS>;
 
 function toRecord(row: Row): ProgressRecord {
   return {
@@ -50,13 +64,26 @@ export class DrizzleProgressRepository implements ProgressRepository {
         updatedAt: new Date(record.updatedAt),
       })
       .onConflictDoNothing()
-      .returning();
+      .returning(RECORD_COLUMNS);
+    return row ? toRecord(row) : null;
+  }
+
+  async findById(
+    orgId: string,
+    id: string,
+    opts?: { forUpdate?: boolean },
+  ): Promise<ProgressRecord | null> {
+    const base = this.db
+      .select(RECORD_COLUMNS)
+      .from(progressRecords)
+      .where(and(eq(progressRecords.orgId, orgId), eq(progressRecords.id, id)));
+    const [row] = opts?.forUpdate ? await base.for("update") : await base;
     return row ? toRecord(row) : null;
   }
 
   async findByTarget(orgId: string, target: ProgressTarget): Promise<ProgressRecord | null> {
     const [row] = await this.db
-      .select()
+      .select(RECORD_COLUMNS)
       .from(progressRecords)
       .where(
         and(
@@ -80,7 +107,7 @@ export class DrizzleProgressRepository implements ProgressRepository {
       return [];
     }
     const base = this.db
-      .select()
+      .select(RECORD_COLUMNS)
       .from(progressRecords)
       .where(
         and(
@@ -110,8 +137,23 @@ export class DrizzleProgressRepository implements ProgressRepository {
           : {}),
       })
       .where(and(eq(progressRecords.orgId, orgId), eq(progressRecords.id, id)))
-      .returning();
+      .returning(RECORD_COLUMNS);
     return row ? toRecord(row) : null;
+  }
+
+  async readMedia(orgId: string, id: string): Promise<ProgressMedia> {
+    const [row] = await this.db
+      .select({ media: progressRecords.media })
+      .from(progressRecords)
+      .where(and(eq(progressRecords.orgId, orgId), eq(progressRecords.id, id)));
+    return row?.media ?? {};
+  }
+
+  async saveMedia(orgId: string, id: string, media: ProgressMedia): Promise<void> {
+    await this.db
+      .update(progressRecords)
+      .set({ media, updatedAt: sql`${progressRecords.updatedAt}` })
+      .where(and(eq(progressRecords.orgId, orgId), eq(progressRecords.id, id)));
   }
 }
 translateDbErrors(DrizzleProgressRepository);

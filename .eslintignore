@@ -14,3 +14,4 @@ plugins/content-plate/src/editor/
 plugins/content-plate/src/ui/
 plugins/content-plate/src/hooks/
 plugins/content-plate/src/lib/
+adapters/video-mediaconvert/cloudfront/

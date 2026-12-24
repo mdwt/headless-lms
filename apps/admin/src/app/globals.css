@@ -236,6 +236,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  html {
+    scroll-padding-bottom: var(--upload-tray-room, 0px);
+  }
   ::selection {
     background: color-mix(in srgb, var(--brand) 18%, transparent);
   }

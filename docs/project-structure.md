@@ -15,6 +15,11 @@ packages/
   create-headless-lms/  npm create headless-lms — installation scaffolder
   editor/       @headless-lms/editor — the React-bound activity editor contract
   sdk/          @headless-lms/sdk — client generated off the OpenAPI spec
+  video-upload/              @headless-lms/video-upload — the browser upload interface, types only
+  video-upload-cloudflare/   @headless-lms/video-upload-cloudflare
+  video-upload-mux/          @headless-lms/video-upload-mux
+  video-upload-bunny/        @headless-lms/video-upload-bunny
+  video-upload-mediaconvert/ @headless-lms/video-upload-mediaconvert
 plugins/
   slack/          @headless-lms/plugin-slack — the Slack integration
   content-plate/  @headless-lms/content-plate — the Plate implementation of the editor contract
@@ -24,12 +29,16 @@ adapters/
   auth/              @headless-lms/adapter-auth — Better Auth
   defaults/          @headless-lms/adapter-defaults — in-process event bus + outbox relay, pino
                      logging, inline workflow engine, fetch webhook sender, fail-loud
-                     email/storage/template stubs
+                     email/storage/template stubs, StorageVideoHost
   email-resend/      @headless-lms/adapter-email-resend — EmailSender via Resend
   email-templates/   @headless-lms/adapter-email-templates — TemplateRenderer via React Email
   push/              @headless-lms/adapter-push — PushSender via APNs, FCM and Web Push
   pubsub-postgres/   @headless-lms/adapter-pubsub-postgres — PubSub via Postgres LISTEN/NOTIFY
   storage-minio/     @headless-lms/adapter-storage-minio — ObjectStorage via MinIO/S3
+  video-cloudflare/  @headless-lms/adapter-video-cloudflare — VideoHost via Cloudflare Stream
+  video-mux/         @headless-lms/adapter-video-mux — VideoHost via Mux
+  video-bunny/       @headless-lms/adapter-video-bunny — VideoHost via Bunny Stream
+  video-mediaconvert/ @headless-lms/adapter-video-mediaconvert — VideoHost via AWS MediaConvert
   workflow-hatchet/  @headless-lms/adapter-workflow-hatchet — AutomationEngine and Scheduler via Hatchet
 ```
 
@@ -46,8 +55,8 @@ Everything with a build step builds with **tsdown** (`tsdown.config.ts` per
 workspace). Two shapes:
 
 - **Bundled per entry**, to `dist/` with `.d.ts` — `utils`, `editor`, `plugins/slack`,
-  and the leaf adapters (`email-resend`, `email-templates`, `push`, `storage-minio`,
-  `workflow-hatchet`). The cli bundles to a single bin.
+  the `video-upload*` packages and the leaf adapters (`email-resend`, `email-templates`,
+  `push`, `storage-minio`, `video-*`, `workflow-hatchet`). The cli bundles to a single bin.
 - **Transpiled file-for-file** (`unbundle: true`) — `core`, the three db-backed
   adapters (`db`, `auth`, `defaults`), the server, the api installation and the
   scaffolder's project template (`create-headless-lms/templates`). Core and the
@@ -88,7 +97,7 @@ definitions and the derived types (`entitlements/events.ts` →
 that context's `index.ts`. So an event type comes from
 `@headless-lms/core/entitlements`, not from `/types`.
 
-The deployment-swappable ports (`Logger`, `EmailSender`, `ObjectStorage`) are
+The deployment-swappable ports (`Logger`, `EmailSender`, `ObjectStorage`, `VideoHost`) are
 declared in `types/ports.ts` (`TemplateRenderer` in `types/email-templates.ts`) and
 re-exported by `@headless-lms/core/shared/ports` alongside the ports that only
 exist at runtime (`EventBus`, `OutboxStore`, `OutboxRelay`, `UnitOfWork`,

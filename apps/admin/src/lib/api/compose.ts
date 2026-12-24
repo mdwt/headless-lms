@@ -1,9 +1,13 @@
 /** Small readings of what the API serves, shared by the dashboard screens. */
 
+import type { AssetUrls } from "@headless-lms/editor";
+
 import type { Activity, ActivitySettings, ContentType } from "./types";
 
-export function activityAssetUrls(activity: Pick<Activity, "files">): Record<string, string> {
-  return Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
+export function activityAssetUrls(activity: Pick<Activity, "files">): AssetUrls {
+  return Object.fromEntries(
+    activity.files.map(({ assetId, url, delivery }) => [assetId, { url, delivery }]),
+  );
 }
 
 export function activityPublished(settings: Pick<ActivitySettings, "published">): boolean {

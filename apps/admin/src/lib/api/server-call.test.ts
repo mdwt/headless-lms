@@ -5,13 +5,21 @@ const incoming = vi.hoisted(() => ({
   cookie: "better-auth.session_token=abc",
 }));
 
+const sdk = vi.hoisted(() => ({
+  onError: (_error: unknown, _response?: Response): unknown => undefined,
+}));
+
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ toString: () => incoming.cookie }),
   headers: async () => incoming.headers,
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("@headless-lms/sdk", () => ({ configureSdk: vi.fn() }));
+vi.mock("@headless-lms/sdk", () => ({
+  configureSdk: (config: { onError: typeof sdk.onError }) => {
+    sdk.onError = config.onError;
+  },
+}));
 vi.mock("../auth/server-session", () => ({
   requireOrgSession: async () => ({ status: "authenticated" }),
 }));
@@ -53,5 +61,23 @@ describe("authHeaders", () => {
     const { headers } = await authHeaders();
     expect(headers.origin).toBeUndefined();
     expect(JSON.stringify(headers)).not.toContain("localhost");
+  });
+});
+
+describe("a failed API call", () => {
+  it("that got no answer reads as an API that cannot be reached", () => {
+    expect(sdk.onError(new TypeError("fetch failed"))).toMatchObject({
+      status: 502,
+      message: "We couldn't reach the server. Try again in a moment.",
+    });
+  });
+
+  it("that was answered keeps the API's status and message", () => {
+    const answer = new Response(null, { status: 409 });
+    expect(sdk.onError({ error: "conflict", message: "Taken" }, answer)).toMatchObject({
+      status: 409,
+      message: "Taken",
+      code: "conflict",
+    });
   });
 });

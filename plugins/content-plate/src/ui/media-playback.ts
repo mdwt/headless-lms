@@ -1,5 +1,5 @@
-// Pure playback logic for the video island: resume choreography and
-// source typing. Free of React and Vidstack so it unit-tests in plain node.
+// Playback logic for the video island: resume choreography, source typing and
+// the hls.js loader. Free of React and Vidstack so it unit-tests in plain node.
 
 export interface ResumeState {
   /** First-load resume consumed. */
@@ -63,4 +63,34 @@ const VIDEO_MIME: Record<string, VideoMime> = {
 export function videoMimeType(name: string | undefined): VideoMime {
   const ext = name?.split(".").pop()?.toLowerCase() ?? "";
   return VIDEO_MIME[ext] ?? "video/mp4";
+}
+
+export function videoSource(
+  url: string,
+  name: string | undefined,
+  delivery: "file" | "hls" | undefined,
+): { src: string; type: VideoMime | "application/x-mpegurl" } {
+  return { src: url, type: delivery === "hls" ? "application/x-mpegurl" : videoMimeType(name) };
+}
+
+function isHlsProvider(provider: unknown): provider is { type: "hls"; library?: unknown } {
+  return (
+    typeof provider === "object" &&
+    provider !== null &&
+    "type" in provider &&
+    provider.type === "hls"
+  );
+}
+
+export type HlsLibrary = typeof import("hls.js").default;
+
+export async function loadHlsLibrary(): Promise<HlsLibrary> {
+  const { default: library } = await import("hls.js");
+  return library;
+}
+
+export function configureHls(provider: unknown, library: HlsLibrary): void {
+  if (isHlsProvider(provider)) {
+    provider.library = library;
+  }
 }

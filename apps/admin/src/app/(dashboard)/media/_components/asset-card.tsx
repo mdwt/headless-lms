@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Copy, FileText, Film, ImageIcon, Loader2, Trash2 } from "lucide-react";
+import { CircleAlert, Copy, FileText, Film, ImageIcon, Loader2, Trash2 } from "lucide-react";
 
 import type { Asset } from "@/lib/api/types";
 import { formatBytes } from "@/lib/format";
@@ -9,16 +9,15 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+import { isSelectable, isVideo, showsFrame, statusText } from "../asset-state";
+
 function isImage(a: Asset) {
   return a.contentType.startsWith("image/");
-}
-function isVideo(a: Asset) {
-  return a.contentType.startsWith("video/");
 }
 
 function kindMeta(a: Asset): { label: string; icon: ReactNode } {
   if (isImage(a)) return { label: "Image", icon: <ImageIcon /> };
-  if (isVideo(a) || a.kind === "video") return { label: "Video", icon: <Film /> };
+  if (isVideo(a)) return { label: "Video", icon: <Film /> };
   return { label: "File", icon: <FileText /> };
 }
 
@@ -32,12 +31,14 @@ function kindMeta(a: Asset): { label: string; icon: ReactNode } {
  */
 export function AssetCard({
   asset,
+  wasSent,
   onPreview,
   onCopyLink,
   onDelete,
   onSelect,
 }: {
   asset: Asset;
+  wasSent?: boolean;
   onPreview?: (asset: Asset) => void;
   onCopyLink?: (asset: Asset) => void;
   onDelete?: (asset: Asset) => void;
@@ -47,27 +48,33 @@ export function AssetCard({
   const url = asset.url;
 
   const meta = kindMeta(asset);
-  const pending = asset.status === "pending";
+  const selectable = isSelectable(asset);
+  const status = statusText(asset, wasSent);
+  const failed = asset.status === "failed";
 
   return (
     <div className="group relative flex flex-col">
       <button
         type="button"
         onClick={() => (onSelect ?? onPreview)?.(asset)}
-        disabled={selecting && pending}
-        className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-surface-2 outline-1 -outline-offset-1 outline-ink/5 transition-colors hover:outline-ink/10 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed"
+        disabled={selecting && !selectable}
+        className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-surface-2 outline-1 -outline-offset-1 outline-ink/5 transition-colors enabled:hover:outline-ink/10 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
         aria-label={`${selecting ? "Select" : "Preview"} ${asset.filename}`}
       >
-        {pending ? (
+        {asset.status === "processing" ? (
           <span className="absolute inset-0 grid place-items-center text-ink-4">
             <Loader2 className="size-5 animate-spin" />
+          </span>
+        ) : failed ? (
+          <span className="absolute inset-0 grid place-items-center text-danger">
+            <CircleAlert className="size-5" />
           </span>
         ) : isImage(asset) && url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt="" className="size-full object-cover" />
-        ) : isVideo(asset) && url ? (
+        ) : showsFrame(asset) && url ? (
           <video src={url} preload="metadata" muted className="size-full object-cover" />
-        ) : isImage(asset) ? (
+        ) : isImage(asset) && asset.status === "ready" ? (
           <span className="skeleton absolute inset-0" />
         ) : (
           <span className="absolute inset-0 grid place-items-center text-ink-4">
@@ -76,14 +83,19 @@ export function AssetCard({
         )}
 
         {/* hover scrim + actions */}
-        <span className="pointer-events-none absolute inset-0 bg-ink/0 transition-colors group-hover:bg-ink/10" />
+        <span
+          className={cn(
+            "pointer-events-none absolute inset-0 bg-ink/0 transition-colors",
+            (selectable || !selecting) && "group-hover:bg-ink/10",
+          )}
+        />
       </button>
 
       {/* floating actions */}
       {!selecting && (onCopyLink || onDelete) && (
         <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
           {onCopyLink && (
-            <CardAction label="Copy link" onClick={() => onCopyLink(asset)} disabled={pending}>
+            <CardAction label="Copy link" onClick={() => onCopyLink(asset)} disabled={!selectable}>
               <Copy />
             </CardAction>
           )}
@@ -100,7 +112,15 @@ export function AssetCard({
           <p className="truncate text-sm font-medium text-ink" title={asset.filename}>
             {asset.filename}
           </p>
-          <p className="text-xs text-ink-4">{pending ? "Processing…" : formatBytes(asset.size)}</p>
+          <p
+            className={cn(
+              "text-xs tabular-nums",
+              failed ? "line-clamp-2 text-danger" : status ? "text-ink-3" : "text-ink-4",
+            )}
+            title={failed ? (status ?? undefined) : undefined}
+          >
+            {status ?? formatBytes(asset.size)}
+          </p>
         </div>
         <Badge variant="neutral" className="shrink-0 pl-1.5 [&>svg]:text-ink-4">
           {meta.icon}

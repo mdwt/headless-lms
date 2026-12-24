@@ -2,13 +2,17 @@
 
 // Host-provided uploads. The app embedding the editor supplies an
 // `UploadHandler` wired to its own media API (for the LMS admin:
-// POST /api/assets → presigned PUT to storage → POST /api/assets/:id/confirm).
+// POST /api/assets → the bytes sent as the returned ticket says →
+// POST /api/assets/:id/confirm).
 // Media components consume it through `useUploadFile`. Without a handler the file is
 // kept as a local object URL so the editor still works in demos — but nothing
 // is persisted.
 
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+
+import type { EditorMediaKind } from "@headless-lms/editor";
+
+import { IDLE_UPLOAD, runUpload, type UploadCallbacks, type UploadRun } from "../lib/run-upload";
 
 export interface UploadedFile {
   /** Host-side asset id (empty for local object-URL fallbacks). */
@@ -17,11 +21,19 @@ export interface UploadedFile {
   size: number;
   type: string;
   url: string;
+  delivery: "file" | "hls";
 }
+
+export type UploadStage = "uploading" | "processing";
 
 export type UploadHandler = (
   file: File,
-  opts: { onProgress: (fraction: number) => void },
+  opts: {
+    kind: EditorMediaKind;
+    onProgress: (fraction: number) => void;
+    onStage: (stage: UploadStage, percent?: number | null) => void;
+    signal: AbortSignal;
+  },
 ) => Promise<UploadedFile>;
 
 const UploadContext = createContext<UploadHandler | null>(null);
@@ -36,69 +48,19 @@ export function UploadProvider({
   return <UploadContext.Provider value={uploadFile}>{children}</UploadContext.Provider>;
 }
 
-interface UseUploadFileProps {
-  onUploadComplete?: (file: UploadedFile) => void;
-  onUploadError?: (error: unknown) => void;
-}
-
-export function useUploadFile({ onUploadComplete, onUploadError }: UseUploadFileProps = {}) {
+export function useUploadFile(callbacks: UploadCallbacks = {}) {
   const handler = useContext(UploadContext);
-  const [uploadedFile, setUploadedFile] = useState<UploadedFile>();
-  const [uploadingFile, setUploadingFile] = useState<File>();
-  const [progress, setProgress] = useState<number>(0);
-  const [isUploading, setIsUploading] = useState(false);
+  const [upload, setUpload] = useState<UploadRun>(IDLE_UPLOAD);
+  const running = useRef<AbortController | null>(null);
 
-  async function uploadFile(file: File) {
-    setIsUploading(true);
-    setUploadingFile(file);
-
-    try {
-      let result: UploadedFile;
-
-      if (handler) {
-        result = await handler(file, {
-          onProgress: (fraction) => setProgress(Math.min(Math.round(fraction * 100), 100)),
-        });
-      } else {
-        // No host uploader configured — keep the file locally so the editor
-        // stays usable, but warn: the media won't survive a reload.
-        toast.warning("Uploads are not configured; this file is not persisted.");
-        result = {
-          id: "",
-          name: file.name,
-          size: file.size,
-          type: file.type,
-          url: URL.createObjectURL(file),
-        };
-        setProgress(100);
-      }
-
-      setUploadedFile(result);
-      onUploadComplete?.(result);
-
-      return result;
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-      onUploadError?.(error);
-      return undefined;
-    } finally {
-      setProgress(0);
-      setIsUploading(false);
-      setUploadingFile(undefined);
-    }
+  function uploadFile(file: File, kind: EditorMediaKind) {
+    const patch = (change: Partial<UploadRun>) =>
+      setUpload((current) => ({ ...current, ...change }));
+    running.current = new AbortController();
+    return runUpload(file, kind, handler, patch, callbacks, running.current.signal);
   }
 
-  return {
-    isUploading,
-    progress,
-    uploadedFile,
-    uploadFile,
-    uploadingFile,
-  };
-}
+  const stopUpload = useCallback(() => running.current?.abort(), []);
 
-export function getErrorMessage(err: unknown) {
-  if (err instanceof Error && err.message.length > 0) return err.message;
-
-  return "Something went wrong, please try again later.";
+  return { ...upload, uploadFile, stopUpload };
 }
