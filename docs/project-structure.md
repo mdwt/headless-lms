@@ -15,11 +15,7 @@ packages/
   create-headless-lms/  npm create headless-lms — installation scaffolder
   editor/       @headless-lms/editor — the React-bound activity editor contract
   sdk/          @headless-lms/sdk — client generated off the OpenAPI spec
-  video-upload/              @headless-lms/video-upload — the browser upload interface, types only
-  video-upload-cloudflare/   @headless-lms/video-upload-cloudflare
-  video-upload-mux/          @headless-lms/video-upload-mux
-  video-upload-bunny/        @headless-lms/video-upload-bunny
-  video-upload-mediaconvert/ @headless-lms/video-upload-mediaconvert
+  video-upload/ @headless-lms/video-upload — the browser upload interface, types only
 plugins/
   slack/          @headless-lms/plugin-slack — the Slack integration
   content-plate/  @headless-lms/content-plate — the Plate implementation of the editor contract
@@ -35,10 +31,10 @@ adapters/
   push/              @headless-lms/adapter-push — PushSender via APNs, FCM and Web Push
   pubsub-postgres/   @headless-lms/adapter-pubsub-postgres — PubSub via Postgres LISTEN/NOTIFY
   storage-minio/     @headless-lms/adapter-storage-minio — ObjectStorage via MinIO/S3
-  video-cloudflare/  @headless-lms/adapter-video-cloudflare — VideoHost via Cloudflare Stream
-  video-mux/         @headless-lms/adapter-video-mux — VideoHost via Mux
-  video-bunny/       @headless-lms/adapter-video-bunny — VideoHost via Bunny Stream
-  video-mediaconvert/ @headless-lms/adapter-video-mediaconvert — VideoHost via AWS MediaConvert
+  video-cloudflare/  @headless-lms/adapter-video-cloudflare — Cloudflare Stream: /server is the VideoHost, /client the browser upload
+  video-mux/         @headless-lms/adapter-video-mux — Mux: /server is the VideoHost, /client the browser upload
+  video-bunny/       @headless-lms/adapter-video-bunny — Bunny Stream: /server is the VideoHost, /client the browser upload
+  video-mediaconvert/ @headless-lms/adapter-video-mediaconvert — AWS MediaConvert: /server is the VideoHost, /client the browser upload
   workflow-hatchet/  @headless-lms/adapter-workflow-hatchet — AutomationEngine and Scheduler via Hatchet
 ```
 
@@ -55,7 +51,7 @@ Everything with a build step builds with **tsdown** (`tsdown.config.ts` per
 workspace). Two shapes:
 
 - **Bundled per entry**, to `dist/` with `.d.ts` — `utils`, `editor`, `plugins/slack`,
-  the `video-upload*` packages and the leaf adapters (`email-resend`, `email-templates`,
+  `video-upload` and the leaf adapters (`email-resend`, `email-templates`,
   `push`, `storage-minio`, `video-*`, `workflow-hatchet`). The cli bundles to a single bin.
 - **Transpiled file-for-file** (`unbundle: true`) — `core`, the three db-backed
   adapters (`db`, `auth`, `defaults`), the server, the api installation and the

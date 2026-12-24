@@ -120,7 +120,7 @@ const put = (
 export const upload: VideoUpload = async (file, ticket, opts) => {
   if (ticket.protocol !== "chunked-put") {
     throw unsupported(
-      `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+      `@headless-lms/adapter-video-mux/client uploads with "chunked-put" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     );
   }
   const { uploadUrl, chunkSize } = ticket;

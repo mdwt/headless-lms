@@ -3,7 +3,7 @@ title: Mux
 description: Upload, encode and play course videos on Mux.
 ---
 
-[Mux](https://www.mux.com), host id `mux`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it. The server side is `@headless-lms/adapter-video-mux`, and a frontend uploads with `@headless-lms/video-upload-mux`.
+[Mux](https://www.mux.com), host id `mux`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it. One package holds both sides: the server uses `@headless-lms/adapter-video-mux/server`, and a frontend uploads with `@headless-lms/adapter-video-mux/client`.
 
 ## How it works
 
@@ -46,7 +46,7 @@ pnpm add @headless-lms/adapter-video-mux
 Read the config in `config.ts`:
 
 ```ts title="config.ts"
-import type { MuxConfig } from "@headless-lms/adapter-video-mux";
+import type { MuxConfig } from "@headless-lms/adapter-video-mux/server";
 
 export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig | undefined {
   const required = ["MUX_TOKEN_ID", "MUX_TOKEN_SECRET", "MUX_SIGNING_KEY_ID", "MUX_SIGNING_KEY"];
@@ -72,7 +72,7 @@ export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig |
 In `main.ts`, add the imports and load the config above the call to `createContainer`:
 
 ```ts title="main.ts"
-import { MuxVideoHost } from "@headless-lms/adapter-video-mux";
+import { MuxVideoHost } from "@headless-lms/adapter-video-mux/server";
 import { loadMuxConfig } from "./config.js";
 
 const mux = loadMuxConfig();
@@ -117,14 +117,16 @@ In the Mux dashboard, add your API's route `POST /api/video-hosts/mux/notificati
 
 ## Upload from a frontend
 
+The browser side is the `/client` entry of the same package. Install it in the frontend's project:
+
 ```sh
-pnpm add @headless-lms/video-upload-mux
+pnpm add @headless-lms/adapter-video-mux
 ```
 
 Send a ticket whose `protocol` is `put` with your own PUT: images, documents, `asFile` videos and videos for a download or an event get one on every deployment. Give only the other tickets to `upload`. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
 
 ```ts
-import { upload } from "@headless-lms/video-upload-mux";
+import { upload } from "@headless-lms/adapter-video-mux/client";
 
 if (ticket.protocol === "put") {
   const response = await fetch(ticket.uploadUrl, {
@@ -142,20 +144,20 @@ if (ticket.protocol === "put") {
 
 A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
-After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`. While the answer is still `pending`, call confirm again: only a confirm asks the provider.
 
 ### The admin app in the repository
 
-The admin app (`apps/admin`) is built for Cloudflare Stream, and its upload package refuses a Mux ticket before it sends a byte. Until you change it, every video for Mux fails: the app deletes the asset it registered and tells the author that it is built for another video provider than the server uses, that uploading the file again will not help, and to tell the person who runs the site. Files with a `put` ticket upload as before.
+The admin app (`apps/admin`) is built for Cloudflare Stream, and its `upload` refuses a Mux ticket before it sends a byte. Until you change it, every video for Mux fails: the app deletes the asset it registered and tells the author that it is built for another video provider than the server uses, that uploading the file again will not help, and to tell the person who runs the site. Files with a `put` ticket upload as before.
 
-One module imports the package. In these files under `apps/admin`, replace `@headless-lms/video-upload-cloudflare` with `@headless-lms/video-upload-mux`:
+One module imports the package. In these files under `apps/admin`, replace `@headless-lms/adapter-video-cloudflare` with `@headless-lms/adapter-video-mux`:
 
-| File                                                  | What to change                                                                                                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package.json`                                        | The dependency. Keep the version, `workspace:*`. Leave `@headless-lms/video-upload`, which holds the types.                                         |
-| `src/app/(dashboard)/media/upload-to-storage.ts`      | The import of `upload`.                                                                                                                             |
-| `next.config.ts`                                      | The entry in `transpilePackages`. In the repository the package is TypeScript source, and Next.js compiles the source of the packages listed there. |
-| `src/app/(dashboard)/media/upload-to-storage.test.ts` | The package that `vi.mock` replaces.                                                                                                                |
+| File                                                  | What to change                                                                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                                        | The dependency. Keep the version, `workspace:*`. Leave `@headless-lms/video-upload`, which holds the types.                                                 |
+| `src/app/(dashboard)/media/upload-to-storage.ts`      | The import of `upload`, from the `/client` entry.                                                                                                           |
+| `next.config.ts`                                      | The entry in `transpilePackages`. In the repository the `/client` entry is TypeScript source, and Next.js compiles the source of the packages listed there. |
+| `src/app/(dashboard)/media/upload-to-storage.test.ts` | The `/client` entry that `vi.mock` replaces.                                                                                                                |
 
 Then run `pnpm install` and build the app again.
 
@@ -164,7 +166,7 @@ Then run `pnpm install` and build the app again.
 - **No percent.** Mux reports no encoding percent, so a video on this host raises no `asset.processing.progressed` event.
 - **No stored size.** The asset keeps the size declared when the upload was registered.
 - **Link lifetime.** Mux says a playback token should expire later than now plus the length of the video. Links live for `DELIVERY_URL_EXPIRY`, six hours by default. A shorter value than your longest video breaks its playback.
-- **Resuming.** After a failed chunk the upload package reads how much Mux holds from the `Range` header of Mux's answer and goes on from there. A browser shows that header to a page only when Mux's answer exposes it, and there is nothing for you to set. Whether Mux exposes it has not been checked against a real account. Where it is not shown, the package starts again from the first byte after a failed chunk.
+- **Resuming.** After a failed chunk `upload` reads how much Mux holds from the `Range` header of Mux's answer and goes on from there. A browser shows that header to a page only when Mux's answer exposes it, and there is nothing for you to set. Whether Mux exposes it has not been checked against a real account. Where it is not shown, `upload` starts again from the first byte after a failed chunk.
 - **Usage window.** Mux serves delivery usage up to twelve hours before the request and no later. The daily run at 14:00 UTC reports the day before.
 - **Usage run time.** The run reads the account's delivery usage page by page and has 10 minutes. When the last page is not read in that time, the run has no Mux figure for any organization, because every sum would be partial.
 - **Usage permission.** Reading delivery usage with a token that has only Mux Video read and write has not been tried against a real Mux account. A refusal shows in the API's log, and `provider.deliveredSeconds` is null.

@@ -1,9 +1,9 @@
 ---
 "@headless-lms/video-upload": minor
-"@headless-lms/video-upload-cloudflare": minor
-"@headless-lms/video-upload-mux": minor
-"@headless-lms/video-upload-bunny": minor
-"@headless-lms/video-upload-mediaconvert": minor
+"@headless-lms/adapter-video-cloudflare": minor
+"@headless-lms/adapter-video-mux": minor
+"@headless-lms/adapter-video-bunny": minor
+"@headless-lms/adapter-video-mediaconvert": minor
 "@headless-lms/editor": minor
 ---
 

@@ -447,6 +447,46 @@ module.exports = {
       },
     },
     {
+      files: ["adapters/video-*/src/client/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              {
+                group: ["@headless-lms/*", "!@headless-lms/video-upload", "@aws-sdk/*", "node:*"],
+                message: "the client entry runs in a browser; it imports no server code",
+              },
+              {
+                group: ["**/server/**"],
+                message: "the client entry never imports the server entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["adapters/video-*/src/server/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              ...ADAPTER_RESTRICTED_IMPORTS.patterns,
+              {
+                group: ["**/client/**"],
+                message: "the server entry never imports the client entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: [`${REPOSITORIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
       rules: {

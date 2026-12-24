@@ -3,7 +3,7 @@ title: Bunny Stream
 description: Upload, encode and play course videos on Bunny Stream.
 ---
 
-[Bunny Stream](https://bunny.net/stream/), host id `bunny`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it from your library's pull zone. The server side is `@headless-lms/adapter-video-bunny`, and a frontend uploads with `@headless-lms/video-upload-bunny`.
+[Bunny Stream](https://bunny.net/stream/), host id `bunny`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it from your library's pull zone. One package holds both sides: the server uses `@headless-lms/adapter-video-bunny/server`, and a frontend uploads with `@headless-lms/adapter-video-bunny/client`.
 
 ## How it works
 
@@ -20,15 +20,15 @@ Each organization's videos sit in a collection named for the organization id, an
 
 ## Configure the server
 
-| Variable                     | Required | What it is                                                                           |
-| ---------------------------- | -------- | ------------------------------------------------------------------------------------ |
-| `BUNNY_STREAM_LIBRARY_ID`    | Yes      | The id of the video library.                                                         |
-| `BUNNY_STREAM_API_KEY`       | Yes      | The library's API key.                                                               |
-| `BUNNY_STREAM_CDN_HOSTNAME`  | Yes      | The library's pull zone hostname, such as `vz-abc123.b-cdn.net`.                     |
-| `BUNNY_STREAM_TOKEN_KEY`     | Yes      | The URL Token Authentication Key of the pull zone, not of the library.               |
-| `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                   |
-| `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications. |
-| `BUNNY_STREAM_API_URL`       | No       | The API address. Default `https://video.bunnycdn.com`.                               |
+| Variable                     | Required | What it is                                                                                  |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `BUNNY_STREAM_LIBRARY_ID`    | Yes      | The id of the video library.                                                                |
+| `BUNNY_STREAM_API_KEY`       | Yes      | The library's API key.                                                                      |
+| `BUNNY_STREAM_CDN_HOSTNAME`  | Yes      | The library's pull zone hostname, such as `vz-abc123.b-cdn.net`.                            |
+| `BUNNY_STREAM_TOKEN_KEY`     | Yes      | The URL Token Authentication Key of the pull zone, not of the library.                      |
+| `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                          |
+| `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications.        |
+| `BUNNY_STREAM_API_URL`       | No       | The API address, which browsers also send uploads to. Default `https://video.bunnycdn.com`. |
 
 Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
@@ -45,7 +45,7 @@ pnpm add @headless-lms/adapter-video-bunny
 Read the config in `config.ts`:
 
 ```ts title="config.ts"
-import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny";
+import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny/server";
 
 export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
   const names = [
@@ -78,7 +78,7 @@ export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
 In `main.ts`, add the imports and load the config above the call to `createContainer`:
 
 ```ts title="main.ts"
-import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny";
+import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny/server";
 import { loadBunnyStreamConfig } from "./config.js";
 
 const bunny = loadBunnyStreamConfig();
@@ -116,14 +116,16 @@ Set the library's webhook URL to your API's route `POST /api/video-hosts/bunny/n
 
 ## Upload from a frontend
 
+The browser side is the `/client` entry of the same package. Install it in the frontend's project:
+
 ```sh
-pnpm add @headless-lms/video-upload-bunny
+pnpm add @headless-lms/adapter-video-bunny
 ```
 
 Send a ticket whose `protocol` is `put` with your own PUT: images, documents, `asFile` videos and videos for a download or an event get one on every deployment. Give only the other tickets to `upload`. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
 
 ```ts
-import { upload } from "@headless-lms/video-upload-bunny";
+import { upload } from "@headless-lms/adapter-video-bunny/client";
 
 if (ticket.protocol === "put") {
   const response = await fetch(ticket.uploadUrl, {
@@ -141,20 +143,20 @@ if (ticket.protocol === "put") {
 
 A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
-After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`. While the answer is still `pending`, call confirm again: only a confirm asks the provider.
 
 ### The admin app in the repository
 
-The admin app (`apps/admin`) is built for Cloudflare Stream, and its upload package refuses a Bunny Stream ticket before it sends a byte. Until you change it, every video for Bunny Stream fails: the app deletes the asset it registered and tells the author that it is built for another video provider than the server uses, that uploading the file again will not help, and to tell the person who runs the site. Files with a `put` ticket upload as before.
+The admin app (`apps/admin`) is built for Cloudflare Stream, and its `upload` refuses a Bunny Stream ticket before it sends a byte. Until you change it, every video for Bunny Stream fails: the app deletes the asset it registered and tells the author that it is built for another video provider than the server uses, that uploading the file again will not help, and to tell the person who runs the site. Files with a `put` ticket upload as before.
 
-One module imports the package. In these files under `apps/admin`, replace `@headless-lms/video-upload-cloudflare` with `@headless-lms/video-upload-bunny`:
+One module imports the package. In these files under `apps/admin`, replace `@headless-lms/adapter-video-cloudflare` with `@headless-lms/adapter-video-bunny`:
 
-| File                                                  | What to change                                                                                                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package.json`                                        | The dependency. Keep the version, `workspace:*`. Leave `@headless-lms/video-upload`, which holds the types.                                         |
-| `src/app/(dashboard)/media/upload-to-storage.ts`      | The import of `upload`.                                                                                                                             |
-| `next.config.ts`                                      | The entry in `transpilePackages`. In the repository the package is TypeScript source, and Next.js compiles the source of the packages listed there. |
-| `src/app/(dashboard)/media/upload-to-storage.test.ts` | The package that `vi.mock` replaces.                                                                                                                |
+| File                                                  | What to change                                                                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                                        | The dependency. Keep the version, `workspace:*`. Leave `@headless-lms/video-upload`, which holds the types.                                                 |
+| `src/app/(dashboard)/media/upload-to-storage.ts`      | The import of `upload`, from the `/client` entry.                                                                                                           |
+| `next.config.ts`                                      | The entry in `transpilePackages`. In the repository the `/client` entry is TypeScript source, and Next.js compiles the source of the packages listed there. |
+| `src/app/(dashboard)/media/upload-to-storage.test.ts` | The `/client` entry that `vi.mock` replaces.                                                                                                                |
 
 Then run `pnpm install` and build the app again.
 

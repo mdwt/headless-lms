@@ -14,10 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HARNESS = join(ROOT, "e2e/video/harness");
 const VIEWER_REQUEST = join(ROOT, "adapters/video-mediaconvert/cloudfront/viewer-request.js");
-const TUS_BROWSER_BUILD = join(
-  ROOT,
-  "packages/video-upload-bunny/node_modules/tus-js-client/dist/tus.js",
-);
+const TUS_BROWSER_BUILD = join(ROOT, "adapters/video-bunny/node_modules/tus-js-client/dist/tus.js");
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
@@ -2055,7 +2052,7 @@ function newSigningKey() {
 async function harnessFile(path) {
   const upload = /^packages\/(cloudflare|mux|bunny|mediaconvert)\.js$/.exec(path);
   if (upload) {
-    return readFile(join(ROOT, `packages/video-upload-${upload[1]}/dist/index.js`));
+    return readFile(join(ROOT, `adapters/video-${upload[1]}/dist/client/index.js`));
   }
   if (path === "vendor/tus.js") {
     const build = await readFile(TUS_BROWSER_BUILD, "utf8");

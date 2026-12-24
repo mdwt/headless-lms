@@ -8,7 +8,7 @@ description: Notion-style activity content editing with the content-plate plugin
 ## What's included
 
 - **Text blocks** — paragraphs, headings, blockquote, code blocks with syntax highlighting, bulleted/numbered/to-do lists, toggle, callout, columns, tables, dates, emoji, links, font and background color.
-- **Media** — image, video, audio, file and URL embeds, with captions, resize, preview, and upload placeholders (uploads go through the [storage adapter](/docs/adapters/storage/minio)'s presigned URLs, and videos to the active [video host](/docs/video-hosting)).
+- **Media** — image, video, audio, file and URL embeds, with captions, resize, preview, and upload placeholders (uploads go through the [storage adapter](/docs/adapters/storage/minio)'s presigned URLs, and videos to the active [video host](/docs/video-hosting), except in a File block, whose file is stored as it is).
 - **Notion-style UX** — `/` slash command menu, drag handles and drop targets, multi-block selection, right-click block context menu (turn into, color, align, duplicate, delete), floating formatting toolbar, and autoformat shortcuts (`#`, `>`, ` ``` `, `-`, …).
 - **Host slots** — given a `toolbar` slot, a fixed toolbar that switches between text formatting and media options for the selected block replaces the floating one; given a `blocks` slot, a block library where blocks are clicked in at the cursor or dragged onto the page.
 

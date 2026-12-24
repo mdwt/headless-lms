@@ -694,7 +694,7 @@ describe("upload to Mux", () => {
 
     await expect(upload(file, other)).rejects.toMatchObject({
       code: "upload_unsupported",
-      message: `@headless-lms/video-upload-mux uploads with "chunked-put" and was given a "tus" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+      message: `@headless-lms/adapter-video-mux/client uploads with "chunked-put" and was given a "tus" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     });
     expect(requests).toHaveLength(0);
   });

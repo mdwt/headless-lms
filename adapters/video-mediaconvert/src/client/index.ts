@@ -27,7 +27,7 @@ const interrupted = (message: string, cause?: unknown) =>
 export const upload: VideoUpload = async (file, ticket, opts) => {
   if (ticket.protocol !== "put") {
     throw unsupported(
-      `@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+      `@headless-lms/adapter-video-mediaconvert/client uploads with "put" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     );
   }
   const signal = opts?.signal;

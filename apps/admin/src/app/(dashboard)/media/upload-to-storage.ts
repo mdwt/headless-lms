@@ -7,7 +7,7 @@
  */
 
 import type { UploadError, UploadErrorCode, UploadOptions } from "@headless-lms/video-upload";
-import { upload } from "@headless-lms/video-upload-cloudflare";
+import { upload } from "@headless-lms/adapter-video-cloudflare/client";
 
 import type { Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";

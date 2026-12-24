@@ -360,6 +360,12 @@ importers:
       '@headless-lms/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@headless-lms/video-upload':
+        specifier: workspace:*
+        version: link:../../packages/video-upload
+      tus-js-client:
+        specifier: ^4.3.1
+        version: 4.3.1
     devDependencies:
       '@types/node':
         specifier: ^22.10.2
@@ -376,6 +382,12 @@ importers:
       '@headless-lms/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@headless-lms/video-upload':
+        specifier: workspace:*
+        version: link:../../packages/video-upload
+      tus-js-client:
+        specifier: ^4.3.1
+        version: 4.3.1
     devDependencies:
       '@types/node':
         specifier: ^22.10.2
@@ -395,6 +407,9 @@ importers:
       '@headless-lms/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@headless-lms/video-upload':
+        specifier: workspace:*
+        version: link:../../packages/video-upload
     devDependencies:
       '@types/node':
         specifier: ^22.10.2
@@ -411,6 +426,9 @@ importers:
       '@headless-lms/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@headless-lms/video-upload':
+        specifier: workspace:*
+        version: link:../../packages/video-upload
     devDependencies:
       '@types/node':
         specifier: ^22.10.2
@@ -464,6 +482,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.4)
+      '@headless-lms/adapter-video-cloudflare':
+        specifier: workspace:*
+        version: link:../../adapters/video-cloudflare
       '@headless-lms/content-plate':
         specifier: workspace:*
         version: link:../../plugins/content-plate
@@ -476,9 +497,6 @@ importers:
       '@headless-lms/video-upload':
         specifier: workspace:*
         version: link:../../packages/video-upload
-      '@headless-lms/video-upload-cloudflare':
-        specifier: workspace:*
-        version: link:../../packages/video-upload-cloudflare
       '@hookform/resolvers':
         specifier: ^5.4.0
         version: 5.4.0(react-hook-form@7.80.0(react@19.2.4))(zod@4.6.7)
@@ -971,64 +989,6 @@ importers:
         version: 2.1.9(@types/node@22.20.0)(jsdom@25.0.1)(lightningcss@1.32.0)
 
   packages/video-upload:
-    devDependencies:
-      tsdown:
-        specifier: ^0.22.9
-        version: 0.22.9(tsx@4.22.4)(typescript@5.9.3)(unrun@0.3.1)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/video-upload-bunny:
-    dependencies:
-      '@headless-lms/video-upload':
-        specifier: workspace:*
-        version: link:../video-upload
-      tus-js-client:
-        specifier: ^4.3.1
-        version: 4.3.1
-    devDependencies:
-      tsdown:
-        specifier: ^0.22.9
-        version: 0.22.9(tsx@4.22.4)(typescript@5.9.3)(unrun@0.3.1)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/video-upload-cloudflare:
-    dependencies:
-      '@headless-lms/video-upload':
-        specifier: workspace:*
-        version: link:../video-upload
-      tus-js-client:
-        specifier: ^4.3.1
-        version: 4.3.1
-    devDependencies:
-      tsdown:
-        specifier: ^0.22.9
-        version: 0.22.9(tsx@4.22.4)(typescript@5.9.3)(unrun@0.3.1)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/video-upload-mediaconvert:
-    dependencies:
-      '@headless-lms/video-upload':
-        specifier: workspace:*
-        version: link:../video-upload
-    devDependencies:
-      tsdown:
-        specifier: ^0.22.9
-        version: 0.22.9(tsx@4.22.4)(typescript@5.9.3)(unrun@0.3.1)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/video-upload-mux:
-    dependencies:
-      '@headless-lms/video-upload':
-        specifier: workspace:*
-        version: link:../video-upload
     devDependencies:
       tsdown:
         specifier: ^0.22.9

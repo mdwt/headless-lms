@@ -12,7 +12,7 @@ const upload = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => actions);
-vi.mock("@headless-lms/video-upload-cloudflare", () => ({ upload }));
+vi.mock("@headless-lms/adapter-video-cloudflare/client", () => ({ upload }));
 
 import { createLibrarySession } from "./library-session";
 import { backgroundCalls, followedUploads, putToStorage } from "./upload-to-storage";

@@ -6,10 +6,10 @@ import type { ServerConfig, ContainerConfig, PushConfig } from "@headless-lms/se
 import type { ResendEmailConfig } from "@headless-lms/adapter-email-resend";
 import type { MinioStorageConfig } from "@headless-lms/adapter-storage-minio";
 import type { S3StorageConfig } from "@headless-lms/adapter-storage-s3";
-import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny";
-import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare";
-import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert";
-import type { MuxConfig } from "@headless-lms/adapter-video-mux";
+import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny/server";
+import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare/server";
+import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert/server";
+import type { MuxConfig } from "@headless-lms/adapter-video-mux/server";
 
 export function loadHatchetClientToken(env: NodeJS.ProcessEnv = process.env): string {
   const token = env.HATCHET_CLIENT_TOKEN?.trim();
