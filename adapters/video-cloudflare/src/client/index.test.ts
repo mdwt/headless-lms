@@ -21,16 +21,11 @@ vi.mock("tus-js-client", () => ({ Upload: FakeUpload }));
 
 const ticket = {
   protocol: "tus",
-  uploadUrl: "https://video.bunnycdn.com/tusupload",
-  create: true,
-  headers: {
-    AuthorizationSignature: "sig",
-    AuthorizationExpire: "1798070400",
-    VideoId: "g1",
-    LibraryId: "1234",
-  },
-  metadata: { filetype: "video/mp4", title: "org_1/asset_1", collection: "c1" },
-  chunkSize: null,
+  uploadUrl: "https://upload.test/uid_1",
+  create: false,
+  headers: {},
+  metadata: {},
+  chunkSize: 52428800,
 } satisfies UploadTicket;
 
 const file = new Blob(["video"], { type: "video/mp4" });
@@ -52,34 +47,26 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("upload to Bunny Stream", () => {
-  it("creates the upload at the endpoint with the ticket's metadata", async () => {
+describe("upload to Cloudflare Stream", () => {
+  it("sends the bytes to the upload the server created, with no creation request", async () => {
     const { fake, options } = await begin();
 
     expect(fake.file).toBe(file);
-    expect(options.endpoint).toBe(ticket.uploadUrl);
-    expect(options.uploadUrl).toBeUndefined();
-    expect(options.metadata).toEqual(ticket.metadata);
+    expect(options.uploadUrl).toBe("https://upload.test/uid_1");
+    expect(options.endpoint).toBeUndefined();
     expect(fake.start).toHaveBeenCalledOnce();
   });
 
-  it("sends the ticket's headers on every request", async () => {
+  it("uses the ticket's chunk size", async () => {
+    const { options } = await begin();
+
+    expect(options.chunkSize).toBe(52428800);
+  });
+
+  it("sends the ticket's headers", async () => {
     const { options } = await begin();
 
     expect(options.headers).toEqual(ticket.headers);
-  });
-
-  it("leaves the chunk size to the library when the ticket has none", async () => {
-    const { options } = await begin();
-
-    expect(options).not.toHaveProperty("chunkSize");
-  });
-
-  it("uses the chunk size of a ticket that has one", async () => {
-    void upload(file, { ...ticket, chunkSize: 5242880 });
-    await vi.waitFor(() => expect(FakeUpload.instances).toHaveLength(1));
-
-    expect(FakeUpload.instances[0]!.options.chunkSize).toBe(5242880);
   });
 
   it("stores no fingerprint of the file", async () => {
@@ -215,7 +202,7 @@ describe("upload to Bunny Stream", () => {
     await expect(done).rejects.toMatchObject({
       code: "upload_refused",
       status: 403,
-      message: "Bunny Stream refused the upload (403)",
+      message: "Cloudflare Stream refused the upload (403)",
     });
   });
 
@@ -229,7 +216,7 @@ describe("upload to Bunny Stream", () => {
 
     await expect(done).rejects.toMatchObject({
       code: "upload_interrupted",
-      message: "The upload to Bunny Stream was interrupted",
+      message: "The upload to Cloudflare Stream was interrupted",
       cause: error,
     });
   });
@@ -243,7 +230,7 @@ describe("upload to Bunny Stream", () => {
 
     await expect(fresh.upload(file, ticket)).rejects.toMatchObject({
       code: "upload_interrupted",
-      message: "The upload to Bunny Stream was interrupted",
+      message: "The upload to Cloudflare Stream was interrupted",
       cause: expect.any(Error) as Error,
     });
     vi.doMock("tus-js-client", () => ({ Upload: FakeUpload }));
@@ -275,16 +262,16 @@ describe("upload to Bunny Stream", () => {
     await expect(upload(file, other)).rejects.toMatchObject({
       code: "upload_unsupported",
       message:
-        '@headless-lms/video-upload-bunny uploads with "tus" and was given a "put" ticket: the frontend and the deployment\'s VIDEO_HOST do not match',
+        '@headless-lms/adapter-video-cloudflare/client uploads with "tus" and was given a "put" ticket: the frontend and the deployment\'s VIDEO_HOST do not match',
     });
     expect(FakeUpload.instances).toHaveLength(0);
   });
 
-  it("refuses a ticket that names an existing upload", async () => {
-    await expect(upload(file, { ...ticket, create: false })).rejects.toMatchObject({
+  it("refuses a ticket that asks to create the upload", async () => {
+    await expect(upload(file, { ...ticket, create: true })).rejects.toMatchObject({
       code: "upload_unsupported",
       message:
-        '@headless-lms/video-upload-bunny has the browser create a "tus" upload and was given a "tus" ticket for an upload the server created: the frontend and the deployment\'s VIDEO_HOST do not match',
+        '@headless-lms/adapter-video-cloudflare/client uploads to a "tus" upload the server created and was given a "tus" ticket that has the browser create the upload: the frontend and the deployment\'s VIDEO_HOST do not match',
     });
     expect(FakeUpload.instances).toHaveLength(0);
   });

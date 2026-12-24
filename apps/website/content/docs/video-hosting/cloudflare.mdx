@@ -3,7 +3,7 @@ title: Cloudflare Stream
 description: Upload, encode and play course videos on Cloudflare Stream.
 ---
 
-[Cloudflare Stream](https://developers.cloudflare.com/stream/), host id `cloudflare`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it. The server side is `@headless-lms/adapter-video-cloudflare`, and a frontend uploads with `@headless-lms/video-upload-cloudflare`, which the admin app in the repository uses.
+[Cloudflare Stream](https://developers.cloudflare.com/stream/), host id `cloudflare`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it. One package holds both sides: the server uses `@headless-lms/adapter-video-cloudflare/server`, and a frontend uploads with `@headless-lms/adapter-video-cloudflare/client`, as the admin app in the repository does.
 
 ## How it works
 
@@ -34,7 +34,7 @@ Each video carries its organization as Cloudflare's `creator` and `<orgId>/<asse
 
 When `CLOUDFLARE_STREAM_API_URL` is not set, the address is `https://api.cloudflare.com/client/v4`.
 
-Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a customer code with anything but lowercase letters and digits, a maximum duration or an upload expiry that is not a positive whole number, and an API token that holds whitespace, a control character or a character outside ASCII. The error names the variable.
+Set `VIDEO_HOST=cloudflare` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a signing key that is not the base64 `pem` value, a customer code with anything but lowercase letters and digits, a maximum duration or an upload expiry that is not a positive whole number, and an API token that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
 Cloudflare Stream stays configured for as long as any video remains on it, also after `VIDEO_HOST` moves to another host. See [changing provider](/docs/video-hosting#changing-provider).
 
@@ -49,7 +49,7 @@ pnpm add @headless-lms/adapter-video-cloudflare
 Read the config in `config.ts`:
 
 ```ts title="config.ts"
-import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare";
+import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare/server";
 
 const REQUIRED = [
   "CLOUDFLARE_STREAM_ACCOUNT_ID",
@@ -90,7 +90,7 @@ export function loadCloudflareStreamConfig(): CloudflareStreamConfig | undefined
 In `main.ts`, add the imports and load the config above the call to `createContainer`:
 
 ```ts title="main.ts"
-import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare";
+import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
 import { loadCloudflareStreamConfig } from "./config.js";
 
 const cloudflare = loadCloudflareStreamConfig();
@@ -147,14 +147,16 @@ Cloudflare notifies only when a video is ready or has failed.
 
 ## Upload from a frontend
 
+The browser side is the `/client` entry of the same package. Install it in the frontend's project:
+
 ```sh
-pnpm add @headless-lms/video-upload-cloudflare
+pnpm add @headless-lms/adapter-video-cloudflare
 ```
 
 Send a ticket whose `protocol` is `put` with your own PUT: images, documents, `asFile` videos and videos for a download or an event get one on every deployment. Give only the other tickets to `upload`. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
 
 ```ts
-import { upload } from "@headless-lms/video-upload-cloudflare";
+import { upload } from "@headless-lms/adapter-video-cloudflare/client";
 
 if (ticket.protocol === "put") {
   const response = await fetch(ticket.uploadUrl, {
@@ -172,7 +174,7 @@ if (ticket.protocol === "put") {
 
 A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
-After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`. While the answer is still `pending`, call confirm again: only a confirm asks the provider.
 
 ## Limits
 
@@ -180,7 +182,8 @@ After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/co
 - **Longest video.** A video longer than that maximum fails with `ERR_DURATION_EXCEED_CONSTRAINT`.
 - **Link lifetime.** A playback link lives for `DELIVERY_URL_EXPIRY`, and for 24 hours at most.
 - **API allowance.** Cloudflare allows 1,200 API requests in five minutes, counted per user across all their tokens, and blocks every call for the next five minutes after that. Uploads, refreshes, deletions and the daily storage calls share the allowance; playback links use none of it. While Cloudflare is blocking, a new upload answers 503 and can be tried again.
-- **Stored minutes per organization.** The daily usage run makes one storage call per organization and at most 600 calls, so with more than 600 organizations on this host, the organizations past the first 600 get a null `provider.storedSeconds` that day. The order changes each day. The run also stops these calls after 120 seconds, and when Cloudflare refuses the token or limits it.
+- **Stored minutes per organization.** The daily usage run makes one storage call per organization, and every organization it has not read when it stops gets a null `provider.storedSeconds` that day. It stops after 600 calls, retries included, 120 seconds after the run started, when three organizations have failed, and at once when Cloudflare refuses the token or limits it, unless Cloudflare asks for a wait of two seconds or less, which is waited out once. The order of the organizations changes each day.
+- **A failed usage run.** The run reads the delivered minutes first. When that query fails twice, for example because the token lacks **Account Analytics: Read**, every Cloudflare figure of the day is null, the stored minutes included.
 - **Delivered minutes** are sampled by Cloudflare, so they can differ from the invoice.
 - **Deletions at Cloudflare.** Cloudflare sends no notification when a video is deleted there. A `ready` video deleted at Cloudflare stays `ready` and its link stops playing.
 

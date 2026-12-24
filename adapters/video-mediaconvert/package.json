@@ -2,28 +2,29 @@
   "name": "@headless-lms/adapter-video-mediaconvert",
   "version": "0.0.0",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./client": "./src/client/index.ts"
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit"
   },
   "dependencies": {
     "@aws-sdk/client-mediaconvert": "^3.1196.0",
-    "@headless-lms/core": "workspace:*"
+    "@headless-lms/core": "workspace:*",
+    "@headless-lms/video-upload": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "tsdown": "^0.22.9",
     "typescript": "^5.7.2"
   },
-  "description": "AWS MediaConvert video host for the headless LMS",
+  "description": "AWS MediaConvert for the headless LMS: the video host for the server and the upload for the browser",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -39,6 +40,16 @@
     "cloudfront"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "default": "./dist/client/index.js"
+      }
+    }
   }
 }

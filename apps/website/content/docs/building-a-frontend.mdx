@@ -110,7 +110,7 @@ A video in a lesson says in `delivery` how to play its URL: `file` is the file i
 
 ### Link lifetimes
 
-A public image URL never expires. A signed URL is signed when the read is made and expires `DELIVERY_URL_EXPIRY` seconds later (six hours by default), long enough for a lesson left open or a long video. Reading the item again returns a fresh URL.
+A public image URL never expires. A signed URL is signed when the read is made and expires `DELIVERY_URL_EXPIRY` seconds later (six hours by default, and at most 24 hours for a video on Cloudflare Stream), long enough for a lesson left open or a long video. Reading the item again returns a fresh URL.
 
 ## Lesson content
 

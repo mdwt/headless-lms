@@ -1,16 +1,30 @@
 # @headless-lms/adapter-video-cloudflare
 
-Cloudflare Stream implementation of the `VideoHost` port from
-`@headless-lms/core/types`. The server creates each upload at Cloudflare and the
-browser sends the file straight to it with the tus protocol. Cloudflare encodes
-the video, and learners play it as HLS through a link the server signs itself.
-Every video requires a signed link, so a video id alone plays nothing.
+Hosts the videos of a [headless LMS](https://github.com/mdwt/headless-lms) on [Cloudflare Stream](https://developers.cloudflare.com/stream/). One package holds both sides: the server creates each upload, tracks the encoding and signs the playback links, and the browser sends the file straight to Cloudflare with the [tus](https://tus.io) protocol. Learners play the video as HLS. Every video requires a signed link, so a video id alone plays nothing.
 
-The adapter reads no environment itself. The installation's `config.ts` parses
-env into a `CloudflareStreamConfig`:
+## Entry points
+
+| Import                                          | Runs in   | Exports                                                                                                                                                                        |
+| ----------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@headless-lms/adapter-video-cloudflare/server` | Node.js   | `CloudflareStreamVideoHost`, which implements the `VideoHost` port of `@headless-lms/core/types`, and the type of its config, `CloudflareStreamConfig`. See [Server](#server). |
+| `@headless-lms/adapter-video-cloudflare/client` | A browser | `upload` and its types. See [Browser upload](#browser-upload).                                                                                                                 |
+
+There is no root import: `@headless-lms/adapter-video-cloudflare` alone resolves to nothing.
+
+## Install
+
+```sh
+pnpm add @headless-lms/adapter-video-cloudflare
+```
+
+Install it in the API's project for the server side, and in each frontend that uploads videos for the browser side.
+
+## Server
+
+The adapter reads no environment itself. The installation's `config.ts` parses env into a `CloudflareStreamConfig`:
 
 ```ts
-import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare";
+import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare/server";
 
 const REQUIRED = [
   "CLOUDFLARE_STREAM_ACCOUNT_ID",
@@ -48,25 +62,45 @@ export function loadCloudflareStreamConfig(): CloudflareStreamConfig | undefined
 }
 ```
 
-and `main.ts` constructs the host and passes it to the container:
+`main.ts` constructs the host and passes it to the container:
 
 ```ts
-import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare";
+import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
+import { createContainer } from "@headless-lms/server";
+import { loadCloudflareStreamConfig, loadServerConfig } from "./config.js";
 
-const cloudflareStream = loadCloudflareStreamConfig();
+const config = loadServerConfig();
+const cloudflare = loadCloudflareStreamConfig();
+
 const container = await createContainer(config, {
   adapters: {
-    video: cloudflareStream && new CloudflareStreamVideoHost(cloudflareStream),
+    video: cloudflare && new CloudflareStreamVideoHost(cloudflare),
   },
 });
 ```
 
-`video` is the host that takes new uploads. **Keep this host wired while assets
-remain on it.** After moving to another provider, pass it in
-`videoHosts: [new CloudflareStreamVideoHost(cloudflareStream)]` and leave its
-variables in place. A read of a video whose host is not wired succeeds, but the
-video comes back without a link: its `url`, `delivery` and `downloadUrl` are null,
-and lessons, downloads and events leave it out.
+`video` is the active host, the one that takes new uploads. **Keep this host wired while assets remain on it.** After moving to another provider, pass it in `videoHosts` and leave its variables in place. A read of a video whose host is not wired succeeds, but the video comes back without a link: its `url`, `delivery` and `downloadUrl` are null, and lessons, downloads and events leave it out.
+
+## Configuration
+
+The variables are the ones the reference installation (`apps/api`) reads.
+
+| Variable                                 | Required | Maps to               | Notes                                                                      |
+| ---------------------------------------- | -------- | --------------------- | -------------------------------------------------------------------------- |
+| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | yes      | `accountId`           |                                                                            |
+| `CLOUDFLARE_STREAM_API_TOKEN`            | yes      | `apiToken`            | Stream edit rights and, for usage, account analytics read.                 |
+| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | yes      | `customerCode`        | The `<code>` of `customer-<code>.cloudflarestream.com`.                    |
+| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | yes      | `signingKeyId`        | The `id` of the signing key.                                               |
+| `CLOUDFLARE_STREAM_SIGNING_KEY`          | yes      | `signingKey`          | The `pem` of the signing key, base64 as returned.                          |
+| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | no       | `maxDurationSeconds`  | Default 14400. The longest video accepted, and the reservation per upload. |
+| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | no       | `uploadExpirySeconds` | Default 21600. How long an upload link lives.                              |
+| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | no       | `webhookSecret`       | The `secret` of the webhook. Without it the host takes no notifications.   |
+| `CLOUDFLARE_STREAM_API_URL`              | no       | `apiBaseUrl`          | Default `https://api.cloudflare.com/client/v4`.                            |
+
+The host is not built with a value that cannot work: an API token that is empty or
+holds a space, a customer code that is anything but the code itself, a signing key
+that is not the returned `pem`, or a duration or an expiry that is not a positive
+whole number.
 
 ## Cloudflare setup
 
@@ -99,6 +133,87 @@ and lessons, downloads and events leave it out.
    Set `CLOUDFLARE_STREAM_WEBHOOK_SECRET` to `result.secret`. Cloudflare allows
    one webhook per account, so this call replaces the one the account has; give
    each deployment that needs notifications its own account.
+
+## Browser upload
+
+`upload` sends a video from the page to Cloudflare Stream, in a frontend built for a deployment whose `VIDEO_HOST` is `cloudflare`. It loads none of the server's code or dependencies.
+
+```ts
+import { upload } from "@headless-lms/adapter-video-cloudflare/client";
+
+if (ticket.protocol === "put") {
+  const response = await fetch(ticket.uploadUrl, {
+    method: "PUT",
+    headers: ticket.headers,
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(`Upload failed with ${response.status}`);
+  }
+} else {
+  await upload(file, ticket, { onProgress, signal });
+}
+```
+
+Give `upload` only a ticket whose `protocol` is not `put`. Images, documents, `asFile` videos and videos for a download or an event get a `put` ticket on every deployment: send those with your own PUT. After the upload, call `POST /api/assets/:assetId/confirm`.
+
+The entry also exports the types `UploadTicket`, `UploadOptions`, `VideoUpload`, `UploadError` and `UploadErrorCode`, from [`@headless-lms/video-upload`](https://www.npmjs.com/package/@headless-lms/video-upload).
+
+### The ticket
+
+`ticket` is the response of `POST /api/assets`, passed in as it is. `upload` takes the `tus` ticket Cloudflare Stream issues:
+
+| Field       | Value                             |
+| ----------- | --------------------------------- |
+| `protocol`  | `"tus"`                           |
+| `create`    | `false`                           |
+| `uploadUrl` | The upload the server created.    |
+| `headers`   | Sent on every request.            |
+| `chunkSize` | The size of each chunk, in bytes. |
+
+No creation request is made.
+
+### Options
+
+| Option       |                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded.                            |
+| `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
+
+A request that fails without an answer and an answer of 409, 423 or 5xx are retried after 0, 1, 3, 5 and 10 seconds, and the upload goes on from where it stopped. Another refusal rejects at once.
+
+While the browser reports that it is offline (`navigator.onLine` is `false`) the upload pauses: a request that fails then waits for the browser to come back online, and the upload goes on from the byte Cloudflare Stream holds. An outage uses up no retry, so a laptop that loses its network keeps its upload for as long as the page stays open and the ticket's link is valid.
+
+No fingerprint of the file is stored, so a later upload of the same file never resumes an earlier asset's link.
+
+### Errors
+
+A failed upload rejects with an `UploadError`: an `Error` with a `code` and, for a refusal, a `status`. Its type and `UploadErrorCode` are exported beside `upload`. Read the `code`, not the wording.
+
+| `code`               | When                                                                                                                            | What to do                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | Cloudflare Stream answered with a status of 400 or more, held in `status`.                                                      | Let the author upload the file again, with a new ticket. A 413 means that the file is too large.                                    |
+| `upload_interrupted` | No answer `upload` can use: a request failed without one and the retries are used up, or an answer below 400 could not be read. | Let the author upload the file again, with a new ticket.                                                                            |
+| `upload_unsupported` | The ticket is not one Cloudflare Stream issues. Nothing is sent.                                                                | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
+
+The messages:
+
+```
+Cloudflare Stream refused the upload (<status>)
+Cloudflare Stream gave an answer the upload cannot use (<status>)
+The upload to Cloudflare Stream was interrupted
+```
+
+An `upload_unsupported` error says which ticket it was given:
+
+```
+@headless-lms/adapter-video-cloudflare/client uploads with "tus" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match
+@headless-lms/adapter-video-cloudflare/client uploads to a "tus" upload the server created and was given a "tus" ticket that has the browser create the upload: the frontend and the deployment's VIDEO_HOST do not match
+```
+
+The `message` is safe to show or log: it never holds the ticket's upload link, headers or metadata. The `cause` can hold the signed upload link. It is the error of `tus-js-client`. Do not send it to a third party, such as an error tracker, and log `code`, `status` and `message` in place of the whole error, because a browser's console prints the `cause` too.
+
+An error thrown by `onProgress` neither stops nor fails the upload. It is passed to `reportError`.
 
 ## Storage reserved by an upload
 
@@ -163,21 +278,8 @@ The error of a failed request names the operation: `Cloudflare Stream did not an
 <operation>`, `Cloudflare Stream could not be reached for <operation>: <reason>`,
 or `Cloudflare Stream answered <status> to <operation>: <reason>`.
 
-## Environment variables (reference installation)
+## Documentation
 
-| Variable                                 | Required | Maps to               | Notes                                                                      |
-| ---------------------------------------- | -------- | --------------------- | -------------------------------------------------------------------------- |
-| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | yes      | `accountId`           |                                                                            |
-| `CLOUDFLARE_STREAM_API_TOKEN`            | yes      | `apiToken`            | Stream edit rights and, for usage, account analytics read.                 |
-| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | yes      | `customerCode`        | The `<code>` of `customer-<code>.cloudflarestream.com`.                    |
-| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | yes      | `signingKeyId`        | The `id` of the signing key.                                               |
-| `CLOUDFLARE_STREAM_SIGNING_KEY`          | yes      | `signingKey`          | The `pem` of the signing key, base64 as returned.                          |
-| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | no       | `maxDurationSeconds`  | Default 14400. The longest video accepted, and the reservation per upload. |
-| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | no       | `uploadExpirySeconds` | Default 21600. How long an upload link lives.                              |
-| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | no       | `webhookSecret`       | The `secret` of the webhook. Without it the host takes no notifications.   |
-| `CLOUDFLARE_STREAM_API_URL`              | no       | `apiBaseUrl`          | Default `https://api.cloudflare.com/client/v4`.                            |
-
-The host is not built with a value that cannot work: an API token that is empty or
-holds a space, a customer code that is anything but the code itself, a signing key
-that is not the returned `pem`, or a duration or an expiry that is not a positive
-whole number.
+- [Cloudflare Stream](https://headless-lms.dev/docs/video-hosting/cloudflare): the full setup, limits and cost
+- [Video hosting](https://headless-lms.dev/docs/video-hosting): how a video goes from upload to playback on any host
+- [Changing provider](https://headless-lms.dev/docs/video-hosting#changing-provider)

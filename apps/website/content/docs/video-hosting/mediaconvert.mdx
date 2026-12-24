@@ -3,7 +3,7 @@ title: AWS MediaConvert
 description: Encode course videos with AWS MediaConvert and play them through CloudFront.
 ---
 
-[AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/), host id `mediaconvert`, is a [video host](/docs/video-hosting) that works on a file already in your storage bucket. It encodes the file into HLS in the same bucket, and CloudFront serves the stream. The server side is `@headless-lms/adapter-video-mediaconvert`, and the upload package is `@headless-lms/video-upload-mediaconvert`.
+[AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/), host id `mediaconvert`, is a [video host](/docs/video-hosting) that works on a file already in your storage bucket. It encodes the file into HLS in the same bucket, and CloudFront serves the stream. One package holds both sides: the server uses `@headless-lms/adapter-video-mediaconvert/server`, and a frontend can upload with `@headless-lms/adapter-video-mediaconvert/client`.
 
 It needs the [S3 storage adapter](/docs/adapters/storage/s3) (`STORAGE_ADAPTER=s3`): the server does not start with the MinIO adapter, because that adapter replaces the bucket's policy, which removes CloudFront's access.
 
@@ -56,7 +56,7 @@ pnpm add @headless-lms/adapter-video-mediaconvert
 Read the config in `config.ts`:
 
 ```ts title="config.ts"
-import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert";
+import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert/server";
 
 export function loadMediaConvertConfig(storage: {
   bucket: string;
@@ -88,7 +88,7 @@ export function loadMediaConvertConfig(storage: {
 In `main.ts`, add the imports, and load the config below the `storage` constant and above the call to `createContainer`. The host takes the bucket name and the keys of the storage config, so both work on the same bucket with the same credentials. Without keys both use the default AWS credential chain:
 
 ```ts title="main.ts"
-import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert";
+import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert/server";
 import { loadMediaConvertConfig } from "./config.js";
 
 const mediaConvert = loadMediaConvertConfig(storageConfig);
@@ -264,25 +264,27 @@ Notifications are optional. With them AWS tells the API at once that a job has e
 
 ## Upload from a frontend
 
+The browser side is the `/client` entry of the same package. Install it in the frontend's project:
+
 ```sh
-pnpm add @headless-lms/video-upload-mediaconvert
+pnpm add @headless-lms/adapter-video-mediaconvert
 ```
 
-This host's own protocol is `put`, so the package's `upload` takes `put` tickets and rejects every other kind. Use it for a video where you want `onProgress` and an `AbortSignal` without writing the PUT yourself. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
+This host's own protocol is `put`, so its `upload` takes `put` tickets and rejects every other kind. Use it for a video where you want `onProgress` and an `AbortSignal` without writing the PUT yourself. `ticket` is the response of [`POST /api/assets`](/docs/api/assets/requestUpload).
 
 ```ts
-import { upload } from "@headless-lms/video-upload-mediaconvert";
+import { upload } from "@headless-lms/adapter-video-mediaconvert/client";
 
 await upload(file, ticket, { onProgress });
 ```
 
 A ticket of another protocol means the deployment's `VIDEO_HOST` names another provider.
 
-The admin app in the repository works unchanged with this host. Its videos get `put` tickets, and the app sends those with its own PUT, without an upload package.
+The admin app in the repository works unchanged with this host. Its videos get `put` tickets, and the app sends those with its own PUT, without the package's `upload`.
 
 A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
-After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`.
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`. While the answer is still `pending`, call confirm again: only a confirm asks the provider.
 
 ## Limits
 

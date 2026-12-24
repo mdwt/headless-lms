@@ -30,8 +30,7 @@ A pass does not show that:
 The first two scripts need:
 
 ```bash
-pnpm --filter "@headless-lms/adapter-video-*" --filter "@headless-lms/video-upload*" \
-  --filter @headless-lms/adapter-storage-minio build
+pnpm --filter "@headless-lms/adapter-video-*..." --filter @headless-lms/adapter-storage-minio build
 ```
 
 `run-fake.sh` also needs `pnpm build:packages` and `pnpm --filter @headless-lms/api build`.

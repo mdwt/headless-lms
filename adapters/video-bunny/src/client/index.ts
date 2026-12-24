@@ -44,12 +44,12 @@ const retryable = (status: number) =>
 export const upload: VideoUpload = async (file, ticket, opts) => {
   if (ticket.protocol !== "tus") {
     throw unsupported(
-      `@headless-lms/video-upload-bunny uploads with "tus" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+      `@headless-lms/adapter-video-bunny/client uploads with "tus" and was given a "${ticket.protocol}" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     );
   }
   if (!ticket.create) {
     throw unsupported(
-      `@headless-lms/video-upload-bunny has the browser create a "tus" upload and was given a "tus" ticket for an upload the server created: the frontend and the deployment's VIDEO_HOST do not match`,
+      `@headless-lms/adapter-video-bunny/client has the browser create a "tus" upload and was given a "tus" ticket for an upload the server created: the frontend and the deployment's VIDEO_HOST do not match`,
     );
   }
   const signal = opts?.signal;

@@ -4,7 +4,7 @@ import type { ObjectStorage } from "@headless-lms/core/types";
 import { describe, expect, it } from "vitest";
 import { MediaConvertVideoHost } from "./index.js";
 
-const SOURCE = readFileSync(new URL("../cloudfront/viewer-request.js", import.meta.url), "utf8");
+const SOURCE = readFileSync(new URL("../../cloudfront/viewer-request.js", import.meta.url), "utf8");
 const SECRET = "token-secret-of-at-least-32-bytes";
 const PREFIX = "org/org_1/video/asset_1/hls/";
 const MANIFEST = `${PREFIX}index.m3u8`;

@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { MinioStorageAdapter } from "../../adapters/storage-minio/dist/index.js";
-import { BunnyStreamVideoHost } from "../../adapters/video-bunny/dist/index.js";
-import { CloudflareStreamVideoHost } from "../../adapters/video-cloudflare/dist/index.js";
-import { MediaConvertVideoHost } from "../../adapters/video-mediaconvert/dist/index.js";
-import { MuxVideoHost } from "../../adapters/video-mux/dist/index.js";
+import { BunnyStreamVideoHost } from "../../adapters/video-bunny/dist/server/index.js";
+import { CloudflareStreamVideoHost } from "../../adapters/video-cloudflare/dist/server/index.js";
+import { MediaConvertVideoHost } from "../../adapters/video-mediaconvert/dist/server/index.js";
+import { MuxVideoHost } from "../../adapters/video-mux/dist/server/index.js";
 
 export const PROVIDERS = ["cloudflare", "mux", "bunny", "mediaconvert"];
 export const FILENAME = "module-01-introduction-to-spanish-pronunciation-final-cut-1080p.mp4";

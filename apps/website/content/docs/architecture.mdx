@@ -18,7 +18,7 @@ implements these ports.
 - An **inbound port** is what a context _offers_: its use cases, like "list courses" or "grant access".
 - An **outbound port** is what a context _needs_: capabilities like "store a file" or "send an email".
 
-Adapters implement the outbound ports: Postgres for persistence, Better Auth for identity, S3-compatible storage for files, Resend for email, Hatchet for durable workflows, Postgres `LISTEN/NOTIFY` for delivery to every API instance.
+Adapters implement the outbound ports: Postgres for persistence, Better Auth for identity, S3-compatible storage for files, a [video host](/docs/video-hosting) such as Cloudflare Stream for course videos, Resend for email, Hatchet for durable workflows, Postgres `LISTEN/NOTIFY` for delivery to every API instance.
 Because the core only knows the port interfaces, any adapter can be replaced without touching business logic.
 
 The inbound entry point is the HTTP layer. A change calls one context's service and a read calls one query; the HTTP layer owns no business logic and no permission checks of its own.
@@ -27,17 +27,17 @@ The inbound entry point is the HTTP layer. A change calls one context's service 
 
 The core is split into nine self-contained contexts. Each exposes one public surface, and contexts talk to each other only through those surfaces — never by reaching into another context's internals. A use case that spans contexts lives in the context whose responsibility it is; there is no orchestration tier above them.
 
-| Context           | Owns                                                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **identity**      | Everyone in the system: the person, their profile and their sign-in, one model for learners and team alike                                                                  |
-| **organizations** | The tenant root: the organization, its people and invitations, the permission list, roles and assignments, and every permission check                                       |
-| **content**       | Authored content — courses with their modules and activities, downloads, communities with their spaces, events, and bundles of them                                         |
-| **entitlements**  | Access grants: who can access what, and why. The only place access is checked; a grant to a bundle covers every item in it                                                  |
-| **progress**      | Per-student completion and derived progress                                                                                                                                 |
-| **assets**        | The org media library; public images (profile photos, published thumbnails and covers) at public URLs, every other file by a signed storage URL in the read that returns it |
-| **integrations**  | Which third-party integrations an org has connected                                                                                                                         |
-| **automations**   | Automations, webhooks and notifications that react to domain events                                                                                                         |
-| **discussion**    | Comments on activities, and the posts and chats members write in a community, with their replies, reactions, flags and moderation state                                     |
+| Context           | Owns                                                                                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **identity**      | Everyone in the system: the person, their profile and their sign-in, one model for learners and team alike                                                                                                                        |
+| **organizations** | The tenant root: the organization, its people and invitations, the permission list, roles and assignments, and every permission check                                                                                             |
+| **content**       | Authored content — courses with their modules and activities, downloads, communities with their spaces, events, and bundles of them                                                                                               |
+| **entitlements**  | Access grants: who can access what, and why. The only place access is checked; a grant to a bundle covers every item in it                                                                                                        |
+| **progress**      | Per-student completion and derived progress                                                                                                                                                                                       |
+| **assets**        | The org media library; public images (profile photos, published thumbnails and covers) at public URLs, every other file by a signed link, from storage or from the [video host](/docs/video-hosting), in the read that returns it |
+| **integrations**  | Which third-party integrations an org has connected                                                                                                                                                                               |
+| **automations**   | Automations, webhooks and notifications that react to domain events                                                                                                                                                               |
+| **discussion**    | Comments on activities, and the posts and chats members write in a community, with their replies, reactions, flags and moderation state                                                                                           |
 
 Contexts communicate two ways: **synchronously**, by calling another context's public service directly, and **decoupled**, through an event bus — domain events fan out to the automations context, which runs automations, delivers webhooks and sends notifications.
 

@@ -170,7 +170,7 @@ describe("upload to AWS MediaConvert", () => {
 
     await expect(upload(file, other)).rejects.toMatchObject({
       code: "upload_unsupported",
-      message: `@headless-lms/video-upload-mediaconvert uploads with "put" and was given a "chunked-put" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
+      message: `@headless-lms/adapter-video-mediaconvert/client uploads with "put" and was given a "chunked-put" ticket: the frontend and the deployment's VIDEO_HOST do not match`,
     });
     expect(FakeXhr.instances).toHaveLength(0);
   });

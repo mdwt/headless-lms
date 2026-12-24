@@ -1,15 +1,30 @@
 # @headless-lms/adapter-video-bunny
 
-Bunny Stream implementation of the `VideoHost` port from `@headless-lms/core/types`,
-host id `bunny`. The browser uploads straight to Bunny over tus, and videos play
-as HLS from the library's pull zone through links signed for one video's
-directory. The host has no download, so a video on it is not downloadable.
+Hosts the videos of a [headless LMS](https://github.com/mdwt/headless-lms) on [Bunny Stream](https://bunny.net/stream/). One package holds both sides: the server creates each video, tracks the encoding and signs the playback links, and the browser sends the file straight to Bunny with the [tus](https://tus.io) protocol. Learners play the video as HLS from the library's pull zone, through a link signed for that video's directory. The host has no download, so a video on it is not downloadable.
 
-The adapter reads no environment itself. The installation's `config.ts` parses
-env into a `BunnyStreamConfig`:
+## Entry points
+
+| Import                                     | Runs in   | Exports                                                                                                                                                              |
+| ------------------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@headless-lms/adapter-video-bunny/server` | Node.js   | `BunnyStreamVideoHost`, which implements the `VideoHost` port of `@headless-lms/core/types`, and the type of its config, `BunnyStreamConfig`. See [Server](#server). |
+| `@headless-lms/adapter-video-bunny/client` | A browser | `upload` and its types. See [Browser upload](#browser-upload).                                                                                                       |
+
+There is no root import: `@headless-lms/adapter-video-bunny` alone resolves to nothing.
+
+## Install
+
+```sh
+pnpm add @headless-lms/adapter-video-bunny
+```
+
+Install it in the API's project for the server side, and in each frontend that uploads videos for the browser side.
+
+## Server
+
+The adapter reads no environment itself. The installation's `config.ts` parses env into a `BunnyStreamConfig`:
 
 ```ts
-import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny";
+import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny/server";
 
 export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
   const names = [
@@ -39,27 +54,24 @@ export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
 }
 ```
 
-and `main.ts` constructs the host and passes it to the container as `video`, the
-active host, or in `videoHosts`, when another host is active and videos remain on
-this one:
+`main.ts` constructs the host and passes it to the container:
 
 ```ts
-import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny";
+import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny/server";
+import { createContainer } from "@headless-lms/server";
+import { loadBunnyStreamConfig, loadServerConfig } from "./config.js";
 
+const config = loadServerConfig();
 const bunny = loadBunnyStreamConfig();
 
 const container = await createContainer(config, {
   adapters: {
-    storage: new MinioStorageAdapter(loadStorageConfig()),
-    ...(bunny ? { video: new BunnyStreamVideoHost(bunny) } : {}),
+    video: bunny && new BunnyStreamVideoHost(bunny),
   },
 });
 ```
 
-Keep this host wired while assets remain on it. A read of a video whose host is
-not wired succeeds, but the video comes back without a link: its `url`,
-`delivery` and `downloadUrl` are null, and lessons, downloads and events leave it
-out.
+`video` is the active host, the one that takes new uploads. **Keep this host wired while assets remain on it.** After moving to another provider, pass it in `videoHosts` and leave its variables in place. A read of a video whose host is not wired succeeds, but the video comes back without a link: its `url`, `delivery` and `downloadUrl` are null, and lessons, downloads and events leave it out.
 
 ## Configuration
 
@@ -98,6 +110,86 @@ expiry that is not a positive whole number.
    accepts a webhook only when its `X-BunnyStream-Signature` matches the body,
    its `X-BunnyStream-Signature-Version` is `v1` and its
    `X-BunnyStream-Signature-Algorithm` is `hmac-sha256`.
+
+## Browser upload
+
+`upload` sends a video from the page to Bunny Stream, in a frontend built for a deployment whose `VIDEO_HOST` is `bunny`. It loads none of the server's code or dependencies.
+
+```ts
+import { upload } from "@headless-lms/adapter-video-bunny/client";
+
+if (ticket.protocol === "put") {
+  const response = await fetch(ticket.uploadUrl, {
+    method: "PUT",
+    headers: ticket.headers,
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(`Upload failed with ${response.status}`);
+  }
+} else {
+  await upload(file, ticket, { onProgress, signal });
+}
+```
+
+Give `upload` only a ticket whose `protocol` is not `put`. Images, documents, `asFile` videos and videos for a download or an event get a `put` ticket on every deployment: send those with your own PUT. After the upload, call `POST /api/assets/:assetId/confirm`.
+
+The entry also exports the types `UploadTicket`, `UploadOptions`, `VideoUpload`, `UploadError` and `UploadErrorCode`, from [`@headless-lms/video-upload`](https://www.npmjs.com/package/@headless-lms/video-upload).
+
+### The ticket
+
+`ticket` is the response of `POST /api/assets`, passed in as it is. `upload` takes the `tus` ticket Bunny Stream issues:
+
+| Field       | Value                                                                      |
+| ----------- | -------------------------------------------------------------------------- |
+| `protocol`  | `"tus"`                                                                    |
+| `create`    | `true`                                                                     |
+| `uploadUrl` | Bunny's creation endpoint.                                                 |
+| `headers`   | The signature of the upload, sent on every request.                        |
+| `metadata`  | Sent when the upload is created.                                           |
+| `chunkSize` | The size of each chunk in bytes, or `null` to leave it to `tus-js-client`. |
+
+### Options
+
+| Option       |                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded.                            |
+| `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
+
+A request that fails without an answer and an answer of 409, 423 or 5xx are retried after 0, 1, 3, 5 and 10 seconds, and the upload goes on from where it stopped. Another refusal rejects at once.
+
+While the browser reports that it is offline (`navigator.onLine` is `false`) the upload pauses: a request that fails then waits for the browser to come back online, and the upload goes on from the byte Bunny Stream holds. An outage uses up no retry, so a laptop that loses its network keeps its upload for as long as the page stays open and the ticket's link is valid.
+
+No fingerprint of the file is stored, so a later upload of the same file never resumes an earlier asset's link.
+
+### Errors
+
+A failed upload rejects with an `UploadError`: an `Error` with a `code` and, for a refusal, a `status`. Its type and `UploadErrorCode` are exported beside `upload`. Read the `code`, not the wording.
+
+| `code`               | When                                                                                                                            | What to do                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | Bunny Stream answered with a status of 400 or more, held in `status`.                                                           | Let the author upload the file again, with a new ticket. A 413 means that the file is too large.                                    |
+| `upload_interrupted` | No answer `upload` can use: a request failed without one and the retries are used up, or an answer below 400 could not be read. | Let the author upload the file again, with a new ticket.                                                                            |
+| `upload_unsupported` | The ticket is not one Bunny Stream issues. Nothing is sent.                                                                     | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
+
+The messages:
+
+```
+Bunny Stream refused the upload (<status>)
+Bunny Stream gave an answer the upload cannot use (<status>)
+The upload to Bunny Stream was interrupted
+```
+
+An `upload_unsupported` error says which ticket it was given:
+
+```
+@headless-lms/adapter-video-bunny/client uploads with "tus" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match
+@headless-lms/adapter-video-bunny/client has the browser create a "tus" upload and was given a "tus" ticket for an upload the server created: the frontend and the deployment's VIDEO_HOST do not match
+```
+
+The `message` is safe to show or log: it never holds the ticket's upload link, headers or metadata. The `cause` can hold the signed upload link. It is the error of `tus-js-client`. Do not send it to a third party, such as an error tracker, and log `code`, `status` and `message` in place of the whole error, because a browser's console prints the `cause` too.
+
+An error thrown by `onProgress` neither stops nor fails the upload. It is passed to `reportError`.
 
 ## Usage figures
 
@@ -168,3 +260,9 @@ the reason when it gives one.
 
 A length or a stored size of 0 is what Bunny gives for a figure it does not know
 yet, so the video is ready with an unknown length or without a size.
+
+## Documentation
+
+- [Bunny Stream](https://headless-lms.dev/docs/video-hosting/bunny): the full setup, limits and cost
+- [Video hosting](https://headless-lms.dev/docs/video-hosting): how a video goes from upload to playback on any host
+- [Changing provider](https://headless-lms.dev/docs/video-hosting#changing-provider)

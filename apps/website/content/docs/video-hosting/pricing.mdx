@@ -21,11 +21,11 @@ Prices on this page are as published by each provider on 2026-12-23, in US dolla
 At the sizes of the [four scenarios](#four-scenarios) below:
 
 - **Cloudflare R2 has the lowest monthly total in every scenario except the smallest**, where Mux costs nothing. R2 charges no egress, so the bill is almost entirely storage. In exchange, each lesson is one mp4 at one bitrate: there is no encoding, and a student on a slow connection gets the same file as everyone else.
-- **Among the backends that encode and adapt quality, Bunny Stream on its Volume network is cheapest for the two largest scenarios.** Encoding is free and delivery is $0.005 per GB in every region. At the growing school size three options are close: MediaConvert on CloudFront's $15 plan ($38.89), Bunny Volume ($40.92) and Mux basic ($47.50).
+- **Among the backends that encode and adapt quality, Bunny Stream on its Volume network is cheapest for the two largest scenarios.** Encoding is free and delivery is $0.005 per GB in every region. At the growing school size Bunny Volume ($40.92) and Mux basic ($47.50) are close. MediaConvert is too, at $38.89 on CloudFront's $15 plan, but the [setup in these docs](/docs/video-hosting/mediaconvert#set-up-the-provider) needs the $200 plan, which makes it $209.51.
 - **Mux is free for a solo creator.** 100,000 delivered minutes a month are free, and the $20 monthly credit covers the storage. Above that, delivery drives the bill.
 - **Cloudflare Stream is the easiest to predict**: $5 per 1,000 minutes stored and $1 per 1,000 minutes delivered, wherever viewers are and whatever the bitrate.
 - **CloudFront delivery is the largest cost in both AWS setups** once you pass the free 1 TB a month. MediaConvert itself is under 2% of its total in the three larger scenarios.
-- **CloudFront's flat-rate plans change the AWS result.** The growing school falls from $1,067.38 to $20.77 a month for plain files, and from $518.95 to $38.89 with MediaConvert. See [CloudFront flat-rate plans](#cloudfront-flat-rate-plans).
+- **CloudFront's flat-rate plans change the AWS result.** The growing school falls from $1,067.38 to $20.77 a month for plain files, and from $518.95 to $38.89 with MediaConvert, on the $15 plan. With the setups in these docs, which need the $200 plan, the totals are $200.02 and $209.51. See [CloudFront flat-rate plans](#cloudfront-flat-rate-plans).
 
 ## Four scenarios
 
@@ -139,7 +139,14 @@ The tables above use CloudFront pay-as-you-go rates. This one uses the cheapest 
 | Large academy         |                     Premium 350 TB, $6,000 |     $6,000.19 |    $20,213.77 |      Premium 125 TB, $2,250 |     $2,296.67 |    $10,619.68 |
 | Multi-tenant platform | above the largest published level (600 TB) |  custom price |    $37,424.42 |     Premium 600 TB, $10,000 |    $11,195.42 |    $24,236.88 |
 
-A flat-rate plan has the same price wherever viewers are. For the solo creator, pay as you go is cheaper, because the free 1 TB covers all the traffic. If your distribution needs custom cache or header policies, the growing school needs Business at $200 instead of Pro at $15.
+A flat-rate plan has the same price wherever viewers are. For the solo creator, pay as you go is cheaper, because the free 1 TB covers all the traffic.
+
+The Pro plan takes no custom cache, origin request or response headers policy, and both setups in these docs use one: a cache policy for [signed file links](/docs/adapters/storage/s3#serving-through-cloudfront), and a response headers policy that names your apps' origins for [MediaConvert](/docs/video-hosting/mediaconvert#set-up-the-provider). Set up that way, the two smaller scenarios need Business at $200 instead of Pro at $15:
+
+| Scenario       | S3 + CloudFront on Business | MediaConvert setup on Business |
+| -------------- | --------------------------: | -----------------------------: |
+| Solo creator   |                     $200.00 |                        $201.51 |
+| Growing school |                     $200.02 |                        $209.51 |
 
 ### The size of the uploaded file
 

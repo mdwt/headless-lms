@@ -1,8 +1,8 @@
 import type { ObjectStorage, VideoHost } from "@headless-lms/server";
-import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny";
-import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare";
-import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert";
-import { MuxVideoHost } from "@headless-lms/adapter-video-mux";
+import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny/server";
+import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
+import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert/server";
+import { MuxVideoHost } from "@headless-lms/adapter-video-mux/server";
 import { VIDEO_PROVIDERS, type VideoConfig } from "./config.js";
 
 function named(provider: keyof typeof VIDEO_PROVIDERS, build: () => VideoHost): VideoHost {

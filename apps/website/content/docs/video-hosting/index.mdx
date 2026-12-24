@@ -23,15 +23,17 @@ A video host is an implementation of the `VideoHost` port from `@headless-lms/co
 
 Five hosts ship. Each asset records the id of the host that holds it.
 
-| Host                                                 | Id             | Package                                    | The browser sends the bytes to |
-| ---------------------------------------------------- | -------------- | ------------------------------------------ | ------------------------------ |
-| [Storage](/docs/video-hosting/storage) (the default) | `storage`      | `@headless-lms/adapter-defaults/video`     | Object storage                 |
-| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | `cloudflare`   | `@headless-lms/adapter-video-cloudflare`   | Cloudflare Stream              |
-| [Mux](/docs/video-hosting/mux)                       | `mux`          | `@headless-lms/adapter-video-mux`          | Mux                            |
-| [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | `@headless-lms/adapter-video-bunny`        | Bunny Stream                   |
-| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | `@headless-lms/adapter-video-mediaconvert` | Object storage (S3)            |
+| Host                                                 | Id             | Package                                           | The browser sends the bytes to |
+| ---------------------------------------------------- | -------------- | ------------------------------------------------- | ------------------------------ |
+| [Storage](/docs/video-hosting/storage) (the default) | `storage`      | `@headless-lms/adapter-defaults/video`            | Object storage                 |
+| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | `cloudflare`   | `@headless-lms/adapter-video-cloudflare/server`   | Cloudflare Stream              |
+| [Mux](/docs/video-hosting/mux)                       | `mux`          | `@headless-lms/adapter-video-mux/server`          | Mux                            |
+| [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | `@headless-lms/adapter-video-bunny/server`        | Bunny Stream                   |
+| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | `@headless-lms/adapter-video-mediaconvert/server` | Object storage (S3)            |
 
 The storage host works with whichever adapter fills the `storage` slot. AWS MediaConvert encodes from and into the bucket, so it needs the [S3 storage adapter](/docs/adapters/storage/s3): the reference API (`apps/api`) chooses its adapter with `STORAGE_ADAPTER`, `minio` (the default) or `s3`, and MediaConvert with the MinIO adapter fails at startup.
+
+The package of Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert holds both sides of its provider: `/server` is the host, and `/client` is the [upload for a frontend](#uploading-from-a-frontend).
 
 What each one costs is on the [pricing](/docs/video-hosting/pricing) page.
 
@@ -45,7 +47,7 @@ What each one costs is on the [pricing](/docs/video-hosting/pricing) page.
 | [Bunny Stream](/docs/video-hosting/bunny)            | `tus`         | Yes                                                   | Goes on from where it stopped                                                               | 230 GB and 72 hours                                             | `hls`      | None                  | Delivered seconds and stored bytes |
 | [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `put`         | Yes, as its built-in ladder or your job template says | Starts again from the first byte                                                            | 5 GiB                                                           | `hls`      | The uploaded original | None                               |
 
-The packages for Cloudflare Stream, Mux and Bunny Stream retry a failed request for some seconds before they give up. While the browser reports that it is offline they pause instead, and go on when it is back: see [offline](#offline-is-a-pause). An upload goes on from where it stopped only while the page that started it stays open, because the packages store nothing a later visit could continue from.
+The uploads of Cloudflare Stream, Mux and Bunny Stream retry a failed request for some seconds before they give up. While the browser reports that it is offline they pause instead, and go on when it is back: see [offline](#offline-is-a-pause). An upload goes on from where it stopped only while the page that started it stays open, because nothing is stored that a later visit could continue from.
 
 The limits of [Cloudflare Stream](https://developers.cloudflare.com/stream/faq/), [Mux](https://www.mux.com/docs/guides/minimize-processing-time) and [Bunny Stream](https://bunny.net/docs/stream/video-specification) are the ones their documentation gives.
 
@@ -66,13 +68,13 @@ A video is an upload whose declared content type starts with `video/`. The activ
 1. The client registers the file with [`POST /api/assets`](/docs/api/assets/requestUpload), sending the `filename`, the `contentType` and the `size` in bytes. `size` is required for a library video, and the request answers 400 without it or with 0.
 2. The server picks the host and asks it for an upload. It registers the asset as `pending`, emits `asset.created` and returns an upload ticket. A host that cannot take the file answers 400 with the reason, and a host that does not answer 503; in both cases nothing is registered.
 3. The client sends the bytes the way the ticket says. They go straight to the provider. With the storage host and AWS MediaConvert they go to object storage.
-4. The client calls [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). The server asks the host what it holds and returns the asset. A client may call it again while the asset is `processing`; each call asks the provider.
+4. The client calls [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). The server asks the host what it holds and returns the asset. A client may call it again while the asset is `pending` or `processing`; each call asks the provider.
 5. While the provider encodes, the asset is `processing`. The refresh job and the provider's notifications move it on, so the uploader's browser can be closed.
 6. The asset becomes `ready` and the server emits `asset.ready`. Only a `ready` asset is served or attached to anything.
 
 A host with nothing to encode, the storage host, goes from `pending` to `ready` on confirm.
 
-After confirm, a frontend reads [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) at intervals until `status` is `ready` or `failed`. While it is `pending` or `processing`, it waits; on `failed`, it shows `failureReason`. The admin app reads after 5 seconds, then 10, then every 15. Reading asks no provider.
+After confirm, a frontend asks again at intervals until `status` is `ready` or `failed`. While it is `pending`, it calls confirm again, because reading asks no provider and the refresh job looks at a `pending` video only every 15 minutes. While it is `processing`, it reads [`GET /api/assets/:assetId`](/docs/api/assets/getAsset). On `failed`, it shows `failureReason`. The admin app asks after 5 seconds, then 10, then every 15.
 
 When the provider cannot be asked on confirm, the server logs the error and returns the asset as it is, because the refresh job asks again. The storage host is the exception: the job never asks it, so its error is the answer to the confirm request.
 
@@ -100,19 +102,19 @@ A `put` upload is one request, so a dropped connection starts it again from the 
 
 ## Uploading from a frontend
 
-There is one package per provider, and each exports a function named `upload` with the same signature:
+The `/client` entry of each provider's package exports a function named `upload`, with the same signature for every provider:
 
-| Provider          | Package                                   |
-| ----------------- | ----------------------------------------- |
-| Cloudflare Stream | `@headless-lms/video-upload-cloudflare`   |
-| Mux               | `@headless-lms/video-upload-mux`          |
-| Bunny Stream      | `@headless-lms/video-upload-bunny`        |
-| AWS MediaConvert  | `@headless-lms/video-upload-mediaconvert` |
+| Provider          | Import                                            |
+| ----------------- | ------------------------------------------------- |
+| Cloudflare Stream | `@headless-lms/adapter-video-cloudflare/client`   |
+| Mux               | `@headless-lms/adapter-video-mux/client`          |
+| Bunny Stream      | `@headless-lms/adapter-video-bunny/client`        |
+| AWS MediaConvert  | `@headless-lms/adapter-video-mediaconvert/client` |
 
 `ticket` is the response of `POST /api/assets`, as the SDK returns it. Not every ticket goes to `upload`: images, documents, `asFile` videos and videos for a download or an event always get a `put` ticket, whatever the provider. Send a `put` ticket with your own PUT and pass the others to `upload`:
 
 ```ts
-import { upload } from "@headless-lms/video-upload-cloudflare";
+import { upload } from "@headless-lms/adapter-video-cloudflare/client";
 
 if (ticket.protocol === "put") {
   const response = await fetch(ticket.uploadUrl, {
@@ -135,11 +137,11 @@ if (ticket.protocol === "put") {
 | `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded. An error it throws neither stops nor fails the upload. |
 | `signal`     | Aborting it stops the upload, which rejects with the signal's reason.                                                                  |
 
-A deployment on the storage host issues only `put` tickets and needs no package. AWS MediaConvert's videos get `put` tickets too: the code above sends them, and `@headless-lms/video-upload-mediaconvert` is the same PUT with `onProgress` and `signal`, for `put` tickets.
+A deployment on the storage host issues only `put` tickets and needs no package. AWS MediaConvert's videos get `put` tickets too: the code above sends them, and `@headless-lms/adapter-video-mediaconvert/client` is the same PUT with `onProgress` and `signal`, for `put` tickets.
 
 A frontend is built for its deployment's provider: there is no registry of providers in the browser and no code that picks one at run time. A frontend for another provider changes the import. Given a ticket of another protocol than its provider's, `upload` rejects at once with `upload_unsupported` and says which protocol it was built for and which it was given.
 
-`@headless-lms/video-upload` holds the shared interface: `UploadTicket`, `UploadOptions`, `VideoUpload`, `UploadError` and `UploadErrorCode`. It is types only, and each provider package re-exports them.
+`@headless-lms/video-upload` holds the shared interface: `UploadTicket`, `UploadOptions`, `VideoUpload`, `UploadError` and `UploadErrorCode`. It is types only, and each provider's `/client` entry re-exports them.
 
 ### When an upload fails
 
@@ -154,7 +156,7 @@ A frontend is built for its deployment's provider: there is no registry of provi
 A new ticket comes with a new asset, so [delete](/docs/api/assets/deleteAsset) the one whose upload failed.
 
 ```ts
-import { upload, type UploadError } from "@headless-lms/video-upload-cloudflare";
+import { upload, type UploadError } from "@headless-lms/adapter-video-cloudflare/client";
 
 try {
   await upload(file, ticket, { onProgress, signal });
@@ -171,11 +173,11 @@ Read the `code`, not the wording. The `message` is safe to show or log: it never
 
 With Cloudflare Stream, Mux and Bunny Stream, a request that fails while the browser reports that it is offline waits until the browser is back online. The upload then goes on from the byte the host holds, and the outage uses up no retry. A Mux upload starts again [from the first byte](/docs/video-hosting/mux#limits) when the browser is not shown how much Mux holds. A laptop that loses its network in the middle of an upload keeps it, as long as the page stays open and the upload link is valid: the ticket's `expiresInSeconds` keeps running during the pause. Aborting the `signal` ends the wait.
 
-A request that fails while the browser reports that it is online is retried, and the upload rejects with `upload_interrupted` when the retries are used up. The packages set no time limit on a request. One that stalls without failing stays open until the browser completes or fails it. When it completes, the upload goes on from the byte the host holds. A chunk sent to Mux counts as stored when the browser is not shown how much Mux holds, and the upload goes on from the end of that chunk. When the request fails, the upload goes on from the byte the host holds, or, with Mux, [from the first](/docs/video-hosting/mux#limits) when the browser is not shown how much Mux holds. A `put` upload does not pause and is not retried.
+A request that fails without an answer while the browser reports that it is online is retried, and so is one answered with a status that may pass: 409, 423 or 5xx on Cloudflare Stream and Bunny Stream, and 408, 429 or 5xx on Mux. When the retries are used up, the upload rejects with `upload_refused` if the host's last answer was a status of 400 or more, and with `upload_interrupted` otherwise. Any other refusal rejects at once. `upload` sets no time limit on a request. One that stalls without failing stays open until the browser completes or fails it. When it completes, the upload goes on from the byte the host holds. A chunk sent to Mux counts as stored when the browser is not shown how much Mux holds, and the upload goes on from the end of that chunk. When the request fails, the upload goes on from the byte the host holds, or, with Mux, [from the first](/docs/video-hosting/mux#limits) when the browser is not shown how much Mux holds. A `put` upload does not pause and is not retried.
 
 ### The admin app in the repository
 
-The admin app is built for Cloudflare Stream. It sends a `put` ticket with its own PUT and hands every other ticket to `upload`, so it works unchanged with the storage host and AWS MediaConvert. For [Mux](/docs/video-hosting/mux#the-admin-app-in-the-repository) and [Bunny Stream](/docs/video-hosting/bunny#the-admin-app-in-the-repository) its upload package has to be replaced.
+The admin app is built for Cloudflare Stream. It sends a `put` ticket with its own PUT and hands every other ticket to `upload`, so it works unchanged with the storage host and AWS MediaConvert. For [Mux](/docs/video-hosting/mux#the-admin-app-in-the-repository) and [Bunny Stream](/docs/video-hosting/bunny#the-admin-app-in-the-repository) the package it uploads with has to be replaced.
 
 What an author sees:
 
@@ -226,7 +228,7 @@ A notification only names the video. The state always comes from asking the host
 
 ### Lifecycle events
 
-Each event is saved together with the change that raises it, and [webhooks](/docs/webhooks) and workflows can subscribe to it.
+Each event is saved together with the change that raises it, and [webhooks](/docs/webhooks) and workflows can subscribe to it. A webhook needs `media:read` for these events and `progress:read` for the playback events.
 
 | Event                         | Emitted when                                                       | Raised by                                              |
 | ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
@@ -237,7 +239,7 @@ Each event is saved together with the change that raises it, and [webhooks](/doc
 | `asset.failed`                | The video cannot be played.                                        | The provider hosts                                     |
 | `asset.deleted`               | The asset is deleted.                                              | All hosts                                              |
 
-Every one carries the asset, including `host`, `size`, `durationSeconds`, `failureReason` and `processingPercent`. `asset.processing.progressed` adds `percent`. It comes whenever a status read shows a higher percent than the one stored: from the refresh job, which checks a video every minute for its first 30 minutes and every five minutes after that, and also from a confirm or a notification. The percent only rises. Mux reports no percent. `asset.failed` adds `stage` and the provider's error `code`.
+Every one carries the asset, including `host`, `size`, `durationSeconds`, `failureReason` and `processingPercent`. A webhook's copy leaves out `contentId`, the item the video was uploaded for: read the asset for it. `asset.processing.progressed` adds `percent`. It comes whenever a status read shows a higher percent than the one stored: from the refresh job, which checks a video every minute for its first 30 minutes and every five minutes after that, and also from a confirm or a notification. The percent only rises. Mux reports no percent. `asset.failed` adds `stage` and the provider's error `code`.
 
 | `stage`      | Meaning                                                                                                                                                                                                                                                    |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -362,8 +364,8 @@ The container takes the active host in the `video` slot and the others that stil
 
 ```ts title="main.ts"
 import { createContainer } from "@headless-lms/server";
-import { MuxVideoHost } from "@headless-lms/adapter-video-mux";
-import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare";
+import { MuxVideoHost } from "@headless-lms/adapter-video-mux/server";
+import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
 
 const container = await createContainer(config, {
   adapters: {

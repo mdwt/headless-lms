@@ -10,15 +10,11 @@
 "@headless-lms/adapter-video-bunny": minor
 "@headless-lms/adapter-video-mediaconvert": minor
 "@headless-lms/video-upload": minor
-"@headless-lms/video-upload-cloudflare": minor
-"@headless-lms/video-upload-mux": minor
-"@headless-lms/video-upload-bunny": minor
-"@headless-lms/video-upload-mediaconvert": minor
 "@headless-lms/adapter-workflow-hatchet": patch
 "create-headless-lms": patch
 ---
 
-Pluggable video hosting: a `VideoHost` port, a storage host as the default, adapters for Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert, and a browser upload package per provider.
+Pluggable video hosting: a `VideoHost` port, a storage host as the default, and one package per provider for Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert. Each has two entry points: `/server` is the video host for the API, and `/client` is the browser upload for a frontend. `@headless-lms/video-upload` holds the types every `/client` implements.
 
 What changed on the wire:
 

@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
     "@headless-lms/editor",
     "@headless-lms/content-plate",
     "@headless-lms/video-upload",
-    "@headless-lms/video-upload-cloudflare",
+    "@headless-lms/adapter-video-cloudflare",
   ],
   // pino resolves transports at runtime; bundling it breaks that.
   serverExternalPackages: ["pino"],

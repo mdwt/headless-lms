@@ -23,7 +23,7 @@ const webhook = await Automations.createWebhook({
 webhook.secret; // whsec_… — keep it to verify deliveries
 ```
 
-`events` must be event types the system emits. [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists them, the same list the workflow editor offers. Automation events (`automation.*`) can't be subscribed to. Creating or changing a webhook needs `automations:write`, plus the read permission of each event it subscribes to, such as `access:read` for `entitlement.*` events or `people:read` for `organization.*` and `identity.*` events.
+`events` must be event types the system emits. [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists them, the same list the workflow editor offers. Automation events (`automation.*`) can't be subscribed to. Creating or changing a webhook needs `automations:write`, plus the read permission of each event it subscribes to, such as `access:read` for `entitlement.*` events, `media:read` for `asset.*` events or `people:read` for `organization.*` and `identity.*` events.
 
 `url` must be a public `http` or `https` address. Localhost and private network addresses are refused when the webhook is saved and again when a delivery is sent.
 
@@ -44,7 +44,7 @@ Each delivery is a `POST` whose body is the event:
 }
 ```
 
-`data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, it's the entitlement. Fields that only matter inside the system are never sent: an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, `externalId` on users and organizations, `createdBy` and `metadata` on organizations, a community's `settings`, an event's `location` and `recording`, a message's `body` and `clientId`, and the `reason` of a message report. `organization.created`, `organization.updated` and `organization.deleted` carry no owner. The owner is the org user who holds the owner role, and moves only with `organization.ownership.transferred`.
+`data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, it's the entitlement. Fields that only matter inside the system are never sent: an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, `externalId` on users and organizations, `createdBy` and `metadata` on organizations, a community's `settings`, an event's `location` and `recording`, a message's `body` and `clientId`, the `reason` of a message report, and an asset's `key`, `contentId`, `uploadExpiresAt` and `checkedAt`. `organization.created`, `organization.updated` and `organization.deleted` carry no owner. The owner is the org user who holds the owner role, and moves only with `organization.ownership.transferred`.
 
 | Header              | Value                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |

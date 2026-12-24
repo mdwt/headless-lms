@@ -1,6 +1,14 @@
 # @headless-lms/video-upload
 
-The upload interface every [headless LMS](https://github.com/mdwt/headless-lms) video upload package implements. The package holds types only: it has no code that runs.
+The interface behind every browser video upload of the [headless LMS](https://github.com/mdwt/headless-lms). The package holds types only: it has no code that runs. Each video provider's package implements it and re-exports the types, so a frontend that uploads to one provider needs only that package. Install this one to write code that works with any provider's `upload`, or to implement an upload for another provider.
+
+## Install
+
+```sh
+pnpm add @headless-lms/video-upload
+```
+
+## The types
 
 ```ts
 export type UploadTicket =
@@ -30,6 +38,37 @@ export interface UploadError extends Error {
 }
 ```
 
+An `UploadTicket` is the response of `POST /api/assets`, which the server returns for each file it registers:
+
+| `protocol`    | Issued by                                                                   | How the file is sent                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `put`         | Object storage and AWS MediaConvert, and every file that is no hosted video | One PUT of the whole file, with `headers`.                                                                                                               |
+| `chunked-put` | Mux                                                                         | PUTs of `chunkSize` bytes in order, each with a `Content-Range` header.                                                                                  |
+| `tus`         | Cloudflare Stream and Bunny Stream                                          | The [tus](https://tus.io) protocol. With `create`, the browser creates the upload at `uploadUrl` with `metadata`; without it, the server has created it. |
+
+## Use the types
+
+A function that takes any provider's `upload`:
+
+```ts
+import type { UploadError, UploadTicket, VideoUpload } from "@headless-lms/video-upload";
+
+export async function send(
+  upload: VideoUpload,
+  file: File,
+  ticket: UploadTicket,
+  signal: AbortSignal,
+): Promise<UploadError | null> {
+  try {
+    await upload(file, ticket, { signal });
+    return null;
+  } catch (error) {
+    signal.throwIfAborted();
+    return error as UploadError;
+  }
+}
+```
+
 ## What an implementation keeps to
 
 - `onProgress` gets fractions that rise, and 1 only when the upload has succeeded. An error it throws neither stops nor fails the upload.
@@ -47,11 +86,23 @@ export interface UploadError extends Error {
 
 ## Implementations
 
-Each one exports `upload: VideoUpload` and re-exports the five types. A frontend is built for one provider and imports `upload` from that provider's package.
+Each provider's package has a `/client` entry that exports `upload: VideoUpload` and re-exports the five types. A frontend is built for one provider and imports `upload` from that provider's package:
 
-| Package                                   | Provider          |
-| ----------------------------------------- | ----------------- |
-| `@headless-lms/video-upload-cloudflare`   | Cloudflare Stream |
-| `@headless-lms/video-upload-mux`          | Mux               |
-| `@headless-lms/video-upload-bunny`        | Bunny Stream      |
-| `@headless-lms/video-upload-mediaconvert` | AWS MediaConvert  |
+```ts
+import { upload } from "@headless-lms/adapter-video-cloudflare/client";
+```
+
+| Import                                            | Provider          |
+| ------------------------------------------------- | ----------------- |
+| `@headless-lms/adapter-video-cloudflare/client`   | Cloudflare Stream |
+| `@headless-lms/adapter-video-mux/client`          | Mux               |
+| `@headless-lms/adapter-video-bunny/client`        | Bunny Stream      |
+| `@headless-lms/adapter-video-mediaconvert/client` | AWS MediaConvert  |
+
+The `/server` entry of the same package is the provider's video host, for the API.
+
+## Documentation
+
+- [Uploading from a frontend](https://headless-lms.dev/docs/video-hosting#uploading-from-a-frontend)
+- [The ticket and its protocols](https://headless-lms.dev/docs/video-hosting#the-ticket-and-its-protocols)
+- [When an upload fails](https://headless-lms.dev/docs/video-hosting#when-an-upload-fails)

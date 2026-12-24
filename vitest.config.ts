@@ -97,40 +97,40 @@ export default defineConfig({
         replacement: r("./adapters/storage-s3/src/index.ts"),
       },
       {
-        find: "@headless-lms/adapter-video-cloudflare",
-        replacement: r("./adapters/video-cloudflare/src/index.ts"),
+        find: "@headless-lms/adapter-video-cloudflare/server",
+        replacement: r("./adapters/video-cloudflare/src/server/index.ts"),
       },
       {
-        find: "@headless-lms/adapter-video-mux",
-        replacement: r("./adapters/video-mux/src/index.ts"),
+        find: "@headless-lms/adapter-video-cloudflare/client",
+        replacement: r("./adapters/video-cloudflare/src/client/index.ts"),
       },
       {
-        find: "@headless-lms/adapter-video-bunny",
-        replacement: r("./adapters/video-bunny/src/index.ts"),
+        find: "@headless-lms/adapter-video-mux/server",
+        replacement: r("./adapters/video-mux/src/server/index.ts"),
       },
       {
-        find: "@headless-lms/adapter-video-mediaconvert",
-        replacement: r("./adapters/video-mediaconvert/src/index.ts"),
+        find: "@headless-lms/adapter-video-mux/client",
+        replacement: r("./adapters/video-mux/src/client/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-bunny/server",
+        replacement: r("./adapters/video-bunny/src/server/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-bunny/client",
+        replacement: r("./adapters/video-bunny/src/client/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-mediaconvert/server",
+        replacement: r("./adapters/video-mediaconvert/src/server/index.ts"),
+      },
+      {
+        find: "@headless-lms/adapter-video-mediaconvert/client",
+        replacement: r("./adapters/video-mediaconvert/src/client/index.ts"),
       },
       {
         find: "@headless-lms/video-upload",
         replacement: r("./packages/video-upload/src/index.ts"),
-      },
-      {
-        find: "@headless-lms/video-upload-cloudflare",
-        replacement: r("./packages/video-upload-cloudflare/src/index.ts"),
-      },
-      {
-        find: "@headless-lms/video-upload-mux",
-        replacement: r("./packages/video-upload-mux/src/index.ts"),
-      },
-      {
-        find: "@headless-lms/video-upload-bunny",
-        replacement: r("./packages/video-upload-bunny/src/index.ts"),
-      },
-      {
-        find: "@headless-lms/video-upload-mediaconvert",
-        replacement: r("./packages/video-upload-mediaconvert/src/index.ts"),
       },
       {
         find: /^@headless-lms\/core\/shared\/([a-z-]+)$/,

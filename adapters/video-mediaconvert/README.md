@@ -1,28 +1,40 @@
 # @headless-lms/adapter-video-mediaconvert
 
-AWS MediaConvert implementation of the `VideoHost` port from
-`@headless-lms/core/types`. The host id is `mediaconvert`.
+Hosts the videos of a [headless LMS](https://github.com/mdwt/headless-lms) in your own S3 bucket, encoded by [AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/) and served by CloudFront. One package holds both sides, and the CloudFront function that guards the stream:
 
-The host is storage-first: the browser uploads the original to the storage
-bucket with one presigned PUT of up to 5 GiB, MediaConvert encodes it into HLS
-in the same bucket, and CloudFront serves the stream. A CloudFront function
-checks a signed token in the path of every request. The original stays in the
-bucket, so the video can also be downloaded.
+- The browser uploads the original to the storage bucket with one presigned PUT of up to 5 GiB.
+- The server has MediaConvert encode it into HLS in the same bucket, tracks the job and signs a token into the path of each playback link.
+- The CloudFront function checks that token on every request.
 
-**The deployment's object storage must be an S3 bucket, reached through
-`@headless-lms/adapter-storage-s3`.** The MinIO adapter does not work here, not
-even with an S3 endpoint: on first use it replaces the bucket's policy with its
-own, which removes CloudFront's access. The reference API does not start with
-MediaConvert unless `STORAGE_ADAPTER=s3` is set. The host works on the storage
-bucket itself, so give it the bucket of the storage config.
+The original stays in the bucket, so the video can also be downloaded.
 
-The adapter reads no environment itself. The installation's `config.ts` parses
-env into a `MediaConvertConfig`, and `main.ts` constructs the host with the
-storage adapter:
+**The deployment's object storage must be an S3 bucket, reached through `@headless-lms/adapter-storage-s3`.** The MinIO adapter does not work here, not even with an S3 endpoint: on first use it replaces the bucket's policy with its own, which removes CloudFront's access. The reference API does not start with MediaConvert unless `STORAGE_ADAPTER=s3` is set. The host works on the storage bucket itself, so give it the bucket of the storage config.
+
+## Entry points
+
+| Import                                            | Runs in   | Exports                                                                                                                                                                |
+| ------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@headless-lms/adapter-video-mediaconvert/server` | Node.js   | `MediaConvertVideoHost`, which implements the `VideoHost` port of `@headless-lms/core/types`, and the type of its config, `MediaConvertConfig`. See [Server](#server). |
+| `@headless-lms/adapter-video-mediaconvert/client` | A browser | `upload` and its types. See [Browser upload](#browser-upload).                                                                                                         |
+
+There is no root import: `@headless-lms/adapter-video-mediaconvert` alone resolves to nothing.
+
+The package also ships `cloudfront/viewer-request.js`, the token function of [step 4](#4-the-token-function).
+
+## Install
+
+```sh
+pnpm add @headless-lms/adapter-video-mediaconvert
+```
+
+Install it in the API's project for the server side, and in each frontend that uploads videos for the browser side.
+
+## Server
+
+The adapter reads no environment itself. The installation's `config.ts` parses env into a `MediaConvertConfig`:
 
 ```ts
-// config.ts
-import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert";
+import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert/server";
 
 export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
   const required = (name: string): string => {
@@ -48,11 +60,16 @@ export function loadMediaConvertConfig(bucket: string): MediaConvertConfig {
 }
 ```
 
-```ts
-// main.ts
-import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
-import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert";
+`main.ts` constructs the host and passes it to the container. The storage config is an `S3StorageConfig`, and the host works on the same bucket:
 
+```ts
+import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
+import { MediaConvertVideoHost } from "@headless-lms/adapter-video-mediaconvert/server";
+import { createContainer } from "@headless-lms/server";
+import { loadMediaConvertConfig, loadS3StorageConfig, loadServerConfig } from "./config.js";
+
+const config = loadServerConfig();
+const storageConfig = loadS3StorageConfig();
 const storage = new S3StorageAdapter(storageConfig);
 
 const container = await createContainer(config, {
@@ -63,11 +80,7 @@ const container = await createContainer(config, {
 });
 ```
 
-**Keep this host wired while assets remain on it.** To move new uploads to
-another provider, make that one `video` and pass this host in `videoHosts`. A
-read of a video whose host is not wired succeeds, but the video comes back
-without a link: its `url`, `delivery` and `downloadUrl` are null, and lessons,
-downloads and events leave it out.
+`video` is the active host, the one that takes new uploads. **Keep this host wired while assets remain on it.** After moving to another provider, pass it in `videoHosts` and leave its variables in place. A read of a video whose host is not wired succeeds, but the video comes back without a link: its `url`, `delivery` and `downloadUrl` are null, and lessons, downloads and events leave it out.
 
 ## Configuration
 
@@ -275,6 +288,70 @@ With them AWS tells the API at once.
    The rule's role needs `events:InvokeApiDestination` on the API destination.
    Send the whole event, with no input transformer.
 
+## Browser upload
+
+`upload` sends a video from the page to the storage bucket AWS MediaConvert reads from, in a frontend built for a deployment whose `VIDEO_HOST` is `mediaconvert`. It loads none of the server's code or dependencies.
+
+```ts
+import { upload } from "@headless-lms/adapter-video-mediaconvert/client";
+
+await upload(file, ticket, { onProgress, signal });
+```
+
+`upload` takes only `put` tickets, and it is the same PUT you could write yourself, with `onProgress` and `signal`. After the upload, call `POST /api/assets/:assetId/confirm`.
+
+The entry also exports the types `UploadTicket`, `UploadOptions`, `VideoUpload`, `UploadError` and `UploadErrorCode`, from [`@headless-lms/video-upload`](https://www.npmjs.com/package/@headless-lms/video-upload).
+
+### The ticket
+
+`ticket` is the response of `POST /api/assets`, passed in as it is. `upload` takes the `put` ticket AWS MediaConvert issues:
+
+| Field       | Value                             |
+| ----------- | --------------------------------- |
+| `protocol`  | `"put"`                           |
+| `uploadUrl` | The presigned link to the bucket. |
+| `headers`   | Sent with the PUT.                |
+
+The upload has to start within the deployment's `STORAGE_UPLOAD_EXPIRY`.
+
+### Options
+
+| Option       |                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `onProgress` | Called with fractions that rise, and with 1 only when the upload has succeeded.                            |
+| `signal`     | Aborting it stops the upload and rejects with the signal's reason. A signal already aborted sends nothing. |
+
+A request that fails is not retried, and one PUT cannot be resumed: call `upload` again and the file is sent from the first byte. A request that fails while the browser is offline rejects with `upload_interrupted` at once.
+
+### Errors
+
+A failed upload rejects with an `UploadError`: an `Error` with a `code` and, for a refusal, a `status`. Its type and `UploadErrorCode` are exported beside `upload`. Read the `code`, not the wording.
+
+| `code`               | When                                                                                                    | What to do                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_refused`     | Object storage answered with a status of 400 or more, held in `status`.                                 | Let the author upload the file again, with a new ticket. A link used after it ran out is refused too.                               |
+| `upload_interrupted` | The request failed without an answer, it could not be sent, or the answer was below 400 and no success. | Let the author upload the file again, with a new ticket.                                                                            |
+| `upload_unsupported` | The ticket is not one AWS MediaConvert issues. Nothing is sent.                                         | Uploading again cannot help. The frontend is built for another provider than the server uses, so tell the person who runs the site. |
+
+The messages:
+
+```
+AWS MediaConvert refused the upload (<status>)
+AWS MediaConvert gave an answer the upload cannot use (<status>)
+The upload to AWS MediaConvert lost its connection
+The upload to AWS MediaConvert could not be sent
+```
+
+An `upload_unsupported` error says which ticket it was given:
+
+```
+@headless-lms/adapter-video-mediaconvert/client uploads with "put" and was given a "<protocol>" ticket: the frontend and the deployment's VIDEO_HOST do not match
+```
+
+The `message` is safe to show or log: it never holds the ticket's upload link, headers or metadata. The `cause` can hold the signed upload link. It is the text of the answer, or the browser's error. Do not send it to a third party, such as an error tracker, and log `code`, `status` and `message` in place of the whole error, because a browser's console prints the `cause` too.
+
+An error thrown by `onProgress` neither stops nor fails the upload. It is passed to `reportError`.
+
 ## Job template
 
 Without a template the host reads the original's size and tracks, then encodes
@@ -391,3 +468,9 @@ that the policy in [step 3](#3-the-apis-credentials) is not in place.
 at startup means that they lack `s3:ListBucket` on the bucket or `s3:GetObject` on
 its objects. `The storage bucket <bucket> could not be read: <reason>` gives any other
 failure of the same check.
+
+## Documentation
+
+- [AWS MediaConvert](https://headless-lms.dev/docs/video-hosting/mediaconvert): the full setup, limits and cost
+- [Video hosting](https://headless-lms.dev/docs/video-hosting): how a video goes from upload to playback on any host
+- [Changing provider](https://headless-lms.dev/docs/video-hosting#changing-provider)
