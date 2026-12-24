@@ -34,14 +34,37 @@ export interface AttachCalls {
   withdraw(offer: Pick<Offer, "id" | "field">): void;
 }
 
-let nextId = 0;
+interface Place {
+  last: number;
+  attaching: Map<number, Promise<void>>;
+}
+
+const places = new Map<string, Place>();
+
+function placeOf(field: string | undefined): Place {
+  const held = field ? places.get(field) : undefined;
+  const place = held ?? { last: -1, attaching: new Map() };
+  if (field) places.set(field, place);
+  return place;
+}
+
+let nextOrder = 0;
 
 export async function attachUpload(
   file: File,
   { contentId, field, aim, done, failed, attach }: Attachment,
   calls: AttachCalls,
 ): Promise<void> {
-  const id = `attach-${nextId++}`;
+  const order = nextOrder++;
+  const id = `attach-${order}`;
+  const place = placeOf(field);
+  const isReplaced = () => place.last > order;
+
+  function show(waiting: Offer) {
+    if (isReplaced()) return;
+    place.last = order;
+    calls.offer(waiting);
+  }
 
   function offer(
     given: Pick<Offer, "text" | "closing" | "label">,
@@ -55,11 +78,11 @@ export async function attachUpload(
       name: file.name,
       isBusy: false,
       press() {
-        calls.offer({ ...waiting, text: busy, isBusy: true });
-        void run(step, () => calls.offer(waiting));
+        show({ ...waiting, text: busy, isBusy: true });
+        void run(step, () => show(waiting));
       },
     };
-    calls.offer(waiting);
+    show(waiting);
   }
 
   function offerCheck(assetId: string, text = `The file was sent but is not ${aim} yet.`) {
@@ -104,15 +127,41 @@ export async function attachUpload(
     return finish(answer);
   }
 
-  async function finish(asset: Asset) {
+  const attaching = (isOther: (other: number) => boolean) =>
+    [...place.attaching].filter(([other]) => isOther(other)).map(([, ended]) => ended);
+
+  async function finish(asset: Asset, isRepeat = false) {
+    let newer = attaching((other) => other > order);
+    while (newer.length > 0) {
+      await Promise.all(newer);
+      newer = attaching((other) => other > order);
+    }
+    if (isReplaced()) return;
+    const older = attaching((other) => other < order);
+    const attempt = attachNow(asset, older, isRepeat);
+    const ended = attempt.catch(() => {});
+    place.attaching.set(order, ended);
+    await attempt.finally(() => place.attaching.delete(order));
+  }
+
+  async function attachNow(asset: Asset, older: Promise<void>[], isRepeat: boolean) {
     const attached = await answerOf(async () => (await attach(asset)) ?? asset);
+    if (isReplaced()) return;
     if (!attached) return offerAttach(asset);
     if (isRefusal(attached)) return fail(attached.refused);
+    place.last = order;
     calls.withdraw({ id, field });
-    toast.success(done, { id: field, description: undefined });
+    if (!isRepeat) toast.success(done, { id: field, description: undefined });
+    if (older.length > 0) {
+      void run(async () => {
+        await Promise.all(older);
+        await finish(asset, true);
+      });
+    }
   }
 
   function fail(description?: string) {
+    if (isReplaced()) return;
     calls.withdraw({ id });
     toast.error(failed, { id: field, description });
   }

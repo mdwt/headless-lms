@@ -278,3 +278,196 @@ describe("the offers of the session", () => {
     expect(offers()).toHaveLength(1);
   });
 });
+
+describe("two files chosen for one field", () => {
+  const LOST = { refused: "Bad gateway", status: 502 };
+  const file = (id: string) => asset("ready", { id });
+  const unconfirmed = (id: string) => ({ ...UNCONFIRMED, assetId: id }) as Refusal;
+  const updates = () => toast.success.mock.calls.length;
+
+  function later<T>() {
+    let answer!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => {
+      answer = resolve;
+    });
+    return { promise, answer };
+  }
+
+  let turn = 0;
+  function cover() {
+    const session = open();
+    const field = `cover-two-${turn++}`;
+    const sent: string[] = [];
+    const server = { cover: "none" };
+    const attach = async ({ id }: Asset) => {
+      sent.push(id);
+      server.cover = id;
+      return null;
+    };
+    const choose = (calls: Partial<AttachCalls>, attaching: Attach = attach) =>
+      start(calls, attaching, { session, field });
+    const waiting = () => session.state().offers.map(({ text, isBusy }) => ({ text, isBusy }));
+    return { session, sent, server, attach, choose, waiting };
+  }
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+  const OLD_ANSWERS = [
+    ["is ready", () => file("old")],
+    ["is lost", () => LOST],
+    ["is refused", () => ({ refused: "Asset not found", status: 404 })],
+    ["is not ready yet", () => unconfirmed("old")],
+  ] as const;
+
+  describe.each(OLD_ANSWERS)("when the check of the older one %s", (_, answerOld) => {
+    it("leaves the newer one attached", async () => {
+      const { session, sent, server, choose } = cover();
+      const check = later<Asset | Refusal>();
+      await choose({ send: async () => unconfirmed("old"), confirm: () => check.promise });
+      session.state().offers[0]!.press();
+      await choose({ send: async () => file("new") });
+      check.answer(answerOld());
+      await settled();
+      expect(sent).toEqual(["new"]);
+      expect(server.cover).toBe("new");
+      expect(session.state().offers).toEqual([]);
+      expect(updates()).toBe(1);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("leaves the newer one waiting, which then finishes without a second upload", async () => {
+      const { session, sent, choose } = cover();
+      const check = later<Asset | Refusal>();
+      await choose({ send: async () => unconfirmed("old"), confirm: () => check.promise });
+      session.state().offers[0]!.press();
+      const newer = await choose({
+        send: async () => unconfirmed("new"),
+        confirm: async () => file("new"),
+      });
+      const before = session.state().offers;
+      check.answer(answerOld());
+      await settled();
+      expect(session.state().offers).toEqual(before);
+      expect(sent).toEqual([]);
+      expect(updates()).toBe(0);
+      expect(toast.error).not.toHaveBeenCalled();
+      await checkAgain(newer);
+      expect(sent).toEqual(["new"]);
+      expect(newer.send).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not attach the older one when its upload ends last", async () => {
+    const { sent, choose } = cover();
+    const upload = later<Asset | Refusal>();
+    const older = choose({ send: () => upload.promise });
+    await choose({ send: async () => file("new") });
+    upload.answer(file("old"));
+    await older;
+    expect(sent).toEqual(["new"]);
+    expect(updates()).toBe(1);
+  });
+
+  it.each([
+    ["done", null],
+    ["lost", LOST],
+  ])("attaches the newer one once more when an older attach under way is %s", async (_, answer) => {
+    const { session, sent, server, attach, choose } = cover();
+    const slow = later<Refusal | null>();
+    const older = choose({ send: async () => file("old") }, async () => {
+      const said = await slow.promise;
+      server.cover = "old";
+      return said;
+    });
+    await settled();
+    await choose({ send: async () => file("new") }, attach);
+    expect(updates()).toBe(1);
+    slow.answer(answer);
+    await older;
+    await settled();
+    expect(server.cover).toBe("new");
+    expect(sent).toEqual(["new", "new"]);
+    expect(updates()).toBe(1);
+    expect(session.state().offers).toEqual([]);
+  });
+
+  it("offers the newer one again when the attach that puts it back is lost", async () => {
+    const { session, choose } = cover();
+    const slow = later<Refusal | null>();
+    const older = choose({ send: async () => file("old") }, () => slow.promise);
+    await settled();
+    const answers = [null, LOST, null];
+    const newer = await choose({ send: async () => file("new") }, async () => answers.shift()!);
+    slow.answer(null);
+    await older;
+    await settled();
+    expect(session.state().offers).toMatchObject([{ label: "Try again", isBusy: false }]);
+    await press(newer, "Try again", "Trying again");
+    expect(session.state().offers).toEqual([]);
+    expect(newer.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the newer one waiting when an older attach under way is done", async () => {
+    const { session, waiting, choose } = cover();
+    const slow = later<Refusal | null>();
+    const older = choose({ send: async () => file("old") }, () => slow.promise);
+    await settled();
+    await choose({ send: async () => unconfirmed("new") });
+    slow.answer(null);
+    await older;
+    expect(waiting()).toEqual([{ text: NOT_THERE, isBusy: false }]);
+    expect(session.state().offers).toHaveLength(1);
+    expect(updates()).toBe(0);
+  });
+
+  it.each([
+    ["done", null, ["new"]],
+    ["lost", LOST, ["new"]],
+    ["refused", { refused: "Not an image", status: 400 }, ["new", "old"]],
+  ])("holds the older one back until the newer attach is %s", async (_, answer, expected) => {
+    const { session, sent, attach, choose } = cover();
+    await choose({ send: async () => unconfirmed("old"), confirm: async () => file("old") });
+    const slow = later<Refusal | null>();
+    const newer = choose({ send: async () => file("new") }, async (chosen) => {
+      await attach(chosen);
+      return slow.promise;
+    });
+    await settled();
+    session.state().offers[0]!.press();
+    await settled();
+    expect(sent).toEqual(["new"]);
+    slow.answer(answer);
+    await newer;
+    await settled();
+    expect(sent).toEqual(expected);
+    expect(session.state().offers).toHaveLength(answer === LOST ? 1 : 0);
+  });
+
+  it("lets the older one go on when the newer one fails", async () => {
+    const { session, sent, choose } = cover();
+    const check = later<Asset | Refusal>();
+    await choose({ send: async () => unconfirmed("old"), confirm: () => check.promise });
+    session.state().offers[0]!.press();
+    await choose({ send: async () => ({ refused: "Too large" }) });
+    check.answer(file("old"));
+    await settled();
+    expect(sent).toEqual(["old"]);
+    expect(updates()).toBe(1);
+    expect(session.state().offers).toEqual([]);
+  });
+
+  it("does not touch files that have no field", async () => {
+    const session = open();
+    const check = later<Asset | Refusal>();
+    const older = await start(
+      { send: async () => unconfirmed("old"), confirm: () => check.promise },
+      undefined,
+      { session },
+    );
+    session.state().offers[0]!.press();
+    await start({ send: async () => file("new") }, undefined, { session });
+    check.answer(file("old"));
+    await settled();
+    expect(older.attach).toHaveBeenCalledTimes(1);
+    expect(updates()).toBe(2);
+  });
+});
