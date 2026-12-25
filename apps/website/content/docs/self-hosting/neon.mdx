@@ -1,165 +1,174 @@
 ---
 title: Neon
 metaTitle: Host the LMS database on Neon Postgres
-description: "Set up Neon Postgres for Headless LMS: pooled and direct connection strings, migrations, TLS, scale to zero with live chat, and how to check the setup."
+description: Create a Neon Postgres database for Headless LMS, connect the server to it, create the tables and check that live chat works.
 ---
 
-[Neon](https://neon.com) is hosted Postgres. The API connects with the standard Postgres adapter (`pg`) in `@headless-lms/adapter-db` and [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres).
+[Neon](https://neon.com) is Postgres that someone else runs for you. You create a project in their console, they give you an address, and Headless LMS keeps everything except files and videos there: your organizations, people, courses, progress, posts and chat.
 
-This page is the Neon setup. Adapter behaviour, `LISTEN/NOTIFY` and reconnects are on [Postgres pubsub](/docs/adapters/pubsub/postgres). Local Docker Postgres is on [Self-hosting](/docs/self-hosting).
+It suits you if you don't want to install, back up or upgrade a database server yourself. Neon has a free plan, and it can put a database to sleep while nothing is using it and wake it on the next request. If you need live chat that never drops, read [What happens when the database sleeps](#what-happens-when-the-database-sleeps) before you choose a plan.
 
-## Constraints
+When you've finished this page you'll have a Neon database with the Headless LMS tables in it, a server connected to it, and live chat working. If you're still deciding where the database should live, start at [Choose a database](/docs/self-hosting/database).
 
-- Set `DATABASE_URL` to Neon's **pooled** connection string. The hostname contains `-pooler`.
-- Set `PUBSUB_DATABASE_URL` to Neon's **direct** (unpooled) connection string. The hostname does not contain `-pooler`.
-- `LISTEN/NOTIFY` needs a session connection. Neon's pooler runs in transaction mode, and `LISTEN` needs a direct connection. Live chat uses `PostgresPubSub`, which runs `LISTEN hlms_pubsub`. If `PUBSUB_DATABASE_URL` is unset, the API uses `DATABASE_URL`. On Neon, set `PUBSUB_DATABASE_URL` to the direct URL.
-- Migrations need a session connection. Run them against the direct URL. `headless-lms migrate` and `pnpm db:migrate` read `DATABASE_URL`, so set `DATABASE_URL` to the direct URL for the migrate step, then set it back to the pooled URL before starting the API.
-- Neon requires TLS. Keep `sslmode=require` (or `sslmode=verify-full`) on both URLs.
+## What you need
 
-## Create a database
+- A Neon account. You can sign up from the [Neon Console](https://console.neon.tech).
+- A Headless LMS installation to connect: either the repository, or a project made with `npm create headless-lms`.
+- Optional, for the checks at the end: `psql`, the command-line client that comes with Postgres.
+- Optional, to work from a terminal instead of the console: Node.js 20.19 or later, for the Neon command-line tool.
 
-### Dashboard
+## Create a Neon project
 
-1. Open the [Neon Console](https://console.neon.tech) and create a project.
-2. Open **Connect**.
-3. Leave **Connection pooling** on and copy the connection string. That pooled URL is `DATABASE_URL` for the running API.
-4. Turn **Connection pooling** off and copy the connection string. That direct URL is `PUBSUB_DATABASE_URL`, and the URL used for migrations.
+A project is what Neon calls the place that holds your database. Create one for this installation. You can do it in the console or from a terminal, whichever you prefer.
 
-The pooling toggle only changes which hostname the console shows. The pooled endpoint stays available either way.
+### In the console
 
-### CLI
+Open the [Neon Console](https://console.neon.tech) and create a project.
 
-The Neon CLI is invoked as `neon`. Install it with `npm i -g neon@latest` (Node.js 20.19 or later) or `npx neon@latest`. The older package name `neonctl` installs the same CLI.
+### From a terminal
 
-A coding agent or a CI job cannot complete browser login. Set a Neon API key first:
+Neon's command-line tool is called `neon`. Install it with `npm i -g neon@latest`, or run it without installing as `npx neon@latest`. The older package name `neonctl` installs the same tool.
+
+With a terminal you're sitting at, `npx neon@latest login` opens a browser so you can sign in. A coding agent or a CI job can't finish a browser sign-in, so there you set a Neon API key first. This creates the project with a key:
 
 ```bash
 export NEON_API_KEY=napi_...
 npx neon@latest projects create --name headless-lms --region-id aws-us-east-1 --no-secrets
 ```
 
-`--no-secrets` keeps the connection string out of the command output. Note the project id from the output, then print both URLs. These commands print the password:
+`--no-secrets` keeps the connection string, which holds the password, out of what the command prints. Note the project id in the output. You need it in the next step.
+
+## Copy the two connection strings
+
+A connection string is the address of the database with the user name and password in it. Neon gives you two for the same database, and Headless LMS uses both.
+
+The pooled one goes through Neon's pooler, a service in front of the database that shares a few real connections among many clients. It's the right one for the server's everyday queries. You can tell it apart by `-pooler` in its host name.
+
+The direct one connects straight to Postgres. Two things need it. Live chat listens for changes with a Postgres feature called `LISTEN/NOTIFY`, which only works on a connection that stays yours, and Neon's pooler hands connections out one transaction at a time. Migrations, the scripts that create the tables, need a connection of their own for the same reason.
+
+### In the console
+
+1. Open **Connect** in your project.
+2. Leave **Connection pooling** on and copy the connection string. This is the pooled one.
+3. Turn **Connection pooling** off and copy the connection string again. This is the direct one.
+
+The switch only changes which host name the console shows. The pooled address keeps working either way.
+
+### From a terminal
+
+These two commands print the connection strings, password included, so mind where the output ends up. The first prints the pooled one and the second the direct one:
 
 ```bash
 npx neon@latest connection-string --project-id <project-id> --pooled
 npx neon@latest connection-string --project-id <project-id>
 ```
 
-The first command prints the pooled URL (`-pooler` in the hostname). The second prints the direct URL.
+### What they look like
 
-With a terminal attached, `npx neon@latest login` starts browser authentication instead of `NEON_API_KEY`.
-
-Pooled URL format:
+The host name is the only difference between the two. This is the pooled format:
 
 ```txt
 postgresql://<user>:<password>@<endpoint-id>-pooler.<region>.aws.neon.tech/<database>?sslmode=require&channel_binding=require
 ```
 
-Direct URL format:
+And this is the direct format:
 
 ```txt
 postgresql://<user>:<password>@<endpoint-id>.<region>.aws.neon.tech/<database>?sslmode=require&channel_binding=require
 ```
 
-The hostname is the only difference: `-pooler` is present on the pooled endpoint and absent on the direct endpoint.
+Neon refuses connections that aren't encrypted. Both strings end in `sslmode=require` for that reason, so keep that part when you paste them.
 
-## Environment variables
+## Create the tables
 
-| Variable              | Required | Value                                                                                                                                                                 |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | yes      | Pooled Neon URL, with `-pooler` in the hostname and `sslmode=require`. Used by the API connection pool.                                                               |
-| `PUBSUB_DATABASE_URL` | yes      | Direct Neon URL, without `-pooler`, and `sslmode=require`. Used by `PostgresPubSub` for `LISTEN`. Required on Neon even though the API defaults it to `DATABASE_URL`. |
+A new Neon database is empty. Migrations create the tables Headless LMS needs, and they have to run over the direct connection.
 
-Example for the running API:
+The migration command reads the address from `DATABASE_URL`, the same setting the server uses later for the pooled address. So for this one command, pass the direct string as `DATABASE_URL`. Putting it in front of the command sets it for that command only.
 
-```bash
-DATABASE_URL=postgresql://<user>:<password>@ep-example-123456-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-PUBSUB_DATABASE_URL=postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-```
-
-Other required API variables, such as `BETTER_AUTH_SECRET` and `CREDENTIAL_STORE_KEY`, are unchanged. See [Self-hosting](/docs/self-hosting).
-
-## SSL
-
-Neon rejects connections that do not use TLS. Both connection strings Neon returns include `sslmode=require`.
-
-`pg` reads `sslmode` from the connection string and opens a TLS connection. The API is a long-running Node process and uses TCP through `pg`.
-
-Current `pg` versions treat `sslmode=require` as certificate verification and may print a security warning. Setting `sslmode=verify-full` on both URLs keeps verification and silences that warning. Neon CLI commands that write env files write `sslmode=require` again.
-
-## Migrations
-
-Apply migrations against the **direct** URL, using the hostname without `-pooler`.
-
-A scaffolded installation (`npm create headless-lms`):
+In a project made with `npm create headless-lms`:
 
 ```bash
 DATABASE_URL='postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require' pnpm migrate
 ```
 
-This repository:
+In the repository:
 
 ```bash
 DATABASE_URL='postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require' pnpm db:migrate
 ```
 
-`pnpm migrate` runs `headless-lms migrate`. Both commands apply the Drizzle migrations bundled in `@headless-lms/adapter-db` and read `DATABASE_URL`.
+`pnpm migrate` runs `headless-lms migrate`. Both commands apply the migrations that ship inside `@headless-lms/adapter-db`. Run the same command after each upgrade of Headless LMS, again with the direct string.
 
-After migrations succeed, set `DATABASE_URL` back to the pooled URL before starting the API.
+## Connect the server
 
-## Scale to zero
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. Two of them hold the connection strings: the pooled one for the server's queries, and the direct one for live chat.
 
-Neon suspends a compute after 5 minutes of inactivity. On the Free plan that timeout is fixed. Paid plans can disable scale-to-zero. The first query after a suspend wakes the compute, typically within a few hundred milliseconds.
-
-While the API process is running:
-
-- The outbox relay polls `DATABASE_URL` every 1 second. Those queries count as activity, so the compute stays awake.
-- `PostgresPubSub` holds one `LISTEN` connection on `PUBSUB_DATABASE_URL` and publishes a ping every 30 seconds. An idle `LISTEN` session alone does not keep the compute awake. The ping query does.
-
-When the API is stopped, activity ends and the compute can suspend after the inactivity window. Suspend drops every open connection.
-
-If the compute suspends while the API is still running:
-
-- Pooled and direct connections fail.
-- `PostgresPubSub` reconnects with backoff, runs `LISTEN` again, and every open chat stream on that instance receives `resync`. Clients load their chats again.
-- Notifications published while the listener was disconnected are lost. Delivery is best effort. See [Postgres pubsub](/docs/adapters/pubsub/postgres).
-
-For live chat that must stay connected without relying on the relay's polling, disable scale-to-zero on a paid plan.
-
-## Verify
-
-1. Confirm the hostnames. The first command must print `DATABASE_URL`. The second must print `PUBSUB_DATABASE_URL`.
-
-```bash
-echo "$DATABASE_URL" | grep -- '-pooler'
-echo "$PUBSUB_DATABASE_URL" | grep -v -- '-pooler'
+```bash title=".env"
+DATABASE_URL=postgresql://<user>:<password>@ep-example-123456-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+PUBSUB_DATABASE_URL=postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
 ```
 
-2. Confirm both URLs accept TLS connections:
+| Variable              | Required | Value                                                                                                           |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | yes      | The pooled string, with `-pooler` in the host name and `sslmode=require`. The server's connection pool uses it. |
+| `PUBSUB_DATABASE_URL` | yes      | The direct string, without `-pooler`, and with `sslmode=require`. Live chat listens on it.                      |
 
-```bash
-psql "$DATABASE_URL" -c 'select 1'
-psql "$PUBSUB_DATABASE_URL" -c 'select 1'
-```
+On other databases `PUBSUB_DATABASE_URL` is optional, because the server falls back to `DATABASE_URL`. On Neon that fallback would send live chat through the pooler, where listening doesn't work, so set it.
 
-Each command prints `1`.
+If you put the direct string in `DATABASE_URL` to run the migrations, make sure it holds the pooled one again before you start the server.
 
-3. Apply migrations on the direct URL, then start the API with the pooled `DATABASE_URL` and the direct `PUBSUB_DATABASE_URL`.
+The other settings an installation needs, such as `BETTER_AUTH_SECRET` and `CREDENTIAL_STORE_KEY`, don't change with the database. They're listed under [Settings](/docs/self-hosting/settings).
 
-4. Check the API:
+## Check that it works
 
-```bash
-curl -sS http://localhost:8000/health
-```
+The commands below expect the two variables in your shell, for example after `export` with the values from your `.env`.
 
-The response is `{"status":"ok"}`.
+1. Check that each variable holds the right string. The first command prints `DATABASE_URL` and the second prints `PUBSUB_DATABASE_URL`. If one of them prints nothing, that variable holds the wrong string.
 
-5. Confirm live chat pubsub started. The API logs `pubsub listening` and `outbox relay started`. Without a working `PubSub` adapter the chat stream answers 503. See [Live chat](/docs/self-hosting#live-chat).
+   ```bash
+   echo "$DATABASE_URL" | grep -- '-pooler'
+   echo "$PUBSUB_DATABASE_URL" | grep -v -- '-pooler'
+   ```
 
-6. Confirm the schema is present on the direct URL:
+2. Check that both addresses accept an encrypted connection. Each command prints `1`.
 
-```bash
-psql "$PUBSUB_DATABASE_URL" -c '\dt'
-```
+   ```bash
+   psql "$DATABASE_URL" -c 'select 1'
+   psql "$PUBSUB_DATABASE_URL" -c 'select 1'
+   ```
 
-The listing includes application tables created by the migrations.
+3. Check that the migrations created the tables. The list this prints includes the application's tables.
+
+   ```bash
+   psql "$PUBSUB_DATABASE_URL" -c '\dt'
+   ```
+
+4. Start the server and ask whether it's up. The answer is `{"status":"ok"}`.
+
+   ```bash
+   curl -sS http://localhost:8000/health
+   ```
+
+5. Look in the server's log for `pubsub listening` and `outbox relay started`. The first line means live chat is connected to Neon. If you see `pubsub connect failed` instead, the direct address is wrong or can't be reached, and chat won't update live until it connects. [Proxies and live chat](/docs/self-hosting/proxies#live-chat) covers the rest of what live chat needs in front of the server.
+
+## What happens when the database sleeps
+
+Neon calls this scale to zero. It suspends a database after 5 minutes without activity, and the first query afterwards wakes it, typically within a few hundred milliseconds. On the Free plan the 5 minutes are fixed. Paid plans can turn the behavior off.
+
+While the server is running, the database doesn't get the chance to sleep. The server checks `DATABASE_URL` once a second for events it still has to send on, and live chat sends a small check over its own connections every 30 seconds. Both count as activity. An open listening connection that sends nothing wouldn't keep the database awake by itself, but that check does.
+
+When you stop the server, the activity ends, and the database can suspend once the 5 minutes have passed. A suspend closes every open connection.
+
+If the database does suspend while the server is still running, pooled and direct connections both fail for a moment. Live chat reconnects by itself, waiting a little longer between tries each time, and starts listening again. Every open chat in a browser is then told to reload its messages, so members see the current state. Chat changes published while the listener was disconnected aren't delivered afterwards, because delivery is best effort. [Postgres for live chat](/docs/adapters/pubsub/postgres) describes this in detail.
+
+If live chat has to stay connected without depending on the server's once-a-second check, turn scale to zero off on a paid plan.
+
+## Encryption and the certificate warning
+
+Headless LMS connects with `pg`, the standard Postgres client for Node.js. It reads `sslmode` from the connection string and opens an encrypted (TLS) connection, which is what Neon requires. The server is a long-running Node process and reaches Neon over an ordinary TCP connection.
+
+Current versions of `pg` treat `sslmode=require` as "verify the certificate" and may print a security warning about it. Changing both strings to `sslmode=verify-full` keeps the verification and silences the warning. Neon's command-line tool writes `sslmode=require` again whenever it writes an env file, so you may have to repeat the change.
+
+## What Headless LMS uses to connect
+
+The server talks to Neon with the same two packages it uses for any Postgres: `@headless-lms/adapter-db` for its queries, and [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres) for live chat, which runs `LISTEN hlms_pubsub` on the direct connection. Nothing in your code is specific to Neon. Only the two connection strings are.

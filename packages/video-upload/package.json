@@ -34,7 +34,7 @@
     "types",
     "typescript"
   ],
-  "homepage": "https://headless-lms.dev/docs/video-hosting#uploading-from-a-frontend",
+  "homepage": "https://headless-lms.dev/docs/video-hosting/uploads#uploading-from-a-frontend",
   "bugs": {
     "url": "https://github.com/mdwt/headless-lms/issues"
   },

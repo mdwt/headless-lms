@@ -1,4 +1,15 @@
 {
   "title": "Self-hosting",
-  "pages": ["index", "neon", "cloudflare", "aws"]
+  "pages": [
+    "index",
+    "local",
+    "server",
+    "database",
+    "media",
+    "workflows",
+    "email",
+    "../adapters/push/platforms",
+    "cloud-guides",
+    "configuration"
+  ]
 }

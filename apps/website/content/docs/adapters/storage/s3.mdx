@@ -1,19 +1,221 @@
 ---
 title: Amazon S3
-description: Store course assets in Amazon S3, with optional CloudFront links, using the storage-s3 adapter.
+metaTitle: Store LMS files in Amazon S3, with optional CloudFront
+description: Keep the files of a Headless LMS installation in an Amazon S3 bucket, from creating the bucket to checking an upload, with CloudFront as an option.
 ---
 
-`@headless-lms/adapter-storage-s3` implements the `ObjectStorage` port with [Amazon S3](https://aws.amazon.com/s3/). The bucket must already exist. Everything in it is private except its `public/` prefix, which holds the profile photos and the thumbnails and covers of published items. Private files are reached by signed links, presigned on S3 or signed for a CloudFront distribution in front of the bucket, so the browser uploads and downloads without files passing through the API. It also works against S3-compatible stores.
+[Amazon S3](https://aws.amazon.com/s3/) is the file storage service of Amazon Web Services. You rent a space there, called a bucket, and pay Amazon for what you keep in it and for what people download. Headless LMS puts every uploaded file in that bucket: course materials, cover images, profile photos, the attachments members share, and your videos too unless you've set up a separate video provider.
 
-## Setup
+It suits you if you already use Amazon's cloud, or if you want storage that someone else looks after. It's also the storage you need if you plan to prepare course videos with AWS MediaConvert, because that service works inside an S3 bucket.
 
-The adapter reads no environment itself. Your installation parses env into an `S3StorageConfig` and constructs the adapter with it. Install it:
+This page takes you from an empty AWS account to an installation that stores its files in S3. You create the bucket and decide who may read it, tell Headless LMS where it is, and check that an upload arrives. Delivering files through CloudFront, Amazon's delivery network, is an optional part further down. If you haven't settled on S3 yet, [Choose file storage](/docs/self-hosting/media/files) compares it with the alternatives.
+
+## What you need
+
+- An AWS account in which you can create a bucket and manage permissions (IAM).
+- The web addresses your apps run on, such as `https://admin.example.com` and `https://learn.example.com`. The bucket has to be told about them.
+- A Headless LMS installation to connect: the repository, or a project made with `npm create headless-lms`.
+- Optional, for the checks: the [AWS CLI](https://aws.amazon.com/cli/), signed in to that account.
+
+## Create and set up the bucket
+
+Headless LMS never creates a bucket and never changes who may read it. It only reads, writes and deletes files inside the one you give it. So you create the bucket once and set three things on it: which part is public, what the API may do, and which websites may upload.
+
+You can do all of it in the AWS console, with the AWS CLI or with your infrastructure code. The steps below show what to set. The same steps as copy-and-paste commands are in [Set up files and videos on AWS](/docs/self-hosting/aws).
+
+### Create the bucket
+
+Create a bucket and note its name and the region you created it in. Both go into the settings later.
+
+### Open the public part
+
+Everything in the bucket stays private except what is under `public/`. That part holds the profile photos and the thumbnails and covers of published items, which pages show to anyone. Private files are reached through signed links instead, which are addresses that carry a signature and stop working after a while.
+
+To let anyone read `public/*` and nothing else, attach a bucket policy. A bucket policy is a JSON document on the bucket that says who may do what. Replace `your-bucket` with the name of yours:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::your-bucket/public/*"
+    }
+  ]
+}
+```
+
+A new bucket has S3 [Block Public Access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html) turned on, which is a safety switch with four settings that overrides policies like this one. For the policy to work, turn off two of the four for this bucket:
+
+- `BlockPublicPolicy`, which the console describes as "Block public access to buckets and objects granted through new public bucket or access point policies".
+- `RestrictPublicBuckets`, described as "Block public and cross-account access to buckets and objects through any public bucket or access point policies". This one is easy to miss, because with it on S3 still accepts the policy and then answers `403` to anonymous reads of `public/*`.
+
+Leave the two ACL settings on. Block Public Access also exists for the whole account, and for the organization if your account belongs to one, and those have to allow this too.
+
+If you'd rather keep the bucket closed to the public entirely, skip the policy and serve `public/*` through CloudFront, as described under [Serving through CloudFront](#serving-through-cloudfront).
+
+### Let the API read and write
+
+The API needs permission to work with the files. Give the IAM role or IAM user it runs as these permissions:
+
+- `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `arn:aws:s3:::your-bucket/*`
+- `s3:ListBucket` on `arn:aws:s3:::your-bucket`
+
+The last one is there because, once an hour, the API lists uploads that members started and never finished, and removes them.
+
+### Let browsers upload
+
+Files don't pass through the API. The API hands the browser a signed link, and the browser sends the file straight to S3. Browsers only do that when the bucket says their website is allowed, through a rule called CORS (cross-origin resource sharing). Add this CORS configuration to the bucket, with the address of each app that uploads or shows files:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://admin.example.com", "https://learn.example.com"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3000
+  }
+]
+```
+
+## Connect Headless LMS to the bucket
+
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. These are the ones that point the API in the repository at your bucket:
+
+```bash title=".env"
+STORAGE_ADAPTER=s3
+STORAGE_REGION=eu-west-1
+STORAGE_BUCKET=your-bucket
+STORAGE_PUBLIC_URL=https://your-bucket.s3.eu-west-1.amazonaws.com
+```
+
+`STORAGE_ADAPTER=s3` is what selects Amazon S3. Without it the API uses its default, the storage that the development setup runs on your own machine. `STORAGE_PUBLIC_URL` is the address that serves the `public/` part, which for a bucket with the policy above is the bucket's own address.
+
+How the API signs in to AWS depends on where it runs. On AWS, with an IAM role attached to the machine or container, set nothing more: the API finds the role's credentials by itself. Anywhere else, create an access key for the IAM user and add both halves:
+
+```bash title=".env"
+STORAGE_ACCESS_KEY=<access key id>
+STORAGE_SECRET_KEY=<secret access key>
+```
+
+Set both keys or neither. Also make sure `STORAGE_ENDPOINT` isn't set. It's only for stores other than AWS, and the example settings file in the repository fills it in for local development.
+
+The full list, with the optional settings, is under [Environment variables](#environment-variables). In a project made with `npm create headless-lms` there is no `STORAGE_ADAPTER`: you connect S3 in code, as [Setup in your own project](#setup-in-your-own-project) shows.
+
+## Check that it works
+
+First look at what the bucket has. With the bucket's name in a shell variable called `BUCKET`, these two commands print the CORS rule and the bucket policy you set, so you can compare them with the ones above:
+
+```bash
+aws s3api get-bucket-cors --bucket "$BUCKET"
+aws s3api get-bucket-policy --bucket "$BUCKET" --query Policy --output text
+```
+
+Then start the API. It reads the settings as it starts and stops with an error that names the variable if one is missing or invalid. Once it's up, ask it:
+
+```bash
+curl -sS http://localhost:8000/health
+```
+
+The answer is `{"status":"ok"}`.
+
+Finally, upload an image in the media library of the admin app. If it appears, the browser was allowed to upload, the API could read the file, and the link back to it works.
+
+## Serving through CloudFront
+
+This part is optional. Without it, the link to a private file points at S3 itself. With it, the link points at [CloudFront](https://aws.amazon.com/cloudfront/), Amazon's content delivery network, which keeps copies of files at locations near the people who open them. The bucket stays private, and the API signs every link itself.
+
+You set up a distribution, which is CloudFront's name for one configured address in front of an origin such as your bucket.
+
+1. Create a distribution with the bucket as its origin and origin access control, and let only that distribution read the bucket with this bucket policy:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": { "Service": "cloudfront.amazonaws.com" },
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::your-bucket/*",
+         "Condition": {
+           "StringEquals": {
+             "AWS:SourceArn": "arn:aws:cloudfront::<account>:distribution/<distribution-id>"
+           }
+         }
+       }
+     ]
+   }
+   ```
+
+2. Create a public key in CloudFront and a key group that holds it. Keep the matching private key. The API signs links with it, and CloudFront checks them with the public one.
+3. Add a behavior for `public/*` with no viewer restriction, so public images open without a signature.
+4. On the default behavior, restrict viewer access to the key group. Use a cache policy whose cache key holds only the query strings `response-content-disposition` and `response-cache-control`, and the managed origin request policy `CORS-S3Origin`.
+5. Tell Headless LMS about the distribution with three more settings:
+
+   ```bash title=".env"
+   STORAGE_CLOUDFRONT_URL=https://media.example.com
+   STORAGE_CLOUDFRONT_KEY_PAIR_ID=<id of the public key>
+   STORAGE_CLOUDFRONT_PRIVATE_KEY=<the private key>
+   ```
+
+   `STORAGE_CLOUDFRONT_URL` is the distribution's domain or your own alias for it. Set all three or none. With them set you can leave out `STORAGE_PUBLIC_URL`, because it then defaults to the CloudFront address.
+
+The private key has to be an RSA 2048 or ECDSA P-256 (`prime256v1`) key in PEM format. Paste it as it is, not base64-encoded, with its real line breaks or with `\n` in their place. The addresses have to be full `http` or `https` URLs. The API refuses to start with any other key or address.
+
+Every private file is served with `Cache-Control: public, max-age=31536000, immutable`, which lets CloudFront and browsers keep it for a year. That's safe because a file's contents never change under its name in the bucket.
+
+## Setup in your own project
+
+The API in the repository connects S3 as soon as `STORAGE_ADAPTER=s3` is set, so there is nothing to code there. This section is for a project of your own, such as one made with `npm create headless-lms`, where you decide in code which storage is used.
+
+The piece of code that talks to S3 is a package, `@headless-lms/adapter-storage-s3`. It doesn't read environment variables itself. Your project reads them, builds a configuration object, and hands that to the adapter. Install the package first:
 
 ```sh
 pnpm add @headless-lms/adapter-storage-s3
 ```
 
-Read the config in `config.ts`:
+### Create the adapter
+
+In `main.ts`, add the imports, then load the configuration and create the adapter above the call to `createContainer`. `loadS3StorageConfig` is a function you add to `config.ts` in the next step.
+
+```ts title="main.ts"
+import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
+import { loadS3StorageConfig } from "./config.js";
+
+const storageConfig = loadS3StorageConfig();
+const storage = new S3StorageAdapter(storageConfig);
+```
+
+Then add this line to the `adapters` of that call:
+
+```ts title="main.ts"
+storage,
+```
+
+If the configuration has no `accessKeyId` and `secretAccessKey`, the adapter uses the default AWS credential chain: an IAM role, the AWS environment variables, or a shared profile.
+
+### Replace the wiring in a project made with `npm create`
+
+A project made with `npm create headless-lms` starts out connected to MinIO, so the lines above replace what is there. They don't go next to it.
+
+1. In `main.ts`, `const storageConfig = loadS3StorageConfig();` replaces `const storageConfig = loadStorageConfig();`.
+2. In the `adapters`, `storage,` replaces `storage: storageConfig && new MinioStorageAdapter(storageConfig),`. With both lines in place the typecheck fails and the server doesn't start.
+3. Delete what is no longer used: the `MinioStorageAdapter` import and the `loadStorageConfig` import in `main.ts`, and `loadStorageConfig` and the `MinioStorageConfig` import in `config.ts`.
+
+What the project's `.env` already holds under the `STORAGE_*` names depends on the answer you gave when the project asked about file storage:
+
+- **Bundled MinIO**: the values of the MinIO container. Change them to those of your bucket and remove `STORAGE_ENDPOINT`. Remove both keys as well if the API should use the default AWS credential chain.
+- **Existing S3-compatible storage**: the values you typed in, with only a host name in `STORAGE_ENDPOINT`. Remove that line for AWS. For another store, turn it into a full URL, as [Other S3-compatible stores](#other-s3-compatible-stores) describes.
+- **Skip for now**: none of them. Add the ones you need.
+
+None of the three answers writes `STORAGE_PUBLIC_URL`. The loader below needs it unless you set the CloudFront variables.
+
+### Read the settings in `config.ts`
+
+This is the function that turns the environment variables into the adapter's configuration. It's long because it checks every value, so that a typing mistake stops the server at startup with the name of the variable, and not later with a failed upload.
 
 ```ts title="config.ts"
 import type { S3StorageConfig } from "@headless-lms/adapter-storage-s3";
@@ -93,122 +295,13 @@ export function loadS3StorageConfig(): S3StorageConfig {
 }
 ```
 
-It reads the [variables below](#environment-variables) as the reference installation (`apps/api`) does, except `STORAGE_ADAPTER`, and stops the server at startup with the name of a missing or invalid one. The reference installation also checks the type of the CloudFront private key. This loader does not, so with a key CloudFront does not take, the server starts and the links to private files fail.
+It reads the same [variables](#environment-variables) as the API in the repository, except `STORAGE_ADAPTER`, which your project doesn't need because the choice is made in `main.ts`.
 
-In `main.ts`, add the imports, then load the config and construct the adapter above the call to `createContainer`:
-
-```ts title="main.ts"
-import { S3StorageAdapter } from "@headless-lms/adapter-storage-s3";
-import { loadS3StorageConfig } from "./config.js";
-
-const storageConfig = loadS3StorageConfig();
-const storage = new S3StorageAdapter(storageConfig);
-```
-
-Then add this line to the `adapters` of that call:
-
-```ts title="main.ts"
-storage,
-```
-
-Without `accessKeyId` and `secretAccessKey` the adapter uses the default AWS credential chain (IAM role, environment variables, shared profile).
-
-### In a scaffolded project
-
-A project made with `npm create headless-lms` wires the MinIO adapter, and the lines above **replace** it:
-
-1. In `main.ts`, `const storageConfig = loadS3StorageConfig();` replaces `const storageConfig = loadStorageConfig();`.
-2. In the `adapters`, `storage,` replaces `storage: storageConfig && new MinioStorageAdapter(storageConfig),`. With both lines the typecheck fails, and the server does not start.
-3. Delete what is no longer used: the `MinioStorageAdapter` import and the `loadStorageConfig` import in `main.ts`, and `loadStorageConfig` and the `MinioStorageConfig` import in `config.ts`.
-
-What the project's `.env` holds under the `STORAGE_*` names depends on the file storage you chose:
-
-- **Bundled MinIO**: the values of the MinIO container. Set them for your bucket, and remove `STORAGE_ENDPOINT` for AWS S3. Remove both keys to use the default AWS credential chain.
-- **Existing S3-compatible storage**: the values you entered, with only the host in `STORAGE_ENDPOINT`. Remove it for AWS S3. For another store, make it a full URL, with the port if it is not the default one. A store that is served from one hostname also needs `STORAGE_FORCE_PATH_STYLE=true`: without it the server starts and uploads fail. See [S3-compatible stores](#s3-compatible-stores).
-- **Skip for now**: none of them. Add the ones you need.
-
-No choice writes `STORAGE_PUBLIC_URL`. The loader needs it, unless you set the CloudFront variables.
-
-### In the reference installation
-
-The reference installation (`apps/api`) wires it when `STORAGE_ADAPTER=s3`. When `STORAGE_ADAPTER` is unset or `minio`, it wires the [MinIO adapter](/docs/adapters/storage/minio).
-
-## Bucket setup
-
-The adapter never creates a bucket or changes its policy. Create the bucket once, in the console, with the CLI or with your infrastructure code.
-
-1. Let anyone read `public/*` and nothing else, either with the bucket policy below, or by keeping the bucket private and serving `public/*` through CloudFront, as below.
-
-   ```json
-   {
-     "Version": "2012-10-17",
-     "Statement": [
-       {
-         "Effect": "Allow",
-         "Principal": "*",
-         "Action": "s3:GetObject",
-         "Resource": "arn:aws:s3:::your-bucket/public/*"
-       }
-     ]
-   }
-   ```
-
-   S3 [Block Public Access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html) is on for a new bucket. For the policy to work, turn off two of its settings for this bucket: `BlockPublicPolicy` ("Block public access to buckets and objects granted through new public bucket or access point policies") and `RestrictPublicBuckets` ("Block public and cross-account access to buckets and objects through any public bucket or access point policies"). With the second one on, S3 accepts the policy and anonymous reads of `public/*` still get 403. The Block Public Access settings of the account, and of the organization if it has one, must allow this too. Leave the two ACL settings on.
-
-   Set `STORAGE_PUBLIC_URL` to the origin that serves `public/*`. Public copies are written with `Cache-Control: public, max-age=31536000, immutable`, and a new image is a new key.
-
-2. Grant the API's credentials `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `arn:aws:s3:::your-bucket/*`, and `s3:ListBucket` on `arn:aws:s3:::your-bucket`. The hourly sweep lists stray member uploads.
-
-3. Add a CORS rule, because browsers upload straight to the presigned link. List the origin of each app that uploads or reads files:
-
-   ```json
-   [
-     {
-       "AllowedOrigins": ["https://admin.example.com", "https://learn.example.com"],
-       "AllowedMethods": ["PUT", "GET"],
-       "AllowedHeaders": ["Content-Type"],
-       "MaxAgeSeconds": 3000
-     }
-   ]
-   ```
-
-## Serving through CloudFront
-
-Without CloudFront, a private file's link is a presigned S3 link. With it, the link is a CloudFront signed URL on your distribution, so files are served and cached at the edge while the bucket stays private. The API signs each link itself.
-
-1. Create a distribution with the bucket as its origin and origin access control, and let only that distribution read the bucket:
-
-   ```json
-   {
-     "Version": "2012-10-17",
-     "Statement": [
-       {
-         "Effect": "Allow",
-         "Principal": { "Service": "cloudfront.amazonaws.com" },
-         "Action": "s3:GetObject",
-         "Resource": "arn:aws:s3:::your-bucket/*",
-         "Condition": {
-           "StringEquals": {
-             "AWS:SourceArn": "arn:aws:cloudfront::<account>:distribution/<distribution-id>"
-           }
-         }
-       }
-     ]
-   }
-   ```
-
-2. Create a public key and a key group that holds it. Keep the private key for the adapter.
-3. Add a `public/*` behavior with no viewer restriction, for public images.
-4. On the default behavior, restrict viewer access to the key group. Use a cache policy whose cache key holds only the query strings `response-content-disposition` and `response-cache-control`, and the managed `CORS-S3Origin` origin request policy.
-5. Set `STORAGE_CLOUDFRONT_URL` to the distribution's domain or your alias, `STORAGE_CLOUDFRONT_KEY_PAIR_ID` to the public key's id and `STORAGE_CLOUDFRONT_PRIVATE_KEY` to the private key. `STORAGE_PUBLIC_URL` defaults to the CloudFront URL.
-
-   The private key must be an RSA 2048 or ECDSA P-256 (`prime256v1`) key in PEM, not base64-encoded, with real line breaks or `\n` in their place. The URLs must be full `http` or `https` URLs, and so must `STORAGE_ENDPOINT` when you set it. The API refuses to start with any other key or URL.
-
-Every private file is served with `Cache-Control: public, max-age=31536000, immutable`: an asset's bytes never change under its key.
+There is one difference to know about. The API in the repository also checks that the CloudFront private key is of a type CloudFront accepts. This loader doesn't. If you give it a key CloudFront won't take, the server starts and the links to private files fail when someone opens them.
 
 ## Environment variables
 
-These are the variables the reference installation (`apps/api`) maps to the adapter's config, with `STORAGE_ADAPTER=s3`. Values are trimmed, an empty value counts as unset, and a missing or invalid one stops the server at startup with the variable's name. `STORAGE_PORT` and `STORAGE_USE_SSL` are not read.
+These are the variables the API in the repository (`apps/api`) reads when `STORAGE_ADAPTER=s3`, and the option of the adapter's configuration each one sets. Spaces around a value are removed and an empty value counts as not set. A missing or invalid one stops the server at startup, and the error names the variable. `STORAGE_PORT` and `STORAGE_USE_SSL`, which the default storage uses, are not read.
 
 | Variable                         | Required | Maps to                 | Notes                                                                                                              |
 | -------------------------------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -219,23 +312,26 @@ These are the variables the reference installation (`apps/api`) maps to the adap
 | `STORAGE_SECRET_KEY`             | no       | `secretAccessKey`       | See above.                                                                                                         |
 | `STORAGE_ENDPOINT`               | no       | `endpoint`              | A full `http` or `https` URL, for S3-compatible stores. Leave unset for AWS.                                       |
 | `STORAGE_FORCE_PATH_STYLE`       | no       | `forcePathStyle`        | `"true"` / `"false"`.                                                                                              |
-| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.                            |
-| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | Origin serving `public/*`, a full `http` or `https` URL. Required unless the CloudFront URL below is set.          |
-| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | Origin of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.              |
+| `STORAGE_UPLOAD_EXPIRY`          | no       | `uploadExpirySeconds`   | How long an upload link works, in seconds. Default 300. Unfinished member uploads older than this are removed.     |
+| `STORAGE_PUBLIC_URL`             | see note | `publicBaseUrl`         | The address serving `public/*`, a full `http` or `https` URL. Required unless the CloudFront URL below is set.     |
+| `STORAGE_CLOUDFRONT_URL`         | no       | `cloudFront.url`        | The address of the distribution, a full `http` or `https` URL. Set all three CloudFront variables or none.         |
 | `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | no       | `cloudFront.keyPairId`  | Id of the public key in the distribution's trusted key group.                                                      |
 | `STORAGE_CLOUDFRONT_PRIVATE_KEY` | no       | `cloudFront.privateKey` | RSA 2048 or ECDSA P-256 private key in PEM, with real line breaks or `\n`. Any other key stops the API at startup. |
 
+The public copies under `public/` are written with `Cache-Control: public, max-age=31536000, immutable`. A changed image gets a new name in the bucket, so the old copy can stay cached.
+
 ## Limits
 
-- **5 GiB for one upload.** The browser sends each file with one presigned PUT, and S3 takes at most 5 GiB in one. The adapter does not check the size, so S3 refuses the upload of a larger file.
-- **10 seconds for a call.** The adapter gives up `stat`, `list` and `remove` after 10 seconds, the SDK's retries and every page of a `list` included, with an error that names the operation. Copying an object has no such limit.
+Two limits are worth knowing before you rely on S3 for large files.
 
-## S3-compatible stores
+A single upload can be at most 5 GiB. The browser sends each file in one request, and S3 takes no more than that in one. Headless LMS doesn't check the size beforehand, so for a larger file it's S3 that refuses the upload.
 
-A store that runs on one hostname with no per-bucket DNS needs path-style addresses: set `STORAGE_ENDPOINT` to its URL and `STORAGE_FORCE_PATH_STYLE=true`.
+Calls from the API to S3 are cut off after 10 seconds. That applies to looking up a file, listing files and removing one, and it includes the retries of the AWS SDK and every page of a long listing. The error that follows names the operation. Copying a file inside the bucket has no such limit.
 
-### Cloudflare R2
+## Other S3-compatible stores
 
-Set `STORAGE_ENDPOINT` to `https://<account id>.r2.cloudflarestorage.com` and `STORAGE_REGION` to `auto`, and leave `STORAGE_FORCE_PATH_STYLE` unset. `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` are the keys of an R2 API token with **Object Read & Write**.
+Many storage services and programs understand the same requests as S3, and the same code reaches them. Point `STORAGE_ENDPOINT` at the store's address, as a full URL with the port if it isn't the standard one, and keep the other settings as described above.
 
-R2 has no bucket policy, and public access covers the whole bucket. Serve `public/*` from a custom domain with a WAF rule that blocks every other path, and set `STORAGE_PUBLIC_URL` to that domain. The steps are in the [Cloudflare guide](/docs/self-hosting/cloudflare#1-files-on-r2).
+Some stores serve every bucket from one host name and put the bucket's name in the path instead of the host name. For those, also set `STORAGE_FORCE_PATH_STYLE=true`. Without it the server starts and uploads fail.
+
+Cloudflare R2 speaks the S3 protocol as well, but it doesn't need `STORAGE_FORCE_PATH_STYLE`. Follow [its own guide](/docs/adapters/storage/r2) for it.

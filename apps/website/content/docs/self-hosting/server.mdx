@@ -1,0 +1,161 @@
+---
+title: Where the server runs
+navTitle: Server providers
+metaTitle: Choose a server host for a Headless LMS installation
+description: What a host has to offer to run the Headless LMS API and its two web apps, and the commands that build and start each of them.
+---
+
+Every installation needs somewhere for its own programs to run. That place is the server, and the company you rent it from is the server provider. It could be a virtual machine, a container platform, or a service that takes your code and runs it for you.
+
+Headless LMS has three programs to run. The API is the one that matters most: it holds the logic of the whole platform and talks to the database and every other service. The admin app and the student app are the two websites people open in a browser, and both pass their work on to the API.
+
+There isn't a guide for a specific server provider yet. You don't need one to get going, because Headless LMS asks little of a host: anywhere that can keep a Node.js program running will do. This page tells you what to look for, and then lists exactly what has to be built, started and told about what, so that you can follow your provider's own instructions for the rest.
+
+## What to look for in a host
+
+Four things decide whether a host is suitable.
+
+It has to run Node.js version 22 or newer. All three programs are Node.js programs.
+
+It has to keep the API running all the time. Some platforms start your code when a request arrives and stop it straight after. That doesn't suit the API, for two reasons. Live chat works by keeping a connection open to each member's browser for as long as the page is open. And the API has work of its own between requests: once a second it looks for things that have happened, such as a new post, and passes them on to whatever reacts to them, such as notifications and webhooks. With Hatchet as your [workflow provider](/docs/self-hosting/workflows), the part that carries out background work runs inside the API as well.
+
+It has to reach your Postgres database. The API holds a small set of connections open, and for live chat it needs one connection that stays its own from start to finish. Some databases are reached through a pooler, a go-between that shares connections out between requests, and that one connection has to go around it. [Choose a database](/docs/self-hosting/database) explains what to check.
+
+It has to give the API a public address over https. Your team's browsers reach the API through it, because the admin app's pages call it directly. In production the API marks its sign-in cookies so that browsers only send them over https. Some services also call the API from outside: Cloudflare Workflows does, and so do video hosts when they report that a video is ready.
+
+## What has to run
+
+| Program     | What it is                      | Where it comes from                               |
+| ----------- | ------------------------------- | ------------------------------------------------- |
+| API         | A Node.js server                | `apps/api` in the repository, or your own project |
+| Admin app   | A Next.js website for your team | `apps/admin` in the repository                    |
+| Student app | A Next.js website for members   | `apps/student` in the repository                  |
+
+You need the API. The two apps are optional in the sense that you can replace either with a frontend of your own.
+
+You run the student app once, however many organizations you have. The same deployment answers on every organization's domain and works out from the address which school to show. [Apps and domains](/docs/self-hosting/domains) describes how a domain is pointed at it.
+
+The three don't have to share a machine or even a provider. Each one only needs to know the address of the API.
+
+## Run the API from your own project
+
+A project made with `npm create headless-lms`, as in the [quick start](/docs/quick-start), is one small Node.js program. These are its commands, in the order a host runs them.
+
+```bash
+pnpm install
+pnpm build
+pnpm migrate
+pnpm start
+```
+
+`pnpm build` compiles the project into a folder called `dist`. `pnpm migrate` creates or updates the tables in the database, so it has to run before the new version starts, on every deploy. `pnpm start` runs the compiled program.
+
+How the settings reach the program is the part to watch. `pnpm start` reads them from a file called `.env` in the project folder, and Node.js refuses to start if that file isn't there. Many hosts don't use a file: you type the settings into their dashboard and they hand them to the program directly. On a host like that, start the program with the command below instead, which reads the settings from wherever the host put them.
+
+```bash
+node dist/main.js
+```
+
+`pnpm migrate` copes with both. It reads `.env` when the file exists and uses the host's settings when it doesn't.
+
+## Run the API from the repository
+
+The repository's own API, in `apps/api`, comes with every service connected. Because the repository is a workspace of many packages that depend on each other, you build from its root. The first command below installs everything, and the second builds every package and app in the right order.
+
+```bash
+pnpm install
+pnpm build
+```
+
+If you only want the API and what it depends on, this narrower build does the same for the API alone.
+
+```bash
+pnpm --filter "@headless-lms/api..." build
+```
+
+Then run the migrations and start it.
+
+```bash
+pnpm --filter @headless-lms/api db:migrate
+pnpm --filter @headless-lms/api start
+```
+
+Both of these read a `.env` file in the root of the repository, two folders above `apps/api`, and neither runs without it. If your host supplies the settings itself, put a `.env` file there anyway for the migration, even an empty one, and start the API from the `apps/api` folder with `node dist/main.js`.
+
+The API in the repository doesn't start without a workflow provider's settings. See [Choose a workflow provider](/docs/self-hosting/workflows) before the first start.
+
+## Run the admin app and the student app
+
+Both apps are built and started the same way, from the root of the repository. The `...` after the name builds the packages the app depends on first.
+
+```bash
+pnpm --filter "admin..." build
+pnpm --filter admin start
+```
+
+```bash
+pnpm --filter "student..." build
+pnpm --filter student start
+```
+
+The admin app listens on port `8001` and the student app on port `8002`. Neither reads the `.env` file in the root of the repository. They take their settings from the environment your host provides, or from a file called `.env.local` in the app's own folder.
+
+## Tell each program where the others are
+
+The programs find each other through a few settings. Headless LMS reads its settings from environment variables. [Settings](/docs/self-hosting/settings) lists all of them, and these are the ones that connect the three programs.
+
+The API needs to know its own public address and who is allowed to call it.
+
+| Setting on the API | What to put there                                                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_URL`  | The API's own public address, such as `https://api.example.com`.                                                                                                                                                            |
+| `CLIENT_ORIGIN`    | The address of the admin app, such as `https://admin.example.com`. It lists the websites, apart from each organization's own domain, that may call the API from a browser and sign people in. Separate several with commas. |
+| `ADMIN_APP_URL`    | The address of the admin app again. The API uses it in the invite links it emails to staff. Without it, the first address in `CLIENT_ORIGIN` is used.                                                                       |
+| `NODE_ENV`         | `production`, which makes the sign-in cookies https-only and turns on the sign-in limits.                                                                                                                                   |
+| `PORT`, `HOST`     | The port and network address the API listens on. They default to `8000` and `0.0.0.0`, which means every network interface.                                                                                                 |
+
+When the admin app and the API are on different hosts under one parent domain, such as `admin.example.com` and `api.example.com`, also set `AUTH_COOKIE_DOMAIN` on the API to that parent, `.example.com`, so the browser shares the sign-in cookie between them. [Signing in on a domain](/docs/self-hosting/domains#signing-in-on-a-domain) explains what that changes.
+
+The admin app needs the address of the API twice, because part of it runs in the browser and part on its own server.
+
+| Setting on the admin app | What to put there                                                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`    | The API's public address, used by the pages in the browser. It defaults to `http://localhost:8000`. Next.js puts the value into the pages when the app is built, so set it before the build. |
+| `API_URL`                | The address the admin app's own server uses to reach the API. It can be a private address inside your network. Without it, `NEXT_PUBLIC_API_URL` is used.                                    |
+| `ADMIN_APP_URL`          | The admin app's own public address. Its server tells the API which site a request came from, and falls back to this when it can't work that out from the request.                            |
+
+The student app needs one setting.
+
+| Setting on the student app | What to put there                                                                                                                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                  | The address the student app's server uses to reach the API. It defaults to `http://localhost:8000`. The browser never calls the API directly: it calls the student app, which passes the request on. |
+
+If the student app sits behind a proxy or a load balancer, the proxy has to tell it which domain the visitor asked for. [Serving a domain](/docs/self-hosting/domains#serving-a-domain) has the details.
+
+## Check that it's up
+
+The API answers a health check at `/health`. Point your host's health check there, or try it yourself. A running API answers `{"status":"ok"}`.
+
+```bash
+curl -sS https://api.example.com/health
+```
+
+If the API stops straight after starting, read its log. It checks its settings on the way up and stops with a message that names the setting when one is missing or wrong, and it also stops when it can't sign in to its workflow provider.
+
+## How it behaves on a host
+
+### Stopping and restarting
+
+When the host asks the API to stop, which hosts do with a signal called SIGTERM, the API finishes what it's doing and closes down in an orderly way. Open live chat connections are told that the server is closing, so browsers reconnect. If closing takes longer than ten seconds, the API exits anyway.
+
+### Running more than one API
+
+You can run several copies of the API behind a load balancer. A few things keep them working as one.
+
+Live chat reaches every copy through Postgres, so a message sent through one copy appears for members connected to another. This is why live chat needs the direct database connection on each copy. See [Proxies and live chat](/docs/self-hosting/proxies#live-chat).
+
+Each copy opens its own set of database connections: ten at most unless you change it, and up to three more for live chat. Keep the number of copies multiplied by that figure below the number of connections your Postgres allows. The settings for this are under [Database](/docs/self-hosting/settings#database).
+
+Every copy must have the same settings, the secrets and the browser push keys included, because a member's next request can land on any of them.
+
+When there are two or more proxies in front, such as a CDN and a load balancer, tell the API which addresses belong to them, or its sign-in limits can't tell one visitor from another. See [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses).

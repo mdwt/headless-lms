@@ -1,0 +1,126 @@
+---
+title: Quick start
+metaTitle: "Quick start: create a Headless LMS project with npm"
+description: Create a Headless LMS project of your own with one command, answer a few questions, and have the API running on your computer.
+---
+
+There are two ways to get Headless LMS running on your computer, and they give you different things.
+
+This page covers the first: creating a project of your own. A short wizard asks you a few questions and writes a small project that runs the API, the server that holds courses, members and access. The project belongs to you from the first minute. It's the right start if you plan to build your own frontend or product on the API, or if you want to see the API working before anything else.
+
+The second way is to run the repository, which holds the API together with the admin app and the student app. Choose that one if you want to click through a working school, or if you want to read and change the source. It's described in [Run it on your computer](/docs/self-hosting/local).
+
+A project made on this page doesn't contain the two web apps. When you're done you'll have the API running, with a page in your browser where you can read and try every request it accepts.
+
+## What you need
+
+You need Node.js version 22 or newer, and pnpm, the package manager the project's commands are written for.
+
+You also need a Postgres database. The wizard can set one up for you in Docker, in which case you need Docker installed and running. If you already have a Postgres database somewhere, have its connection string ready instead.
+
+## Create the project
+
+Open a terminal in the folder where you keep your projects and run the command below. It downloads the wizard and starts it.
+
+```bash
+npm create headless-lms
+```
+
+The wizard asks its questions one at a time. Where it suggests an answer, pressing Enter accepts it.
+
+| Question                                          | What it's for                                                                                                                                                                                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project name                                      | The name of the project and of the folder it's created in. Use lowercase letters, digits, `.`, `_` and `-`, starting with a letter or a digit. The folder must not exist yet, or must be empty.                                                |
+| Database                                          | **Postgres via docker-compose** adds a Postgres database that runs in Docker on your computer. **I have a connection string** asks for the address of a database you already have.                                                             |
+| File storage                                      | Where uploaded files go. **Bundled MinIO via docker-compose** adds MinIO, a storage server that runs in Docker. **Existing S3-compatible storage** asks for the details of storage you already have. **Skip for now** leaves file storage out. |
+| API port                                          | The port the API listens on. The suggestion is `8000`.                                                                                                                                                                                         |
+| Client origins (comma-separated, for CORS + auth) | The addresses of the websites that are allowed to call the API from a browser and sign people in. The suggestion, `http://localhost:8001`, is where the admin app from the repository runs.                                                    |
+
+If you choose existing storage, the wizard asks seven more things about it: the endpoint host, the port (`443` is suggested), whether to use SSL, the access key, the secret key, the region (`us-east-1` is suggested) and the bucket, which is the named space your files are kept in.
+
+After the last question the wizard writes the project. It then asks **Run pnpm install now?**, which downloads the packages the project depends on. If you say yes it asks **Run migrations now?**. Migrations create the tables in the database, so the database has to be running already. If you chose the Docker database, answer no here, because you haven't started it yet.
+
+The wizard finishes by printing the commands to run next, which are the ones in [Start the API](#start-the-api).
+
+### Skip the questions
+
+If you'd rather take every suggestion, give the project name on the command line and add `--yes`. The wizard then asks nothing, uses the Docker database, MinIO, port `8000` and the client origin `http://localhost:8001`, and leaves the install to you.
+
+```bash
+npm create headless-lms my-lms -- --yes
+```
+
+## What the project contains
+
+The project is small on purpose. The whole backend comes from a package it depends on, `@headless-lms/server`, and the files you own are the ones that decide how your installation is set up.
+
+| File or folder       | What it is                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/main.ts`        | The entry point. It reads the settings, builds the server and starts listening. This is where you connect services such as email or video later. |
+| `src/config.ts`      | Reads the settings from the environment and turns them into the configuration the server takes.                                                  |
+| `src/plugins/`       | A folder for integrations, one subfolder each. It starts with a README that explains how to add one. See [Plugins](/docs/plugins).               |
+| `.env`               | Your settings, including two secrets the wizard generated for you. It's listed in `.gitignore` so it doesn't end up in version control.          |
+| `.env.example`       | The same settings with the secrets left blank, safe to share.                                                                                    |
+| `docker-compose.yml` | The Docker services you chose: Postgres, MinIO, or both. It isn't written if you chose neither.                                                  |
+| `package.json`       | The project's dependencies and its commands: `dev`, `build`, `start`, `migrate` and `typecheck`.                                                 |
+| `README.md`          | A short reminder of the commands and the layout.                                                                                                 |
+
+The two generated secrets in `.env` are `BETTER_AUTH_SECRET`, which signs people's sessions, and `CREDENTIAL_STORE_KEY`, which encrypts the credentials of integrations an organization connects. Keep both private. Keep the second one safe as well, because credentials encrypted with it can't be read with a different key.
+
+If you chose the Docker services, Postgres listens on port `8005` with a database named after your project, and MinIO listens on port `8006`, with its own web console on `8007`.
+
+## Start the API
+
+Run these from the terminal, one after the other. Leave out `docker compose up -d` if you chose neither Docker service, and `pnpm install` if the wizard already ran it.
+
+```bash
+cd my-lms
+docker compose up -d
+pnpm install
+pnpm migrate
+pnpm dev
+```
+
+`docker compose up -d` starts Postgres and MinIO in the background. `pnpm migrate` creates the tables in the database, and you run it again after you update the Headless LMS packages, so the tables match the new version. `pnpm dev` starts the API and restarts it when you change a file.
+
+## Check that it works
+
+Open `http://localhost:8000/docs` in your browser, with your own port if you chose another. This is the interactive reference: it lists every request the API accepts, with the data each one takes and returns, and lets you send requests from the page.
+
+For a quick check from the terminal, ask the API for its health. It answers `{"status":"ok"}`.
+
+```bash
+curl -sS http://localhost:8000/health
+```
+
+## What is and isn't connected
+
+A new project connects two things: the database and, unless you skipped it, file storage. Everything else starts on a built-in fallback, so the API runs with nothing but Postgres, and you add services as you need them.
+
+| Part               | In a new project                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| File storage       | MinIO, or the S3-compatible storage you described. If you skipped it, anything that uploads or reads a file fails.                |
+| Video              | Videos are kept in your file storage and played from there.                                                                       |
+| Email              | Not connected. Anything that sends an email fails until you add an email provider.                                                |
+| Background work    | Runs inside the API. Each piece of work is tried once, and scheduled work that hasn't happened yet is lost when the API restarts. |
+| Live chat          | Not connected. The request a browser makes to follow a chat live answers `503`.                                                   |
+| Push notifications | Not connected. Phones and browsers can't register for them.                                                                       |
+
+That is fine for trying things out, and not enough for a school with real members. [Host Headless LMS yourself](/docs/self-hosting) explains each part and the providers you can choose for it, and [Adapters](/docs/adapters#available-adapters) shows how a service is connected in `src/main.ts`.
+
+## The admin and student apps
+
+The admin app and the student app aren't part of the project. They live in the [repository](https://github.com/mdwt/headless-lms), next to a fully connected copy of the API. To see them working, follow [Run it on your computer](/docs/self-hosting/local).
+
+If you're building your own frontend instead, continue with [Building a frontend](/docs/building-a-frontend) and the [API & SDK](/docs/api-reference) page.
+
+## Run it without the file watcher
+
+`pnpm dev` is for working on the project. To run it the way a server would, build it once and start the result. `pnpm build` compiles the project into a `dist` folder, and `pnpm start` runs that with the settings from `.env`.
+
+```bash
+pnpm build
+pnpm start
+```
+
+[Where the server runs](/docs/self-hosting/server) covers what a host needs to keep this running for real.

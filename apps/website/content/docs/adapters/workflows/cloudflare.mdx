@@ -1,127 +1,103 @@
 ---
 title: Cloudflare Workflows
 metaTitle: Run LMS automations on Cloudflare Workflows
-description: Run Headless LMS automations, webhook deliveries, notification deliveries and scheduled jobs on Cloudflare Workflows, with one Worker and no Hatchet server.
+description: Run the background work of Headless LMS, such as automations, notifications and scheduled posts, on Cloudflare Workflows with one Worker to deploy.
 ---
 
-`@headless-lms/adapter-workflow-cloudflare` implements the `AutomationEngine` and `Scheduler` ports with [Cloudflare Workflows](https://developers.cloudflare.com/workflows/). It does the same work as the [Hatchet adapter](/docs/adapters/workflows/hatchet) and needs no server of its own, only a Worker in your Cloudflare account.
+[Cloudflare Workflows](https://developers.cloudflare.com/workflows/) is a Cloudflare service that runs work in steps, remembers how far each run got, and tries a step again when it fails. Headless LMS can hand it everything that happens later or out of sight: publishing a scheduled post, reminding members that an event starts soon, ending access when it runs out, sending the emails and push messages of a notification, running an organization's automations, and trying a webhook again when the first delivery failed.
 
-## Constraints
+The work is looked after by a small program that you deploy to your own Cloudflare account. Cloudflare calls such a program a Worker. It keeps the order, the waiting and the retries, and it calls your API whenever a step has to be carried out. There is no other server to run or rent, which is the reason to pick it if you already use Cloudflare.
 
-- The Worker calls the API, so the API needs a public address. For local development, `wrangler dev` runs the Worker beside the API.
-- `WORKFLOW_ADAPTER` is `cloudflare`. The API then ignores `HATCHET_CLIENT_TOKEN`.
-- `CLOUDFLARE_WORKFLOWS_SECRET` on the API and `WORKFLOWS_SECRET` on the Worker hold the same value, at least 32 characters.
-- `API_URL` in the Worker's `wrangler.jsonc` is the address of the API.
-- The Worker needs the Cron Trigger `* * * * *`. Without it no schedule and no recurring job fires.
-- A run's event and actions fit in 1 MiB together.
+One thing follows from that design: Cloudflare has to be able to reach your API, so the API needs a public address. When you've finished this page, the Worker is deployed, the API and the Worker trust each other through a shared secret, and you've seen the first runs complete. If you haven't decided on a provider yet, read [Choose a workflow provider](/docs/self-hosting/workflows) first.
 
-## Differences from Hatchet
+## What you need
 
-| Topic                     | Cloudflare Workflows                                    | Hatchet                                                    |
-| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- |
-| What you run              | A Worker in your Cloudflare account                     | Hatchet Cloud, or your own Hatchet server and its database |
-| Direction of the calls    | The Worker calls the API, so the API needs a public URL | The API connects out to Hatchet                            |
-| Automation action retries | 3, after 5, 25 and 125 seconds                          | 3, with no wait set by the adapter                         |
-| Schedules                 | Read from the API every minute                          | One Hatchet cron per schedule, kept in step by the API     |
-| Run history               | The Workflows page of the Cloudflare dashboard          | The Hatchet dashboard                                      |
+You need a Cloudflare account that you can deploy Workers to. To try it on your own computer you don't need an account at all, and [Run it locally](#run-it-locally) below covers that.
 
-The run history in the admin app is the same with both.
+Your API must be running at a public address, such as `https://api.example.com`, because the Worker calls it.
 
-## How it works
+The steps use the copy of the Worker that comes with the repository, in `apps/api/worker`, and run its commands with `pnpm` from the `apps/api` folder. If you work in a project of your own, read [Your own installation](#your-own-installation) first, because you copy that folder before you start.
 
-Cloudflare Workflows run inside a Worker, and the API is a Node server. So the adapter has two halves, and the package one entry point for each:
+## Set up the Worker
 
-| Entry point | Runs in    | What it does                                                                                              |
-| ----------- | ---------- | --------------------------------------------------------------------------------------------------------- |
-| `/server`   | The API    | Hands each run, delivery and scheduled job to the Worker, and carries out the steps the Worker asks for.  |
-| `/worker`   | Cloudflare | Keeps the order, the retries, the waits and the schedules, and calls the API back to carry out each step. |
+The Worker and the API prove who they are to each other with a secret that both of them hold. You create that secret, tell the Worker where your API is, and deploy.
 
-The Worker calls `POST /api/automation-engine/callbacks` on the API. Both sides send the same secret, and each refuses a call without it. The Worker holds no database access and no credentials of yours: your email, storage and webhook secrets stay in the API.
+### Create the shared secret
 
-While the API is down or restarting, the Worker holds every step and calls again, after 5 seconds at first and every 5 minutes at most, for a day. These calls don't count as attempts.
+The secret has to be at least 32 characters long. This command prints a random one that is long enough:
 
-A step runs at least once. When the API stops in the middle of one, the step runs again.
+```bash
+openssl rand -hex 32
+```
 
-## How it runs automations
+Keep it at hand. You give the same value to the Worker in a moment and to the API after that.
 
-Each run is an instance of the `automation-run` workflow. Its actions run in order. A failed action is retried up to 3 times, 5, 25 and 125 seconds apart. An action that fails every attempt stops the sequence, and the run is finalized with the results collected so far.
+### Point the Worker at your API
 
-[Webhook](/docs/webhooks) deliveries run through the same workflow, so a failed delivery gets the same retries.
+The Worker's settings are in `apps/api/worker/wrangler.jsonc`, the configuration file of Wrangler, which is Cloudflare's command line tool. Open it and set `API_URL` to the public address of your API. The file comes with `http://localhost:8000`, which only works on your own computer.
 
-## How it runs schedules
+The same file gives the Worker a Cron Trigger of `* * * * *`, Cloudflare's way of starting something every minute. Leave it in place. Without it no schedule and no recurring job ever fires.
 
-A Cron Trigger starts one instance of the `schedule-tick` workflow a minute. It asks the API what is due at that minute, and fires your organizations' scheduled automations and the recurring product jobs. Cloudflare holds no copy of the schedules, so a change to one applies from the next minute.
+### Deploy it and give it the secret
 
-Each trigger also looks back over the 9 minutes before it, and runs the ones Cloudflare missed. A minute fires once per automation.
-
-## How it runs notification deliveries
-
-Each email or push is an instance of the `notification-delivery` workflow, named after the delivery, so one delivery never runs twice at the same time. It has the same 3 retries. On the last attempt a failing delivery is marked failed.
-
-## How it runs scheduled jobs
-
-A one-off job, such as publishing a scheduled post, waits in a Durable Object named after the job and its key. Scheduling the same key again moves it, and cancelling removes it. At its time it starts an instance of the `scheduled-job` workflow, with up to 3 retries, 5, 25 and 125 seconds apart. A second firing of a key waits until the first has ended. A job has 15 minutes to run.
-
-## Setup
-
-The repository's API has the Worker in `apps/api/worker`.
-
-1. Create a secret of at least 32 characters: `openssl rand -hex 32`.
-2. In `apps/api/worker/wrangler.jsonc`, set `API_URL` to the public address of your API.
-3. Deploy the Worker and give it the secret. Run these in `apps/api`:
+Run these two commands in `apps/api`. The first deploys the Worker and prints its address, which you need for the API's settings. The second asks for the secret and stores it on the Worker under the name `WORKFLOWS_SECRET`:
 
 ```bash
 pnpm workflows:deploy
 pnpm wrangler secret put WORKFLOWS_SECRET -c worker/wrangler.jsonc
 ```
 
-4. Set the variables below on the API and restart it.
+## Environment variables
 
-### Check that it works
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. Three of them connect the API to the Worker: one selects Cloudflare Workflows, one holds the Worker's address, and one holds the secret.
 
-Run these with your own addresses. Neither sends the secret, so both print `401`:
+```bash title=".env"
+WORKFLOW_ADAPTER=cloudflare
+CLOUDFLARE_WORKFLOWS_URL=https://headless-lms-workflows.example.workers.dev
+CLOUDFLARE_WORKFLOWS_SECRET=<the secret you created>
+```
+
+| Variable                      | Required | Notes                                                                                         |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `WORKFLOW_ADAPTER`            | yes      | `cloudflare`. When it is left out, the API doesn't use Cloudflare Workflows.                  |
+| `CLOUDFLARE_WORKFLOWS_URL`    | yes      | The Worker's address, which `workflows:deploy` prints. `https`, or `http` on a loopback host. |
+| `CLOUDFLARE_WORKFLOWS_SECRET` | yes      | The secret you created. At least 32 characters, and the same value as on the Worker.          |
+
+A loopback host is your own computer, such as `localhost`, so plain `http` is accepted only for local development.
+
+Set the three variables and restart the API. It checks them as it starts. If one is missing or invalid, or if the Worker refuses the secret, the API stops with a message that says which. If the Worker can't be reached at all, the API logs an error and starts anyway.
+
+## Check that it works
+
+There are two quick checks. The first shows that both sides are up and guarded by the secret, and the second shows that real work is completing.
+
+Run these two commands with your own addresses. Neither sends the secret, so a healthy setup refuses both and prints `401` twice:
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" -X POST https://headless-lms-workflows.example.workers.dev
 curl -s -o /dev/null -w "%{http_code}\n" -X POST https://api.example.com/api/automation-engine/callbacks
 ```
 
-- `503` from the Worker: `WORKFLOWS_SECRET` is not set on it.
-- `404` from the API: it is not running with `WORKFLOW_ADAPTER=cloudflare`.
+Two other answers tell you what to fix:
 
-At startup the API logs `cloudflare workflows worker answered`. A minute after the deploy, the schedule check has instances whose status is `Completed`. In `apps/api`:
+- `503` from the Worker means that `WORKFLOWS_SECRET` is not set on it.
+- `404` from the API means that it is not running with `WORKFLOW_ADAPTER=cloudflare`.
+
+Next, look at the API's log. When it starts, it logs `cloudflare workflows worker answered`.
+
+Finally, wait a minute after the deploy and list the runs of the schedule check, which the Worker starts every minute. Run this in `apps/api`. The runs it lists should have the status `Completed`:
 
 ```bash
 pnpm wrangler workflows instances list schedule-tick -c worker/wrangler.jsonc
 ```
 
-Instances that don't complete mean that the Worker can't reach the API: check `API_URL` and that both secrets are the same.
+Runs that don't complete mean that the Worker can't reach the API. Check that `API_URL` is right and that both sides hold the same secret.
 
-### Environment variables
+## Your own installation
 
-| Variable                      | Required | Notes                                                                                         |
-| ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `WORKFLOW_ADAPTER`            | yes      | `cloudflare`. The default is `hatchet`.                                                       |
-| `CLOUDFLARE_WORKFLOWS_URL`    | yes      | The Worker's address, which `workflows:deploy` prints. `https`, or `http` on a loopback host. |
-| `CLOUDFLARE_WORKFLOWS_SECRET` | yes      | The secret from step 1. At least 32 characters.                                               |
+The API in the repository is already wired for Cloudflare Workflows, so it needs only the steps above. A project you made with `npm create headless-lms` doesn't contain the Worker or the wiring, and you add both.
 
-With `WORKFLOW_ADAPTER=cloudflare` the API does not read `HATCHET_CLIENT_TOKEN`. It stops at startup when a variable is missing or invalid, or when the Worker refuses the secret. When the Worker can't be reached, it logs an error and starts.
-
-### The Worker's bindings
-
-| Binding                                                                     | Kind           | Notes                                                                                                                              |
-| --------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTOMATION_RUN`, `NOTIFICATION_DELIVERY`, `SCHEDULED_JOB`, `SCHEDULE_TICK` | Workflow       | One for each workflow class the package exports.                                                                                   |
-| `JOB_TIMER`                                                                 | Durable Object | The `JobTimer` class.                                                                                                              |
-| `API_URL`                                                                   | Variable       | The address of the API.                                                                                                            |
-| `WORKFLOWS_SECRET`                                                          | Secret         | The value of `CLOUDFLARE_WORKFLOWS_SECRET`.                                                                                        |
-| `API`                                                                       | Service        | Optional. When the API is behind another Worker of the same account, such as one in front of a Cloudflare Container, bind it here. |
-
-The Worker also needs the Cron Trigger `* * * * *`.
-
-### Your own installation
-
-Install `@headless-lms/adapter-workflow-cloudflare` and `wrangler`, copy `apps/api/worker` from the repository, and inject the engine:
+Install the `@headless-lms/adapter-workflow-cloudflare` package and `wrangler`, and copy the `apps/api/worker` folder from the repository into your project. Then pass the engine to `createContainer` in the `workflows` slot of your entry file. It takes the Worker's address and the secret, which this example reads from the same two variables as above:
 
 ```ts title="main.ts"
 import { CloudflareWorkflowsEngine } from "@headless-lms/adapter-workflow-cloudflare/server";
@@ -140,22 +116,93 @@ const container = await createContainer(config, {
 });
 ```
 
-`buildServer` adds the callback route when the engine has one.
+The steps above run two short commands that exist only in the repository. In your own project, run what they stand for: `pnpm wrangler deploy -c worker/wrangler.jsonc` in place of `pnpm workflows:deploy`, and `pnpm wrangler dev -c worker/wrangler.jsonc` in place of `pnpm workflows:dev`.
+
+The Worker calls the API back on a route of its own. You don't have to add it, because `buildServer` adds the callback route when the engine has one.
+
+In your own project you read the variables yourself, so `WORKFLOW_ADAPTER` has no meaning there unless your code gives it one.
+
+### The Worker's bindings
+
+A binding is how a Worker is given access to something: a workflow, a stored secret, a plain setting. The `wrangler.jsonc` you copied declares all of the ones below, so this table is for when you write your own configuration or want to check one.
+
+| Binding                                                                     | Kind           | Notes                                                                                                                              |
+| --------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTOMATION_RUN`, `NOTIFICATION_DELIVERY`, `SCHEDULED_JOB`, `SCHEDULE_TICK` | Workflow       | One for each workflow class the package exports.                                                                                   |
+| `JOB_TIMER`                                                                 | Durable Object | The `JobTimer` class.                                                                                                              |
+| `API_URL`                                                                   | Variable       | The address of the API.                                                                                                            |
+| `WORKFLOWS_SECRET`                                                          | Secret         | The value of `CLOUDFLARE_WORKFLOWS_SECRET`.                                                                                        |
+| `API`                                                                       | Service        | Optional. When the API is behind another Worker of the same account, such as one in front of a Cloudflare Container, bind it here. |
+
+The Worker also needs the Cron Trigger `* * * * *`.
 
 ## Run it locally
 
-Put the secret in `apps/api/worker/.dev.vars` as `WORKFLOWS_SECRET=...`, and set `CLOUDFLARE_WORKFLOWS_URL=http://localhost:8787` on the API. Then run `pnpm workflows:dev` in `apps/api` beside the API. No Cloudflare account is needed.
+You can run the Worker on your own computer beside the API, and no Cloudflare account is needed for it.
 
-`wrangler dev` does not fire Cron Triggers by itself. Fire one with:
+Put the secret in a file called `apps/api/worker/.dev.vars`, as a line that reads `WORKFLOWS_SECRET=...`. On the API, set `CLOUDFLARE_WORKFLOWS_URL=http://localhost:8787` and the same secret. Then run `pnpm workflows:dev` in `apps/api` while the API is running. It starts the Worker with `wrangler dev`.
+
+`wrangler dev` does not fire Cron Triggers by itself, so nothing scheduled runs until you fire one by hand. This command does that once:
 
 ```bash
 curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=*+*+*+*+*"
 ```
 
+## How it runs the work
+
+You don't need this part to get going. It describes how the two halves work together and what you'll see on the Workflows page of the Cloudflare dashboard, for the day you want to know why something ran the way it did.
+
+### The two halves
+
+Cloudflare Workflows run inside a Worker, and the API is a Node server. So the adapter has two halves, and the package has one entry point for each:
+
+| Entry point | Runs in    | What it does                                                                                              |
+| ----------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `/server`   | The API    | Hands each run, delivery and scheduled job to the Worker, and carries out the steps the Worker asks for.  |
+| `/worker`   | Cloudflare | Keeps the order, the retries, the waits and the schedules, and calls the API back to carry out each step. |
+
+The Worker calls `POST /api/automation-engine/callbacks` on the API. Both sides send the same secret, and each refuses a call without it. The Worker holds no database access and no credentials of yours. Your email, storage and webhook secrets stay in the API.
+
+While the API is down or restarting, the Worker holds every step and calls again, after 5 seconds at first and every 5 minutes at most, for a day. These calls don't count as attempts, so a deploy of the API doesn't use up a step's retries.
+
+A step runs at least once. When the API stops in the middle of one, the step runs again.
+
+### Automations and webhooks
+
+Each run of an automation is an instance of the `automation-run` workflow, and its actions run in order. A failed action is retried up to 3 times, 5, 25 and 125 seconds apart. An action that fails every attempt stops the sequence, and the run is closed with the results collected so far.
+
+[Webhook](/docs/webhooks) deliveries run through the same workflow, so a failed delivery gets the same retries.
+
+### Schedules
+
+The Cron Trigger starts one instance of the `schedule-tick` workflow a minute. It asks the API what is due at that minute, and fires your organizations' scheduled automations and the recurring jobs of Headless LMS itself. Cloudflare holds no copy of the schedules, so a change to one applies from the next minute.
+
+Each trigger also looks back over the 9 minutes before it and runs the minutes that Cloudflare missed. A minute fires once per automation, so looking back never runs one twice.
+
+### Notification deliveries
+
+Each email or push message is an instance of the `notification-delivery` workflow, named after the delivery, so one delivery never runs twice at the same time. It has the same 3 retries. If the last attempt fails too, the delivery is marked as failed.
+
+### Scheduled jobs
+
+A one-off job, such as publishing a scheduled post, waits in a Durable Object, which is Cloudflare's small piece of storage with a timer, named after the job and its key. Scheduling the same key again moves it, and cancelling removes it. At its time it starts an instance of the `scheduled-job` workflow, with up to 3 retries, 5, 25 and 125 seconds apart. A second firing of a key waits until the first has ended.
+
 ## Changing from Hatchet
 
-Jobs that were scheduled on Hatchet stay there: scheduled posts, event reminders, and automation runs still waiting for a retry. Let them finish before you change `WORKFLOW_ADAPTER`. Otherwise, afterwards schedule the posts again, and unpublish and publish the events again. Organizations' scheduled automations and recurring jobs carry on by themselves.
+This section is for an installation that has been running on [Hatchet](/docs/adapters/workflows/hatchet) and moves to Cloudflare Workflows. If you're setting up for the first time, you can skip it.
+
+Work that was scheduled on Hatchet stays there. That covers scheduled posts, event reminders, and automation runs that are still waiting for a retry. The easiest way is to let them finish before you change `WORKFLOW_ADAPTER`. If you can't wait, change it and then schedule the posts again, and unpublish and publish the events again, so that they are scheduled on Cloudflare.
+
+Your organizations' scheduled automations and the recurring jobs carry on by themselves, because they are read from the API every minute.
+
+Once `WORKFLOW_ADAPTER` is `cloudflare`, the API no longer reads `HATCHET_CLIENT_TOKEN`, so you can remove it.
 
 ## Limits
 
-Cloudflare's [limits](https://developers.cloudflare.com/workflows/reference/limits/) apply. A run's event and actions must fit in 1 MiB together; a larger run is recorded as failed. The schedule check alone starts 1,440 instances a day.
+Cloudflare's own [limits](https://developers.cloudflare.com/workflows/reference/limits/) apply to the Worker and its runs, and three numbers are worth knowing when you plan.
+
+A run's event and its actions have to fit in 1 MiB together. A larger run is recorded as failed.
+
+A scheduled job has 15 minutes to run.
+
+The schedule check alone starts 1,440 instances a day, one for every minute, before any of your own work is counted.
