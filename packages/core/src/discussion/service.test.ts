@@ -603,6 +603,19 @@ describe('edit, remove, restore, approve', () => {
     await expect(service.edit(c, 'x', learner)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it('rejects an edit when the comment was removed after it was loaded', async () => {
+    const { service, repo, appended, row } = await openCourse();
+    const c = await say(service, 'a1');
+    const update = repo.updateComment.bind(repo);
+    repo.updateComment = async (orgId, id, patch, status) => {
+      row(c).status = 'removed';
+      return update(orgId, id, patch, status);
+    };
+    await expect(service.edit(c, 'rewritten', learner)).rejects.toBeInstanceOf(ConflictError);
+    expect(row(c)).toMatchObject({ status: 'removed', body: 'hello' });
+    expect(appended.filter((event) => event.type === 'discussion.comment.updated')).toEqual([]);
+  });
+
   it('lets the author or a moderator remove, but not a bystander', async () => {
     const { service, row } = await openCourse();
     const mine = await say(service, 'a1');

@@ -18194,6 +18194,14 @@ export type EditCommentErrors = {
     requestId?: string;
   };
   /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
    * The request body is larger than 1 MiB (1,048,576 bytes). Nothing was changed.
    */
   413: {
