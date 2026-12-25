@@ -254,7 +254,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
 
   it("content reports each use of a file with the item's id and title", async () => {
     await pool.query(
-      "insert into download_assets (org_id, id, download_id, asset_id) values ($1, $2, $3, $4)",
+      "insert into download_assets (org_id, id, download_id, asset_id, seq) values ($1, $2, $3, $4, 1)",
       [org, genId("asset"), download, file.courseThumb],
     );
     await pool.query("update activities set settings = $3 where org_id = $1 and id = $2", [

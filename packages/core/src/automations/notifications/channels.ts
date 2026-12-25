@@ -1,7 +1,6 @@
 import type {
   ChannelRegistry,
   EmailTemplateId,
-  EmailTemplateParams,
   JsonValue,
   NotificationCategory,
   NotificationChannel,
@@ -15,10 +14,10 @@ import type { PushConfig } from '../../types/index.js';
 import { offeringConfigured } from '../../shared/notification-categories.js';
 import { isEmailRejected, isEmailRenderError, type Mailer } from '../../shared/mailer.js';
 import { DEVICE_WINDOW_MS, IN_APP, PUSH } from './processor.js';
+import { emailParams } from './email-params.js';
 
 export const EMAIL = 'email';
-
-const CONTENT_SUBJECTS = new Set(['course', 'download', 'community', 'event', 'bundle']);
+export { emailParams };
 
 export function buildNotificationTypeRegistry(
   declarations: NotificationTypeDeclaration[],
@@ -74,25 +73,6 @@ export function emailTemplateFor(
   return email.byReason?.[notification.matchedReason] ?? email.template;
 }
 
-export function emailParams(notification: StoredNotification): Record<string, JsonValue> {
-  const ids: Record<string, JsonValue> = {};
-  for (const ref of [notification.parent, notification.subject]) {
-    if (ref) {
-      ids[`${ref.type}Id`] = ref.id;
-    }
-  }
-  if (notification.subject && CONTENT_SUBJECTS.has(notification.subject.type)) {
-    ids.contentId = notification.subject.id;
-  }
-  if (notification.communityId) {
-    ids.communityId = notification.communityId;
-  }
-  if (notification.spaceId) {
-    ids.spaceId = notification.spaceId;
-  }
-  return { ...ids, ...notification.display };
-}
-
 export function emailChannel(deps: {
   mailer: Pick<Mailer, 'send'>;
   types: NotificationTypeRegistry;
@@ -120,7 +100,7 @@ export function emailChannel(deps: {
       }
       try {
         const orgUserId = await deps.orgUserIdOf(notification.orgId, notification.userId);
-        const params = emailParams(notification) as unknown as EmailTemplateParams[typeof template];
+        const params = emailParams(template, notification);
         if (options?.idempotencyKey) {
           await deps.mailer.send(
             { email: to.email, orgUserId },

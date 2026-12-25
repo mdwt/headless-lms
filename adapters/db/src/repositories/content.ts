@@ -82,10 +82,18 @@ import { genId } from "@headless-lms/core/shared/id";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { NotFoundError, ConflictError } from "@headless-lms/core/shared/errors";
-import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
+import { pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 
 const LIBRARY_ONLY = "An activity can only use ready files from the media library";
 const MISSING_ASSET_DETAIL = /^Key \(org_id, asset_id\)=\((?:[^,]+), (.+?)\) is not present/;
+
+function assetAlreadyLinked(err: unknown, message: string): ConflictError | undefined {
+  const pg = pgErrorFields(err);
+  if (pg?.code !== "23505" || pg.constraint?.endsWith("_seq_unique")) {
+    return undefined;
+  }
+  return new ConflictError(message);
+}
 
 function refusedLink(err: unknown): ConflictError | undefined {
   const pg = pgErrorFields(err);
@@ -207,6 +215,37 @@ export class DrizzleContentRepository implements ContentRepository {
    *  nests as a savepoint inside the surrounding transaction. */
   private tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return (this.db as NodePgDatabase).transaction(fn);
+  }
+
+  private lockParent(
+    tx: Tx,
+    table:
+      | typeof courses
+      | typeof modules
+      | typeof downloads
+      | typeof events
+      | typeof communities
+      | typeof spaces,
+    orgId: string,
+    id: string,
+  ): Promise<unknown> {
+    return tx
+      .select({ id: table.id })
+      .from(table)
+      .where(and(eq(table.orgId, orgId), eq(table.id, id)))
+      .for("update");
+  }
+
+  private async writeSeqs(
+    count: number,
+    write: (index: number, seq: number) => Promise<unknown>,
+  ): Promise<void> {
+    for (let i = 0; i < count; i++) {
+      await write(i, -(i + 1));
+    }
+    for (let i = 0; i < count; i++) {
+      await write(i, i);
+    }
   }
 
   async contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null> {
@@ -541,6 +580,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
   createModule(orgId: string, courseId: string, title: string): Promise<Module[]> {
     return this.tx(async (tx) => {
+      await this.lockParent(tx, courses, orgId, courseId);
       const existing = await tx
         .select({ seq: modules.seq })
         .from(modules)
@@ -571,6 +611,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
   deleteModule(orgId: string, courseId: string, moduleId: string): Promise<Module[]> {
     return this.tx(async (tx) => {
+      await this.lockParent(tx, courses, orgId, courseId);
       await this.assertModule(tx, orgId, courseId, moduleId);
 
       // Drop the module's activities: their asset links first (they FK the
@@ -603,20 +644,19 @@ export class DrizzleContentRepository implements ContentRepository {
 
   reorderModules(orgId: string, courseId: string, orderedIds: string[]): Promise<Module[]> {
     return this.tx(async (tx) => {
-      // Two-phase to dodge the unique(org_id, id) is fine, but modules have no
-      // unique(seq); still, park then assign to stay consistent with activities.
-      for (let i = 0; i < orderedIds.length; i++) {
-        await tx
+      await this.lockParent(tx, courses, orgId, courseId);
+      await this.writeSeqs(orderedIds.length, (i, seq) =>
+        tx
           .update(modules)
-          .set({ seq: i })
+          .set({ seq })
           .where(
             and(
               eq(modules.orgId, orgId),
               eq(modules.courseId, courseId),
               eq(modules.id, orderedIds[i]!),
             ),
-          );
-      }
+          ),
+      );
       return this.listModules(tx, orgId, courseId);
     });
   }
@@ -628,6 +668,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orderedIds: string[],
   ): Promise<Module[]> {
     return this.tx(async (tx) => {
+      await this.lockParent(tx, modules, orgId, moduleId);
       await this.assertModule(tx, orgId, courseId, moduleId);
       await this.resequenceActivities(tx, orgId, moduleId, orderedIds);
       return this.listModules(tx, orgId, courseId);
@@ -642,7 +683,6 @@ export class DrizzleContentRepository implements ContentRepository {
     position: number,
   ): Promise<Module[]> {
     return this.tx(async (tx) => {
-      await this.assertModule(tx, orgId, courseId, targetModuleId);
       const [activity] = await tx
         .select({ moduleId: activities.moduleId })
         .from(activities)
@@ -657,6 +697,11 @@ export class DrizzleContentRepository implements ContentRepository {
       if (!activity) {
         throw new NotFoundError("Activity", activityId);
       }
+      const moduleIds = [...new Set([activity.moduleId, targetModuleId])].sort();
+      for (const id of moduleIds) {
+        await this.lockParent(tx, modules, orgId, id);
+      }
+      await this.assertModule(tx, orgId, courseId, targetModuleId);
       const orderedIn = async (moduleId: string): Promise<string[]> =>
         (
           await tx
@@ -731,6 +776,9 @@ export class DrizzleContentRepository implements ContentRepository {
     activityId?: string,
   ): Promise<{ modules: Module[]; activity: Activity }> {
     return this.tx(async (tx) => {
+      if (!activityId) {
+        await this.lockParent(tx, modules, orgId, moduleId);
+      }
       await this.assertModule(tx, orgId, courseId, moduleId);
 
       let savedId: string;
@@ -800,6 +848,7 @@ export class DrizzleContentRepository implements ContentRepository {
     activityId: string,
   ): Promise<Module[]> {
     return this.tx(async (tx) => {
+      await this.lockParent(tx, modules, orgId, moduleId);
       await this.assertModule(tx, orgId, courseId, moduleId);
 
       // Drop the asset links first (they FK the activity), then the activity.
@@ -919,6 +968,18 @@ export class DrizzleContentRepository implements ContentRepository {
       .orderBy(asc(downloadAssets.seq));
   }
 
+  private async lockDownload(tx: Tx, orgId: string, downloadId: string): Promise<void> {
+    const [row] = await tx
+      .select({ id: downloads.id })
+      .from(downloads)
+      .where(and(eq(downloads.orgId, orgId), eq(downloads.id, downloadId)))
+      .for("update")
+      .limit(1);
+    if (!row) {
+      throw new NotFoundError("Download", downloadId);
+    }
+  }
+
   /** Assert the download exists in the org; throw otherwise. */
   private async assertDownload(orgId: string, downloadId: string): Promise<void> {
     const [row] = await this.db
@@ -936,26 +997,25 @@ export class DrizzleContentRepository implements ContentRepository {
     downloadId: string,
     input: AddDownloadAssetInput,
   ): Promise<DownloadAsset[]> {
-    await this.assertDownload(orgId, downloadId);
-    const [maxRow] = await this.db
-      .select({ maxSeq: sql<number | null>`max(${downloadAssets.seq})` })
-      .from(downloadAssets)
-      .where(and(eq(downloadAssets.orgId, orgId), eq(downloadAssets.downloadId, downloadId)));
-    const nextSeq = (maxRow?.maxSeq ?? -1) + 1;
-    try {
-      await this.db.insert(downloadAssets).values({
-        orgId,
-        downloadId,
-        assetId: input.assetId,
-        seq: nextSeq,
-        displayName: input.displayName ?? null,
-      });
-    } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new ConflictError("This asset is already linked to the download");
+    await this.tx(async (tx) => {
+      await this.lockDownload(tx, orgId, downloadId);
+      const [maxRow] = await tx
+        .select({ maxSeq: sql<number | null>`max(${downloadAssets.seq})` })
+        .from(downloadAssets)
+        .where(and(eq(downloadAssets.orgId, orgId), eq(downloadAssets.downloadId, downloadId)));
+      const nextSeq = (maxRow?.maxSeq ?? -1) + 1;
+      try {
+        await tx.insert(downloadAssets).values({
+          orgId,
+          downloadId,
+          assetId: input.assetId,
+          seq: nextSeq,
+          displayName: input.displayName ?? null,
+        });
+      } catch (err) {
+        throw assetAlreadyLinked(err, "This asset is already linked to the download") ?? err;
       }
-      throw err;
-    }
+    });
     return this.listDownloadAssets(orgId, downloadId);
   }
 
@@ -964,20 +1024,22 @@ export class DrizzleContentRepository implements ContentRepository {
     downloadId: string,
     assetId: string,
   ): Promise<DownloadAsset[]> {
-    await this.assertDownload(orgId, downloadId);
-    const removed = await this.db
-      .delete(downloadAssets)
-      .where(
-        and(
-          eq(downloadAssets.orgId, orgId),
-          eq(downloadAssets.downloadId, downloadId),
-          eq(downloadAssets.assetId, assetId),
-        ),
-      )
-      .returning({ assetId: downloadAssets.assetId });
-    if (removed.length === 0) {
-      throw new NotFoundError("Asset", assetId);
-    }
+    await this.tx(async (tx) => {
+      await this.lockDownload(tx, orgId, downloadId);
+      const removed = await tx
+        .delete(downloadAssets)
+        .where(
+          and(
+            eq(downloadAssets.orgId, orgId),
+            eq(downloadAssets.downloadId, downloadId),
+            eq(downloadAssets.assetId, assetId),
+          ),
+        )
+        .returning({ assetId: downloadAssets.assetId });
+      if (removed.length === 0) {
+        throw new NotFoundError("Asset", assetId);
+      }
+    });
     return this.listDownloadAssets(orgId, downloadId);
   }
 
@@ -1010,20 +1072,21 @@ export class DrizzleContentRepository implements ContentRepository {
     downloadId: string,
     assetIds: string[],
   ): Promise<DownloadAsset[]> {
-    await this.assertDownload(orgId, downloadId);
-    // The service has already verified this is exactly the current set.
-    for (const [seq, assetId] of assetIds.entries()) {
-      await this.db
-        .update(downloadAssets)
-        .set({ seq })
-        .where(
-          and(
-            eq(downloadAssets.orgId, orgId),
-            eq(downloadAssets.downloadId, downloadId),
-            eq(downloadAssets.assetId, assetId),
+    await this.tx(async (tx) => {
+      await this.lockDownload(tx, orgId, downloadId);
+      await this.writeSeqs(assetIds.length, (i, seq) =>
+        tx
+          .update(downloadAssets)
+          .set({ seq })
+          .where(
+            and(
+              eq(downloadAssets.orgId, orgId),
+              eq(downloadAssets.downloadId, downloadId),
+              eq(downloadAssets.assetId, assetIds[i]!),
+            ),
           ),
-        );
-    }
+      );
+    });
     return this.listDownloadAssets(orgId, downloadId);
   }
 
@@ -1124,6 +1187,18 @@ export class DrizzleContentRepository implements ContentRepository {
       .orderBy(asc(eventAssets.seq));
   }
 
+  private async lockEvent(tx: Tx, orgId: string, eventId: string): Promise<void> {
+    const [row] = await tx
+      .select({ id: events.id })
+      .from(events)
+      .where(and(eq(events.orgId, orgId), eq(events.id, eventId)))
+      .for("update")
+      .limit(1);
+    if (!row) {
+      throw new NotFoundError("Event", eventId);
+    }
+  }
+
   private async assertEvent(orgId: string, eventId: string): Promise<void> {
     const [row] = await this.db
       .select({ id: events.id })
@@ -1140,44 +1215,45 @@ export class DrizzleContentRepository implements ContentRepository {
     eventId: string,
     input: AddEventAssetInput,
   ): Promise<EventAsset[]> {
-    await this.assertEvent(orgId, eventId);
-    const [maxRow] = await this.db
-      .select({ maxSeq: sql<number | null>`max(${eventAssets.seq})` })
-      .from(eventAssets)
-      .where(and(eq(eventAssets.orgId, orgId), eq(eventAssets.eventId, eventId)));
-    const nextSeq = (maxRow?.maxSeq ?? -1) + 1;
-    try {
-      await this.db.insert(eventAssets).values({
-        orgId,
-        eventId,
-        assetId: input.assetId,
-        seq: nextSeq,
-        displayName: input.displayName ?? null,
-      });
-    } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new ConflictError("This asset is already linked to the event");
+    await this.tx(async (tx) => {
+      await this.lockEvent(tx, orgId, eventId);
+      const [maxRow] = await tx
+        .select({ maxSeq: sql<number | null>`max(${eventAssets.seq})` })
+        .from(eventAssets)
+        .where(and(eq(eventAssets.orgId, orgId), eq(eventAssets.eventId, eventId)));
+      const nextSeq = (maxRow?.maxSeq ?? -1) + 1;
+      try {
+        await tx.insert(eventAssets).values({
+          orgId,
+          eventId,
+          assetId: input.assetId,
+          seq: nextSeq,
+          displayName: input.displayName ?? null,
+        });
+      } catch (err) {
+        throw assetAlreadyLinked(err, "This asset is already linked to the event") ?? err;
       }
-      throw err;
-    }
+    });
     return this.listEventAssets(orgId, eventId);
   }
 
   async removeEventAsset(orgId: string, eventId: string, assetId: string): Promise<EventAsset[]> {
-    await this.assertEvent(orgId, eventId);
-    const removed = await this.db
-      .delete(eventAssets)
-      .where(
-        and(
-          eq(eventAssets.orgId, orgId),
-          eq(eventAssets.eventId, eventId),
-          eq(eventAssets.assetId, assetId),
-        ),
-      )
-      .returning({ assetId: eventAssets.assetId });
-    if (removed.length === 0) {
-      throw new NotFoundError("Asset", assetId);
-    }
+    await this.tx(async (tx) => {
+      await this.lockEvent(tx, orgId, eventId);
+      const removed = await tx
+        .delete(eventAssets)
+        .where(
+          and(
+            eq(eventAssets.orgId, orgId),
+            eq(eventAssets.eventId, eventId),
+            eq(eventAssets.assetId, assetId),
+          ),
+        )
+        .returning({ assetId: eventAssets.assetId });
+      if (removed.length === 0) {
+        throw new NotFoundError("Asset", assetId);
+      }
+    });
     return this.listEventAssets(orgId, eventId);
   }
 
@@ -1210,19 +1286,21 @@ export class DrizzleContentRepository implements ContentRepository {
     eventId: string,
     assetIds: string[],
   ): Promise<EventAsset[]> {
-    await this.assertEvent(orgId, eventId);
-    for (const [seq, assetId] of assetIds.entries()) {
-      await this.db
-        .update(eventAssets)
-        .set({ seq })
-        .where(
-          and(
-            eq(eventAssets.orgId, orgId),
-            eq(eventAssets.eventId, eventId),
-            eq(eventAssets.assetId, assetId),
+    await this.tx(async (tx) => {
+      await this.lockEvent(tx, orgId, eventId);
+      await this.writeSeqs(assetIds.length, (i, seq) =>
+        tx
+          .update(eventAssets)
+          .set({ seq })
+          .where(
+            and(
+              eq(eventAssets.orgId, orgId),
+              eq(eventAssets.eventId, eventId),
+              eq(eventAssets.assetId, assetIds[i]!),
+            ),
           ),
-        );
-    }
+      );
+    });
     return this.listEventAssets(orgId, eventId);
   }
 
@@ -1627,28 +1705,32 @@ export class DrizzleContentRepository implements ContentRepository {
     communityId: string,
     input: CreateSpaceInput,
   ): Promise<SpaceAggregate> {
-    const existing = await this.db
-      .select({ seq: spaces.seq })
-      .from(spaces)
-      .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)));
-    const nextSeq = existing.reduce((max, row) => Math.max(max, row.seq), -1) + 1;
-    const [inserted] = await this.db
-      .insert(spaces)
-      .values({
-        orgId,
-        communityId,
-        name: input.name,
-        description: input.description ?? "",
-        seq: nextSeq,
-        accessRule: input.accessRule ?? "all_members",
-        capacity: input.capacity ?? null,
-        settings: { ...spaceSettingsDefaults, ...input.settings },
-      })
-      .returning({ id: spaces.id });
-    if (!inserted) {
-      throw new Error("failed to insert space");
-    }
-    const created = await this.findSpace(orgId, inserted.id);
+    const insertedId = await this.tx(async (tx) => {
+      await this.lockParent(tx, communities, orgId, communityId);
+      const existing = await tx
+        .select({ seq: spaces.seq })
+        .from(spaces)
+        .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)));
+      const nextSeq = existing.reduce((max, row) => Math.max(max, row.seq), -1) + 1;
+      const [inserted] = await tx
+        .insert(spaces)
+        .values({
+          orgId,
+          communityId,
+          name: input.name,
+          description: input.description ?? "",
+          seq: nextSeq,
+          accessRule: input.accessRule ?? "all_members",
+          capacity: input.capacity ?? null,
+          settings: { ...spaceSettingsDefaults, ...input.settings },
+        })
+        .returning({ id: spaces.id });
+      if (!inserted) {
+        throw new Error("failed to insert space");
+      }
+      return inserted.id;
+    });
+    const created = await this.findSpace(orgId, insertedId);
     if (!created) {
       throw new Error("failed to load created space");
     }
@@ -1700,13 +1782,16 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   async deleteSpace(orgId: string, communityId: string, spaceId: string): Promise<boolean> {
-    const deleted = await this.db
-      .delete(spaces)
-      .where(
-        and(eq(spaces.orgId, orgId), eq(spaces.id, spaceId), eq(spaces.communityId, communityId)),
-      )
-      .returning({ id: spaces.id });
-    return deleted.length > 0;
+    return this.tx(async (tx) => {
+      await this.lockParent(tx, communities, orgId, communityId);
+      const deleted = await tx
+        .delete(spaces)
+        .where(
+          and(eq(spaces.orgId, orgId), eq(spaces.id, spaceId), eq(spaces.communityId, communityId)),
+        )
+        .returning({ id: spaces.id });
+      return deleted.length > 0;
+    });
   }
 
   async reorderSpaces(
@@ -1714,18 +1799,21 @@ export class DrizzleContentRepository implements ContentRepository {
     communityId: string,
     orderedIds: string[],
   ): Promise<SpaceAggregate[]> {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await this.db
-        .update(spaces)
-        .set({ seq: i })
-        .where(
-          and(
-            eq(spaces.orgId, orgId),
-            eq(spaces.communityId, communityId),
-            eq(spaces.id, orderedIds[i]!),
+    await this.tx(async (tx) => {
+      await this.lockParent(tx, communities, orgId, communityId);
+      await this.writeSeqs(orderedIds.length, (i, seq) =>
+        tx
+          .update(spaces)
+          .set({ seq })
+          .where(
+            and(
+              eq(spaces.orgId, orgId),
+              eq(spaces.communityId, communityId),
+              eq(spaces.id, orderedIds[i]!),
+            ),
           ),
-        );
-    }
+      );
+    });
     return this.listSpaces(orgId, communityId);
   }
 
@@ -1735,6 +1823,7 @@ export class DrizzleContentRepository implements ContentRepository {
     input: SetSpaceTopicsInput,
   ): Promise<SpaceAggregate> {
     await this.tx(async (tx) => {
+      await this.lockParent(tx, spaces, orgId, spaceId);
       const existing = await tx
         .select({ id: spaceTopics.id })
         .from(spaceTopics)
@@ -1756,6 +1845,13 @@ export class DrizzleContentRepository implements ContentRepository {
         } catch (err) {
           throw topicInUse(err) ?? err;
         }
+      }
+      const keptIds = input.topics.flatMap((topic) => (topic.id ? [topic.id] : []));
+      for (let i = 0; i < keptIds.length; i++) {
+        await tx
+          .update(spaceTopics)
+          .set({ seq: -(i + 1) })
+          .where(and(eq(spaceTopics.orgId, orgId), eq(spaceTopics.id, keptIds[i]!)));
       }
       for (let seq = 0; seq < input.topics.length; seq++) {
         const topic = input.topics[seq]!;
@@ -1788,12 +1884,15 @@ export class DrizzleContentRepository implements ContentRepository {
     ) {
       throw new NotFoundError("Content", contentId);
     }
-    const existing = await this.db
-      .select({ seq: spaceLinks.seq })
-      .from(spaceLinks)
-      .where(and(eq(spaceLinks.orgId, orgId), eq(spaceLinks.spaceId, spaceId)));
-    const nextSeq = existing.reduce((max, row) => Math.max(max, row.seq), -1) + 1;
-    await this.db.insert(spaceLinks).values({ orgId, spaceId, contentId, seq: nextSeq });
+    await this.tx(async (tx) => {
+      await this.lockParent(tx, spaces, orgId, spaceId);
+      const existing = await tx
+        .select({ seq: spaceLinks.seq })
+        .from(spaceLinks)
+        .where(and(eq(spaceLinks.orgId, orgId), eq(spaceLinks.spaceId, spaceId)));
+      const nextSeq = existing.reduce((max, row) => Math.max(max, row.seq), -1) + 1;
+      await tx.insert(spaceLinks).values({ orgId, spaceId, contentId, seq: nextSeq });
+    });
     const space = await this.findSpace(orgId, spaceId);
     if (!space) {
       throw new NotFoundError("Space", spaceId);
@@ -1802,19 +1901,22 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   async removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceAggregate> {
-    const deleted = await this.db
-      .delete(spaceLinks)
-      .where(
-        and(
-          eq(spaceLinks.orgId, orgId),
-          eq(spaceLinks.spaceId, spaceId),
-          eq(spaceLinks.id, linkId),
-        ),
-      )
-      .returning({ id: spaceLinks.id });
-    if (deleted.length === 0) {
-      throw new NotFoundError("Link", linkId);
-    }
+    await this.tx(async (tx) => {
+      await this.lockParent(tx, spaces, orgId, spaceId);
+      const deleted = await tx
+        .delete(spaceLinks)
+        .where(
+          and(
+            eq(spaceLinks.orgId, orgId),
+            eq(spaceLinks.spaceId, spaceId),
+            eq(spaceLinks.id, linkId),
+          ),
+        )
+        .returning({ id: spaceLinks.id });
+      if (deleted.length === 0) {
+        throw new NotFoundError("Link", linkId);
+      }
+    });
     const space = await this.findSpace(orgId, spaceId);
     if (!space) {
       throw new NotFoundError("Space", spaceId);
@@ -1827,18 +1929,21 @@ export class DrizzleContentRepository implements ContentRepository {
     spaceId: string,
     orderedIds: string[],
   ): Promise<SpaceAggregate> {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await this.db
-        .update(spaceLinks)
-        .set({ seq: i })
-        .where(
-          and(
-            eq(spaceLinks.orgId, orgId),
-            eq(spaceLinks.spaceId, spaceId),
-            eq(spaceLinks.id, orderedIds[i]!),
+    await this.tx(async (tx) => {
+      await this.lockParent(tx, spaces, orgId, spaceId);
+      await this.writeSeqs(orderedIds.length, (i, seq) =>
+        tx
+          .update(spaceLinks)
+          .set({ seq })
+          .where(
+            and(
+              eq(spaceLinks.orgId, orgId),
+              eq(spaceLinks.spaceId, spaceId),
+              eq(spaceLinks.id, orderedIds[i]!),
+            ),
           ),
-        );
-    }
+      );
+    });
     const space = await this.findSpace(orgId, spaceId);
     if (!space) {
       throw new NotFoundError("Space", spaceId);
