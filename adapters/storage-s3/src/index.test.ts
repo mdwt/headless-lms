@@ -96,6 +96,14 @@ describe("S3StorageAdapter", () => {
     );
   });
 
+  it("presigns an upload that carries no checksum, so a browser's PUT of any body is taken", async () => {
+    const ticket = await adapter().presignUpload({ key: "org/o/video/a/clip.mp4" });
+    const url = new URL(ticket.url);
+    expect(url.pathname).toBe("/org/o/video/a/clip.mp4");
+    expect([...url.searchParams.keys()].filter((name) => /checksum/i.test(name))).toEqual([]);
+    expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
+  });
+
   it("presigns an S3 link for the given lifetime, cacheable and named when asked", async () => {
     const link = await adapter().presignDownload({
       key: "org/o/document/a/guide.pdf",

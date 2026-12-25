@@ -537,6 +537,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
             host,
             day,
             provider: { deliveredSeconds, storedSeconds: 60, storedBytes: 9 },
+            providerRead: true,
           });
 
         await save("2026-12-21", 600);
