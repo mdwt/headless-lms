@@ -1,6 +1,3 @@
-// Playback logic for the video island: resume choreography, source typing and
-// the hls.js loader. Free of React and Vidstack so it unit-tests in plain node.
-
 export interface ResumeState {
   /** First-load resume consumed. */
   resumed: boolean;

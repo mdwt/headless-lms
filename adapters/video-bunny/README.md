@@ -93,7 +93,10 @@ expiry that is not a positive whole number.
 
 1. Create a Stream video library. Note its id, API key and pull zone hostname.
 2. Turn on token authentication for the library's pull zone, so an unsigned
-   playlist link is refused, and copy its token authentication key.
+   playlist link is refused, and copy its token authentication key. The host's
+   `check` asks the pull zone for a playlist with no token at startup, and
+   startup stops unless the answer is 403. It cannot read the library's encoding
+   settings, so step 4 is not checked.
 3. Players load the signed playlist directly from the pull zone, not through the
    Bunny embed. In the library's security settings, leave MediaCage DRM off. If
    "Block direct URL file access" is on, add the domains of your apps to the

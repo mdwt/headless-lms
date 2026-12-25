@@ -1903,6 +1903,69 @@ describe('library videos and their hosts', () => {
       return { ...built, files, cloudflare, entries, run };
     }
 
+    it('a delete whose removal at the host fails schedules the removal job for that video', async () => {
+      const { svc, assets, cloudflare, entries, run } = removing();
+      assets.push(video());
+      cloudflare.remove.mockRejectedValueOnce(new Error('provider down'));
+
+      await svc.remove('asset_1', owner);
+
+      expect(assets).toEqual([]);
+      expect(at.mock.calls).toEqual([
+        [
+          VIDEOS_REMOVE_JOB,
+          expect.any(Date),
+          'org_1:cloudflare:uid_1',
+          { orgId: 'org_1', videos: [{ host: 'cloudflare', key: 'uid_1' }] },
+        ],
+      ]);
+      expect(entries.filter((e) => e.level === 'warn').map((e) => e.meta)).toEqual([
+        { orgId: 'org_1', assetId: 'asset_1', host: 'cloudflare', key: 'uid_1' },
+      ]);
+
+      await run(at.mock.calls[0]![3]);
+
+      expect(cloudflare.remove.mock.calls).toEqual([['uid_1'], ['uid_1']]);
+    });
+
+    it('a removal job whose host still fails throws, so the scheduler retries it', async () => {
+      const { cloudflare, run } = removing();
+      cloudflare.remove.mockRejectedValue(new Error('provider down'));
+
+      await expect(
+        run({ orgId: 'org_1', videos: [{ host: 'cloudflare', key: 'uid_1' }] }),
+      ).rejects.toThrow('1 videos could not be removed at their hosts');
+    });
+
+    it('a delete whose retry cannot be scheduled logs the video left at its host', async () => {
+      const { svc, assets, cloudflare, entries } = removing();
+      assets.push(video());
+      cloudflare.remove.mockRejectedValue(new Error('provider down'));
+      at.mockRejectedValue(new Error('scheduler down'));
+
+      await expect(svc.remove('asset_1', owner)).resolves.toBeUndefined();
+
+      expect(entries.filter((e) => e.level === 'error').map((e) => e.meta)).toEqual([
+        expect.objectContaining({ host: 'cloudflare', key: 'uid_1', error: 'provider down' }),
+        {
+          orgId: 'org_1',
+          assetId: 'asset_1',
+          host: 'cloudflare',
+          key: 'uid_1',
+          error: 'scheduler down',
+        },
+      ]);
+    });
+
+    it('a delete whose removal at the host succeeds schedules nothing', async () => {
+      const { svc, assets } = removing();
+      assets.push(video());
+
+      await svc.remove('asset_1', owner);
+
+      expect(at).not.toHaveBeenCalled();
+    });
+
     it('names the host and key of every library video of the org, whatever its status', async () => {
       const { svc, assets } = removing();
       const stored = 'org/org_1/video/asset_5/lesson-1.mp4';

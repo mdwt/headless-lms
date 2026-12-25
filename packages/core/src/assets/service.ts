@@ -544,7 +544,7 @@ export class AssetsServiceImpl implements AssetsService {
       }
     };
     await Promise.all(Array.from({ length: REMOVALS_IN_FLIGHT }, work));
-    this.logger.info('videos of a deleted organization removed', {
+    this.logger.info('videos removed at their hosts', {
       orgId,
       videos,
       removed,
@@ -1200,7 +1200,39 @@ export class AssetsServiceImpl implements AssetsService {
 
   private async removeVideo(asset: Asset): Promise<void> {
     const { orgId, id: assetId, host, key } = asset;
-    await this.removeAtHost({ orgId, assetId, host, key });
+    if ((await this.removeAtHost({ orgId, assetId, host, key })) === 'failed') {
+      await this.retryVideoRemoval(orgId, assetId, { host, key });
+    }
+  }
+
+  private async retryVideoRemoval(
+    orgId: string,
+    assetId: string,
+    video: LibraryVideo,
+  ): Promise<void> {
+    const { host, key } = video;
+    try {
+      await this.scheduler.at(
+        VIDEOS_REMOVE_JOB,
+        new Date(Date.now() + REMOVAL_DELAY_MS),
+        `${orgId}:${host}:${key}`,
+        { orgId, videos: [{ host, key }] },
+      );
+      this.logger.warn('video removal at its host scheduled to be retried', {
+        orgId,
+        assetId,
+        host,
+        key,
+      });
+    } catch (err) {
+      this.logger.error('video left at its host — its removal could not be scheduled', {
+        orgId,
+        assetId,
+        host,
+        key,
+        error: describeError(err),
+      });
+    }
   }
 
   private async removeAtHost(

@@ -45,10 +45,7 @@ export interface LibraryVideo {
 }
 
 export interface LibraryVideos {
-  /** Where each library video of the org is kept, whatever its status, storage included. */
   libraryVideos(orgId: string): Promise<LibraryVideo[]>;
-  /** Schedules the removal of these videos at their hosts, for an org whose rows are gone. Does
-   *  not throw: the videos whose removal could not be scheduled are logged with host and key. */
   scheduleVideoRemoval(orgId: string, videos: readonly LibraryVideo[]): Promise<void>;
 }
 

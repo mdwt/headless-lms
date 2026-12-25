@@ -612,6 +612,81 @@ describe("BunnyStreamVideoHost config", () => {
   );
 });
 
+describe("BunnyStreamVideoHost check", () => {
+  function checking(answers: (Response | Error)[]) {
+    const asked: string[] = [];
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      asked.push(String(input));
+      const answer = answers.shift();
+      if (answer instanceof Error) {
+        throw answer;
+      }
+      return answer ?? new Response(null, { status: 403 });
+    });
+    const sleep = vi.fn(async () => {});
+    const host = new BunnyStreamVideoHost(CONFIG, { fetch, now: () => NOW, sleep });
+    return { host, asked, sleep };
+  }
+
+  it("passes when the pull zone refuses a link with no token", async () => {
+    const { host, asked } = checking([new Response(null, { status: 403 })]);
+
+    await expect(host.check()).resolves.toBeUndefined();
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^https:\/\/vz-abc123\.b-cdn\.net\/[0-9a-f-]{36}\/playlist\.m3u8$/);
+  });
+
+  it.each([200, 404])(
+    "fails when the pull zone answers %d to a link with no token",
+    async (status) => {
+      const { host } = checking([new Response(null, { status })]);
+
+      await expect(host.check()).rejects.toThrow(
+        `Bunny Stream's pull zone vz-abc123.b-cdn.net answered ${status} to a link with no token, so anyone with a video's link can play it. Turn on token authentication for the library's pull zone.`,
+      );
+    },
+  );
+
+  it("asks again after a server error and passes on a refusal", async () => {
+    const { host, asked, sleep } = checking([
+      new Response(null, { status: 503 }),
+      new TypeError("fetch failed"),
+      new Response(null, { status: 403 }),
+    ]);
+
+    await expect(host.check()).resolves.toBeUndefined();
+
+    expect(asked).toHaveLength(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails when the pull zone keeps answering with a server error", async () => {
+    const { host, asked } = checking([
+      new Response(null, { status: 502 }),
+      new Response(null, { status: 502 }),
+      new Response(null, { status: 502 }),
+    ]);
+
+    await expect(host.check()).rejects.toThrow(
+      "Bunny Stream's pull zone vz-abc123.b-cdn.net answered 502 to a link with no token, so its token authentication could not be checked",
+    );
+    expect(asked).toHaveLength(3);
+  });
+
+  it("fails when the pull zone cannot be reached", async () => {
+    const { host } = checking([
+      new TypeError("fetch failed"),
+      new TypeError("fetch failed"),
+      new TypeError("fetch failed"),
+    ]);
+
+    await expect(host.check()).rejects.toThrow(
+      "Bunny Stream's pull zone vz-abc123.b-cdn.net could not be reached to check its token authentication: fetch failed",
+    );
+  });
+});
+
 describe("BunnyStreamVideoHost request timeout", () => {
   function aborted(signal: AbortSignal): Promise<never> {
     return new Promise((_, reject) => {

@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   InvalidVideoNotificationError,
   type HostedVideo,
@@ -105,6 +105,7 @@ const RETRY_WAIT_MS = 1000;
 const REFUSAL_TEXT_WAIT_MS = 1000;
 const FAILED_READS_LIMIT = 10;
 const ERROR_LEVEL = 3;
+const CHECK_TRIES = 3;
 
 class ReadStopped extends Error {}
 
@@ -207,6 +208,21 @@ export class BunnyStreamVideoHost implements VideoHost {
     const { webhookKey } = config;
     if (webhookKey) {
       this.notification = async (request) => this.readNotification(request, webhookKey);
+    }
+  }
+
+  async check(): Promise<void> {
+    const { cdnHostname } = this.config;
+    const status = await this.cdnStatus(`https://${cdnHostname}/${randomUUID()}/playlist.m3u8`);
+    if (status >= 500) {
+      throw new Error(
+        `Bunny Stream's pull zone ${cdnHostname} answered ${status} to a link with no token, so its token authentication could not be checked`,
+      );
+    }
+    if (status !== 403) {
+      throw new Error(
+        `Bunny Stream's pull zone ${cdnHostname} answered ${status} to a link with no token, so anyone with a video's link can play it. Turn on token authentication for the library's pull zone.`,
+      );
     }
   }
 
@@ -679,6 +695,27 @@ export class BunnyStreamVideoHost implements VideoHost {
         RETRY_WAIT_MS,
         { cause },
       );
+    }
+  }
+
+  private async cdnStatus(url: string): Promise<number> {
+    for (let attempt = 1; ; attempt += 1) {
+      const signal = AbortSignal.timeout(this.requestTimeoutMs);
+      try {
+        const response = await this.fetch(url, { method: "GET", signal });
+        await response.body?.cancel();
+        if (response.status < 500 || attempt === CHECK_TRIES) {
+          return response.status;
+        }
+      } catch (cause) {
+        if (attempt === CHECK_TRIES) {
+          throw new Error(
+            `Bunny Stream's pull zone ${this.config.cdnHostname} could not be reached to check its token authentication: ${messageOf(cause)}`,
+            { cause },
+          );
+        }
+      }
+      await this.sleep(RETRY_WAIT_MS);
     }
   }
 
