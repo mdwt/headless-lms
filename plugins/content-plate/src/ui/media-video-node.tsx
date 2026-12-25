@@ -12,6 +12,8 @@ import { cn } from "../lib/utils";
 
 import { Caption, CaptionTextarea } from "./caption";
 import { MediaToolbar } from "./media-toolbar";
+import { onVideoKeyDown, onVideoPaste } from "./media-video-editing";
+import { MediaVideoPlayer } from "./media-video-player";
 import { mediaResizeHandleVariants, Resizable, ResizeHandle } from "./resize-handle";
 
 export const MediaVideoElement = withHOC(
@@ -22,11 +24,17 @@ export const MediaVideoElement = withHOC(
       embed,
       isUpload,
       isYoutube,
+      name,
       readOnly,
       unsafeUrl,
     } = useMediaState({
       urlParsers: [parseTwitterUrl, parseVideoUrl],
     });
+    const { assetId, delivery } = props.element as {
+      assetId?: unknown;
+      delivery?: "file" | "hls";
+    };
+    const block = { editor: props.editor, element: props.element, readOnly };
     const width = useResizableValue("width");
 
     const isEditorMounted = useEditorMounted();
@@ -88,7 +96,21 @@ export const MediaVideoElement = withHOC(
               )}
 
               {/* TODO: Lazy load */}
-              {isUpload && isEditorMounted && (
+              {typeof assetId === "string" && isEditorMounted && (
+                <div
+                  onKeyDown={(event) => onVideoKeyDown(block, event)}
+                  onPaste={(event) => onVideoPaste(block, event)}
+                >
+                  <MediaVideoPlayer
+                    assetId={assetId}
+                    delivery={delivery}
+                    name={name}
+                    url={unsafeUrl}
+                  />
+                </div>
+              )}
+
+              {isUpload && typeof assetId !== "string" && isEditorMounted && (
                 <div ref={handleRef}>
                   <ReactPlayer controls height="100%" src={unsafeUrl} width="100%" />
                 </div>

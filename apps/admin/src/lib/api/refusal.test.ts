@@ -8,7 +8,7 @@ describe("refusableValue", () => {
     const result = await refusableValue(async () => {
       throw new ApiError(409, "This already exists", undefined, [], "conflict");
     });
-    expect(result).toEqual({ refused: "This already exists", code: "conflict" });
+    expect(result).toEqual({ refused: "This already exists", status: 409, code: "conflict" });
     expect(isRefusal(result)).toBe(true);
   });
 
@@ -32,7 +32,7 @@ describe("refusableValue", () => {
       refusableValue(async () => {
         throw new ApiError(500, "Internal error");
       }),
-    ).resolves.toEqual({ refused: "Internal error" });
+    ).resolves.toEqual({ refused: "Internal error", status: 500 });
   });
 });
 

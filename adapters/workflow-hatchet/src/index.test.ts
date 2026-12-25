@@ -285,6 +285,75 @@ describe("HatchetAutomationEngine", () => {
     ]);
   });
 
+  it("logs a connection failure as an Error and skips repeats inside 30 seconds", () => {
+    const { logger, entries } = createCapturingLogger();
+    let now = 1_000;
+    const log = sdkLogger(logger, () => now)("Engine");
+    const refused = "connect ECONNREFUSED 127.0.0.1:7077";
+
+    log.error("Could not connect", refused as unknown as Error);
+    log.error("Could not connect", refused as unknown as Error);
+    now += 30_000;
+    log.error("Could not connect", refused as unknown as Error);
+
+    expect(entries).toHaveLength(2);
+    expect(entries[0]?.meta.err).toBeInstanceOf(Error);
+    expect((entries[0]?.meta.err as Error).message).toBe(refused);
+    expect(entries.map((entry) => entry.level)).toEqual(["error", "error"]);
+  });
+
+  it("does not throttle errors that only mention a connection in passing", () => {
+    const { logger, entries } = createCapturingLogger();
+    const log = sdkLogger(logger, () => 1_000)("Worker");
+
+    log.error("Worker disconnected while stopping");
+    log.error("Worker disconnected while stopping");
+    log.warn("Reconnecting to the dispatcher with a new connection");
+    log.warn("Reconnecting to the dispatcher with a new connection");
+
+    expect(entries).toHaveLength(4);
+  });
+
+  it("throttles a gRPC UNAVAILABLE status", () => {
+    const { logger, entries } = createCapturingLogger();
+    const log = sdkLogger(logger, () => 1_000)("Worker");
+
+    log.error("Listener failed", "14 UNAVAILABLE: No connection established" as unknown as Error);
+    log.error("Listener failed", "14 UNAVAILABLE: No connection established" as unknown as Error);
+
+    expect(entries).toHaveLength(1);
+  });
+
+  it("throttles reconnect notices and attempts that differ only in their number", () => {
+    const { logger, entries } = createCapturingLogger();
+    const log = sdkLogger(logger, () => 1_000)("Worker");
+
+    log.warn("durable event listener disconnected (EOF), reconnecting in 3000ms...");
+    log.warn("durable event listener disconnected (EOF), reconnecting in 3000ms...");
+    log.error("Attempt 1: Failed to connect", "connect ECONNREFUSED" as unknown as Error);
+    log.error("Attempt 2: Failed to connect", "connect ECONNREFUSED" as unknown as Error);
+
+    expect(entries).toHaveLength(2);
+  });
+
+  it("keeps a bounded number of throttled messages", () => {
+    const { logger, entries } = createCapturingLogger();
+    let now = 1_000;
+    const log = sdkLogger(logger, () => now)("Engine");
+
+    const host = (i: number) =>
+      `Could not connect to ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}.hatchet`;
+    log.error(host(0), "connect ECONNREFUSED" as unknown as Error);
+    for (let i = 1; i <= 100; i += 1) {
+      now += 1;
+      log.error(host(i), "connect ECONNREFUSED" as unknown as Error);
+    }
+    now += 1;
+    log.error(host(0), "connect ECONNREFUSED" as unknown as Error);
+
+    expect(entries).toHaveLength(102);
+  });
+
   it("records a generic message for an unclassified error on the last attempt and logs it", async () => {
     const fake = fakeHatchetClient();
     const { logger, entries } = createCapturingLogger();
@@ -537,6 +606,16 @@ describe("HatchetAutomationEngine as Scheduler", () => {
           limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
         },
       }),
+    );
+  });
+
+  it("gives a job fifteen minutes to run", () => {
+    const fake = fakeHatchetClient();
+    // eslint-disable-next-line no-new -- constructing for its side effect of declaring tasks
+    new HatchetAutomationEngine(fake.client);
+
+    expect(fake.client.task).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "scheduled-job", executionTimeout: "15m" }),
     );
   });
 

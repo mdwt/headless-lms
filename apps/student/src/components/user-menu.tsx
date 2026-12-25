@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/theme-provider";
 
 import { initials } from "@/lib/format";
 import { signOut } from "@/lib/auth/client";

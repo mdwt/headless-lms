@@ -1,0 +1,86 @@
+{
+  "index": {
+    "description": "Every endpoint of the Headless LMS API, grouped by the part of a learning platform it belongs to, with what each one takes and returns.",
+    "intro": "This reference lists every endpoint of the Headless LMS API. The endpoints are grouped by area, such as content, people or communities, and each area opens with a short explanation of what it is for. Each endpoint's page shows what you send, what comes back and the errors it can answer with.\n\nAlmost every call needs to show who is making it. The few that don't, such as looking up which app a domain belongs to, say so on their page. A frontend uses the session of the person who signed in, which [Building a frontend](/docs/building-a-frontend) explains, and a server or script sends an [API key](/docs/api-keys). Errors all share one shape, described in [API & SDK](/docs/api-reference) along with the typed SDK. The same specification this reference is generated from is published at [https://headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json)."
+  },
+  "organizations": {
+    "description": "Read and change the organization a request acts in, create a new one, and hand its ownership to another member.",
+    "intro": "An organization is one school: its own people, content and settings, kept apart from every other organization on the same installation. These endpoints read and rename the organization you're working in, create a new one for the signed-in person, and transfer ownership to another member.\n\nA new organization starts without a web address. [Apps and domains](/docs/self-hosting/domains) explains how to give it one."
+  },
+  "roles": {
+    "description": "List an organization's roles, change which permissions each one holds, and add roles of your own for your team.",
+    "intro": "A role is a named set of permissions, such as Admin or Instructor, and it decides what a person may do in the school. With these endpoints you list the organization's roles, rename them, change what they hold, add your own, and reset one to the version the installation came with.\n\nThe [Permissions](/docs/mcp/permissions) page lists every permission and the default roles that hold it."
+  },
+  "people": {
+    "description": "List the people in an organization, invite new ones, remove them, and set the role each holds overall or on one item.",
+    "intro": "People are everyone in a school, learners and team alike. These endpoints list them, read one person, remove someone, and manage invites: sending one, resending it, canceling it and accepting it.\n\nThey also set what a person may do. You can give someone a role on the whole organization, or on a single course, download, community or event. What a person can open is a separate matter, decided by the grants under Entitlements."
+  },
+  "notifications": {
+    "description": "Read a member's notifications, let them choose how they are told, and set which kinds a school or community sends.",
+    "intro": "A notification tells a member that something happened that concerns them, such as a reply to their post or a new event. It can appear in the app, go out by email, or arrive as a push message on a phone or in a browser, depending on the category and on what the member has chosen.\n\nThese endpoints cover three things: a member's own list of notifications and its unread count, the member's settings for how they're told about each category, and the categories an organization or a community has switched on. They also register the devices that receive push messages, which [Push notifications](/docs/adapters/push/platforms) explains how to set up."
+  },
+  "apps": {
+    "description": "Manage the frontends an organization runs and the domain of each, and look up which organization a domain belongs to.",
+    "intro": "An app is a frontend that an organization runs, together with the domain people reach it at. The API uses the domain a request comes from to work out which organization it is for, so a school needs an app before its members can open it in a browser.\n\nThese endpoints list, create, change and delete an organization's apps. One of them answers which organization and app a domain belongs to before anyone has signed in, which a sign-in page uses to show the school's name. See [Apps and domains](/docs/self-hosting/domains)."
+  },
+  "content": {
+    "description": "Create and read what a school teaches and sells: courses with their modules and lessons, downloads, and bundles of them.",
+    "intro": "Content is what a school offers. A course is made of modules, and each module holds activities, which are the lessons. A download is a set of files a member can save. A bundle groups several items so that access to all of them can be given at once.\n\nThese endpoints create, read, change, reorder and delete all of those. A member who calls them gets back only what they may see, with links to files that work for them. [Building a frontend](/docs/building-a-frontend#files) explains those links."
+  },
+  "communities": {
+    "description": "Create communities and the spaces inside them, manage who belongs to each space, and read how a community is doing.",
+    "intro": "A community is a place where a school's members talk to each other. It is divided into spaces, each with its own topics, members and links to courses or downloads. People can be added to a space, invited to it, or ask to join it.\n\nThese endpoints create and arrange communities and spaces, handle members, invitations and requests to join, list what has been flagged for moderators, and return a community's membership and activity figures. The posts and chats themselves are under Posts and Chats."
+  },
+  "events": {
+    "description": "Create and manage live sessions with a set time, attach files, cancel them, and see who is attending.",
+    "intro": "An event is a live session that happens at a set time, such as a workshop or a group call. It can have a location, files and a recording.\n\nThese endpoints create, change, cancel and delete events, manage their files, list the attendees and return attendance figures. One returns an event as a calendar file that a member can add to their own calendar."
+  },
+  "profile": {
+    "description": "Read and update the signed-in member's own profile: display name, headline, bio and photo.",
+    "intro": "A profile is how a member presents themselves to others in the school: a display name, a headline, a short bio and a photo. These two endpoints let the signed-in member read their own profile and change it.\n\nThe profile is the same in every organization the person belongs to, except the photo, which is set per organization. See [Building a frontend](/docs/building-a-frontend) for how a member's session works."
+  },
+  "progress": {
+    "description": "Record how far a member has got in a course, and read progress for one member, one person or a whole course.",
+    "intro": "Progress is the record of what a member has opened and completed in a course. A player reports usage as the member works through an activity, and the API works out when the activity, its module and the course are complete.\n\nThese endpoints take those reports, return a member's own progress in a course, and give staff the figures for a whole course or for one person across their courses. Watch time from hosted video is covered in [Usage and watch time](/docs/video-hosting/usage)."
+  },
+  "discussion": {
+    "description": "Let members comment on lessons, react to and flag any comment, and give moderators the tools to review them.",
+    "intro": "Discussion here means the comments members write. A member can comment on an activity in a course, edit their own comment, react to a comment and flag one for the moderators. Comments on a community post are written and read under Posts, and editing, reacting to and flagging them happens here too.\n\nFor the team, these endpoints list the comments they moderate, publish one that is awaiting review, remove or restore a comment, and dismiss flags."
+  },
+  "posts": {
+    "description": "Write, schedule and publish posts in a community's spaces, and handle their comments, reactions, bookmarks and flags.",
+    "intro": "A post is something a member writes in a space of a community, such as a question, an announcement or an article. Other members can comment on it, react to it, follow it and bookmark it.\n\nThese endpoints create and edit posts, save them as drafts, schedule or publish them, pin them, and open or close their comments. Moderators use them to approve posts that are awaiting review, remove or restore posts, and dismiss flags."
+  },
+  "entitlements": {
+    "description": "Grant a person access to a course, download, community, event or bundle, revoke it, and list who has access.",
+    "intro": "An entitlement, also called a grant, is the record that gives one person access to one piece of content or to a bundle. It is what makes a course appear for a member after they buy it or are enrolled, and it can carry an expiry date.\n\nThese endpoints grant and revoke access, list grants, list a course's learners with their access and progress, and count grants per day. A server of yours, such as a checkout, can call them with an [API key](/docs/api-keys) when a purchase completes."
+  },
+  "automations": {
+    "description": "Build workflows that react to what happens in a school, manage webhooks, and read the history of every run.",
+    "intro": "An automation does something each time a chosen event happens in a school. A workflow runs a list of steps, such as sending an email or granting access. A webhook sends the event to a URL of yours as a signed request.\n\nThese endpoints create and change both kinds, list the events they can react to and the actions a workflow can use, and return the history of runs, with a way to run one again. [Webhooks](/docs/webhooks) walks through receiving and verifying a delivery."
+  },
+  "reporting": {
+    "description": "Read the headline figures for a whole organization, such as published courses, people with access and access that ends soon.",
+    "intro": "Reporting gives the figures a dashboard opens with. Its one endpoint returns counts for the whole organization: published and draft courses, people with access to at least one item, grants that expire in the next 14 days, and published events that have not ended.\n\nFigures for a single course are under Progress, and those for a community are under Communities."
+  },
+  "assets": {
+    "description": "Upload files to an organization's media library, browse them, see where each is used, and delete unused ones.",
+    "intro": "An asset is a file in a school's media library: an image, a video, a document, an audio file. Lessons, downloads and events refer to assets from the library and don't hold files themselves. Files that members add to a post, a message or their profile are their own uploads and are kept apart from the library.\n\nUploading takes two calls. You register the file and get back a ticket that says where and how to send its bytes, and you confirm once they have arrived. Other endpoints browse the library, list where a file is used and delete one that nothing refers to. [Upload videos](/docs/video-hosting/uploads) covers video in detail."
+  },
+  "integrations": {
+    "description": "Connect an organization to outside services such as Slack, change or remove a connection, and run its actions.",
+    "intro": "An integration links a school to an outside service, such as Slack. A connection is one organization's link to one integration, with the credentials and settings that organization entered. The credentials are stored encrypted and never returned.\n\nThese endpoints list the integrations an installation supports, connect and disconnect them, change a connection's settings or secrets, and run one of its actions. [Plugins](/docs/plugins) explains how an integration is added to an installation."
+  },
+  "access": {
+    "description": "See what the caller is allowed to do, create and revoke API keys, and disconnect apps that act on your behalf.",
+    "intro": "Access is about what the caller themselves may do. One endpoint returns your own permissions in the organization, which a frontend reads to decide which actions to show. Another lists every permission that exists.\n\nThe rest manage the ways a program can act as you. You can create and revoke API keys, described in [API keys and the platform](/docs/api-keys), and list or disconnect the apps you've connected, such as an AI assistant."
+  },
+  "chats": {
+    "description": "Direct and group chats inside a community: send and read messages, react, block people, and follow changes live.",
+    "intro": "A chat is a private conversation between members of a community, either between two people or in a group. These endpoints start chats, send, edit and delete messages, mark a chat read, set reactions, and let a member block someone or accept or decline a message request.\n\nOne endpoint is a live stream of chat events, so new messages appear without reloading. [Building a frontend](/docs/building-a-frontend) explains how to use it. Moderators can lock a chat and review flagged messages."
+  },
+  "platform": {
+    "description": "Create an organization for each of your own customers and get an API key for it, using the platform key.",
+    "intro": "The platform endpoints are for a business that runs Headless LMS for its own customers and gives each of them a separate organization. They are called with the platform key, a secret set on the installation, and never with an ordinary API key.\n\nWith them you create an organization and receive its first API key, find an organization again by its slug, change how the platform's account appears in it, and create a replacement key. [The platform key](/docs/api-keys#the-platform-key) walks through an example."
+  }
+}

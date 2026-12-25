@@ -1,0 +1,344 @@
+---
+title: Bunny Stream
+metaTitle: Host LMS course videos on Bunny Stream
+description: Let Bunny Stream take your course videos, prepare them for any connection and play them to learners through links that expire.
+---
+
+A course video is usually the largest file a school has, and the one learners are least patient with. [Bunny Stream](https://bunny.net/stream/) is a video service that looks after it for you. When someone on your team adds a video to a course, their browser sends the file straight to Bunny, and a large upload that gets interrupted carries on from where it stopped. Bunny then converts the video into several quality levels and serves them from its delivery network.
+
+A video keeps playing for learners on a weaker connection, because the player moves between quality levels as their connection changes. Each learner gets a playback link that is made for them after Headless LMS has checked their access, and the link stops working after a few hours. A video on Bunny Stream can be watched but not downloaded, so if you want learners to save a video to their device, read about [downloads](/docs/video-hosting/playback#downloads) first.
+
+You pay Bunny mostly for the gigabytes of video that learners watch, and [Compare video costs](/docs/video-hosting/pricing) works that out for schools of different sizes. Nothing extra runs on your own server, and your other files, such as worksheets and images, stay in your file storage.
+
+By the end of this page your installation sends new course videos to Bunny Stream, with the Bunny settings that keep them private, and you'll have uploaded one and watched it play. If you're still deciding between video services, start at [Choose a video host](/docs/video-hosting).
+
+## What you need
+
+- A Bunny account in which you can create a Stream video library and change its settings.
+- A running Headless LMS installation whose settings you can change. This page covers both the API in the repository and a project you made with `npm create headless-lms`.
+- A frontend that can upload to Bunny Stream: the admin app in the repository is built to upload to Cloudflare Stream, so if you use that app you'll [change one package in it](#the-admin-app-in-the-repository) before its video uploads work.
+- For the checks at the end, an [API key](/docs/api-keys) for your installation.
+
+## Set up the provider
+
+You'll collect four values from Bunny in this part, and change a few of Bunny's settings so that a video can only be watched through a link Headless LMS made. Don't skip the settings, because without them videos can be watched without a link or downloaded.
+
+### Create a video library
+
+A library is where Bunny keeps a set of videos. Create a Stream video library in the Bunny dashboard and note three things about it:
+
+- Its id, which becomes `BUNNY_STREAM_LIBRARY_ID`.
+- Its API key, which becomes `BUNNY_STREAM_API_KEY`. Headless LMS uses it to create videos, ask how they're doing, delete them and read usage.
+- Its pull zone hostname, such as `vz-abc123.b-cdn.net`, which becomes `BUNNY_STREAM_CDN_HOSTNAME`. A pull zone is Bunny's name for the address on its delivery network that your videos play from. Note the bare host name, with no `https://` in front and no slash after it.
+
+### Turn on token authentication for the pull zone
+
+[Token authentication](https://bunny.net/docs/cdn/security/token-authentication) makes the pull zone refuse any link that doesn't carry a valid signature. Headless LMS signs each playback link with a key that only your server and Bunny know, so with this setting on, a link that Headless LMS didn't make is refused.
+
+In the Bunny dashboard go to **CDN**, select the pull zone with the hostname you noted and click **Security**. Turn **Token Authentication** on and copy the **URL Token Authentication Key**. It becomes `BUNNY_STREAM_TOKEN_KEY`.
+
+There is a second key in Bunny that looks similar: the key for embed view token authentication, in the library's own security settings. That one does not sign these links, so make sure you copy the pull zone's key.
+
+### Check the library's security settings
+
+In the library's security settings, leave MediaCage DRM off. Players load the signed playlist from the pull zone and not through the Bunny embed, which is why it has to stay off.
+
+If "Block direct URL file access" is on, add the domains of your apps to the allowed domains.
+
+### Turn off the options that expose the file
+
+In the library's encoding settings, turn **Keep original files**, **MP4 Fallback** and **Early-Play** off.
+
+<Callout type="warn">
+
+The token in a playlist link authorizes the video's whole directory. With **Keep original files** or **MP4 Fallback** on, a student can edit the link and download `/<guid>/original` or `/<guid>/play_720p.mp4`. **Early-Play** exposes the original file publicly.
+
+</Callout>
+
+Headless LMS can't read these three settings, so nothing warns you if one is on.
+
+## Connect it to Headless LMS
+
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the installation. Add the four values you collected, and one more line that says where new videos go:
+
+```bash title=".env"
+VIDEO_HOST=bunny
+BUNNY_STREAM_LIBRARY_ID=<library id>
+BUNNY_STREAM_API_KEY=<library api key>
+BUNNY_STREAM_CDN_HOSTNAME=vz-abc123.b-cdn.net
+BUNNY_STREAM_TOKEN_KEY=<pull zone token key>
+```
+
+`VIDEO_HOST=bunny` sends new videos to Bunny Stream. You can leave that line out when Bunny Stream is the only video provider you have set up.
+
+If you run the API from the repository, restart it and it picks these settings up. If your project was made with `npm create headless-lms`, it doesn't read them yet, so do the wiring in [Your own installation](#your-own-installation) first and then restart.
+
+Keep these settings for as long as any video remains on Bunny Stream, even if you later send new videos somewhere else, because the server needs them to play the videos that are already there. [Change video provider](/docs/video-hosting/changing-provider) explains how a move works.
+
+## Environment variables
+
+This is the full list, with the optional settings. The four required ones go together: set all of them or none.
+
+| Variable                     | Required | What it is                                                                                           |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `BUNNY_STREAM_LIBRARY_ID`    | Yes      | The id of the video library.                                                                         |
+| `BUNNY_STREAM_API_KEY`       | Yes      | The library's API key.                                                                               |
+| `BUNNY_STREAM_CDN_HOSTNAME`  | Yes      | The library's pull zone hostname, such as `vz-abc123.b-cdn.net`.                                     |
+| `BUNNY_STREAM_TOKEN_KEY`     | Yes      | The URL Token Authentication Key of the pull zone, not of the library.                               |
+| `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                                   |
+| `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications.                 |
+| `BUNNY_STREAM_API_URL`       | No       | The API address, which browsers also send uploads to. Default `https://video.bunnycdn.com`.          |
+| `BUNNY_STREAM_CDN_URL`       | No       | The address playback links and the startup check use. Default `https://` and the pull zone hostname. |
+
+The server checks these settings when it starts, so that a mistake shows up at once and not when the first author uploads a video. It refuses to start, with an error that names the variable, in these cases:
+
+- Some of the four required variables are set and others are not.
+- The CDN hostname has a scheme, a slash or a space in it.
+- The upload expiry is not a positive whole number.
+- The API key holds whitespace, a control character or a character outside ASCII.
+
+The server also asks Bunny whether the values work, and it does not start when the pull zone serves a playlist without a token. [What the server checks at startup](#what-the-server-checks-at-startup) describes that.
+
+## Verify
+
+These checks show four things in turn: that the server sends new videos to Bunny Stream, that Bunny accepts your API key, that a real video uploads, gets processed and plays through a signed link, and that the same video is refused without one.
+
+The commands use an [API key](/docs/api-keys) whose role has `media:read`, `media:write` and `media:delete`.
+
+1. Start the API. When a required variable is missing or malformed it does not start, and the error names the variable.
+
+2. Register a video, which creates an asset and sends no file:
+
+   ```bash
+   export LMS_API_URL=http://localhost:8000
+   export LMS_API_KEY=hlms_...
+
+   curl -sS -X POST "$LMS_API_URL/api/assets" \
+     -H "x-api-key: $LMS_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
+   ```
+
+   The answer holds `"protocol":"tus"` and `"create":true`, and its `asset` has `"host":"bunny"`. With `"host":"storage"`, `VIDEO_HOST` is `storage` or the provider's variables did not reach the API. A 503 means that Bunny refused the request or did not answer: the API's log has a `video upload not created` line with the reason in `error`.
+
+3. Delete that asset, with the `id` from the answer. The status is 204:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
+     -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+4. Upload a short video with your frontend. Read the asset until its `status` is `ready`:
+
+   ```bash
+   curl -sS -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+   `delivery` is `hls` and `url` is the signed playback link. On `failed`, `failureReason` says why.
+
+5. Request the playlist at that `url`. The first line is `#EXTM3U`:
+
+   ```bash
+   curl -sS "<url>" | head -n 1
+   ```
+
+6. Request the same playlist without a token. It must print 403. With 200, token authentication is off and anyone with a video's guid can watch it:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' \
+     "https://$BUNNY_STREAM_CDN_HOSTNAME/<guid>/playlist.m3u8"
+   ```
+
+## Your own installation
+
+This part is for a project you made with `npm create headless-lms`. Such a project decides in its own code which services it connects, so it needs a few lines before it reads the settings above. The API in the repository (`apps/api`) reads them already, and if that is what you run you can skip this part.
+
+The code that connects Headless LMS to a service is called an adapter. Install the one for Bunny Stream:
+
+```sh
+pnpm add @headless-lms/adapter-video-bunny
+```
+
+Next, add a function to `config.ts` that reads the settings from the environment. It returns nothing when none of the required variables is set, and it stops with an error when only some are:
+
+```ts title="config.ts"
+import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny/server";
+
+export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
+  const names = [
+    "BUNNY_STREAM_LIBRARY_ID",
+    "BUNNY_STREAM_API_KEY",
+    "BUNNY_STREAM_CDN_HOSTNAME",
+    "BUNNY_STREAM_TOKEN_KEY",
+  ];
+  const [libraryId, apiKey, cdnHostname, tokenKey] = names.map((name) => process.env[name] ?? "");
+  const missing = names.filter((name) => !process.env[name]);
+  if (missing.length === names.length) {
+    return undefined;
+  }
+  if (missing.length > 0) {
+    throw new Error(`incomplete Bunny Stream configuration: set ${missing.join(", ")}`);
+  }
+  const uploadExpiry = process.env.BUNNY_STREAM_UPLOAD_EXPIRY;
+  const webhookKey = process.env.BUNNY_STREAM_WEBHOOK_KEY;
+  return {
+    libraryId: libraryId!,
+    apiKey: apiKey!,
+    cdnHostname: cdnHostname!,
+    tokenKey: tokenKey!,
+    ...(uploadExpiry ? { uploadExpirySeconds: Number(uploadExpiry) } : {}),
+    ...(webhookKey ? { webhookKey } : {}),
+  };
+}
+```
+
+`main.ts` is where your project builds the server. Add the imports there and load the config above the call to `createContainer`:
+
+```ts title="main.ts"
+import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny/server";
+import { loadBunnyStreamConfig } from "./config.js";
+
+const bunny = loadBunnyStreamConfig();
+```
+
+Then hand the adapter to the server by adding this line to the `adapters` of that call, beside `storage`:
+
+```ts title="main.ts"
+video: bunny && new BunnyStreamVideoHost(bunny),
+```
+
+`video` is the host that takes new uploads. If you later move to another provider, pass this one in `videoHosts` instead, so its videos keep playing.
+
+### What the adapter checks
+
+The loader above checks only that the values are set. The adapter checks the values themselves as soon as `main.ts` creates it, which is before the server accepts any request. It throws on:
+
+- an `apiKey` that is empty or holds whitespace, a control character or a character outside ASCII;
+- a `cdnHostname` that is not a bare host name: no scheme, no slash and no space;
+- an empty `tokenKey`;
+- an `uploadExpirySeconds` that is not a positive integer, such as the `NaN` that `Number("1d")` gives.
+
+The error names the option and never quotes a secret.
+
+### What the server checks at startup
+
+A project made with `npm create headless-lms` already calls `container.assets.auditVideoHosts()` before it listens, and the API in the repository does the same. For Bunny Stream, that call asks Bunny three questions:
+
+- It lists one video of the library. Startup stops when Bunny refuses the library id or the API key.
+- It asks the pull zone for a playlist with no token. Startup stops unless the pull zone refuses it with 403, so an installation whose pull zone has token authentication off does not start. A 403 from hotlink protection passes this as well.
+- It asks the pull zone for a signed link to a file that does not exist. A 403 is logged as a warning that `BUNNY_STREAM_TOKEN_KEY` may not be the pull zone's key, and startup goes on, because Bunny does not document the answer to such a link.
+
+Each question is asked three times before it is given up. A question Bunny does not answer is logged as a warning and startup goes on. The check cannot read the library's encoding settings, so it does not catch **Keep original files**, **MP4 Fallback** or **Early-Play**.
+
+## Upload from a frontend
+
+This part is for you if you built your own frontend over the API. If you use the admin app from the repository, go to [The admin app in the repository](#the-admin-app-in-the-repository) below.
+
+The adapter package has a browser side, its `/client` entry, which knows how to send a file to Bunny. Install the package in the frontend's project:
+
+```sh
+pnpm add @headless-lms/adapter-video-bunny
+```
+
+When your frontend registers a file with [`POST /api/assets`](/docs/api/assets/requestUpload), the response is an upload ticket that says where and how to send the bytes. Its `protocol` tells you which kind it is. A ticket whose `protocol` is `put` is one you send with your own PUT request: images, documents, `asFile` videos and videos for a download or an event get one on every installation. Give only the other tickets to `upload`. In this example `ticket` is that response:
+
+```ts
+import { upload } from "@headless-lms/adapter-video-bunny/client";
+
+if (ticket.protocol === "put") {
+  const response = await fetch(ticket.uploadUrl, {
+    method: ticket.method,
+    headers: ticket.headers,
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(`Upload failed with ${response.status}`);
+  }
+} else {
+  await upload(file, ticket, { onProgress });
+}
+```
+
+Use the `/client` entry of this package and not the one of another video provider's package, because each one refuses a ticket that was made for a different provider.
+
+A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting/uploads#when-an-upload-fails).
+
+After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`. While the answer is still `pending`, call confirm again, because only a confirm asks the provider.
+
+### The admin app in the repository
+
+The admin app (`apps/admin`) is built for Cloudflare Stream, and its `upload` refuses a Bunny Stream ticket before it sends a byte. Until you change it, every video for Bunny Stream fails. The app deletes the asset it registered and tells the author that it is built for another video provider than the server uses, that uploading the file again will not help, and to tell the person who runs the site. Files with a `put` ticket, such as images and documents, upload as before.
+
+The fix is to swap one package. One module imports it, and three other files name it. In these files under `apps/admin`, replace `@headless-lms/adapter-video-cloudflare` with `@headless-lms/adapter-video-bunny`:
+
+| File                                                  | What to change                                                                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                                        | The dependency. Keep the version, `workspace:*`. Leave `@headless-lms/video-upload`, which holds the types.                                                 |
+| `src/app/(dashboard)/media/upload-to-storage.ts`      | The import of `upload`, from the `/client` entry.                                                                                                           |
+| `next.config.ts`                                      | The entry in `transpilePackages`. In the repository the `/client` entry is TypeScript source, and Next.js compiles the source of the packages listed there. |
+| `src/app/(dashboard)/media/upload-to-storage.test.ts` | The `/client` entry that `vi.mock` replaces.                                                                                                                |
+
+Then run `pnpm install` and build the app again.
+
+## Notifications
+
+This part is optional. A webhook is a request that a service sends to your server when something happens, so your server doesn't have to keep asking. With one in place, a video moves on as soon as Bunny has finished with it, and the author sees it become ready sooner.
+
+Without a webhook nothing breaks. The [refresh job](/docs/video-hosting/processing#the-refresh-job) asks Bunny about a processing video every minute for its first 30 minutes, and every five minutes after that.
+
+To set it up, set the library's webhook URL in the Bunny dashboard to your API's route `POST /api/video-hosts/bunny/notifications`, such as `https://api.example.com/api/video-hosts/bunny/notifications`. Bunny signs each notification with the library's read-only API key, and Headless LMS uses the same key to check that a notification really comes from Bunny. Set that key as `BUNNY_STREAM_WEBHOOK_KEY` and restart the API.
+
+## How it works
+
+This is what happens to a video on Bunny Stream, in the terms the API uses. You don't need it to run a school. It helps when you build a frontend or read the logs.
+
+One package holds both sides of the adapter. The server uses `@headless-lms/adapter-video-bunny/server`, and a frontend uploads with `@headless-lms/adapter-video-bunny/client`. The host's id is `bunny`, which is the value of `VIDEO_HOST` and of an asset's `host`.
+
+| Topic      | Bunny Stream                                                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Upload     | The server creates the video at Bunny, and the browser creates a tus upload for it and sends the file. The ticket's `protocol` is `tus` and `create` is `true`.                            |
+| Key        | Bunny's video guid.                                                                                                                                                                        |
+| Ready      | The server asks Bunny for the video's state, on confirm, from the [refresh job](/docs/video-hosting/processing#the-refresh-job) and after a notification. Bunny reports a percent encoded. |
+| `delivery` | `hls`. The server signs each link itself with the pull zone's token key, for the video's whole directory, so one token covers the playlist and every segment.                              |
+| File       | None. A video on this host is [not downloadable](/docs/video-hosting/playback#downloads).                                                                                                  |
+| Usage      | `provider.deliveredSeconds` and `provider.storedBytes` for each organization. `provider.storedSeconds` is null.                                                                            |
+
+Two terms in the table: tus is an open protocol for uploads that can resume after an interruption, and HLS is the streaming format in which a video is cut into short segments at several qualities.
+
+Each organization's videos sit in a collection named for the organization id, and each video's title is `<orgId>/<assetId>`, so you can tell in the Bunny dashboard whose video it is.
+
+## Limits
+
+Most of this section is about the daily usage figures, which are the uncertain part of Bunny Stream. Uploading and playing videos are not affected by any of it.
+
+### Uploads and encoding
+
+Bunny's own documentation gives [230 GB as the largest file and 72 hours as the longest video](https://bunny.net/docs/stream/video-specification).
+
+When Bunny can't encode a video, the video's `failureReason` carries Bunny's messages, when Bunny gives any. There is no error code to go with them.
+
+### Delivered minutes may read as unknown
+
+Headless LMS may not be able to tell you how much each organization watched on Bunny. Bunny documents its video statistics for its own player only. It doesn't say that playing the HLS playlist in another player, which is what the Headless LMS apps do, is counted, and it answers zero both when nobody watched and when nothing was measured. So an organization that has videos and a sum of zero for the day is reported with a null `provider.deliveredSeconds`, which means "unknown" and not "nobody watched".
+
+Bunny's API reference also gives no unit for its watch time figures. Headless LMS reads them as seconds, and that has not been confirmed against a real library.
+
+### How the daily usage run reads Bunny
+
+Once a day Headless LMS reads two figures for each organization: how much was watched (`provider.deliveredSeconds`) and how much is stored (`provider.storedBytes`). The rule behind everything below is that it never reports a partial sum. An organization has a `provider.deliveredSeconds` figure only when its video list and every one of its videos were read. Otherwise the figure is null for that day.
+
+The run makes at most one statistics call for each video, apart from the retries described below, and none for the remaining videos of an organization whose figure is already null. It sends five requests at a time across organizations, and it returns within 10 minutes. It takes the organizations in an order that changes each day.
+
+An answer for one organization's video list or statistics counts as unusable when the read fails, when Bunny answers with a 4xx other than 401, 403 and 429, or when the body is not JSON or has an unexpected shape, such as statistics without a watch time chart, an unknown date key or a list item without an id. Such a request is tried again once, or up to five times when Bunny answers 429. If it still can't be used, that organization's figure is null for the day and the other organizations keep theirs. For a video's statistics that is `provider.deliveredSeconds`, and for the list it is both figures. Once an organization's `provider.deliveredSeconds` is null, no further statistics are read for it.
+
+A video deleted between the read of the list and the read of its statistics leaves its organization's `provider.deliveredSeconds` null that day, unless the list is read again without it.
+
+A list counts as read only when every page gives the same count and the number of distinct entries read equals it. Otherwise it is read once more from the start. If it is still not complete, both figures of that organization are null for the day, and if it is the list of collections, the run fails. A collection that Bunny gives no size for leaves its organization's `provider.storedBytes` null.
+
+The run fails as a whole, with no Bunny figures, only when the collections cannot be listed or Bunny answers 401 or 403. After ten failed reads or ten minutes it starts no further request, and every figure it has not finished is null.
+
+An organization with more videos than one run can read never gets a `provider.deliveredSeconds` figure. On a day when that organization comes first, the organizations after it that have a collection get none either, apart from the few read while its videos were being listed.
+
+## Cost
+
+Gigabytes delivered drive the bill, at a rate by region on the Standard network and one rate on Volume; see [pricing](/docs/video-hosting/pricing).

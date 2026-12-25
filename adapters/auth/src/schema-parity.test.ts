@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { getSchema } from "better-auth/db";
+import { getAuthTables, getSchema } from "better-auth/db";
 import { getTableColumns } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { getTableConfig, type IndexedColumn, type PgTable } from "drizzle-orm/pg-core";
 import * as authSchema from "@headless-lms/adapter-db/schema/better-auth";
 import { buildAuthOptions } from "./better-auth.js";
 import type { CreateAuthOptions } from "./types.js";
@@ -17,7 +16,7 @@ const logger = {
 };
 
 const options: CreateAuthOptions = {
-  db: {} as NodePgDatabase,
+  db: {} as CreateAuthOptions["db"],
   baseUrl: "http://localhost:8100",
   secret: "a".repeat(32),
   trustedOrigins: [],
@@ -42,7 +41,7 @@ describe("better-auth drizzle schema", () => {
 
   for (const [model, definition] of Object.entries(models)) {
     it(`maps every ${model} field`, () => {
-      const table = (authSchema as Record<string, PgTable | undefined>)[model];
+      const table = (authSchema as unknown as Record<string, PgTable | undefined>)[model];
       expect(table, `no export named ${model} in schema/better-auth.ts`).toBeDefined();
       const columns = getTableColumns(table as PgTable);
       for (const field of Object.keys(definition.fields)) {
@@ -50,6 +49,24 @@ describe("better-auth drizzle schema", () => {
       }
     });
   }
+
+  it("indexes every field better-auth marks as an index", () => {
+    const missing = Object.entries(getAuthTables(buildAuthOptions(options))).flatMap(
+      ([model, definition]) => {
+        const table = (authSchema as unknown as Record<string, PgTable>)[model]!;
+        const columns = getTableColumns(table);
+        const indexed = getTableConfig(table).indexes.map(
+          ({ config }) => (config.columns[0] as IndexedColumn).name,
+        );
+        return Object.entries(definition.fields)
+          .filter(([, attributes]) => attributes.index)
+          .map(([field]) => columns[field]!)
+          .filter((column) => !column.isUnique && !indexed.includes(column.name))
+          .map((column) => `${model}.${column.name}`);
+      },
+    );
+    expect(missing).toEqual([]);
+  });
 });
 
 describe("mcp oauth off", () => {

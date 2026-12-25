@@ -1,0 +1,21 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "headless-lms-workflows",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": { "API_URL": "http://localhost:8000" },
+  "workflows": [
+    { "name": "automation-run", "binding": "AUTOMATION_RUN", "class_name": "AutomationRun" },
+    {
+      "name": "notification-delivery",
+      "binding": "NOTIFICATION_DELIVERY",
+      "class_name": "NotificationDelivery",
+    },
+    { "name": "scheduled-job", "binding": "SCHEDULED_JOB", "class_name": "ScheduledJob" },
+    { "name": "schedule-tick", "binding": "SCHEDULE_TICK", "class_name": "ScheduleTick" },
+  ],
+  "durable_objects": { "bindings": [{ "name": "JOB_TIMER", "class_name": "JobTimer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobTimer"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+}

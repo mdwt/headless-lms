@@ -643,7 +643,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     this.requireModerates(actor, where);
     const orgId = actor.orgId;
     if (comment.status !== 'pending') {
-      throw new ForbiddenError('Only a comment awaiting review can be approved');
+      throw new ConflictError('Only a comment awaiting review can be approved');
     }
     const mentioned = await this.openersOf(
       orgId,
@@ -672,7 +672,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     });
     if (!done) {
       await this.mustExist(orgId, commentId);
-      throw new ForbiddenError('Only a comment awaiting review can be approved');
+      throw new ConflictError('Only a comment awaiting review can be approved');
     }
   }
 

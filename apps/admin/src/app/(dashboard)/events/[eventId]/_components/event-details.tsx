@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { EventItem } from "@/lib/api/types";
 
-import { uploadToLibrary } from "../../../media/upload-to-storage";
+import { useUploads } from "../../../media/library-session-provider";
 import { updateEventAction, type EventPatch } from "../../actions";
 import {
   TYPE_LABEL,
@@ -183,6 +183,7 @@ function CoverField({
   locked: boolean;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const [uploading, setUploading] = useState(false);
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -191,22 +192,20 @@ function CoverField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const asset = await uploadToLibrary(file, { contentId: eventId });
-      if (isRefusal(asset)) {
-        toast.error("Couldn't update cover", { description: asset.refused });
-        return;
-      }
-      const saved = await updateEventAction(eventId, { thumbnailAssetId: asset.id });
-      if (isRefusal(saved)) {
-        toast.error("Couldn't update cover", { description: saved.refused });
-        return;
-      }
-      setUploadedUrl(asset.url);
-      toast.success("Cover updated");
-      router.refresh();
-    } catch (e) {
-      unstable_rethrow(e);
-      toast.error("Couldn't update cover", { description: UNREACHABLE });
+      await uploadAndAttach(file, {
+        contentId: eventId,
+        field: `cover-${eventId}`,
+        aim: "set as the event's cover",
+        done: "Cover updated",
+        failed: "Couldn't update cover",
+        attach: async (asset) => {
+          const saved = await updateEventAction(eventId, { thumbnailAssetId: asset.id });
+          if (isRefusal(saved)) return saved;
+          setUploadedUrl(asset.url);
+          router.refresh();
+          return null;
+        },
+      });
     } finally {
       setUploading(false);
     }
