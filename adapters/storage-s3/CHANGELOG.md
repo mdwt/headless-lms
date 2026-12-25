@@ -1,5 +1,18 @@
 # @headless-lms/adapter-storage-s3
 
+## 0.4.15
+
+### Patch Changes
+
+- [#243](https://github.com/mdwt/headless-lms/pull/243) [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784) Thanks [@mdwt](https://github.com/mdwt)! - `list` gives each page of the listing its own 10 seconds, in place of 10 seconds for the whole listing, so a prefix with many objects is listed whole as long as each page answers in time.
+
+- [#238](https://github.com/mdwt/headless-lms/pull/238) [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b) Thanks [@mdwt](https://github.com/mdwt)! - `stat`, `list` and `remove` are given up after 10 seconds each, with an error that names the operation, such as `S3 did not answer in 10 s: stat`. Copying an object has no such limit.
+
+- [#243](https://github.com/mdwt/headless-lms/pull/243) [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784) Thanks [@mdwt](https://github.com/mdwt)! - Presigned uploads no longer carry the checksum of an empty body, which the AWS SDK adds by default and which made an S3-compatible store refuse a browser's PUT of the real file with 400. The client computes and checks checksums only where an S3 operation requires one.
+
+- Updated dependencies [[`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784)]:
+  - @headless-lms/core@0.21.0
+
 ## 0.4.14
 
 ### Patch Changes
