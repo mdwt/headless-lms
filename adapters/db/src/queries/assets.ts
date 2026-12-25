@@ -1,9 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
-import type {
-  AssetLinks,
-  AssetScope,
-  AssetsQueries,
-  AssetsService,
+import {
+  STORAGE_HOST,
+  type AssetLinks,
+  type AssetScope,
+  type AssetsQueries,
+  type AssetsService,
 } from "@headless-lms/core/assets";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -16,6 +17,7 @@ import type {
 } from "@headless-lms/core/types";
 import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
+import { isLibraryVideo, nullWhenRefused } from "./file-links.js";
 import { textArray, toDate } from "../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
 import { translateDbErrors } from "../sql/pg-errors.js";
@@ -38,11 +40,17 @@ type AssetRecord = Counted & {
   status: AssetListItem["status"];
   uploaded_by: string;
   content_id: string | null;
-  shown: boolean;
-  downloadable: boolean;
+  host: string;
+  duration_seconds: number | null;
+  failure_reason: string | null;
+  processing_percent: number | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
+
+type FileLinks = Pick<AssetListItem, "url" | "delivery" | "downloadUrl">;
+
+const NO_LINKS: FileLinks = { url: null, delivery: null, downloadUrl: null };
 
 function writableItem(reach: Exclude<AssetScope["reach"], "all">): SQL | null {
   const writable = reach
@@ -111,6 +119,14 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     if (query.contentId) {
       conditions.push(sql`a.content_id = ${query.contentId}`);
     }
+    if (query.downloadable) {
+      conditions.push(sql`a.status = 'ready' and a.source = 'library'
+        and (a.kind <> 'video' or a.host = any(${textArray(this.ports.links.downloadableHosts())}))`);
+    }
+    if (query.delivery) {
+      const streamed = sql`(a.kind = 'video' and a.source = 'library' and a.host <> ${STORAGE_HOST})`;
+      conditions.push(query.delivery === "hls" ? streamed : sql`not ${streamed}`);
+    }
     const search = query.search?.trim();
     if (search) {
       conditions.push(contains(sql`a.filename`, search));
@@ -154,6 +170,26 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     return this.ports.uses.assetUses(scope.orgId, id);
   }
 
+  private async linksOf(row: AssetRecord): Promise<FileLinks> {
+    const { links } = this.ports;
+    if (row.status !== "ready") {
+      return NO_LINKS;
+    }
+    if (isLibraryVideo(row)) {
+      const file = { id: row.id, host: row.host, key: row.key };
+      const signed = await nullWhenRefused(async () => {
+        const { url, delivery } = await links.video(file);
+        return { url, delivery, downloadUrl: await links.videoDownload(file, row.filename) };
+      });
+      return signed ?? NO_LINKS;
+    }
+    return {
+      url: await links.sign(row.key),
+      delivery: "file",
+      downloadUrl: row.source === "library" ? await links.sign(row.key, row.filename) : null,
+    };
+  }
+
   private async readAssets(
     scope: AssetScope,
     conditions: SQL[],
@@ -176,9 +212,8 @@ export class DrizzleAssetsQueries implements AssetsQueries {
         counted: { item_open: itemOpen },
         columns: sql`paged.org_id, paged.id, paged.key, paged.kind, paged.source, paged.filename,
           paged.content_type, paged.size, paged.status, paged.uploaded_by, paged.content_id,
-          paged.created_at, paged.updated_at,
-          paged.status = 'ready' as shown,
-          (paged.status = 'ready' and paged.source = 'library') as downloadable`,
+          paged.host, paged.duration_seconds, paged.failure_reason, paged.processing_percent,
+          paged.created_at, paged.updated_at`,
       })}
     `);
     const page = toPage(result.rows, request, (row) => row);
@@ -194,8 +229,11 @@ export class DrizzleAssetsQueries implements AssetsQueries {
         status: row.status,
         uploadedBy: row.uploaded_by,
         contentId: row.content_id,
-        url: row.shown ? await this.ports.links.sign(row.key) : null,
-        downloadUrl: row.downloadable ? await this.ports.links.sign(row.key, row.filename) : null,
+        host: row.host,
+        durationSeconds: row.duration_seconds,
+        failureReason: row.failure_reason,
+        processingPercent: row.processing_percent,
+        ...(await this.linksOf(row)),
         createdAt: toDate(row.created_at),
         updatedAt: toDate(row.updated_at),
       })),

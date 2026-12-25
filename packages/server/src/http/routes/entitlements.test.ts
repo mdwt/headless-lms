@@ -24,7 +24,7 @@ import {
   EventAnalytics as EventAnalyticsSchema,
   EventAttendeesPage,
 } from '../schemas/index.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { courseAnalyticsRoutes } from './course-analytics.js';
 import { dashboardRoutes } from './dashboard.js';
 import { entitlementsRoutes } from './entitlements.js';
@@ -187,7 +187,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   entitlements: { grant: command('grant'), revoke: command('revoke') },
   queries: { entitlements: guardQueries<EntitlementsQueries>(port, entitlementsQueryAccess) },
@@ -444,6 +444,39 @@ describe('grant and revoke routes', () => {
     expect(calls).toEqual([
       ['revoke', { orgUserId: 'ou_james', bundleId: 'bnd_1' }],
       ['getEntitlement', 'ent_1'],
+    ]);
+  });
+
+  it('answers 400 when expiresAt is in the past and grants a future time', async () => {
+    const past = await app.inject({
+      method: 'POST',
+      url: '/api/entitlements',
+      payload: {
+        orgUserId: 'ou_james',
+        contentId: 'crs_1',
+        expiresAt: '2020-01-01T00:00:00.000Z',
+      },
+    });
+    expect(past.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+
+    const future = await app.inject({
+      method: 'POST',
+      url: '/api/entitlements',
+      payload: {
+        orgUserId: 'ou_james',
+        contentId: 'crs_1',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+      },
+    });
+    expect(future.statusCode).toBe(201);
+    expect(calls[0]).toEqual([
+      'grant',
+      {
+        orgUserId: 'ou_james',
+        contentId: 'crs_1',
+        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+      },
     ]);
   });
 

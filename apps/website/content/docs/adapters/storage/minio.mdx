@@ -1,13 +1,71 @@
 ---
 title: MinIO
-description: Store course assets in MinIO or any S3-compatible store with the storage-minio adapter.
+metaTitle: Store LMS files in MinIO, storage you run yourself
+description: Keep the files of a Headless LMS installation in MinIO, the storage server you run yourself, on your own computer or on your own machines.
 ---
 
-`@headless-lms/adapter-storage-minio` implements the `ObjectStorage` port with [MinIO](https://min.io) — and works against any S3-compatible store. The bucket is private except its `public/` prefix, where the API publishes profile photos and the thumbnails and covers of published items for anyone to read; every other file goes through short-lived presigned URLs, so the browser uploads and downloads directly against the store without files passing through the API.
+[MinIO](https://min.io) is file storage you run yourself. It's a program, not a service you rent: you start it on your own computer or on a server, and it keeps files on that machine's disk. Headless LMS puts every uploaded file in it, such as course materials, cover images, profile photos and the attachments members share, and your videos too unless you've set up a separate video provider.
 
-## Setup
+It's the storage a new installation uses to begin with. The development setup in the repository starts MinIO for you, and a newly created project of your own comes with the MinIO code already connected, so on your own computer there is usually nothing to do. It also suits a school that wants its files on machines it controls. The other side of that is the upkeep: the disk and the backups are yours to look after.
 
-Point the adapter at your store and inject it. Before its first call to the store, the adapter creates the bucket if it doesn't exist and sets a bucket policy that lets anyone read `public/*` and nothing else.
+Know one thing before you use it for a real installation. The makers of MinIO have stopped maintaining the free version. Its [repository](https://github.com/minio/minio) was archived in April 2026, so it gets no more updates, security fixes included. It still works well on your own computer. For a live school, a service such as [Amazon S3](/docs/adapters/storage/s3) or [Cloudflare R2](/docs/adapters/storage/r2) is looked after by the company that runs it.
+
+This page shows how to run MinIO for development, what Headless LMS sets up in it by itself, and which settings to change when you run it for real. [Choose file storage](/docs/self-hosting/media/files) compares it with the storage services you can rent instead.
+
+## What you need
+
+- Docker, to run MinIO on your computer. For a real installation, a MinIO server that your API and your users' browsers can both reach.
+- A Headless LMS installation: the repository, or a project made with `npm create headless-lms`.
+
+## Run MinIO on your computer
+
+In the repository, MinIO is part of the Docker Compose file that also starts the database. Run this in the root of the repository:
+
+```bash
+docker compose -f docker/docker-compose.yml up -d
+```
+
+MinIO then listens on port `8006`, and its web console, where you can look into the storage, is at `http://localhost:8007`. The user name and the password are both `minioadmin`.
+
+A project made with `npm create headless-lms` asks about file storage when you create it. If you choose the bundled MinIO, the project gets a Compose file of its own with MinIO on the same two ports, and `docker compose up -d` in the project starts it.
+
+[Run it on your computer](/docs/self-hosting/local) covers the rest of the local setup.
+
+## What Headless LMS sets up for you
+
+You don't create anything in MinIO by hand. The space that holds the files is called a bucket, and before Headless LMS first uses the storage, it creates the bucket if it isn't there.
+
+It also sets the rule for who may read what. Everything in the bucket is private except what is under `public/`, where the API puts profile photos and the thumbnails and covers of published items for anyone to read. Headless LMS writes that rule to the bucket itself, as a bucket policy, each time the server starts using the storage. If you had put a policy of your own on the bucket, this one replaces it.
+
+Every other file is reached through signed links, which are addresses that carry a signature and stop working after a while. The API creates them, and the browser uploads and downloads directly against MinIO. Files don't pass through the API, which is why browsers have to be able to reach MinIO as well.
+
+## Connect Headless LMS to MinIO
+
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. For the MinIO that the repository's Compose file starts, the API in the repository needs none of them, because its defaults already match. The example settings file spells them out anyway:
+
+```bash title=".env"
+STORAGE_ENDPOINT=localhost
+STORAGE_PORT=8006
+STORAGE_USE_SSL=false
+STORAGE_ACCESS_KEY=minioadmin
+STORAGE_SECRET_KEY=minioadmin
+STORAGE_BUCKET=headless-lms
+STORAGE_REGION=us-east-1
+```
+
+For a MinIO server of your own, set every one of them to that server's values, and don't rely on the defaults. `STORAGE_ENDPOINT` is only the host name, without `https://`. If `STORAGE_ADAPTER` is set at all, it has to be `minio`, which is also what the API uses when it isn't set.
+
+The address that serves the public images is worked out from the endpoint, the port and the bucket. Set `STORAGE_PUBLIC_URL` when they should come from somewhere else, such as a content delivery network in front of MinIO.
+
+The full list is under [Environment variables](#environment-variables).
+
+## Check that it works
+
+Start the API and upload an image in the media library of the admin app. When it appears there, open the MinIO console at `http://localhost:8007` and look for the bucket. It holds the file you uploaded.
+
+## Use MinIO in your own project
+
+A project made with `npm create headless-lms` already contains this, so you only need it when you build the wiring yourself. The code that talks to MinIO is a package, `@headless-lms/adapter-storage-minio`. It doesn't read environment variables itself: your project reads them, builds a configuration object, and hands that to the adapter in `main.ts`.
 
 ```ts title="main.ts"
 import { MinioStorageAdapter } from "@headless-lms/adapter-storage-minio";
@@ -17,28 +75,30 @@ const container = await createContainer(config, {
 });
 ```
 
-The adapter reads no environment itself — your installation parses env into a `MinioStorageConfig` and constructs it.
-
-For local development, the repo's docker compose file brings up MinIO on `:8006` (API) and `:8007` (console) alongside Postgres — see [self-hosting](/docs/self-hosting). The reference installation's defaults match that setup, so no storage env is needed locally.
+The project that `npm create` makes reads the same variables as the table below, with three differences. When `STORAGE_ENDPOINT` isn't set it connects no storage at all, and every action that needs a file then fails with an error. Its default for `STORAGE_PORT` is `9000`, not `8006`. And the access key and the secret key have no default.
 
 ## Environment variables
 
-These are the variables the reference installation (`apps/api`) maps to the adapter's config:
+These are the variables the API in the repository (`apps/api`) reads for MinIO, and the option of the adapter's configuration each one sets. The defaults are those of the local Docker Compose setup, so set every variable in production.
 
-| Variable                | Required | Maps to               | Notes                                                                                     |
-| ----------------------- | -------- | --------------------- | ----------------------------------------------------------------------------------------- |
-| `STORAGE_ENDPOINT`      | no       | `endPoint`            | Host only, no scheme. Default `localhost`.                                                |
-| `STORAGE_PORT`          | no       | `port`                | Default `8006`.                                                                           |
-| `STORAGE_USE_SSL`       | no       | `useSSL`              | `"true"` / `"false"`. Default `false`.                                                    |
-| `STORAGE_ACCESS_KEY`    | no       | `accessKey`           | Default `minioadmin`.                                                                     |
-| `STORAGE_SECRET_KEY`    | no       | `secretKey`           | Default `minioadmin`.                                                                     |
-| `STORAGE_REGION`        | no       | `region`              | Default `us-east-1`.                                                                      |
-| `STORAGE_BUCKET`        | no       | `bucket`              | Created private if missing. Default `headless-lms`.                                       |
-| `STORAGE_UPLOAD_EXPIRY` | no       | `uploadExpirySeconds` | Presigned upload lifetime. Default 300. Stray member uploads older than this are swept.   |
-| `STORAGE_PUBLIC_URL`    | no       | `publicUrl`           | Origin serving `public/*`, such as a CDN. Default `http(s)://<endpoint>:<port>/<bucket>`. |
+| Variable                | Required | Maps to               | Notes                                                                                                          |
+| ----------------------- | -------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_ENDPOINT`      | no       | `endPoint`            | Host only, no scheme. Default `localhost`.                                                                     |
+| `STORAGE_PORT`          | no       | `port`                | Default `8006`.                                                                                                |
+| `STORAGE_USE_SSL`       | no       | `useSSL`              | `"true"` / `"false"`. Default `false`.                                                                         |
+| `STORAGE_ACCESS_KEY`    | no       | `accessKey`           | Default `minioadmin`.                                                                                          |
+| `STORAGE_SECRET_KEY`    | no       | `secretKey`           | Default `minioadmin`.                                                                                          |
+| `STORAGE_REGION`        | no       | `region`              | Default `us-east-1`.                                                                                           |
+| `STORAGE_BUCKET`        | no       | `bucket`              | Created private if missing. Default `headless-lms`.                                                            |
+| `STORAGE_UPLOAD_EXPIRY` | no       | `uploadExpirySeconds` | How long an upload link works, in seconds. Default 300. Unfinished member uploads older than this are removed. |
+| `STORAGE_PUBLIC_URL`    | no       | `publicUrl`           | The address serving `public/*`, such as a CDN. Default `http(s)://<endpoint>:<port>/<bucket>`.                 |
 
-The defaults are the local docker compose setup; set every variable in production.
+The credentials need permission to list the bucket. Once an hour the API lists each organization's uploads and the `public/` part to clean up what is no longer needed.
 
-## Using a different store
+## Use another S3-compatible store
 
-Any S3-compatible service (AWS S3, Cloudflare R2, …) works with this adapter — set the endpoint, credentials, and region accordingly. For something else entirely, implement the `ObjectStorage` port from `@headless-lms/core/types` (`presignUpload`, `presignDownload`, `stat`, `list`, `copy`, `publish`, `publicUrl`, `remove` and `uploadExpirySeconds`) and pass it in the `storage` slot. The credentials need to list the bucket, because the hourly sweep lists each organization's uploads prefix and its `public/` prefix.
+MinIO speaks the same protocol as Amazon's S3 storage, and so do many other storage programs and services. This adapter works with one of them when that store supports bucket policies, because the adapter sets one before its first call. Set the endpoint, the credentials and the region to that store's values.
+
+Some stores don't fit. For Amazon S3 itself, use the [Amazon S3](/docs/adapters/storage/s3) setup, which leaves the bucket's policy as you made it. A store without bucket policies, such as Cloudflare R2, needs that setup too, and R2 has [a guide of its own](/docs/adapters/storage/r2).
+
+For something that doesn't speak the S3 protocol at all, you can write your own adapter. Implement the `ObjectStorage` port from `@headless-lms/core/types`, with `presignUpload`, `presignDownload`, `stat`, `list`, `copy`, `publish`, `publicUrl`, `remove` and `uploadExpirySeconds`, and pass it in the `storage` slot where the example above passes the MinIO adapter. [Adapters](/docs/adapters) explains how ports and adapters fit together.

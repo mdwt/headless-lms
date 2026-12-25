@@ -127,7 +127,7 @@ export const eventTools: Tool[] = [
   defineTool({
     name: 'add_event_asset',
     title: 'Add file to event',
-    description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. ${RETURNS}`,
+    description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets, with downloadable: true for the files an event can use. A video with no file to save is refused with a conflict: it must be uploaded for this event. The files of an event are on get_event. ${RETURNS}`,
     kind: 'write',
     idempotent: false,
     openWorld: false,

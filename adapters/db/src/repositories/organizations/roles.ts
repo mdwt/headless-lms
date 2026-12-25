@@ -4,7 +4,6 @@ import {
   OWNER_ROLE_KEY,
   type ActorFacts,
   type AssignmentRow,
-  type CallerFacts,
   type Invitee,
   type StoredOrgRole,
 } from "@headless-lms/core/organizations";
@@ -62,7 +61,7 @@ type StoredRoleJson = {
   team: boolean | null;
 };
 
-type FactsRow = {
+export type FactsRow = {
   org_user_id: string | null;
   status: "invited" | "active" | null;
   assignments: { roleKey: string; contentId: string | null; contentType: string | null }[];
@@ -81,7 +80,7 @@ function toStoredJson(role: StoredRoleJson): StoredOrgRole {
   };
 }
 
-function assignmentsJson(orgId: SQL, orgUserId: SQL): SQL {
+export function assignmentsJson(orgId: SQL, orgUserId: SQL): SQL {
   return sql`coalesce(
     (select json_agg(json_build_object(
         'roleKey', ra.role_key,
@@ -93,7 +92,7 @@ function assignmentsJson(orgId: SQL, orgUserId: SQL): SQL {
   )`;
 }
 
-function rolesJson(orgId: SQL): SQL {
+export function rolesJson(orgId: SQL): SQL {
   return sql`coalesce(
     (select json_agg(json_build_object(
         'key', r.key,
@@ -109,6 +108,18 @@ function rolesJson(orgId: SQL): SQL {
   )`;
 }
 
+export function toActorFacts(row: FactsRow): ActorFacts | null {
+  if (!row.org_user_id || !row.status) {
+    return null;
+  }
+  return {
+    orgUserId: row.org_user_id,
+    status: row.status,
+    assignments: row.assignments.map(toRow),
+    storedRoles: row.roles.map(toStoredJson),
+  };
+}
+
 export async function actorFacts(
   db: NodePgDatabase,
   orgId: string,
@@ -122,48 +133,7 @@ export async function actorFacts(
       where ou.org_id = ${orgId} and ou.id = ${orgUserId}
     `);
   const row = result.rows[0];
-  if (!row?.org_user_id || !row.status) {
-    return null;
-  }
-  return {
-    orgUserId: row.org_user_id,
-    status: row.status,
-    assignments: row.assignments.map(toRow),
-    storedRoles: row.roles.map(toStoredJson),
-  };
-}
-
-export async function callerFacts(
-  db: NodePgDatabase,
-  authOrgId: string,
-  userId: string | null,
-): Promise<CallerFacts | null> {
-  const result = await db.execute<FactsRow & { org_id: string }>(sql`
-      select o.id as org_id, ou.id as org_user_id, ou.status,
-        ${assignmentsJson(sql`o.id`, sql`ou.id`)} as assignments,
-        ${rolesJson(sql`o.id`)} as roles
-      from organizations o
-      left join org_users ou on ou.org_id = o.id and ou.user_id = ${userId}
-      where o.external_id = ${authOrgId}
-      limit 1
-    `);
-  const row = result.rows[0];
-  if (!row) {
-    return null;
-  }
-  return {
-    orgId: row.org_id,
-    userId,
-    orgUser:
-      row.org_user_id && row.status
-        ? {
-            orgUserId: row.org_user_id,
-            status: row.status,
-            assignments: row.assignments.map(toRow),
-            storedRoles: row.roles.map(toStoredJson),
-          }
-        : null,
-  };
+  return row ? toActorFacts(row) : null;
 }
 
 export async function storedRoles(db: NodePgDatabase, orgId: string): Promise<StoredOrgRole[]> {

@@ -192,9 +192,9 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'approveComment',
       tags,
       summary: 'Publish a comment awaiting review',
-      description: `${MODERATOR} Sets a pending comment to \`published\` and emits \`discussion.comment.published\`, naming the people it mentions. Returns ${COMMENT}. 403 also when the comment is not awaiting review. ${REACH}`,
+      description: `${MODERATOR} Sets a pending comment to \`published\` and emits \`discussion.comment.published\`, naming the people it mentions. Returns ${COMMENT}. ${REACH} 409 when the comment is not awaiting review.`,
       params: CommentIdParam,
-      response: { 200: CommentDetail, ...refusals(403, 404) },
+      response: { 200: CommentDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

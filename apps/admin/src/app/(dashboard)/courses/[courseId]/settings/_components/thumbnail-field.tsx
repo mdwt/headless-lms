@@ -16,7 +16,8 @@ import { toast } from "sonner";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
-import { uploadToLibrary } from "@/app/(dashboard)/media/upload-to-storage";
+import { showUploadRefusal } from "@/app/(dashboard)/media/upload-refusal";
+import { useUploads } from "@/app/(dashboard)/media/library-session-provider";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
@@ -36,6 +37,7 @@ export function ThumbnailField({
     assetId && url ? { id: assetId, url } : null,
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const { uploadToLibrary } = useUploads();
   const [busy, setBusy] = useState<"upload" | "save" | null>(null);
   const [progress, setProgress] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -82,9 +84,10 @@ export function ThumbnailField({
     try {
       const asset = await uploadToLibrary(file, { contentId: courseId, onProgress: setProgress });
       if (isRefusal(asset) || !asset.url) {
-        toast.error("Upload failed", {
-          description: isRefusal(asset) ? asset.refused : `${file.name} has not finished uploading`,
-        });
+        showUploadRefusal(
+          isRefusal(asset) ? asset : { refused: `${file.name} has not finished uploading` },
+          `course-${courseId}`,
+        );
         setBusy(null);
         return;
       }

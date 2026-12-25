@@ -22,6 +22,8 @@ import { accessRoutes } from './routes/access.js';
 import { platformRoutes } from './routes/platform.js';
 import { postsRoutes } from './routes/posts.js';
 import { chatRoutes } from './routes/chats.js';
+import { videoHostRoutes } from './routes/video-hosts.js';
+import { automationEngineRoutes } from './routes/automation-engine.js';
 import { registerPlatformAuth } from './plugins/platform.js';
 
 export function registerRoutes(app: FastifyInstance, container: Container): void {
@@ -55,6 +57,18 @@ export function registerRoutes(app: FastifyInstance, container: Container): void
     await postsRoutes(instance, container);
     await chatRoutes(instance, container);
   });
+
+  app.register(async (instance) => {
+    await videoHostRoutes(instance, container);
+  });
+
+  const engine = container.automationEngine;
+  if (engine.handleCallback) {
+    const handleCallback = engine.handleCallback.bind(engine);
+    app.register(async (instance) => {
+      await automationEngineRoutes(instance, handleCallback);
+    });
+  }
 
   const platform = container.platform;
   if (platform) {

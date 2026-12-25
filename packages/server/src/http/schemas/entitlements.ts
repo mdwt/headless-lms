@@ -111,9 +111,13 @@ export const GrantEntitlement = z
     bundleId: idSchema
       .nullish()
       .describe('The bundle to grant. Leave out to grant a content item.'),
-    expiresAt: DateTimeInput.nullable().describe(
-      'When access ends; null never expires. Not used when a person registers themselves for an event.',
-    ),
+    expiresAt: DateTimeInput.nullable()
+      .refine((value) => value === null || value.getTime() > Date.now(), {
+        message: 'expiresAt must be in the future',
+      })
+      .describe(
+        'When access ends; null never expires. A time in the past is rejected. Not used when a person registers themselves for an event.',
+      ),
   })
   .refine((v) => (v.contentId != null) !== (v.bundleId != null), {
     message: 'Provide exactly one of contentId or bundleId',

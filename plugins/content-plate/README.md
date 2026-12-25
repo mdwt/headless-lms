@@ -27,7 +27,7 @@ src/
   renderer.tsx      # RSC-safe contract Renderer — PlateStatic + BaseEditorKit
   validate.ts       # shallow node-array check
   asset-ids.ts      # contract assetIds — host asset ids the content shows
-  asset-urls.ts     # applies the host's assetUrls to asset-backed nodes
+  asset-urls.ts     # applies the host's assetUrls (url, delivery) to asset nodes
   editor/
     editor-kit.tsx        # assembled interactive plugin kit
     editor-base-kit.tsx   # assembled static (server) kit
@@ -46,10 +46,31 @@ this package). The contract entry files live at `src/*.ts[x]`.
 
 Uploads go through the **host app's media API**, not the package: the contract's
 `PageEditorProps.uploadFile` is provided by the host (the admin app wires it to
-`POST /api/assets` → presigned PUT to storage → `POST /api/assets/:id/confirm`)
-and `hooks/use-upload-file.tsx` exposes it to the media components via
+`POST /api/assets` → the bytes, sent the way the ticket says: a PUT to object
+storage, or the video host's own protocol → `POST /api/assets/:id/confirm`) and `hooks/use-upload-file.tsx` exposes it to the media components via
 `UploadProvider`. Without a handler, files fall back to non-persistent local
 object URLs.
+
+Every upload passes the kind of the block it is for: `video` from the video
+block, `file` from the File block. The upload placeholder shows the upload
+percent, then "Processing" once the host reports `onStage("processing")`, with
+the encoding percent (0 to 100) when the host sends one. When `uploadFile`
+rejects, the block shows the error's message until another upload starts from
+it and asks for the file again. When it rejects with the contract's
+`UploadNotReadyError`, the host has the file or was sent it: the block shows the
+error's message, sends the author to the library and never asks for the file
+again. `upload_processing` says to add it from there when it is ready,
+`upload_unconfirmed` to check it there again first
+(`lib/upload-not-ready.ts`).
+
+Each upload gets an `AbortSignal` of its own. When the author deletes the block
+that is uploading, the editor aborts it and shows no error. An undo brings back
+an empty placeholder. Moving the block or closing the editor does not abort it.
+
+The editor sets no limit on the size or the number of videos: the host decides
+what it accepts, and each video gets its own block. Other files that are
+dropped, pasted or added after the first of a selection keep Plate's limits per
+kind (`editor/plugins/media-kit.tsx`).
 
 ## Asset links
 
@@ -61,13 +82,26 @@ an `assetId` (a non-persistent local preview) is not linked.
 
 ## Asset URLs
 
-The API returns each activity with `assetUrls`, a signed URL per linked file
-keyed by asset id, and the host passes it to `Editor` and `Renderer` as
-`assetUrls`. A stored config holds a media node's `assetId` and never its URL.
-Both entries give every asset node the URL from the map before rendering, and
-an asset node the host did not serve has none. The editor drops the URL of
-every asset node from the configs it hands to `onSave` and `onChange`. External
-media keeps its own `url`.
+The host passes `assetUrls` to `Editor` and `Renderer`: a link per linked file,
+`{ url, delivery }`, keyed by asset id. `delivery` is `file` when the URL is the
+file and `hls` when it is an HLS manifest. A stored config holds a media node's
+`assetId` and never its URL or delivery. Both entries give every asset node the
+link from the map before rendering, and an asset node the host did not serve
+has none. The editor drops the URL and the delivery of every asset node from
+the configs it hands to `onSave` and `onChange`. External media keeps its own
+`url`.
+
+A File block links to its file's URL. When the file's `delivery` is `hls` the URL
+is no file to save, so the rendered block shows the name without a link and the
+editor's toolbar offers no "Original".
+
+## Video playback
+
+An asset-backed video plays through `ui/media-video-player.tsx` (Vidstack), in
+the editing surface and in the rendered content. An `hls` video plays with
+`hls.js`, which is bundled with the package and loaded only when an `hls` video
+comes into view. A video with no link, one that fails to load, and one the browser
+cannot play show a message in place of the player.
 
 ## Styling
 

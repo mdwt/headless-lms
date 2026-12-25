@@ -8,7 +8,7 @@ import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { FlagsPage, PostDetail } from '../schemas/index.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { postsRoutes } from './posts.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -160,7 +160,7 @@ const container = {
     getByExternalId: async () => ORG,
     getOrgUser: async () => ORG_USER,
     actorFor: async () => ACTOR,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, ORG_USER, ACTOR),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, ORG_USER, ACTOR)),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   queries: {
@@ -321,6 +321,34 @@ describe('post routes', () => {
       ACTOR,
     ]);
     expect(last('getPost')).toEqual(['pst_new', ACTOR]);
+  });
+
+  it('creates a draft when topic, cover and schedule are omitted', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/communities/cmy_1/posts',
+      payload: {
+        spaceId: 'spc_1',
+        title: 'Welcome',
+        body: 'Hola',
+        mode: 'draft',
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(last('create')).toEqual([
+      {
+        communityId: 'cmy_1',
+        spaceId: 'spc_1',
+        title: 'Welcome',
+        body: 'Hola',
+        topicId: null,
+        extra: {},
+        coverAssetId: null,
+        mode: 'draft',
+        scheduledAt: null,
+      },
+      ACTOR,
+    ]);
   });
 
   it.each([

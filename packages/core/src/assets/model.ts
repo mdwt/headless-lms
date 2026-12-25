@@ -5,3 +5,4 @@ export type {
   Asset,
   RequestUploadInput,
 } from '../types/index.js';
+export type { AssetUsageReport } from '../types/schemas/index.js';

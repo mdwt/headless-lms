@@ -27,12 +27,12 @@ export function CourseListRow({ course, percent, state }: CourseView) {
         category={course.category}
         letter={coverLetter(course.title)}
         expired={expired}
-        className="w-[150px] shrink-0 self-stretch p-3.5"
+        className="w-[150px] shrink-0 self-stretch p-3.5 max-sm:w-[88px] max-sm:p-2.5"
         eyebrowClassName="text-[10px]"
         letterClassName="text-[74px] -right-1 -bottom-[18px]"
       />
-      <div className="flex min-w-0 flex-1 items-center gap-5 px-5 py-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 items-center gap-5 px-5 py-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:px-4 max-sm:py-3">
+        <div className="min-w-0 flex-1 max-sm:basis-full">
           <div className="mb-1 flex items-center gap-[9px]">
             <h3 className="truncate text-[18px] font-semibold">{course.title}</h3>
             {state === "completed" && <StatusChip status="completed" />}
@@ -40,7 +40,7 @@ export function CourseListRow({ course, percent, state }: CourseView) {
           </div>
           <div className="truncate text-[13px] text-ink-3">{course.category}</div>
         </div>
-        <div className="w-[160px] flex-none">
+        <div className="w-[160px] flex-none max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
           <div className="flex items-center gap-[9px]">
             <ProgressBar
               percent={percent}

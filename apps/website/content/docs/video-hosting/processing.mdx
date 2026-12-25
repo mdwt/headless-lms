@@ -1,0 +1,103 @@
+---
+title: Processing and status
+metaTitle: Video processing status and events in Headless LMS
+description: How an uploaded video becomes ready to play, how Headless LMS keeps track of it, and the events you can follow along the way.
+---
+
+A video isn't ready the moment its upload finishes. A [video host](/docs/video-hosting) that encodes needs time to turn the file into the versions it streams. During that time the video exists in the library but can't be played or added to a lesson yet.
+
+Headless LMS keeps track of where each video stands and moves it along without anyone watching. It asks the host about videos that are still in progress, and the host can also tell Headless LMS when something has changed. The author who uploaded the video can close the browser, and the video still becomes ready.
+
+This page explains the statuses a video goes through, the two ways Headless LMS learns about a change, and the events it raises so your own code can react, for example to tell an author that their video is ready. It ends with what happens to an organization's videos when the organization is deleted.
+
+## The four statuses
+
+Every video has a `status`. The table lists the four values in the order a video usually passes through them.
+
+| Status       | Meaning                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `pending`    | From registering the upload until the bytes have arrived.                                               |
+| `processing` | The provider has the bytes and is encoding them.                                                        |
+| `ready`      | The video can be played.                                                                                |
+| `failed`     | The upload or the encoding failed, or the provider no longer holds the video. `failureReason` says why. |
+
+`processing` and `failed` happen only to library videos, which are the videos in an organization's own media as opposed to a member's own upload. A video kept in file storage has nothing to encode, so it goes from `pending` to `ready` when the upload is confirmed.
+
+A video that fails after it was put in a lesson leaves the files of that lesson, so no student gets a dead link. Deleting the failed video answers 409 until it's taken out of the lesson.
+
+## The refresh job
+
+The first way Headless LMS learns about a change is by asking. A background job called `assets.videos.refresh` runs every minute and asks the hosts about the videos that are due for a check. It takes the least recently checked first, at most 100 per host per run. A run refreshes five videos at a time and starts no new refresh once 40 seconds have passed, and the videos it didn't reach come first in the next run.
+
+How often a video is due depends on its status and its age:
+
+| Status                                     | Due when                             |
+| ------------------------------------------ | ------------------------------------ |
+| `processing`, created under 30 minutes ago | Not checked in the last minute       |
+| `processing`, older                        | Not checked in the last five minutes |
+| `pending`                                  | Not checked in the last 15 minutes   |
+
+A `pending` video whose bytes have still not arrived 24 hours after its upload link ran out becomes `failed` at stage `upload`.
+
+The job doesn't ask the storage host, which is the built-in host that keeps videos in [your own file storage](/docs/video-hosting/storage). Its videos are finalized when the upload is confirmed, and one whose upload never arrives stays `pending`.
+
+Every request a host sends to its provider is given up after 10 seconds.
+
+## Notifications
+
+The second way is that the provider tells Headless LMS. A provider can send a webhook, which is a request it makes to an address of yours when something happens. Headless LMS has such an address for each host, `POST /api/video-hosts/:hostId/notifications`, and a video that is announced there moves on sooner than the job would get to it.
+
+Notifications are optional for each installation. You turn them on by setting the provider's secret, which is how Headless LMS checks that a request really comes from the provider: `CLOUDFLARE_STREAM_WEBHOOK_SECRET`, `MUX_WEBHOOK_SECRET`, `BUNNY_STREAM_WEBHOOK_KEY` or `AWS_MEDIACONVERT_EVENTS_KEY`. Each provider's page has the setup: [Cloudflare Stream](/docs/video-hosting/cloudflare#notifications), [Mux](/docs/video-hosting/mux#notifications), [Bunny Stream](/docs/video-hosting/bunny#notifications) and [AWS MediaConvert](/docs/video-hosting/mediaconvert#notifications).
+
+A notification only names the video. The state always comes from asking the host, so nothing in the notification's body decides it.
+
+The route takes a body of up to 256 KiB and allows 300 requests a minute per address. It isn't in the OpenAPI document or the SDK. These are its answers:
+
+| Case                                                            | Answer |
+| --------------------------------------------------------------- | ------ |
+| The host is not wired or takes no notifications                 | 404    |
+| A bad or missing signature, or a timestamp outside five minutes | 401    |
+| A body the host cannot read                                     | 400    |
+| The provider does not answer, so that it sends again            | 502    |
+| Otherwise, including an event that concerns no video            | 204    |
+
+## Lifecycle events
+
+Each change in a video's life raises an event. An event is saved together with the change that raises it, and [webhooks](/docs/webhooks) can subscribe to it, which is how you'd notify an author or start your own follow-up work. A webhook needs the `media:read` permission for these events, and `progress:read` for the [playback events](/docs/video-hosting/usage#playback-events).
+
+The table lists the events and which hosts raise them. A host that doesn't encode never has a video in `processing`, so it raises fewer.
+
+| Event                         | Emitted when                                                       | Raised by                                              |
+| ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| `asset.created`               | The upload is registered.                                          | All hosts                                              |
+| `asset.processing`            | A video moves from `pending` to `processing`.                      | Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert |
+| `asset.processing.progressed` | A status read shows a higher encoding percent than the one stored. | Cloudflare Stream, Bunny Stream, AWS MediaConvert      |
+| `asset.ready`                 | The video can be played.                                           | All hosts                                              |
+| `asset.failed`                | The video cannot be played.                                        | The provider hosts                                     |
+| `asset.deleted`               | The asset is deleted.                                              | All hosts                                              |
+
+### What an event carries
+
+Every one of these events carries the asset, including `host`, `size`, `durationSeconds`, `failureReason` and `processingPercent`. A webhook's copy leaves out `contentId`, the item the video was uploaded for, so read the asset if you need it.
+
+`asset.processing.progressed` adds `percent`. It comes whenever a status read shows a higher percent than the one stored. That read can come from the refresh job, which checks a video every minute for its first 30 minutes and every five minutes after that, and also from a confirm or a notification. The percent only rises. Mux reports no percent, which is why it's missing from that row.
+
+`asset.failed` adds `stage` and the provider's error `code`. The stage says at which point the video was lost:
+
+| `stage`      | Meaning                                                                                                                                                                                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upload`     | The provider refused the upload, or its link ran out before the bytes arrived.                                                                                                                                                                             |
+| `processing` | The provider could not encode the file.                                                                                                                                                                                                                    |
+| `missing`    | The provider no longer holds a video it had. A `processing` video can be found missing on every provider host, and a `ready` one only on Mux and Bunny Stream with their notifications turned on, because the refresh job never asks about `ready` videos. |
+
+## Deleting an organization
+
+Deleting an organization also deletes its library videos at their hosts, the storage host included. A background job called `assets.videos.remove` does this after the organization is gone, so a video can stay at its provider until the job has run. Before it schedules the job, the API logs the host and key of every video to remove, so there's a record of what should disappear. The videos raise no `asset.deleted` events.
+
+The organization's other files stay in file storage.
+
+### When a video can't be removed
+
+When a video can't be removed, the API logs an error with the organization, the host and the video's key, and the job fails once it has tried the others. What happens next depends on your [workflow provider](/docs/self-hosting/workflows). Hatchet and Cloudflare Workflows run a failed job again. The in-process engine does not, and it loses the job when the server stops within the 10 seconds before it runs. The videos left behind are then the ones that log line names.
+
+A video on a host that is not configured stays there, and the API logs a warning with the same details. If the job can't be scheduled at all, the organization is still deleted and the API logs one error that lists the host and key of each video left behind.

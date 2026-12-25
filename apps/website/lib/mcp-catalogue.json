@@ -1091,7 +1091,7 @@
     {
       "name": "add_download_asset",
       "title": "Add file to download",
-      "description": "Add an uploaded file to the end of a download. Find file ids with list_assets. Needs downloads:write on the download. Returns the download as get_download shows it.",
+      "description": "Add an uploaded file to the end of a download. Find file ids with list_assets, with downloadable: true for the files a download can use. A video with no file to save is refused with a conflict: it must be uploaded for this download. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1356,7 +1356,7 @@
     {
       "name": "list_assets",
       "title": "List assets",
-      "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
+      "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. status is pending until the file has arrived, processing while a video is being encoded, ready, or failed with failureReason. delivery says how url plays: file for the file itself, hls for the HLS manifest of a streamed video. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member), contentId, downloadable: true for the files a download or event can use, or delivery (file or hls). Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1403,6 +1403,18 @@
           "type": "string",
           "required": false,
           "description": "The id of a course, download, community or event. Keeps the files uploaded for that item."
+        },
+        {
+          "name": "downloadable",
+          "type": "true",
+          "required": false,
+          "description": "`true` keeps the files that have a `downloadUrl`: the ready library files, without the videos whose video host has no file to hand out. These are the files a download or an event can use. `true` is the only value; leave it out to list every file."
+        },
+        {
+          "name": "delivery",
+          "type": "\"file\" | \"hls\"",
+          "required": false,
+          "description": "Keeps files by how they are handed out, whatever their `status`. `file`: as the file itself, which is every file except a library video on a video host. `hls`: as an HLS manifest, which is a library video on a video host. Leave it out to list both."
         }
       ]
     },
@@ -1707,7 +1719,7 @@
     {
       "name": "add_event_asset",
       "title": "Add file to event",
-      "description": "Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. Returns the event as get_event reads it afterwards.",
+      "description": "Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets, with downloadable: true for the files an event can use. A video with no file to save is refused with a conflict: it must be uploaded for this event. The files of an event are on get_event. Returns the event as get_event reads it afterwards.",
       "group": "Events",
       "kind": "write",
       "idempotent": false,
@@ -1904,7 +1916,7 @@
           "name": "expiresAt",
           "type": "date-time | null",
           "required": true,
-          "description": "When access ends; null never expires. Not used when a person registers themselves for an event."
+          "description": "When access ends; null never expires. A time in the past is rejected. Not used when a person registers themselves for an event."
         },
         {
           "name": "contentId",
@@ -2804,7 +2816,7 @@
     {
       "name": "list_automation_runs",
       "title": "List workflow runs and webhook deliveries",
-      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.",
+      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. The runs of a deleted workflow or webhook stay listed. Not found when the organization has neither the automation nor any run of it. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,

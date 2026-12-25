@@ -72,3 +72,94 @@ export interface ObjectStorage {
 
 export const PUBLIC_PREFIX = 'public/';
 export const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+export interface VideoHost {
+  readonly id: string;
+  createUpload(input: VideoUploadInput): Promise<VideoUploadPlan>;
+  uploaded(video: HostedVideo): Promise<VideoStatus>;
+  status(video: HostedVideo): Promise<VideoStatus>;
+  playback(
+    key: string,
+    input: { expiresInSeconds: number; filename?: string },
+  ): Promise<VideoPlayback>;
+  download?(key: string, input: { expiresInSeconds: number; filename: string }): Promise<string>;
+  remove(key: string): Promise<void>;
+  notification?(request: VideoNotificationRequest): Promise<VideoNotification | null>;
+  check?(): Promise<VideoHostCheck | void>;
+  usage?(input: { orgIds: string[]; from: Date; to: Date }): Promise<Record<string, VideoUsage>>;
+}
+
+export interface VideoHostCheck {
+  unchecked: string[];
+}
+
+export interface VideoUploadInput {
+  orgId: string;
+  assetId: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  storageKey: string;
+}
+
+export interface VideoUploadPlan {
+  key: string;
+  upload: UploadInstruction;
+}
+
+export interface HostedVideo {
+  orgId: string;
+  assetId: string;
+  key: string;
+}
+
+export type UploadInstruction =
+  | { protocol: 'put'; url: string; headers: Record<string, string>; expiresInSeconds: number }
+  | { protocol: 'chunked-put'; url: string; chunkSize: number; expiresInSeconds: number }
+  | {
+      protocol: 'tus';
+      url: string;
+      create: boolean;
+      headers: Record<string, string>;
+      metadata: Record<string, string>;
+      chunkSize: number | null;
+      expiresInSeconds: number;
+    };
+
+export type VideoStatus =
+  | { state: 'awaiting-upload' }
+  | { state: 'processing'; key?: string; percent?: number }
+  | {
+      state: 'ready';
+      key?: string;
+      size?: number;
+      contentType?: string;
+      durationSeconds: number | null;
+    }
+  | { state: 'failed'; stage: 'upload' | 'processing' | 'missing'; reason: string; code?: string };
+
+export interface VideoPlayback {
+  url: string;
+  delivery: 'file' | 'hls';
+}
+
+export interface VideoNotificationRequest {
+  headers: Record<string, string | undefined>;
+  rawBody: Buffer;
+}
+
+export type VideoNotification = { orgId: string; assetId: string } | { key: string };
+
+export class InvalidVideoNotificationError extends Error {
+  constructor(readonly reason: 'signature' | 'malformed') {
+    super(reason);
+  }
+}
+
+export class VideoUploadRefusedError extends Error {}
+
+export interface VideoUsage {
+  deliveredSeconds: number | null;
+  storedSeconds: number | null;
+  storedBytes: number | null;
+}

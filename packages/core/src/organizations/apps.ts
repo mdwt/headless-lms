@@ -135,7 +135,7 @@ export class OrgApps {
   }
 
   async find(domain: string): Promise<App | null> {
-    return this.reserved(domain) ? null : this.repo.findAppByDomain(domain);
+    return this.isReserved(domain) ? null : this.repo.findAppByDomain(domain);
   }
 
   async at(domain: string): Promise<AppAt | null> {
@@ -154,13 +154,13 @@ export class OrgApps {
     };
   }
 
-  private reserved(domain: string): boolean {
+  isReserved(domain: string): boolean {
     const host = hostOf(domain);
     return host === null || this.reservedHosts.has(host);
   }
 
   private assertNotReserved(domain: string, orgId: string): void {
-    if (this.reserved(domain)) {
+    if (this.isReserved(domain)) {
       this.logger.warn('app refused: the domain is one of the installation', { orgId, domain });
       throw new ConflictError(
         "That domain is one of the installation's own addresses",
