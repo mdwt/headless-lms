@@ -8,6 +8,7 @@ on:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
   id-token: write
@@ -30,9 +31,40 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Create release PR or publish
+        id: changesets
         uses: changesets/action@v1
         with:
           publish: pnpm release
           version: pnpm version-packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pull requests opened with GITHUB_TOKEN only run their checks after a manual approval,
+      # so the release PR's CI and E2E are started here as workflow_dispatch runs on its branch.
+      - name: Run checks on the release PR
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run ci.yml --ref changeset-release/main
+          gh workflow run e2e.yml --ref changeset-release/main
+
+      - name: Delete the held pull_request runs on the release PR
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pullRequestNumber }}
+        run: |
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.sha)"
+          deleted=0
+          for i in $(seq 1 24); do
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=pull_request&head_sha=$head_sha&per_page=20" \
+              --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id'); do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id"
+              echo "deleted held run $id"
+              deleted=$((deleted + 1))
+            done
+            [ "$deleted" -ge 2 ] && exit 0
+            sleep 5
+          done
+          echo "deleted $deleted held runs"

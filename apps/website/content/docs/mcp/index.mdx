@@ -1,17 +1,34 @@
 ---
 title: Connect an AI assistant
-description: Let Claude, ChatGPT and other MCP clients work in one organization, with your permissions and only the ones you grant.
+metaTitle: Connect Claude or ChatGPT to Headless LMS with MCP
+description: Let an AI assistant such as Claude or ChatGPT help run your school, working as you and with only the permissions you choose to give it.
 ---
 
-The API serves an [MCP](https://modelcontextprotocol.io) endpoint next to the REST API. An assistant connected to it can set up courses, downloads, events and communities, grant access, manage workflows and webhooks, moderate posts, comments and messages and read analytics in one organization. It acts as the person who connected it.
+Running a school involves a lot of small jobs: setting up a course outline, granting a batch of people access, checking which posts are waiting for review, looking up how a community is doing. An AI assistant such as Claude or ChatGPT can do these for you when you ask in plain language, once it is connected to your school.
+
+A connected assistant can set up courses, downloads, events and communities, grant access, manage workflows and webhooks, moderate posts, comments and messages, and read analytics. It works in one organization at a time.
+
+The assistant acts as you. It doesn't get an account of its own, and it can never do more than you can. When you connect it, you see a list of your own permissions and tick the ones it may use. Viewing is ticked for you, and anything that changes or deletes is left for you to switch on. You can disconnect it at any time.
+
+This page shows how to connect an assistant by signing in, how to connect a script or other unattended program with an API key, and what a connection is never able to do. If you host Headless LMS yourself, the last sections cover the settings behind it.
+
+## What you need
+
+You need an account in the organization you want the assistant to work in. Any active member can connect, and each call is checked against the permissions that member holds.
+
+You also need an assistant that supports MCP, the [Model Context Protocol](https://modelcontextprotocol.io). MCP is a standard way for an AI assistant to use the tools of another system. Claude, ChatGPT, Claude Code and Cursor all support it.
+
+## The server URL
+
+Every assistant asks for one thing: the address of the MCP server. Headless LMS serves it from the API, next to the REST API, at the path `/mcp`. Replace the host with the address of your own API.
 
 ```txt title="Server URL"
 https://<your-api-host>/mcp
 ```
 
-Every tool is one call into the core, to the same service method or query that the SDK and the admin app reach, so validation, events, workflows and webhooks behave exactly as they do there.
-
 ## How a connection works
+
+Connecting follows the same four steps in every assistant.
 
 <Steps>
 <Step>
@@ -36,9 +53,11 @@ Every tool is one call into the core, to the same service method or query that t
 </Step>
 </Steps>
 
-To widen or narrow a connection, connect again and tick a different set. To end one, disconnect it in **Settings → Connected apps**.
+To widen or narrow a connection, connect again and tick a different set. To end one, disconnect it in **Settings → Connected apps**. A connection belongs to one organization, so to work in another, connect again.
 
 ## Connect your assistant
+
+Where you paste the URL differs from one assistant to the next. Pick yours below.
 
 <Tabs items={["Claude", "ChatGPT", "Claude Code", "Cursor and others"]}>
 <Tab value="Claude">
@@ -79,9 +98,11 @@ Clients without client ID metadata documents register themselves dynamically, in
 
 ## Connect with an API key
 
-Use an API key where nobody is present to sign in: scripts, CI, or the Claude API's MCP connector. Create one in **Settings → API keys**. A key belongs to you, works in the organization you created it in, and carries one of its roles: it holds that role's permissions, never more than you hold. You can choose only a role whose permissions you hold. It is shown once. See [API keys](/docs/api-keys).
+Signing in needs a person at the screen. Where nobody is present, such as in a script, in CI or with the Claude API's MCP connector, use an API key instead. An API key is a long secret that a program sends with each request.
 
-Send it as a bearer token, or in the `x-api-key` header:
+Create one in **Settings → API keys**. A key belongs to you, works in the organization you created it in, and carries one of its roles. It holds that role's permissions, and never more than you hold yourself. You can choose only a role whose permissions you hold. The key is shown once, so copy it when you create it. See [API keys](/docs/api-keys) for the details.
+
+Send the key as a bearer token, or in the `x-api-key` header. The tabs show how in three common places.
 
 <Tabs items={["Claude API", "Claude Code", "HTTP"]}>
 <Tab value="Claude API">
@@ -121,31 +142,37 @@ curl https://<your-api-host>/mcp \
 
 ## What a connection can never do
 
+These limits hold for every connection.
+
 - **Go beyond your permissions.** A permission is offered only if you hold it, and every call is limited to what you hold at that moment. If your roles change, the connection changes on the next call. See [how a connection is checked](/docs/mcp/permissions#how-a-connection-is-checked).
-- **Transfer ownership.** That needs the owner's own session; no token can, the owner's included.
-- **Delete without asking.** Delete permissions are never ticked for you, and without them every delete is refused.
+- **Transfer ownership.** That needs the owner's own session. No token can do it, the owner's included.
+- **Delete without asking.** When you connect an app, delete permissions are never ticked for you, and without them every delete that needs one is refused. An API key can delete what its role allows, so give an assistant's key a role without delete permissions if you don't want that.
 - **Outlive your access.** Access tokens last 15 minutes and every call reads your membership from the database. Removing someone from the organization, or disconnecting the app, cuts it off on the next call.
 - **Handle secrets or files.** There are no tools for uploads, integration credentials or webhook secrets. Lesson content can't be written. Those stay in the admin app.
 
-Any active member of the organization can connect, and each call is checked against the permissions they hold. A connection belongs to one organization; to work in another, connect again.
+## How a tool call is carried out
+
+Each tool is one call into the core of Headless LMS, to the same service method or query that the SDK and the admin app reach. So when an assistant creates a course, validation, events, workflows and webhooks behave exactly as they do when you create it in the admin app.
 
 ## Run it yourself
 
-The endpoint is part of the API, so there is nothing extra to deploy. It needs two settings you already have:
+If you host Headless LMS yourself, the MCP endpoint is part of the API, so there is nothing extra to deploy. It uses two settings that your installation already has. Headless LMS reads its settings from environment variables, usually in a file called `.env`.
 
 | Variable          | Used for                                                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- |
 | `BETTER_AUTH_URL` | The API's public origin. The server URL is this plus `/mcp`, and the token issuer is this plus `/api/auth`. |
 | `ADMIN_APP_URL`   | Where assistants send people to sign in, choose an organization and consent.                                |
 
-OAuth is on only when `BETTER_AUTH_URL` is `https`, or a loopback address such as `http://localhost:8000` for local work. Otherwise the API logs one warning at start-up and `/mcp` accepts API keys only.
+Signing in from an assistant uses OAuth, the standard behind "Sign in with" buttons. OAuth is on only when `BETTER_AUTH_URL` is `https`, or a loopback address such as `http://localhost:8000` for local work. Otherwise the API logs one warning at start-up and `/mcp` accepts API keys only.
 
-Clients find the authorization server from these documents, served at the domain root:
+Assistants find the authorization server, which is where the sign-in happens, from two documents that the API serves at the domain root:
 
 - `/.well-known/oauth-protected-resource/mcp`
 - `/.well-known/oauth-authorization-server/api/auth`
 
 ## When something goes wrong
+
+The table lists what you might see in your assistant and what it means.
 
 | What you see                            | What it means                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------------- |

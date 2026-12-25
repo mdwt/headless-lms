@@ -72,7 +72,7 @@ export function LoginForm() {
             <Label htmlFor="password">Password</Label>
             <Link
               href="/forgot-password"
-              className="text-sm text-ink-3 underline-offset-4 hover:text-ink hover:underline"
+              className="-my-3 py-3 text-sm text-ink-3 underline-offset-4 hover:text-ink hover:underline"
             >
               Forgot?
             </Link>

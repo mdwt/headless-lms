@@ -205,11 +205,22 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     return webhook;
   }
 
-  listAutomationRuns(
+  async listAutomationRuns(
     automationId: string,
     query: AutomationRunsQuery,
     scope: RunsScope,
   ): Promise<Page<AutomationRunListItem>> {
+    const found = await this.db.execute<{ found: number }>(sql`
+      select 1 as found from automations
+      where org_id = ${scope.orgId} and id = ${automationId}
+      union all
+      select 1 as found from automation_runs
+      where org_id = ${scope.orgId} and automation_id = ${automationId}
+      limit 1
+    `);
+    if (found.rows.length === 0) {
+      throw new NotFoundError("Automation", automationId);
+    }
     const conditions = [
       sql`r.automation_id = ${automationId}`,
       sql`r.trigger = any(${textArray(scope.triggers)})`,

@@ -23,6 +23,7 @@ import type { QueryDb } from "../db.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { personBadge } from "../organizations/sql.js";
 import { textArray, toDate } from "../../sql/values.js";
+import { savedFileUrl, type StoredFile } from "../file-links.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
@@ -35,19 +36,16 @@ interface FaceRecord {
   imageAssetId: string | null;
 }
 
-interface FileRecord {
+interface FileRecord extends StoredFile {
   orgId: string;
   id: string;
   eventId: string;
-  assetId: string;
   seq: number;
   displayName: string | null;
   createdAt: string;
   updatedAt: string;
-  filename: string;
   contentType: string;
   size: number;
-  key: string;
 }
 
 type EventRecord = Counted & {
@@ -137,7 +135,10 @@ const filesOf = sql`left join lateral (
       'filename', fa.filename,
       'contentType', fa.content_type,
       'size', fa.size,
-      'key', fa.key)
+      'key', fa.key,
+      'host', fa.host,
+      'kind', fa.kind,
+      'source', fa.source)
     order by ea.seq, ea.id) as rows
   from event_assets ea
   join assets fa on fa.org_id = ea.org_id and fa.id = ea.asset_id and fa.status = 'ready'
@@ -268,7 +269,11 @@ async function toListItem(ports: ContentQueryPorts, row: EventRecord): Promise<E
   };
 }
 
-async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<EventFile> {
+async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<EventFile | null> {
+  const url = await savedFileUrl(ports, file, file.displayName);
+  if (url === null) {
+    return null;
+  }
   return {
     orgId: file.orgId,
     id: file.id,
@@ -281,7 +286,7 @@ async function toFile(ports: ContentQueryPorts, file: FileRecord): Promise<Event
     filename: file.filename,
     contentType: file.contentType,
     size: file.size,
-    url: await ports.links.sign(file.key, file.displayName ?? file.filename),
+    url,
   };
 }
 
@@ -329,7 +334,7 @@ export async function getEvent(
     toListItem(ports, row),
     Promise.all(row.files.map((file) => toFile(ports, file))),
   ]);
-  return { ...event, files };
+  return { ...event, files: files.filter((file) => file !== null) };
 }
 
 export async function getEventCalendarEntry(

@@ -9,6 +9,7 @@ const asset = {
   size: 1024,
   type: "video/mp4",
   url: "https://storage.example.com/lecture.mp4?sig=abc",
+  delivery: "file" as const,
 };
 
 describe("mediaNodeProps", () => {
@@ -49,5 +50,10 @@ describe("mediaNodeProps", () => {
 
     expect(props.initialHeight).toBe(480);
     expect(props.initialWidth).toBe(640);
+  });
+
+  it("carries the delivery of the uploaded or picked file", () => {
+    expect(mediaNodeProps({ ...asset, delivery: "hls" }, "video").delivery).toBe("hls");
+    expect(mediaNodeProps(asset, "video").delivery).toBe("file");
   });
 });

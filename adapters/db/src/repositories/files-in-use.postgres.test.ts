@@ -308,8 +308,20 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       content: () => content,
       usage: () => [content, discussion, identity],
       uses: () => content,
+      scheduler: { at: async () => {} },
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
+      hosts: [
+        {
+          id: "storage",
+          createUpload: vi.fn(),
+          uploaded: vi.fn(),
+          status: vi.fn(),
+          playback: vi.fn(),
+          remove: vi.fn(),
+        },
+      ],
+      activeHost: "storage",
     });
 
     expect(await svc.removeUnattached(org, new Date("2026-11-20T12:00:00.000Z"))).toBe(1);

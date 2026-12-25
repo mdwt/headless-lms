@@ -138,6 +138,11 @@ describe.skipIf(!url)("removing a person and deleting an organization on Postgre
       [org, people.emma, post],
     );
     await sql(
+      `insert into asset_usage_reports (org_id, host, day, videos, stored_seconds, stored_bytes)
+       values ($1, 'cloudflare', '2026-12-22', 1, 780, 1503238553)`,
+      [org],
+    );
+    await sql(
       `insert into digest_runs (org_id, community_id, last_due_at) values ($1, $2, now())`,
       [org, community],
     );

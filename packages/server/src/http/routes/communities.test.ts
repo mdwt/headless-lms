@@ -14,7 +14,7 @@ import {
 } from '@headless-lms/core/schemas';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import type { CommunityDetail, SpaceListItem } from '@headless-lms/core/types';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const JAMES = actorWith({ id: 'ou_james', orgId: ORG.id });
@@ -120,8 +120,9 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => ({ id: JAMES.id, orgId: ORG.id }),
     actorFor: async () => JAMES,
-    resolveCaller: async () =>
+    ...resolvesTo(() =>
       resolvedCaller(ORG, { id: 'usr_1' }, { id: JAMES.id, orgId: ORG.id }, JAMES),
+    ),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },

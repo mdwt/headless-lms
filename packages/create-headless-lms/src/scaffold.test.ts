@@ -17,6 +17,45 @@ afterEach(async () => {
   dirs = [];
 });
 
+describe("the scaffolded configuration", () => {
+  const saved = process.env.DELIVERY_URL_EXPIRY;
+
+  afterEach(() => {
+    if (saved === undefined) {
+      delete process.env.DELIVERY_URL_EXPIRY;
+    } else {
+      process.env.DELIVERY_URL_EXPIRY = saved;
+    }
+  });
+
+  async function lifetimeOf(value: string | undefined): Promise<number> {
+    if (value === undefined) {
+      delete process.env.DELIVERY_URL_EXPIRY;
+    } else {
+      process.env.DELIVERY_URL_EXPIRY = value;
+    }
+    const template = new URL("../templates/src/config.ts", import.meta.url).href;
+    const { loadServerConfig } = await import(template);
+    return loadServerConfig().deliveryExpirySeconds;
+  }
+
+  it("takes DELIVERY_URL_EXPIRY from 1 to 604800, and six hours when it is unset or empty", async () => {
+    expect(await lifetimeOf(undefined)).toBe(21600);
+    expect(await lifetimeOf("")).toBe(21600);
+    expect(await lifetimeOf("1")).toBe(1);
+    expect(await lifetimeOf("604800")).toBe(604800);
+  });
+
+  it.each(["6h", "0", "-1", "90.5", "604801", " "])(
+    "a DELIVERY_URL_EXPIRY of %j stops startup and names the variable",
+    async (value) => {
+      await expect(lifetimeOf(value)).rejects.toThrow(
+        `invalid DELIVERY_URL_EXPIRY "${value}" (expected an integer from 1 to 604800)`,
+      );
+    },
+  );
+});
+
 describe("scaffold", () => {
   it("writes the full installation with defaults", async () => {
     const target = join(await scratch(), "my-lms");

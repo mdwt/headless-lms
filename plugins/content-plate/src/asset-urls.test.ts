@@ -13,16 +13,55 @@ describe("withAssetUrls", () => {
     ];
 
     expect(
-      withAssetUrls(config, { ast_video: "https://new/video", ast_image: "https://new/image" }),
+      withAssetUrls(config, {
+        ast_video: { url: "https://new/video", delivery: "hls" },
+        ast_image: { url: "https://new/image", delivery: "file" },
+      }),
     ).toEqual([
-      { type: "video", assetId: "ast_video", url: "https://new/video", children: [{ text: "" }] },
+      {
+        type: "video",
+        assetId: "ast_video",
+        url: "https://new/video",
+        delivery: "hls",
+        children: [{ text: "" }],
+      },
       {
         type: "column_group",
         children: [
-          { type: "img", assetId: "ast_image", url: "https://new/image", children: [{ text: "" }] },
+          {
+            type: "img",
+            assetId: "ast_image",
+            url: "https://new/image",
+            delivery: "file",
+            children: [{ text: "" }],
+          },
         ],
       },
     ]);
+  });
+
+  it("puts the url and the delivery on an asset-backed node", () => {
+    const [node] = withAssetUrls([{ type: "video", assetId: "asset_1", children: [] }], {
+      asset_1: { url: "https://play.test/m.m3u8", delivery: "hls" },
+    });
+
+    expect(node).toEqual({
+      type: "video",
+      assetId: "asset_1",
+      url: "https://play.test/m.m3u8",
+      delivery: "hls",
+      children: [],
+    });
+  });
+
+  it("strips both from a node whose asset has no link", () => {
+    const [node] = withAssetUrls(
+      [{ type: "video", assetId: "asset_1", url: "https://x", delivery: "hls", children: [] }],
+      {},
+    );
+
+    expect(node).not.toHaveProperty("url");
+    expect(node).not.toHaveProperty("delivery");
   });
 
   it("leaves an asset node the host did not serve without a url", () => {
@@ -53,6 +92,18 @@ describe("withoutAssetUrls", () => {
       { type: "img", assetId: "ast_image", children: [{ text: "" }] },
       { type: "toggle", children: [{ type: "file", assetId: "ast_file", children: [] }] },
       { type: "video", url: "https://youtube.com/watch?v=1", children: [{ text: "" }] },
+    ]);
+  });
+
+  it("withoutAssetUrls strips the url and the delivery", () => {
+    expect(
+      withoutAssetUrls([
+        { type: "video", assetId: "asset_1", url: "https://signed", delivery: "hls", children: [] },
+        { type: "file", assetId: "asset_2", url: "https://signed", delivery: "file", children: [] },
+      ]),
+    ).toEqual([
+      { type: "video", assetId: "asset_1", children: [] },
+      { type: "file", assetId: "asset_2", children: [] },
     ]);
   });
 });

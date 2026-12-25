@@ -31,12 +31,12 @@ export function FooterNav({
   });
 
   return (
-    <div className="flex flex-none items-center justify-between gap-3 border-t border-line-strong bg-surface-warm px-[22px] py-3">
+    <div className="flex flex-none items-center justify-between gap-3 border-t border-line-strong bg-surface-warm px-[22px] py-3 max-sm:gap-2 max-sm:px-3 max-sm:[body:has(textarea:focus)_&]:hidden">
       <button
         type="button"
         onClick={onPrev}
         disabled={prevDisabled}
-        className="inline-flex items-center gap-[7px] rounded-full px-4 py-2.5 text-[13.5px] font-semibold"
+        className="inline-flex shrink-0 items-center gap-[7px] rounded-full px-4 py-2.5 text-[13.5px] font-semibold max-sm:px-3"
         style={ghost(prevDisabled)}
       >
         <ChevronLeft className="size-4" />
@@ -46,7 +46,7 @@ export function FooterNav({
       <button
         type="button"
         onClick={onMarkComplete}
-        className="inline-flex items-center gap-2 rounded-full py-[11px] text-[14px] font-semibold"
+        className="inline-flex min-w-0 items-center justify-center gap-2 rounded-full py-[11px] text-center text-[14px] font-semibold"
         style={
           isCompleted
             ? { background: "var(--brand-soft)", color: "var(--brand)", padding: "11px 22px" }
@@ -62,10 +62,10 @@ export function FooterNav({
         onClick={isLast ? onFinish : onNext}
         disabled={nextDisabled}
         title={nextDisabled ? "Complete this lesson to unlock the next one" : undefined}
-        className="inline-flex items-center gap-[7px] rounded-full px-4 py-2.5 text-[13.5px] font-semibold"
+        className="inline-flex shrink-0 items-center gap-[7px] rounded-full px-4 py-2.5 text-[13.5px] font-semibold max-sm:px-3"
         style={ghost(nextDisabled)}
       >
-        {isLast ? "Finish" : "Next lesson"}
+        {isLast ? "Finish" : <>Next<span className="max-sm:sr-only"> lesson</span></>}
         <ChevronRight className="size-4" />
       </button>
     </div>

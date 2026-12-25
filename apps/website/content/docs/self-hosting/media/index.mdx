@@ -1,0 +1,53 @@
+---
+title: Choose where files and videos live
+metaTitle: Choose file storage and video hosting for your LMS
+description: How Headless LMS keeps files and course videos, why they are two separate choices, and where to go next to pick a provider for each.
+---
+
+A school fills up with media quickly. There are the files: worksheets, slides, cover images, profile photos, the attachments members add to posts and messages. And there are the course videos, which are usually the largest things you own and the ones learners spend the most time with.
+
+Headless LMS keeps none of this on the server it runs on, and none of it in the database. It hands media to services that are built for it, and you choose which ones. There are two choices to make, one for files and one for videos, and they don't have to be the same company.
+
+This page explains how the two fit together, so you can decide what you need before you open a provider's guide. Every installation needs file storage. A video provider is optional, and you can add one later.
+
+## Files and videos are separate choices
+
+File storage holds a file exactly as it was uploaded and hands the same file back when someone asks for it. For a PDF or an image, that's all there is to do.
+
+A video is different, because people watch it on very different connections. A video provider takes each upload and prepares several versions of it at different qualities, then lets the player switch between them while the video plays. A learner on a phone with a weak signal gets a lighter version, and someone on fast broadband gets the sharp one, without anybody choosing. Preparing those versions is called encoding, and it's work that file storage doesn't do.
+
+That's why the two are set up apart. File storage is the service you always need. A video provider is a second one that you add when the way your videos play starts to matter.
+
+## How the two fit together
+
+With no video provider, videos are files like any other. They go into your file storage and play from there as they were uploaded, at the one quality of the uploaded file. This is how a new installation behaves, and nothing has to be set up for it. [Your own file storage](/docs/video-hosting/storage) describes what learners get in that case.
+
+When you add a video provider, the videos uploaded for courses and communities go to it from then on. File storage keeps doing everything else, and it still holds a few kinds of video:
+
+- a video that is meant to be saved, not watched, such as an mp4 offered as a file in a lesson
+- a video added to a download or attached to an event
+- every video a member uploads in a post or a message
+
+So a video provider never replaces file storage. It sits beside it.
+
+One pairing is fixed. AWS MediaConvert prepares videos inside an Amazon S3 bucket, so it only works when Amazon S3 is your file storage. The other video providers take uploads into their own service and work with any file storage.
+
+## Make the two choices
+
+| Choice       | Needed   | What you pick between                                                           | Where to go                                           |
+| ------------ | -------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| File storage | Always   | Amazon S3, Cloudflare R2 or MinIO                                               | [Choose file storage](/docs/self-hosting/media/files) |
+| Video        | Optional | Your own file storage, Cloudflare Stream, Mux, Bunny Stream or AWS MediaConvert | [Choose a video host](/docs/video-hosting)            |
+
+If you already know you want everything from one company, two guides set up files and videos together: [Cloudflare](/docs/self-hosting/cloudflare) and [AWS](/docs/self-hosting/aws).
+
+## The settings that record your choice
+
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. In the API that comes with the repository, two of them say which services are in use. Each provider's page lists the further settings that provider needs.
+
+| Variable          | Default | What it chooses                                                                                                                                                                                                                                                             |
+| ----------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_ADAPTER` | `minio` | The file storage: `minio` or `s3`. Amazon S3 and Cloudflare R2 both use `s3`.                                                                                                                                                                                               |
+| `VIDEO_HOST`      | unset   | Where new course videos go: `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`. When it's unset, they go to the one video provider you've set up, or to file storage when there is none. With more than one provider set up, the API doesn't start until you set it. |
+
+A project made with `npm create headless-lms` has no `STORAGE_ADAPTER` setting. There you choose by which piece of code your `main.ts` connects, and each provider's page shows how.

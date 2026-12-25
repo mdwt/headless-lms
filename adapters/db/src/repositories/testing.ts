@@ -46,6 +46,7 @@ export function organizationsOn(
       contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
     }),
     images: { syncPublicImages: async () => {} },
+    videos: { libraryVideos: async () => [], scheduleVideoRemoval: async () => {} },
     uow,
     orgAdmin: unused,
     sessions: unused,

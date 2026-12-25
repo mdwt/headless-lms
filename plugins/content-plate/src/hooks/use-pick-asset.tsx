@@ -9,9 +9,11 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
+import type { EditorMediaKind } from "@headless-lms/editor";
+
 import type { UploadedFile } from "./use-upload-file";
 
-export type PickAssetKind = "image" | "video" | "audio" | "file";
+export type PickAssetKind = EditorMediaKind;
 
 export type PickAssetHandler = (opts: { kind: PickAssetKind }) => Promise<UploadedFile | null>;
 

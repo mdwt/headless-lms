@@ -1,5 +1,5 @@
 {
-  "id": "fecc2ddf-4a98-43cc-801c-e3e02f7e0937",
+  "id": "670ea563-adf0-46d7-892d-b148815bcefc",
   "prevId": "15c212e3-63ac-495a-91a3-b665b966baeb",
   "version": "7",
   "dialect": "postgresql",
@@ -1508,15 +1508,6 @@
             "download_id",
             "asset_id"
           ]
-        },
-        "download_assets_org_id_download_id_seq_unique": {
-          "name": "download_assets_org_id_download_id_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "download_id",
-            "seq"
-          ]
         }
       },
       "policies": {},
@@ -1838,15 +1829,6 @@
             "event_id",
             "asset_id"
           ]
-        },
-        "event_assets_org_id_event_id_seq_unique": {
-          "name": "event_assets_org_id_event_id_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "event_id",
-            "seq"
-          ]
         }
       },
       "policies": {},
@@ -2165,15 +2147,6 @@
             "id",
             "course_id"
           ]
-        },
-        "modules_org_id_course_id_seq_unique": {
-          "name": "modules_org_id_course_id_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "course_id",
-            "seq"
-          ]
         }
       },
       "policies": {},
@@ -2316,15 +2289,6 @@
             "space_id",
             "content_id"
           ]
-        },
-        "space_links_org_id_space_id_seq_unique": {
-          "name": "space_links_org_id_space_id_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "space_id",
-            "seq"
-          ]
         }
       },
       "policies": {},
@@ -2437,15 +2401,6 @@
             "org_id",
             "space_id",
             "id"
-          ]
-        },
-        "space_topics_org_id_space_id_seq_unique": {
-          "name": "space_topics_org_id_space_id_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "space_id",
-            "seq"
           ]
         }
       },
@@ -2731,15 +2686,6 @@
             "org_id",
             "id",
             "community_id"
-          ]
-        },
-        "spaces_org_id_community_id_seq_unique": {
-          "name": "spaces_org_id_community_id_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "community_id",
-            "seq"
           ]
         }
       },
@@ -3391,6 +3337,12 @@
         },
         "position": {
           "name": "position",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "media": {
+          "name": "media",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -4060,6 +4012,103 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.asset_usage_reports": {
+      "name": "asset_usage_reports",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "videos": {
+          "name": "videos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stored_seconds": {
+          "name": "stored_seconds",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stored_bytes": {
+          "name": "stored_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_delivered_seconds": {
+          "name": "provider_delivered_seconds",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_stored_seconds": {
+          "name": "provider_stored_seconds",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_stored_bytes": {
+          "name": "provider_stored_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "asset_usage_reports_org_id_organizations_id_fk": {
+          "name": "asset_usage_reports_org_id_organizations_id_fk",
+          "tableFrom": "asset_usage_reports",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "asset_usage_reports_org_id_host_day_pk": {
+          "name": "asset_usage_reports_org_id_host_day_pk",
+          "columns": [
+            "org_id",
+            "host",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.assets": {
       "name": "assets",
       "schema": "",
@@ -4133,6 +4182,43 @@
           "primaryKey": false,
           "notNull": false
         },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'storage'"
+        },
+        "duration_seconds": {
+          "name": "duration_seconds",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failure_reason": {
+          "name": "failure_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "processing_percent": {
+          "name": "processing_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "upload_expires_at": {
+          "name": "upload_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4167,6 +4253,56 @@
           ],
           "isUnique": false,
           "where": "\"assets\".\"source\" = 'member'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assets_video_refresh_idx": {
+          "name": "assets_video_refresh_idx",
+          "columns": [
+            {
+              "expression": "host",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assets\".\"host\" <> 'storage' and \"assets\".\"status\" in ('pending', 'processing')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assets_video_host_key_idx": {
+          "name": "assets_video_host_key_idx",
+          "columns": [
+            {
+              "expression": "host",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assets\".\"host\" <> 'storage'",
           "concurrently": false,
           "method": "btree",
           "with": {}

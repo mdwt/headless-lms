@@ -3,14 +3,15 @@ import type { ReadScope } from "@headless-lms/core/content";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   ActivityDetail,
+  ActivityFile,
   ActivityListItem,
-  AssetKind,
   JsonValue,
   ModuleActivity,
   ModuleListItem,
 } from "@headless-lms/core/types";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
+import { isLibraryVideo, nullWhenRefused, type StoredFile } from "../file-links.js";
 import { toDate } from "../../sql/values.js";
 import { seesItem } from "./catalog.js";
 import { activityIsPublished } from "../progress/sql.js";
@@ -75,15 +76,7 @@ export async function listModules(
   );
 }
 
-type LinkedFile = {
-  assetId: string;
-  seq: number;
-  key: string;
-  filename: string;
-  contentType: string;
-  size: number;
-  kind: AssetKind;
-};
+type LinkedFile = Omit<ActivityFile, "url" | "delivery"> & StoredFile;
 
 type ActivityRecord = {
   org_id: string | null;
@@ -96,6 +89,41 @@ type ActivityRecord = {
   updated_at: Date | string;
   files: LinkedFile[];
 };
+
+type PlayedAs = Pick<ActivityFile, "url" | "delivery">;
+
+async function playedAs(ports: ContentQueryPorts, file: LinkedFile): Promise<PlayedAs | null> {
+  if (!isLibraryVideo(file)) {
+    return { url: await ports.links.sign(file.key, file.filename), delivery: "file" };
+  }
+  return nullWhenRefused(async () => {
+    const { url, delivery } = await ports.links.video(
+      { id: file.assetId, host: file.host, key: file.key },
+      file.filename,
+    );
+    return { url, delivery };
+  });
+}
+
+function signedOnce(ports: ContentQueryPorts) {
+  const signed = new Map<string, Promise<PlayedAs | null>>();
+  return async (file: LinkedFile): Promise<ActivityFile | null> => {
+    const signing = signed.get(file.assetId) ?? playedAs(ports, file);
+    signed.set(file.assetId, signing);
+    const played = await signing;
+    return (
+      played && {
+        assetId: file.assetId,
+        seq: file.seq,
+        filename: file.filename,
+        contentType: file.contentType,
+        size: file.size,
+        kind: file.kind,
+        ...played,
+      }
+    );
+  };
+}
 
 type ActivityTarget = { courseId: string } | { activityId: string };
 
@@ -129,7 +157,9 @@ async function readActivities(
           'filename', f.filename,
           'contentType', f.content_type,
           'size', f.size,
-          'kind', f.kind)
+          'kind', f.kind,
+          'host', f.host,
+          'source', f.source)
         order by aa.seq, aa.id) as files
       from activity_assets aa
       join assets f on f.org_id = aa.org_id and f.id = aa.asset_id and f.status = 'ready'
@@ -146,6 +176,7 @@ async function readActivities(
   const activities = result.rows.flatMap((row) =>
     row.org_id === null || row.id === null ? [] : [{ ...row, org_id: row.org_id, id: row.id }],
   );
+  const toFile = signedOnce(ports);
   return Promise.all(
     activities.map(async (row) => ({
       orgId: row.org_id,
@@ -156,12 +187,7 @@ async function readActivities(
       settings: row.settings,
       createdAt: toDate(row.created_at),
       updatedAt: toDate(row.updated_at),
-      files: await Promise.all(
-        row.files.map(async ({ key, ...file }) => ({
-          ...file,
-          url: await ports.links.sign(key, file.filename),
-        })),
-      ),
+      files: (await Promise.all(row.files.map(toFile))).filter((file) => file !== null),
     })),
   );
 }

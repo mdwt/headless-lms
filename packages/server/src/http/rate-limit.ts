@@ -41,12 +41,16 @@ export function fixedWindowLimit(options: {
   };
 }
 
+export function enforceLimit(limit: RateLimit, key: string, reply: FastifyReply): void {
+  const wait = limit(key);
+  if (wait !== null) {
+    reply.header('retry-after', wait);
+    throw new TooManyRequestsError();
+  }
+}
+
 export function limitByClientIp(container: Pick<Container, 'auth'>, limit: RateLimit) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    const wait = limit(container.auth.clientIp(request.headers) ?? request.ip);
-    if (wait !== null) {
-      reply.header('retry-after', wait);
-      throw new TooManyRequestsError();
-    }
+    enforceLimit(limit, container.auth.clientIp(request.headers) ?? request.ip, reply);
   };
 }

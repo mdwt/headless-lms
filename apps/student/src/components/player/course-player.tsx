@@ -331,7 +331,10 @@ export function CoursePlayer({
                 </div>
               )}
               <editorMedia.MediaProvider onEvent={onMediaEvent} startPosition={startPosition}>
-                <ContentArea node={curLesson ? renderedContent[curLessonId] : null} />
+                <ContentArea
+                  key={curLessonId}
+                  node={curLesson ? renderedContent[curLessonId] : null}
+                />
               </editorMedia.MediaProvider>
               {curLessonId && (
                 <DiscussionPanel

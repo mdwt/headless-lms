@@ -29,6 +29,7 @@ import type {
   ListContentQuery,
   ListCoursesQuery,
   ListDownloadsQuery,
+  Logger,
   ModuleListItem,
   NotificationCategoryListInUse,
   Page,
@@ -53,6 +54,7 @@ export interface ContentQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;
   links: AssetLinks;
   categoryLists: NotificationCategoryLists;
+  logger: Logger;
 }
 
 export class DrizzleContentQueries implements ContentQueries {

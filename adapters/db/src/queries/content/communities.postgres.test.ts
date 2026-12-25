@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { createFileUrls } from "@headless-lms/core/assets";
+import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import type { SpacesScope } from "@headless-lms/core/content";
 import type { ContentReach } from "@headless-lms/core/shared/queries";
 import { orgRoleSet } from "@headless-lms/core/organizations";
@@ -15,6 +15,7 @@ import {
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
+import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { CommunitiesQuery, CommunityListItem } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
@@ -220,8 +221,9 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     queries = new DrizzleContentQueries(drizzle(pool), {
       roles: orgRoleSet(),
       fileUrls,
-      links: { sign: async (key) => signed(key) },
+      links: fakeAssetLinks({ sign: async (key) => signed(key) }),
       categoryLists,
+      logger: noopLogger,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
