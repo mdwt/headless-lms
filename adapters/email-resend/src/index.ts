@@ -27,6 +27,7 @@ export class ResendEmailAdapter implements EmailSender {
       headers: {
         authorization: `Bearer ${this.config.apiKey}`,
         "content-type": "application/json",
+        ...(message.idempotencyKey ? { "idempotency-key": message.idempotencyKey } : {}),
       },
       body: JSON.stringify({
         from: emailFrom(this.config.from, message.fromName),

@@ -24,7 +24,12 @@ describe("repository write classification", () => {
   });
 
   it("allows only the writes that raise no outbox event", () => {
-    expect([...NO_EVENT].sort()).toEqual(["bookmarkPost", "patchSettings", "unbookmarkPost"]);
+    expect([...NO_EVENT].sort()).toEqual([
+      "bookmarkPost",
+      "claimDelivery",
+      "patchSettings",
+      "unbookmarkPost",
+    ]);
     for (const name of NO_EVENT) {
       expect(WRITES.has(name)).toBe(true);
     }
