@@ -146,8 +146,6 @@ function ThumbnailField({
         done: "Thumbnail updated",
         failed: "Couldn't update thumbnail",
         attach: async (asset) => {
-          // Thumbnail-only patch: omit every other field so a concurrent edit to
-          // the title/category/description elsewhere isn't clobbered.
           const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: asset.id });
           if (isRefusal(saved)) return saved;
           setUploadedUrl(asset.url);

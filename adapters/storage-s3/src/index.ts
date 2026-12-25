@@ -69,6 +69,8 @@ export class S3StorageAdapter implements ObjectStorage {
     this.requestTimeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.client = new S3Client({
       region: config.region,
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       ...(config.endpoint ? { endpoint: config.endpoint } : {}),
       ...(config.forcePathStyle !== undefined ? { forcePathStyle: config.forcePathStyle } : {}),
       ...(config.accessKeyId && config.secretAccessKey
@@ -154,21 +156,19 @@ export class S3StorageAdapter implements ObjectStorage {
     }
   }
 
-  list(prefix: string): Promise<StoredObjectInfo[]> {
-    return this.answered("list", (abortSignal) => this.listAll(prefix, abortSignal));
-  }
-
-  private async listAll(prefix: string, abortSignal: AbortSignal): Promise<StoredObjectInfo[]> {
+  async list(prefix: string): Promise<StoredObjectInfo[]> {
     const objects: StoredObjectInfo[] = [];
     let token: string | undefined;
     do {
-      const page = await this.client.send(
-        new ListObjectsV2Command({
-          Bucket: this.bucket,
-          Prefix: prefix,
-          ...(token ? { ContinuationToken: token } : {}),
-        }),
-        { abortSignal },
+      const page = await this.answered("list", (abortSignal) =>
+        this.client.send(
+          new ListObjectsV2Command({
+            Bucket: this.bucket,
+            Prefix: prefix,
+            ...(token ? { ContinuationToken: token } : {}),
+          }),
+          { abortSignal },
+        ),
       );
       for (const item of page.Contents ?? []) {
         if (!item.Key) {

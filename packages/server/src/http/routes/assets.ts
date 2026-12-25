@@ -16,6 +16,7 @@ import {
 } from '../schemas/index.js';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
+import { enforceLimit, fixedWindowLimit } from '../rate-limit.js';
 
 const UPLOAD_PROTOCOLS = [
   '| `protocol` | Fields beside `asset`, `uploadUrl` and `expiresInSeconds` | What to do |',
@@ -25,11 +26,16 @@ const UPLOAD_PROTOCOLS = [
   '| `tus` | `create`, `headers`, `metadata`, `chunkSize` | Upload with the tus 1.0.0 protocol. When `create` is true, `uploadUrl` is a creation endpoint: create the upload there with `metadata`. When false, the upload exists: send its bytes to `uploadUrl`. `headers` go on every request. A `chunkSize` that is not null is the chunk size to use. |',
 ].join('\n');
 
+export const UPLOAD_REQUESTS_PER_MINUTE = 120;
+export const CONFIRMS_PER_MINUTE = 300;
+
 export async function assetsRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const assets = container.assets;
   const queries = container.queries.assets;
   const tags = ['Assets'];
+  const uploadRequests = fixedWindowLimit({ windowSeconds: 60, max: UPLOAD_REQUESTS_PER_MINUTE });
+  const confirms = fixedWindowLimit({ windowSeconds: 60, max: CONFIRMS_PER_MINUTE });
 
   r.route({
     method: 'POST',
@@ -44,6 +50,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
+      enforceLimit(uploadRequests, `${actor.orgId}:${actor.id}`, reply);
       const { asset, ...upload } = await assets.requestUpload(req.body, actor);
       return reply.code(201).send({ ...upload, asset: await queries.getAsset(asset.id, actor) });
     },
@@ -61,8 +68,9 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       params: AssetIdParam,
       response: { 200: AssetDetail, ...refusals(400, 403, 404) },
     },
-    handler: async (req) => {
+    handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
+      enforceLimit(confirms, `${actor.orgId}:${actor.id}`, reply);
       await assets.confirm(req.params.assetId, actor);
       return queries.getAsset(req.params.assetId, actor);
     },

@@ -1,11 +1,3 @@
-/**
- * Client-side upload module. Sending the bytes is irreducibly browser-only: it
- * talks to object storage or the video host directly (not through the API) and
- * needs XHR to surface real progress. It runs between the Server Actions in
- * `actions.ts` (`requestUploadAction` → send → `confirmAssetAction`); the flow
- * itself lives in `upload-flow.ts`, tested there.
- */
-
 import type { UploadError, UploadErrorCode, UploadOptions } from "@headless-lms/video-upload";
 import { upload } from "@headless-lms/adapter-video-cloudflare/client";
 

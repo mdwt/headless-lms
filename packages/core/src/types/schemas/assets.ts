@@ -54,6 +54,7 @@ export const assetUsageReportSchema = z
         storedBytes: z.number().nullable(),
       })
       .strict(),
+    providerRead: z.boolean().default(true),
   })
   .strict();
 export type AssetUsageReport = z.infer<typeof assetUsageReportSchema>;

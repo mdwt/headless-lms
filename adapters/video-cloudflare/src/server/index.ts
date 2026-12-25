@@ -4,6 +4,7 @@ import {
   VideoUploadRefusedError,
   type HostedVideo,
   type VideoHost,
+  type VideoHostCheck,
   type VideoNotification,
   type VideoNotificationRequest,
   type VideoPlayback,
@@ -82,6 +83,7 @@ const MAX_STORAGE_FAILURES = 3;
 const MAX_RATE_LIMIT_WAIT_SECONDS = 2;
 const RATE_LIMIT_WAIT_SECONDS = 1;
 const MAX_RETRY_WAIT_SECONDS = 5;
+const CHECK_TRIES = 3;
 
 class PassingFailure extends Error {
   constructor(
@@ -136,6 +138,51 @@ export class CloudflareStreamVideoHost implements VideoHost {
     const { webhookSecret } = config;
     if (webhookSecret) {
       this.notification = async (request) => this.readNotification(request, webhookSecret);
+    }
+  }
+
+  async check(): Promise<VideoHostCheck> {
+    const answer = await this.keysAnswer();
+    if (typeof answer === "string") {
+      return { unchecked: [answer] };
+    }
+    if (!answer.ok) {
+      throw new Error(
+        `Cloudflare Stream answered ${answer.status} to a list of the account's signing keys, so the account id or the API token is wrong: ${reasonIn(answer)}`,
+      );
+    }
+    const keys = resultOf<{ id?: unknown; key_id?: unknown }[]>(answer);
+    const { signingKeyId } = this.config;
+    if (!keys.some(({ id, key_id }) => id === signingKeyId || key_id === signingKeyId)) {
+      throw new Error(
+        `Cloudflare Stream has no signing key with the id ${signingKeyId}, so every playback link would be refused. Set CLOUDFLARE_STREAM_SIGNING_KEY_ID to the id of a key of the account.`,
+      );
+    }
+    return { unchecked: [] };
+  }
+
+  private async keysAnswer(): Promise<Answer | string> {
+    const what = "Cloudflare Stream could not be asked whether the account, API token and signing key work";
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const answer = await this.send(
+          "list the signing keys",
+          "GET",
+          `${this.streamUrl()}/keys`,
+        );
+        const passing = answer.status === 429 || answer.status >= 500;
+        if (!passing) {
+          return answer;
+        }
+        if (attempt === CHECK_TRIES) {
+          return `${what}: it answered ${answer.status}`;
+        }
+      } catch (error) {
+        if (attempt === CHECK_TRIES) {
+          return `${what}: ${messageOf(error)}`;
+        }
+      }
+      await this.sleep(RETRY_WAIT_MS);
     }
   }
 

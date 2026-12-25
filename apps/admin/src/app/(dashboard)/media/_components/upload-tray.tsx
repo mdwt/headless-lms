@@ -40,6 +40,7 @@ export function UploadTray({
   onWithdraw: (offer: Pick<Offer, "id">) => void;
 }) {
   const [leaving, setLeaving] = useState<Offer | null>(null);
+  const [cancelling, setCancelling] = useState<UploadItem | null>(null);
   return (
     <>
       {uploads.length + offers.length > 0 && (
@@ -49,6 +50,7 @@ export function UploadTray({
           isCollapsed={isCollapsed}
           onCollapse={onCollapse}
           onDismiss={onDismiss}
+          onCancel={setCancelling}
           onLeave={setLeaving}
         />
       )}
@@ -75,6 +77,23 @@ export function UploadTray({
           setLeaving(null);
         }}
       />
+      <ConfirmDialog
+        open={cancelling !== null}
+        onOpenChange={(open) => !open && setCancelling(null)}
+        title="Stop this upload?"
+        description={
+          <>
+            <span className="font-medium break-words text-ink">{cancelling?.name}</span> stops
+            uploading and is not added to the library.
+          </>
+        }
+        confirmLabel="Stop upload"
+        cancelLabel="Keep uploading"
+        onConfirm={() => {
+          if (cancelling) onDismiss(cancelling.id);
+          setCancelling(null);
+        }}
+      />
     </>
   );
 }
@@ -85,6 +104,7 @@ function Tray({
   isCollapsed,
   onCollapse,
   onDismiss,
+  onCancel,
   onLeave,
 }: {
   uploads: UploadItem[];
@@ -92,6 +112,7 @@ function Tray({
   isCollapsed: boolean;
   onCollapse: (isCollapsed: boolean) => void;
   onDismiss: (id: string) => void;
+  onCancel: (upload: UploadItem) => void;
   onLeave: (offer: Offer) => void;
 }) {
   const isOnline = useIsOnline();
@@ -147,6 +168,7 @@ function Tray({
             upload={upload}
             isOnline={isOnline}
             onDismiss={isCollapsed ? undefined : () => onDismiss(upload.id)}
+            onCancel={isCollapsed ? undefined : () => onCancel(upload)}
           />
         ))}
       </ul>
@@ -230,17 +252,17 @@ function OfferRow({ offer, onLeave }: { offer: Offer; onLeave?: () => void }) {
           </Button>
         )}
       </div>
-      {onLeave && !isBusy && <DismissButton name={name} onClick={onLeave} />}
+      {onLeave && !isBusy && <DismissButton label={`Dismiss ${name}`} onClick={onLeave} />}
     </li>
   );
 }
 
-function DismissButton({ name, onClick }: { name: string; onClick: () => void }) {
+function DismissButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Dismiss ${name}`}
+      aria-label={label}
       className="grid size-5 shrink-0 place-items-center rounded text-ink-4 outline-none hover:text-ink focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-ring/60"
     >
       <X className="size-3.5" />
@@ -252,10 +274,12 @@ function UploadRow({
   upload,
   isOnline,
   onDismiss,
+  onCancel,
 }: {
   upload: UploadItem;
   isOnline: boolean;
   onDismiss?: () => void;
+  onCancel?: () => void;
 }) {
   const { name, status } = upload;
   const isTextHidden = status === "done" || (status === "uploading" && !isPaused(upload, isOnline));
@@ -279,7 +303,12 @@ function UploadRow({
           {uploadText(upload, isOnline)}
         </p>
       </div>
-      {status !== "uploading" && onDismiss && <DismissButton name={name} onClick={onDismiss} />}
+      {status === "uploading" && onCancel && (
+        <DismissButton label={`Stop the upload of ${name}`} onClick={onCancel} />
+      )}
+      {status !== "uploading" && onDismiss && (
+        <DismissButton label={`Dismiss ${name}`} onClick={onDismiss} />
+      )}
     </li>
   );
 }

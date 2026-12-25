@@ -87,6 +87,7 @@ describe('the public shape of an asset event', () => {
       storedSeconds: 780,
       storedBytes: 1503238553,
       provider: { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null },
+      providerRead: true,
     };
     expect(assetEvents.assetUsageReported).toMatchObject({
       type: 'asset.usage.reported',

@@ -473,6 +473,10 @@ class Cloudflare {
     if (!uid && req.method === "POST") {
       return this.create(req, res, { query, entry, origin });
     }
+    if (uid === "keys" && req.method === "GET") {
+      const keys = [{ id: this.config.signingKeyId, key_id: this.config.signingKeyId }];
+      return send(res, 200, { result: keys, success: true, errors: [], messages: [] });
+    }
     entry.key = uid;
     const video = this.videos.get(uid);
     if (!video) {
@@ -726,6 +730,16 @@ class Mux {
     }
     if (path === "/video/v1/uploads" && req.method === "POST") {
       return this.create(res, { entry, origin });
+    }
+    if (path === "/video/v1/assets" && req.method === "GET") {
+      return send(res, 200, { data: [...this.assets.values()].slice(0, 1).map((asset) => this.assetData(asset)) });
+    }
+    const [, signingKey] = /^\/system\/v1\/signing-keys\/([^/]+)$/.exec(path) ?? [];
+    if (signingKey && req.method === "GET") {
+      if (signingKey !== this.config.signingKeyId) {
+        throw this.refuse(404, "not_found", "The requested resource either doesn't exist or you don't have access to it.");
+      }
+      return send(res, 200, { data: { id: signingKey, created_at: "1700000000" } });
     }
     const [, kind, id, cancel] =
       /^\/video\/v1\/(uploads|assets)\/([^/]+)(\/cancel)?$/.exec(path) ?? [];
@@ -1072,6 +1086,7 @@ class Bunny {
       BUNNY_STREAM_TOKEN_KEY: this.config.tokenKey,
       BUNNY_STREAM_WEBHOOK_KEY: this.config.webhookKey,
       BUNNY_STREAM_API_URL: `${origin}/bunny`,
+      BUNNY_STREAM_CDN_URL: `${origin}/bunny-cdn`,
     };
   }
 
@@ -1339,9 +1354,12 @@ class Bunny {
   }
 
   playback({ guid }, { host, pathname }) {
+    const local = pathname.startsWith("/bunny-cdn/");
     const [, signature, expires, directory, file] =
-      /^\/bcdn_token=HS256-([\w-]+)&expires=(\d+)&token_path=([^/&]+)(\/.+)$/.exec(pathname) ?? [];
-    if (host !== this.config.cdnHostname || file !== `/${guid}/playlist.m3u8`) {
+      /^\/bcdn_token=HS256-([\w-]+)&expires=(\d+)&token_path=([^/&]+)(\/.+)$/.exec(
+        local ? pathname.slice("/bunny-cdn".length) : pathname,
+      ) ?? [];
+    if ((!local && host !== this.config.cdnHostname) || file !== `/${guid}/playlist.m3u8`) {
       throw refusePlayback("the link is not the playlist of this Bunny Stream video");
     }
     const path = `/${guid}/`;
@@ -1354,6 +1372,20 @@ class Bunny {
     }
     notExpired(Number(expires), refusePlayback);
     return Number(expires);
+  }
+
+  cdn(res, pathname) {
+    const [, signature, expires, directory] =
+      /^\/bcdn_token=HS256-([\w-]+)&expires=(\d+)&token_path=([^/&]+)\/.+$/.exec(pathname) ?? [];
+    const path = directory && decodeURIComponent(directory);
+    const signed =
+      path &&
+      hmac(this.config.tokenKey, `${path}${expires}token_path=${path}`).digest("base64url") ===
+        signature &&
+      Number(expires) > unixNow();
+    return signed
+      ? send(res, 404, { error: "Bunny Stream has no such file" })
+      : send(res, 403, { error: "the link has no valid token" });
   }
 
   notification(key, { secret = this.config.webhookKey }) {
@@ -2231,6 +2263,9 @@ export async function startFake({ port = 8017 } = {}) {
     }
     if (path.startsWith("/_fake/")) {
       return control(req, res, { path: path.slice("/_fake".length), query, origin });
+    }
+    if (path.startsWith("/bunny-cdn/")) {
+      return providers.bunny.cdn(res, path.slice("/bunny-cdn".length));
     }
     const media = path.startsWith("/v/") || path.startsWith("/mediaconvert-cdn/");
     const [, name] = path.split("/");

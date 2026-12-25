@@ -113,6 +113,8 @@ The error names the option and never quotes a secret.
 
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
+At startup, `auditVideoHosts()` lists the account's Stream signing keys. Startup stops when Cloudflare refuses the account id or the API token, or when no key has the id in `signingKeyId`. It cannot show that `signingKey` is the private key of that id. When Cloudflare does not answer after three tries, that is logged as a warning and startup goes on. The token needs Stream Read or Stream Write, which it has for uploads already.
+
 ## Set up the provider
 
 1. Turn on Stream for your Cloudflare account and buy storage minutes.
