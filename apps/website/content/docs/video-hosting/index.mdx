@@ -292,7 +292,11 @@ Every host tags a video with its organization when the upload is created.
 
 ### Usage events
 
-`assets.videos.reportUsage` runs daily at 14:00 UTC and emits `asset.usage.reported`, once per organization and host, for the UTC day before. A run that starts late, up to noon UTC the next day, still reports the day it was due for. A day whose run never happened has no report.
+`assets.videos.reportUsage` runs daily at 14:00 UTC and emits `asset.usage.reported`, once per organization and host, for the UTC day before. A run that starts late, up to noon UTC the next day, still reports the day it was due for.
+
+Each run also looks back over the six days before the day it is due for. A day for which a host has no report at all, because no run reported it, is reported then, as long as the host reported an earlier day. A day before a host's first report is never filled in. The LMS figures of a day reported late are the ones at that run, not the ones of the day itself; the provider figures are read for the day itself.
+
+When a host's usage cannot be read, the day is still reported, with null provider figures and `providerRead` false. A later run within those seven days reads the provider again, saves its figures and emits a second `asset.usage.reported` for that organization, host and day, with `providerRead` true. A day gets at most these two events: a consumer keeps the one with `providerRead` true when both arrive.
 
 An organization gets no event for a host on which it has no `ready` video at the run, whose reports for the two days before showed no video, and whose report for the day before showed no delivered seconds. So the last day of an organization that removed its videos is still reported.
 
@@ -309,6 +313,7 @@ On Hatchet a job gets 15 minutes to run, and a failed run is retried. The defaul
 | `provider.deliveredSeconds` | Seconds delivered to viewers in the day.                         | Cloudflare Stream, Mux, Bunny Stream; null otherwise |
 | `provider.storedSeconds`    | Seconds stored when the job runs, as the provider counts them.   | Cloudflare Stream; null otherwise                    |
 | `provider.storedBytes`      | Bytes stored when the job runs, as the provider counts them.     | Bunny Stream; null otherwise                         |
+| `providerRead`              | False when the host's usage could not be read for the day.       | Every host; true on a host without usage             |
 
 A provider figure is also null when the host could not finish reading it: a partial sum is never reported.
 

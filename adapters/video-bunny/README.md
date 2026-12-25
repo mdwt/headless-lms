@@ -84,6 +84,7 @@ const container = await createContainer(config, {
 | `BUNNY_STREAM_UPLOAD_EXPIRY` | no       | `uploadExpirySeconds` | Default 86400. An upload has to finish within this many seconds.                                  |
 | `BUNNY_STREAM_WEBHOOK_KEY`   | no       | `webhookKey`          | The library's read-only API key, which signs webhooks. Without it the host has no `notification`. |
 | `BUNNY_STREAM_API_URL`       | no       | `apiBaseUrl`          | Default `https://video.bunnycdn.com`.                                                             |
+| `BUNNY_STREAM_CDN_URL`       | no       | `cdnBaseUrl`          | Default `https://` and `BUNNY_STREAM_CDN_HOSTNAME`. Playback links and the startup check use it. |
 
 The host is not built with a value that cannot work: an API key that is empty or
 holds a space, a hostname with a scheme or a path, an empty token key, or an

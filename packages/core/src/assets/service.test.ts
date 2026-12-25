@@ -3,7 +3,7 @@ import { createFileUrls } from './file-urls.js';
 import { assetsJobs, VIDEOS_REMOVE_JOB, VIDEOS_REPORT_USAGE_JOB } from './jobs.js';
 import { AssetsServiceImpl, firstOfDay, kindOf } from './service.js';
 import type { AssetsRepository, AssetsUnitOfWork, LibraryVideo } from './ports.js';
-import type { Asset } from './model.js';
+import type { Asset, AssetUsageReport } from './model.js';
 import {
   InvalidVideoNotificationError,
   VideoUploadRefusedError,
@@ -225,6 +225,10 @@ function fakeRepo(referenced: Set<string> = new Set()) {
     }),
     videoUsageByOrg: vi.fn(async () => []),
     insertUsageReport: vi.fn(async () => true),
+    firstUsageDay: vi.fn(async (): Promise<string | null> => null),
+    reportedUsageDays: vi.fn(async (): Promise<string[]> => []),
+    unreadUsage: vi.fn(async (): Promise<AssetUsageReport[]> => []),
+    markUsageRead: vi.fn(async () => true),
   };
   const content = {
     contentTypeOf: async (_orgId: string, contentId: string) => ITEMS[contentId] ?? null,
@@ -2995,9 +2999,15 @@ describe('library videos and their hosts', () => {
       return { svc, repo, run, usage, reports, entries };
     }
 
-    const reported = (orgId: string, host: string, provider: VideoUsage = UNREAD) => ({
+    const reported = (
+      orgId: string,
+      host: string,
+      provider: VideoUsage = UNREAD,
+      providerRead = true,
+      day = '2026-12-23',
+    ) => ({
       type: 'asset.usage.reported',
-      data: { ...sums(orgId), host, day: '2026-12-23', provider },
+      data: { ...sums(orgId), host, day, provider, providerRead },
     });
 
     it('reports the UTC day before the run', async () => {
@@ -3238,7 +3248,7 @@ describe('library videos and their hosts', () => {
       expect(reports()).toEqual([
         {
           type: 'asset.usage.reported',
-          data: { ...gone, host: 'cloudflare', day: '2026-12-23', provider },
+          data: { ...gone, host: 'cloudflare', day: '2026-12-23', provider, providerRead: true },
         },
       ]);
     });
@@ -3276,8 +3286,8 @@ describe('library videos and their hosts', () => {
         },
       ]);
       expect(reports()).toEqual([
-        reported('org_1', 'cloudflare', UNREAD),
-        reported('org_2', 'cloudflare', UNREAD),
+        reported('org_1', 'cloudflare', UNREAD, false),
+        reported('org_2', 'cloudflare', UNREAD, false),
       ]);
     });
 
@@ -3307,13 +3317,141 @@ describe('library videos and their hosts', () => {
       expect(events).toHaveLength(2);
       expect(events).toEqual(
         expect.arrayContaining([
-          reported('org_1', 'cloudflare', UNREAD),
+          reported('org_1', 'cloudflare', UNREAD, false),
           reported('org_1', 'mux', provider),
         ]),
       );
       expect(entries.filter((e) => e.level === 'error').map((e) => e.meta)).toEqual([
         { host: 'cloudflare', day: '2026-12-23', error: 'provider down' },
       ]);
+    });
+
+    it('fills in the days the job missed, back to seven days and to the first day reported', async () => {
+      const { svc, repo, usage, reports } = reporting({ cloudflare: ['org_1'] });
+      vi.mocked(repo.firstUsageDay).mockResolvedValue('2026-12-01');
+      vi.mocked(repo.reportedUsageDays).mockResolvedValue([
+        '2026-12-17',
+        '2026-12-18',
+        '2026-12-20',
+        '2026-12-21',
+      ]);
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 3, failed: 0 });
+
+      expect(vi.mocked(repo.reportedUsageDays).mock.calls).toContainEqual([
+        'cloudflare',
+        '2026-12-17',
+      ]);
+      expect(
+        vi
+          .mocked(repo.videoUsageByOrg)
+          .mock.calls.filter(([host]) => host === 'cloudflare')
+          .map(([, day]) => day),
+      ).toEqual(['2026-12-19', '2026-12-22', '2026-12-23']);
+      expect(usage.mock.calls.map(([{ from }]) => from.toISOString().slice(0, 10))).toEqual([
+        '2026-12-19',
+        '2026-12-22',
+        '2026-12-23',
+      ]);
+      expect(reports()).toEqual([
+        reported('org_1', 'cloudflare', UNREAD, true, '2026-12-19'),
+        reported('org_1', 'cloudflare', UNREAD, true, '2026-12-22'),
+        reported('org_1', 'cloudflare'),
+      ]);
+    });
+
+    it('fills in no day before the first day the host reported', async () => {
+      const { svc, repo, reports } = reporting({ cloudflare: ['org_1'] });
+      vi.mocked(repo.firstUsageDay).mockResolvedValue('2026-12-21');
+      vi.mocked(repo.reportedUsageDays).mockResolvedValue(['2026-12-21']);
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(reports().map(({ data }) => (data as { day: string }).day)).toEqual([
+        '2026-12-22',
+        '2026-12-23',
+      ]);
+    });
+
+    it('a host that never reported is asked only about the day due', async () => {
+      const { svc, repo } = reporting({ cloudflare: ['org_1'] });
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(repo.reportedUsageDays).not.toHaveBeenCalled();
+      expect(vi.mocked(repo.videoUsageByOrg).mock.calls.map(([, day]) => day)).toEqual([
+        '2026-12-23',
+        '2026-12-23',
+      ]);
+    });
+
+    it('fills in the provider figures of a day whose read failed, with one more event', async () => {
+      const { svc, repo, usage, reports } = reporting({});
+      const unread: AssetUsageReport = {
+        ...sums('org_1'),
+        host: 'cloudflare',
+        day: '2026-12-22',
+        provider: UNREAD,
+        providerRead: false,
+      };
+      const provider = { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null };
+      vi.mocked(repo.firstUsageDay).mockResolvedValue('2026-12-20');
+      vi.mocked(repo.reportedUsageDays).mockResolvedValue(['2026-12-20', '2026-12-21', '2026-12-22']);
+      vi.mocked(repo.unreadUsage).mockImplementation(async (host, day) =>
+        host === 'cloudflare' && day === '2026-12-22' ? [unread] : [],
+      );
+      usage.mockResolvedValue({ org_1: provider });
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 1, failed: 0 });
+
+      expect(usage.mock.calls).toEqual([
+        [
+          {
+            orgIds: ['org_1'],
+            from: new Date('2026-12-22T00:00:00.000Z'),
+            to: new Date('2026-12-23T00:00:00.000Z'),
+          },
+        ],
+      ]);
+      expect(vi.mocked(repo.markUsageRead).mock.calls).toEqual([
+        [{ ...unread, provider, providerRead: true }],
+      ]);
+      expect(reports()).toEqual([reported('org_1', 'cloudflare', provider, true, '2026-12-22')]);
+
+      vi.mocked(repo.markUsageRead).mockResolvedValue(false);
+      await svc.reportVideoUsage(RUN);
+      expect(reports()).toHaveLength(1);
+    });
+
+    it('a day whose read fails again stays unread and raises no event', async () => {
+      const { svc, repo, usage, reports } = reporting({});
+      vi.mocked(repo.unreadUsage).mockImplementation(async (host) =>
+        host === 'cloudflare'
+          ? [
+              {
+                ...sums('org_1'),
+                host,
+                day: '2026-12-23',
+                provider: UNREAD,
+                providerRead: false,
+              },
+            ]
+          : [],
+      );
+      usage.mockRejectedValue(new Error('provider down'));
+
+      expect(await svc.reportVideoUsage(RUN)).toEqual({ reported: 0, failed: 0 });
+
+      expect(repo.markUsageRead).not.toHaveBeenCalled();
+      expect(reports()).toEqual([]);
+    });
+
+    it('asks no host without usage for days whose read failed', async () => {
+      const { svc, repo } = reporting({});
+
+      await svc.reportVideoUsage(RUN);
+
+      expect(vi.mocked(repo.unreadUsage).mock.calls).toEqual([['cloudflare', '2026-12-23']]);
     });
 
     it('a retried run emits no second event', async () => {

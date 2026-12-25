@@ -604,6 +604,19 @@ describe("BunnyStreamVideoHost config", () => {
     expect(refusal({ tokenKey: "" })).toMatch(/Bunny Stream tokenKey must/);
   });
 
+  it.each(["ftp://cdn.test", "https://cdn.test/path?x=1", "cdn.test"])(
+    "refuses a cdnBaseUrl that is not an http or https address with no query: %j",
+    (cdnBaseUrl) => {
+      expect(refusal({ cdnBaseUrl })).toMatch(/Bunny Stream cdnBaseUrl must/);
+    },
+  );
+
+  it("signs playback links on the cdnBaseUrl when one is given", async () => {
+    const { host } = setup({ cdnBaseUrl: "http://127.0.0.1:8017/bunny-cdn/" });
+    const { url } = await host.playback("g1", { expiresInSeconds: 60 });
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:8017\/bunny-cdn\/bcdn_token=.+\/g1\/playlist\.m3u8$/);
+  });
+
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
     "refuses an uploadExpirySeconds that is not a positive integer: %d",
     (uploadExpirySeconds) => {

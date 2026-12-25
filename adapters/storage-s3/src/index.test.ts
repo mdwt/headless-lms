@@ -255,6 +255,23 @@ describe("S3StorageAdapter against a server", () => {
     expect(pages).toBe(2);
   }, 20_000);
 
+  it("gives each page of a list its own limit, so a long list is read whole", async () => {
+    let pages = 0;
+    const s3 = await serving((_, response) => {
+      pages += 1;
+      const last = pages === 4;
+      setTimeout(() => {
+        response
+          .writeHead(200, { "Content-Type": "application/xml" })
+          .end(
+            `<ListBucketResult><Contents><Key>org/o/${pages}</Key><Size>1</Size></Contents><IsTruncated>${!last}</IsTruncated>${last ? "" : `<NextContinuationToken>p${pages}</NextContinuationToken>`}</ListBucketResult>`,
+          );
+      }, 150);
+    }, 400);
+    const listed = await s3.list("org/o/");
+    expect(listed.map(({ key }) => key)).toEqual(["org/o/1", "org/o/2", "org/o/3", "org/o/4"]);
+  }, 20_000);
+
   it("gives stat, list and remove ten seconds each, and copies and links no limit", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     vi.spyOn(S3Client.prototype, "send").mockResolvedValue({} as never);

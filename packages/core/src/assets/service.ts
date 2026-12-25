@@ -59,6 +59,7 @@ const REMOVAL_DELAY_MS = 10_000;
 
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const USAGE_DAY_GRACE_MS = DAY_MS / 2;
+const USAGE_LOOKBACK_DAYS = 7;
 const GOLDEN_RATIO = 0.6180339887498949;
 
 export const MEMBER_IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|avif)$/i;
@@ -149,6 +150,20 @@ function usageDay(now: Date): UsageDay {
   const to = new Date(Math.floor(due / DAY_MS) * DAY_MS);
   const from = new Date(to.getTime() - DAY_MS);
   return { day: from.toISOString().slice(0, 10), from, to };
+}
+
+function usageDays(now: Date, firstDay: string | null): UsageDay[] {
+  const due = usageDay(now);
+  const days = [due];
+  for (let back = 1; firstDay !== null && back < USAGE_LOOKBACK_DAYS; back++) {
+    const from = new Date(due.from.getTime() - back * DAY_MS);
+    const day = from.toISOString().slice(0, 10);
+    if (day < firstDay) {
+      break;
+    }
+    days.unshift({ day, from, to: new Date(from.getTime() + DAY_MS) });
+  }
+  return days;
 }
 
 export function firstOfDay(count: number, from: Date): number {
@@ -825,34 +840,53 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   async reportVideoUsage(now: Date): Promise<{ reported: number; failed: number }> {
-    const period = usageDay(now);
-    const stored = await Promise.all(
-      [...this.hosts.values()].map(async (host) => ({
-        host,
-        orgs: orderOfDay(await this.repo.videoUsageByOrg(host.id, period.day), period.from),
-      })),
-    );
-    const used = stored.filter(({ orgs }) => orgs.length > 0);
-    if (used.length === 0) {
-      return { reported: 0, failed: 0 };
-    }
+    const due = usageDay(now);
     const saved = await Promise.all(
-      used.map(({ host, orgs }) => this.reportHostUsage(host, orgs, period)),
+      [...this.hosts.values()].map(async (host) =>
+        this.reportHostDays(host, due, usageDays(now, await this.repo.firstUsageDay(host.id))),
+      ),
     );
     const outcomes = saved.flat();
+    if (outcomes.length === 0) {
+      return { reported: 0, failed: 0 };
+    }
     const reported = outcomes.filter((outcome) => outcome === 'reported').length;
     const failed = outcomes.filter((outcome) => outcome === 'failed').length;
-    this.logger.info('video usage reported', { day: period.day, reported, failed });
+    this.logger.info('video usage reported', { day: due.day, reported, failed });
     return { reported, failed };
+  }
+
+  private async reportHostDays(
+    host: VideoHost,
+    due: UsageDay,
+    days: UsageDay[],
+  ): Promise<UsageOutcome[]> {
+    const earlier = days.filter(({ day }) => day !== due.day);
+    const reported = new Set(
+      earlier.length > 0 ? await this.repo.reportedUsageDays(host.id, earlier[0]!.day) : [],
+    );
+    const outcomes: UsageOutcome[] = [];
+    for (const period of days) {
+      const isMissed = period.day === due.day || !reported.has(period.day);
+      const orgs = isMissed
+        ? orderOfDay(await this.repo.videoUsageByOrg(host.id, period.day), period.from)
+        : [];
+      const unread = host.usage ? await this.repo.unreadUsage(host.id, period.day) : [];
+      if (orgs.length > 0 || unread.length > 0) {
+        outcomes.push(...(await this.reportHostUsage(host, orgs, unread, period)));
+      }
+    }
+    return outcomes;
   }
 
   private async reportHostUsage(
     host: VideoHost,
     orgs: OrgVideoUsage[],
+    unread: AssetUsageReport[],
     period: UsageDay,
   ): Promise<UsageOutcome[]> {
-    const orgIds = orgs.map(({ orgId }) => orgId);
-    const provider = await this.providerUsage(host, orgIds, period);
+    const orgIds = [...orgs, ...unread].map(({ orgId }) => orgId);
+    const { usage, read } = await this.providerUsage(host, orgIds, period);
     const outcomes: UsageOutcome[] = [];
     for (const org of orgs) {
       outcomes.push(
@@ -860,9 +894,21 @@ export class AssetsServiceImpl implements AssetsService {
           ...org,
           host: host.id,
           day: period.day,
-          provider: usageInRange(provider[org.orgId]),
+          provider: usageInRange(usage[org.orgId]),
+          providerRead: read,
         }),
       );
+    }
+    if (read) {
+      for (const report of unread) {
+        outcomes.push(
+          await this.fillUsage({
+            ...report,
+            provider: usageInRange(usage[report.orgId]),
+            providerRead: true,
+          }),
+        );
+      }
     }
     return outcomes;
   }
@@ -871,20 +917,34 @@ export class AssetsServiceImpl implements AssetsService {
     host: VideoHost,
     orgIds: string[],
     { day, from, to }: UsageDay,
-  ): Promise<Record<string, VideoUsage>> {
+  ): Promise<{ usage: Record<string, VideoUsage>; read: boolean }> {
+    if (!host.usage) {
+      return { usage: {}, read: true };
+    }
     try {
-      return (await host.usage?.({ orgIds, from, to })) ?? {};
+      return { usage: await host.usage({ orgIds, from, to }), read: true };
     } catch (err) {
       this.logger.error('video usage not read', { host: host.id, day, error: describeError(err) });
-      return {};
+      return { usage: {}, read: false };
     }
   }
 
   private async saveUsage(report: AssetUsageReport): Promise<UsageOutcome> {
+    return this.storeUsage(report, (assets) => assets.insertUsageReport(report));
+  }
+
+  private async fillUsage(report: AssetUsageReport): Promise<UsageOutcome> {
+    return this.storeUsage(report, (assets) => assets.markUsageRead(report));
+  }
+
+  private async storeUsage(
+    report: AssetUsageReport,
+    store: (assets: AssetsRepository) => Promise<boolean>,
+  ): Promise<UsageOutcome> {
     const { orgId, host, day } = report;
     try {
       return await this.uow.run(async ({ assets, outbox }) => {
-        if (!(await assets.insertUsageReport(report))) {
+        if (!(await store(assets))) {
           return 'already-reported';
         }
         await outbox.append([assetEvents.assetUsageReported.make({ orgId, data: report })]);

@@ -23,6 +23,7 @@ export interface BunnyStreamConfig {
   uploadExpirySeconds?: number;
   webhookKey?: string;
   apiBaseUrl?: string;
+  cdnBaseUrl?: string;
 }
 
 export interface BunnyStreamDeps {
@@ -175,6 +176,7 @@ export class BunnyStreamVideoHost implements VideoHost {
 
   private readonly config: BunnyStreamConfig;
   private readonly apiBaseUrl: string;
+  private readonly cdnBaseUrl: string;
   private readonly uploadExpirySeconds: number;
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
@@ -197,6 +199,10 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
     this.config = config;
     this.apiBaseUrl = (config.apiBaseUrl ?? "https://video.bunnycdn.com").replace(/\/+$/, "");
+    this.cdnBaseUrl = (config.cdnBaseUrl ?? `https://${config.cdnHostname}`).replace(/\/+$/, "");
+    if (!/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(this.cdnBaseUrl)) {
+      throw new Error("Bunny Stream cdnBaseUrl must be an http or https address with no query");
+    }
     this.uploadExpirySeconds = config.uploadExpirySeconds ?? 86400;
     if (!Number.isInteger(this.uploadExpirySeconds) || this.uploadExpirySeconds < 1) {
       throw new Error("Bunny Stream uploadExpirySeconds must be a positive integer");
@@ -224,7 +230,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
     const { cdnHostname } = this.config;
     const guid = randomUUID();
-    const open = await this.cdnStatus(`https://${cdnHostname}/${guid}/playlist.m3u8`);
+    const open = await this.cdnStatus(`${this.cdnBaseUrl}/${guid}/playlist.m3u8`);
     if (open === null || open >= 500) {
       unchecked.push(
         `Bunny Stream's pull zone ${cdnHostname} could not be asked whether it requires token authentication${open === null ? "" : `: it answered ${open}`}`,
@@ -298,7 +304,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     const token = signPath(this.config.tokenKey, directory, expires);
     const query = `bcdn_token=${token}&expires=${expires}&token_path=${encodeURIComponent(directory)}`;
     return {
-      url: `https://${this.config.cdnHostname}/${query}${directory}playlist.m3u8`,
+      url: `${this.cdnBaseUrl}/${query}${directory}playlist.m3u8`,
       delivery: "hls",
     };
   }

@@ -139,6 +139,10 @@ export interface AssetsRepository {
   findByHostKey(host: string, key: string): Promise<Asset | null>;
   videoUsageByOrg(host: string, day: string): Promise<OrgVideoUsage[]>;
   insertUsageReport(report: AssetUsageReport): Promise<boolean>;
+  firstUsageDay(host: string): Promise<string | null>;
+  reportedUsageDays(host: string, from: string): Promise<string[]>;
+  unreadUsage(host: string, day: string): Promise<AssetUsageReport[]>;
+  markUsageRead(report: AssetUsageReport): Promise<boolean>;
 }
 
 export interface AssetsWriteScope {

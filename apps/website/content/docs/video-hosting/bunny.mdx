@@ -29,6 +29,7 @@ Each organization's videos sit in a collection named for the organization id, an
 | `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                          |
 | `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications.        |
 | `BUNNY_STREAM_API_URL`       | No       | The API address, which browsers also send uploads to. Default `https://video.bunnycdn.com`. |
+| `BUNNY_STREAM_CDN_URL`       | No       | The address playback links and the startup check use. Default `https://` and the pull zone hostname. |
 
 Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
