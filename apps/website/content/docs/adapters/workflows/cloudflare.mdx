@@ -5,6 +5,18 @@ description: Run automations, webhook deliveries, notification deliveries and sc
 
 `@headless-lms/adapter-workflow-cloudflare` implements the `AutomationEngine` and `Scheduler` ports with [Cloudflare Workflows](https://developers.cloudflare.com/workflows/). It does the same work as the [Hatchet adapter](/docs/adapters/workflows/hatchet) and needs no server of its own, only a Worker in your Cloudflare account.
 
+## Differences from Hatchet
+
+| Topic                     | Cloudflare Workflows                                    | Hatchet                                                    |
+| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- |
+| What you run              | A Worker in your Cloudflare account                     | Hatchet Cloud, or your own Hatchet server and its database |
+| Direction of the calls    | The Worker calls the API, so the API needs a public URL | The API connects out to Hatchet                            |
+| Automation action retries | 3, after 5, 25 and 125 seconds                          | 3, with no wait set by the adapter                         |
+| Schedules                 | Read from the API every minute                          | One Hatchet cron per schedule, kept in step by the API     |
+| Run history               | The Workflows page of the Cloudflare dashboard          | The Hatchet dashboard                                      |
+
+The run history in the admin app is the same with both.
+
 ## How it works
 
 Cloudflare Workflows run inside a Worker, and the API is a Node server. So the adapter has two halves, and the package one entry point for each:
@@ -54,6 +66,26 @@ pnpm wrangler secret put WORKFLOWS_SECRET -c worker/wrangler.jsonc
 ```
 
 4. Set the variables below on the API and restart it.
+
+### Check that it works
+
+Run these with your own addresses. Neither sends the secret, so both print `401`:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://headless-lms-workflows.example.workers.dev
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://api.example.com/api/automation-engine/callbacks
+```
+
+- `503` from the Worker: `WORKFLOWS_SECRET` is not set on it.
+- `404` from the API: it is not running with `WORKFLOW_ADAPTER=cloudflare`.
+
+At startup the API logs `cloudflare workflows worker answered`. A minute after the deploy, the schedule check has instances whose status is `Completed`. In `apps/api`:
+
+```bash
+pnpm wrangler workflows instances list schedule-tick -c worker/wrangler.jsonc
+```
+
+Instances that don't complete mean that the Worker can't reach the API: check `API_URL` and that both secrets are the same.
 
 ### Environment variables
 
