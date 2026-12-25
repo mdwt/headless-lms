@@ -1,5 +1,11 @@
 # @headless-lms/video-upload
 
+## 0.1.2
+
+### Patch Changes
+
+- [#249](https://github.com/mdwt/headless-lms/pull/249) [`f20ed46`](https://github.com/mdwt/headless-lms/commit/f20ed46394f093f5054819cd3cfdd25d1fb04d3c) Thanks [@mdwt](https://github.com/mdwt)! - The npm pages of the video packages link to the new upload and provider change guides on headless-lms.dev.
+
 ## 0.1.1
 
 ### Patch Changes
