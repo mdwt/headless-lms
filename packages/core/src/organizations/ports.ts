@@ -146,6 +146,11 @@ export interface OrganizationService {
     authUserId: string,
     limit?: CallerLimit,
   ): Promise<ResolvedCaller | null>;
+  resolveSessionCaller(
+    authOrgId: string,
+    authUserId: string,
+    domain: string | null,
+  ): Promise<SessionCaller>;
   systemActor(orgId: string): Actor;
   permissionsOfMany(
     orgId: string,
@@ -214,11 +219,21 @@ export interface CallerFacts {
   orgUser: ActorFacts | null;
 }
 
+export interface CallerLookup {
+  caller: CallerFacts | null;
+  at: AppAt | null;
+}
+
 export interface ResolvedCaller {
   orgId: string;
   userId: string | null;
   orgUserId: string | null;
   actor: Actor | null;
+}
+
+export interface SessionCaller {
+  caller: ResolvedCaller | null;
+  at: AppAt | null;
 }
 
 export interface OrgUsersQuery {
@@ -302,7 +317,7 @@ export interface OrganizationsRepository {
   updateOrgUser(orgId: string, id: string, patch: UpdateOrgUserInput): Promise<OrgUser | null>;
   deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null>;
   actorFacts(orgId: string, orgUserId: string): Promise<ActorFacts | null>;
-  callerFacts(authOrgId: string, userId: string | null): Promise<CallerFacts | null>;
+  callerFacts(authOrgId: string, authUserId: string, domain: string | null): Promise<CallerLookup>;
   storedRoles(orgId: string): Promise<StoredOrgRole[]>;
   saveStoredRole(orgId: string, role: StoredOrgRole): Promise<void>;
   deleteStoredRole(orgId: string, key: string): Promise<boolean>;

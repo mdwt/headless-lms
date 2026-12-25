@@ -13,7 +13,7 @@ import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { CommunityMemberListItem, SpaceMemberDetail } from '@headless-lms/core/types';
 import { CommunityMembersPage, SpaceMember, SpaceMembersPage } from '../schemas/index.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const AT = '2026-10-29T12:00:00.000Z';
@@ -113,7 +113,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },

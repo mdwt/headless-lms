@@ -35,6 +35,10 @@ const container = {
         ? { orgId: ORG.id, userId: authUserId, orgUserId: 'ou_1', actor: null }
         : null;
     },
+    resolveSessionCaller: async (authOrgId: string, authUserId: string) => ({
+      caller: await container.organizations.resolveCaller(authOrgId, authUserId),
+      at: null,
+    }),
   },
 } as unknown as Container;
 
@@ -206,7 +210,7 @@ describe("a request from an app's domain", () => {
   beforeAll(async () => {
     scoped = Fastify();
     scoped.setErrorHandler(errorHandler);
-    const world = {
+    const world: Container = {
       ...container,
       auth: {
         ...container.auth,
@@ -239,6 +243,14 @@ describe("a request from an app's domain", () => {
           removed
             ? { orgId: ORG.id, userId: authUserId, orgUserId: null, actor: null }
             : container.organizations.resolveCaller(authOrgId, authUserId),
+        resolveSessionCaller: async (
+          authOrgId: string,
+          authUserId: string,
+          domain: string | null,
+        ) => ({
+          caller: await world.organizations.resolveCaller(authOrgId, authUserId),
+          at: domain ? await world.apps.at(domain) : null,
+        }),
         acceptsSession: (at: { organization: typeof ORG }, authOrgId: string) =>
           at.organization.externalId === authOrgId,
         acceptsSwitch: (at: { organization: typeof ORG }, to: { id?: string }) =>
@@ -434,6 +446,8 @@ describe('better-auth catch-all', () => {
 
 describe('a cookie-authenticated state change', () => {
   const COOKIE = 'better-auth.session_token=abc; better-auth.session_data=cached';
+  const appAt = async (domain: string) =>
+    domain === 'https://learn.acme.test' ? { app: { id: 'app_1' }, organization: ORG } : null;
   let guarded: FastifyInstance;
   let forwarded = 0;
 
@@ -450,14 +464,17 @@ describe('a cookie-authenticated state change', () => {
           return new Response(null);
         },
       },
-      apps: {
-        at: async (domain: string) =>
-          domain === 'https://learn.acme.test'
-            ? { app: { id: 'app_1' }, organization: ORG }
-            : null,
-      },
+      apps: { at: appAt },
       organizations: {
         ...container.organizations,
+        resolveSessionCaller: async (
+          authOrgId: string,
+          authUserId: string,
+          domain: string | null,
+        ) => ({
+          caller: await container.organizations.resolveCaller(authOrgId, authUserId),
+          at: domain ? await appAt(domain) : null,
+        }),
         acceptsSession: () => true,
       },
     } as unknown as Container);

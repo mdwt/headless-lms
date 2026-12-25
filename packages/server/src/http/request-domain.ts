@@ -19,13 +19,23 @@ export function requestApp(
   }
   const domain = requestDomain(request);
   const lookup = domain
-    ? container.apps.at(domain).then((at) => {
-        if (at) {
-          container.requestContext.set({ appId: at.app.id });
-        }
-        return at;
-      })
+    ? container.apps.at(domain).then((at) => logged(container, at))
     : Promise.resolve(null);
   lookups.set(request, lookup);
   return lookup;
+}
+
+export function keepRequestApp(
+  container: Pick<Container, 'requestContext'>,
+  request: FastifyRequest,
+  at: AppAt | null,
+): void {
+  lookups.set(request, Promise.resolve(logged(container, at)));
+}
+
+function logged(container: Pick<Container, 'requestContext'>, at: AppAt | null): AppAt | null {
+  if (at) {
+    container.requestContext.set({ appId: at.app.id });
+  }
+  return at;
 }

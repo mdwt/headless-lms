@@ -5,7 +5,6 @@ import { getSchema } from "better-auth/db";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { deriveDpopAth, deriveDpopJkt } from "better-auth/oauth2";
 import { signJWT } from "better-auth/plugins";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { type Auth, BetterAuth, buildAuthOptions } from "./better-auth.js";
 import type { CreateAuthOptions } from "./types.js";
@@ -21,7 +20,7 @@ const logger = {
   child: () => logger,
 };
 const options: CreateAuthOptions = {
-  db: {} as NodePgDatabase,
+  db: {} as CreateAuthOptions["db"],
   baseUrl: "http://localhost:8100",
   secret: "a".repeat(32),
   trustedOrigins: [],

@@ -7,7 +7,7 @@ import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { automationsRoutes } from './automations.js';
 import { webhooksRoutes } from './webhooks.js';
 
@@ -34,7 +34,7 @@ const container = {
     getByExternalId: async () => ORG,
     getOrgUser: async () => ORG_USER,
     actorFor: async () => ACTOR,
-    resolveCaller: async () => resolvedCaller(ORG, USER, ORG_USER, ACTOR),
+    ...resolvesTo(() => resolvedCaller(ORG, USER, ORG_USER, ACTOR)),
   },
   identity: { getUserByExternalId: async () => USER },
   automations: {},

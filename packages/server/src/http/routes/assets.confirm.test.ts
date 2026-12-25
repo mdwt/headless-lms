@@ -9,7 +9,7 @@ import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { assetsRoutes } from './assets.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -81,8 +81,9 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => ({ id: SARAH.id, orgId: ORG.id }),
     actorFor: async () => SARAH,
-    resolveCaller: async () =>
+    ...resolvesTo(() =>
       resolvedCaller(ORG, { id: 'usr_1' }, { id: SARAH.id, orgId: ORG.id }, SARAH),
+    ),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },

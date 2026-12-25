@@ -284,26 +284,31 @@ function store(
             (filter.userIds === undefined || filter.userIds.includes(u.userId)),
         )
         .sort((a, b) => a.id.localeCompare(b.id)),
-    callerFacts: async (authOrgId, userId) => {
+    callerFacts: async (authOrgId, authUserId, domain) => {
+      const app = [...apps.values()].find((a) => a.domain === domain);
+      const at = app ? { app, organization: orgs.get(app.orgId)! } : null;
       const org = [...orgs.values()].find((o) => o.externalId === authOrgId);
       if (!org) {
-        return null;
+        return { caller: null, at };
       }
-      const user = userId ? people.get(userId) : undefined;
+      const user = [...people.values()].find((p) => p.externalId === authUserId);
       const orgUser = user
         ? [...orgUsers.values()].find((u) => u.orgId === org.id && u.userId === user.id)
         : undefined;
       return {
-        orgId: org.id,
-        userId: user?.id ?? null,
-        orgUser: orgUser
-          ? {
-              orgUserId: orgUser.id,
-              status: orgUser.status,
-              assignments: assignments.filter((a) => a.orgUserId === orgUser.id).map(toRow),
-              storedRoles: [...storedRoles],
-            }
-          : null,
+        caller: {
+          orgId: org.id,
+          userId: user?.id ?? null,
+          orgUser: orgUser
+            ? {
+                orgUserId: orgUser.id,
+                status: orgUser.status,
+                assignments: assignments.filter((a) => a.orgUserId === orgUser.id).map(toRow),
+                storedRoles: [...storedRoles],
+              }
+            : null,
+        },
+        at,
       };
     },
     actorFacts: async (_orgId, id) => {
@@ -2660,6 +2665,29 @@ describe('people on a domain', () => {
       expect(w.service.acceptsSession(at({ id: ORG, externalId: null }), GLOBEX)).toBe(false);
     });
 
+    it('resolves the caller of a session with the app of the domain, in one lookup', async () => {
+      await globex();
+      const authOrgId = w.orgs.get(ORG)!.externalId!;
+      const account = s.james.person.externalId!;
+      const caller = { orgId: ORG, orgUserId: s.james.orgUser.id };
+      const callerFacts = vi.spyOn(w.roles, 'callerFacts');
+
+      expect(
+        await w.service.resolveSessionCaller(authOrgId, account, GLOBEX_APP.domain),
+      ).toMatchObject({ caller, at: { app: GLOBEX_APP, organization: { id: GLOBEX } } });
+      expect(callerFacts).toHaveBeenCalledTimes(1);
+      expect(
+        await w.service.resolveSessionCaller(authOrgId, account, 'https://nobody.test'),
+      ).toMatchObject({ caller, at: null });
+      expect(await w.service.resolveSessionCaller(authOrgId, account, null)).toMatchObject({
+        caller,
+        at: null,
+      });
+      expect(
+        await w.service.resolveSessionCaller('org_missing', account, GLOBEX_APP.domain),
+      ).toMatchObject({ caller: null, at: { app: GLOBEX_APP } });
+    });
+
     it("describes on an app's domain only an invite to that app's organization", async () => {
       await w.repo.upsertPendingInvite(ORG, {
         email: 'ivy@example.com',
@@ -2700,6 +2728,13 @@ describe('people on a domain', () => {
 
     it("treats one of the installation's own addresses as no app's, even when an app has it", async () => {
       await w.repo.createApp({ ...GLOBEX_APP, domain: 'https://admin.platform.test' });
+      expect(
+        await w.service.resolveSessionCaller(
+          w.orgs.get(ORG)!.externalId!,
+          s.james.person.externalId!,
+          'https://admin.platform.test',
+        ),
+      ).toMatchObject({ caller: { orgId: ORG }, at: null });
       expect(
         await w.service.sessionOrganization(s.james.person, ['https://admin.platform.test']),
       ).toEqual({ refused: false, orgId: ORG });
@@ -2742,13 +2777,15 @@ describe('people through organizations', () => {
     ).resolves.toEqual([s.james.orgUser]);
   });
 
-  it('resolve the caller from the person identity names, then the org facts', async () => {
+  it('resolve the caller from the account id in one lookup', async () => {
     const externalId = w.people.get(s.james.orgUser.userId)!.externalId!;
     const callerFacts = vi.spyOn(w.roles, 'callerFacts');
-    await w.service.resolveCaller(
+    const caller = await w.service.resolveCaller(
       [...w.orgs.values()].find((o) => o.id === ORG)!.externalId!,
       externalId,
     );
-    expect(callerFacts).toHaveBeenCalledWith(expect.any(String), s.james.orgUser.userId);
+    expect(caller?.userId).toBe(s.james.orgUser.userId);
+    expect(callerFacts).toHaveBeenCalledTimes(1);
+    expect(callerFacts).toHaveBeenCalledWith(expect.any(String), externalId, null);
   });
 });

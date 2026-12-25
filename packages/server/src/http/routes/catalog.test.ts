@@ -21,7 +21,7 @@ import { activitiesRoutes } from './activities.js';
 import { bundlesRoutes } from './bundles.js';
 import { coursesRoutes } from './courses.js';
 import { downloadsRoutes } from './downloads.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const orgUser = { id: 'ou_sarah', orgId: ORG.id, status: 'active' };
@@ -215,7 +215,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   content: {
     createCourse: command('createCourse', { id: 'crs_1' }),
