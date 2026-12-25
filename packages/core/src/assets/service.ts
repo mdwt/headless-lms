@@ -6,6 +6,7 @@ import {
   type Scheduler,
   type UploadInstruction,
   type VideoHost,
+  type VideoHostCheck,
   type VideoNotificationRequest,
   type VideoStatus,
   type VideoUploadInput,
@@ -119,6 +120,11 @@ function finalMemberKey(orgId: string, asset: Asset): string {
 
 function graceCutoff(now: Date): Date {
   return new Date(now.getTime() - UNATTACHED_UPLOAD_GRACE_MS);
+}
+
+function uncheckedOf(checked: unknown): string[] {
+  const reasons = (checked as Partial<VideoHostCheck> | null | undefined)?.unchecked;
+  return Array.isArray(reasons) ? reasons.filter((reason) => typeof reason === 'string') : [];
 }
 
 function isLibraryVideo(asset: Pick<Asset, 'kind' | 'source'>): boolean {
@@ -563,12 +569,16 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   private async checkHost(host: VideoHost): Promise<void> {
+    let checked: unknown;
     try {
-      await host.check?.();
+      checked = await host.check?.();
     } catch (err) {
       throw new Error(`the video host "${host.id}" failed its check: ${describeError(err)}`, {
         cause: err,
       });
+    }
+    for (const reason of uncheckedOf(checked)) {
+      this.logger.warn('video host not fully checked', { host: host.id, reason });
     }
   }
 

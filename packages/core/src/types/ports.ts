@@ -83,8 +83,12 @@ export interface VideoHost {
   download?(key: string, input: { expiresInSeconds: number; filename: string }): Promise<string>;
   remove(key: string): Promise<void>;
   notification?(request: VideoNotificationRequest): Promise<VideoNotification | null>;
-  check?(): Promise<void>;
+  check?(): Promise<VideoHostCheck | void>;
   usage?(input: { orgIds: string[]; from: Date; to: Date }): Promise<Record<string, VideoUsage>>;
+}
+
+export interface VideoHostCheck {
+  unchecked: string[];
 }
 
 export interface VideoUploadInput {

@@ -18,7 +18,7 @@ A video host is an implementation of the `VideoHost` port from `@headless-lms/co
 | `download?`     | Signs a link to the video's file, on a host that keeps one.         |
 | `remove`        | Deletes everything the host holds for the video.                    |
 | `notification?` | Verifies a request from the provider and names the video it is for. |
-| `check?`        | Asks at startup whether the host's configuration can work.          |
+| `check?`        | Asks at startup whether the host's configuration works.             |
 | `usage?`        | Reports what the provider counts per organization over a period.    |
 
 Five hosts ship. Each asset records the id of the host that holds it.
@@ -377,4 +377,4 @@ const container = await createContainer(config, {
 await container.assets.auditVideoHosts();
 ```
 
-Await `auditVideoHosts` before the server listens. A project scaffolded with `npm create headless-lms` wires no video provider and runs on the storage host; each provider page gives the lines to add.
+Await `auditVideoHosts` before the server listens. It throws when a host's check finds a setting that does not work, such as a wrong API token, which stops startup. What a check could not ask, because the provider did not answer, answered with a server error or refused a permission the check needs, is logged as a warning and startup goes on. A project scaffolded with `npm create headless-lms` wires no video provider and runs on the storage host; each provider page gives the lines to add.

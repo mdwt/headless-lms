@@ -475,6 +475,87 @@ async function rejection(promise: Promise<unknown>) {
   return (error as InvalidVideoNotificationError).reason;
 }
 
+describe("MuxVideoHost check", () => {
+  function checking(answer: (url: string) => Response) {
+    const asked: string[] = [];
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      asked.push(`${init?.method ?? "GET"} ${url}`);
+      return answer(url);
+    });
+    const sleep = vi.fn(async () => {});
+    const host = new MuxVideoHost(CONFIG, { fetch, now: () => NOW, sleep });
+    return { host, asked, sleep };
+  }
+  const muxError = (status: number, message: string) =>
+    Response.json({ error: { type: "error", messages: [message] } }, { status });
+  const ok = () => Response.json({ data: [] });
+
+  it("passes when the token lists assets and reads the signing key", async () => {
+    const { host, asked } = checking(() => ok());
+
+    await expect(host.check()).resolves.toEqual({ unchecked: [] });
+
+    expect(asked).toEqual([
+      `GET ${BASE}/video/v1/assets?limit=1`,
+      `GET ${BASE}/system/v1/signing-keys/key_1`,
+    ]);
+  });
+
+  it("fails when the token cannot list assets", async () => {
+    const { host } = checking(() => muxError(401, "Unauthorized request"));
+
+    await expect(host.check()).rejects.toThrow(
+      "Mux answered 401 to a list of the assets, so the access token is wrong: Unauthorized request",
+    );
+  });
+
+  it("fails when the signing key does not exist", async () => {
+    const { host } = checking((url) =>
+      url.includes("signing-keys") ? muxError(404, "Not found") : ok(),
+    );
+
+    await expect(host.check()).rejects.toThrow(
+      "Mux answered 404 to a read of the signing key key_1, so every playback link would be refused. Set MUX_SIGNING_KEY_ID to the id of a signing key of the environment: Not found",
+    );
+  });
+
+  it.each([401, 403])(
+    "passes with what it could not check when the token may not read signing keys (%d)",
+    async (status) => {
+      const { host } = checking((url) =>
+        url.includes("signing-keys") ? muxError(status, "Forbidden") : ok(),
+      );
+
+      await expect(host.check()).resolves.toEqual({
+        unchecked: [
+          `Mux answered ${status} to a read of the signing key key_1: the access token has no System read permission, so whether the key exists was not checked`,
+        ],
+      });
+    },
+  );
+
+  it("passes with what it could not check when Mux does not answer", async () => {
+    const { host, asked } = checking(() => {
+      throw new TypeError("fetch failed");
+    });
+
+    await expect(host.check()).resolves.toEqual({
+      unchecked: ["Mux could not be asked whether the access token works: fetch failed"],
+    });
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks again after a server error", async () => {
+    const answers = [muxError(503, "Down"), ok(), ok()];
+    const { host, asked } = checking(() => answers.shift()!);
+
+    await expect(host.check()).resolves.toEqual({ unchecked: [] });
+
+    expect(asked).toHaveLength(3);
+  });
+});
+
 describe("MuxVideoHost notifications", () => {
   const notify = hostFor(fakeMux()).notification!;
 

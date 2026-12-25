@@ -613,77 +613,106 @@ describe("BunnyStreamVideoHost config", () => {
 });
 
 describe("BunnyStreamVideoHost check", () => {
-  function checking(answers: (Response | Error)[]) {
+  const CDN = "https://vz-abc123.b-cdn.net/";
+  const UNSIGNED = /^https:\/\/vz-abc123\.b-cdn\.net\/[0-9a-f-]{36}\/playlist\.m3u8$/;
+  const SIGNED = /^https:\/\/vz-abc123\.b-cdn\.net\/bcdn_token=/;
+
+  function checking(answers: {
+    api?: (Response | Error)[];
+    unsigned?: (Response | Error)[];
+    signed?: (Response | Error)[];
+  }) {
     const asked: string[] = [];
-    const fetch = vi.fn(async (input: string | URL | Request) => {
-      asked.push(String(input));
-      const answer = answers.shift();
+    const next = (list: (Response | Error)[] | undefined, fallback: number) => {
+      const answer = list?.shift();
       if (answer instanceof Error) {
         throw answer;
       }
-      return answer ?? new Response(null, { status: 403 });
+      return answer ?? new Response(null, { status: fallback });
+    };
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      asked.push(url);
+      if (!url.startsWith(CDN)) {
+        return next(answers.api, 200);
+      }
+      return SIGNED.test(url) ? next(answers.signed, 404) : next(answers.unsigned, 403);
     });
     const sleep = vi.fn(async () => {});
     const host = new BunnyStreamVideoHost(CONFIG, { fetch, now: () => NOW, sleep });
     return { host, asked, sleep };
   }
 
-  it("passes when the pull zone refuses a link with no token", async () => {
-    const { host, asked } = checking([new Response(null, { status: 403 })]);
+  it("passes when the API key works, a link with no token is refused and a signed one is not", async () => {
+    const { host, asked } = checking({});
 
-    await expect(host.check()).resolves.toBeUndefined();
-
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toMatch(/^https:\/\/vz-abc123\.b-cdn\.net\/[0-9a-f-]{36}\/playlist\.m3u8$/);
-  });
-
-  it.each([200, 404])(
-    "fails when the pull zone answers %d to a link with no token",
-    async (status) => {
-      const { host } = checking([new Response(null, { status })]);
-
-      await expect(host.check()).rejects.toThrow(
-        `Bunny Stream's pull zone vz-abc123.b-cdn.net answered ${status} to a link with no token, so anyone with a video's link can play it. Turn on token authentication for the library's pull zone.`,
-      );
-    },
-  );
-
-  it("asks again after a server error and passes on a refusal", async () => {
-    const { host, asked, sleep } = checking([
-      new Response(null, { status: 503 }),
-      new TypeError("fetch failed"),
-      new Response(null, { status: 403 }),
-    ]);
-
-    await expect(host.check()).resolves.toBeUndefined();
+    await expect(host.check()).resolves.toEqual({ unchecked: [] });
 
     expect(asked).toHaveLength(3);
-    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(asked[0]).toBe(`${BASE}/library/1234/videos?page=1&itemsPerPage=1`);
+    expect(asked[1]).toMatch(UNSIGNED);
+    expect(asked[2]).toMatch(SIGNED);
   });
 
-  it("fails when the pull zone keeps answering with a server error", async () => {
-    const { host, asked } = checking([
-      new Response(null, { status: 502 }),
-      new Response(null, { status: 502 }),
-      new Response(null, { status: 502 }),
-    ]);
+  it.each([401, 403, 404])("fails when the library list answers %d", async (status) => {
+    const { host } = checking({ api: [json({ Message: "Unauthorized" }, status)] });
 
     await expect(host.check()).rejects.toThrow(
-      "Bunny Stream's pull zone vz-abc123.b-cdn.net answered 502 to a link with no token, so its token authentication could not be checked",
+      `Bunny Stream answered ${status} to a list of the library's videos, so the library id or the API key is wrong: Unauthorized`,
     );
-    expect(asked).toHaveLength(3);
   });
 
-  it("fails when the pull zone cannot be reached", async () => {
-    const { host } = checking([
-      new TypeError("fetch failed"),
-      new TypeError("fetch failed"),
-      new TypeError("fetch failed"),
-    ]);
+  it.each([200, 404])("fails when the pull zone answers %d to a link with no token", async (status) => {
+    const { host } = checking({ unsigned: [new Response(null, { status })] });
 
     await expect(host.check()).rejects.toThrow(
-      "Bunny Stream's pull zone vz-abc123.b-cdn.net could not be reached to check its token authentication: fetch failed",
+      `Bunny Stream's pull zone vz-abc123.b-cdn.net answered ${status} to a link with no token, so anyone with a video's link can play it. Turn on token authentication for the library's pull zone.`,
     );
+  });
+
+  it("says that the token key may be wrong when a signed link is refused, and still passes", async () => {
+    const { host } = checking({ signed: [new Response(null, { status: 403 })] });
+
+    await expect(host.check()).resolves.toEqual({
+      unchecked: [
+        "Bunny Stream's pull zone vz-abc123.b-cdn.net refused a signed link to a file that does not exist with 403, which can mean that BUNNY_STREAM_TOKEN_KEY is not the pull zone's token authentication key",
+      ],
+    });
+  });
+
+  it("asks again after a server error or a lost answer", async () => {
+    const { host, asked, sleep } = checking({
+      api: [new TypeError("fetch failed")],
+      unsigned: [new Response(null, { status: 503 }), new TypeError("fetch failed")],
+    });
+
+    await expect(host.check()).resolves.toEqual({ unchecked: [] });
+
+    expect(asked).toHaveLength(6);
+    expect(sleep).toHaveBeenCalledTimes(3);
+  });
+
+  it("passes with what it could not check when Bunny does not answer", async () => {
+    const lost = () => [1, 2, 3].map(() => new TypeError("fetch failed"));
+    const { host } = checking({ api: lost(), unsigned: lost() });
+
+    await expect(host.check()).resolves.toEqual({
+      unchecked: [
+        "Bunny Stream could not be asked whether the library id and API key work: fetch failed",
+        "Bunny Stream's pull zone vz-abc123.b-cdn.net could not be asked whether it requires token authentication",
+      ],
+    });
+  });
+
+  it("passes with what it could not check when the pull zone keeps answering with a server error", async () => {
+    const failing = () => [1, 2, 3].map(() => new Response(null, { status: 502 }));
+    const { host } = checking({ signed: failing() });
+
+    await expect(host.check()).resolves.toEqual({
+      unchecked: [
+        "Bunny Stream's pull zone vz-abc123.b-cdn.net could not be asked whether the token key signs links it accepts: it answered 502",
+      ],
+    });
   });
 });
 

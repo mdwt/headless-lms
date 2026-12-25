@@ -1801,6 +1801,25 @@ describe('library videos and their hosts', () => {
     });
   });
 
+  it('auditVideoHosts logs what a host could not check and starts', async () => {
+    const { logger, entries } = createCapturingLogger();
+    const cloudflare = {
+      ...cloudflareHost(),
+      check: vi.fn(async () => ({ unchecked: ['Cloudflare Stream did not answer'] })),
+    };
+    const { svc } = service({ hosts: [cloudflare], activeHost: 'cloudflare', logger });
+
+    await expect(svc.auditVideoHosts()).resolves.toBeUndefined();
+
+    expect(entries.filter((e) => e.level === 'warn')).toEqual([
+      {
+        level: 'warn',
+        msg: 'video host not fully checked',
+        meta: { host: 'cloudflare', reason: 'Cloudflare Stream did not answer' },
+      },
+    ]);
+  });
+
   it('two hosts with one id fail construction', () => {
     expect(() =>
       service({ hosts: [cloudflareHost(), cloudflareHost()], activeHost: 'cloudflare' }),

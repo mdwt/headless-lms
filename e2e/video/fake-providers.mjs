@@ -473,6 +473,10 @@ class Cloudflare {
     if (!uid && req.method === "POST") {
       return this.create(req, res, { query, entry, origin });
     }
+    if (uid === "keys" && req.method === "GET") {
+      const keys = [{ id: this.config.signingKeyId, key_id: this.config.signingKeyId }];
+      return send(res, 200, { result: keys, success: true, errors: [], messages: [] });
+    }
     entry.key = uid;
     const video = this.videos.get(uid);
     if (!video) {
@@ -726,6 +730,16 @@ class Mux {
     }
     if (path === "/video/v1/uploads" && req.method === "POST") {
       return this.create(res, { entry, origin });
+    }
+    if (path === "/video/v1/assets" && req.method === "GET") {
+      return send(res, 200, { data: [...this.assets.values()].slice(0, 1).map((asset) => this.assetData(asset)) });
+    }
+    const [, signingKey] = /^\/system\/v1\/signing-keys\/([^/]+)$/.exec(path) ?? [];
+    if (signingKey && req.method === "GET") {
+      if (signingKey !== this.config.signingKeyId) {
+        throw this.refuse(404, "not_found", "The requested resource either doesn't exist or you don't have access to it.");
+      }
+      return send(res, 200, { data: { id: signingKey, created_at: "1700000000" } });
     }
     const [, kind, id, cancel] =
       /^\/video\/v1\/(uploads|assets)\/([^/]+)(\/cancel)?$/.exec(path) ?? [];
