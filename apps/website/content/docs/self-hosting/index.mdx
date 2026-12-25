@@ -11,6 +11,8 @@ The fastest path is the CLI. It creates a project that depends on `@headless-lms
 npm create headless-lms
 ```
 
+The installation needs Postgres. Provider how-to guides live in this section: [Neon](/docs/self-hosting/neon).
+
 ## Run the repo locally
 
 To develop against the source, you'll need **Node ≥ 22**, **pnpm 10**, and **Docker**. The following brings up Postgres, MinIO and Hatchet, applies migrations, and starts the api, admin and student apps.
@@ -125,7 +127,7 @@ Members see new chat messages, edits, reactions, read marks and typing without r
 
 | Variable              | Required | Default        | Notes                                                                                                                                        |
 | --------------------- | -------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBSUB_DATABASE_URL` | no       | `DATABASE_URL` | The Postgres the adapter listens on. `LISTEN` needs a session connection: behind a transaction-mode pooler, point this at Postgres directly. |
+| `PUBSUB_DATABASE_URL` | no       | `DATABASE_URL` | The Postgres the adapter listens on. `LISTEN` needs a session connection: behind a transaction-mode pooler, point this at Postgres directly. On Neon, see [Neon](/docs/self-hosting/neon). |
 
 The stream is `GET /api/communities/:communityId/chats/events`. In front of the API:
 
