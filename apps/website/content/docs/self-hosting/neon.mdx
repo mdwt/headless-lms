@@ -1,0 +1,164 @@
+---
+title: Neon
+description: Run Headless LMS on Neon Postgres with pooled and direct connection strings.
+---
+
+[Neon](https://neon.com) is hosted Postgres. The API connects with the standard Postgres adapter (`pg`) in `@headless-lms/adapter-db` and [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres).
+
+This page is the Neon setup. Adapter behaviour, `LISTEN/NOTIFY` and reconnects are on [Postgres pubsub](/docs/adapters/pubsub/postgres). Local Docker Postgres is on [Self-hosting](/docs/self-hosting).
+
+## Constraints
+
+- Set `DATABASE_URL` to Neon's **pooled** connection string. The hostname contains `-pooler`.
+- Set `PUBSUB_DATABASE_URL` to Neon's **direct** (unpooled) connection string. The hostname does not contain `-pooler`.
+- `LISTEN/NOTIFY` needs a session connection. Neon's pooler runs in transaction mode, and `LISTEN` needs a direct connection. Live chat uses `PostgresPubSub`, which runs `LISTEN hlms_pubsub`. If `PUBSUB_DATABASE_URL` is unset, the API uses `DATABASE_URL`. On Neon, set `PUBSUB_DATABASE_URL` to the direct URL.
+- Migrations need a session connection. Run them against the direct URL. `headless-lms migrate` and `pnpm db:migrate` read `DATABASE_URL`, so set `DATABASE_URL` to the direct URL for the migrate step, then set it back to the pooled URL before starting the API.
+- Neon requires TLS. Keep `sslmode=require` (or `sslmode=verify-full`) on both URLs.
+
+## Create a database
+
+### Dashboard
+
+1. Open the [Neon Console](https://console.neon.tech) and create a project.
+2. Open **Connect**.
+3. Leave **Connection pooling** on and copy the connection string. That pooled URL is `DATABASE_URL` for the running API.
+4. Turn **Connection pooling** off and copy the connection string. That direct URL is `PUBSUB_DATABASE_URL`, and the URL used for migrations.
+
+The pooling toggle only changes which hostname the console shows. The pooled endpoint stays available either way.
+
+### CLI
+
+The Neon CLI is invoked as `neon`. Install it with `npm i -g neon@latest` (Node.js 20.19 or later) or `npx neon@latest`. The older package name `neonctl` installs the same CLI.
+
+A coding agent or a CI job cannot complete browser login. Set a Neon API key first:
+
+```bash
+export NEON_API_KEY=napi_...
+npx neon@latest projects create --name headless-lms --region-id aws-us-east-1 --no-secrets
+```
+
+`--no-secrets` keeps the connection string out of the command output. Note the project id from the output, then print both URLs. These commands print the password:
+
+```bash
+npx neon@latest connection-string --project-id <project-id> --pooled
+npx neon@latest connection-string --project-id <project-id>
+```
+
+The first command prints the pooled URL (`-pooler` in the hostname). The second prints the direct URL.
+
+With a terminal attached, `npx neon@latest login` starts browser authentication instead of `NEON_API_KEY`.
+
+Pooled URL format:
+
+```txt
+postgresql://<user>:<password>@<endpoint-id>-pooler.<region>.aws.neon.tech/<database>?sslmode=require&channel_binding=require
+```
+
+Direct URL format:
+
+```txt
+postgresql://<user>:<password>@<endpoint-id>.<region>.aws.neon.tech/<database>?sslmode=require&channel_binding=require
+```
+
+The hostname is the only difference: `-pooler` is present on the pooled endpoint and absent on the direct endpoint.
+
+## Environment variables
+
+| Variable              | Required | Value                                                                                                                                                          |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | yes      | Pooled Neon URL, with `-pooler` in the hostname and `sslmode=require`. Used by the API connection pool.                                                         |
+| `PUBSUB_DATABASE_URL` | yes      | Direct Neon URL, without `-pooler`, and `sslmode=require`. Used by `PostgresPubSub` for `LISTEN`. Required on Neon even though the API defaults it to `DATABASE_URL`. |
+
+Example for the running API:
+
+```bash
+DATABASE_URL=postgresql://<user>:<password>@ep-example-123456-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+PUBSUB_DATABASE_URL=postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+```
+
+Other required API variables, such as `BETTER_AUTH_SECRET` and `CREDENTIAL_STORE_KEY`, are unchanged. See [Self-hosting](/docs/self-hosting).
+
+## SSL
+
+Neon rejects connections that do not use TLS. Both connection strings Neon returns include `sslmode=require`.
+
+`pg` reads `sslmode` from the connection string and opens a TLS connection. The API is a long-running Node process and uses TCP through `pg`.
+
+Current `pg` versions treat `sslmode=require` as certificate verification and may print a security warning. Setting `sslmode=verify-full` on both URLs keeps verification and silences that warning. Neon CLI commands that write env files write `sslmode=require` again.
+
+## Migrations
+
+Apply migrations against the **direct** URL, using the hostname without `-pooler`.
+
+A scaffolded installation (`npm create headless-lms`):
+
+```bash
+DATABASE_URL='postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require' pnpm migrate
+```
+
+This repository:
+
+```bash
+DATABASE_URL='postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require' pnpm db:migrate
+```
+
+`pnpm migrate` runs `headless-lms migrate`. Both commands apply the Drizzle migrations bundled in `@headless-lms/adapter-db` and read `DATABASE_URL`.
+
+After migrations succeed, set `DATABASE_URL` back to the pooled URL before starting the API.
+
+## Scale to zero
+
+Neon suspends a compute after 5 minutes of inactivity. On the Free plan that timeout is fixed. Paid plans can disable scale-to-zero. The first query after a suspend wakes the compute, typically within a few hundred milliseconds.
+
+While the API process is running:
+
+- The outbox relay polls `DATABASE_URL` every 1 second. Those queries count as activity, so the compute stays awake.
+- `PostgresPubSub` holds one `LISTEN` connection on `PUBSUB_DATABASE_URL` and publishes a ping every 30 seconds. An idle `LISTEN` session alone does not keep the compute awake. The ping query does.
+
+When the API is stopped, activity ends and the compute can suspend after the inactivity window. Suspend drops every open connection.
+
+If the compute suspends while the API is still running:
+
+- Pooled and direct connections fail.
+- `PostgresPubSub` reconnects with backoff, runs `LISTEN` again, and every open chat stream on that instance receives `resync`. Clients load their chats again.
+- Notifications published while the listener was disconnected are lost. Delivery is best effort. See [Postgres pubsub](/docs/adapters/pubsub/postgres).
+
+For live chat that must stay connected without relying on the relay's polling, disable scale-to-zero on a paid plan.
+
+## Verify
+
+1. Confirm the hostnames. The first command must print `DATABASE_URL`. The second must print `PUBSUB_DATABASE_URL`.
+
+```bash
+echo "$DATABASE_URL" | grep -- '-pooler'
+echo "$PUBSUB_DATABASE_URL" | grep -v -- '-pooler'
+```
+
+2. Confirm both URLs accept TLS connections:
+
+```bash
+psql "$DATABASE_URL" -c 'select 1'
+psql "$PUBSUB_DATABASE_URL" -c 'select 1'
+```
+
+Each command prints `1`.
+
+3. Apply migrations on the direct URL, then start the API with the pooled `DATABASE_URL` and the direct `PUBSUB_DATABASE_URL`.
+
+4. Check the API:
+
+```bash
+curl -sS http://localhost:8000/health
+```
+
+The response is `{"status":"ok"}`.
+
+5. Confirm live chat pubsub started. The API logs `pubsub listening` and `outbox relay started`. Without a working `PubSub` adapter the chat stream answers 503. See [Live chat](/docs/self-hosting#live-chat).
+
+6. Confirm the schema is present on the direct URL:
+
+```bash
+psql "$PUBSUB_DATABASE_URL" -c '\dt'
+```
+
+The listing includes application tables created by the migrations.
