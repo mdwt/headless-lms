@@ -41,4 +41,4 @@ The engine and the Worker share one secret. Neither reads the environment of the
 the installation passes `workerUrl` and `secret`, and the Worker has the bindings in
 `apps/api/worker/wrangler.jsonc` and the secret `WORKFLOWS_SECRET`.
 
-Setup, limits and changing from Hatchet: https://github.com/mdwt/headless-lms/blob/main/apps/website/content/docs/adapters/workflows/cloudflare.mdx
+Setup, limits and changing from Hatchet: https://headless-lms.dev/docs/adapters/workflows/cloudflare

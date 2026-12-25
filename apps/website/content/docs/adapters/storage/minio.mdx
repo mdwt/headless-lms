@@ -1,9 +1,9 @@
 ---
 title: MinIO
-description: Store course assets in MinIO or any S3-compatible store with the storage-minio adapter.
+description: Store course assets in MinIO, or another S3-compatible store that supports bucket policies, with the storage-minio adapter.
 ---
 
-`@headless-lms/adapter-storage-minio` implements the `ObjectStorage` port with [MinIO](https://min.io) — and works against any S3-compatible store. The bucket is private except its `public/` prefix, where the API publishes profile photos and the thumbnails and covers of published items for anyone to read; every other file goes through short-lived presigned URLs, so the browser uploads and downloads directly against the store without files passing through the API.
+`@headless-lms/adapter-storage-minio` implements the `ObjectStorage` port with [MinIO](https://min.io) — and works against an S3-compatible store that supports bucket policies. The bucket is private except its `public/` prefix, where the API publishes profile photos and the thumbnails and covers of published items for anyone to read; every other file goes through short-lived presigned URLs, so the browser uploads and downloads directly against the store without files passing through the API.
 
 ## Setup
 
@@ -41,4 +41,4 @@ The defaults are the local docker compose setup; set every variable in productio
 
 ## Using a different store
 
-For AWS S3, use the [S3 adapter](/docs/adapters/storage/s3), which leaves the bucket's policy as you set it. Another S3-compatible service, such as Cloudflare R2, works with this adapter: set the endpoint, credentials, and region accordingly. For something else entirely, implement the `ObjectStorage` port from `@headless-lms/core/types` (`presignUpload`, `presignDownload`, `stat`, `list`, `copy`, `publish`, `publicUrl`, `remove` and `uploadExpirySeconds`) and pass it in the `storage` slot. The credentials need to list the bucket, because the hourly sweep lists each organization's uploads prefix and its `public/` prefix.
+For AWS S3, use the [S3 adapter](/docs/adapters/storage/s3), which leaves the bucket's policy as you set it. Another S3-compatible service works with this adapter when it supports bucket policies, because the adapter sets one before its first call: set the endpoint, credentials, and region accordingly. Cloudflare R2 has no bucket policies, so use the [S3 adapter](/docs/adapters/storage/s3#cloudflare-r2) for it. For something else entirely, implement the `ObjectStorage` port from `@headless-lms/core/types` (`presignUpload`, `presignDownload`, `stat`, `list`, `copy`, `publish`, `publicUrl`, `remove` and `uploadExpirySeconds`) and pass it in the `storage` slot. The credentials need to list the bucket, because the hourly sweep lists each organization's uploads prefix and its `public/` prefix.

@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { absoluteLinks, widgetNotes } from "@/lib/docs-markdown/src/plain";
 import { blog, changelog, source } from "@/lib/source";
 import { absoluteUrl, markdownUrl, siteConfig } from "@/lib/site";
 
 export type Entry = {
   url: string;
   title: string;
+  metaTitle?: string;
   description: string;
   file: string;
 };
@@ -15,6 +17,7 @@ function entriesOf(collection: "docs" | "blog" | "changelog"): Entry[] {
   return loader.getPages().map((page) => ({
     url: page.url,
     title: page.data.title ?? "",
+    metaTitle: "metaTitle" in page.data ? page.data.metaTitle : undefined,
     description: page.data.description ?? "",
     file: path.join(process.cwd(), "content", collection, page.path),
   }));
@@ -74,7 +77,7 @@ export function toMarkdown(entry: Entry) {
     .replace(/^export default function Layout[\s\S]*$/m, "")
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
 
-  body = cardsToList(body)
+  body = absoluteLinks(widgetNotes(cardsToList(body), absoluteUrl(entry.url)), siteConfig.url)
     .replace(/<\/?Cards>/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -99,7 +102,7 @@ export function toMarkdown(entry: Entry) {
 
 function listItem(entry: Entry) {
   const suffix = isApiReference(entry.url) ? endpointLabel(entry.file) : entry.description;
-  const link = `- [${entry.title}](${markdownUrl(entry.url)})`;
+  const link = `- [${entry.metaTitle ?? entry.title}](${markdownUrl(entry.url)})`;
   return suffix ? `${link}: ${suffix}` : link;
 }
 

@@ -26,7 +26,15 @@
     "url": "git+https://github.com/mdwt/headless-lms.git",
     "directory": "packages/video-upload"
   },
-  "homepage": "https://github.com/mdwt/headless-lms#readme",
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "upload",
+    "types",
+    "typescript"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting#uploading-from-a-frontend",
   "bugs": {
     "url": "https://github.com/mdwt/headless-lms/issues"
   },

@@ -1,6 +1,7 @@
 ---
 title: AWS MediaConvert
-description: Encode course videos with AWS MediaConvert and play them through CloudFront.
+metaTitle: Encode LMS course videos with AWS MediaConvert
+description: "Set up AWS MediaConvert as the video host of Headless LMS: S3 bucket, IAM role, CloudFront token function, environment variables, and signed HLS playback."
 ---
 
 [AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/), host id `mediaconvert`, is a [video host](/docs/video-hosting) that works on a file already in your storage bucket. It encodes the file into HLS in the same bucket, and CloudFront serves the stream. One package holds both sides: the server uses `@headless-lms/adapter-video-mediaconvert/server`, and a frontend can upload with `@headless-lms/adapter-video-mediaconvert/client`.
@@ -8,6 +9,16 @@ description: Encode course videos with AWS MediaConvert and play them through Cl
 It needs the [S3 storage adapter](/docs/adapters/storage/s3) (`STORAGE_ADAPTER=s3`): the server does not start with the MinIO adapter, because that adapter replaces the bucket's policy, which removes CloudFront's access.
 
 The bucket must be an AWS S3 bucket. MediaConvert reads the original from `s3://<bucket>/<key>` in AWS and writes the stream there, whatever store the adapter uploads to. Leave `STORAGE_ENDPOINT` unset, unless it names an AWS S3 endpoint. The server does not check the endpoint. With another S3-compatible store the uploads land in that store, MediaConvert does not find them, and no video becomes ready: without a job template a video stays waiting, with the reason in the API's log, and with one its job fails. Where AWS does not accept that store's keys, the server already stops at startup, because it calls MediaConvert with the [storage adapter's credentials](#configure-the-server).
+
+## Constraints
+
+- `STORAGE_ADAPTER` is `s3`, and the bucket is an AWS S3 bucket.
+- Set all four required variables, or none. With only some of them the server does not start.
+- `AWS_MEDIACONVERT_REGION` is the region of the bucket.
+- `AWS_MEDIACONVERT_CDN_URL` ends in `/v`.
+- `AWS_MEDIACONVERT_TOKEN_SECRET` is at least 32 random bytes, and the same value is in the CloudFront KeyValueStore.
+- A video is at most 5 GiB, sent in one PUT that cannot be resumed.
+- Keep the variables, and the S3 adapter, for as long as a video remains on this host.
 
 ## How it works
 
@@ -34,6 +45,21 @@ The originals and the encoded files of an organization are under `org/<orgId>/vi
 | `AWS_MEDIACONVERT_QUEUE`        | No       | Name or ARN of a queue. Without it: the template's queue, then the account's default queue.                 |
 | `AWS_MEDIACONVERT_EVENTS_KEY`   | No       | The key EventBridge sends. Without it the host takes no notifications.                                      |
 | `AWS_MEDIACONVERT_ENDPOINT`     | No       | Overrides the MediaConvert endpoint. Default: the AWS endpoint.                                             |
+
+The variables of a deployment on AWS MediaConvert, those of the storage adapter included:
+
+```bash title=".env"
+STORAGE_ADAPTER=s3
+STORAGE_REGION=eu-west-1
+STORAGE_BUCKET=your-bucket
+STORAGE_PUBLIC_URL=https://your-bucket.s3.eu-west-1.amazonaws.com
+
+VIDEO_HOST=mediaconvert
+AWS_MEDIACONVERT_REGION=eu-west-1
+AWS_MEDIACONVERT_ROLE_ARN=arn:aws:iam::<account>:role/<mediaconvert-role>
+AWS_MEDIACONVERT_CDN_URL=https://media.example.com/v
+AWS_MEDIACONVERT_TOKEN_SECRET=<at least 32 random bytes>
+```
 
 The bucket is the storage bucket, `STORAGE_BUCKET`. The server calls MediaConvert with the credentials the storage adapter uses: `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` when both are set, and otherwise the default AWS credential chain (IAM role, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a shared profile). Those credentials need the MediaConvert actions of [step 3](#set-up-the-provider).
 
@@ -285,6 +311,49 @@ The admin app in the repository works unchanged with this host. Its videos get `
 A failed `upload` rejects with an `UploadError`. Its `code` says what to do: see [When an upload fails](/docs/video-hosting#when-an-upload-fails).
 
 After the upload, call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). Then read the asset with [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) until its `status` is `ready` or `failed`, and show `failureReason` when it is `failed`. While the answer is still `pending`, call confirm again: only a confirm asks the provider.
+
+## Verify
+
+The commands use an [API key](/docs/api-keys) whose role has `media:read`, `media:write` and `media:delete`.
+
+1. Start the API. When a required variable is missing or malformed it does not start, and the error names the variable.
+
+2. Register a video, which creates an asset and sends no file:
+
+   ```bash
+   export LMS_API_URL=http://localhost:8000
+   export LMS_API_KEY=hlms_...
+
+   curl -sS -X POST "$LMS_API_URL/api/assets" \
+     -H "x-api-key: $LMS_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
+   ```
+
+   The answer holds `"protocol":"put"`, and its `asset` has `"host":"mediaconvert"`. With `"host":"storage"`, `VIDEO_HOST` is `storage` or the provider's variables did not reach the API. A registration does not call AWS: the server checked its access to MediaConvert and the bucket when it started.
+
+3. Delete that asset, with the `id` from the answer. The status is 204:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
+     -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+4. Upload a short video in the media library of the admin app, or with your own frontend. Read the asset until its `status` is `ready`:
+
+   ```bash
+   curl -sS -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+   `delivery` is `hls` and `url` is the signed playback link. On `failed`, `failureReason` says why.
+
+5. Request the playlist at that `url`. The first line is `#EXTM3U`:
+
+   ```bash
+   curl -sS "<url>" | head -n 1
+   ```
+
+6. Request the same playlist without its token, as in [step 8 of the setup](#set-up-the-provider). It must print 401 or 403.
 
 ## Limits
 

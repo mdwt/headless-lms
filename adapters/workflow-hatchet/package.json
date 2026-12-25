@@ -33,7 +33,16 @@
     "url": "git+https://github.com/mdwt/headless-lms.git",
     "directory": "adapters/workflow-hatchet"
   },
-  "homepage": "https://github.com/mdwt/headless-lms#readme",
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "hatchet",
+    "workflows",
+    "durable-execution",
+    "automation",
+    "scheduler"
+  ],
+  "homepage": "https://headless-lms.dev/docs/adapters/workflows/hatchet",
   "bugs": {
     "url": "https://github.com/mdwt/headless-lms/issues"
   },

@@ -1,9 +1,40 @@
 ---
 title: Video hosting
-description: Where course videos are uploaded, encoded and played from, chosen per deployment.
+metaTitle: Video hosting for a self-hosted LMS
+description: "Choose where Headless LMS uploads, encodes and plays course videos: object storage, Cloudflare Stream, Mux, Bunny Stream or AWS MediaConvert."
 ---
 
 A deployment picks where its course videos are hosted by configuration, the same way it picks storage and email. An organization cannot choose. With nothing configured, videos stay in object storage.
+
+## Common questions
+
+### Do I need a video provider?
+
+No. Without one, videos stay in object storage and play as the file that was uploaded, at its one quality. A provider encodes each video and adapts the quality to the viewer's connection.
+
+### Which providers are supported?
+
+[Cloudflare Stream](/docs/video-hosting/cloudflare), [Mux](/docs/video-hosting/mux), [Bunny Stream](/docs/video-hosting/bunny) and [AWS MediaConvert](/docs/video-hosting/mediaconvert). For another one, implement the `VideoHost` port.
+
+### How do I choose one?
+
+By configuration: set the provider's variables and `VIDEO_HOST`. [The hosts compared](#the-hosts-compared) lists what each does, and [pricing](/docs/video-hosting/pricing) what each costs.
+
+### Can I change provider later?
+
+Yes. New uploads go to the new host, and existing videos keep playing from the old one while its variables are set. No video is moved. See [changing provider](#changing-provider).
+
+### Are videos private?
+
+The API gives a signed link only to someone with access to the content, and the link expires. Until then, anyone who has the link can play it.
+
+### Do uploads pass through the API?
+
+No. The browser sends the file to the provider, or to object storage.
+
+### Can people download a video?
+
+From the storage host and AWS MediaConvert, which keep the uploaded file. Not from Cloudflare Stream, Mux or Bunny Stream. See [downloads](#downloads).
 
 ## What a video host is
 

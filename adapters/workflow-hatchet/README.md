@@ -58,3 +58,8 @@ setups.
 
 See the Hatchet TypeScript SDK docs for the full set of `HATCHET_CLIENT_*` variables
 (host/port, TLS, namespace, …).
+
+## Documentation
+
+- [Hatchet](https://headless-lms.dev/docs/adapters/workflows/hatchet): the setup, the constraints and how to check that it runs
+- [Adapters](https://headless-lms.dev/docs/adapters): how an installation wires its adapters

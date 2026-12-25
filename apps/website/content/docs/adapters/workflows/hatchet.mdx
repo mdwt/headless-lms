@@ -1,6 +1,7 @@
 ---
 title: Hatchet
-description: Run automations, notification deliveries and scheduled jobs durably with the workflow-hatchet adapter.
+metaTitle: Run LMS automations and jobs on Hatchet
+description: Set up Hatchet as the workflow engine of Headless LMS for durable automations, webhook retries, notification deliveries and scheduled jobs, and check it runs.
 ---
 
 `@headless-lms/adapter-workflow-hatchet` implements the `AutomationEngine` and `Scheduler` ports with [Hatchet](https://hatchet.run), giving dispatched automations, notification deliveries and scheduled jobs durable execution. One object implements both ports.
@@ -8,6 +9,13 @@ description: Run automations, notification deliveries and scheduled jobs durably
 When an embedding injects no `workflows` adapter, `createContainer` uses the in-process `InlineAutomationEngine`: automations and deliveries run immediately in the process, with one attempt and no recovery if it dies mid-run, and scheduled jobs are in-process timers that a restart loses. The shipped API (`apps/api`) injects this adapter by default and refuses to start without `HATCHET_CLIENT_TOKEN`. With `WORKFLOW_ADAPTER=cloudflare` it uses [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) instead.
 
 A third-party workflow adapter must implement `Scheduler` as well as `AutomationEngine` — `registerJobs`, `at` and `cancel` beside `deliver` — to fill the `workflows` slot.
+
+## Constraints
+
+- The API (`apps/api`) uses Hatchet unless `WORKFLOW_ADAPTER` is `cloudflare`. On Hatchet it does not start while `HATCHET_CLIENT_TOKEN` is empty, or when Hatchet refuses the worker's registration.
+- Give each deployment its own Hatchet tenant, and so its own token. A deployment deletes the schedules in its tenant that are not its own.
+- The Hatchet client connects with TLS unless `HATCHET_CLIENT_TLS_STRATEGY` is `none`, which the Hatchet of the repository's Docker Compose file needs.
+- The worker runs inside the API process. There is no other process to deploy.
 
 ## How it runs automations
 
@@ -53,8 +61,27 @@ The Hatchet SDK reads its own environment — the adapter reads none of it. For 
 | ---------------------- | -------- | ------------------------------------------------------------------------------------- |
 | `HATCHET_CLIENT_TOKEN` | yes      | Hatchet API token for the target tenant. Read by the Hatchet SDK, not by the adapter. |
 
+For the Hatchet that `docker/docker-compose.yml` starts, mint a token with this command and set both variables:
+
+```bash
+docker exec headless-lms-hatchet /hatchet-admin token create --config /config \
+  --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52
+```
+
+```bash title=".env"
+HATCHET_CLIENT_TOKEN=<token>
+HATCHET_CLIENT_TLS_STRATEGY=none
+```
+
 The SDK supports further `HATCHET_CLIENT_*` variables (host/port, TLS, namespace, …) — see the [Hatchet setup docs](https://docs.hatchet.run/home/setup).
 
 ## Worker lifecycle
 
 The engine embeds a Hatchet worker in the API process. Your installation's entry point starts it before the server begins listening (`container.automationEngine.start()`) and exits if it throws, so the API never serves or relays events without its engine; `buildServer` stops it on close. See `apps/api/src/main.ts` for the reference wiring.
+
+## Verify
+
+1. Start the API. Without a token it stops with `HATCHET_CLIENT_TOKEN is not set`. When the worker cannot be registered, it logs `automation engine failed to start` and exits with code 1.
+2. Read the log. `hatchet job crons synced` and `hatchet schedules synced` mean that the engine reached Hatchet. `hatchet job crons not reconciled` means that it did not, and the error follows.
+3. Open the Hatchet dashboard, at `http://localhost:8009` for the Docker Compose one. The recurring jobs are crons named `hlms-job:{job}`, and runs of `scheduled-job` appear once a minute.
+4. Check the API: `curl -sS http://localhost:8000/health` answers `{"status":"ok"}`.

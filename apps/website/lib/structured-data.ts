@@ -1,4 +1,4 @@
-import { absoluteUrl, siteConfig } from "@/lib/site";
+import { absoluteUrl, markdownUrl, siteConfig } from "@/lib/site";
 
 const organizationId = absoluteUrl("/#organization");
 const websiteId = absoluteUrl("/#website");
@@ -43,6 +43,28 @@ export function breadcrumbs(trail: { name: string; url: string }[]) {
       name: item.name,
       item: absoluteUrl(item.url),
     })),
+  };
+}
+
+export function techArticle(page: { title: string; description?: string; url: string }) {
+  const url = absoluteUrl(page.url);
+  return {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: page.title,
+    description: page.description,
+    url,
+    mainEntityOfPage: url,
+    image: absoluteUrl("/opengraph-image"),
+    inLanguage: "en",
+    isPartOf: { "@id": websiteId },
+    author: { "@id": organizationId },
+    publisher: { "@id": organizationId },
+    encoding: {
+      "@type": "MediaObject",
+      encodingFormat: "text/markdown",
+      contentUrl: markdownUrl(page.url),
+    },
   };
 }
 

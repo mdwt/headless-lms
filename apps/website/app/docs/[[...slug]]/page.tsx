@@ -9,7 +9,7 @@ import type { OpenAPIPageProps_Preloaded } from "fumadocs-openapi/ui";
 import { getMDXComponents } from "@/components/mdx";
 import { siteConfig } from "@/lib/site";
 import { pageMetadata } from "@/lib/metadata";
-import { breadcrumbs, jsonLdProps } from "@/lib/structured-data";
+import { breadcrumbs, jsonLdProps, techArticle } from "@/lib/structured-data";
 
 type Props = {
   params: Promise<{ slug?: string[] }>;
@@ -21,7 +21,9 @@ function trailFor(slug: string[] = []) {
   for (const segment of slug) {
     url = `${url}/${segment}`;
     const page = source.getPageByHref(url);
-    trail.push({ name: page?.page.data.title ?? segment, url });
+    if (page) {
+      trail.push({ name: page.page.data.title, url });
+    }
   }
   return trail;
 }
@@ -38,6 +40,15 @@ export default async function Page(props: Props) {
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
       <script {...jsonLdProps(breadcrumbs(trailFor(params.slug)))} />
+      <script
+        {...jsonLdProps(
+          techArticle({
+            title: page.data.metaTitle ?? page.data.title,
+            description: page.data.description,
+            url: page.url,
+          }),
+        )}
+      />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
@@ -66,7 +77,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 
   return pageMetadata({
-    title: page.data.title,
+    title: page.data.metaTitle ?? page.data.title,
     description: page.data.description ?? `${page.data.title}. ${siteConfig.name} documentation.`,
     path: page.url,
     type: "article",

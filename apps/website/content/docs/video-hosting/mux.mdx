@@ -1,9 +1,19 @@
 ---
 title: Mux
-description: Upload, encode and play course videos on Mux.
+metaTitle: Host LMS course videos on Mux
+description: "Set up Mux as the video host of Headless LMS: access token, signing key, environment variables, webhook, resumable browser uploads and signed HLS playback."
 ---
 
 [Mux](https://www.mux.com), host id `mux`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it. One package holds both sides: the server uses `@headless-lms/adapter-video-mux/server`, and a frontend uploads with `@headless-lms/adapter-video-mux/client`.
+
+## Constraints
+
+- Set all four required variables, or none. With only some of them the server does not start.
+- `MUX_SIGNING_KEY` is the base64 private key that the dashboard shows or the API returns, not the contents of the `.pem` file.
+- `MUX_CORS_ORIGIN` is `*` or one origin, never a list.
+- `DELIVERY_URL_EXPIRY` has to be longer than your longest video.
+- A frontend uploads with the `/client` entry of this package. The admin app in the repository uploads to Cloudflare Stream until you [change its package](#the-admin-app-in-the-repository).
+- Keep the variables for as long as a video remains on Mux.
 
 ## How it works
 
@@ -30,6 +40,16 @@ Each Mux asset carries its organization as `meta.creator_id`, its asset id as `m
 | `MUX_UPLOAD_EXPIRY`  | No       | How long an upload link lives, in seconds, from 60 to 604800. Default `86400`.           |
 | `MUX_WEBHOOK_SECRET` | No       | The signing secret of the webhook. Without it the host takes no notifications.           |
 | `MUX_API_URL`        | No       | The API address. Default `https://api.mux.com`.                                          |
+
+The variables of a deployment on Mux, without the optional ones:
+
+```bash title=".env"
+VIDEO_HOST=mux
+MUX_TOKEN_ID=<token id>
+MUX_TOKEN_SECRET=<token secret>
+MUX_SIGNING_KEY_ID=<signing key id>
+MUX_SIGNING_KEY=<base64 private key>
+```
 
 Set `VIDEO_HOST=mux` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does an upload expiry outside its range, and a signing key that is not the base64 value.
 
@@ -162,6 +182,47 @@ One module imports the package. In these files under `apps/admin`, replace `@hea
 | `src/app/(dashboard)/media/upload-to-storage.test.ts` | The `/client` entry that `vi.mock` replaces.                                                                                                                |
 
 Then run `pnpm install` and build the app again.
+
+## Verify
+
+The commands use an [API key](/docs/api-keys) whose role has `media:read`, `media:write` and `media:delete`.
+
+1. Start the API. When a required variable is missing or malformed it does not start, and the error names the variable.
+
+2. Register a video, which creates an asset and sends no file:
+
+   ```bash
+   export LMS_API_URL=http://localhost:8000
+   export LMS_API_KEY=hlms_...
+
+   curl -sS -X POST "$LMS_API_URL/api/assets" \
+     -H "x-api-key: $LMS_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
+   ```
+
+   The answer holds `"protocol":"chunked-put"`, and its `asset` has `"host":"mux"`. With `"host":"storage"`, `VIDEO_HOST` is `storage` or the provider's variables did not reach the API. A 503 means that Mux refused the request or did not answer: the API's log has a `video upload not created` line with the reason in `error`.
+
+3. Delete that asset, with the `id` from the answer. The status is 204:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
+     -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+4. Upload a short video with your frontend. Read the asset until its `status` is `ready`:
+
+   ```bash
+   curl -sS -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+   `delivery` is `hls` and `url` is the signed playback link. On `failed`, `failureReason` says why.
+
+5. Request the playlist at that `url`. The first line is `#EXTM3U`:
+
+   ```bash
+   curl -sS "<url>" | head -n 1
+   ```
 
 ## Limits
 

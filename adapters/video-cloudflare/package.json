@@ -31,7 +31,18 @@
     "url": "git+https://github.com/mdwt/headless-lms.git",
     "directory": "adapters/video-cloudflare"
   },
-  "homepage": "https://github.com/mdwt/headless-lms#readme",
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "video-hosting",
+    "cloudflare",
+    "cloudflare-stream",
+    "hls",
+    "tus",
+    "upload"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting/cloudflare",
   "bugs": {
     "url": "https://github.com/mdwt/headless-lms/issues"
   },

@@ -8,6 +8,11 @@ import { z } from "zod";
 
 export const docs = defineDocs({
   dir: "content/docs",
+  docs: {
+    schema: frontmatterSchema.extend({
+      metaTitle: z.string().optional(),
+    }),
+  },
 });
 
 export const blog = defineCollections({
