@@ -39,36 +39,40 @@ export type EventDetail = z.infer<typeof EventDetail>;
 const EventTitle = z.string().trim().min(1).max(120);
 const EventDescription = z.string().max(5_000).describe('Markdown');
 
-export const CreateEvent = z.object({
-  title: EventTitle,
-  description: EventDescription.default(''),
-  startsAt: DateTimeInput,
-  endsAt: DateTimeInput.describe('After `startsAt`'),
-  timeZone: timeZoneSchema,
-  location: eventLocationSchema
-    .optional()
-    .describe('A venue, a meeting link, both, or neither yet. Default: neither'),
-  settings: eventSettingsSchema
-    .partial()
-    .optional()
-    .describe('Any field left out takes its default'),
-});
+export const CreateEvent = z
+  .object({
+    title: EventTitle,
+    description: EventDescription.default(''),
+    startsAt: DateTimeInput,
+    endsAt: DateTimeInput.describe('After `startsAt`'),
+    timeZone: timeZoneSchema,
+    location: eventLocationSchema
+      .optional()
+      .describe('A venue, a meeting link, both, or neither yet. Default: neither'),
+    settings: eventSettingsSchema
+      .partial()
+      .optional()
+      .describe('Any field left out takes its default'),
+  })
+  .strict();
 export type CreateEvent = z.infer<typeof CreateEvent>;
 
-export const UpdateEvent = z.object({
-  title: EventTitle.optional(),
-  description: EventDescription.optional(),
-  startsAt: DateTimeInput.optional(),
-  endsAt: DateTimeInput.optional().describe('After `startsAt`'),
-  timeZone: timeZoneSchema.optional(),
-  location: eventLocationSchema.optional(),
-  thumbnailAssetId: idSchema.nullable().optional().describe('The cover image; null clears it'),
-  recording: eventRecordingSchema.nullable().optional().describe('Null clears it'),
-  status: EventStatus.extract(['draft', 'published'])
-    .optional()
-    .describe('`published` publishes the event, `draft` unpublishes it'),
-  settings: eventSettingsSchema.partial().optional().describe('Fields left out keep their value'),
-});
+export const UpdateEvent = z
+  .object({
+    title: EventTitle.optional(),
+    description: EventDescription.optional(),
+    startsAt: DateTimeInput.optional(),
+    endsAt: DateTimeInput.optional().describe('After `startsAt`'),
+    timeZone: timeZoneSchema.optional(),
+    location: eventLocationSchema.optional(),
+    thumbnailAssetId: idSchema.nullable().optional().describe('The cover image; null clears it'),
+    recording: eventRecordingSchema.nullable().optional().describe('Null clears it'),
+    status: EventStatus.extract(['draft', 'published'])
+      .optional()
+      .describe('`published` publishes the event, `draft` unpublishes it'),
+    settings: eventSettingsSchema.partial().optional().describe('Fields left out keep their value'),
+  })
+  .strict();
 export type UpdateEvent = z.infer<typeof UpdateEvent>;
 
 export const EventsQuery = ListQuery.extend({
@@ -112,32 +116,38 @@ type _EventsQueryMatches = Matches<DomainEventsQuery, EventsQuery>;
 export const EventsPage = paginated(EventListItem);
 export type EventsPage = z.infer<typeof EventsPage>;
 
-export const AddEventAsset = addEventAssetInputSchema.extend({
-  assetId: idSchema.describe('A ready file of the media library.'),
-  displayName: z
-    .string()
-    .optional()
-    .describe('The name the file shows under in the event. The filename when left out.'),
-});
+export const AddEventAsset = addEventAssetInputSchema
+  .extend({
+    assetId: idSchema.describe('A ready file of the media library.'),
+    displayName: z
+      .string()
+      .optional()
+      .describe('The name the file shows under in the event. The filename when left out.'),
+  })
+  .strict();
 export type AddEventAsset = z.infer<typeof AddEventAsset>;
 
-export const RenameEventAsset = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .min(1)
-    .max(255)
-    .nullable()
-    .describe('The name the file shows under in the event. Null shows the filename.'),
-});
+export const RenameEventAsset = z
+  .object({
+    displayName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .nullable()
+      .describe('The name the file shows under in the event. Null shows the filename.'),
+  })
+  .strict();
 export type RenameEventAsset = z.infer<typeof RenameEventAsset>;
 
-export const ReorderEventAssets = reorderEventAssetsInputSchema.extend({
-  assetIds: z
-    .array(idSchema)
-    .max(500)
-    .describe('The `assetId` of every file attached to the event, once each, in the new order.'),
-});
+export const ReorderEventAssets = reorderEventAssetsInputSchema
+  .extend({
+    assetIds: z
+      .array(idSchema)
+      .max(500)
+      .describe('The `assetId` of every file attached to the event, once each, in the new order.'),
+  })
+  .strict();
 export type ReorderEventAssets = z.infer<typeof ReorderEventAssets>;
 
 export const EventIdParam = z.object({ eventId: z.string().describe('The event id.') });

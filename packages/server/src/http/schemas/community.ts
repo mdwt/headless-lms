@@ -54,13 +54,13 @@ export const CommunitiesQuery = ListQuery.extend({
 });
 type _CommunitiesQueryMatches = Matches<DomainCommunitiesQuery, z.infer<typeof CommunitiesQuery>>;
 export const CommunitiesPage = paginated(CommunityListItem);
-export const CreateCommunity = createCommunityInputSchema;
-export const UpdateCommunity = updateCommunityInputSchema;
+export const CreateCommunity = createCommunityInputSchema.strict();
+export const UpdateCommunity = updateCommunityInputSchema.strict();
 export const SpaceListItem = spaceListItemSchema;
 export const SpaceDetail = spaceDetailSchema;
-export const CreateSpace = createSpaceInputSchema;
-export const UpdateSpace = updateSpaceInputSchema;
-export const SetSpaceTopics = setSpaceTopicsInputSchema;
+export const CreateSpace = createSpaceInputSchema.strict();
+export const UpdateSpace = updateSpaceInputSchema.strict();
+export const SetSpaceTopics = setSpaceTopicsInputSchema.strict();
 export const OrderedIds = z
   .object({
     ids: z

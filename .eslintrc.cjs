@@ -658,6 +658,7 @@ module.exports = {
       files: ["packages/server/src/http/schemas/**/*.ts"],
       rules: {
         "no-restricted-syntax": ["error", ...NO_ROLE_LITERALS.slice(1), COERCE_NUMBER],
+        "api-design/strict-request-body": "error",
       },
     },
     {

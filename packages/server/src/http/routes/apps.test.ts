@@ -123,7 +123,7 @@ describe('the organization', () => {
     const res = await app.inject({
       method: 'PATCH',
       url: '/api/organizations',
-      payload: { name: 'Acme', slug: 'acme', hosts: { courses: 'https://learn.acme.test' } },
+      payload: { name: 'Acme', slug: 'acme' },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
@@ -136,6 +136,14 @@ describe('the organization', () => {
       ['updateOrganization', { name: 'Acme', slug: 'acme' }],
       ['getOrganization'],
     ]);
+
+    const extra = await app.inject({
+      method: 'PATCH',
+      url: '/api/organizations',
+      payload: { name: 'Acme', slug: 'acme', hosts: { courses: 'https://learn.acme.test' } },
+    });
+    expect(extra.statusCode).toBe(400);
+    expect(extra.json().message).toBe('body: has an unknown field "hosts"');
   });
 });
 

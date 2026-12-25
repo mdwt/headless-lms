@@ -16,5 +16,6 @@ module.exports = {
     "display-name": require("./display-name.cjs"),
     "write-in-unit-of-work": require("./write-in-unit-of-work.cjs"),
     "no-pool-read-in-transaction": require("./no-pool-read-in-transaction.cjs"),
+    "strict-request-body": require("./strict-request-body.cjs"),
   },
 };

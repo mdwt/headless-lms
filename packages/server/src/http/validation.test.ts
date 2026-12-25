@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { errorHandler } from './plugins/error-handler.js';
+import { CreateCourse } from './schemas/content.js';
 import { nulPath, validatorCompiler } from './validation.js';
 
 let app: FastifyInstance;
@@ -21,6 +22,12 @@ beforeAll(async () => {
     },
     handler: async (req) => ({ postId: req.params.postId, title: req.body.title }),
   });
+  app.withTypeProvider<ZodTypeProvider>().route({
+    method: 'POST',
+    url: '/courses',
+    schema: { body: CreateCourse },
+    handler: async (req) => ({ title: req.body.title }),
+  });
   await app.ready();
 });
 
@@ -37,6 +44,16 @@ describe('validatorCompiler', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ postId: 'pst_1', title: 'Kiln day' });
+  });
+
+  it('refuses an unknown field on a write body', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/courses',
+      payload: { title: 'Wheel throwing', unexpected: true },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('body: has an unknown field "unexpected"');
   });
 
   it('still answers the route schema refusal for other invalid input', async () => {

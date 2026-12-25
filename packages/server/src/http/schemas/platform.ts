@@ -32,26 +32,30 @@ const PlatformAccountInOrganization = z
   })
   .describe(PlatformAccountDescription);
 
-export const CreatePlatformOrganization = z.object({
-  name: z.string().trim().min(1).max(100),
-  slug: z
-    .string()
-    .min(1)
-    .max(50)
-    .regex(/^[a-z0-9-]+$/, 'Use lowercase letters, numbers, and hyphens only')
-    .optional()
-    .describe('Unique. Left out, one is generated from the name.'),
-  metadata: z
-    .record(z.string().min(1).max(40), z.string().max(500))
-    .refine((metadata) => Object.keys(metadata).length <= 50, 'At most 50 metadata keys')
-    .optional()
-    .describe('Key-value pairs stored with the organization'),
-  platformAccount: PlatformAccountInOrganizationInput,
-});
+export const CreatePlatformOrganization = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    slug: z
+      .string()
+      .min(1)
+      .max(50)
+      .regex(/^[a-z0-9-]+$/, 'Use lowercase letters, numbers, and hyphens only')
+      .optional()
+      .describe('Unique. Left out, one is generated from the name.'),
+    metadata: z
+      .record(z.string().min(1).max(40), z.string().max(500))
+      .refine((metadata) => Object.keys(metadata).length <= 50, 'At most 50 metadata keys')
+      .optional()
+      .describe('Key-value pairs stored with the organization'),
+    platformAccount: PlatformAccountInOrganizationInput,
+  })
+  .strict();
 
-export const UpdatePlatformOrganization = z.object({
-  platformAccount: PlatformAccountInOrganizationInput,
-});
+export const UpdatePlatformOrganization = z
+  .object({
+    platformAccount: PlatformAccountInOrganizationInput,
+  })
+  .strict();
 
 export const PlatformOrganizationDetails = Organization.extend({
   metadata: z
@@ -71,6 +75,6 @@ export const PlatformOrganizationQuery = z.strictObject({
   slug: z.string().min(1).max(50).describe('The slug the organization was created with'),
 });
 
-export const CreatePlatformApiKey = z.object({ name: ApiKeyName });
+export const CreatePlatformApiKey = z.object({ name: ApiKeyName }).strict();
 
 export const PlatformOrgIdParam = z.object({ orgId: z.string().describe('The organization id.') });

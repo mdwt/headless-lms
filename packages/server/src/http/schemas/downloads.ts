@@ -28,25 +28,29 @@ export type DownloadDetail = z.infer<typeof DownloadDetail>;
 export const DownloadFile = downloadFileSchema;
 export type DownloadFile = z.infer<typeof DownloadFile>;
 
-export const CreateDownload = z.object({
-  title: z.string().trim().min(1).max(200),
-  description: z.string().max(5_000).default(''),
-  category: z.string().trim().max(100).default(''),
-});
+export const CreateDownload = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(5_000).default(''),
+    category: z.string().trim().max(100).default(''),
+  })
+  .strict();
 export type CreateDownload = z.infer<typeof CreateDownload>;
 
-export const UpdateDownload = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(5_000).optional(),
-  category: z.string().trim().max(100).optional(),
-  status: DownloadStatus.optional().describe(
-    '`published` publishes the download, `draft` unpublishes it.',
-  ),
-  thumbnailAssetId: idSchema
-    .nullable()
-    .optional()
-    .describe('A ready library image to use as the cover; null clears it.'),
-});
+export const UpdateDownload = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(5_000).optional(),
+    category: z.string().trim().max(100).optional(),
+    status: DownloadStatus.optional().describe(
+      '`published` publishes the download, `draft` unpublishes it.',
+    ),
+    thumbnailAssetId: idSchema
+      .nullable()
+      .optional()
+      .describe('A ready library image to use as the cover; null clears it.'),
+  })
+  .strict();
 export type UpdateDownload = z.infer<typeof UpdateDownload>;
 
 export const DownloadsQuery = ListQuery.extend({
@@ -88,32 +92,38 @@ type _DownloadsQueryMatches = Matches<DomainListDownloadsQuery, DownloadsQuery>;
 export const DownloadsPage = paginated(DownloadListItem);
 export type DownloadsPage = z.infer<typeof DownloadsPage>;
 
-export const AddDownloadAsset = addDownloadAssetInputSchema.extend({
-  assetId: idSchema.describe('A ready library file.'),
-  displayName: z
-    .string()
-    .optional()
-    .describe('The name the download shows the file under; the filename when absent.'),
-});
+export const AddDownloadAsset = addDownloadAssetInputSchema
+  .extend({
+    assetId: idSchema.describe('A ready library file.'),
+    displayName: z
+      .string()
+      .optional()
+      .describe('The name the download shows the file under; the filename when absent.'),
+  })
+  .strict();
 export type AddDownloadAsset = z.infer<typeof AddDownloadAsset>;
 
-export const RenameDownloadAsset = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .min(1)
-    .max(255)
-    .nullable()
-    .describe('Null shows the filename again.'),
-});
+export const RenameDownloadAsset = z
+  .object({
+    displayName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .nullable()
+      .describe('Null shows the filename again.'),
+  })
+  .strict();
 export type RenameDownloadAsset = z.infer<typeof RenameDownloadAsset>;
 
-export const ReorderDownloadAssets = reorderDownloadAssetsInputSchema.extend({
-  assetIds: z
-    .array(idSchema)
-    .max(500)
-    .describe('Every file of the download, once each, in the new order.'),
-});
+export const ReorderDownloadAssets = reorderDownloadAssetsInputSchema
+  .extend({
+    assetIds: z
+      .array(idSchema)
+      .max(500)
+      .describe('Every file of the download, once each, in the new order.'),
+  })
+  .strict();
 export type ReorderDownloadAssets = z.infer<typeof ReorderDownloadAssets>;
 
 export const DownloadIdParam = z.object({ downloadId: z.string().describe('The download id.') });

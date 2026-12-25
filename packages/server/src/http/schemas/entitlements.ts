@@ -119,6 +119,7 @@ export const GrantEntitlement = z
         'When access ends; null never expires. A time in the past is rejected. Not used when a person registers themselves for an event.',
       ),
   })
+  .strict()
   .refine((v) => (v.contentId != null) !== (v.bundleId != null), {
     message: 'Provide exactly one of contentId or bundleId',
   });
@@ -134,6 +135,7 @@ export const RevokeEntitlement = z
       .nullish()
       .describe('The bundle the grant is to. Leave out for a grant to a content item.'),
   })
+  .strict()
   .refine((v) => (v.contentId != null) !== (v.bundleId != null), {
     message: 'Provide exactly one of contentId or bundleId',
   });

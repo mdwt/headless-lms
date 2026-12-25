@@ -924,3 +924,63 @@ tester.run("no-pool-read-in-transaction", plugin.rules["no-pool-read-in-transact
     },
   ],
 });
+
+tester.run("strict-request-body", plugin.rules["strict-request-body"], {
+  valid: [
+    {
+      code: "export const CreateCourse = z.object({ title: z.string() }).strict();",
+      options: [{ bodies: ["CreateCourse"] }],
+    },
+    {
+      code: "export const CreateCourse = z.strictObject({ title: z.string() });",
+      options: [{ bodies: ["CreateCourse"] }],
+    },
+    {
+      code: "export const CourseDetail = z.object({ title: z.string() });",
+      options: [{ bodies: ["CreateCourse"] }],
+    },
+    {
+      code: "const Following = z.object({ state: z.literal('following') }).strict();\nexport const SetMute = z.discriminatedUnion('state', [Following]);",
+      options: [{ bodies: ["SetMute"] }],
+    },
+    {
+      code: "export const CreateCommunity = createCommunityInputSchema.strict();",
+      options: [{ bodies: ["CreateCommunity"] }],
+    },
+    {
+      code: "const Following = z.object({ state: z.literal('following') }).strict().describe('follow');\nexport const SetMute = z.discriminatedUnion('state', [Following]);",
+      options: [{ bodies: ["SetMute"] }],
+    },
+    {
+      code: "export const GrantEntitlement = z.object({ id: z.string() }).strict().refine(() => true);",
+      options: [{ bodies: ["GrantEntitlement"] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "export const CreateCourse = z.object({ title: z.string() });",
+      options: [{ bodies: ["CreateCourse"] }],
+      errors: [{ messageId: "loose", data: { name: "CreateCourse" } }],
+    },
+    {
+      code: "export const CreateCommunity = createCommunityInputSchema;",
+      options: [{ bodies: ["CreateCommunity"] }],
+      errors: [{ messageId: "loose", data: { name: "CreateCommunity" } }],
+    },
+    {
+      code: "const Following = z.object({ state: z.literal('following') });\nexport const SetMute = z.discriminatedUnion('state', [Following]);",
+      options: [{ bodies: ["SetMute"] }],
+      errors: [{ messageId: "loose", data: { name: "SetMute" } }],
+    },
+    {
+      code: "export const CreateCourse = z.object({ title: z.object({ name: z.string() }).strict() });",
+      options: [{ bodies: ["CreateCourse"] }],
+      errors: [{ messageId: "loose", data: { name: "CreateCourse" } }],
+    },
+    {
+      code: "export const UpdateCourse = z.object({ title: z.string() }).strict().partial();",
+      options: [{ bodies: ["UpdateCourse"] }],
+      errors: [{ messageId: "loose", data: { name: "UpdateCourse" } }],
+    },
+  ],
+});
