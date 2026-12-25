@@ -8,7 +8,7 @@
     "dev": "tsx watch --env-file=../../.env src/main.ts | pino-pretty",
     "build": "tsdown",
     "start": "node --env-file=../../.env dist/main.js",
-    "gen:openapi": "tsx --env-file=../../.env scripts/gen-openapi.ts",
+    "gen:openapi": "tsx --env-file-if-exists=../../.env scripts/gen-openapi.ts",
     "gen:mcp-docs": "tsx scripts/gen-mcp-docs.ts",
     "test": "vitest run",
     "lint": "eslint src",
