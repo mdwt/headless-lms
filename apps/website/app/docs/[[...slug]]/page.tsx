@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import { createRelativeLink } from "fumadocs-ui/mdx";
+import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
 import { source } from "@/lib/source";
 import { openapi } from "@/lib/openapi";
 import { OpenAPIPage } from "@/components/api-page";
@@ -17,6 +18,17 @@ type Props = {
 
 function trailFor(slug: string[] = []) {
   const trail = [{ name: "Docs", url: "/docs" }];
+  if (slug.length === 0) {
+    return trail;
+  }
+  if (slug[0] !== "api") {
+    const pageUrl = `/docs/${slug.join("/")}`;
+    const items = getBreadcrumbItems(pageUrl, source.getPageTree(), { includePage: true });
+    return [
+      ...trail,
+      ...items.flatMap((item) => (item.url ? [{ name: String(item.name), url: item.url }] : [])),
+    ];
+  }
   let url = "/docs";
   for (const segment of slug) {
     url = `${url}/${segment}`;

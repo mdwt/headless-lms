@@ -1,0 +1,8 @@
+{
+  "title": "File storage",
+  "pages": [
+    "../../../adapters/storage/s3",
+    "../../../adapters/storage/r2",
+    "../../../adapters/storage/minio"
+  ]
+}

@@ -282,4 +282,4 @@ or `Cloudflare Stream answered <status> to <operation>: <reason>`.
 
 - [Cloudflare Stream](https://headless-lms.dev/docs/video-hosting/cloudflare): the full setup, limits and cost
 - [Video hosting](https://headless-lms.dev/docs/video-hosting): how a video goes from upload to playback on any host
-- [Changing provider](https://headless-lms.dev/docs/video-hosting#changing-provider)
+- [Changing provider](https://headless-lms.dev/docs/video-hosting/changing-provider)

@@ -1,68 +1,88 @@
 ---
 title: Project structure
-description: How the monorepo is organized and what each workspace is responsible for.
+metaTitle: Headless LMS project structure and repository layout
+description: A tour of the Headless LMS repository, so you know which folder holds the API, the web apps, the adapters and the plugins before you open it.
 ---
 
-The project is a pnpm monorepo. The core server, adapters and plugins are published as packages and can be
-installed using `npm install @headless-lms/server`.
+All of Headless LMS lives in one repository on GitHub. The API, the admin app, the student app, the code that connects each outside service, the plugins and this documentation site sit side by side. They are kept together because they change together: when the API gains a field, the client library and the two apps that use it are updated in the same commit, so they never disagree.
+
+You only need a small part of it at a time. If you want to see how a working installation is set up, look at the API app. If you're changing what your team or your members see, you'll be in the admin app or the student app. If you're connecting a new storage, email or video service, the adapters folder has one example per provider to copy from. The rules of the product itself, such as who can open a course, are all in one package called the core.
+
+You also don't have to clone the repository to use Headless LMS. Most of its parts are published as packages, and [a new project](/docs/quick-start) installs the ones it needs. This page is the map for when you do open the code, and by the end of it you'll know where to look for each kind of change.
+
+## The repository at a glance
+
+The repository is a monorepo, which means one repository that holds many packages. It uses pnpm, a package manager for Node.js, to link them to each other. The tree below shows every top-level folder and each package inside it, with the name it is published under.
 
 ```txt title="repository"
 headless-lms/
 ├─ apps/
-│  ├─ api/                   # @headless-lms/api — reference server installation
+│  ├─ api/                   # @headless-lms/api: reference server installation
 │  ├─ admin/                 # Next.js admin back-office
 │  ├─ student/               # Next.js student portal
 │  └─ website/               # public docs and marketing site
 ├─ packages/
-│  ├─ core/                  # @headless-lms/core — the domain: contexts, reporting, types, schemas
-│  ├─ server/                # @headless-lms/server — composition root + Fastify HTTP layer
-│  ├─ sdk/                   # @headless-lms/sdk — generated typed client
-│  ├─ editor/                # @headless-lms/editor — activity editor contract
-│  ├─ video-upload/          # @headless-lms/video-upload — browser upload interface, types only
-│  ├─ cli/                   # @headless-lms/cli — headless-lms bin
-│  └─ create-headless-lms/   # create-headless-lms — installation scaffolder
+│  ├─ core/                  # @headless-lms/core: the domain: contexts, reporting, types, schemas
+│  ├─ server/                # @headless-lms/server: composition root + Fastify HTTP layer
+│  ├─ sdk/                   # @headless-lms/sdk: generated typed client
+│  ├─ editor/                # @headless-lms/editor: activity editor contract
+│  ├─ video-upload/          # @headless-lms/video-upload: browser upload interface, types only
+│  ├─ cli/                   # @headless-lms/cli: headless-lms bin
+│  └─ create-headless-lms/   # create-headless-lms: installation scaffolder
 ├─ plugins/
 │  ├─ slack/                 # @headless-lms/plugin-slack
 │  └─ content-plate/         # @headless-lms/content-plate editor plugin
 ├─ adapters/
-│  ├─ db/                    # @headless-lms/adapter-db — Drizzle schema, repositories, queries, migrations
-│  ├─ auth/                  # @headless-lms/adapter-auth — Better Auth
-│  ├─ body-markdown/         # @headless-lms/adapter-body-markdown — Markdown post bodies
-│  ├─ defaults/              # @headless-lms/adapter-defaults — in-process email, storage, video on object storage, events, logging, workflows, webhooks
+│  ├─ db/                    # @headless-lms/adapter-db: Drizzle schema, repositories, queries, migrations
+│  ├─ auth/                  # @headless-lms/adapter-auth: Better Auth
+│  ├─ body-markdown/         # @headless-lms/adapter-body-markdown: Markdown post bodies
+│  ├─ defaults/              # @headless-lms/adapter-defaults: in-process email, storage, video on object storage, events, logging, workflows, webhooks
 │  ├─ email-resend/          # @headless-lms/adapter-email-resend
-│  ├─ email-ses/             # @headless-lms/adapter-email-ses — AWS SES
+│  ├─ email-ses/             # @headless-lms/adapter-email-ses: AWS SES
 │  ├─ email-templates/       # @headless-lms/adapter-email-templates
-│  ├─ push/                  # @headless-lms/adapter-push — APNs, FCM, Web Push
-│  ├─ pubsub-postgres/       # @headless-lms/adapter-pubsub-postgres — Postgres LISTEN/NOTIFY
+│  ├─ push/                  # @headless-lms/adapter-push: APNs, FCM, Web Push
+│  ├─ pubsub-postgres/       # @headless-lms/adapter-pubsub-postgres: Postgres LISTEN/NOTIFY
 │  ├─ storage-minio/         # @headless-lms/adapter-storage-minio
-│  ├─ storage-s3/            # @headless-lms/adapter-storage-s3 — AWS S3
-│  ├─ video-cloudflare/      # @headless-lms/adapter-video-cloudflare — Cloudflare Stream
+│  ├─ storage-s3/            # @headless-lms/adapter-storage-s3: AWS S3
+│  ├─ video-cloudflare/      # @headless-lms/adapter-video-cloudflare: Cloudflare Stream
 │  ├─ video-mux/             # @headless-lms/adapter-video-mux
-│  ├─ video-bunny/           # @headless-lms/adapter-video-bunny — Bunny Stream
-│  ├─ video-mediaconvert/    # @headless-lms/adapter-video-mediaconvert — AWS MediaConvert
+│  ├─ video-bunny/           # @headless-lms/adapter-video-bunny: Bunny Stream
+│  ├─ video-mediaconvert/    # @headless-lms/adapter-video-mediaconvert: AWS MediaConvert
 │  ├─ workflow-cloudflare/   # @headless-lms/adapter-workflow-cloudflare
 │  └─ workflow-hatchet/      # @headless-lms/adapter-workflow-hatchet
 ├─ tools/
+│  ├─ eslint/                # lint rules local to this repository
 │  └─ eslint-plugin-api-design/  # lint rules for the API design
+├─ e2e/                      # end-to-end checks against a running API
 ├─ docs/                     # internal architecture and domain notes
 └─ docker/                   # Postgres, MinIO and Hatchet for local dev
 ```
 
-## Packages
-
-- `@headless-lms/core` — the framework-free domain: the bounded contexts, their ports, the type surface (`@headless-lms/core/types`) and the Zod HTTP schemas (`@headless-lms/core/schemas`).
-- `@headless-lms/server` — the Fastify HTTP layer and the composition root that wires core to its adapters. Persistence is Drizzle and Postgres, in `@headless-lms/adapter-db`.
-- `@headless-lms/sdk` — the typed client, generated from the OpenAPI spec that the server produces.
-- `@headless-lms/adapter-video-*` — one package per [video provider](/docs/video-hosting), with two entries: `/server` is the video host for the API, and `/client` the upload for a frontend.
-- `@headless-lms/video-upload` — the types every provider's `/client` entry implements.
-- `create-headless-lms` — the scaffolder behind `npm create headless-lms`.
+The four folders that hold packages are `apps`, `packages`, `plugins` and `adapters`. The rest supports development: `docker` starts the database, file storage and workflow engine you need to [run it on your computer](/docs/self-hosting/local), and `docs` holds notes for people working on the code, which are separate from the public documentation in `apps/website`.
 
 ## Apps
 
-- `apps/api` — an example installation that composes the server with sane defaults. Use it as a reference for your own.
-- `apps/admin` — the Next.js admin dashboard for courses, students, entitlements, and reporting.
-- `apps/student` — the Next.js app where students log in and take their courses.
+An app is something you run. There are three you'd deploy for a school, plus the website you're reading.
 
-## Composing an installation
+`apps/api` is an example installation: it puts the server together with a default choice for each service. Use it as a reference for your own.
 
-An _installation_ composes what it wants with sane defaults — picking storage, email and [video host](/docs/video-hosting) adapters (the `VideoHost` port), registering plugins, and owning its config. See `apps/api` for a working example.
+`apps/admin` is the Next.js admin dashboard for courses, students, entitlements and reporting.
+
+`apps/student` is the Next.js app where students log in and take their courses.
+
+## Packages
+
+A package is a library that other code installs. The core server, the adapters and the Slack plugin are published to npm, so a project outside this repository can install them, for example with `npm install @headless-lms/server`. The Plate editor in `plugins/content-plate` is not published. It is used from inside the repository by the admin and student apps.
+
+These are the packages you're most likely to meet:
+
+- `@headless-lms/core` is the framework-free domain: the bounded contexts, their ports, the type surface (`@headless-lms/core/types`) and the Zod HTTP schemas (`@headless-lms/core/schemas`). [Architecture](/docs/architecture) explains those terms.
+- `@headless-lms/server` is the Fastify HTTP layer and the composition root, the place that wires the core to its adapters. Persistence is Drizzle and Postgres, in `@headless-lms/adapter-db`.
+- `@headless-lms/sdk` is the typed client, generated from the OpenAPI spec that the server produces. See [API & SDK](/docs/api-reference).
+- `@headless-lms/adapter-video-*` is one package per [video provider](/docs/video-hosting), each with two entries: `/server` is the video host for the API, and `/client` is the upload for a frontend.
+- `@headless-lms/video-upload` holds the types every provider's `/client` entry implements.
+- `create-headless-lms` is the scaffolder behind `npm create headless-lms`.
+
+## How an installation uses these parts
+
+An installation chooses what it wants from these packages and keeps the default for everything else. It picks its storage, email and [video host](/docs/video-hosting) adapters (the video host fills the `VideoHost` port), registers its plugins and owns its configuration. `apps/api` is a working example, and [Adapters](/docs/adapters) lists what you can choose from.

@@ -103,6 +103,6 @@ The `/server` entry of the same package is the provider's video host, for the AP
 
 ## Documentation
 
-- [Uploading from a frontend](https://headless-lms.dev/docs/video-hosting#uploading-from-a-frontend)
-- [The ticket and its protocols](https://headless-lms.dev/docs/video-hosting#the-ticket-and-its-protocols)
-- [When an upload fails](https://headless-lms.dev/docs/video-hosting#when-an-upload-fails)
+- [Uploading from a frontend](https://headless-lms.dev/docs/video-hosting/uploads#uploading-from-a-frontend)
+- [The ticket and its protocols](https://headless-lms.dev/docs/video-hosting/uploads#the-ticket-and-its-protocols)
+- [When an upload fails](https://headless-lms.dev/docs/video-hosting/uploads#when-an-upload-fails)

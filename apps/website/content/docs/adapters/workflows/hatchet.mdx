@@ -1,47 +1,59 @@
 ---
 title: Hatchet
 metaTitle: Run LMS automations and jobs on Hatchet
-description: Set up Hatchet as the workflow engine of Headless LMS for durable automations, webhook retries, notification deliveries and scheduled jobs, and check it runs.
+description: Connect Headless LMS to Hatchet so that automations, webhook retries, notifications and scheduled work keep running through restarts.
 ---
 
-`@headless-lms/adapter-workflow-hatchet` implements the `AutomationEngine` and `Scheduler` ports with [Hatchet](https://hatchet.run), giving dispatched automations, notification deliveries and scheduled jobs durable execution. One object implements both ports.
+[Hatchet](https://hatchet.run) is a service that runs background work and remembers what is still waiting. Headless LMS can hand it everything that happens later or out of sight: publishing a scheduled post, reminding members that an event starts soon, ending access when it runs out, sending the emails and push messages of a notification, running an organization's automations, and trying a webhook again when the first delivery failed.
 
-When an embedding injects no `workflows` adapter, `createContainer` uses the in-process `InlineAutomationEngine`: automations and deliveries run immediately in the process, with one attempt and no recovery if it dies mid-run, and scheduled jobs are in-process timers that a restart loses. The shipped API (`apps/api`) injects this adapter by default and refuses to start without `HATCHET_CLIENT_TOKEN`. With `WORKFLOW_ADAPTER=cloudflare` it uses [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) instead.
+Because Hatchet keeps that work outside the server, a restart or a new deploy doesn't lose any of it. You can use Hatchet Cloud, where Hatchet is run for you, or run Hatchet on a server of your own. For trying things out on your computer, the repository starts one for you.
 
-A third-party workflow adapter must implement `Scheduler` as well as `AutomationEngine` — `registerJobs`, `at` and `cancel` beside `deliver` — to fill the `workflows` slot.
+When you've finished this page, your API is connected to Hatchet, you've seen the recurring work appear in Hatchet's dashboard, and you know where to look when a run fails. If you haven't decided between Hatchet and the other provider yet, read [Choose a workflow provider](/docs/self-hosting/workflows) first.
 
-## Constraints
+## What you need
 
-- The API (`apps/api`) uses Hatchet unless `WORKFLOW_ADAPTER` is `cloudflare`. On Hatchet it does not start while `HATCHET_CLIENT_TOKEN` is empty, or when Hatchet refuses the worker's registration.
-- Give each deployment its own Hatchet tenant, and so its own token. A deployment deletes the schedules in its tenant that are not its own.
-- The Hatchet client connects with TLS unless `HATCHET_CLIENT_TLS_STRATEGY` is `none`, which the Hatchet of the repository's Docker Compose file needs.
-- The worker runs inside the API process. There is no other process to deploy.
+You need a Hatchet to connect to. That is either an account on [Hatchet Cloud](https://cloud.onhatchet.run), or a Hatchet you [host yourself](https://docs.hatchet.run/self-hosting). On your own computer, the Hatchet from the repository's Docker Compose file is enough, and [Run it locally](#run-it-locally) below covers it.
 
-## How it runs automations
+You also need an installation of Headless LMS that you can restart, because the API reads its Hatchet settings when it starts.
 
-The adapter declares one workflow, `automation-run`: a durable parent task that iterates the dispatched actions, spawning one child task per action with up to 3 retries. Because children are spawned through Hatchet's durable event log, a crash mid-run resumes after the last completed action instead of restarting the sequence. A child that exhausts its retries stops the sequence, and the run is finalized with the results collected so far.
+## Create a tenant and a token
 
-[Webhook](/docs/webhooks) deliveries run through the same workflow: a webhook is an automation whose one action delivers the event, so a failed delivery gets the same retries.
+A tenant is Hatchet's word for one separate workspace, with its own runs and schedules. Create one for this installation in your Hatchet, and then create an API token for that tenant. The token is the secret that lets the API connect, so treat it like a password.
 
-## How it runs notification deliveries
+Give each installation its own tenant, and so its own token. When the API starts, it removes the schedules in its tenant that it doesn't know. Two installations sharing a tenant would delete each other's schedules, and that includes a staging and a production copy.
 
-Each email or push of a notification is one `notification-delivery` task with up to 3 retries, 5, 25 and 125 seconds apart. A failure on one channel is retried without repeating the others or the in-app notification. The task is keyed by the delivery, so two runs for the same delivery queue instead of overlapping; on the last attempt a failing delivery is marked failed.
+## Environment variables
 
-## How it runs scheduled jobs
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. For Hatchet there is one you have to set, which holds the token you created:
 
-The contexts define timed product work as jobs: publishing a scheduled post at its time, sending an event's starting-soon notice before it starts, sending a chat's notification once it has been quiet for two minutes, emitting a video's last watch time, and removing a deleted organization's videos from their hosts. Recurring jobs expire grants, open due community digests and sweep unattached uploads every hour, [refresh the videos that are being encoded](/docs/video-hosting#the-refresh-job) every minute, and report video usage once a day at 14:00 UTC. All of them run through one `scheduled-job` task with up to 3 retries, 5, 25 and 125 seconds apart, keyed by job and key so two firings of one key queue instead of overlapping. A job has 15 minutes to run.
+```bash title=".env"
+HATCHET_CLIENT_TOKEN=<token>
+```
 
-- A one-off job is a Hatchet scheduled run tagged with the job and its key. Scheduling the same key again moves it; cancelling deletes it.
-- A recurring job is a cron named `hlms-job:{job}`. `start()` creates the missing crons, replaces any whose schedule changed and removes those no longer registered.
-- A firing whose job has no handler is logged and dropped.
+| Variable               | Required | Notes                                                                                 |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------- |
+| `HATCHET_CLIENT_TOKEN` | yes      | Hatchet API token for the target tenant. Read by the Hatchet SDK, not by the adapter. |
 
-Hatchet keeps the history of every job run. Your org's own scheduled automations keep running on their `automation-schedule` crons.
+The API in the repository uses Hatchet unless `WORKFLOW_ADAPTER` is set to something else, so there is nothing more to select. Restart the API after you set the token.
 
-## Setup
+The token is used by Hatchet's own client library, and that library understands more `HATCHET_CLIENT_*` variables, for the host and port, TLS, a namespace and so on. The [Hatchet setup docs](https://docs.hatchet.run/home/setup) list them. The one you're most likely to meet is `HATCHET_CLIENT_TLS_STRATEGY`. The client connects with TLS, which is an encrypted connection, unless that variable is `none`. A Hatchet without TLS, such as the one from the repository's Docker Compose file, needs it set to `none`.
 
-1. Get a Hatchet tenant — [Hatchet Cloud](https://cloud.onhatchet.run) or [self-hosted](https://docs.hatchet.run/self-hosting).
-2. Create an API token for the tenant and set `HATCHET_CLIENT_TOKEN`.
-3. Inject the adapter.
+## Check that it works
+
+Start the API and follow these four checks in order. They go from "the API accepted the settings" to "work is running".
+
+1. Watch the API start. Without a token it stops with `HATCHET_CLIENT_TOKEN is not set`. When the API can't register its worker with Hatchet, it logs `automation engine failed to start` and exits with code 1. If it keeps running, the settings were accepted.
+2. Read the log. `hatchet job crons synced` and `hatchet schedules synced` mean that the API reached Hatchet and set up the recurring work. `hatchet job crons not reconciled` means that it did not, and the error follows on the next lines.
+3. Open the Hatchet dashboard, at `http://localhost:8009` for the Docker Compose one. The recurring jobs are listed as crons named `hlms-job:{job}`, and a run of `scheduled-job` appears once a minute.
+4. Ask the API whether it is up. This command prints `{"status":"ok"}`:
+
+```bash
+curl -sS http://localhost:8000/health
+```
+
+## Your own installation
+
+The API in the repository is already wired for Hatchet, so the steps above are all it needs. A project you made with `npm create headless-lms` starts without a workflow provider, and you add Hatchet in its entry file. Install the `@headless-lms/adapter-workflow-hatchet` package, then pass the engine to `createContainer` in the `workflows` slot:
 
 ```ts title="main.ts"
 import { HatchetAutomationEngine } from "@headless-lms/adapter-workflow-hatchet";
@@ -53,35 +65,63 @@ const container = await createContainer(config, {
 });
 ```
 
-The Hatchet SDK reads its own environment — the adapter reads none of it. For tests or non-default setups, pass a pre-built client as the first constructor argument.
+The adapter reads no environment variables itself. Hatchet's client library reads its own, which is why the first argument is `undefined` here. For tests, or for a setup the variables can't describe, build a Hatchet client yourself and pass it as that first argument.
 
-## Environment variables
+### Start the engine before the server listens
 
-| Variable               | Required | Notes                                                                                 |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------- |
-| `HATCHET_CLIENT_TOKEN` | yes      | Hatchet API token for the target tenant. Read by the Hatchet SDK, not by the adapter. |
+The part of Hatchet that carries out the work is called a worker, and this adapter runs it inside the API process. There is no second program to deploy. It does mean that the API has to start the worker, and the order matters.
 
-For the Hatchet that `docker/docker-compose.yml` starts, mint a token with this command and set both variables:
+Call `container.automationEngine.start()` before the server begins to listen, and exit if it throws. That way the API never serves requests or relays events without its engine. When the server closes, `buildServer` stops the engine for you. The file `apps/api/src/main.ts` in the repository shows the whole sequence.
+
+## Run it locally
+
+The repository's `docker/docker-compose.yml` starts a Hatchet beside the database, with its dashboard at `http://localhost:8009`. [Run it on your computer](/docs/self-hosting/local) covers starting those services. Once the Hatchet container is running, this command creates a token for its tenant:
 
 ```bash
 docker exec headless-lms-hatchet /hatchet-admin token create --config /config \
   --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52
 ```
 
+Put the token it prints in your `.env`, together with the setting that turns TLS off for this local Hatchet:
+
 ```bash title=".env"
 HATCHET_CLIENT_TOKEN=<token>
 HATCHET_CLIENT_TLS_STRATEGY=none
 ```
 
-The SDK supports further `HATCHET_CLIENT_*` variables (host/port, TLS, namespace, …) — see the [Hatchet setup docs](https://docs.hatchet.run/home/setup).
+## How Hatchet runs the work
 
-## Worker lifecycle
+You don't need this part to get going. It describes what you'll see in the Hatchet dashboard, and how each kind of work is retried, for the day you want to know why something ran the way it did.
 
-The engine embeds a Hatchet worker in the API process. Your installation's entry point starts it before the server begins listening (`container.automationEngine.start()`) and exits if it throws, so the API never serves or relays events without its engine; `buildServer` stops it on close. See `apps/api/src/main.ts` for the reference wiring.
+### Automations and webhooks
 
-## Verify
+Every run of an automation is one run of a workflow called `automation-run`. A parent task goes through the automation's actions in order and starts one child task for each action, with up to 3 retries. Hatchet records each finished child in its durable event log, so if the API crashes in the middle of a run, the run carries on after the last action that completed and doesn't start again from the top. When an action has used up its retries, the sequence stops there, and the run is closed with the results collected so far.
 
-1. Start the API. Without a token it stops with `HATCHET_CLIENT_TOKEN is not set`. When the worker cannot be registered, it logs `automation engine failed to start` and exits with code 1.
-2. Read the log. `hatchet job crons synced` and `hatchet schedules synced` mean that the engine reached Hatchet. `hatchet job crons not reconciled` means that it did not, and the error follows.
-3. Open the Hatchet dashboard, at `http://localhost:8009` for the Docker Compose one. The recurring jobs are crons named `hlms-job:{job}`, and runs of `scheduled-job` appear once a minute.
-4. Check the API: `curl -sS http://localhost:8000/health` answers `{"status":"ok"}`.
+[Webhook](/docs/webhooks) deliveries go through the same workflow. A webhook is an automation whose one action delivers the event, so a delivery that fails gets the same retries.
+
+### Notification deliveries
+
+Each email or push message of a notification is one `notification-delivery` task, with up to 3 retries that come 5, 25 and 125 seconds apart. Because every channel has its own task, a failure on one channel is retried without sending the others again, and without repeating the in-app notification.
+
+The task is keyed by the delivery, which means that two runs for the same delivery wait for each other and never overlap. If the last attempt fails too, the delivery is marked as failed.
+
+### Scheduled and recurring jobs
+
+Headless LMS defines its timed work as jobs. Some happen once at a set time: publishing a scheduled post, sending an event's starting-soon notice before it starts, sending a chat's notification once the chat has been quiet for two minutes, recording a video's last watch time, and removing a deleted organization's videos from their hosts. Others repeat. Every hour, jobs end access grants that have run out, open the community digests that are due, and clear away uploads that were never attached to anything. Every minute, a job [refreshes the videos that are being encoded](/docs/video-hosting/processing#the-refresh-job). Once a day, at 14:00 UTC, a job reports video usage.
+
+All of them run through one task called `scheduled-job`, with up to 3 retries, 5, 25 and 125 seconds apart. The task is keyed by the job and its key, so two firings of the same key wait for each other.
+
+In Hatchet, the two kinds look like this:
+
+- **A one-off job** is a Hatchet scheduled run, tagged with the job and its key. Scheduling the same key again moves it to the new time, and cancelling deletes it.
+- **A recurring job** is a cron, which is a rule that repeats on a timetable, named `hlms-job:{job}`. When the engine starts, it creates the crons that are missing, replaces any whose schedule changed, and removes those that are no longer registered.
+
+If a job fires and nothing in the API handles it, the firing is logged and dropped. Hatchet keeps the history of every job run. The scheduled automations of your organizations are separate from these jobs, and keep running on their own `automation-schedule` crons.
+
+## Limits
+
+A scheduled job has 15 minutes to run.
+
+An action, a delivery or a job gets up to 3 retries after its first attempt. For notification deliveries and jobs the retries come 5, 25 and 125 seconds apart. For the actions of an automation the adapter sets no wait between them.
+
+One tenant serves one installation, as explained under [Create a tenant and a token](#create-a-tenant-and-a-token).
