@@ -12,6 +12,7 @@ import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Course } from "@/lib/api/types";
 
 import { deleteCourseAndRedirectAction } from "../../actions";
+import { copyNotice } from "../_lib/copy-activity-files";
 import { duplicateCourseAction, setCoursePublishedAction } from "../actions";
 
 export function CourseHeaderActions({
@@ -60,8 +61,17 @@ export function CourseHeaderActions({
           toast.error("Couldn't duplicate course", { description: copy.refused });
           return;
         }
-        toast.success("Course duplicated");
-        router.push(`/courses/${copy.id}/content`);
+        const notice = copyNotice(copy.incompleteLessons);
+        if (notice) {
+          toast.warning("Course duplicated without some videos", {
+            description: notice,
+            duration: Infinity,
+            closeButton: true,
+          });
+        } else {
+          toast.success("Course duplicated");
+        }
+        router.push(`/courses/${copy.course.id}/content`);
       } catch (e) {
         unstable_rethrow(e);
         toast.error("Couldn't duplicate course", { description: UNREACHABLE });

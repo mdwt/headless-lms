@@ -63,7 +63,7 @@ export const eventDetailSchema = eventListItemSchema
     files: z
       .array(eventFileSchema)
       .describe(
-        'The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files',
+        'The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files',
       ),
   })
   .strict();

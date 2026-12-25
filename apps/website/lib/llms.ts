@@ -1,21 +1,33 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { absoluteLinks, widgetNotes } from "@/lib/docs-markdown/src/plain";
 import { blog, changelog, source } from "@/lib/source";
 import { absoluteUrl, markdownUrl, siteConfig } from "@/lib/site";
 
 export type Entry = {
   url: string;
   title: string;
+  metaTitle?: string;
   description: string;
+  details?: string;
   file: string;
 };
+
+type OpenApiData = { structuredData?: { contents?: { content: string }[] } };
+
+function operationDetails(data: object) {
+  const openapi = "_openapi" in data ? (data._openapi as OpenApiData | undefined) : undefined;
+  return openapi?.structuredData?.contents?.map(({ content }) => content).join("\n\n");
+}
 
 function entriesOf(collection: "docs" | "blog" | "changelog"): Entry[] {
   const loader = collection === "docs" ? source : collection === "blog" ? blog : changelog;
   return loader.getPages().map((page) => ({
     url: page.url,
     title: page.data.title ?? "",
+    metaTitle: "metaTitle" in page.data ? page.data.metaTitle : undefined,
     description: page.data.description ?? "",
+    details: operationDetails(page.data),
     file: path.join(process.cwd(), "content", collection, page.path),
   }));
 }
@@ -74,7 +86,7 @@ export function toMarkdown(entry: Entry) {
     .replace(/^export default function Layout[\s\S]*$/m, "")
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
 
-  body = cardsToList(body)
+  body = absoluteLinks(widgetNotes(cardsToList(body), absoluteUrl(entry.url)), siteConfig.url)
     .replace(/<\/?Cards>/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -85,6 +97,7 @@ export function toMarkdown(entry: Entry) {
       "",
       ...operations.map((op) => `\`${op.method.toUpperCase()} ${op.path}\``),
       "",
+      ...(entry.details ? [entry.details, ""] : []),
       `Request and response schemas: ${absoluteUrl("/openapi.json")}`,
     );
   } else if (entry.description) {
@@ -99,7 +112,7 @@ export function toMarkdown(entry: Entry) {
 
 function listItem(entry: Entry) {
   const suffix = isApiReference(entry.url) ? endpointLabel(entry.file) : entry.description;
-  const link = `- [${entry.title}](${markdownUrl(entry.url)})`;
+  const link = `- [${entry.metaTitle ?? entry.title}](${markdownUrl(entry.url)})`;
   return suffix ? `${link}: ${suffix}` : link;
 }
 
@@ -110,9 +123,46 @@ function section(title: string, entries: Entry[]) {
   return [`## ${title}`, "", ...entries.map(listItem), ""];
 }
 
+type MenuNode = ReturnType<typeof source.getPageTree>["children"][number];
+
+export function guideSections() {
+  const entries = new Map(docsEntries().map((entry) => [entry.url, entry]));
+  const sections: { title: string; entries: Entry[] }[] = [];
+
+  function walk(nodes: MenuNode[], title: string) {
+    let current = { title, entries: [] as Entry[] };
+    const start = (next: string) => {
+      current = { title: next, entries: [] };
+      sections.push(current);
+    };
+    sections.push(current);
+    for (const node of nodes) {
+      if (node.type === "separator") {
+        start(String(node.name));
+      } else if (node.type === "folder") {
+        const { title: parent } = current;
+        walk([...(node.index ? [node.index] : []), ...node.children], `${parent}: ${node.name}`);
+        start(parent);
+      } else {
+        const entry = entries.get(node.url);
+        if (entry) {
+          current.entries.push(entry);
+        }
+      }
+    }
+  }
+
+  walk(
+    source.getPageTree().children.filter((node) => node.type !== "folder" || !node.root),
+    "Documentation",
+  );
+  const overview = entries.get("/docs/api");
+  sections.push({ title: "API reference overview", entries: overview ? [overview] : [] });
+  return sections.filter(({ entries: listed }) => listed.length > 0);
+}
+
 export function llmsTxt() {
   const docs = docsEntries();
-  const guides = docs.filter((entry) => !isApiReference(entry.url));
   const api = docs.filter((entry) => isApiReference(entry.url));
 
   return [
@@ -124,7 +174,7 @@ export function llmsTxt() {
     "",
     "Append `.md` to any page URL on this site to get its Markdown source.",
     "",
-    ...section("Documentation", guides),
+    ...guideSections().flatMap(({ title, entries }) => section(title, entries)),
     ...section("API reference", api),
     ...section("Blog", blogEntries()),
     "## Changelog",
@@ -141,7 +191,8 @@ export function llmsTxt() {
 }
 
 export function llmsFullTxt() {
-  const docs = docsEntries();
+  const api = docsEntries().filter((entry) => isApiReference(entry.url));
+  const guides = guideSections().flatMap(({ entries }) => entries);
 
   return [
     `# ${siteConfig.name}`,
@@ -150,8 +201,8 @@ export function llmsFullTxt() {
     "",
     `Full documentation, blog and changelog for ${siteConfig.name}, concatenated. Canonical site: ${siteConfig.url}`,
     "",
-    ...docs.filter((entry) => !isApiReference(entry.url)).map(toMarkdown),
-    ...docs.filter((entry) => isApiReference(entry.url)).map(toMarkdown),
+    ...guides.map(toMarkdown),
+    ...api.map(toMarkdown),
     ...blogEntries().map(toMarkdown),
     ...changelogEntries().map(toMarkdown),
   ].join("\n---\n\n");

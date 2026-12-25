@@ -41,9 +41,11 @@ import { formatBytes } from "@/lib/format";
 import type { DownloadAsset } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { uploadToLibrary } from "../../../media/upload-to-storage";
+import { filesAfterConflict } from "../../../media/files-after-conflict";
+import { useUploads } from "../../../media/library-session-provider";
 import {
   addDownloadAssetAction,
+  downloadFilesAction,
   removeDownloadAssetAction,
   renameDownloadAssetAction,
   reorderDownloadAssetsAction,
@@ -219,6 +221,7 @@ export function DownloadAssetsPanel({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const sensors = useDndSensors();
   const [isPending, startTransition] = useTransition();
   const [adding, setAdding] = useState(false);
@@ -268,21 +271,22 @@ export function DownloadAssetsPanel({
   async function onFileSelected(file: File) {
     setAdding(true);
     try {
-      const confirmed = await uploadToLibrary(file, { contentId: downloadId });
-      if (isRefusal(confirmed)) {
-        toast.error("Couldn't add file", { description: confirmed.refused });
-        return;
-      }
-      const updated = await addDownloadAssetAction(downloadId, confirmed.id);
-      if (isRefusal(updated)) {
-        toast.error("Couldn't add file", { description: updated.refused });
-        return;
-      }
-      setAssets(updated);
-      toast.success("File added");
-    } catch (e) {
-      unstable_rethrow(e);
-      toast.error("Couldn't add file", { description: UNREACHABLE });
+      await uploadAndAttach(file, {
+        contentId: downloadId,
+        aim: "added to the download",
+        done: "File added",
+        failed: "Couldn't add file",
+        attach: async (asset) => {
+          const updated = await addDownloadAssetAction(downloadId, asset.id);
+          const files = isRefusal(updated)
+            ? await filesAfterConflict(updated, asset.id, () => downloadFilesAction(downloadId))
+            : updated;
+          if (isRefusal(files)) return files;
+          setAssets(files);
+          if (isRefusal(updated)) router.refresh();
+          return null;
+        },
+      });
     } finally {
       setAdding(false);
     }

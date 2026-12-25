@@ -14,7 +14,7 @@ import {
   unique,
   foreignKey,
 } from "drizzle-orm/pg-core";
-import type { ProgressRecord } from "@headless-lms/core/schemas";
+import type { ProgressMedia, ProgressRecord } from "@headless-lms/core/schemas";
 import { genId } from "@headless-lms/core/shared/id";
 import { organizations, orgUsers } from "./organizations.js";
 import type { Expect, NoDrift } from "./drift.js";
@@ -35,6 +35,7 @@ export const progressRecords = pgTable(
     targetId: text("target_id").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     position: jsonb("position").$type<ProgressRecord["position"]>(), // opaque typed payload; service interprets per target type
+    media: jsonb("media").$type<ProgressMedia>(),
     completedAt: timestamp("completed_at", { withTimezone: true }), // null = in progress
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -54,4 +55,6 @@ export const progressRecords = pgTable(
   }),
 );
 
-type _ProgressRecordsDrift = Expect<NoDrift<typeof progressRecords.$inferSelect, ProgressRecord>>;
+type _ProgressRecordsDrift = Expect<
+  NoDrift<Omit<typeof progressRecords.$inferSelect, "media">, ProgressRecord>
+>;

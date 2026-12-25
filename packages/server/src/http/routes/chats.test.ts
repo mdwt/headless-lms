@@ -17,7 +17,7 @@ import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { chatRoutes } from './chats.js';
 import { communitiesRoutes } from './communities.js';
 import { communityModerationRoutes } from './community-moderation.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Spanish in 90 Days', slug: 'spanish', externalId: 'org_1' };
 const USER = { id: 'usr_sarah', externalId: 'usr_sarah' };
@@ -148,7 +148,7 @@ const container = {
     getByExternalId: async () => ORG,
     getOrgUser: async () => ORG_USER,
     actorFor: async () => ACTOR,
-    resolveCaller: async () => resolvedCaller(ORG, USER, ORG_USER, ACTOR),
+    ...resolvesTo(() => resolvedCaller(ORG, USER, ORG_USER, ACTOR)),
   },
   identity: {
     getUserByExternalId: async () => USER,

@@ -1,0 +1,1 @@
+ALTER TABLE "asset_usage_reports" ADD COLUMN "provider_read" boolean DEFAULT true NOT NULL;

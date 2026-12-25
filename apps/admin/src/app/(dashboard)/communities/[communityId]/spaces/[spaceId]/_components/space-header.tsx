@@ -51,7 +51,7 @@ export function SpaceHeader({ community, space }: { community: Community; space:
     <div className="flex flex-col gap-5">
       <Link
         href={`/communities/${community.id}/spaces`}
-        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 pointer-coarse:-my-3 pointer-coarse:py-3 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronLeft className="size-4" />
         {community.title}

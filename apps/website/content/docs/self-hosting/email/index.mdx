@@ -1,0 +1,52 @@
+---
+title: Choose an email provider
+metaTitle: Choose an email provider, Resend or Amazon SES
+description: Which emails a learning platform sends, how Resend and Amazon SES compare for sending them, and what happens when no provider is set up.
+---
+
+A learning platform sends more email than you might expect. Someone who signs in without a password gets a link by email. Someone who forgot their password gets a reset email. New students and new team members are invited by email. A student hears that they now have access to a course, or that they finished it. And if they choose to, members get their notifications by email too: a reply to their comment, a new post in a space they follow, an event that starts soon, a digest of what happened in their community.
+
+Headless LMS writes these emails, but it doesn't deliver them itself. Getting an email into an inbox and not into a spam folder is a job of its own, so Headless LMS hands each finished email to a sending service. You can use [Resend](/docs/adapters/email/resend) or [Amazon SES](/docs/adapters/email/ses) for that. Both send from an address on your own domain once you've proven to them that the domain is yours.
+
+What the emails look like is a separate matter from who sends them. The wording and layout come from a set of templates, and they are the same whichever provider you pick. [Email templates](/docs/adapters/email/react-email) lists every email and explains how to change them.
+
+This page helps you choose a provider and tells you what to expect while you have none. Each provider has its own page with the steps.
+
+## The two providers
+
+Resend is an email service that you connect with one API key, which is a secret that lets Headless LMS send through your Resend account. The API that comes with the repository is already wired for it, so two settings are all it takes.
+
+Amazon SES, short for Simple Email Service, is the email service of Amazon's cloud. It suits you if you already run on AWS, because it can use the permissions your server already has there, with no extra secret to store. The repository's API isn't wired for SES, so you add it in a project of your own with a few lines of code.
+
+| Provider                               | What you need there                              | Ready in the repository's API | Guide                                  |
+| -------------------------------------- | ------------------------------------------------ | ----------------------------- | -------------------------------------- |
+| [Resend](/docs/adapters/email/resend)  | An account, an API key and a verified domain     | Yes                           | [Resend](/docs/adapters/email/resend)  |
+| [Amazon SES](/docs/adapters/email/ses) | An AWS account, a region and a verified identity | No, you wire it yourself      | [Amazon SES](/docs/adapters/email/ses) |
+
+If you'd rather use another service, you can connect it yourself. [Adapters](/docs/adapters#available-adapters) explains how a provider is plugged in.
+
+## Who the emails come from
+
+You give Headless LMS one sender address for the whole installation, such as `Acme LMS <noreply@acme.com>`. Every email is sent from that address.
+
+When an email is about one organization, the address stays the same and the name in front of it becomes the organization's name. A member of a school called Bright Academy sees "Bright Academy" as the sender, at the address you set. This means you verify one domain with your provider, however many organizations your installation serves.
+
+## What happens with no provider
+
+Headless LMS starts and runs without an email provider, but nothing is sent. An email that has to go out, such as a sign-in link, a password reset or an invite, fails with an error, and the API's log says why, for example `email send failed: no transport configured`. It is not silently dropped, so you notice that something is missing.
+
+Notifications are a little different. Without a provider there is no email channel for them at all, so members aren't offered email as a way to be notified. They still get their notifications inside the app.
+
+In the API that comes with the repository, "no provider" means that `RESEND_API_KEY` is empty.
+
+## Read emails without sending them, for development
+
+While you develop, you often want to see an email without it going to anyone. The repository's API has a setting for that. Headless LMS reads its settings from environment variables, usually in a file called `.env`, and this one names a folder:
+
+```bash title=".env"
+EMAIL_SINK_DIR=./tmp/emails
+```
+
+With it set, every email is written to that folder and none is sent, whether a provider is set up or not. Each email becomes a `.json` file with the recipient, subject and text, and a `.html` file beside it when the email has an HTML version, which you can open in a browser.
+
+Use it on your own computer only. An installation with real members that still has `EMAIL_SINK_DIR` set sends no email at all.

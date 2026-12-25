@@ -64,6 +64,11 @@ const REPOSITORY_SQL_REASON =
 const QUERY_SECRETS_REASON =
   "A query never reads the auth provider's tables or stored credentials (docs/api-design.md, rule 4).";
 
+const CALLER_LOOKUP = `${REPOSITORIES}/organizations/caller.ts`;
+const CALLER_LOOKUP_REASON =
+  "The caller lookup is the one repository read that joins users, only to find the person an account belongs to; every other table it reads is organizations' own.";
+const { users: _users, ...TABLES_BESIDE_USERS } = TABLE_MODULES;
+
 const ROUTES = "packages/server/src/http/routes";
 const MCP_TOOLS = "packages/server/src/http/mcp/tools";
 const AUTH_PROVIDER =
@@ -198,6 +203,12 @@ const WRITE_EXCEPTIONS = [
     url: "/api/member/progress",
     reason:
       "returns whether the report completed the activity, an outcome of the command, not a resource",
+  },
+  {
+    method: "POST",
+    url: "/api/video-hosts/:hostId/notifications",
+    reason:
+      "a provider's notification has no organization caller; it only names a video to refresh",
   },
 ];
 
@@ -340,7 +351,12 @@ module.exports = {
       rules: { "api-design/no-pool-read-in-transaction": "error" },
     },
     {
-      files: ["packages/server/**/*.ts", "packages/core/**/*.ts", "adapters/*/src/**/*.ts"],
+      files: [
+        "packages/server/**/*.ts",
+        "packages/core/**/*.ts",
+        "adapters/*/src/**/*.ts",
+        "apps/api/src/**/*.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",
@@ -436,6 +452,74 @@ module.exports = {
       },
     },
     {
+      files: ["adapters/video-*/src/client/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              {
+                group: ["@headless-lms/*", "!@headless-lms/video-upload", "@aws-sdk/*", "node:*"],
+                message: "the client entry runs in a browser; it imports no server code",
+              },
+              {
+                group: ["**/server/**"],
+                message: "the client entry never imports the server entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["adapters/video-*/src/server/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              ...ADAPTER_RESTRICTED_IMPORTS.patterns,
+              {
+                group: ["**/client/**"],
+                message: "the server entry never imports the client entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["adapters/workflow-cloudflare/src/worker/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              {
+                group: [
+                  "@headless-lms/*",
+                  "!@headless-lms/core",
+                  "@headless-lms/core/*",
+                  "!@headless-lms/core/types",
+                  "node:*",
+                ],
+                message: "the worker entry runs on Cloudflare; it imports only types from the core",
+              },
+              {
+                group: ["**/server/**"],
+                message: "the worker entry never imports the server entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: [`${REPOSITORIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
       rules: {
@@ -460,6 +544,20 @@ module.exports = {
         "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON),
       },
     })),
+    {
+      files: [CALLER_LOOKUP],
+      rules: {
+        "api-design/sql-tables": [
+          "error",
+          {
+            tables: TABLES_BESIDE_USERS,
+            allow: ["organizations", "roles"],
+            reason: CALLER_LOOKUP_REASON,
+          },
+        ],
+        "api-design/no-writes": "error",
+      },
+    },
     {
       files: [`${QUERIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,

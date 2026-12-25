@@ -8,7 +8,14 @@ export function fullName(p: {
   lastName?: string | null;
   email?: string | null;
 }): string {
-  return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
+  return joinedName(p) || (p.email ?? "");
+}
+
+function joinedName(p: { firstName?: string | null; lastName?: string | null }): string {
+  return [p.firstName, p.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
 }
 
 export const DELETED_USER = "Deleted user";
@@ -23,7 +30,7 @@ export function personLines(
   p: { firstName?: string | null; lastName?: string | null; email?: string | null },
   fallback = "Unnamed person",
 ): { name: string; email: string | null } {
-  const named = [p.firstName, p.lastName].filter(Boolean).join(" ");
+  const named = joinedName(p);
   if (named) return { name: named, email: p.email || null };
   return { name: p.email || fallback, email: null };
 }

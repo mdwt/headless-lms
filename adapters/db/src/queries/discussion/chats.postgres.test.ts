@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { createFileUrls } from "@headless-lms/core/assets";
+import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import type { CommunityScope, ContentReach } from "@headless-lms/core/shared/queries";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
@@ -185,12 +185,12 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
     queries = new DrizzleChatsQueries(db, {
       roles: orgRoleSet(),
       fileUrls,
-      links: {
+      links: fakeAssetLinks({
         sign: async (key) => {
           signed.push(key);
           return `https://files.test/${key}?signed`;
         },
-      },
+      }),
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);

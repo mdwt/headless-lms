@@ -12,4 +12,5 @@ export type {
   AssetsQuery,
   RequestUploadInput,
   UploadTicket,
+  VideoDelivery,
 } from './schemas/assets.js';

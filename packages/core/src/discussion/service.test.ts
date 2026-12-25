@@ -697,7 +697,7 @@ describe('edit, remove, restore, approve', () => {
   it('refuses to approve a comment that is not pending', async () => {
     const { service } = await openCourse();
     const c = await say(service, 'a1');
-    await expect(service.approve(c, staff)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.approve(c, staff)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('clears removedBy when a comment is restored', async () => {

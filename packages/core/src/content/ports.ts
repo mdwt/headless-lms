@@ -84,6 +84,7 @@ export interface LibraryAssetRef {
   id: string;
   contentId: string | null;
   kind: AssetKind;
+  downloadable: boolean;
 }
 
 export interface ContentAssetReader {

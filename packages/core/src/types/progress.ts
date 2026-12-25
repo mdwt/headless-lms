@@ -6,6 +6,7 @@ export type {
   CourseProgress,
   PersonCourseProgress,
   PersonProgress,
+  ProgressMedia,
   ProgressRecord,
   ProgressRecordInput,
   ProgressReportItem,
