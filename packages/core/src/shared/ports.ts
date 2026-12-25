@@ -193,7 +193,11 @@ export interface NotificationTypeRegistry {
 export interface NotificationChannel {
   key: string;
   recipient(orgId: string, userId: string): Promise<ChannelRecipient | null>;
-  deliver(notification: StoredNotification, to: ChannelRecipient): Promise<DeliveryResult>;
+  deliver(
+    notification: StoredNotification,
+    to: ChannelRecipient,
+    options?: { idempotencyKey: string },
+  ): Promise<DeliveryResult>;
 }
 
 export interface ChannelRegistry {
