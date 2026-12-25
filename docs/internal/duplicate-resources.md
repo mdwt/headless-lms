@@ -35,7 +35,7 @@ POST /api/courses/:courseId/duplicate          body { title? }  → 201 Course
 POST /api/communities/:communityId/duplicate   body { title? }  → 201 Community
 ```
 
-- An action on the source, like `POST /api/communities/:communityId/publish` and `POST /api/events/:eventId/cancel`.
+- An action on the source, like `POST /api/comments/:commentId/approve` and `POST /api/events/:eventId/cancel`.
 - Everything content holds on the item is copied, in one transaction.
   - Course: the course, its settings and thumbnail, every module in order, every activity in order with its
     settings blob and asset links.
@@ -46,9 +46,9 @@ POST /api/communities/:communityId/duplicate   body { title? }  → 201 Communit
 - The title is the one given, or the original's with " (copy)". The slug comes from the title, with a number appended
   when it is taken.
 - The copy starts as a draft.
-- The copy emits every event a normal build emits (`course.created`, `module.created`, `activity.created`,
-  `community.created`, `community.space.created` and the `updated` events of the steps used), saved in the same
-  transaction.
+- The copy emits every event a normal build emits (`content.course.created`, `content.course.module.created`,
+  `content.course.activity.created`, the community and space `created` events and the `updated` events of the steps
+  used), saved in the same transaction.
 - The caller needs the type's read permission on the source and its write permission on the org, as for a create.
 - Enrollments, progress, members, posts, comments and messages belong to other contexts and are keyed by the
   original's id, so they are never read.
@@ -57,8 +57,9 @@ POST /api/communities/:communityId/duplicate   body { title? }  → 201 Communit
 
 The copy must not be a second place that knows how a course or a community is built. A rule changed in the normal
 API has to apply to the copy without a second edit. So the copy holds no rules: it reads the original and calls the
-existing content service methods (`createCourse`, `updateCourse`, `patchCourseSettings`, `createModule`,
-`saveActivity`, `createCommunity`, `createSpace`, `setSpaceTopics`, `addSpaceLink`, …) with the values it read.
+existing content service methods (`createCourse`, `updateCourse`, `createModule`, `createActivity`,
+`createCommunity`, `updateCommunity`, `createSpace`, `updateSpace`, `setSpaceTopics`, `addSpaceLink`, …) with the
+values it read.
 
 ## Why that does not work today
 
@@ -67,10 +68,11 @@ existing content service methods (`createCourse`, `updateCourse`, `patchCourseSe
    its own, so calling them one after another, or inside an outer `run`, gives separate transactions on separate
    connections. A failure halfway leaves a partial copy.
 2. **Reads outside the unit of work use the root connection.** The service methods also read through the plain
-   repository, such as the "is this file already attached" lookup in `updateCourse` and `saveActivity`
-   (`assertAttachable` in `packages/core/src/content/service.ts`). Inside an outer transaction those reads would not
-   see the uncommitted copy.
-3. **The file check refuses some callers.** `updateCourse`, `saveActivity` and `updateSpace` refuse a file that was
+   repository, such as the "is this file already attached" lookup in `updateCourse` and `createActivity`
+   (`assertAttachable` in `packages/core/src/content/service.ts`) and the module, activity and space each write loads
+   first. Inside an outer transaction those reads would not see the uncommitted copy. The lint rule
+   `api-design/no-pool-read-in-transaction` refuses such a read inside `uow.run` for this reason.
+3. **The file check refuses some callers.** `updateCourse`, `createActivity` and `updateSpace` refuse a file that was
    not uploaded for that item unless the caller holds `media:read`. The copy's files were uploaded for the original,
    so an author without `media:read` gets a 403 duplicating their own course.
 
@@ -83,6 +85,8 @@ Tracked in [#42](https://github.com/mdwt/headless-lms/issues/42).
   (`adapters/defaults/src/logging/request-context.ts`).
 - The repositories read through that same open transaction.
 - Core does not change. `UnitOfWork` keeps its one method.
+- `api-design/no-pool-read-in-transaction` accepts a service read inside `uow.run`, because that read then goes through
+  the open transaction.
 
 With that in place, duplicate is one service method per type:
 
@@ -90,14 +94,13 @@ With that in place, duplicate is one service method per type:
 duplicateCourse(id, input, actor)
   uow.run(() =>
     createCourse(…)
-    updateCourse(…)            thumbnail
-    patchCourseSettings(…)
+    updateCourse(…)            thumbnail and settings
     createModule(…)            per module
-    saveActivity(…)            per activity)
+    createActivity(…)          per activity)
 ```
 
-The route and the MCP tool each build the actor and call that method. The SDK operation is generated from the
-OpenAPI spec.
+The route and the MCP tool each build the actor, call that method and answer with the copy as the content query reads
+it afterwards. The SDK operation is generated from the OpenAPI spec.
 
 ## Open decision
 
@@ -108,8 +111,8 @@ already uses.
 
 - `createCourse` takes only title, description and category, and `createSpace` takes no images. The thumbnail,
   settings and space images go through the update and settings methods, as an admin sets them today.
-- `createModule` and `saveActivity` each return the course's full module list, so a large course lists its modules
-  once per step.
+- The repository's `createModule` and `saveActivity` each load the course's full module list, so a large course lists
+  its modules once per step.
 - Slugs are unique per org and a create returns 409 when one is taken (`slugify` in the content service).
 - The service methods sync public images after their unit of work. The copy is a draft, so there is nothing to
   publish.
