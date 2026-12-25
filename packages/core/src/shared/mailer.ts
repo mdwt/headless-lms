@@ -113,6 +113,7 @@ export class Mailer {
     params: EmailTemplateParams[K],
     orgId?: string,
     appId?: string,
+    options?: { idempotencyKey?: string },
   ): Promise<void> {
     const to = typeof recipient === 'string' ? recipient : recipient.email;
     const ctx = await this.context(recipient, orgId, appId);
@@ -128,6 +129,7 @@ export class Mailer {
       text: content.text,
       html: content.html,
       ...(ctx.organization ? { fromName: ctx.organization.name } : {}),
+      ...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
     });
   }
 

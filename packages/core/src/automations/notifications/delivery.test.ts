@@ -58,11 +58,13 @@ function build(options: {
   found?: { delivery: Delivery; notification: StoredNotification } | null;
   channel?: Partial<NotificationChannel> | null;
   failAppend?: boolean;
+  claim?: boolean;
 }) {
   const repo = {
     findDelivery: vi.fn(async () =>
       options.found === undefined ? { delivery: delivery(), notification } : options.found,
     ),
+    claimDelivery: vi.fn(async () => options.claim !== false),
     markDeliverySent: vi.fn(async () => {}),
     recordDeliveryError: vi.fn(async () => {}),
     markDeliveryFailed: vi.fn(async () => {}),
@@ -113,9 +115,11 @@ describe('NotificationDelivery', () => {
     const { repo, channel, task } = build({});
     await task.runDelivery(D, false);
     expect(channel?.recipient).toHaveBeenCalledWith('org_1', 'usr_sarah');
-    expect(channel?.deliver).toHaveBeenCalledWith(notification, {
-      devices: [device('dev_1'), device('dev_2')],
-    });
+    expect(channel?.deliver).toHaveBeenCalledWith(
+      notification,
+      { devices: [device('dev_1'), device('dev_2')] },
+      { idempotencyKey: 'ndl_1' },
+    );
     expect(repo.markDeliverySent).toHaveBeenCalledWith('org_1', 'ndl_1', expect.any(Date));
     expect(repo.markDeliveryFailed).not.toHaveBeenCalled();
   });
@@ -244,6 +248,55 @@ describe('NotificationDelivery', () => {
       ],
       ['automation.delivery.updated', { id: 'ndl_1', status: 'pending', lastError: 'apns 503' }],
     ]);
+  });
+
+  it('does not deliver again when the provider accepted and the status update threw', async () => {
+    let status: Delivery['status'] = 'pending';
+    let sentAttempts = 0;
+    const deliver = vi.fn(async () => ({ accepted: true, deadDeviceIds: [] as string[] }));
+    const { repo, channel, task } = build({
+      found: undefined,
+      channel: { deliver },
+    });
+    repo.findDelivery.mockImplementation(async () => ({
+      delivery: delivery({ status }),
+      notification,
+    }));
+    repo.claimDelivery.mockImplementation(async () => {
+      if (status !== 'pending') {
+        return false;
+      }
+      status = 'sending';
+      return true;
+    });
+    repo.markDeliverySent.mockImplementation(async () => {
+      sentAttempts += 1;
+      if (sentAttempts === 1) {
+        throw new Error('status write failed');
+      }
+      status = 'sent';
+    });
+
+    await expect(task.runDelivery(D, false)).rejects.toThrow('status write failed');
+    await task.runDelivery(D, false);
+
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledWith(
+      notification,
+      { devices: [device('dev_1'), device('dev_2')] },
+      { idempotencyKey: 'ndl_1' },
+    );
+    expect(channel?.deliver).toBe(deliver);
+    expect(status).toBe('sent');
+    expect(repo.markDeliverySent).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not deliver when another attempt already claimed the row', async () => {
+    const { repo, channel, task } = build({ claim: false });
+    await task.runDelivery(D, false);
+    expect(repo.claimDelivery).toHaveBeenCalledWith('org_1', 'ndl_1');
+    expect(channel?.deliver).not.toHaveBeenCalled();
+    expect(repo.markDeliverySent).not.toHaveBeenCalled();
   });
 
   it('fails the status write when its event cannot be saved', async () => {

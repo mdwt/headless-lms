@@ -341,7 +341,7 @@ module.exports = {
       rules: {
         "api-design/write-in-unit-of-work": [
           "error",
-          { allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] },
+          { allow: ["patchSettings", "bookmarkPost", "unbookmarkPost", "claimDelivery"] },
         ],
       },
     },

@@ -167,6 +167,7 @@ function fakeRepo(over?: Partial<AutomationsRepository>): AutomationsRepository 
     insertNotifications: vi.fn().mockResolvedValue(undefined),
     pendingDeliveriesForEvent: vi.fn().mockResolvedValue([]),
     findDelivery: vi.fn().mockResolvedValue(null),
+    claimDelivery: vi.fn().mockResolvedValue(true),
     markDeliverySent: vi.fn().mockResolvedValue(undefined),
     recordDeliveryError: vi.fn().mockResolvedValue(undefined),
     markDeliveryFailed: vi.fn().mockResolvedValue(undefined),
@@ -1599,6 +1600,24 @@ describe('AutomationsService.runAction deliverWebhook', () => {
   it('throws on a non-2xx response so the engine retries', async () => {
     const { svc } = buildWith(fakeWebhooks(500));
     await expect(svc.runAction(dispatch, 0)).rejects.toThrow(/responded 500/);
+  });
+
+  it('sends the same body id and webhook-id when a failed delivery is retried', async () => {
+    let attempts = 0;
+    const webhooks: WebhookSender = {
+      send: vi.fn(async () => {
+        attempts += 1;
+        return { status: attempts === 1 ? 500 : 204 };
+      }),
+    };
+    const { svc } = buildWith(webhooks);
+
+    await expect(svc.runAction(dispatch, 0)).rejects.toThrow(/responded 500/);
+    await svc.runAction(dispatch, 0);
+
+    const sent = vi.mocked(webhooks.send).mock.calls.map(([request]) => request);
+    expect(sent.map((request) => JSON.parse(request.body).id)).toEqual(['evt_1', 'evt_1']);
+    expect(sent.map((request) => request.headers['webhook-id'])).toEqual(['evt_1', 'evt_1']);
   });
 
   it('records an unreachable endpoint without the transport error', async () => {
