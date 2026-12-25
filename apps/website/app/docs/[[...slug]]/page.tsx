@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import { createRelativeLink } from "fumadocs-ui/mdx";
 import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
+import { findNeighbour } from "fumadocs-core/page-tree";
 import { source } from "@/lib/source";
 import { openapi } from "@/lib/openapi";
 import { OpenAPIPage } from "@/components/api-page";
@@ -40,6 +41,16 @@ function trailFor(slug: string[] = []) {
   return trail;
 }
 
+function footerItems(pageUrl: string) {
+  const { previous, next } = findNeighbour(source.getPageTree(), pageUrl);
+  const titled = (item: typeof next) =>
+    item && {
+      url: item.url,
+      name: source.getPageByHref(item.url)?.page.data.title ?? item.name,
+    };
+  return { previous: titled(previous), next: titled(next) };
+}
+
 export default async function Page(props: Props) {
   const params = await props.params;
   const page = source.getPage(params.slug);
@@ -50,7 +61,7 @@ export default async function Page(props: Props) {
   const MDX = page.data.body;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage toc={page.data.toc} full={page.data.full} footer={{ items: footerItems(page.url) }}>
       <script {...jsonLdProps(breadcrumbs(trailFor(params.slug)))} />
       <script
         {...jsonLdProps(
