@@ -1,5 +1,15 @@
 # @headless-lms/adapter-video-bunny
 
+## 0.1.2
+
+### Patch Changes
+
+- [#249](https://github.com/mdwt/headless-lms/pull/249) [`f20ed46`](https://github.com/mdwt/headless-lms/commit/f20ed46394f093f5054819cd3cfdd25d1fb04d3c) Thanks [@mdwt](https://github.com/mdwt)! - The npm pages of the video packages link to the new upload and provider change guides on headless-lms.dev.
+
+- Updated dependencies [[`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61), [`f20ed46`](https://github.com/mdwt/headless-lms/commit/f20ed46394f093f5054819cd3cfdd25d1fb04d3c)]:
+  - @headless-lms/core@0.23.0
+  - @headless-lms/video-upload@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes
