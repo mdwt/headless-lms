@@ -30,6 +30,15 @@ z.globalRegistry.add(jsonValueSchema, { id: 'JsonValue' });
 
 export const jsonRecordSchema = z.record(z.string(), jsonValueSchema);
 
+export function pageSchema<Row extends z.ZodType>(row: Row) {
+  return z.object({
+    rows: z.array(row),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+  });
+}
+
 /** Free-form JSON whose serialized form fits in `maxBytes` of UTF-8. */
 export function boundedJsonSchema(maxBytes: number) {
   return jsonValueSchema

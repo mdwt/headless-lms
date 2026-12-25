@@ -1,13 +1,26 @@
 ---
 title: Custom editor
-description: The contract a lesson content editor implements, and what the app hosting it does.
+metaTitle: Build a custom lesson editor for Headless LMS
+description: Replace the lesson editor with one of your own, by building the small set of parts the admin app and the student app expect from it.
 ---
 
-Lesson content is edited and rendered by a swappable editor. `@headless-lms/editor` defines the contract, and [Plate](/docs/plugins/content-plate) is the editor that ships. The backend stores a lesson's content without reading it, so everything that depends on the format goes through the contract.
+A lesson in Headless LMS is whatever your team writes in the lesson editor: text, images, videos, files. The editor that comes with it is [Plate](/docs/plugins/content-plate), which works like a block-based document. It isn't the only possibility. If your courses are built from something else, such as slides, quizzes of your own design or content that already exists in another format, you can put a different editor in its place.
 
-## The editor module
+This works because the API never looks inside a lesson. It stores the content as it was handed over and gives it back the same way. Everything that depends on the format, which is editing it, checking it and showing it to a learner, is done by the editor. The app around it only needs to know how to talk to the editor, and that agreement is what this page describes.
 
-An editor default-exports an `EditorModule`:
+Writing an editor is a job for a React developer, and most schools never need to. If you only want to use the editor that's included, read [Plate editor](/docs/plugins/content-plate). If you're building your own student frontend and want to show lessons in it, the last part of this page, on saving and rendering, is the part you need.
+
+By the end you'll know what an editor has to provide, what the app hosting it gives it in return, and where to register yours.
+
+## Two sides: the editor and its host
+
+Two pieces of code work together. The editor is your package. The host is the app the editor runs inside, which is the admin app when a lesson is being written and the student app, or your own frontend, when it is being shown.
+
+The host owns everything that touches the API: loading and saving the lesson, uploading files, opening the media library. The editor owns the content and its format. The contract between them is a set of TypeScript types in the `@headless-lms/editor` package, so an editor that doesn't fit fails to compile.
+
+## What an editor provides
+
+An editor package default-exports one object, an `EditorModule`. It bundles the component that edits, the component that displays, and a few functions the host calls.
 
 | Member             | What it is                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------------- |
@@ -18,58 +31,130 @@ An editor default-exports an `EditorModule`:
 | `slots`            | The host slots the editor fills: `toolbar`, `blocks`.                                         |
 | `meta`             | `{ type, version }` of the content format. Content in any other format is refused, not shown. |
 
-A config stores the asset id of each media node, never a URL. The URL comes from `assetUrls`, the map the API returns on each activity, keyed by asset id.
+`config` is the lesson's content in your editor's own format. Nothing outside the editor reads it.
 
-`assetIds` is how the API knows which files a lesson may serve. A lesson's `assetUrls` holds only the files its last save listed, and the file URL answers `404` for anything else, so an editor whose `assetIds` misses a media node publishes a lesson with broken media.
+### Files are stored by id, never by URL
 
-### Editor props
+A lesson usually shows files from the school's media library, and each of those files is called an asset. The rule for them is that a config stores the asset id of each media node and never a URL. Links to private files expire, so a URL saved inside a lesson would stop working.
 
-| Prop                               | What it is                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `initialConfig`                    | The stored content. `null` or invalid starts empty.                           |
-| `assetUrls`                        | URLs for the assets the initial content uses.                                 |
-| `onSave(config)`                   | Persists the content. The config carries asset ids, not URLs.                 |
-| `onChange(config)`                 | Called on every edit, for host-owned save buttons and dirty state.            |
-| `uploadFile(file, { onProgress })` | Host upload. Resolves `{ id, name, size, type, url }`.                        |
-| `pickAsset({ kind })`              | Host media library picker. Resolves the same shape, or `null` when cancelled. |
-| `slots`                            | DOM elements for the `toolbar` and `blocks` slots.                            |
+The URL comes in from outside instead, at the moment the lesson is edited or shown. The host builds a map called `assetUrls` from the `files` the API returns on each activity, and passes it to the editor. Its type is `AssetUrls`, a map from asset id to `AssetLink`:
 
-Store the `id` returned by `uploadFile` and `pickAsset` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned `url` shows the file during the editing session.
+```ts
+interface AssetLink {
+  url: string;
+  delivery: "file" | "hls";
+}
 
-### Media playback
+type AssetUrls = Readonly<Record<string, AssetLink>>;
+```
 
-`EditorMediaModule.MediaProvider` passes `MediaTracking` to the editor's media players: `onEvent` reports playback and `startPosition(assetId)` gives the resume point.
+`delivery` says how to play the link: `file` is the file itself, and `hls` is an HLS manifest, a playlist of small video segments that needs an HLS player. An editor's video player has to play both. See [Playback and downloads](/docs/video-hosting/playback#playback-and-delivery).
+
+### Why `assetIds` has to be complete
+
+`assetIds` is how the API knows which files a lesson may serve. A lesson's `files` holds only the files its last save listed, and the API returns no URL for any other file. So an editor whose `assetIds` misses a media node publishes a lesson with broken media, because the learner's app is never given a link for that file. An editor that embeds no host assets returns `[]`.
+
+## What the host gives the editor
+
+The host renders your `Editor` component and passes it these props. They are how the editor gets the stored content, saves changes, and asks the host for files.
+
+| Prop                                                      | What it is                                                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `initialConfig`                                           | The stored content. `null` or invalid starts empty.                           |
+| `assetUrls`                                               | Links for the assets the initial content uses, as `AssetUrls`.                |
+| `onSave(config)`                                          | Persists the content. The config carries asset ids, not links.                |
+| `onChange(config)`                                        | Called on every edit, for host-owned save buttons and dirty state.            |
+| `uploadFile(file, { kind, onProgress, onStage, signal })` | Host upload. Resolves an `UploadedEditorFile`.                                |
+| `pickAsset({ kind })`                                     | Host media library picker. Resolves the same shape, or `null` when cancelled. |
+| `slots`                                                   | DOM elements for the `toolbar` and `blocks` slots.                            |
+
+A slot is a place in the host's screen that the editor may fill, such as a toolbar across the top. A host that lays out the editing screen itself passes the DOM elements for them in `slots`, and the editor says which ones it fills in `EditorModule.slots`.
+
+### Uploading a file
+
+When an author adds a file, the editor calls `uploadFile` and waits. The host does the upload and resolves with an `UploadedEditorFile`, which is `{ id, name, size, type, url, delivery }`. `pickAsset` resolves with the same shape when the author chooses a file that is already in the library.
+
+Store the `id` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned `url` and `delivery` are for showing the file during the editing session only.
+
+`uploadFile` receives these options, which let the editor show progress and stop an upload:
+
+| Option       | What it is                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`       | The kind of block the file is for: `image`, `video`, `audio` or `file`.                                                                                                  |
+| `onProgress` | Called with the fraction of the bytes sent.                                                                                                                              |
+| `onStage`    | Called with `"uploading"` or `"processing"`, and the encoding percent when the host reports one. `"processing"` means the bytes are sent and the video is being encoded. |
+| `signal`     | An `AbortSignal`, optional. The editor aborts it when the author deletes the block that is uploading.                                                                    |
+
+A host passes `signal` on to its upload, such as the [`upload` of a video package](/docs/video-hosting/uploads#uploading-from-a-frontend), and rejects with the signal's reason. The editor shows nothing for an upload it stopped. The admin app then deletes the asset it registered, unless every byte was already sent, in which case the file stays in the library.
+
+### When an upload isn't ready yet
+
+Sometimes a file has arrived but can't be used yet, for example a video that is still being encoded. That isn't a failure, and the file doesn't have to be sent again. A host signals it by rejecting `uploadFile` with an `UploadNotReadyError`, an `Error` whose `code` says where the file is:
+
+| `code`               | What it means                                                                  |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `upload_processing`  | The file is in the host's library, and the host is still preparing it.         |
+| `upload_unconfirmed` | Every byte was sent, but the host could not confirm yet that the file arrived. |
+
+This is how a host throws one:
+
+```ts
+import type { UploadNotReadyError } from "@headless-lms/editor";
+
+throw Object.assign(new Error("The video is in the library and still processing."), {
+  code: "upload_processing" as const,
+}) satisfies UploadNotReadyError;
+```
+
+An editor shows the error's `message` and says that the file is in the library. It never asks for the file again, which would add a second copy. Any other error means that the upload failed: show its `message` and let the author choose the file again.
+
+### Reporting playback
+
+The student app records how far a learner got in a video and resumes from there. An editor's media players take part through `EditorMediaModule.MediaProvider`, which passes `MediaTracking` to them: `onEvent` reports playback, and `startPosition(assetId)` gives the resume point.
+
+## Register your editor
+
+Each app in the repository installs exactly one editor, in a file called `src/editor.config.tsx`. To swap editors, change that file to import your package, and add your package to the app's dependencies and to `transpilePackages` in its Next.js config. The file is typed as an `EditorModule`, so a module that doesn't satisfy the contract fails the build there.
+
+The student app has a second file beside it, `src/editor-media.config.ts`, for the `MediaProvider`. Change both when you swap.
+
+Existing lessons keep working as long as your module declares the format it can render in `meta`. Content in any other format is refused.
 
 ## What the host does
 
-### Saving
+This part is for the app around the editor. If you use the admin app and the student app as they are, it is already done. If you build your own frontend, these are the two things it has to do.
 
-Send the content and `assetIds(config)` together:
+### Save the content with its asset ids
+
+Send the content and `assetIds(config)` together, so the API learns which files the lesson uses at the same moment the content changes:
 
 ```ts
-import { Content } from "@headless-lms/sdk";
+import { Content, type JsonValueInput } from "@headless-lms/sdk";
 import editor from "./editor.config";
 
 await Content.updateActivity({
-  courseId,
-  moduleId,
   activityId,
   settings: {
-    ...settings,
-    content: { type: editor.meta.type, version: editor.meta.version, config },
+    content: { type: editor.meta.type, version: editor.meta.version, config } as JsonValueInput,
   },
   assetIds: editor.assetIds(config),
 });
 ```
 
-A save without `assetIds` keeps the lesson's current list, so send it whenever the content changes. Every id must be a ready file in the organization's media library; anything else is refused with a `409` naming the ids.
+The API replaces only the settings keys sent, so the save leaves the activity's other settings as they are. A save without `assetIds` keeps the lesson's current list, so send it whenever the content changes.
 
-### Rendering
+Every id must be a ready file in the organization's media library. Anything else is refused with a `409` naming the ids. A file the course does not already use must have been uploaded for the course, or the caller needs `media:read`. Otherwise the save is refused with a `403`.
 
-Pass the activity's `assetUrls` to the `Renderer`, for learners and for previews in the admin app alike:
+### Render the content with fresh links
+
+Build `assetUrls` from the activity's `files`, read with [`getActivity`](/docs/api/content/getActivity), and pass it to the `Renderer`. Do this for learners and for previews in the admin app alike.
 
 ```tsx
-<Renderer config={activity.settings.content.config} assetUrls={activity.assetUrls} />
+const assetUrls = Object.fromEntries(
+  activity.files.map((file) => [file.assetId, { url: file.url, delivery: file.delivery }]),
+);
+
+<Renderer config={content.config} assetUrls={assetUrls} />;
 ```
 
-Each URL is stable and checks access on every request. See [Building a frontend](/docs/building-a-frontend#files) for the rules and the cookie setup.
+Each URL is signed, by object storage or by the video host, and expires. Read the activity again for fresh ones. See [Building a frontend](/docs/building-a-frontend#files) for who gets each URL.

@@ -21,7 +21,7 @@ export function Toolbar(params: DashboardParams) {
   const [, startTransition] = useTransition();
 
   const go = (patch: Partial<DashboardParams>) => {
-    const next = { ...view, ...patch };
+    const next = { ...view, ...patch, page: "layout" in patch ? view.page : 1 };
     startTransition(() => {
       setView(next);
       router.push(dashboardHref(next), { scroll: false });
@@ -41,11 +41,11 @@ export function Toolbar(params: DashboardParams) {
       />
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-[7px] text-[13px] text-ink-3">
-          <span>Sort</span>
+          <span className="max-sm:sr-only">Sort</span>
           <select
             value={view.sort}
             onChange={(e) => go({ sort: e.target.value as SortValue })}
-            className="cursor-pointer rounded-[9px] border border-line bg-surface px-3 py-[7px] text-[13px] text-ink-btn"
+            className="cursor-pointer rounded-[9px] border border-line bg-surface px-3 py-[7px] text-[13px] text-ink-btn max-sm:text-base pointer-coarse:text-base"
           >
             <option value="recent">Recently accessed</option>
             <option value="progress">Progress</option>

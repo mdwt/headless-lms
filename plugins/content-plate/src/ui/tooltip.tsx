@@ -64,7 +64,11 @@ export function withTooltip<T extends ElementType>(Component: T) {
   }: TooltipProps<T>) {
     const isMounted = useMounted();
 
-    const component = <Component {...(props as ComponentProps<T>)} />;
+    const named =
+      typeof tooltip === "string" && !(props as { "aria-label"?: string })["aria-label"]
+        ? { ...props, "aria-label": tooltip }
+        : props;
+    const component = <Component {...(named as ComponentProps<T>)} />;
 
     if (tooltip && isMounted) {
       return (

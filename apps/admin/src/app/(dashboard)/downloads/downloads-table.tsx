@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Download, ListParams } from "@/lib/api/types";
 
@@ -80,10 +81,15 @@ function DownloadsTableInner({
       startTransition(async () => {
         applyOptimistic({ id: download.id, status: next });
         try {
-          await setDownloadPublishedAction(download.id, next);
+          const refusal = await setDownloadPublishedAction(download.id, next);
+          if (refusal) {
+            toast.error("Couldn't update status", { description: refusal.refused });
+            return;
+          }
           toast.success(next === "published" ? "Download published" : "Moved to draft");
         } catch (e) {
-          toast.error("Couldn't update status", { description: (e as Error).message });
+          unstable_rethrow(e);
+          toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
     },
@@ -95,11 +101,16 @@ function DownloadsTableInner({
     const download = toDelete;
     startTransition(async () => {
       try {
-        await deleteDownloadAction(download.id);
+        const refusal = await deleteDownloadAction(download.id);
+        if (refusal) {
+          toast.error("Couldn't delete download", { description: refusal.refused });
+          return;
+        }
         toast.success("Download deleted");
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't delete download", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete download", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
@@ -180,7 +191,8 @@ function DownloadsTableInner({
           toDelete ? (
             <>
               This permanently deletes{" "}
-              <span className="font-medium text-ink">{toDelete.title}</span>, along with its files.
+              <span className="font-medium text-ink">{toDelete.title}</span>. Everyone with access
+              to it, directly or through a bundle, loses it. Its files stay in the media library.
               This can&apos;t be undone.
             </>
           ) : null

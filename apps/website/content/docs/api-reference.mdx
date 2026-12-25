@@ -1,39 +1,66 @@
 ---
 title: API & SDK
-description: How the API, OpenAPI spec, and typed SDK relate.
+metaTitle: Headless LMS API and TypeScript SDK, first call and errors
+description: How to call the Headless LMS API from your own code with the typed SDK, and how to read the errors it sends back when a request is refused.
 ---
 
-Every route validates its request and response against shared Zod schemas. Those schemas produce an OpenAPI spec, and the typed SDK is generated from that spec — so the API, docs, and client never drift.
+Everything the admin app and the student app do, they do by calling the API. The same API is open to your own code, so a website, a mobile app or a script on a server can read courses, grant access or post in a community in exactly the way the ready-made apps do.
 
-Browse every endpoint in the [API reference](/docs/api), generated from the same spec. A running API also serves its own interactive reference at `/docs`.
+You can call the API directly over HTTP from any language. If you write TypeScript or JavaScript, there is also an SDK, a small library that wraps each API call in a function and knows the shape of what goes in and what comes back. Your editor can then complete field names for you and catch a mistake before the code runs.
 
-## Using the SDK
+The SDK isn't written by hand. It is generated from the same description of the API that this documentation's [API reference](/docs/api) is generated from, so the three always agree. This page shows how to install the SDK and make a first call, and then how errors look, which is the same whether you use the SDK or plain HTTP.
 
-The generated SDK mirrors these routes with full type safety, including request payloads and response shapes. Point it at an API origin once at startup with `configureSdk`, then call the service for the area you want — `Organizations`, `Content`, `Progress`, `Discussion`, `Assets`, `Reporting`, `Entitlements`, `Automations`, `Integrations`. A failed request throws rather than resolving to `undefined`.
+## What you need
+
+You need a running API and its address. If you don't have one yet, [Quick start](/docs/quick-start) shows how to start one.
+
+You also need a way to prove who is calling. A frontend uses the session of the person who signed in, which [Building a frontend](/docs/building-a-frontend) covers. A server or a script uses an [API key](/docs/api-keys).
+
+## Install the SDK
+
+The SDK is published to npm as `@headless-lms/sdk`. Add it to your project with your package manager:
+
+```bash
+npm install @headless-lms/sdk
+```
+
+## Make a first call
+
+The SDK needs to know where your API is. You tell it once, when your app starts, by calling `configureSdk` with the API's origin as `baseUrl`. After that you call the service for the area you want. The example below points the SDK at an API and reads one person from the organization.
 
 ```ts title="usage.ts"
-import { configureSdk, Organizations } from "@headless-lms/sdk";
+import { configureSdk, People } from "@headless-lms/sdk";
 
 configureSdk({ baseUrl });
 
-const student = await Organizations.getStudent({ id: studentId });
+const person = await People.getPerson({ orgUserId });
 ```
 
-## Errors
+Path, query and body parameters are passed flat in the first argument, as `orgUserId` is here. An optional second argument takes options for that one request, such as extra headers.
 
-Every response that is not a success carries the same envelope: an `error` code a client can branch on and a `message` a person can read. The message is written for the screen, never a stack trace or an internal code.
+There is one service for each area of the API, with the same names as the sections of the [API reference](/docs/api): `Organizations`, `Roles`, `People`, `Access`, `Apps`, `Content`, `Communities`, `Events`, `Posts`, `Chats`, `Discussion`, `Entitlements`, `Progress`, `Profile`, `Notifications`, `Reporting`, `Assets`, `Automations`, `Integrations` and `Platform`. Every function is fully typed, including its request payload and the shape of its response.
 
-| Status | `error`             | When                                                                                                                   |
-| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation`        | The body, query or path failed its schema. `issues` lists each problem with its `path`, such as `body.topics[1].name`. |
-| 400    | `invalid_body`      | The body is not valid JSON.                                                                                            |
-| 400    | `invalid_invite`    | The invitation token is unknown or expired.                                                                            |
-| 401    | `unauthorized`      | No session, or a session with no active organization.                                                                  |
-| 403    | `forbidden`         | Signed in, but not allowed to do this.                                                                                 |
-| 404    | `not_found`         | The route or the record does not exist in this organization.                                                           |
-| 409    | `conflict`          | The request breaks a rule of the current state, such as a duplicate name.                                              |
-| 413    | `payload_too_large` | The body is over the size limit.                                                                                       |
-| 500    | `internal_error`    | Something failed on the server. `requestId` matches the server log line.                                               |
+### What `configureSdk` accepts
+
+`configureSdk` takes three settings, and only the first is required.
+
+| Option        | What it does                                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl`     | The API's origin, such as `https://api.example.com` or `http://localhost:8000`.                                                                                                         |
+| `credentials` | Whether the browser sends the session cookie with each request. It defaults to `"include"`, which sends it.                                                                             |
+| `onError`     | A function that turns a failed request into the error your app wants to throw. It receives the parsed response body and the `Response`, which is absent when the request never got one. |
+
+### When a call fails
+
+A failed request throws. It never resolves to `undefined`, so you don't check the result of each call. A successful call resolves to the response body.
+
+Without `onError`, what is thrown is the raw response body, which is the error envelope described below and not an `Error` object. Pass `onError` if you'd like your own error class with the status on it.
+
+## Read an error
+
+Every response that is not a success carries the same envelope: an `error` code that your code can branch on, and a `message` that a person can read. The message is written for the screen, so it is never a stack trace or an internal code.
+
+This is what a refused request looks like when a field fails validation. `issues` lists each problem with the `path` of the field it is about.
 
 ```json title="400 validation"
 {
@@ -43,4 +70,38 @@ Every response that is not a success carries the same envelope: an `error` code 
 }
 ```
 
-Each operation in the reference lists the statuses it can return. Every request is logged with its id, status and duration, and every refused request is logged with the code and message it was given, so a `requestId` from a response finds the matching line.
+### Error codes
+
+The table lists every general code, with the HTTP status it comes with and when you'll see it.
+
+| Status | `error`                  | When                                                                                                                                                                                |
+| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `validation`             | The body, query or path failed its schema. `issues` lists each problem with its `path`, such as `body.topics[1].name`.                                                              |
+| 400    | `invalid_body`           | The body is empty or not valid JSON.                                                                                                                                                |
+| 400    | `invalid_input`          | The input breaks a rule that holds whatever the current state, such as an event that ends before it starts.                                                                         |
+| 400    | `bad_request`            | The path is not a valid URL, a path parameter is longer than 100 characters, or the request could not be processed.                                                                 |
+| 400    | `invalid_invite`         | The invitation token is unknown or expired.                                                                                                                                         |
+| 401    | `unauthorized`           | No session or API key, a key that is not valid, a session with no active organization, or a session for another organization.                                                       |
+| 403    | `forbidden`              | Signed in, but not allowed to do this.                                                                                                                                              |
+| 404    | `not_found`              | The route or the record does not exist in this organization.                                                                                                                        |
+| 409    | `conflict`, or a reason  | The request breaks a rule of the current state, such as a duplicate name. Some operations send a specific reason instead of `conflict`, such as `domain_taken`; each lists its own. |
+| 413    | `payload_too_large`      | The body is over the size limit.                                                                                                                                                    |
+| 415    | `unsupported_media_type` | The body is not sent as `application/json`.                                                                                                                                         |
+| 422    | `unprocessable`          | The body passed its schema but its values do not, such as a change to a locked notification channel. `issues` lists each problem.                                                   |
+| 429    | `too_many_requests`      | Over a rate limit.                                                                                                                                                                  |
+| 500    | `internal_error`         | Something failed on the server. `requestId` matches the server log line.                                                                                                            |
+| 503    | `unavailable`            | A part the request needs is not running, such as live chat.                                                                                                                         |
+
+The integration and automation operations add their own codes, listed on each: `unknown_integration`, `invalid_config`, `invalid_trigger` and `reserved_action` (400), `already_connected` and `kind_mismatch` (409), and `action_failed` (502) when an integration does not respond as expected.
+
+Each operation in the [API reference](/docs/api) lists the statuses it can return.
+
+### Find a failed request in the logs
+
+Every request is logged with its id, status and duration, and every refused request is logged with the code and message it was given. So a `requestId` from a response finds the matching line in the API's log.
+
+## How the API, the spec and the SDK stay in step
+
+Every route validates its request and its response against shared Zod schemas. Zod is a library for describing the shape of data. Those schemas produce an OpenAPI spec, a standard file that describes every endpoint, and the typed SDK is generated from that spec. Because all three come from one source, the API, the docs and the client never drift.
+
+You can browse every endpoint in the [API reference](/docs/api), which is generated from the same spec. A running API also serves its own interactive reference at `/docs`.

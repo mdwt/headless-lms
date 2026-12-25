@@ -1,26 +1,85 @@
 ---
-title: Slack
-description: Post domain events to a Slack channel with the Slack plugin.
+title: Slack plugin
+navTitle: Slack
+metaTitle: Slack plugin for Headless LMS, post school events to Slack
+description: Post your school's events, such as a new enrollment, to a Slack channel from your own code, with the Slack plugin.
 ---
 
-`@headless-lms/plugin-slack` posts domain events — entitlement grants, updates, expiries — to a Slack channel, formatted per event type.
+If your team works in Slack, the Slack plugin gives your school a way to post there. A typical message is about a person being given access to a course: it appears in the channel you chose and says who enrolled and in what. There are messages for access that is changed, removed or runs out as well.
+
+It is useful for a small team that wants to see enrollments arrive without opening the admin app, or for a support channel that should know when someone's access has expired. Messages about access are laid out for reading. Any other kind of event can be posted too, in a plainer form.
+
+The plugin knows how to write and post the messages. Deciding when to post one is up to you: a small piece of code of your own calls the plugin when something worth telling has happened.
+
+Setting it up has two halves. In Slack, you create a small app of your own that is allowed to post messages, and copy its token. In Headless LMS, you connect the integration with that token and name the channel. This page goes through both, then shows how your code posts a message.
+
+## What you need
+
+You need a Slack workspace where you're allowed to create and install apps.
+
+The Slack plugin has to be loaded by your installation. The API in the repository already loads it. In your own project, see [Add the plugin to your own project](/docs/plugins/slack#add-the-plugin-to-your-own-project) first.
+
+In Headless LMS you need to be allowed to manage integrations for your organization.
+
+## Create a Slack app
+
+Slack lets outside software post through an app that you create in your workspace. The app gets a bot token, a secret that Headless LMS uses to post as the app.
+
+1. Create a Slack app at [api.slack.com/apps](https://api.slack.com/apps).
+2. Under **OAuth & Permissions**, add the bot scopes `chat:write` (post) and `channels:read` (list). A scope is a permission the app asks your workspace for.
+3. Install the app to your workspace and copy the Bot User OAuth Token (`xoxb-…`).
+
+## Connect Slack to your school
+
+In the admin app, open **Settings → Integrations** and choose **Connect** next to Slack. The form asks for two things: the secret `botToken`, which is the token you copied, and the config `defaultChannel`, the channel to post to when an action doesn't name one, such as `#general`.
+
+Headless LMS checks the token with Slack when you connect, and refuses the connection if Slack doesn't accept it.
+
+Then invite the bot to that channel in Slack, for example with `/invite`. The bot can only post to a channel it is a member of.
+
+You can also connect through the API with [`connectIntegration`](/docs/api/integrations/connectIntegration), sending the same secret and config.
+
+## Post a message
+
+Connecting Slack doesn't post anything yet. Your own code posts a message by calling the endpoint [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction) with an [API key](/docs/api-keys) that is allowed to change integrations. A common place for that code is the program that receives your [webhooks](/docs/webhooks), because that is where you hear that something happened.
+
+The message is built from what you send, in the field `body`. For an event about access, that is the event's type and the details to show: the person's name and email, the title of the content, and when access was granted.
+
+```bash
+curl -X POST https://<your-api-host>/api/integrations/slack/actions/postToChannel \
+  -H "x-api-key: $LMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "input": {
+      "body": {
+        "type": "entitlement.created",
+        "entitlement": {
+          "firstName": "Ada",
+          "lastName": "Lovelace",
+          "studentEmail": "ada@example.com",
+          "content": { "id": "c1", "type": "course", "title": "Calculus 101" },
+          "grantedAt": "2026-01-15T09:00:00Z"
+        }
+      }
+    }
+  }'
+```
+
+The events that Headless LMS delivers to a webhook carry the ids of the person and the content and not their names, so your code looks those up first. To post to another channel than the default one, add `channel` next to `body`.
+
+## Add the plugin to your own project
+
+The repository's API loads the plugin through the plugin folder convention described in [How plugins work](/docs/plugins): `apps/api/src/plugins/slack/index.ts` re-exports the default export of `@headless-lms/plugin-slack`.
+
+In your own installation, install `@headless-lms/plugin-slack` and add a `slack/` folder to your plugins directory that does the same.
 
 ## Actions
 
-| Action          | What it does                                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `postToChannel` | Posts a domain event to a channel. `entitlement.*` events get rich Block Kit formatting; unknown types post generically. The channel falls back to the connection's `defaultChannel`. |
-| `listChannels`  | Lists public channels (for channel pickers), paginated.                                                                                                                               |
+An action is one thing an integration can do. The Slack plugin has two, and your code runs them with [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction).
 
-Formatted events: `entitlement.created`, `entitlement.updated`, `entitlement.deleted`, `entitlement.expired`. Course grants read "enrolled"; other content types read "granted access to".
+| Action          | What it does                                                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postToChannel` | Posts a domain event to a channel. The formatted events below get rich Block Kit formatting; every other type posts generically. The channel falls back to the connection's `defaultChannel`. |
+| `listChannels`  | Lists public channels (for channel pickers), paginated.                                                                                                                                       |
 
-## Setup
-
-1. Create a Slack app at [api.slack.com/apps](https://api.slack.com/apps).
-2. Under **OAuth & Permissions**, add the bot scopes `chat:write` (post) and `channels:read` (list).
-3. Install the app to your workspace and copy the Bot User OAuth Token (`xoxb-…`).
-4. Connect the integration with the secret `botToken` and config `defaultChannel`, and invite the bot to that channel.
-
-## Wiring
-
-The reference installation loads it through the plugin folder convention: `apps/api/src/plugins/slack/index.ts` re-exports this package's default export. In your own installation, add a `slack/` folder to your plugins directory that does the same.
+The formatted events are `entitlement.created`, `entitlement.updated`, `entitlement.deleted` and `entitlement.expired`. An entitlement is a person's access to a piece of content. For a course the message reads "enrolled", and for other content types it reads "granted access to".

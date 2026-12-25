@@ -9,7 +9,7 @@ import {
   communityModerators,
   excerpt,
   MESSAGE_BATCH_MS,
-  MESSAGE_EXCERPT,
+  messageExcerpt,
   POST_EXCERPT,
   previousStatusOf,
   roleGain,
@@ -186,6 +186,9 @@ export const COMMUNITY_DERIVATIONS: {
         return undefined;
       }
       const post = parsed.data.data;
+      if (post.orgUserId === null) {
+        return [];
+      }
       const space = await deps.mail.space(event.orgId, post.spaceId);
       if (!space) {
         return undefined;
@@ -206,7 +209,7 @@ export const COMMUNITY_DERIVATIONS: {
         return undefined;
       }
       const post = parsed.data.data;
-      if (post.removedBy === post.orgUserId) {
+      if (post.orgUserId === null || post.removedBy === post.orgUserId) {
         return [];
       }
       const space = await deps.mail.space(event.orgId, post.spaceId);
@@ -238,7 +241,7 @@ export const COMMUNITY_DERIVATIONS: {
       }
       const followers = await deps.mail.followerIds(event.orgId, comment.postId);
       const ids = [...new Set([...followers, post.orgUserId])].filter(
-        (id) => id !== comment.orgUserId,
+        (id): id is string => id !== null && id !== comment.orgUserId,
       );
       const openers = await deps.mail.spaceOpenersAmong(event.orgId, post.spaceId, ids);
       return address(deps, event, event.orgId, openers, {
@@ -267,7 +270,7 @@ export const COMMUNITY_DERIVATIONS: {
       if (!parent || !post || !comment.communityId) {
         return parent && post ? [] : undefined;
       }
-      if (parent.orgUserId === comment.orgUserId) {
+      if (parent.orgUserId === null || parent.orgUserId === comment.orgUserId) {
         return [];
       }
       const openers = await deps.mail.spaceOpenersAmong(event.orgId, post.spaceId, [
@@ -294,7 +297,7 @@ export const COMMUNITY_DERIVATIONS: {
       if (!comment.postId || !comment.communityId) {
         return [];
       }
-      if (comment.removedBy === comment.orgUserId) {
+      if (comment.orgUserId === null || comment.removedBy === comment.orgUserId) {
         return [];
       }
       const post = await deps.mail.post(event.orgId, comment.postId);
@@ -417,11 +420,13 @@ export const COMMUNITY_DERIVATIONS: {
         return [];
       }
       const space = await deps.mail.space(event.orgId, member.spaceId);
-      if (!space) {
+      const communityName = await communityTitle(deps, event.orgId, member.communityId);
+      if (!space || communityName === null) {
         return undefined;
       }
       const actor = actorOf(event);
       return address(deps, event, event.orgId, [member.orgUserId], {
+        communityName,
         spaceName: space.name,
         inviterName: actor ? await deps.mail.displayName(event.orgId, actor) : 'A member',
         spaceId: member.spaceId,
@@ -452,7 +457,7 @@ export const COMMUNITY_DERIVATIONS: {
         senderName: chat.createdBy
           ? await deps.mail.displayName(event.orgId, chat.createdBy)
           : 'A member',
-        excerpt: excerpt(body ?? '', MESSAGE_EXCERPT),
+        excerpt: messageExcerpt(body ?? ''),
         chatId: chat.id,
         communityId: chat.communityId,
       });
@@ -492,12 +497,13 @@ export const COMMUNITY_DERIVATIONS: {
           continue;
         }
         if (
-          await deps.mail.pairBlocked(
+          message.orgUserId !== null &&
+          (await deps.mail.pairBlocked(
             event.orgId,
             chat.communityId,
             message.orgUserId,
             participant.orgUserId,
-          )
+          ))
         ) {
           continue;
         }
@@ -511,7 +517,7 @@ export const COMMUNITY_DERIVATIONS: {
       return address(deps, event, event.orgId, members, {
         senderName: await deps.mail.displayName(event.orgId, message.orgUserId),
         chatTitle: title,
-        excerpt: excerpt(message.body, MESSAGE_EXCERPT),
+        excerpt: messageExcerpt(message.body),
         chatId: message.chatId,
         communityId: message.communityId,
       });

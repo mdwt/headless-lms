@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ConflictError } from "@headless-lms/core/shared/errors";
 import { DrizzleUnitOfWork } from "./unit-of-work.js";
-import { DbQueryError } from "./repositories/pg-errors.js";
+import { DbQueryError } from "./sql/pg-errors.js";
 import { DrizzleOutboxAppender } from "./repositories/outbox.js";
 import type { Tx } from "./client.js";
 
@@ -76,7 +76,7 @@ describe("DrizzleUnitOfWork", () => {
       params: ["owner-1"],
       cause: Object.assign(new Error("violates foreign key constraint"), {
         code: "23503",
-        constraint: "organizations_owner_id_users_id_fk",
+        constraint: "organizations_created_by_users_id_fk",
       }),
     });
     const thrown = await uow
@@ -94,7 +94,7 @@ describe("DrizzleUnitOfWork", () => {
     expect(dbError.message).not.toContain("owner-1");
     expect(dbError.pg).toEqual({
       code: "23503",
-      constraint: "organizations_owner_id_users_id_fk",
+      constraint: "organizations_created_by_users_id_fk",
     });
   });
 

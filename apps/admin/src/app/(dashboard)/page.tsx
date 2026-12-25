@@ -29,7 +29,7 @@ export default async function OverviewPage({
       enrollments={enrollments}
       range={range.key}
       canCreateCourse={permissions.has("courses:write")}
-      canSeeAccess={permissions.has("access:read")}
+      canSeeAccess={permissions.has("access:read") && permissions.has("people:read")}
       canSeeEvents={permissions.anywhere("events:read")}
       manages={permissions.manages}
     />

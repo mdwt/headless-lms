@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronLeft } from "lucide-react";
 
 import { CourseStatusBadge } from "@/components/status-badge";
@@ -13,7 +13,7 @@ export function CourseHeader({ course }: { course: Course }) {
     <div className="flex flex-col gap-5">
       <Link
         href="/courses"
-        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 pointer-coarse:-my-3 pointer-coarse:py-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronLeft className="size-4" />
         Courses

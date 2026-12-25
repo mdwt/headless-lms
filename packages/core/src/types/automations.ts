@@ -5,10 +5,17 @@ export type {
   Automation,
   AutomationAction,
   AutomationActionResult,
+  AutomationDetail,
   AutomationKind,
+  AutomationListItem,
   AutomationRun,
+  AutomationRunDetail,
+  AutomationRunEvent,
+  AutomationRunListItem,
+  AutomationRunSort,
   AutomationRunsQuery,
   AutomationRunStatus,
+  AutomationSort,
   AutomationsQuery,
   AutomationTrigger,
   AvailableAction,
@@ -20,8 +27,11 @@ export type {
   DeliverWebhookInput,
   UpdateAutomationInput,
   UpdateWebhookInput,
-  Webhook,
+  WebhookDetail,
+  WebhookListItem,
   WebhookSecret,
+  WebhookSort,
+  WebhooksQuery,
 } from './schemas/automations.js';
 
 export interface AutomationDispatch {
@@ -54,6 +64,16 @@ export interface DeliveryExecutor {
   runDelivery(d: DeliveryDispatch, lastAttempt: boolean): Promise<void>;
 }
 
+export interface EngineCallback {
+  headers: Record<string, string | undefined>;
+  rawBody: Buffer;
+}
+
+export interface EngineCallbackReply {
+  status: number;
+  body: AsyncIterable<string>;
+}
+
 export interface AutomationEngine {
   register(executor: AutomationExecutor): void;
   registerDeliveries(executor: DeliveryExecutor): void;
@@ -62,6 +82,7 @@ export interface AutomationEngine {
   start(): Promise<void>;
   stop(): Promise<void>;
   syncSchedules?(): Promise<void>;
+  handleCallback?(callback: EngineCallback): Promise<EngineCallbackReply>;
 }
 
 export interface WebhookRequest {

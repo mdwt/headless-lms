@@ -350,7 +350,7 @@ export class PostgresPubSub implements PubSub {
       try {
         subscriber.handler(message);
       } catch (error) {
-        this.logger.error("pubsub handler failed", { channel, error: (error as Error).message });
+        this.logger.error("pubsub handler failed", { channel, error: describeError(error) });
       }
     }
   }

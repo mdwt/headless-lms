@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, isBlank } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { BundleRow, ListParams } from "@/lib/api/types";
 
 import { bundlesColumns } from "./bundles-columns";
 import { BundleFormDialog } from "./_components/bundle-form-dialog";
-import type { LiteContent } from "./_components/content-multi-select";
 import { deleteBundleAction } from "./actions";
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
@@ -28,12 +28,10 @@ function BundlesTableInner({
   rows,
   total,
   params,
-  content,
 }: {
   rows: BundleRow[];
   total: number;
   params: ListParams;
-  content: LiteContent[];
 }) {
   const router = useRouter();
   const permissions = usePermissions();
@@ -70,11 +68,16 @@ function BundlesTableInner({
     const bundle = toDelete;
     startTransition(async () => {
       try {
-        await deleteBundleAction(bundle.id);
+        const refusal = await deleteBundleAction(bundle.id);
+        if (refusal) {
+          toast.error("Couldn't delete bundle", { description: refusal.refused });
+          return;
+        }
         toast.success("Bundle deleted");
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't delete bundle", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete bundle", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
@@ -131,12 +134,7 @@ function BundlesTableInner({
       />
 
       {/* Opened only via gated triggers (create button / Edit menu item). */}
-      <BundleFormDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        bundle={editing}
-        content={content}
-      />
+      <BundleFormDialog open={dialogOpen} onOpenChange={setDialogOpen} bundle={editing} />
 
       <ConfirmDialog
         open={toDelete !== null}
@@ -147,8 +145,9 @@ function BundlesTableInner({
         description={
           toDelete ? (
             <>
-              This permanently deletes <span className="font-medium text-ink">{toDelete.name}</span>
-              . The content it contains is not affected.
+              This permanently deletes <span className="font-medium text-ink">{toDelete.name}</span>{" "}
+              and the grants made to it, so everyone with access through it loses that access. The
+              content it contains is kept. This can&apos;t be undone.
             </>
           ) : null
         }
@@ -161,12 +160,7 @@ function BundlesTableInner({
   );
 }
 
-export function BundlesTable(props: {
-  rows: BundleRow[];
-  total: number;
-  params: ListParams;
-  content: LiteContent[];
-}) {
+export function BundlesTable(props: { rows: BundleRow[]; total: number; params: ListParams }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.
   return (
     <Suspense fallback={null}>

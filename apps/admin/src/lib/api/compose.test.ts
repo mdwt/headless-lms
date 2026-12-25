@@ -1,29 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { activityPublished, contentTypeOf, entitlementStatusOf } from "./compose";
-import type { EntitlementGrant } from "./types";
-
-const NOW = new Date("2026-06-01T00:00:00.000Z");
-
-function grant(over: Partial<EntitlementGrant>): EntitlementGrant {
-  return { status: "active", expiresAt: null, ...over } as EntitlementGrant;
-}
-
-describe("entitlementStatusOf", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("reads a grant as expired at its expiry and active strictly before", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-    expect(entitlementStatusOf(grant({ expiresAt: NOW.toISOString() }))).toBe("expired");
-    expect(
-      entitlementStatusOf(grant({ expiresAt: new Date(NOW.getTime() + 1).toISOString() })),
-    ).toBe("active");
-    expect(entitlementStatusOf(grant({ status: "revoked", expiresAt: null }))).toBe("revoked");
-  });
-});
+import {
+  activityAssetUrls,
+  activityPublished,
+  contentTypeOf,
+  grantTargetOf,
+  grantTargetValue,
+} from "./compose";
+import type { Activity } from "./types";
 
 describe("contentTypeOf", () => {
   it("reads a content id's type off its prefix", () => {
@@ -41,5 +25,33 @@ describe("activityPublished", () => {
     expect(activityPublished({})).toBe(true);
     expect(activityPublished({ published: true })).toBe(true);
     expect(activityPublished({ published: false })).toBe(false);
+  });
+});
+
+describe("grantTargetValue and grantTargetOf", () => {
+  it("round-trips a content item and a bundle into the grant's target", () => {
+    expect(grantTargetOf(grantTargetValue({ id: "crs_1", type: "course" }))).toEqual({
+      contentId: "crs_1",
+      bundleId: null,
+    });
+    expect(grantTargetOf(grantTargetValue({ id: "bun_1", type: "bundle" }))).toEqual({
+      contentId: null,
+      bundleId: "bun_1",
+    });
+  });
+});
+
+describe("activityAssetUrls", () => {
+  it("maps each file to its url and delivery", () => {
+    const files = [
+      { assetId: "ast_video", url: "https://files.test/video.m3u8", delivery: "hls" },
+      { assetId: "ast_slides", url: "https://files.test/slides", delivery: "file" },
+    ] as Activity["files"];
+
+    expect(activityAssetUrls({ files })).toEqual({
+      ast_video: { url: "https://files.test/video.m3u8", delivery: "hls" },
+      ast_slides: { url: "https://files.test/slides", delivery: "file" },
+    });
+    expect(activityAssetUrls({ files: [] })).toEqual({});
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +12,7 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Community } from "@/lib/api/types";
 
 import { updateCommunityAction } from "../../../../actions";
@@ -41,13 +43,18 @@ export function CommunityBasicsForm({ community }: { community: Community }) {
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateCommunityAction(community.id, {
+        const saved = await updateCommunityAction(community.id, {
           title: values.title,
           description: values.description ?? "",
         });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

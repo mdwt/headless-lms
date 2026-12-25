@@ -4,8 +4,7 @@
   "pages": [
     "createOrganization",
     "updateOrganization",
-    "transferOwnership",
-    "getMemberOrg",
-    "getMemberViewer"
+    "getOrganization",
+    "transferOwnership"
   ]
 }

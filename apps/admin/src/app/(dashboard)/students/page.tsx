@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
+import { MEMBER_ROLE_KEY } from "@/lib/org-roles";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { StudentsTable } from "./students-table";
@@ -16,11 +17,10 @@ export default async function StudentsPage({
     initialSort: [{ id: "lastActiveAt", desc: true }],
   });
 
-  const [{ rows, total }, roles, titles] = await Promise.all([
-    serverApi.listStudents(params),
+  const [{ rows, total }, roles] = await Promise.all([
+    serverApi.listPeople(params, { orgRole: MEMBER_ROLE_KEY }),
     permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),
-    serverApi.contentTitles(permissions),
   ]);
 
-  return <StudentsTable rows={rows} total={total} params={params} roles={roles} titles={titles} />;
+  return <StudentsTable rows={rows} total={total} params={params} roles={roles} />;
 }

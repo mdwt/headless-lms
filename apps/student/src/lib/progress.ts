@@ -1,11 +1,27 @@
 // Derived progress — never stored, always computed (handoff "Derived progress").
+import type { CourseProgress } from "./api/types";
 import type { Completion, Course, Lesson, LessonStatus } from "./types";
 
 export function lessonStatus(completion: Completion, lessonId: string): LessonStatus {
   return completion[lessonId] ?? "not-started";
 }
 
-/** Flattened lesson list across modules, in module/lesson order. */
+/** The API's per-activity statuses as a lookup by activity id. */
+export function completionOf(progress: CourseProgress | null): Completion {
+  return Object.fromEntries(
+    (progress?.activities ?? []).map((activity) => [activity.activityId, activity.status]),
+  );
+}
+
+/** The position the player last reported per activity, for the ones that have one. */
+export function positionsOf(progress: CourseProgress | null): Record<string, unknown> {
+  return Object.fromEntries(
+    (progress?.activities ?? []).flatMap((activity) =>
+      activity.position === null ? [] : [[activity.activityId, activity.position]],
+    ),
+  );
+}
+
 export function flattenLessons(course: Course): Lesson[] {
   return course.modules.flatMap((m) => m.lessons);
 }
@@ -19,23 +35,13 @@ export function completedCount(course: Course, completion: Completion): number {
     .length;
 }
 
-export function inProgressCount(course: Course, completion: Completion): number {
-  return flattenLessons(course).filter((l) => lessonStatus(completion, l.id) === "in-progress")
-    .length;
-}
-
-/** round(100 * (completed + 0.5*inProgress) / total) — in-progress counts as half. */
-export function percentOf(done: number, inProgress: number, total: number): number {
+export function percentOf(done: number, total: number): number {
   if (total === 0) return 0;
-  return Math.round((100 * (done + 0.5 * inProgress)) / total);
+  return Math.round((100 * Math.min(done, total)) / total);
 }
 
 export function coursePercent(course: Course, completion: Completion): number {
-  return percentOf(
-    completedCount(course, completion),
-    inProgressCount(course, completion),
-    totalLessons(course),
-  );
+  return percentOf(completedCount(course, completion), totalLessons(course));
 }
 
 export function moduleCounts(
@@ -86,4 +92,14 @@ export function adjacentLesson(course: Course, lessonId: string, dir: 1 | -1): L
   const idx = flat.findIndex((l) => l.id === lessonId);
   if (idx === -1) return undefined;
   return flat[idx + dir];
+}
+
+export function isNextLessonLocked(
+  course: Course,
+  lessonId: string,
+  completion: Completion,
+  enabled: boolean,
+): boolean {
+  const next = adjacentLesson(course, lessonId, 1);
+  return next !== undefined && isLessonLocked(course, next.id, completion, lessonId, enabled);
 }

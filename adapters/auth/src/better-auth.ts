@@ -11,9 +11,16 @@ import type {
 } from "@headless-lms/core/types";
 import type { IncomingHttpHeaders } from "node:http";
 import { fromNodeHeaders } from "better-auth/node";
-import { APIError, betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
+import {
+  APIError,
+  betterAuth,
+  type BetterAuthOptions,
+  type BetterAuthPlugin,
+  type GenericEndpointContext,
+} from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
-import type { CreateAuthOptions } from "./types.js";
+import { webOrigin } from "@headless-lms/core/shared/network";
+import type { AppDomains, CreateAuthOptions, SessionUse } from "./types.js";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import * as authSchema from "@headless-lms/adapter-db/schema/better-auth";
 import { prefixId } from "@headless-lms/core/shared/id";
@@ -32,7 +39,9 @@ import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { apiKey } from "@better-auth/api-key";
+import { getIP } from "@better-auth/core/utils/ip";
 import { and, count, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { ac, OWNER_MEMBERSHIP, PARTICIPANT_MEMBERSHIP, roles } from "./access.js";
 import {
   accessTokenAuthorization,
@@ -62,6 +71,7 @@ import {
   ORG_CLAIM,
   type SessionAdmin,
 } from "@headless-lms/core/identity";
+import { authLog } from "./auth-log.js";
 
 const JWT_ALG = "EdDSA";
 
@@ -90,13 +100,12 @@ const OAUTH_CLIENT_WRITES = new Set([
 
 const CALLBACK_PARAMS = ["callbackURL", "errorCallbackURL", "newUserCallbackURL"];
 
-function webOrigin(value: string | null): string | null {
-  if (!value || !URL.canParse(value)) {
-    return null;
-  }
-  const url = new URL(value);
-  return url.protocol === "https:" || url.protocol === "http:" ? url.origin : null;
-}
+const SESSION_READS = [
+  "/api/auth/get-session",
+  "/api/auth/list-sessions",
+  "/api/auth/organization/",
+];
+const SET_ACTIVE = "/api/auth/organization/set-active";
 
 function callbackOrigins(url: string): string[] {
   if (!URL.canParse(url)) {
@@ -108,9 +117,46 @@ function callbackOrigins(url: string): string[] {
   );
 }
 
-function requestOrigins(request: Request): string[] {
-  const page = webOrigin(request.headers.get("origin") || request.headers.get("referer"));
-  return [...new Set([...(page ? [page] : []), ...callbackOrigins(request.url)])];
+function pageOrigin(headers: Headers): string | null {
+  return webOrigin(headers.get("origin")) ?? webOrigin(headers.get("referer"));
+}
+
+function requestDomains(headers: Headers, url: string): string[] {
+  const page = pageOrigin(headers);
+  return [...new Set([...callbackOrigins(url), ...(page ? [page] : [])])];
+}
+
+function decidingDomains(headers: Headers, url?: string): string[] {
+  const returned = url ? callbackOrigins(url) : [];
+  if (returned.length > 0) {
+    return [...new Set(returned)];
+  }
+  const page = pageOrigin(headers);
+  return page ? [page] : [];
+}
+
+function sessionDomains(ctx: GenericEndpointContext | null): string[] {
+  const headers = ctx?.request?.headers ?? ctx?.headers;
+  return headers ? decidingDomains(headers, ctx?.request?.url) : [];
+}
+
+function within(origin: string, cookieDomain: string): boolean {
+  const host = new URL(origin).hostname.toLowerCase();
+  const parent = cookieDomain.replace(/^\./, "").toLowerCase();
+  return host === parent || host.endsWith(`.${parent}`);
+}
+
+function hostOnlyCookies(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.delete("set-cookie");
+  for (const cookie of response.headers.getSetCookie()) {
+    headers.append("set-cookie", cookie.replace(/;\s*domain=[^;]*/i, ""));
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function activeOrgOf(session: unknown): string | null {
@@ -124,6 +170,34 @@ async function memberOrgIds(db: CreateAuthOptions["db"], userId: string): Promis
     .from(authSchema.member)
     .where(eq(authSchema.member.userId, userId));
   return rows.map((row) => row.organizationId);
+}
+
+function driverError(err: unknown): unknown {
+  const cause = (err as { cause?: unknown } | null)?.cause;
+  return cause instanceof Error && typeof (cause as { code?: unknown }).code === "string"
+    ? cause
+    : err;
+}
+
+function surfacingDriverErrors(
+  factory: ReturnType<typeof drizzleAdapter>,
+): ReturnType<typeof drizzleAdapter> {
+  return (options) => {
+    const adapter = factory(options);
+    const surfaced: Record<string, unknown> = { ...adapter };
+    for (const [key, value] of Object.entries(adapter)) {
+      if (typeof value === "function") {
+        surfaced[key] = async (...args: unknown[]) => {
+          try {
+            return await (value as (...a: unknown[]) => Promise<unknown>).apply(adapter, args);
+          } catch (err) {
+            throw driverError(err);
+          }
+        };
+      }
+    }
+    return surfaced as typeof adapter;
+  };
 }
 
 function mcpOAuthPlugins(opts: CreateAuthOptions): BetterAuthPlugin[] {
@@ -176,60 +250,51 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       );
     };
 
-  const orgHosts = opts.orgHosts;
-  const orgHostsOf = async (request: Request | undefined): Promise<string[]> => {
-    if (!orgHosts || !request) {
+  const appDomains = opts.appDomains;
+  const appDomainsOf = async (request: Request | undefined): Promise<string[]> => {
+    if (!appDomains || !request) {
       return [];
     }
     const trusted: string[] = [];
-    for (const origin of requestOrigins(request)) {
-      if (!opts.trustedOrigins.includes(origin) && (await orgHosts.has(origin))) {
+    for (const origin of requestDomains(request.headers, request.url)) {
+      if (!opts.trustedOrigins.includes(origin) && (await appDomains.has(origin))) {
         trusted.push(origin);
       }
     }
     return trusted;
   };
-  const linkAllowed = async (email: string, url: string): Promise<boolean> => {
-    if (!orgHosts) {
-      return true;
+  const written = async (
+    email: string,
+    link: string,
+  ): Promise<{ url: string; domains: string[] } | null> => {
+    const returnTo = webOrigin(new URL(link).searchParams.get("callbackURL"));
+    const domains = returnTo ? [returnTo] : [];
+    if (!appDomains) {
+      return { url: link, domains };
     }
-    for (const origin of callbackOrigins(url)) {
-      if (opts.trustedOrigins.includes(origin) || !(await orgHosts.has(origin))) {
-        continue;
-      }
-      if (!(await orgHosts.hasFor(email, origin))) {
-        opts.logger.warn("auth link not sent: its host is not one of the person's organizations", {
-          origin,
-        });
-        return false;
-      }
+    const decided = await appDomains.linkDomain(email, returnTo, callbackOrigins(link));
+    if (decided.refused) {
+      return null;
     }
-    return true;
+    if (!decided.domain) {
+      return { url: link, domains };
+    }
+    const { pathname, search } = new URL(link);
+    return { url: `${decided.domain}${pathname}${search}`, domains };
   };
 
   return {
     baseURL: opts.baseUrl,
     secret: opts.secret,
-    trustedOrigins: orgHosts
-      ? async (request?: Request) => [...opts.trustedOrigins, ...(await orgHostsOf(request))]
+    trustedOrigins: appDomains
+      ? async (request?: Request) => [...opts.trustedOrigins, ...(await appDomainsOf(request))]
       : opts.trustedOrigins,
     logger: {
-      log: (level, message, ...args) => {
-        const [first] = args;
-        opts.logger[level](
-          message,
-          first instanceof Error ? { err: first } : args.length > 0 ? { details: args } : undefined,
-        );
-      },
+      log: authLog(opts.logger),
     },
     session: {
-      // Signed short-lived cookie cache: avoids a Postgres session lookup on
-      // every request. The BFF verifies the session per request (each API call
-      // + every SSR getSession), so without this each one is a DB round-trip.
-      // The cache holds for maxAge; sign-out / expiry still invalidate it.
       cookieCache: {
-        enabled: true,
-        maxAge: 5 * 60,
+        enabled: false,
       },
     },
     advanced: {
@@ -240,6 +305,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       database: {
         // Prefixed, KSUID-bodied ids for every better-auth table (usr_, org_, …).
         generateId: () => prefixId("id"),
+        joins: true,
       },
       // Cross-subdomain shared session cookie for admin/api/web on one parent
       // domain (e.g. `.example.com` in prod). Without a domain the cookie is
@@ -256,29 +322,36 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
         httpOnly: true,
       },
     },
-    database: drizzleAdapter(opts.db, {
-      provider: "pg",
-      schema: authSchema,
-    }),
+    database: surfacingDriverErrors(
+      drizzleAdapter(drizzle(opts.db.$client, { schema: authSchema }), {
+        provider: "pg",
+        schema: authSchema,
+      }),
+    ),
     emailAndPassword: {
       enabled: true,
       // Detached so send time can't reveal which emails have accounts, and a failed notice can't fail the reset.
-      sendResetPassword: detached("sendResetPassword", async (data, request) => {
-        if (await linkAllowed(data.user.email, data.url)) {
-          await sendResetPassword(data, request);
+      sendResetPassword: detached("sendResetPassword", async (data) => {
+        const link = await written(data.user.email, data.url);
+        if (link) {
+          await sendResetPassword({ ...data, url: link.url }, { domains: link.domains });
         }
       }),
-      onPasswordReset: detached("onPasswordReset", onPasswordReset),
+      onPasswordReset: detached("onPasswordReset", async (data, request?: Request) => {
+        const page = request ? pageOrigin(request.headers) : null;
+        await onPasswordReset(data, { domains: page ? [page] : [] });
+      }),
       revokeSessionsOnPasswordReset: true,
     },
     plugins: [
       magicLink({
         disableSignUp: true,
-        sendMagicLink: async (data, ctx) => {
-          if (await linkAllowed(data.email, data.url)) {
-            await sendMagicLink(data, ctx);
+        sendMagicLink: detached("sendMagicLink", async (data) => {
+          const link = await written(data.email, data.url);
+          if (link) {
+            await sendMagicLink({ ...data, url: link.url }, { domains: link.domains });
           }
-        },
+        }),
       }),
       organization({
         ac,
@@ -339,7 +412,9 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       },
       session: {
         create: {
-          before: beforeCreateSession,
+          before: beforeCreateSession
+            ? (session, ctx) => beforeCreateSession(session, { domains: sessionDomains(ctx) })
+            : undefined,
         },
       },
     },
@@ -412,6 +487,8 @@ export class BetterAuth
   protected logger: Logger;
   protected mcp: CreateAuthOptions["mcp"];
   protected issuer: string;
+  protected cookieDomain: string | undefined;
+  protected appDomains: AppDomains | undefined;
   protected jwksCacheKey = {};
 
   constructor(opts: CreateAuthOptions, auth?: Auth) {
@@ -420,6 +497,8 @@ export class BetterAuth
     this.logger = opts.logger;
     this.mcp = opts.mcp;
     this.issuer = `${opts.baseUrl.replace(/\/+$/, "")}/api/auth`;
+    this.cookieDomain = opts.cookieDomain;
+    this.appDomains = opts.appDomains;
   }
 
   protected get pluginApi(): PluginApi {
@@ -427,7 +506,49 @@ export class BetterAuth
   }
 
   async handler(request: Request): Promise<Response> {
-    return this.auth.handler(request);
+    const response = await this.auth.handler(request);
+    if (response.headers.getSetCookie().length === 0) {
+      return response;
+    }
+    return (await this.outsideCookieDomain(request)) ? hostOnlyCookies(response) : response;
+  }
+
+  private async outsideCookieDomain(request: Request): Promise<boolean> {
+    if (!this.cookieDomain || !this.appDomains) {
+      return false;
+    }
+    try {
+      for (const domain of decidingDomains(request.headers, request.url)) {
+        if (within(domain, this.cookieDomain)) {
+          return false;
+        }
+        if (await this.appDomains.has(domain)) {
+          return true;
+        }
+      }
+    } catch (err) {
+      this.logger.error("could not tell whether the request is from an app's domain", { err });
+    }
+    return false;
+  }
+
+  sessionUse(method: string, url: string, body: unknown): SessionUse | null {
+    const { pathname } = new URL(url, this.issuer);
+    if (method === "GET" && SESSION_READS.some((path) => pathname.startsWith(path))) {
+      return { kind: "read" };
+    }
+    if (method === "POST" && pathname === SET_ACTIVE) {
+      const sent = (typeof body === "object" && body !== null ? body : {}) as {
+        organizationId?: string | null;
+        organizationSlug?: string;
+      };
+      return { kind: "switch", to: { id: sent.organizationId, slug: sent.organizationSlug } };
+    }
+    return null;
+  }
+
+  clientIp(headers: IncomingHttpHeaders): string | null {
+    return getIP(fromNodeHeaders(headers), this.auth.options);
   }
 
   async authorizationServerMetadata(request: Request): Promise<Response> {
@@ -590,7 +711,7 @@ export class BetterAuth
     await ctx.adapter.delete({ model: "apikey", where: [{ field: "id", value: keyId }] });
   }
 
-  async listApps(orgId: string, userExternalId: string): Promise<ConnectedApp[]> {
+  async listConnectedApps(orgId: string, userExternalId: string): Promise<ConnectedApp[]> {
     if (!this.mcp.oauthEnabled) {
       return [];
     }
@@ -623,9 +744,9 @@ export class BetterAuth
     );
   }
 
-  async revokeApp(orgId: string, userExternalId: string, clientId: string): Promise<void> {
+  async revokeConnectedApp(orgId: string, userExternalId: string, clientId: string): Promise<void> {
     if (!this.mcp.oauthEnabled) {
-      return;
+      throw new NotFoundError("Connected app", clientId);
     }
     const ctx = await this.auth.$context;
     const where = [
@@ -633,6 +754,10 @@ export class BetterAuth
       { field: "userId", value: userExternalId },
       { field: "referenceId", value: orgId },
     ];
+    const consent = await ctx.adapter.findOne({ model: "oauthConsent", where });
+    if (!consent) {
+      throw new NotFoundError("Connected app", clientId);
+    }
     await ctx.adapter.deleteMany({ model: "oauthAccessToken", where });
     await ctx.adapter.deleteMany({ model: "oauthRefreshToken", where });
     await ctx.adapter.deleteMany({ model: "oauthConsent", where });
@@ -681,9 +806,6 @@ export class BetterAuth
     };
   }
 
-  /** Stamps the org onto the caller's session row. The 5-minute cookie cache
-   *  still holds the pre-stamp session, so callers refresh it client-side with
-   *  `getSession({ disableCookieCache: true })`. */
   async stampActiveOrganization(headers: AuthHeaders, orgId: string): Promise<boolean> {
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const token = (session?.session as { token?: string } | undefined)?.token;
@@ -693,6 +815,11 @@ export class BetterAuth
     const ctx = await this.auth.$context;
     await ctx.internalAdapter.updateSession(token, { activeOrganizationId: orgId });
     return true;
+  }
+
+  async confirmEmail(authUserId: string): Promise<void> {
+    const ctx = await this.auth.$context;
+    await ctx.internalAdapter.updateUser(authUserId, { emailVerified: true });
   }
 
   async createOrganization(

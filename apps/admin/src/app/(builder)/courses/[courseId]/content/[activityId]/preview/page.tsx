@@ -1,13 +1,14 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowLeft } from "lucide-react";
 
 import editorModule from "@/editor.config";
 import { ForbiddenView } from "@/components/full-page-states";
 import { Button } from "@/components/ui/button";
+import { activityAssetUrls } from "@/lib/api/compose";
 import type { ActivitySettings } from "@/lib/api/types";
 import { formatContentType } from "@/lib/format";
 
-import { loadActivity, panelFromParam } from "../load-activity";
+import { loadLesson, panelFromParam } from "../load-activity";
 
 export default async function ActivityPreviewPage({
   params,
@@ -18,9 +19,9 @@ export default async function ActivityPreviewPage({
 }) {
   const [{ courseId, activityId }, { panel }] = await Promise.all([params, searchParams]);
 
-  const loaded = await loadActivity(courseId, activityId);
-  if (!loaded) return <ForbiddenView description="You don't have access to manage this course." />;
-  const { activity } = loaded;
+  const activity = await loadLesson(courseId, activityId);
+  if (!activity)
+    return <ForbiddenView description="You don't have access to manage this course." />;
 
   const settings = (activity.settings ?? {}) as ActivitySettings;
   const title = settings.title?.trim() || "Untitled activity";
@@ -41,7 +42,7 @@ export default async function ActivityPreviewPage({
         <p className="min-w-0 flex-1 truncate text-sm text-ink-3">Preview of the saved version</p>
       </header>
 
-      <main className="flex-1 px-3 py-6 sm:px-6 sm:py-8">
+      <main className="flex-1 px-3 pt-6 pb-[calc(1.5rem+var(--upload-tray-room,0px))] sm:px-6 sm:pt-8 sm:pb-[calc(2rem+var(--upload-tray-room,0px))]">
         <article className="mx-auto flex w-full max-w-4xl flex-col gap-6 rounded-card bg-surface px-5 py-8 shadow-card ring-1 ring-ink/5 sm:px-16 sm:py-12">
           <h1 className="text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
             {title}
@@ -54,7 +55,7 @@ export default async function ActivityPreviewPage({
               editor renders <code>{formatContentType(meta)}</code>. It can&apos;t be displayed.
             </p>
           ) : (
-            <Renderer config={stored.config} assetUrls={activity.assetUrls} />
+            <Renderer config={stored.config} assetUrls={activityAssetUrls(activity)} />
           )}
         </article>
       </main>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 import { createDownloadAction, updateDownloadAction } from "../actions";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { Download } from "@/lib/api/types";
 
 const schema = z.object({
@@ -51,20 +54,11 @@ export function DownloadFormDialog({
     },
   });
 
-  // Re-seed the form whenever the sheet opens (for the active download or a
-  // blank create). Key on the stable `download?.id`, NOT the whole `download`
-  // object — a list revalidation while the sheet is open streams a new
-  // `download` reference with identical data, and depending on it would wipe
-  // in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    reset({
-      title: download?.title ?? "",
-      category: download?.category ?? "",
-      description: download?.description ?? "",
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, download?.id]);
+  useResetOnOpen(open, download?.id, reset, () => ({
+    title: download?.title ?? "",
+    category: download?.category ?? "",
+    description: download?.description ?? "",
+  }));
 
   const onSubmit = handleSubmit((values) => {
     const input = {
@@ -74,13 +68,22 @@ export function DownloadFormDialog({
     };
     startTransition(async () => {
       try {
-        if (isEdit && download) await updateDownloadAction(download.id, input);
-        else await createDownloadAction(input);
+        const saved =
+          isEdit && download
+            ? await updateDownloadAction(download.id, input)
+            : await createDownloadAction(input);
+        if (isRefusal(saved)) {
+          toast.error(isEdit ? "Couldn't Save" : "Couldn't create download", {
+            description: saved.refused,
+          });
+          return;
+        }
         toast.success(isEdit ? "Changes saved" : "Download created");
         onOpenChange(false);
       } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't Save" : "Couldn't create download", {
-          description: (e as Error).message,
+          description: UNREACHABLE,
         });
       }
     });

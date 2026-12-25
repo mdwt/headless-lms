@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CommunityNotificationCategories } from './notification-categories.js';
-import { SettingsService, type SettingsRepository } from '../shared/settings.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js';
 import type { NotificationCategory, NotificationTypeDeclaration } from '../types/index.js';
 import { actorWith } from '../organizations/index.js';
@@ -36,24 +35,22 @@ const DEFAULT: NotificationCategory[] = [
 
 function harness(configured = ['inApp', 'email']) {
   const rows = new Map<string, Record<string, unknown>>();
-  const repo: SettingsRepository = {
-    find: async (orgId, scopeId, namespace) => {
-      const value = rows.get(`${orgId}:${namespace}:${scopeId}`);
-      return value ? [{ namespace: namespace ?? '', scopeId, value }] : [];
-    },
-    patch: async (orgId, namespace, scopeId, patch) => {
-      const key = `${orgId}:${namespace}:${scopeId}`;
-      const value = { ...(rows.get(key) ?? {}), ...(patch as Record<string, unknown>) };
+  const settings = {
+    findSettings: async (orgId: string, scopeId: string) =>
+      rows.get(`${orgId}:content:${scopeId}`) ?? null,
+    patchSettings: async (orgId: string, scopeId: string, patch: Record<string, unknown>) => {
+      const key = `${orgId}:content:${scopeId}`;
+      const value = { ...(rows.get(key) ?? {}), ...patch };
       rows.set(key, value);
-      return { namespace, scopeId, value };
+      return value;
     },
   };
   const service = new CommunityNotificationCategories({
-    communities: {
+    repo: {
       findCommunityById: async (_orgId, id) =>
         id === 'cmy_1' ? ({ id: 'cmy_1' } as Community) : null,
+      ...settings,
     },
-    settings: new SettingsService(repo),
     types: {
       list: () => DECLARATIONS,
       get: (type) => DECLARATIONS.find((declaration) => declaration.type === type),
@@ -77,13 +74,13 @@ describe('community notification categories', () => {
       categories: DEFAULT,
       source: 'default',
     });
-    expect(service.defaults(ADMIN)).toEqual(DEFAULT);
   });
 
   it('stores a whole valid list in the community settings and serves it from then on', async () => {
     const { service, rows } = harness();
     rows.set('org_1:content:cmy_1', { dm: { mode: 'members' } });
-    await expect(service.replace('cmy_1', [replies], ADMIN)).resolves.toEqual({
+    await service.replace('cmy_1', [replies], ADMIN);
+    await expect(service.get('cmy_1', ADMIN)).resolves.toEqual({
       categories: [replies],
       source: 'stored',
     });
@@ -142,7 +139,8 @@ describe('community notification categories', () => {
       categories: [{ ...replies, channels: { inApp: on } }],
       source: 'stored',
     });
-    await expect(service.replace('cmy_1', read.categories, ADMIN)).resolves.toEqual(read);
+    await service.replace('cmy_1', read.categories, ADMIN);
+    await expect(service.get('cmy_1', ADMIN)).resolves.toEqual(read);
   });
 
   it('stores and serves channels inApp, email, push, then the rest', async () => {
@@ -156,8 +154,7 @@ describe('community notification categories', () => {
         inApp: { default: true, locked: false },
       },
     };
-    const saved = await service.replace('cmy_1', [shuffled], ADMIN);
-    expect(Object.keys(saved.categories[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);
+    await service.replace('cmy_1', [shuffled], ADMIN);
     const stored = rows.get('org_1:content:cmy_1')!
       .notificationCategories as NotificationCategory[];
     expect(Object.keys(stored[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);
@@ -177,12 +174,11 @@ describe('community notification categories', () => {
 describe('community notification categories permissions', () => {
   const editor = actorWith({ orgId: 'org_1', content: { cmy_1: ['communities:write'] } });
 
-  it('lets an editor of one community read, replace, reset and see the defaults', async () => {
+  it('lets an editor of one community read, replace and reset', async () => {
     const { service } = harness();
     await expect(service.get('cmy_1', editor)).resolves.toMatchObject({ source: 'default' });
     await service.replace('cmy_1', DEFAULT, editor);
     await service.reset('cmy_1', editor);
-    expect(service.defaults(editor)).toEqual(DEFAULT);
   });
 
   it('refuses another community, and everything to an actor who holds nothing', async () => {
@@ -194,6 +190,5 @@ describe('community notification categories permissions', () => {
     await expect(service.get('cmy_1', nobody)).rejects.toThrow(ForbiddenError);
     await expect(service.replace('cmy_1', DEFAULT, nobody)).rejects.toThrow(ForbiddenError);
     await expect(service.reset('cmy_1', nobody)).rejects.toThrow(ForbiddenError);
-    expect(() => service.defaults(nobody)).toThrow(ForbiddenError);
   });
 });

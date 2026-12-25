@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/ui/link";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -26,6 +26,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -68,12 +69,18 @@ export function SpaceList({
     setSpaces(next);
     startTransition(async () => {
       try {
-        await reorderSpacesAction(
+        const saved = await reorderSpacesAction(
           communityId,
           next.map((s) => s.id),
         );
-      } catch (err) {
-        toast.error("Couldn't reorder spaces", { description: (err as Error).message });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't reorder spaces", { description: saved.refused });
+          router.refresh();
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't reorder spaces", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -168,7 +175,7 @@ function SpaceRow({
         <button
           type="button"
           aria-label={`Reorder ${space.name}`}
-          className="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-md text-ink-4 outline-none hover:bg-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring/40 active:cursor-grabbing"
+          className="grid size-7 shrink-0 cursor-grab pointer-coarse:size-11 touch-none place-items-center rounded-md text-ink-4 outline-none hover:bg-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring/40 active:cursor-grabbing"
           {...attributes}
           {...listeners}
         >
@@ -196,9 +203,9 @@ function SpaceRow({
                 {space.capacity} {space.capacity === 1 ? "seat" : "seats"}
               </Badge>
             )}
-            {space.settings.requireReview && <Badge variant="warning">Posts reviewed</Badge>}
-            {!space.settings.comments && <Badge variant="neutral">Comments off</Badge>}
-            {!space.settings.reactions && <Badge variant="neutral">Reactions off</Badge>}
+            {space.settings?.requireReview && <Badge variant="warning">Posts reviewed</Badge>}
+            {space.settings?.comments === false && <Badge variant="neutral">Comments off</Badge>}
+            {space.settings?.reactions === false && <Badge variant="neutral">Reactions off</Badge>}
             {space.topics.length > 0 && (
               <Badge variant="outline" className="tabular-nums">
                 {space.topics.length} {space.topics.length === 1 ? "topic" : "topics"}

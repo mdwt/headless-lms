@@ -12,6 +12,7 @@ import {
   flattenLessons,
   isCourseCompleted,
   isLessonLocked,
+  isNextLessonLocked,
   lessonStatus,
   moduleOfLesson,
   totalLessons,
@@ -218,13 +219,16 @@ export function CoursePlayer({
   const goNext = useCallback(
     (fromComplete: boolean) => {
       const nxt = adjacentLesson(course, curLessonId, 1);
+      if (!fromComplete && isNextLessonLocked(course, curLessonId, completion, sequentialLocking)) {
+        return;
+      }
       if (nxt) {
         goToLesson(nxt.id);
       } else if (fromComplete) {
         showToast("Course complete — nicely done");
       }
     },
-    [course, curLessonId, goToLesson, showToast],
+    [course, curLessonId, completion, sequentialLocking, goToLesson, showToast],
   );
 
   const goPrev = useCallback(() => {
@@ -327,7 +331,10 @@ export function CoursePlayer({
                 </div>
               )}
               <editorMedia.MediaProvider onEvent={onMediaEvent} startPosition={startPosition}>
-                <ContentArea node={curLesson ? renderedContent[curLessonId] : null} />
+                <ContentArea
+                  key={curLessonId}
+                  node={curLesson ? renderedContent[curLessonId] : null}
+                />
               </editorMedia.MediaProvider>
               {curLessonId && (
                 <DiscussionPanel
@@ -342,9 +349,11 @@ export function CoursePlayer({
             <FooterNav
               isCompleted={isCompleted}
               prevDisabled={curIdx <= 0}
-              nextDisabled={curIdx >= flat.length - 1}
+              nextDisabled={isNextLessonLocked(course, curLessonId, completion, sequentialLocking)}
+              isLast={curIdx >= flat.length - 1}
               onPrev={goPrev}
               onNext={() => goNext(false)}
+              onFinish={onBack}
               onMarkComplete={markComplete}
             />
           </main>

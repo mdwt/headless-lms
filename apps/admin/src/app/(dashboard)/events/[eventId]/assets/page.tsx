@@ -7,15 +7,12 @@ export default async function EventAssetsTab({ params }: { params: Promise<{ eve
   const { eventId } = await params;
   const { permissions } = await requirePermission("events:read", eventId);
 
-  const [event, assets] = await Promise.all([
-    serverApi.getEvent(eventId),
-    serverApi.listEventAssets(eventId),
-  ]);
+  const event = await serverApi.getEvent(eventId);
 
   return (
     <EventFilesPanel
       eventId={eventId}
-      assets={assets}
+      assets={event.files}
       canEdit={permissions.has("events:write", eventId) && event.status !== "canceled"}
     />
   );

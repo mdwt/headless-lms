@@ -1,25 +1,30 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { useRef, useState, useTransition, type MouseEvent } from "react";
+import Link from "@/components/ui/link";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { CalendarPlus, ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { EventStatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { EventItem } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
+import { isPlainClick, saveFile } from "@/lib/save-file";
 
 import {
   cancelEventAction,
   deleteEventAndRedirectAction,
+  eventCalendarAction,
   setEventPublishedAction,
 } from "../../actions";
 import { formatEventDate, hasEnded } from "../../_lib/event-time";
 import { EventTabsNav } from "./event-tabs-nav";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 function goingText(attendees: number, capacity: number | null): string {
   if (capacity !== null) return `${formatNumber(attendees)} of ${formatNumber(capacity)} going`;
@@ -55,14 +60,42 @@ export function EventHeader({
   const canRun = permissions.has("events:write", event.id) && !canceled;
   const canDelete = permissions.has("events:delete", event.id);
 
+  const isReadingCalendar = useRef(false);
+
+  async function onCalendarClick(click: MouseEvent) {
+    if (!isPlainClick(click)) return;
+    click.preventDefault();
+    if (isReadingCalendar.current) return;
+    isReadingCalendar.current = true;
+    try {
+      const calendar = await eventCalendarAction(event.id);
+      if (isRefusal(calendar)) {
+        toast.error("Couldn't download the calendar file", { description: calendar.refused });
+        return;
+      }
+      saveFile(`${event.id}.ics`, new Blob([calendar.text], { type: "text/calendar" }));
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't download the calendar file", { description: UNREACHABLE });
+    } finally {
+      isReadingCalendar.current = false;
+    }
+  }
+
   function onTogglePublish() {
     const next = event.status === "published" ? "draft" : "published";
     startTransition(async () => {
       try {
-        await setEventPublishedAction(event.id, next);
+        const refusal = await setEventPublishedAction(event.id, next);
+        if (refusal) {
+          toast.error("Couldn't update status", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success(next === "published" ? "Event published" : "Moved to draft");
       } catch (e) {
-        toast.error("Couldn't update status", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -71,11 +104,17 @@ export function EventHeader({
   function onCancel() {
     startTransition(async () => {
       try {
-        await cancelEventAction(event.id);
+        const refusal = await cancelEventAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't cancel event", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
         toast.success("Event canceled");
         setConfirming(null);
       } catch (e) {
-        toast.error("Couldn't cancel event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't cancel event", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -84,9 +123,14 @@ export function EventHeader({
   function onDelete() {
     startTransition(async () => {
       try {
-        await deleteEventAndRedirectAction(event.id);
+        const refusal = await deleteEventAndRedirectAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't delete event", { description: refusal.refused });
+          setConfirming(null);
+        }
       } catch (e) {
-        toast.error("Couldn't delete event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete event", { description: UNREACHABLE });
         setConfirming(null);
       }
     });
@@ -96,7 +140,7 @@ export function EventHeader({
     <div className="flex flex-col gap-5">
       <Link
         href="/events"
-        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 pointer-coarse:-my-3 pointer-coarse:py-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronLeft className="size-4" />
         Events
@@ -116,7 +160,17 @@ export function EventHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <Button variant="ghost" asChild>
+            <a
+              href={`${API_URL}/api/events/${event.id}/calendar`}
+              download
+              onClick={onCalendarClick}
+            >
+              <CalendarPlus />
+              Calendar file
+            </a>
+          </Button>
           {canRun && (
             <Button variant="primary" onClick={onTogglePublish} disabled={isPending}>
               {event.status === "published" ? "Unpublish" : "Publish"}

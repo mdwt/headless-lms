@@ -60,6 +60,7 @@ const COMMENT = {
   body: 'Nice one <@ou_noah>',
   status: 'published' as const,
   removedBy: null,
+  editedAt: null,
   createdAt: T,
   updatedAt: T,
 };
@@ -119,7 +120,7 @@ function fakeReads(world: World = {}) {
   const reads: NotificationReads = {
     ...emptyCommunityMail,
     ...(world.postText ? { postText: world.postText } : {}),
-    displayName: async (_o, id) => NAMES[id] ?? 'A member',
+    displayName: async (_o, id) => (id ? NAMES[id] : undefined) ?? 'A member',
     space: async (_o, spaceId) => SPACES[spaceId] ?? null,
     spaceOpenersAmong: async (_o, spaceId, ids) => ids.filter((id) => opens(spaceId).includes(id)),
     spaceOpeners: async (_o, spaceId) => opens(spaceId),
@@ -137,7 +138,6 @@ function fakeReads(world: World = {}) {
     threadParticipants: async () => world.thread ?? [],
     mutedAmong: muted,
     switchedOn: async () => [],
-    emailOf: async () => null,
     contentInfo: async () => null,
     unreadInChat: async () => ({ count: 0, latest: null }),
     courseMembers: async () => world.holders ?? [],
@@ -195,7 +195,11 @@ function fakeReads(world: World = {}) {
       })),
     }),
     message: async (_o, messageId) =>
-      messageId === 'msg_1' ? { orgUserId: 'ou_sarah', chatId: 'cht_1', body: 'See you' } : null,
+      messageId === 'msg_1'
+        ? { orgUserId: 'ou_sarah', chatId: 'cht_1', body: 'See you' }
+        : messageId === 'msg_photo'
+          ? { orgUserId: 'ou_sarah', chatId: 'cht_1', body: '' }
+          : null,
     latestMessageBody: async () => 'Can we practise? <@ou_sarah>',
     postsPublished: async () =>
       (world.posts ?? []).map((post) => ({
@@ -886,6 +890,19 @@ describe('chat events', () => {
     });
   });
 
+  it('says a message of only a photo was a photo', async () => {
+    const { lists } = await run(
+      ready(
+        discussionEvents.messageSent.make({
+          orgId: ORG,
+          data: { ...MESSAGE, body: '', mentionedOrgUserIds: [] },
+        }),
+        { actorId: 'ou_james', chatStatus: 'open' },
+      ),
+    );
+    expect(lists[0]?.display.excerpt).toBe('sent a photo');
+  });
+
   it('notifies nobody about a message in a pending chat', async () => {
     expect((await run(sent('pending'))).lists).toEqual([]);
   });
@@ -923,6 +940,24 @@ describe('chat events', () => {
     });
     expect(people(lists[0])).toEqual({ ou_sarah: ['message_author'] });
     expect((await run(reacted, { muted: { 'chat:cht_1': ['ou_sarah'] } })).lists).toEqual([]);
+  });
+
+  it('names a photo reacted to as a photo', async () => {
+    const { lists } = await run(
+      ready(
+        discussionEvents.messageReactionAdded.make({
+          orgId: ORG,
+          data: {
+            messageId: 'msg_photo',
+            chatId: 'cht_1',
+            communityId: 'cmy_1',
+            orgUserId: 'ou_james',
+            reaction: '👍',
+          },
+        }),
+      ),
+    );
+    expect(lists[0]?.display.excerpt).toBe('a photo');
   });
 
   const chat = (kind: 'direct' | 'group', status: 'pending' | 'open') =>

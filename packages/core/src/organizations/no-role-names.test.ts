@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +40,20 @@ async function lint(dir: string, file: string): Promise<number[]> {
     .map((message) => message.line);
 }
 
+const CONFIGS = ['.eslintrc.cjs', 'apps/admin/eslint.config.mjs', 'apps/student/eslint.config.mjs'];
+
 describe('the rule against comparing role names', () => {
+  it('defines the selectors once, in tools/eslint/no-role-literals.cjs', () => {
+    const shared = readFileSync(`${root}tools/eslint/no-role-literals.cjs`, 'utf8');
+    expect(shared).toContain('ROLE_LITERAL_MESSAGE');
+    for (const file of CONFIGS) {
+      const source = readFileSync(`${root}${file}`, 'utf8');
+      expect(source, file).toContain('tools/eslint/no-role-literals.cjs');
+      expect(source, file).not.toContain('ROLE_LITERAL_MESSAGE');
+      expect(source, file).not.toContain('role|roleKey|roleName');
+    }
+  });
+
   it.each([
     ['packages and adapters', '', 'packages/core/src/probe.tsx'],
     ['the admin app', 'apps/admin/', 'src/probe.tsx'],

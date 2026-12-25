@@ -1,5 +1,5 @@
-// automations context — domain entities, owned by @headless-lms/core/types; the
-// domain errors below are runtime code and stay in core.
+// Domain entities, owned by @headless-lms/core/types; the domain errors below
+// are runtime code and stay in core.
 import type { AutomationKind } from '../types/index.js';
 
 export type {
@@ -10,11 +10,8 @@ export type {
   AutomationRunStatus,
   AutomationActionResult,
   AutomationRun,
-  Webhook,
-  CreatedWebhook,
   WebhookSecret,
   DeliverWebhookInput,
-  Page,
 } from '../types/index.js';
 
 /** Rejected at authoring time: automation.* is reserved to avoid a self-triggering loop. */
@@ -38,7 +35,10 @@ export const ACTION_FAILED = 'The action failed';
 
 /** An action failure whose message is safe to record on the run. */
 export class ActionFailedError extends Error {
-  constructor(message: string = ACTION_FAILED) {
+  constructor(
+    message: string = ACTION_FAILED,
+    readonly logged: boolean = false,
+  ) {
     super(message);
     this.name = 'ActionFailedError';
   }

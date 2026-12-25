@@ -1,4 +1,4 @@
-// discussion context — public surface. Re-export only what other layers may use.
+// Re-export only what other layers may use.
 export { DiscussionServiceImpl, DEFAULT_SETTINGS } from './service.js';
 export { PostServiceImpl } from './posts.js';
 export { DigestServiceImpl, latestDueAt } from './digests.js';
@@ -12,11 +12,9 @@ export type {
   LiveRegistration,
 } from './live.js';
 export { SubscriptionServiceImpl, activeSubscription } from './subscriptions.js';
-export { authorName, authorView } from './authors.js';
-export { isTeam, skipsReview, teamBadge, NO_BADGE } from './rules.js';
-export type { ReviewedItem, TeamBadge } from './rules.js';
-export { mentionTokens, nameMentions } from './mentions.js';
-export { DiscussionItemTitles } from './titles.js';
+export { isTeam, skipsReview } from './rules.js';
+export type { ReviewedItem } from './rules.js';
+export { UNNAMED, mentionTokens, nameMentions } from './mentions.js';
 export { discussionEvents } from './events.js';
 export {
   DIGEST_OPEN_JOB,
@@ -29,13 +27,8 @@ export type {
   DiscussionRepository,
   DiscussionUnitOfWork,
   DiscussionWriteScope,
-  ActivityComments,
   Actor,
-  AuthorRecord,
-  AuthorProfileReader,
-  CommentReactions,
-  CommentWithContext,
-  CommentWithin,
+  OrgUserReader,
   ContentAccessReader,
   PostCommentInput,
   AuthorPermissionReader,
@@ -46,68 +39,59 @@ export type {
   CreatePostInput,
   UpdatePostInput,
   PostPatch,
+  ChatGuard,
+  MessageGuard,
   PostGuard,
-  FeedQuery,
-  ItemTitle,
-  ItemTitles,
-  PageQuery,
-  PostThreadsQuery,
-  BookmarkQuery,
-  PostReactions,
   MessageReactions,
-  SpaceModerationQueue,
-  PostCommentReader,
   PostService,
   PublishedPost,
-  PostRepository,
-  PostWriteScope,
-  PostUnitOfWork,
   StartDirectInput,
   StartGroupInput,
   SendMessageInput,
-  ChatListItem,
-  ChatListQuery,
-  ChatInboxRow,
   ChatLiveReads,
-  ChatMemberState,
-  ChatMemberStates,
+  ChatLiveViews,
   ChatUnread,
-  LiveChat,
   ReactionChange,
-  MessageQueue,
   ChatService,
-  ChatRepository,
-  ChatWriteScope,
-  ChatUnitOfWork,
-  DigestRunRepository,
   DigestScheduleReader,
   DigestService,
-  DigestUnitOfWork,
-  DigestWriteScope,
-  MentionsRepository,
   MuteInput,
   SubscriptionInput,
   SubscriptionService,
-  SubscriptionsRepository,
-  SubscriptionUnitOfWork,
-  SubscriptionWriteScope,
 } from './ports.js';
 export type {
   Comment,
   CommentAuthor,
   CommentStatus,
   CommentReaction,
-  CommentReport,
+  CommentFlag,
   CommentSettings,
 } from './model.js';
 export type {
+  ActivityCommentsPage,
+  CommentActivity,
+  CommentCounts,
+  CommentPost,
   CommentsConfig,
-  CommentView,
-  CommentReportSummary,
+  CommentsPage,
+  CommentsSort,
+  CommentThreadsQuery,
+  CommentModerationItem,
+  CommentDetail,
   CommentListItem,
+  FlagListItem,
   ListCommentsQuery,
   ReactionCounts,
   ReactionEmoji,
 } from './types.js';
+export { MODERATOR_STATUSES, READER_STATUSES } from './post-visibility.js';
+export { commentsQueryAccess } from './queries/comments.js';
+export type { CommentsQueries, CommentsScope } from './queries/comments.js';
+export { createPostFileUrls, postsQueryAccess } from './queries/posts.js';
+export type { PostBodyFile, PostCoverFile, PostFileUrls, PostsQueries } from './queries/posts.js';
+export { flagsQueryAccess } from './queries/flags.js';
+export type { FlagsQueries } from './queries/flags.js';
+export { chatsQueryAccess } from './queries/chats.js';
+export type { ChatsQueries } from './queries/chats.js';
 export type { DiscussionEvent } from './events.js';
-export type { ChatLiveEvent, ChatUnreadSummary, LiveMessage } from '../types/index.js';
+export type { ChatLiveEvent, ChatsPage, ChatUnreadSummary, FlagsPage } from '../types/index.js';

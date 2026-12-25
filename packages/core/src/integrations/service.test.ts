@@ -8,7 +8,14 @@ import {
   UnknownIntegrationError,
   type Connection,
 } from './model.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  InvalidInputError,
+  NotFoundError,
+} from '../shared/errors.js';
+import { z } from 'zod';
+import { zodAction } from './zod.js';
 import type { ConnectionsRepository, Integration, IntegrationsUnitOfWork } from './ports.js';
 import type { CredentialStore, NewDomainEvent } from '../shared/ports.js';
 import { actorWith } from '../organizations/index.js';
@@ -37,6 +44,8 @@ const slack: Integration = {
   configSchema: () => ({ type: 'object' }),
   secretsSchema: () => ({ type: 'object', required: ['botToken'] }),
   validateConfig: () => ({ ok: true }),
+  verifySecrets: async (secrets) =>
+    secrets['botToken'] === 'xoxb-good' ? { ok: true } : { ok: false, errors: ['invalid_auth'] },
   actions: [
     {
       id: 'postMessageToChannel',
@@ -66,7 +75,6 @@ function fakeRepo(over?: Partial<ConnectionsRepository>): ConnectionsRepository 
     insert: vi.fn().mockImplementation((_org, c) => Promise.resolve(c)),
     findById: vi.fn().mockResolvedValue(SAMPLE),
     findByIntegration: vi.fn().mockResolvedValue(null),
-    list: vi.fn().mockResolvedValue([SAMPLE]),
     update: vi.fn().mockResolvedValue(SAMPLE),
     delete: vi.fn().mockResolvedValue(true),
     ...over,
@@ -181,6 +189,34 @@ describe('IntegrationsService', () => {
       ),
     ).rejects.toThrow(InvalidConfigError);
     expect(credentials.store).not.toHaveBeenCalled();
+  });
+
+  it('connect refuses secrets the integration does not accept, storing nothing', async () => {
+    const { svc, credentials, repo } = build();
+    await expect(
+      svc.connect(
+        { integrationId: 'slack', secrets: { botToken: 'xoxb-fake' }, config: {} },
+        ADMIN,
+      ),
+    ).rejects.toThrow(new InvalidInputError('The slack credentials were refused: invalid_auth'));
+    expect(credentials.store).not.toHaveBeenCalled();
+    expect(repo.insert).not.toHaveBeenCalled();
+    await expect(
+      svc.connect(
+        { integrationId: 'slack', secrets: { botToken: 'xoxb-good' }, config: {} },
+        ADMIN,
+      ),
+    ).resolves.toMatchObject({ integrationId: 'slack' });
+  });
+
+  it('reconnect refuses secrets the integration does not accept, keeping the stored ones', async () => {
+    const { svc, credentials } = build(
+      fakeRepo({ findById: vi.fn().mockResolvedValue({ ...SAMPLE, integrationId: 'slack' }) }),
+    );
+    await expect(svc.reconnect('con_1', { botToken: 'xoxb-fake' }, ADMIN)).rejects.toThrow(
+      InvalidInputError,
+    );
+    expect(credentials.update).not.toHaveBeenCalled();
   });
 
   it('connect rejects a second connection for the same integration', async () => {
@@ -332,6 +368,38 @@ describe('IntegrationsService', () => {
   });
 });
 
+describe('action input', () => {
+  it('answers input the action refuses as invalid input, not as a failed call', async () => {
+    const run = vi.fn(async () => ({ channels: [] }));
+    const listChannels = zodAction({
+      id: 'listChannels',
+      description: 'List channels',
+      input: z.object({ limit: z.number().int() }),
+      output: z.object({ channels: z.array(z.string()) }),
+      run,
+    });
+    const invoke = vi.spyOn(slack.actions[0]!, 'invoke').mockImplementation(listChannels.invoke);
+    const { svc } = build(
+      fakeRepo({
+        findById: vi.fn().mockResolvedValue({
+          orgId: 'org-1',
+          id: 'con_2',
+          integrationId: 'slack',
+          active: true,
+          config: { defaultChannel: '#general' },
+          credentialRef: 'crd_2',
+        }),
+      }),
+      fakeCredentials({ reveal: vi.fn().mockResolvedValue({ botToken: 't' }) }),
+    );
+    const refused = svc.invoke('con_2', 'postMessageToChannel', { limit: 'x' }, ADMIN);
+    await expect(refused).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(refused).rejects.toThrow(/limit/);
+    expect(run).not.toHaveBeenCalled();
+    invoke.mockRestore();
+  });
+});
+
 describe('logging', () => {
   it('logs the connection lifecycle at info and rejections at warn', async () => {
     const { createCapturingLogger } = await import('../shared/logger.js');
@@ -359,7 +427,7 @@ describe('logging', () => {
       {
         integrationId: 'slack',
         config: {},
-        secrets: { botToken: 't' },
+        secrets: { botToken: 'xoxb-good' },
       },
       ADMIN,
     );
@@ -392,8 +460,6 @@ describe('IntegrationsService permissions', () => {
     await expect(svc.reconnect('con_1', { apiKey: 'x' }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.configure('con_1', { active: false }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.disconnect('con_1', nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.list(nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.get('con_1', nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.invoke('con_1', 'x', {}, nobody)).rejects.toThrow(ForbiddenError);
     expect(repo.findById).not.toHaveBeenCalled();
   });
@@ -408,7 +474,6 @@ describe('IntegrationsService permissions', () => {
     await expect(
       svc.connect({ integrationId: 'stripe', secrets: { apiKey: 'x' } }, james),
     ).rejects.toThrow(ForbiddenError);
-    await expect(svc.list(james)).rejects.toThrow(ForbiddenError);
     await expect(svc.invoke('con_1', 'x', {}, james)).rejects.toThrow(ForbiddenError);
     expect(repo.findById).not.toHaveBeenCalled();
   });

@@ -11,6 +11,7 @@ import { PERMISSIONS, withImplied } from '../organizations/index.js';
 import type { Mailer, MailerLookups } from '../shared/mailer.js';
 import type { CredentialStore, DomainEvent, Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
+import { SENT_PHOTO_EXCERPT } from './notifications/excerpt.js';
 import type { WebhookSender } from './ports.js';
 
 export const MESSAGE_EXCERPT = 140;
@@ -35,6 +36,7 @@ export interface CommunityMailReads {
     orgId: string,
     grant: { contentId: string | null; bundleId: string | null },
   ): Promise<string[]>;
+  bundleContentIds(orgId: string, bundleId: string): Promise<string[]>;
   communityMembersAmong(orgId: string, communityId: string, ids: string[]): Promise<string[]>;
   spaceOpenersAmong(orgId: string, spaceId: string, ids: string[]): Promise<string[]>;
   spaceOpeners(orgId: string, spaceId: string): Promise<string[]>;
@@ -46,14 +48,14 @@ export interface CommunityMailReads {
     orgId: string,
     item: { contentId: string } | { bundleId: string },
   ): Promise<{ title: string; type: string } | null>;
-  displayName(orgId: string, orgUserId: string): Promise<string>;
+  displayName(orgId: string, orgUserId: string | null): Promise<string>;
   postText(body: string): string;
   followerIds(orgId: string, postId: string): Promise<string[]>;
   comment(
     orgId: string,
     commentId: string,
   ): Promise<{
-    orgUserId: string;
+    orgUserId: string | null;
     postId: string | null;
     activityId: string | null;
     parentId: string | null;
@@ -66,7 +68,7 @@ export interface CommunityMailReads {
     title: string;
     body: string;
     spaceId: string;
-    orgUserId: string;
+    orgUserId: string | null;
     communityId: string;
   } | null>;
   chat(
@@ -87,7 +89,7 @@ export interface CommunityMailReads {
   latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
   pairBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   activeMemberCount(orgId: string, spaceId: string): Promise<number>;
-  memberCommunityTitles(orgId: string, orgUserId: string): Promise<{ id: string; title: string }[]>;
+  memberCommunityIds(orgId: string, orgUserId: string): Promise<string[]>;
   recentMessageRecipients(
     orgId: string,
     automationId: string,
@@ -117,6 +119,7 @@ export const emptyCommunityMail: CommunityMailReads = {
   space: async () => null,
   openSpaceNames: async () => [],
   communitiesOpenedBy: async () => [],
+  bundleContentIds: async () => [],
   communityMembersAmong: async () => [],
   spaceOpenersAmong: async () => [],
   spaceOpeners: async () => [],
@@ -134,7 +137,7 @@ export const emptyCommunityMail: CommunityMailReads = {
   latestMessageBody: async () => null,
   pairBlocked: async () => false,
   activeMemberCount: async () => 0,
-  memberCommunityTitles: async () => [],
+  memberCommunityIds: async () => [],
   recentMessageRecipients: async () => [],
 };
 
@@ -221,6 +224,10 @@ export function previousStatusOf(event: DomainEvent): string | undefined {
 export function excerpt(value: string, max: number): string {
   const flat = value.replace(/\s+/g, ' ').trim();
   return flat.length <= max ? flat : flat.slice(0, max);
+}
+
+export function messageExcerpt(value: string): string {
+  return excerpt(value, MESSAGE_EXCERPT) || SENT_PHOTO_EXCERPT;
 }
 
 export function seededCommunityId(deps: ActionDeps): string | null {

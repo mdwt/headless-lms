@@ -153,6 +153,7 @@ export async function listTools(ctx: ToolContext, tools: readonly Tool[] = TOOLS
     name: string;
     annotations?: Record<string, unknown>;
     inputSchema: { type?: string; properties?: Record<string, unknown> };
+    outputSchema?: { type?: string; properties?: Record<string, unknown> };
   }>;
 }
 
@@ -182,6 +183,7 @@ export type ToolCase = {
   expected: unknown[];
   returns?: unknown;
   shown?: unknown;
+  reads?: { service: string; expected: unknown[]; returns: unknown };
 };
 
 function serviceFake(path: string, returns: unknown, calls: unknown[][]): Record<string, unknown> {
@@ -201,12 +203,19 @@ function serviceFake(path: string, returns: unknown, calls: unknown[][]): Record
 
 export async function runCase(tools: readonly Tool[], c: ToolCase): Promise<void> {
   const calls: unknown[][] = [];
+  const reads: unknown[][] = [];
   const returns = 'returns' in c ? c.returns : { id: 'result' };
-  const ctx = toolContext(fakeContainer(serviceFake(c.service, returns, calls)));
+  const ctx = toolContext(
+    fakeContainer({
+      ...serviceFake(c.service, returns, calls),
+      ...(c.reads && serviceFake(c.reads.service, c.reads.returns, reads)),
+    }),
+  );
   const result = await callTool(c.tool, c.args, ctx, tools);
   expect(result.isError ?? false).toBe(false);
   expect(calls).toEqual([c.expected]);
+  expect(reads).toEqual(c.reads ? [c.reads.expected] : []);
   expect(result.structuredContent).toEqual(
-    toToolResult('shown' in c ? c.shown : returns).structuredContent,
+    toToolResult('shown' in c ? c.shown : c.reads ? c.reads.returns : returns).structuredContent,
   );
 }

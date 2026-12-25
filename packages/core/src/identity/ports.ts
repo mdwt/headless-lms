@@ -1,4 +1,4 @@
-import type { User, UserProfile, UserProfileView } from './model.js';
+import type { User, UserProfile } from './model.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type {
   DeviceView,
@@ -30,9 +30,22 @@ export interface UserProvisioner {
    *  stamping `externalId`; creates the person when the email is unknown.
    *  Throws ConflictError when the email is already linked to an account. */
   linkOrCreateUser(input: CreateUserInput): Promise<User>;
-  sendPasswordReset(input: { email: string; url: string }): Promise<void>;
-  sendPasswordChanged(input: { email: string }): Promise<void>;
-  sendMagicLink(input: { email: string; url: string }): Promise<void>;
+  sendPasswordReset(input: {
+    email: string;
+    url: string;
+    requestedOn?: RequestedOn;
+  }): Promise<void>;
+  passwordReset(input: {
+    authUserId: string;
+    email: string;
+    requestedOn?: RequestedOn;
+  }): Promise<void>;
+  sendMagicLink(input: { email: string; url: string; requestedOn?: RequestedOn }): Promise<void>;
+}
+
+export interface RequestedOn {
+  orgId: string;
+  appId: string;
 }
 
 /** Resolves an auth account to the domain person. Used by the organizations
@@ -58,13 +71,15 @@ export type AuthHeaders = Record<string, string | string[] | undefined>;
 export interface SessionAdmin {
   /** Points the caller's current session at `orgId`.  */
   stampActiveOrganization(headers: AuthHeaders, orgId: string): Promise<boolean>;
+  confirmEmail(authUserId: string): Promise<void>;
 }
 
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
-  profileOf(actor: MemberActor): Promise<UserProfileView>;
-  displayName(userId: string | null): Promise<string>;
-  updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<UserProfileView>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  /** The name each person shows under: their display name, else their first and last name. People with neither are left out. */
+  displayNames(userIds: string[]): Promise<Record<string, string>>;
+  updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void>;
 }
 
 // Outbound port (persistence contract the repository fulfils).
@@ -74,8 +89,34 @@ export interface IdentityRepository {
   findUserById(id: string): Promise<User | null>;
   findUserByExternalId(externalId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  findDisplayNames(userIds: string[]): Promise<Record<string, string>>;
   findProfile(userId: string): Promise<UserProfile | null>;
   upsertProfile(userId: string, patch: ProfilePatch): Promise<UserProfile>;
+  findSettings(
+    orgId: string,
+    userIds: string[],
+    communityId: string | null,
+    categories: string[] | null,
+  ): Promise<(StoredSetting & { userId: string })[]>;
+  applySettings(
+    orgId: string,
+    userId: string,
+    upserts: (SettingKey & { enabled: boolean })[],
+    deletes: SettingKey[],
+    at: Date,
+  ): Promise<void>;
+  findSwitchedOn(
+    orgId: string,
+    communityId: string,
+    category: string,
+    spaceId: string | null,
+  ): Promise<string[]>;
+  upsertDevice(orgId: string, device: NewDevice, at: Date): Promise<DeviceView>;
+  findDevices(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]>;
+  findUsersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;
+  deleteOwnDevice(orgId: string, userId: string, deviceId: string): Promise<boolean>;
+  deleteDevices(orgId: string, deviceIds: string[]): Promise<void>;
 }
 
 export interface IdentityTxScope {
@@ -120,33 +161,15 @@ export interface CommunityAccessReader {
   canOpen(orgId: string, actor: Actor, communityId: string): Promise<boolean>;
 }
 
+export interface OrgUserReader {
+  getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<{ id: string; userId: string }[]>;
+}
+
 export interface SettingKey {
   communityId: string | null;
   spaceId: string | null;
   category: string;
   channel: string;
-}
-
-export interface NotificationSettingsRepository {
-  forUsers(
-    orgId: string,
-    userIds: string[],
-    communityId: string | null,
-    categories: string[] | null,
-  ): Promise<(StoredSetting & { userId: string })[]>;
-  apply(
-    orgId: string,
-    userId: string,
-    upserts: (SettingKey & { enabled: boolean })[],
-    deletes: SettingKey[],
-    at: Date,
-  ): Promise<void>;
-  switchedOn(
-    orgId: string,
-    communityId: string,
-    category: string,
-    spaceId: string | null,
-  ): Promise<string[]>;
 }
 
 export interface DeviceRegistration {
@@ -159,7 +182,6 @@ export interface DeviceRegistration {
 
 export interface DevicesService {
   register(input: DeviceRegistration, actor: MemberActor): Promise<PushDevice>;
-  list(actor: MemberActor): Promise<DeviceView[]>;
   remove(deviceId: string, actor: MemberActor): Promise<void>;
   activeDevices(orgId: string, userId: string, since: Date): Promise<PushDevice[]>;
   withActiveDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;
@@ -175,12 +197,4 @@ export interface NewDevice {
   auth: string | null;
   appId: string | null;
   environment: 'production' | 'sandbox' | null;
-}
-
-export interface DevicesRepository {
-  upsert(orgId: string, device: NewDevice, at: Date): Promise<DeviceView>;
-  listForUser(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]>;
-  usersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;
-  deleteOwn(orgId: string, userId: string, deviceId: string): Promise<boolean>;
-  deleteMany(orgId: string, deviceIds: string[]): Promise<void>;
 }

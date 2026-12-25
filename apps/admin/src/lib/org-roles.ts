@@ -1,5 +1,7 @@
 import type { OrgRole } from "./api/types";
 
+export const MEMBER_ROLE_KEY = "member";
+
 export function givableOrgRoles(roles: OrgRole[]): OrgRole[] {
   return roles.filter((role) => role.givable && role.levels.includes("org"));
 }

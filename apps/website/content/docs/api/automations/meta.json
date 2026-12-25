@@ -10,6 +10,7 @@
     "updateAutomation",
     "deleteAutomation",
     "listAutomationRuns",
+    "getAutomationRun",
     "rerunAutomationRun",
     "listWebhooks",
     "createWebhook",

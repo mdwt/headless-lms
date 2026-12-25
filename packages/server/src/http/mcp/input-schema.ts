@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import type { StandardSchemaWithJSON } from '@modelcontextprotocol/server';
 
-export function toolInputSchema(schema: z.ZodObject): StandardSchemaWithJSON<unknown, unknown> {
-  const json = z.toJSONSchema(schema, {
-    io: 'input',
+function jsonSchemaOf(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
+  return z.toJSONSchema(schema, {
+    io,
     target: 'draft-2020-12',
     unrepresentable: 'any',
     override: (ctx) => {
@@ -13,6 +13,9 @@ export function toolInputSchema(schema: z.ZodObject): StandardSchemaWithJSON<unk
       }
     },
   }) as Record<string, unknown>;
+}
+
+function declared(json: Record<string, unknown>): StandardSchemaWithJSON<unknown, unknown> {
   return {
     '~standard': {
       version: 1,
@@ -21,4 +24,12 @@ export function toolInputSchema(schema: z.ZodObject): StandardSchemaWithJSON<unk
       jsonSchema: { input: () => json, output: () => json },
     },
   } as StandardSchemaWithJSON<unknown, unknown>;
+}
+
+export function toolInputSchema(schema: z.ZodObject): StandardSchemaWithJSON<unknown, unknown> {
+  return declared(jsonSchemaOf(schema, 'input'));
+}
+
+export function toolOutputSchema(schema: z.ZodType): StandardSchemaWithJSON<unknown, unknown> {
+  return declared(jsonSchemaOf(schema, 'output'));
 }

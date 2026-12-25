@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 /**
  * Server-side reads used by Server Components to prefetch data for React-Query
  * hydration.
@@ -11,10 +13,7 @@ import "server-only";
  * per-call `headers` option — never `client.setConfig` with request state.
  * `configureSdk` only sets the (constant) baseUrl and the error mapping.
  *
- * The API serves bare model rows; every display shape the dashboard needs —
- * the module→activity tree, entitlement rows joined with student identity and
- * content titles, download assets joined with file metadata — is composed here
- * from multiple bare reads (see lib/api/compose).
+ * Each read returns the resource as the API serves it.
  *
  * Only SSR-prefetched **read** methods live here. Mutations and the browser-side
  * upload flow (presigned PUT straight to storage) stay client-side and are
@@ -25,6 +24,7 @@ import "server-only";
 
 import {
   Access,
+  Apps,
   Assets,
   Automations,
   Communities,
@@ -36,212 +36,268 @@ import {
   Notifications,
   People,
   Posts,
+  Progress,
   Reporting,
   Roles,
 } from "@headless-lms/sdk";
 
-import { toQuery } from "./shared";
-import { buildModuleTree, contentTypeOf, entitlementStatusOf } from "./compose";
-import { fullName } from "@/lib/format";
+import { assetsQuery, entitlementsQuery, knownValues, toQuery } from "./shared";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
-  ApiKeyRole,
   ApiKeySummary,
   Asset,
   ConnectedApp,
+  OrgApp,
   Automation,
-  AutomationKind,
   AutomationRunsPage,
   BundleRow,
   AutomationTriggerInfo,
   AvailableAction,
   AvailableIntegration,
+  Activity,
   Course,
   CourseAnalytics,
-  CourseLearner,
+  CourseLearnerSort,
+  CourseLearnersPage,
   Download,
-  DownloadAsset,
+  DownloadDetail,
   EnrollmentSeries,
   Entitlement,
-  EntitlementGrant,
   EventAnalytics,
   EventAttendee,
-  EventFile,
   EventItem,
+  EventListItem,
   IntegrationConnection,
   ListParams,
-  Member,
   OrgRole,
-  RoleOnItem,
+  Person,
+  RoleHolder,
   NotificationCategoryList,
   NotificationTypeInfo,
   ModuleTree,
-  OverviewStats,
+  Overview,
   Paginated,
-  CommentListItem,
+  CommentsPage,
   Community,
   CommunityMember,
+  CommunityAnalytics,
   CommunityModeration,
-  ContentType,
+  FlaggedItem,
+  MessageQueueEntry,
+  QueueEntry,
+  QueuePage,
+  QueuePerson,
   Space,
-  SpaceLinkRow,
-  SpaceMember,
-  Student,
-  StudentAnalytics,
+  SpaceMemberStatus,
+  SpaceMembersPage,
+  PersonProgress,
   Webhook,
 } from "./types";
-import type { PermissionDefinition, Permissions } from "@/lib/permissions";
+import type { PermissionDefinition } from "@/lib/permissions";
+import { withMentionNames } from "@/lib/format";
+import { distinctCategories } from "@/lib/categories";
 
-/** Title of one content item, read from the resource its type names. */
-async function contentTitleOf(
-  type: ContentType,
-  id: string,
-  headers: Awaited<ReturnType<typeof authHeaders>>,
-): Promise<string> {
-  if (type === "course") return (await Content.getCourse({ id }, headers)).title;
-  if (type === "download") return (await Content.getDownload({ downloadId: id }, headers)).title;
-  if (type === "event") return (await Events.getEvent({ eventId: id }, headers)).title;
-  return (await Communities.getCommunity({ communityId: id }, headers)).title;
+const EXCERPT_LENGTH = 600;
+
+const QUEUE_PAGE_SIZE = 20;
+
+function excerptOf(body: string, mentions: { orgUserId: string; name: string }[]): string {
+  const text = withMentionNames(body, mentions);
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).trimEnd()}…` : text;
 }
 
-/** Resolve a granted content id to its type + display title. The grant row
- *  stores only the id; its prefix names the type, so one read gets the title. */
-async function contentRefOf(
-  contentId: string,
-  headers: Awaited<ReturnType<typeof authHeaders>>,
-): Promise<Entitlement["content"]> {
-  const type = contentTypeOf(contentId);
-  if (!type) return { id: contentId, type: "course", title: contentId };
-  try {
-    return { id: contentId, type, title: await contentTitleOf(type, contentId, headers) };
-  } catch {
-    return { id: contentId, type, title: contentId };
-  }
-}
-
-/** Join bare grant rows with student identity + target titles (one fetch per
- *  unique id, in parallel) and derive the display status. A grant targets
- *  either a content item or a bundle. */
-async function composeEntitlements(
-  grants: EntitlementGrant[],
-  withPeople = true,
-): Promise<Entitlement[]> {
-  const headers = await authHeaders();
-  const studentIds = withPeople ? [...new Set(grants.map((g) => g.orgUserId))] : [];
-  const contentIds = [...new Set(grants.map((g) => g.contentId).filter((id) => id !== null))];
-  const bundleIds = [...new Set(grants.map((g) => g.bundleId).filter((id) => id !== null))];
-  const [students, contentRefs, bundleRefs] = await Promise.all([
-    Promise.all(
-      studentIds.map(async (id) => {
-        try {
-          return await People.getStudent({ id }, headers);
-        } catch {
-          return null;
-        }
-      }),
-    ),
-    Promise.all(contentIds.map((id) => contentRefOf(id, headers))),
-    Promise.all(
-      bundleIds.map(async (id): Promise<Entitlement["content"]> => {
-        try {
-          const bundle = await Content.getBundle({ bundleId: id }, headers);
-          return { id, type: "bundle", title: bundle.name };
-        } catch {
-          return { id, type: "bundle", title: id };
-        }
-      }),
-    ),
-  ]);
-  const studentById = new Map(students.filter((s) => s !== null).map((s) => [s.id, s]));
-  const refById = new Map([...contentRefs, ...bundleRefs].map((r) => [r.id, r]));
-  return grants.map((g) => {
-    const student = studentById.get(g.orgUserId);
-    const targetId = g.contentId ?? g.bundleId;
+function flaggedEntry(row: FlaggedItem): QueueEntry | null {
+  const reasons = row.flags.map((flag) => flag.reason);
+  if (row.type === "post") {
     return {
-      ...g,
-      status: entitlementStatusOf(g),
-      firstName: student?.firstName ?? null,
-      lastName: student?.lastName ?? null,
-      email: student?.email ?? "",
-      content: (targetId ? refById.get(targetId) : undefined) ?? {
-        id: targetId ?? g.id,
-        type: "course",
-        title: targetId ?? "Unknown",
-      },
+      id: row.item.id,
+      status: row.item.status,
+      space: row.space,
+      author: personOf(row.item.author),
+      title: row.item.title,
+      excerpt: excerptOf(row.item.body, row.item.mentions),
+      createdAt: row.item.createdAt,
+      flags: reasons,
     };
-  });
+  }
+  if (row.type === "comment") {
+    return {
+      id: row.item.id,
+      status: row.item.status,
+      space: row.space,
+      author: personOf(row.item.author),
+      title: null,
+      excerpt: excerptOf(row.item.body, row.item.mentions),
+      createdAt: row.item.createdAt,
+      flags: reasons,
+    };
+  }
+  return null;
 }
 
-type Headers = Awaited<ReturnType<typeof authHeaders>>;
-
-function eventRange(filter: string | undefined): { from?: string; to?: string } {
-  const now = new Date().toISOString();
-  if (filter === "upcoming") return { from: now };
-  if (filter === "past") return { to: now };
-  return {};
+function flaggedMessage(row: FlaggedItem): MessageQueueEntry | null {
+  if (row.type !== "message") return null;
+  return {
+    id: row.item.id,
+    author: personOf(row.item.author),
+    excerpt: excerptOf(row.item.body, row.item.mentions),
+    createdAt: row.item.createdAt,
+    flags: row.flags.map((flag) => flag.reason),
+    chat: {
+      id: row.chat.id,
+      kind: row.chat.kind,
+      locked: row.chat.lockedAt !== null,
+      participantCount: row.chat.participantCount,
+    },
+  };
 }
 
-async function peopleById(
-  ids: string[],
-  headers: Headers,
-): Promise<Map<string, { name: string; email: string }>> {
-  const unique = [...new Set(ids)];
-  const people = new Map<string, { name: string; email: string }>();
-  if (unique.length === 0) return people;
-  const team = await People.listTeam({ pageSize: 100 }, headers);
-  for (const m of team.rows) people.set(m.id, { name: fullName(m), email: m.email });
-  const students = await Promise.all(
-    unique
-      .filter((id) => !people.has(id))
-      .map(async (id) => {
-        try {
-          return await People.getStudent({ id }, headers);
-        } catch {
-          return null;
-        }
-      }),
-  );
-  for (const s of students) if (s) people.set(s.id, { name: fullName(s), email: s.email });
-  return people;
+function personOf(person: QueuePerson | null): QueuePerson | null {
+  if (!person) return null;
+  return {
+    firstName: person.firstName,
+    lastName: person.lastName,
+    displayName: person.displayName,
+    image: person.image,
+  };
 }
 
-async function linkableTitles(
-  headers: Headers,
-): Promise<{ id: string; title: string; type: ContentType }[]> {
-  const [courses, downloads, communities] = await Promise.all([
-    Content.listCourses({ pageSize: 100, sort: "title" }, headers),
-    Content.listDownloads({ pageSize: 100, sort: "title" }, headers),
-    Communities.listCommunities({ pageSize: 100, sort: "title" }, headers),
-  ]);
-  return [
-    ...courses.rows.map((c) => ({ id: c.id, title: c.title, type: "course" as const })),
-    ...downloads.rows.map((d) => ({ id: d.id, title: d.title, type: "download" as const })),
-    ...communities.rows.map((c) => ({ id: c.id, title: c.title, type: "community" as const })),
-  ];
+const LEARNER_SORTS = ["name", "grantedAt", "lastActivityAt", "progress"] as const;
+
+const PEOPLE_SORTS = [
+  "name",
+  "role",
+  "status",
+  "joinedAt",
+  "invitedAt",
+  "entitlementCount",
+  "avgProgress",
+  "lastActiveAt",
+] as const;
+
+type PeopleQuery = NonNullable<Parameters<typeof People.listPeople>[0]>;
+
+function peopleQuery(params: ListParams): PeopleQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? PEOPLE_SORTS.find((known) => known === sort.id) : undefined;
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+  };
 }
 
-export const serverApi = {
+const COMMENT_SORTS = ["createdAt", "updatedAt", "status", "title"] as const;
+const COMMENT_STATUSES = ["pending", "published", "removed"] as const;
+
+type CommentsQuery = NonNullable<Parameters<typeof Discussion.listComments>[0]>;
+
+function commentsQuery(params: ListParams): CommentsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? COMMENT_SORTS.find((known) => known === sort.id) : undefined;
+  const status = params.filters?.status?.[0];
+  const flagged = params.filters?.flagged?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: COMMENT_STATUSES.find((known) => known === status),
+    flagged: flagged === "true" ? true : flagged === "false" ? false : undefined,
+  };
+}
+
+const CATEGORY_PAGE_SIZE = 100;
+
+const EVENT_STATUSES = ["draft", "published", "canceled"] as const;
+const EVENT_WHEN = ["upcoming", "past"] as const;
+
+const RUN_SORTS = ["startedAt", "finishedAt", "status"] as const;
+const RUN_STATUSES = ["running", "completed", "failed"] as const;
+
+type AutomationRunsQuery = Omit<
+  Parameters<typeof Automations.listAutomationRuns>[0],
+  "automationId"
+>;
+
+function runsQuery(params: ListParams): AutomationRunsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? RUN_SORTS.find((known) => known === sort.id) : undefined;
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: knownValues(params, "status", RUN_STATUSES),
+  };
+}
+
+function learnerSort(params: ListParams): CourseLearnerSort | undefined {
+  const sort = params.sort?.[0];
+  if (!sort || !LEARNER_SORTS.some((key) => key === sort.id)) return undefined;
+  return `${sort.desc ? "-" : ""}${sort.id}` as CourseLearnerSort;
+}
+
+const AUTOMATION_SORTS = ["name", "trigger", "steps", "createdAt", "updatedAt"] as const;
+const WEBHOOK_SORTS = ["url", "events", "createdAt", "updatedAt"] as const;
+
+function enabledFilter(params: ListParams): boolean | undefined {
+  const values = params.filters?.enabled ?? [];
+  if (values.length !== 1) return undefined;
+  return values[0] === "true" ? true : values[0] === "false" ? false : undefined;
+}
+
+function filterValues(params: ListParams, key: string): string[] | undefined {
+  const values = params.filters?.[key];
+  return values?.length ? values : undefined;
+}
+
+const CATALOG_SORTS = ["title", "slug", "status", "category", "createdAt", "updatedAt"] as const;
+const BUNDLE_SORTS = ["name", "createdAt", "updatedAt"] as const;
+
+function knownSort<Key extends string>(
+  params: ListParams,
+  keys: readonly Key[],
+): Key | `-${Key}` | undefined {
+  const sort = params.sort?.[0];
+  const key = sort ? keys.find((known) => known === sort.id) : undefined;
+  return key ? (sort?.desc ? `-${key}` : key) : undefined;
+}
+
+const LEARNER_STATUSES = ["active", "expired", "revoked"] as const;
+
+function learnerStatus(params: ListParams): (typeof LEARNER_STATUSES)[number] | undefined {
+  const status = params.filters?.status?.[0];
+  return LEARNER_STATUSES.find((value) => value === status);
+}
+
+const reads = {
   // reporting
-  async overview(): Promise<OverviewStats> {
+  async overview(): Promise<Overview> {
     return await Reporting.getOverview(await authHeaders());
   },
   async enrollmentSeries(days: number): Promise<EnrollmentSeries> {
-    return await Reporting.getEnrollmentSeries({ days }, await authHeaders());
+    return await Entitlements.listEnrollmentSeries({ days }, await authHeaders());
   },
   async courseAnalytics(courseId: string): Promise<CourseAnalytics> {
-    return await Reporting.getCourseAnalytics({ id: courseId }, await authHeaders());
+    return await Progress.getCourseAnalytics({ courseId }, await authHeaders());
   },
   async courseEnrollmentSeries(courseId: string, days: number): Promise<EnrollmentSeries> {
-    return await Reporting.getCourseEnrollmentSeries({ id: courseId, days }, await authHeaders());
+    return await Entitlements.listEnrollmentSeries(
+      { contentId: courseId, days },
+      await authHeaders(),
+    );
   },
-  async courseLearners(courseId: string, params: ListParams): Promise<Paginated<CourseLearner>> {
-    return await Reporting.listCourseLearners(
+  async courseLearners(courseId: string, params: ListParams): Promise<CourseLearnersPage> {
+    return await Entitlements.listCourseLearners(
       {
         courseId,
         page: params.page,
         pageSize: params.pageSize,
         search: params.search || undefined,
+        status: learnerStatus(params),
+        sort: learnerSort(params),
       },
       await authHeaders(),
     );
@@ -249,131 +305,69 @@ export const serverApi = {
 
   // courses
   async listCourses(params: ListParams): Promise<Paginated<Course>> {
-    return await Content.listCourses(toQuery(params, ["status", "category"]), await authHeaders());
+    return await Content.listCourses(
+      {
+        ...toQuery(params, ["status", "category"]),
+        sort: knownSort(params, CATALOG_SORTS),
+        permitted: true,
+      },
+      await authHeaders(),
+    );
+  },
+  async courseCategories(): Promise<string[]> {
+    const headers = await authHeaders();
+    const rows: Course[] = [];
+    for (let page = 1; ; page++) {
+      const result = await Content.listCourses(
+        { page, pageSize: CATEGORY_PAGE_SIZE, sort: "category", permitted: true },
+        headers,
+      );
+      rows.push(...result.rows);
+      if (result.rows.length === 0 || page * CATEGORY_PAGE_SIZE >= result.total) break;
+    }
+    return distinctCategories(rows);
   },
   async getCourse(id: string): Promise<Course> {
-    return await Content.getCourse({ id }, await authHeaders());
+    return await Content.getCourse({ courseId: id }, await authHeaders());
   },
-  /** The builder's module→activity tree, composed from the three bare lists. */
   async moduleTree(courseId: string): Promise<ModuleTree[]> {
-    const headers = await authHeaders();
-    const [modules, activities, links] = await Promise.all([
-      Content.listModules({ courseId }, headers),
-      Content.listActivities({ courseId }, headers),
-      Content.listActivityAssets({ courseId }, headers),
-    ]);
-    return buildModuleTree(modules, activities, links);
+    return await Content.listModules({ courseId }, await authHeaders());
   },
-  // Every grantable target offered by the entitlements grant pickers, tagged
-  // with its type so the UI can group them. Bundles lead the list and carry
-  // their item titles so the picker can show what a bundle contains.
-  async contentLite(
-    permissions: Permissions,
-  ): Promise<
-    (
-      | { id: string; title: string; type: ContentType }
-      | { id: string; title: string; type: "bundle"; itemTitles: string[] }
-    )[]
-  > {
-    const headers = await authHeaders();
-    const [coursesPage, downloadsPage, communitiesPage, eventsPage, bundlesPage] =
-      await Promise.all([
-        Content.listCourses({ pageSize: 100, sort: "title" }, headers),
-        Content.listDownloads({ pageSize: 100, sort: "title" }, headers),
-        Communities.listCommunities({ pageSize: 100, sort: "title" }, headers),
-        permissions.anywhere("events:read")
-          ? Events.listEvents({ pageSize: 100, sort: "title" }, headers)
-          : Promise.resolve({ rows: [] as { id: string; title: string }[] }),
-        Content.listBundles({ pageSize: 100, sort: "name" }, headers),
-      ]);
-    const bundleItems = await Promise.all(
-      bundlesPage.rows.map((b) => Content.listBundleItems({ bundleId: b.id }, headers)),
-    );
-    const titleById = new Map([
-      ...coursesPage.rows.map((c) => [c.id, c.title] as const),
-      ...downloadsPage.rows.map((d) => [d.id, d.title] as const),
-      ...communitiesPage.rows.map((c) => [c.id, c.title] as const),
-      ...eventsPage.rows.map((e) => [e.id, e.title] as const),
-    ]);
-    const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
-    const bundles = bundlesPage.rows
-      .map((b, i) => ({
-        id: b.id,
-        title: b.name,
-        type: "bundle" as const,
-        itemTitles: bundleItems[i].map((item) => titleById.get(item.contentId) ?? item.contentId),
-      }))
-      .sort(byTitle);
-    const courses = coursesPage.rows
-      .map((c) => ({ id: c.id, title: c.title, type: "course" as const }))
-      .sort(byTitle);
-    const downloads = downloadsPage.rows
-      .map((d) => ({ id: d.id, title: d.title, type: "download" as const }))
-      .sort(byTitle);
-    const communities = communitiesPage.rows
-      .map((c) => ({ id: c.id, title: c.title, type: "community" as const }))
-      .sort(byTitle);
-    const events = eventsPage.rows
-      .map((e) => ({ id: e.id, title: e.title, type: "event" as const }))
-      .sort(byTitle);
-    return [...bundles, ...courses, ...downloads, ...communities, ...events];
+  async getActivity(courseId: string, activityId: string): Promise<Activity | null> {
+    try {
+      const activity = await Content.getActivity({ activityId }, await authHeaders());
+      return activity.courseId === courseId ? activity : null;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
   },
-
   // bundles
-  /** Rows joined with their item contentIds — count column + edit-dialog seed. */
   async listBundles(params: ListParams): Promise<Paginated<BundleRow>> {
-    const headers = await authHeaders();
-    const page = await Content.listBundles(toQuery(params, []), headers);
-    const items = await Promise.all(
-      page.rows.map((b) => Content.listBundleItems({ bundleId: b.id }, headers)),
+    return await Content.listBundles(
+      { ...toQuery(params, []), sort: knownSort(params, BUNDLE_SORTS) },
+      await authHeaders(),
     );
-    return {
-      ...page,
-      rows: page.rows.map((b, i) => ({
-        ...b,
-        contentIds: items[i].map((item) => item.contentId),
-      })),
-    };
   },
 
   // downloads
   async listDownloads(params: ListParams): Promise<Paginated<Download>> {
     return await Content.listDownloads(
-      toQuery(params, ["status", "category"]),
+      {
+        ...toQuery(params, ["status", "category"]),
+        sort: knownSort(params, CATALOG_SORTS),
+        permitted: true,
+      },
       await authHeaders(),
     );
   },
-  async getDownload(downloadId: string): Promise<Download> {
+  async getDownload(downloadId: string): Promise<DownloadDetail> {
     return await Content.getDownload({ downloadId }, await authHeaders());
-  },
-  async listDownloadAssets(downloadId: string): Promise<DownloadAsset[]> {
-    return await Content.listDownloadAssets({ downloadId }, await authHeaders());
-  },
-  /** Header stats for one download, composed from its assets + grants. */
-  async downloadStats(
-    downloadId: string,
-    withGrants: boolean,
-  ): Promise<{ assetCount: number; totalSize: number; entitledCount: number | null }> {
-    const [assets, entitled] = await Promise.all([
-      this.listDownloadAssets(downloadId),
-      withGrants
-        ? Entitlements.listEntitlements(
-            { contentId: downloadId, status: "active", page: 1, pageSize: 1 },
-            await authHeaders(),
-          )
-        : Promise.resolve(null),
-    ]);
-    return {
-      assetCount: assets.length,
-      totalSize: assets.reduce((sum, a) => sum + a.size, 0),
-      entitledCount: entitled?.total ?? null,
-    };
   },
 
   // events
-  async listEvents(params: ListParams): Promise<Paginated<EventItem>> {
+  async listEvents(params: ListParams): Promise<Paginated<EventListItem>> {
     const sort = params.sort?.[0];
-    const status = params.filters?.status?.[0];
     return await Events.listEvents(
       {
         page: params.page,
@@ -382,20 +376,15 @@ export const serverApi = {
         sort: sort
           ? (`${sort.desc ? "-" : ""}${sort.id === "title" ? "title" : "startsAt"}` as const)
           : undefined,
-        status:
-          status === "draft" || status === "published" || status === "canceled"
-            ? status
-            : undefined,
-        ...eventRange(params.filters?.startsAt?.[0]),
+        status: knownValues(params, "status", EVENT_STATUSES),
+        when: knownValues(params, "startsAt", EVENT_WHEN),
+        permitted: true,
       },
       await authHeaders(),
     );
   },
   async getEvent(eventId: string): Promise<EventItem> {
     return await Events.getEvent({ eventId }, await authHeaders());
-  },
-  async listEventAssets(eventId: string): Promise<EventFile[]> {
-    return await Events.listEventAssets({ eventId }, await authHeaders());
   },
   async eventAttendees(eventId: string, params: ListParams): Promise<Paginated<EventAttendee>> {
     return await Events.listEventAttendees(
@@ -407,155 +396,88 @@ export const serverApi = {
     return await Events.getEventAnalytics({ eventId }, await authHeaders());
   },
 
-  // students
-  async listStudents(params: ListParams): Promise<Paginated<Student>> {
-    return await People.listStudents(toQuery(params, []), await authHeaders());
+  // people
+  async listPeople(
+    params: ListParams,
+    filter: Pick<PeopleQuery, "orgRole" | "status" | "team"> = {},
+  ): Promise<Paginated<Person>> {
+    return await People.listPeople({ ...peopleQuery(params), ...filter }, await authHeaders());
   },
-  async getStudent(id: string): Promise<Student> {
-    return await People.getStudent({ id }, await authHeaders());
+  async getPerson(orgUserId: string): Promise<Person> {
+    return await People.getPerson({ orgUserId }, await authHeaders());
   },
-  async studentAnalytics(id: string): Promise<StudentAnalytics> {
-    return await Reporting.getStudentAnalytics({ id }, await authHeaders());
+  async personProgress(orgUserId: string): Promise<PersonProgress> {
+    return await Progress.getPersonProgress({ orgUserId }, await authHeaders());
   },
-  async studentEntitlements(orgUserId: string): Promise<Entitlement[]> {
-    const page = await Entitlements.listEntitlements(
-      { orgUserId, page: 1, pageSize: 100 },
+  async studentEntitlements(
+    orgUserId: string,
+    params: ListParams,
+  ): Promise<Paginated<Entitlement>> {
+    return await Entitlements.listEntitlements(
+      { ...toQuery(params, ["status"]), orgUserId },
       await authHeaders(),
     );
-    return composeEntitlements(page.rows);
-  },
-  async studentsLite(search?: string): Promise<{ id: string; name: string; email: string }[]> {
-    const page = await People.listStudents(
-      { page: 1, pageSize: 100, search: search || undefined, sort: "name" },
-      await authHeaders(),
-    );
-    return page.rows.map((s) => ({ id: s.id, name: fullName(s), email: s.email }));
   },
 
   // entitlements
   async listEntitlements(params: ListParams): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
-      toQuery(params, ["status", "source"]),
+    return await Entitlements.listEntitlements(
+      { ...entitlementsQuery(params, Date.now()) },
       await authHeaders(),
     );
-    return { ...page, rows: await composeEntitlements(page.rows) };
   },
-  async contentEntitlements(contentId: string, withPeople = true): Promise<Entitlement[]> {
-    const page = await Entitlements.listEntitlements(
-      { contentId, page: 1, pageSize: 100 },
+  async contentEntitlements(
+    contentId: string,
+    params: ListParams,
+  ): Promise<Paginated<Entitlement>> {
+    return await Entitlements.listEntitlements(
+      { ...toQuery(params, ["status"]), contentId },
       await authHeaders(),
     );
-    return composeEntitlements(page.rows, withPeople);
   },
 
   // discussion (the comment list; settings ride on the course payload)
-  /** The staff comment list, scoped to one course. `status` and `reported` are
-   *  the two facets the Comments tab exposes; `reported` goes over the wire as
-   *  a string because query values always do. */
-  async listComments(courseId: string, params: ListParams): Promise<Paginated<CommentListItem>> {
-    const { reported, ...query } = toQuery(params, ["status", "reported"]);
+  /** The staff comment list, scoped to one course. `status` and `flagged` are
+   *  the two facets the Comments tab exposes. */
+  async listComments(courseId: string, params: ListParams): Promise<CommentsPage> {
     return await Discussion.listComments(
-      {
-        ...query,
-        courseId,
-        ...(reported === undefined ? {} : { reported: String(reported) }),
-      },
+      { ...commentsQuery(params), courseId },
       await authHeaders(),
-    );
-  },
-
-  // members
-  async listMembers(params: ListParams): Promise<Paginated<Member>> {
-    return await People.listTeam(toQuery(params, ["roleKey", "status"]), await authHeaders());
-  },
-  async teamLite(): Promise<{ id: string; name: string; email: string; isOwner: boolean }[]> {
-    const page = await People.listTeam(
-      { page: 1, pageSize: 100, status: "active" },
-      await authHeaders(),
-    );
-    return page.rows.map((m) => ({
-      id: m.id,
-      name: fullName(m),
-      email: m.email,
-      isOwner: m.isOwner,
-    }));
-  },
-  async peopleLite(): Promise<{ id: string; name: string; email: string }[]> {
-    const headers = await authHeaders();
-    const [team, students] = await Promise.all([
-      People.listTeam({ page: 1, pageSize: 100 }, headers),
-      People.listStudents({ page: 1, pageSize: 100, sort: "name" }, headers),
-    ]);
-    const people = new Map<string, { id: string; name: string; email: string }>();
-    for (const m of [...team.rows, ...students.rows]) {
-      people.set(m.id, { id: m.id, name: fullName(m), email: m.email });
-    }
-    return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
-  },
-
-  async contentTitles(permissions: Permissions): Promise<Record<string, string>> {
-    const headers = await authHeaders();
-    const none = Promise.resolve({ rows: [] as { id: string; title: string }[] });
-    const [courses, downloads, communities, events] = await Promise.all([
-      permissions.anywhere("courses:read")
-        ? Content.listCourses({ pageSize: 100, sort: "title" }, headers)
-        : none,
-      permissions.anywhere("downloads:read")
-        ? Content.listDownloads({ pageSize: 100, sort: "title" }, headers)
-        : none,
-      permissions.anywhere("communities:read")
-        ? Communities.listCommunities({ pageSize: 100, sort: "title" }, headers)
-        : none,
-      permissions.anywhere("events:read")
-        ? Events.listEvents({ pageSize: 100, sort: "title" }, headers)
-        : none,
-    ]);
-    return Object.fromEntries(
-      [...courses.rows, ...downloads.rows, ...communities.rows, ...events.rows].map(
-        (c) => [c.id, c.title] as const,
-      ),
     );
   },
 
   // roles
   async listRoles(): Promise<OrgRole[]> {
-    return await Roles.listRoles(await authHeaders());
+    return await Roles.listRoles({}, await authHeaders());
   },
-  async rolesOn(contentId: string): Promise<RoleOnItem[]> {
-    return await People.listRolesOn({ contentId }, await authHeaders());
+  async grantableRoles(): Promise<OrgRole[]> {
+    return await Roles.listRoles({ grantable: true }, await authHeaders());
+  },
+  async roleHolders(contentId: string, params: ListParams): Promise<Paginated<RoleHolder>> {
+    return await People.listRoleHolders(
+      { contentId, page: params.page, pageSize: params.pageSize },
+      await authHeaders(),
+    );
   },
   async permissionList(): Promise<PermissionDefinition[]> {
     return await Access.listPermissions(await authHeaders());
   },
 
   // communities
-  async listCommunities(params: ListParams): Promise<Paginated<Community>> {
-    return await Communities.listCommunities(toQuery(params, ["status"]), await authHeaders());
+  async listCommunities(params: ListParams, permitted?: boolean): Promise<Paginated<Community>> {
+    return await Communities.listCommunities(
+      { ...toQuery(params, ["status"]), permitted },
+      await authHeaders(),
+    );
   },
   async getCommunity(communityId: string): Promise<Community> {
     return await Communities.getCommunity({ communityId }, await authHeaders());
   },
-  async isCommunityMember(communityId: string): Promise<boolean> {
-    try {
-      await Communities.getMemberCommunityHome({ communityId }, await authHeaders());
-      return true;
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return false;
-      throw err;
-    }
-  },
   async communitySpaces(communityId: string): Promise<Space[]> {
-    return await Communities.listCommunitySpaces({ communityId }, await authHeaders());
+    return await Communities.listSpaces({ communityId }, await authHeaders());
   },
-  async getSpace(communityId: string, spaceId: string): Promise<Space> {
-    return await Communities.getSpace({ communityId, spaceId }, await authHeaders());
-  },
-  async communityMemberCount(communityId: string): Promise<number> {
-    const page = await Communities.listCommunityMembers(
-      { communityId, page: 1, pageSize: 1 },
-      await authHeaders(),
-    );
-    return page.total;
+  async getSpace(spaceId: string): Promise<Space> {
+    return await Communities.getSpace({ spaceId }, await authHeaders());
   },
   async communityMembers(
     communityId: string,
@@ -571,108 +493,81 @@ export const serverApi = {
       await authHeaders(),
     );
   },
-  async spaceCandidates(
-    communityId: string,
-  ): Promise<{ id: string; name: string; email: string }[]> {
-    const page = await Communities.listCommunityMembers(
-      { communityId, page: 1, pageSize: 100 },
+  async spaceMembers(
+    spaceId: string,
+    query: { status: SpaceMemberStatus; page: number; pageSize: number; search?: string },
+  ): Promise<SpaceMembersPage> {
+    return await Communities.listSpaceMembers(
+      {
+        spaceId,
+        status: query.status,
+        page: query.page,
+        pageSize: query.pageSize,
+        search: query.search || undefined,
+      },
       await authHeaders(),
     );
-    return page.rows
-      .filter((m) => !m.opensEverySpace)
-      .map((m) => ({ id: m.id, name: fullName(m), email: m.email }));
   },
-  async communityMemberIds(communityId: string): Promise<Set<string>> {
-    const headers = await authHeaders();
-    const ids = new Set<string>();
-    for (let page = 1; ; page++) {
-      const batch = await Communities.getMemberCommunityDirectory(
-        { communityId, page, pageSize: 100 },
-        headers,
-      );
-      for (const r of batch.rows) ids.add(r.orgUserId);
-      if (ids.size >= batch.total || batch.rows.length === 0) break;
-    }
-    return ids;
-  },
-  async spaceMembers(communityId: string, spaceId: string): Promise<SpaceMember[]> {
-    const headers = await authHeaders();
-    const rows: Awaited<ReturnType<typeof Communities.listCommunitySpaceMembers>>["rows"] = [];
-    for (let page = 1; ; page++) {
-      const batch = await Communities.listCommunitySpaceMembers(
-        { communityId, spaceId, page, pageSize: 100 },
-        headers,
-      );
-      rows.push(...batch.rows);
-      if (rows.length >= batch.total || batch.rows.length === 0) break;
-    }
-    const people = await peopleById(
-      rows.map((r) => r.orgUserId),
-      headers,
+  async pendingPostsQueue(communityId: string, page: number): Promise<QueuePage<QueueEntry>> {
+    const found = await Posts.listPosts(
+      { communityId, status: "pending", sort: "createdAt", page, pageSize: QUEUE_PAGE_SIZE },
+      await authHeaders(),
     );
-    return rows.map((r) => ({
-      ...r,
-      name: people.get(r.orgUserId)?.name ?? "Unknown person",
-      email: people.get(r.orgUserId)?.email ?? "",
-    }));
-  },
-  async spaceLinks(space: Space): Promise<SpaceLinkRow[]> {
-    const content = await linkableTitles(await authHeaders());
-    const byId = new Map(content.map((c) => [c.id, c]));
-    return space.links.map((link) => {
-      const target = byId.get(link.contentId);
-      return {
-        ...link,
-        type: target?.type ?? contentTypeOf(link.contentId) ?? "course",
-        title: target?.title ?? link.contentId,
-      };
-    });
-  },
-  async linkableContent(): Promise<{ id: string; title: string; type: ContentType }[]> {
-    return await linkableTitles(await authHeaders());
-  },
-  async communityModeration(
-    communityId: string,
-    spaces: { id: string; name: string }[],
-  ): Promise<CommunityModeration> {
-    const headers = await authHeaders();
-    const messages = await Communities.getCommunityMessageQueue({ communityId }, headers);
-    const queues = await Promise.all(
-      spaces.map((space) =>
-        Communities.getCommunitySpaceQueue({ communityId, spaceId: space.id }, headers),
-      ),
-    );
-    const flaggedPostIds = [...new Set(queues.flatMap((q) => q.flags.map((f) => f.postId)))];
-    const posts = await Promise.all(
-      flaggedPostIds.map(async (postId) => {
-        try {
-          return await Posts.getPost({ postId }, headers);
-        } catch {
-          return null;
-        }
-      }),
-    );
-    const postById = new Map(posts.filter((p) => p !== null).map((p) => [p.id, p]));
     return {
-      spaces: spaces.map((space, i) => {
-        const queue = queues[i];
-        const flagsByPost = Map.groupBy(queue.flags, (f) => f.postId);
-        const flagsByComment = Map.groupBy(queue.commentFlags, (f) => f.comment.id);
-        return {
-          space: { id: space.id, name: space.name },
-          pending: queue.pending,
-          flaggedPosts: [...flagsByPost].flatMap(([postId, flags]) => {
-            const post = postById.get(postId);
-            return post ? [{ post, flags }] : [];
-          }),
-          flaggedComments: [...flagsByComment].map(([, flags]) => ({
-            comment: flags[0].comment,
-            flags,
-          })),
-        };
-      }),
-      messages: messages.entries,
+      items: found.rows.map((post) => ({
+        id: post.id,
+        status: post.status,
+        space: post.space,
+        author: personOf(post.author),
+        title: post.title,
+        excerpt: excerptOf(post.body, post.mentions),
+        createdAt: post.createdAt,
+        flags: [],
+      })),
+      total: found.total,
+      page,
     };
+  },
+  async flaggedQueue(
+    communityId: string,
+    type: "post" | "comment",
+    page: number,
+  ): Promise<QueuePage<QueueEntry>> {
+    const found = await Communities.listFlags(
+      { communityId, type, page, pageSize: QUEUE_PAGE_SIZE },
+      await authHeaders(),
+    );
+    return {
+      items: found.rows.flatMap((row) => flaggedEntry(row) ?? []),
+      total: found.total,
+      page,
+    };
+  },
+  async flaggedMessagesQueue(
+    communityId: string,
+    page: number,
+  ): Promise<QueuePage<MessageQueueEntry>> {
+    const found = await Communities.listFlags(
+      { communityId, type: "message", page, pageSize: QUEUE_PAGE_SIZE },
+      await authHeaders(),
+    );
+    return {
+      items: found.rows.flatMap((row) => flaggedMessage(row) ?? []),
+      total: found.total,
+      page,
+    };
+  },
+  async communityAnalytics(communityId: string): Promise<CommunityAnalytics> {
+    return await Communities.getCommunityAnalytics({ communityId }, await authHeaders());
+  },
+  async communityModeration(communityId: string): Promise<CommunityModeration> {
+    const [pending, flaggedPosts, flaggedComments, flaggedMessages] = await Promise.all([
+      this.pendingPostsQueue(communityId, 1),
+      this.flaggedQueue(communityId, "post", 1),
+      this.flaggedQueue(communityId, "comment", 1),
+      this.flaggedMessagesQueue(communityId, 1),
+    ]);
+    return { pending, flaggedPosts, flaggedComments, flaggedMessages };
   },
 
   // notification categories
@@ -695,7 +590,7 @@ export const serverApi = {
 
   // media library (assets) — list only; uploads stay client-side
   async listAssets(params: ListParams): Promise<Paginated<Asset>> {
-    return await Assets.listAssets(toQuery(params, ["kind"]), await authHeaders());
+    return await Assets.listAssets(assetsQuery(params), await authHeaders());
   },
 
   // integrations
@@ -707,23 +602,43 @@ export const serverApi = {
   },
 
   // automations
-  async listAutomations(kind?: AutomationKind): Promise<Automation[]> {
-    return await Automations.listAutomations({ kind }, await authHeaders());
-  },
-  async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
-    return await Automations.listAutomationRuns(
-      { id, ...toQuery(params, ["status"]) },
+  async listAutomations(params: ListParams): Promise<Paginated<Automation>> {
+    return await Automations.listAutomations(
+      {
+        page: params.page,
+        pageSize: params.pageSize,
+        search: params.search || undefined,
+        enabled: enabledFilter(params),
+        trigger: filterValues(params, "trigger"),
+        sort: knownSort(params, AUTOMATION_SORTS),
+      },
       await authHeaders(),
     );
   },
-  async listWebhooks(): Promise<Webhook[]> {
-    return await Automations.listWebhooks(await authHeaders());
+  async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
+    return await Automations.listAutomationRuns(
+      { automationId: id, ...runsQuery(params) },
+      await authHeaders(),
+    );
+  },
+  async listWebhooks(params: ListParams): Promise<Paginated<Webhook>> {
+    return await Automations.listWebhooks(
+      {
+        page: params.page,
+        pageSize: params.pageSize,
+        search: params.search || undefined,
+        enabled: enabledFilter(params),
+        event: filterValues(params, "events"),
+        sort: knownSort(params, WEBHOOK_SORTS),
+      },
+      await authHeaders(),
+    );
   },
   async getWebhook(id: string): Promise<Webhook> {
-    return await Automations.getWebhook({ id }, await authHeaders());
+    return await Automations.getWebhook({ webhookId: id }, await authHeaders());
   },
   async getAutomation(id: string): Promise<Automation> {
-    return await Automations.getAutomation({ id }, await authHeaders());
+    return await Automations.getAutomation({ automationId: id }, await authHeaders());
   },
   async automationActions(): Promise<AvailableAction[]> {
     return await Automations.listAutomationActions(await authHeaders());
@@ -733,13 +648,21 @@ export const serverApi = {
     return triggers;
   },
 
+  async listApps(): Promise<OrgApp[]> {
+    return await Apps.listApps(await authHeaders());
+  },
   async listConnectedApps(): Promise<ConnectedApp[]> {
     return await Access.listConnectedApps(await authHeaders());
   },
   async listApiKeys(): Promise<ApiKeySummary[]> {
     return await Access.listApiKeys(await authHeaders());
   },
-  async listApiKeyRoles(): Promise<ApiKeyRole[]> {
-    return await Access.listApiKeyRoles(await authHeaders());
-  },
 };
+
+function perRequest<T extends object>(api: T): T {
+  return Object.fromEntries(
+    Object.entries(api).map(([name, read]) => [name, cache(read.bind(api))]),
+  ) as T;
+}
+
+export const serverApi = perRequest(reads);

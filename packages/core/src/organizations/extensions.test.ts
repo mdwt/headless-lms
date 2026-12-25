@@ -3,13 +3,14 @@ import type { ContentType, Level, Permission } from '../types/index.js';
 import type { NewDomainEvent } from '../shared/ports.js';
 import type { AssignmentRow } from './effective-permissions.js';
 import type { StoredOrgRole } from './org-roles.js';
-import type { OrganizationsRepository, OrganizationsUnitOfWork, RolesRepository } from './ports.js';
+import type { OrganizationsRepository, OrganizationsUnitOfWork } from './ports.js';
 import type { IdentityService } from '../identity/index.js';
 import { OrganizationServiceImpl } from './service.js';
 import { DEFAULT_ROLES, validateRoleSet, type RoleDefinition } from './default-roles.js';
 import { ALL_PERMISSIONS, fitsLevels } from './permissions.js';
 import { levelSchema } from '../types/schemas/organizations.js';
 import { OrganizationRuleError } from './members.js';
+import { orgRoleSet } from './role-set.js';
 
 vi.mock('../types/schemas/content.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../types/schemas/content.js')>();
@@ -73,17 +74,18 @@ function service(storedRoles: StoredOrgRole[] = []) {
   ]);
   const events: NewDomainEvent[] = [];
   const rowsOf = (id: string) => assignments.get(id) ?? [];
-  const roles = {
+  const repo = {
+    findOrgUserById: async (_orgId: string, id: string) =>
+      assignments.has(id) ? { id, orgId: ORG, userId: `usr_${id}`, status: 'active' } : null,
     actorFacts: async (_orgId: string, id: string) =>
       assignments.has(id)
         ? { orgUserId: id, status: 'active', assignments: rowsOf(id), storedRoles }
         : null,
     storedRoles: async () => storedRoles,
     assignmentsOf: async (_orgId: string, id: string) => rowsOf(id),
-    contentTypeOf: async (_orgId: string, id: string) => content.get(id) ?? null,
     lock: async () => {},
-    holderCounts: async () => ({}),
     countHolders: async () => 0,
+    pendingInviteEmails: async () => [],
     setItemRole: async (
       _orgId: string,
       id: string,
@@ -96,16 +98,11 @@ function service(storedRoles: StoredOrgRole[] = []) {
         { roleKey, contentId, contentType },
       ]);
     },
-  } as unknown as RolesRepository;
-  const repo = {
-    findOrgUserById: async (_orgId: string, id: string) =>
-      assignments.has(id) ? { id, orgId: ORG, userId: `usr_${id}`, status: 'active' } : null,
   } as unknown as OrganizationsRepository;
   const uow: OrganizationsUnitOfWork = {
     run: (fn) =>
       fn({
         organizations: repo,
-        roles,
         outbox: {
           append: async (e) => {
             events.push(...e);
@@ -115,10 +112,13 @@ function service(storedRoles: StoredOrgRole[] = []) {
   };
   const svc = new OrganizationServiceImpl({
     repo,
-    roles,
-    membersRepo: { teamRows: async () => [] },
+    apps: { find: async () => null, isReserved: () => false },
     people: {} as IdentityService,
+    content: () => ({
+      contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
+    }),
     images: { syncPublicImages: async () => {} },
+    videos: { libraryVideos: async () => [], scheduleVideoRemoval: async () => {} },
     uow,
     orgAdmin: () => {
       throw new Error('not used');
@@ -141,8 +141,9 @@ describe('a permission a release adds', () => {
     expect(sarah.permissions.has(PODCAST_WRITE, 'pod_1')).toBe(true);
   });
 
-  it('reaches a stored role never saved with it from its base, and keeps its saved choices', async () => {
-    const { svc, actor } = service([
+  it('reaches a stored role never saved with it from its base, and keeps its saved choices', () => {
+    const admin = orgRoleSet([...DEFAULT_ROLES, HOST]).detail(
+      'admin',
       {
         key: 'admin',
         name: 'Manager',
@@ -152,11 +153,11 @@ describe('a permission a release adds', () => {
         permissions: { 'courses:delete': false },
         team: null,
       },
-    ]);
-    const admin = await svc.getRole('admin', await actor('orm_sarah'));
-    expect(admin.name).toBe('Manager');
-    expect(admin.permissions).toContain(PODCAST_WRITE);
-    expect(admin.permissions).not.toContain('courses:delete');
+      0,
+    );
+    expect(admin?.name).toBe('Manager');
+    expect(admin?.permissions).toContain(PODCAST_WRITE);
+    expect(admin?.permissions).not.toContain('courses:delete');
   });
 });
 

@@ -21,6 +21,7 @@ import {
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { NoActiveOrgError } from './scope.js';
 import { UnauthorizedError } from './plugins/auth.js';
+import { TooManyRequestsError } from './rate-limit.js';
 
 export type Refusal = {
   status: number;
@@ -52,6 +53,12 @@ const BODY_ERRORS: Record<string, Refusal> = {
     message: 'The request body is too large',
   },
   FST_ERR_NOT_FOUND: { status: 404, error: 'not_found', message: 'No such route' },
+  FST_ERR_BAD_URL: { status: 400, error: 'bad_request', message: 'The path is not a valid URL' },
+  FST_ERR_MAX_PARAM_LENGTH: {
+    status: 400,
+    error: 'bad_request',
+    message: 'A path parameter is longer than 100 characters',
+  },
 };
 
 function issuePath(context: string, instancePath: string): string {
@@ -156,6 +163,9 @@ export function classifyError(error: unknown): Refusal | undefined {
   }
   if (error instanceof UnauthorizedError) {
     return { status: 401, error: 'unauthorized', message: error.message };
+  }
+  if (error instanceof TooManyRequestsError) {
+    return { status: 429, error: 'too_many_requests', message: error.message };
   }
   if (error instanceof InviteError) {
     return { status: 400, error: 'invalid_invite', message: error.message };

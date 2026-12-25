@@ -1,8 +1,10 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { CommentSettings } from "@/lib/api/types";
 import { SettingRow, SettingsSection } from "@/components/forms/settings-section";
 import { Switch } from "@/components/ui/switch";
@@ -46,10 +48,16 @@ export function CommentsSettings({
     startTransition(async () => {
       try {
         // The patch replaces the whole block, so send every field.
-        await setCommentsSettingsAction(courseId, next);
-      } catch (err) {
+        const saved = await setCommentsSettingsAction(courseId, next);
+        if (isRefusal(saved)) {
+          toast.error("Could not save", { description: saved.refused });
+          setValue(previous);
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
         setValue(previous);
-        toast.error("Could not save", { description: (err as Error).message });
+        toast.error("Could not save", { description: UNREACHABLE });
       }
     });
   }

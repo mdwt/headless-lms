@@ -1,5 +1,119 @@
 # @headless-lms/cli
 
+## 0.2.26
+
+### Patch Changes
+
+- Updated dependencies [[`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61)]:
+  - @headless-lms/server@0.21.1
+
+## 0.2.25
+
+### Patch Changes
+
+- Updated dependencies [[`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1)]:
+  - @headless-lms/server@0.21.0
+
+## 0.2.24
+
+### Patch Changes
+
+- Updated dependencies [[`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b)]:
+  - @headless-lms/server@0.20.0
+
+## 0.2.23
+
+### Patch Changes
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/server@0.19.0
+
+## 0.2.22
+
+### Patch Changes
+
+- Updated dependencies [[`61a69ff`](https://github.com/mdwt/headless-lms/commit/61a69ff3e9373e9fbb61391d937d0e32a9ef09b3)]:
+  - @headless-lms/server@0.18.2
+
+## 0.2.21
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @headless-lms/server@0.18.1
+
+## 0.2.20
+
+### Patch Changes
+
+- Updated dependencies [[`c27db33`](https://github.com/mdwt/headless-lms/commit/c27db3337a4c41d559b29b531f184e32604b09e6)]:
+  - @headless-lms/server@0.18.0
+
+## 0.2.19
+
+### Patch Changes
+
+- Updated dependencies [[`5954a1f`](https://github.com/mdwt/headless-lms/commit/5954a1f8fbc7d3be514eee10c3febca30f122216), [`30ae624`](https://github.com/mdwt/headless-lms/commit/30ae624529bb0429c5c3809f20c9dfd75c88433f), [`ca38bde`](https://github.com/mdwt/headless-lms/commit/ca38bded9ff622cfc084c6f17d0a46ddca7455bf), [`4fe6e84`](https://github.com/mdwt/headless-lms/commit/4fe6e84d0fc13c17240ed78171b094b0fc2c1c4a)]:
+  - @headless-lms/server@0.17.0
+
+## 0.2.18
+
+### Patch Changes
+
+- Updated dependencies [[`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb)]:
+  - @headless-lms/server@0.16.1
+
+## 0.2.17
+
+### Patch Changes
+
+- Updated dependencies [[`e933c7d`](https://github.com/mdwt/headless-lms/commit/e933c7d35de0a7603e0e593722fff1d8fbfda43a)]:
+  - @headless-lms/server@0.16.0
+
+## 0.2.16
+
+### Patch Changes
+
+- Updated dependencies [[`c0fde74`](https://github.com/mdwt/headless-lms/commit/c0fde74e622c7c4b8830680f13f9c5b6aeaec8c3), [`f627319`](https://github.com/mdwt/headless-lms/commit/f627319f8e7c58064896d716bf8ce09cc06c53ff)]:
+  - @headless-lms/server@0.15.0
+
+## 0.2.15
+
+### Patch Changes
+
+- Updated dependencies [[`c3f8f57`](https://github.com/mdwt/headless-lms/commit/c3f8f57ab8aa04ef0c1c97ac6dd81f36036b5c1b), [`47ea1c6`](https://github.com/mdwt/headless-lms/commit/47ea1c67df0ee0be0cdc6edd76a370ca03c85ee7), [`0d5af3e`](https://github.com/mdwt/headless-lms/commit/0d5af3e1763cae74a44dc9fe9bd8e38a9b7d899c), [`278c254`](https://github.com/mdwt/headless-lms/commit/278c254aa85a7b5ccd2c84d689e14d967ec874af), [`26796f2`](https://github.com/mdwt/headless-lms/commit/26796f2192c07bc484ea22ef6edfb5ffc3fa0c43), [`21ed28e`](https://github.com/mdwt/headless-lms/commit/21ed28e6d3a4851016cda1638143177ddb085f99), [`46fc02c`](https://github.com/mdwt/headless-lms/commit/46fc02c7d7952f0fb90c4dba5ebfb344074702c1)]:
+  - @headless-lms/server@0.14.0
+
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @headless-lms/server@0.13.1
+
+## 0.2.13
+
+### Patch Changes
+
+- Updated dependencies [[`fff613b`](https://github.com/mdwt/headless-lms/commit/fff613b56478b22a065eda1547a1f4a5377461d9), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`3223f65`](https://github.com/mdwt/headless-lms/commit/3223f655e3e8b5612b33a6aa11e9f0882527e503), [`503fef1`](https://github.com/mdwt/headless-lms/commit/503fef19a0f1023afac1b37be4de254f2c2aed7e), [`cf56060`](https://github.com/mdwt/headless-lms/commit/cf56060f05ef83c7785e54054ada9a2e5b679d3c), [`a120c49`](https://github.com/mdwt/headless-lms/commit/a120c498e32b353b4c55fba73377aaa06d6aa542), [`9116702`](https://github.com/mdwt/headless-lms/commit/9116702680599f736278811a42a1be2e25c993b9), [`9c0ef2a`](https://github.com/mdwt/headless-lms/commit/9c0ef2ac537ce0122c2d23d14a8414e58ba669a7), [`9a4f7db`](https://github.com/mdwt/headless-lms/commit/9a4f7dbfc0ea24eb3d420a4ff881ac3b87f058ac), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`e1755eb`](https://github.com/mdwt/headless-lms/commit/e1755eb439345348a48348c0ee86a12a11f01934), [`84f3878`](https://github.com/mdwt/headless-lms/commit/84f3878b3d7fa75197210aa666b076fbcc9103c3), [`b5edfc8`](https://github.com/mdwt/headless-lms/commit/b5edfc829cc947be6df92b28569b632e12846e58), [`ef1a385`](https://github.com/mdwt/headless-lms/commit/ef1a3850f2e8aaf7b605ebeaaa6e8c8480310498), [`48e53b1`](https://github.com/mdwt/headless-lms/commit/48e53b1105316a5d656c79fc367b9b3cb81e882d), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`51b3320`](https://github.com/mdwt/headless-lms/commit/51b33208ef38d31154a9bd46768d17365085a13e), [`7b45959`](https://github.com/mdwt/headless-lms/commit/7b459591d7333e9b764fb849f2d7e1f49bdd5fca), [`62b0918`](https://github.com/mdwt/headless-lms/commit/62b0918f8f1ecb9881b84356b8999df4a5af33a0), [`91c27b7`](https://github.com/mdwt/headless-lms/commit/91c27b70835cfd2af4b5a24f37b264681a94bd13), [`80a7f17`](https://github.com/mdwt/headless-lms/commit/80a7f17a7df18188648abdd11531fb9c0cf5e7d4)]:
+  - @headless-lms/server@0.13.0
+
+## 0.2.12
+
+### Patch Changes
+
+- [#47](https://github.com/mdwt/headless-lms/pull/47) [`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6) Thanks [@mdwt](https://github.com/mdwt)! - Released alongside the new core, server, database adapter and SDK, so every package in a project can be upgraded to one consistent set.
+
+- Updated dependencies [[`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6), [`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6)]:
+  - @headless-lms/server@0.12.0
+
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [[`ad97bb3`](https://github.com/mdwt/headless-lms/commit/ad97bb337be2f7c09c49f0888ca44fdaaeb62834)]:
+  - @headless-lms/server@0.11.0
+
 ## 0.2.10
 
 ### Patch Changes

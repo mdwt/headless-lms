@@ -22,6 +22,45 @@ describe("slack integration contract", () => {
   });
 });
 
+describe("verifySecrets", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("checks the bot token with Slack's auth.test", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(slack.verifySecrets!({ botToken: "xoxb-real" })).resolves.toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://slack.com/api/auth.test");
+    expect(init.headers.authorization).toBe("Bearer xoxb-real");
+  });
+
+  it("refuses a token Slack does not accept", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ ok: false, error: "invalid_auth" }), { status: 200 }),
+        ),
+    );
+
+    await expect(slack.verifySecrets!({ botToken: "xoxb-fake-token" })).resolves.toEqual({
+      ok: false,
+      errors: ["slack auth.test failed: invalid_auth"],
+    });
+  });
+
+  it("refuses secrets without a bot token", async () => {
+    await expect(slack.verifySecrets!({})).resolves.toEqual({
+      ok: false,
+      errors: ["a bot token is required"],
+    });
+  });
+});
+
 describe("postToChannel action", () => {
   const action = slack.actions.find((a) => a.id === "postToChannel")!;
   const ctx = {

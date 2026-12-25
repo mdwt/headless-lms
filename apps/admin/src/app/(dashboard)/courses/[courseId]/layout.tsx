@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { requirePermission } from "@/lib/auth/server-permissions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { CourseHeader } from "./_components/course-header";
 
@@ -13,7 +14,7 @@ export default async function CourseLayout({
   const { courseId } = await params;
 
   await requirePermission("courses:read", courseId);
-  const course = await serverApi.getCourse(courseId);
+  const course = await found(serverApi.getCourse(courseId));
 
   return (
     <div className="flex flex-col gap-8">

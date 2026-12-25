@@ -1,19 +1,9 @@
-// entitlements context — service implementation (inbound port).
-//
 // Mutations run inside the context's UnitOfWork: the domain write and the
 // outbox append commit in ONE transaction (transactional outbox). This
 // service never publishes — the outbox relay republishes committed events to
 // the EventBus at-least-once.
-import type { Event, Space, SpaceRowLock } from '../content/index.js';
-import type {
-  ContentType,
-  Entitlement,
-  EntitlementsQuery,
-  GrantEntitlementInput,
-  GrantSource,
-  Page,
-  SpaceMember,
-} from './model.js';
+import type { CommunityWithBundles, Event, Space } from '../content/index.js';
+import type { Entitlement, GrantEntitlementInput, GrantSource, SpaceMember } from './model.js';
 import type {
   AccessFacts,
   EntitlementsRepository,
@@ -74,38 +64,11 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     this.logger = params.logger ?? noopLogger;
   }
 
-  async list(query: EntitlementsQuery, actor: Actor): Promise<Page<Entitlement>> {
-    const orgId = actor.orgId;
-    if (!actor.permissions.has('access:read')) {
-      const contentId = query.contentId;
-      const learners =
-        contentId !== undefined &&
-        actor.permissions.has('progress:read', contentId) &&
-        (await this.repo.contentTypeOf(orgId, contentId)) === 'course';
-      if (!learners) {
-        this.logger.warn('entitlements list refused', {
-          orgId,
-          actorId: actor.id,
-          contentId: contentId ?? null,
-        });
-        throw new ForbiddenError(
-          contentId === undefined
-            ? 'You need access:read'
-            : 'You need access:read, or progress:read on this course, to see who holds it',
-        );
-      }
-    }
-    return this.repo.list(orgId, query);
-  }
-
   async grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement> {
     const orgId = actor.orgId;
-    const { contentType, ...grant } = input;
+    const grant = input;
     const contentId = grant.contentId ?? null;
-    const type = contentId === null ? null : await this.repo.contentTypeOf(orgId, contentId);
-    if (contentType !== undefined && type !== contentType) {
-      throw new NotFoundError(contentType === 'event' ? 'Event' : 'Content', contentId ?? '');
-    }
+    const type = contentId === null ? null : await this.content.contentTypeOf(orgId, contentId);
     if (contentId !== null && type === 'event') {
       return this.grantEvent({ ...grant, contentId }, actor);
     }
@@ -114,14 +77,13 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       throw new NotFoundError('Content', contentId);
     }
     const { entitlement, change } = await this.uow.run(async ({ entitlements, outbox }) => {
-      const existing = await entitlements.lockGrant(orgId, {
+      const held = await entitlements.lockActiveGrant(orgId, {
         orgUserId: grant.orgUserId,
         contentId,
         bundleId: grant.bundleId ?? null,
       });
-      const held = existing !== null && activeNow(existing, new Date());
-      if (held && sameInstant(existing.expiresAt, grant.expiresAt)) {
-        return { entitlement: existing, change: 'none' as const };
+      if (held && sameInstant(held.expiresAt, grant.expiresAt)) {
+        return { entitlement: held, change: 'none' as const };
       }
       const written = await entitlements.insert(orgId, {
         ...grant,
@@ -157,10 +119,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     const { orgUserId } = input;
     const contentId = input.contentId ?? null;
     const bundleId = input.bundleId ?? null;
-    const type = contentId === null ? null : await this.repo.contentTypeOf(orgId, contentId);
-    if (input.contentType !== undefined && type !== input.contentType) {
-      throw new NotFoundError(input.contentType === 'event' ? 'Event' : 'Content', contentId ?? '');
-    }
+    const type = contentId === null ? null : await this.content.contentTypeOf(orgId, contentId);
     if (type === 'event' && contentId !== null) {
       if (orgUserId !== actor.id) {
         this.requireAttendeeManager(actor, contentId);
@@ -173,8 +132,12 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     }
     const target = contentId ?? bundleId;
     const revoked = await this.uow.run(async ({ entitlements, outbox }) => {
-      const existing = await entitlements.lockGrant(orgId, { orgUserId, contentId, bundleId });
-      if (!existing || !activeNow(existing, new Date())) {
+      const existing = await entitlements.lockActiveGrant(orgId, {
+        orgUserId,
+        contentId,
+        bundleId,
+      });
+      if (!existing) {
         this.logger.warn('entitlement revoke rejected — no direct active grant', {
           orgId,
           orgUserId,
@@ -184,7 +147,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
         });
         throw new NotFoundError('Entitlement', `${orgUserId}:${target}`);
       }
-      const updated = await entitlements.setStatus(orgId, existing.id, 'revoked');
+      const updated = await entitlements.revoke(orgId, existing.id);
       if (!updated) {
         throw new NotFoundError('Entitlement', existing.id);
       }
@@ -219,25 +182,32 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     if (!self) {
       this.requireAttendeeManager(actor, eventId);
     }
-    const event = await this.content.getEvent(eventId, this.system(orgId));
+    const event = await this.content.lookupEvent(orgId, eventId);
+    if (!event) {
+      throw new NotFoundError('Event', eventId);
+    }
     const now = new Date();
     if (self) {
       await this.assertCanRegister(event, actor, now);
     } else {
       assertOpenForAttendees(event, now);
     }
+    const targets = event.settings.capacity === null ? [] : await this.targetsOf(orgId, eventId);
     const { entitlement, created } = await this.uow.run(async ({ entitlements, outbox }) => {
       if (event.settings.capacity !== null) {
         await entitlements.lockCapacity(orgId, eventId);
       }
-      const existing = await entitlements.lockGrant(orgId, { orgUserId, contentId: eventId });
-      if (existing && activeNow(existing, now)) {
+      const existing = await entitlements.lockActiveGrant(orgId, {
+        orgUserId,
+        contentId: eventId,
+      });
+      if (existing) {
         if (self) {
           throw alreadyRegistered();
         }
         return { entitlement: existing, created: false };
       }
-      await this.assertPlace(entitlements, orgId, event, orgUserId);
+      await this.assertPlace(entitlements, orgId, event, targets, orgUserId);
       const inserted = await entitlements.insert(orgId, {
         orgUserId,
         contentId: eventId,
@@ -270,7 +240,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     if (event.status !== 'published') {
       throw new NotFoundError('Event', event.id);
     }
-    if (await this.repo.hasAccess(actor.orgId, actor.id, event.id)) {
+    if (await this.hasAccess(actor.orgId, actor.id, event.id)) {
       throw alreadyRegistered();
     }
     if (event.settings.type !== 'public') {
@@ -302,13 +272,14 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     entitlements: EntitlementsRepository,
     orgId: string,
     event: Event,
+    targets: string[],
     orgUserId: string,
   ): Promise<void> {
     const capacity = event.settings.capacity;
     if (capacity === null) {
       return;
     }
-    const attendees = await entitlements.grantedOrgUserIds(orgId, event.id);
+    const attendees = await entitlements.grantedOrgUserIds(orgId, targets);
     if (attendees.filter((id) => id !== orgUserId).length >= capacity) {
       throw new ConflictError('This event is full', 'full');
     }
@@ -325,12 +296,29 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return actor.id === this.system(actor.orgId).id ? {} : { actorId: actor.id };
   }
 
-  hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean> {
-    return this.repo.hasAccess(orgId, orgUserId, contentId);
+  async hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean> {
+    const held = await this.repo.listGrantTargets(orgId, orgUserId);
+    if (held.some((grant) => grant.contentId === contentId)) {
+      return true;
+    }
+    const bundleIds = held.flatMap((grant) => grant.bundleId ?? []);
+    return (
+      bundleIds.length > 0 &&
+      (await this.content.findBundleItems(orgId, { bundleIds, contentIds: [contentId] })).length > 0
+    );
   }
 
-  listAccessibleContent(orgId: string, orgUserId: string, type?: ContentType): Promise<string[]> {
-    return this.repo.listAccessibleContent(orgId, orgUserId, type);
+  async listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]> {
+    const held = await this.repo.listGrantTargets(orgId, orgUserId);
+    const bundleIds = held.flatMap((grant) => grant.bundleId ?? []);
+    const items =
+      bundleIds.length > 0 ? await this.content.findBundleItems(orgId, { bundleIds }) : [];
+    return [
+      ...new Set([
+        ...held.flatMap((grant) => grant.contentId ?? []),
+        ...items.map((item) => item.contentId),
+      ]),
+    ];
   }
 
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean> {
@@ -345,11 +333,11 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     if (actor.permissions.has('communities:read', communityId)) {
       return true;
     }
-    return this.repo.hasCommunityAccess(actor.orgId, actor.id, communityId);
+    return (await this.accessOf(actor.orgId, actor.id, communityId, null)).granted;
   }
 
   async canOpenSpace(spaceId: string, actor: Actor): Promise<boolean> {
-    const space = await this.content.getSpace(spaceId, this.system(actor.orgId));
+    const space = await this.content.lookupSpace(actor.orgId, spaceId);
     if (!space) {
       return false;
     }
@@ -384,7 +372,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       return [];
     }
     const [spaces, activeIds] = await Promise.all([
-      this.content.listSpaces(communityId, this.system(orgId)),
+      this.content.lookupSpaces(orgId, communityId),
       standing.everySpace
         ? Promise.resolve([])
         : this.repo.activeSpaceIds(orgId, actor.id, communityId),
@@ -409,7 +397,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       return [];
     }
     const [facts, team] = await Promise.all([
-      this.repo.accessAmong(orgId, communityId, null, orgUserIds),
+      this.accessAmong(orgId, communityId, null, orgUserIds),
       this.teamOf(orgId, communityId),
     ]);
     return facts.filter((fact) => standingFrom(fact, team).member).map((fact) => fact.orgUserId);
@@ -419,12 +407,12 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     if (orgUserIds.length === 0) {
       return [];
     }
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
       return [];
     }
     const [facts, team] = await Promise.all([
-      this.repo.accessAmong(orgId, space.communityId, space.id, orgUserIds),
+      this.accessAmong(orgId, space.communityId, space.id, orgUserIds),
       this.teamOf(orgId, space.communityId),
     ]);
     return facts
@@ -441,7 +429,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   }
 
   async spaceOpeners(orgId: string, spaceId: string): Promise<string[]> {
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
       return [];
     }
@@ -449,8 +437,14 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return this.spaceOpenersAmong(orgId, spaceId, members);
   }
 
-  communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]> {
-    return this.repo.communitiesOpenedBy(orgId, grant);
+  async communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]> {
+    if (!grant.contentId && !grant.bundleId) {
+      return [];
+    }
+    const communities = await this.content.listCommunitiesWithBundles([orgId], {
+      status: 'published',
+    });
+    return communities.filter((community) => opens(community, [grant])).map(({ id }) => id);
   }
 
   async communityModeratorIds(orgId: string, communityId: string): Promise<string[]> {
@@ -458,34 +452,68 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return this.communityMembersAmong(orgId, communityId, moderators);
   }
 
-  communityIdsOpenedFor(orgId: string, orgUserId: string): Promise<string[]> {
-    return this.repo.communityIdsOpenedFor(orgId, orgUserId);
+  async communityIdsOpenedFor(orgId: string, orgUserId: string): Promise<string[]> {
+    const [communities, held] = await Promise.all([
+      this.content.listCommunitiesWithBundles([orgId], { status: 'published' }),
+      this.repo.listGrantTargets(orgId, orgUserId),
+    ]);
+    return communities.filter((community) => opens(community, held)).map(({ id }) => id);
   }
 
-  openCommunityIds(actor: Actor): Promise<string[]> {
+  async contentLostBy(
+    orgId: string,
+    grant: GrantTarget & { orgUserId: string },
+  ): Promise<string[]> {
+    const opened = grant.bundleId
+      ? (await this.content.findBundleItems(orgId, { bundleIds: [grant.bundleId] })).map(
+          (item) => item.contentId,
+        )
+      : grant.contentId
+        ? [grant.contentId]
+        : [];
+    if (opened.length === 0) {
+      return [];
+    }
+    const still = new Set(await this.listAccessibleContent(orgId, grant.orgUserId));
+    return opened.filter((contentId) => !still.has(contentId));
+  }
+
+  async openCommunityIds(actor: Actor): Promise<string[]> {
     const readable = actor.permissions.where('communities:read');
-    return this.repo.openCommunityIds(actor.orgId, actor.id, {
-      all: readable.org,
-      ids: readable.content,
-    });
+    const [communities, held] = await Promise.all([
+      this.content.listCommunitiesWithBundles([actor.orgId], {}),
+      readable.org ? [] : this.repo.listGrantTargets(actor.orgId, actor.id),
+    ]);
+    const reads = new Set(readable.content);
+    return communities
+      .filter(
+        (community) =>
+          readable.org ||
+          reads.has(community.id) ||
+          (community.status === 'published' && opens(community, held)),
+      )
+      .map(({ id }) => id);
   }
 
   async communityMemberIds(orgId: string, communityId: string): Promise<string[]> {
-    const readers = await this.permissions.holders(orgId, 'communities:read', communityId);
-    return this.repo.communityMemberIds(orgId, communityId, readers);
+    const [readers, targets] = await Promise.all([
+      this.permissions.holders(orgId, 'communities:read', communityId),
+      this.communityTargets(orgId, communityId),
+    ]);
+    return this.repo.communityMemberIds(orgId, targets, readers);
   }
 
-  grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]> {
-    return this.repo.grantedOrgUserIds(orgId, contentId);
+  async grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]> {
+    return this.repo.grantedOrgUserIds(orgId, await this.targetsOf(orgId, contentId));
   }
 
   async countActiveSpaceMembers(orgId: string, spaceId: string): Promise<number> {
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
       return 0;
     }
-    const excluding = await this.everySpaceOpeners(orgId, space.communityId);
-    return this.repo.countActiveSpaceMembers(orgId, spaceId, excluding);
+    const room = await this.roomOf(orgId, space.communityId);
+    return this.repo.countActiveSpaceMembers(orgId, spaceId, room.targets, room.excluding);
   }
 
   async everySpaceOpeners(orgId: string, communityId: string): Promise<string[]> {
@@ -494,15 +522,49 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     const granted =
       moderators.length === 0
         ? []
-        : (await this.repo.accessAmong(orgId, communityId, null, moderators))
+        : (await this.accessAmong(orgId, communityId, null, moderators))
             .filter((fact) => fact.granted)
             .map((fact) => fact.orgUserId);
     return [...team.readers, ...granted];
   }
 
-  async requestJoin(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
+  private async targetsOf(orgId: string, contentId: string): Promise<string[]> {
+    const items = await this.content.findBundleItems(orgId, { contentIds: [contentId] });
+    return [contentId, ...items.map((item) => item.bundleId)];
+  }
+
+  private async communityTargets(orgId: string, communityId: string): Promise<string[]> {
+    const [community] = await this.content.listCommunitiesWithBundles([orgId], {
+      ids: [communityId],
+      status: 'published',
+    });
+    return community ? [community.id, ...community.bundleIds] : [];
+  }
+
+  private async accessAmong(
+    orgId: string,
+    communityId: string,
+    spaceId: string | null,
+    orgUserIds: string[],
+  ): Promise<AccessFacts[]> {
+    const targets = await this.communityTargets(orgId, communityId);
+    return this.repo.accessAmong(orgId, targets, spaceId, orgUserIds);
+  }
+
+  private async roomOf(
+    orgId: string,
+    communityId: string,
+  ): Promise<{ targets: string[]; excluding: string[] }> {
+    const [targets, excluding] = await Promise.all([
+      this.communityTargets(orgId, communityId),
+      this.everySpaceOpeners(orgId, communityId),
+    ]);
+    return { targets, excluding };
+  }
+
+  async requestJoin(spaceId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     this.assertRule(space.accessRule, 'by_request');
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
@@ -517,14 +579,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return created;
   }
 
-  async invite(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async invite(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertRule(space.accessRule, 'by_invite');
     await this.assertHolds(actor, orgUserId, space.communityId);
@@ -539,24 +596,18 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return created;
   }
 
-  async addSpaceMember(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async addSpaceMember(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertHasMembers(space.accessRule);
     await this.assertHolds(actor, orgUserId, space.communityId);
-    const excluding = await this.everySpaceOpeners(orgId, space.communityId);
-    const created = await this.uow.run(async (scope) => {
-      const locked = await this.lockSpace(scope.spaces, orgId, spaceId);
-      this.assertHasMembers(locked.accessRule);
+    const room = await this.roomOf(orgId, space.communityId);
+    const created = await this.uow.run(async ({ entitlements, outbox }) => {
+      await entitlements.lockCapacity(orgId, spaceId);
       return this.insertMember(
-        scope.entitlements,
-        scope.outbox,
+        entitlements,
+        outbox,
         orgId,
         actor,
         {
@@ -566,7 +617,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
           status: 'active',
           source: 'manual',
         },
-        { space: locked, excluding },
+        { space, ...room },
       );
     });
     this.logger.info('space member created', {
@@ -579,49 +630,38 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return created;
   }
 
-  async accept(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
+  async accept(spaceId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     this.assertRule(space.accessRule, 'by_invite');
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
-    const excluding = await this.everySpaceOpeners(orgId, space.communityId);
-    return this.activate(orgId, actor, spaceId, actor.id, 'by_invite', 'invited', excluding, () =>
+    const room = await this.roomOf(orgId, space.communityId);
+    return this.activate(orgId, actor, space, actor.id, 'invited', room, () =>
       ownRowMissing('invited'),
     );
   }
 
-  async approve(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async approve(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertRule(space.accessRule, 'by_request');
     await this.assertHolds(actor, orgUserId, space.communityId);
-    const excluding = await this.everySpaceOpeners(orgId, space.communityId);
+    const room = await this.roomOf(orgId, space.communityId);
     return this.activate(
       orgId,
       actor,
-      spaceId,
+      space,
       orgUserId,
-      'by_request',
       'requested',
-      excluding,
+      room,
       () => new NotFoundError('Space member', orgUserId),
     );
   }
 
-  async decline(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+  async decline(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     return this.deleteMember(
       actor.orgId,
@@ -633,8 +673,8 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async refuse(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+  async refuse(spaceId: string, actor: Actor): Promise<SpaceMember> {
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
     return this.deleteMember(actor.orgId, actor, spaceId, actor.id, 'invited', () =>
@@ -642,8 +682,8 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async leave(communityId: string, spaceId: string, actor: Actor): Promise<SpaceMember> {
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+  async leave(spaceId: string, actor: Actor): Promise<SpaceMember> {
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertHolder(actor, space.communityId);
     await this.assertMember(actor, actor.id, space.communityId);
     return this.deleteMember(actor.orgId, actor, spaceId, actor.id, 'active', () =>
@@ -651,47 +691,39 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async remove(
-    communityId: string,
-    spaceId: string,
-    orgUserId: string,
-    actor: Actor,
-  ): Promise<SpaceMember> {
+  async remove(spaceId: string, orgUserId: string, actor: Actor): Promise<SpaceMember> {
     const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
+    const space = await this.requireVisibleSpace(actor, spaceId);
     await this.assertCanManage(actor, space.communityId);
     this.assertHasMembers(space.accessRule);
-    const { updated, previousStatus } = await this.uow.run(
-      async ({ entitlements, spaces, outbox }) => {
-        const locked = await this.lockSpace(spaces, orgId, spaceId);
-        this.assertHasMembers(locked.accessRule);
-        const row = await entitlements.lockSpaceMember(orgId, spaceId, orgUserId);
-        if (!row) {
-          this.logger.warn('space member remove rejected — not found', {
-            orgId,
-            spaceId,
-            orgUserId,
-            actorId: actor.id,
-          });
-          throw new NotFoundError('Space member', orgUserId);
-        }
-        if (row.status === 'revoked') {
-          throw new ConflictError('This person is already removed from the space');
-        }
-        const next = await entitlements.updateSpaceMemberStatus(orgId, row.id, 'revoked');
-        if (!next) {
-          throw new NotFoundError('Space member', row.id);
-        }
-        await outbox.append([
-          entitlementEvents.spaceMemberUpdated.make({
-            orgId,
-            data: next,
-            metadata: { actorId: actor.id, previousStatus: row.status },
-          }),
-        ]);
-        return { updated: next, previousStatus: row.status };
-      },
-    );
+    const { updated, previousStatus } = await this.uow.run(async ({ entitlements, outbox }) => {
+      await entitlements.lockCapacity(orgId, spaceId);
+      const row = await entitlements.lockSpaceMember(orgId, spaceId, orgUserId);
+      if (!row) {
+        this.logger.warn('space member remove rejected — not found', {
+          orgId,
+          spaceId,
+          orgUserId,
+          actorId: actor.id,
+        });
+        throw new NotFoundError('Space member', orgUserId);
+      }
+      if (row.status === 'revoked') {
+        throw new ConflictError('This person is already removed from the space');
+      }
+      const next = await entitlements.updateSpaceMemberStatus(orgId, row.id, 'revoked');
+      if (!next) {
+        throw new NotFoundError('Space member', row.id);
+      }
+      await outbox.append([
+        entitlementEvents.spaceMemberUpdated.make({
+          orgId,
+          data: next,
+          metadata: { actorId: actor.id, previousStatus: row.status },
+        }),
+      ]);
+      return { updated: next, previousStatus: row.status };
+    });
     this.logger.info('space member removed', {
       orgId,
       spaceId,
@@ -702,32 +734,13 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return updated;
   }
 
-  async listSpaceMembers(
-    communityId: string,
-    spaceId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<SpaceMember>> {
-    const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
-    if (!(await this.canOpen(space, actor))) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    const excluding = await this.everySpaceOpeners(orgId, space.communityId);
-    return this.repo.listSpaceMembers(orgId, spaceId, {
-      ...query,
-      excluding,
-      ...(actor.permissions.has('communities:moderate', space.communityId)
-        ? {}
-        : { statuses: ['active'] }),
-    });
-  }
-
   async expireDueGrants(now: Date): Promise<void> {
-    const orgIds = await this.repo.orgIdsWithDueNotices(
-      now,
-      new Date(now.getTime() + ENDING_SOON_MS),
-    );
+    const until = new Date(now.getTime() + ENDING_SOON_MS);
+    const ending = await this.repo.orgIdsWithGrantsEndingBetween(now, until);
+    const communities = await this.content.listCommunitiesWithBundles(ending, {
+      status: 'published',
+    });
+    const orgIds = await this.repo.orgIdsWithDueNotices(now, until, communities);
     let failed = 0;
     for (const orgId of orgIds) {
       try {
@@ -781,10 +794,17 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     }
     let afterKey: EndingGrantKey | undefined;
     for (;;) {
+      const communities = await this.content.listCommunitiesWithBundles([orgId], {
+        status: 'published',
+      });
+      if (communities.length === 0) {
+        break;
+      }
       const batch = await this.uow.run(async ({ entitlements, outbox }) => {
         const events: NewDomainEvent[] = [];
         const ending = await entitlements.listGrantsEndingBetween(
           orgId,
+          communities,
           now,
           until,
           NOTICE_BATCH_SIZE,
@@ -857,20 +877,19 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       return { member: true, everySpace: true, activeInSpace: false };
     }
     const facts = await this.accessOf(actor.orgId, actor.id, communityId, spaceId);
-    const member = facts?.granted === true;
+    const member = facts.granted;
     return {
       member,
       everySpace: member && moderates,
-      activeInSpace: facts?.activeInSpace === true,
+      activeInSpace: facts.activeInSpace,
     };
   }
 
-  private async requireSpaceIn(orgId: string, communityId: string, spaceId: string) {
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
-    if (!space || space.communityId !== communityId) {
+  private async requireSpace(orgId: string, spaceId: string) {
+    const space = await this.content.lookupSpace(orgId, spaceId);
+    if (!space) {
       this.logger.warn('space members rejected — space not found', {
         orgId,
-        communityId,
         spaceId,
       });
       throw new NotFoundError('Space', spaceId);
@@ -878,13 +897,13 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return space;
   }
 
-  private async requireVisibleSpaceIn(actor: Actor, communityId: string, spaceId: string) {
+  private async requireVisibleSpace(actor: Actor, spaceId: string) {
     const orgId = actor.orgId;
-    const space = await this.requireSpaceIn(orgId, communityId, spaceId);
+    const space = await this.requireSpace(orgId, spaceId);
     if (seesSpace(false, space.accessRule, undefined)) {
       return space;
     }
-    if (await this.opensEverySpace(actor, communityId)) {
+    if (await this.opensEverySpace(actor, space.communityId)) {
       return space;
     }
     const row = await this.repo.findSpaceMember(orgId, spaceId, actor.id);
@@ -970,9 +989,18 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     orgUserId: string,
     communityId: string,
     spaceId: string | null,
-  ): Promise<AccessFacts | null> {
-    const [facts] = await this.repo.accessAmong(orgId, communityId, spaceId, [orgUserId]);
-    return facts ?? null;
+  ): Promise<AccessFacts> {
+    const [communities, held, row] = await Promise.all([
+      this.content.listCommunitiesWithBundles([orgId], { ids: [communityId], status: 'published' }),
+      this.repo.listGrantTargets(orgId, orgUserId),
+      spaceId ? this.repo.findSpaceMember(orgId, spaceId, orgUserId) : null,
+    ]);
+    const community = communities[0];
+    return {
+      orgUserId,
+      granted: community !== undefined && opens(community, held),
+      activeInSpace: row?.status === 'active',
+    };
   }
 
   private async createMember(
@@ -1000,7 +1028,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     orgId: string,
     actor: Actor,
     input: InsertSpaceMemberInput,
-    room?: { space: Space; excluding: string[] },
+    room?: { space: Space; targets: string[]; excluding: string[] },
   ): Promise<SpaceMember> {
     const existing = await entitlements.lockSpaceMember(orgId, input.spaceId, input.orgUserId);
     if (existing && existing.status !== 'revoked') {
@@ -1011,7 +1039,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       );
     }
     if (room) {
-      await this.assertRoom(entitlements, orgId, room.space, room.excluding);
+      await this.assertRoom(entitlements, orgId, room.space, room);
     }
     if (existing) {
       await entitlements.deleteSpaceMember(orgId, existing.id);
@@ -1030,16 +1058,15 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   private async activate(
     orgId: string,
     actor: Actor,
-    spaceId: string,
+    space: Space,
     orgUserId: string,
-    rule: 'by_request' | 'by_invite',
     from: SpaceMember['status'],
-    excluding: string[],
+    room: { targets: string[]; excluding: string[] },
     missing: () => Error,
   ): Promise<SpaceMember> {
-    const updated = await this.uow.run(async ({ entitlements, spaces, outbox }) => {
-      const locked = await this.lockSpace(spaces, orgId, spaceId);
-      this.assertRule(locked.accessRule, rule);
+    const spaceId = space.id;
+    const updated = await this.uow.run(async ({ entitlements, outbox }) => {
+      await entitlements.lockCapacity(orgId, spaceId);
       const row = await entitlements.lockSpaceMember(orgId, spaceId, orgUserId);
       if (row?.status === 'active') {
         throw alreadyPlaced(actor, orgUserId);
@@ -1053,7 +1080,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
         });
         throw missing();
       }
-      await this.assertRoom(entitlements, orgId, locked, excluding);
+      await this.assertRoom(entitlements, orgId, space, room);
       const next = await entitlements.updateSpaceMemberStatus(orgId, row.id, 'active');
       if (!next) {
         throw missing();
@@ -1113,24 +1140,21 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return row;
   }
 
-  private async lockSpace(spaces: SpaceRowLock, orgId: string, spaceId: string) {
-    const locked = await spaces.lockSpace(orgId, spaceId);
-    if (!locked) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    return locked;
-  }
-
   private async assertRoom(
     entitlements: EntitlementsRepository,
     orgId: string,
     space: Space,
-    excluding: string[],
+    room: { targets: string[]; excluding: string[] },
   ): Promise<void> {
     if (space.capacity === null) {
       return;
     }
-    const count = await entitlements.countActiveSpaceMembers(orgId, space.id, excluding);
+    const count = await entitlements.countActiveSpaceMembers(
+      orgId,
+      space.id,
+      room.targets,
+      room.excluding,
+    );
     if (count >= space.capacity) {
       throw new ConflictError('This space is full');
     }
@@ -1143,13 +1167,6 @@ function alreadyRegistered(): ConflictError {
 
 function sameInstant(a: Date | null, b: Date | null): boolean {
   return a === null || b === null ? a === b : a.getTime() === b.getTime();
-}
-
-function activeNow(grant: Entitlement, now: Date): boolean {
-  return (
-    grant.status === 'active' &&
-    (grant.expiresAt === null || grant.expiresAt.getTime() > now.getTime())
-  );
 }
 
 function assertOpenForAttendees(event: Event, now: Date): void {
@@ -1174,6 +1191,14 @@ function ownRowMissing(status: 'invited' | 'active'): ConflictError {
     status === 'invited'
       ? 'You do not have an invitation to this space'
       : 'You are not a member of this space',
+  );
+}
+
+function opens(community: Pick<CommunityWithBundles, 'id' | 'bundleIds'>, held: GrantTarget[]) {
+  const bundles = new Set(community.bundleIds);
+  return held.some(
+    (grant) =>
+      grant.contentId === community.id || (grant.bundleId !== null && bundles.has(grant.bundleId)),
   );
 }
 

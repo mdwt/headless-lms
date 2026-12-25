@@ -1,18 +1,21 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import {
   Suspense,
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type DragEvent,
   type ReactNode,
 } from "react";
-import { CheckCircle2, Loader2, Search, Upload, UploadCloud, X } from "lucide-react";
+import { Search, Upload, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
-import { ApiError } from "@/lib/api/http";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Asset, AssetKind, ListParams } from "@/lib/api/types";
 import { useDataTable } from "@/components/data-table/use-data-table";
@@ -25,8 +28,9 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { AssetCard } from "./_components/asset-card";
 import { AssetPreviewDialog } from "./_components/asset-preview-dialog";
-import { confirmAssetAction, deleteAssetAction, requestUploadAction } from "./actions";
-import { putToStorage } from "./upload-to-storage";
+import { deleteAssetAction, getAssetAction } from "./actions";
+import { copyLink, freshLink } from "./asset-link";
+import { useLibrarySession } from "./library-session-provider";
 
 const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "All", value: "all" },
@@ -36,13 +40,6 @@ const KIND_TABS: { label: string; value: "all" | AssetKind }[] = [
   { label: "Files", value: "document" },
 ];
 
-interface UploadItem {
-  id: string;
-  name: string;
-  progress: number;
-  status: "uploading" | "done" | "error";
-}
-
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
  *  the same `parseListParams`, so key order is stable). */
 function sameParams(a: ListParams, b: ListParams): boolean {
@@ -51,8 +48,8 @@ function sameParams(a: ListParams, b: ListParams): boolean {
 
 // Media view (client): rows come in as props; upload and delete go through server actions.
 function MediaViewInner({
-  rows,
-  total,
+  rows: serverRows,
+  total: serverTotal,
   params,
 }: {
   rows: Asset[];
@@ -63,24 +60,30 @@ function MediaViewInner({
   const canUpload = permissions.has("media:write");
   const canDelete = permissions.has("media:delete");
   const state = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
+  const session = useLibrarySession();
+  const library = useSyncExternalStore(session.subscribe, session.state, session.state);
+  const { rows, total } = library.isShown ? library : { rows: serverRows, total: serverTotal };
+  const { sent } = library;
+
+  useLayoutEffect(() => session.hide, [session]);
+
+  useLayoutEffect(() => {
+    session.show({ rows: serverRows, total: serverTotal, params });
+  }, [session, serverRows, serverTotal, params]);
 
   // Navigation in flight: URL is ahead of the rows the server rendered.
   const isStale = !sameParams(state.params, params);
 
   const [isDeleting, startDelete] = useTransition();
-  // Uploads run in their own transition so a long-running upload doesn't make
-  // the delete dialog spin or dim pagination; per-file progress lives in the
-  // `uploads` state / UploadTray, so this transition's pending flag is unused.
-  const [, startUpload] = useTransition();
 
   const [preview, setPreview] = useState<Asset | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Asset | null>(null);
-  const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [dragging, setDragging] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const seq = useRef(0);
+
+  const shownPreview = preview && (rows.find((row) => row.id === preview.id) ?? preview);
 
   const activeKind =
     (state.columnFilters.find((f) => f.id === "kind")?.value as string[] | undefined)?.[0] ?? "all";
@@ -89,37 +92,15 @@ function MediaViewInner({
     state.setColumnFilters(value === "all" ? [] : [{ id: "kind", value: [value] }]);
   }
 
-  function patchUpload(id: string, patch: Partial<UploadItem>) {
-    setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...patch } : u)));
+  function onChecked(asset: Asset) {
+    setPreview(asset);
+    session.replace(asset);
   }
 
   function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
     for (const file of Array.from(files)) {
-      const id = `u${seq.current++}`;
-      setUploads((list) => [...list, { id, name: file.name, progress: 0, status: "uploading" }]);
-      // Presign (server) -> PUT bytes straight to storage over XHR (browser,
-      // with progress) -> confirm (server, revalidates the list).
-      startUpload(async () => {
-        try {
-          const ticket = await requestUploadAction({
-            filename: file.name,
-            contentType: file.type || "application/octet-stream",
-          });
-          await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file, (f) =>
-            patchUpload(id, { progress: f }),
-          );
-          await confirmAssetAction(ticket.asset.id);
-          patchUpload(id, { progress: 1, status: "done" });
-          toast.success("Uploaded", { description: file.name });
-          window.setTimeout(() => setUploads((l) => l.filter((u) => u.id !== id)), 2500);
-        } catch (e) {
-          patchUpload(id, { status: "error" });
-          toast.error("Upload failed", {
-            description: e instanceof ApiError ? e.message : file.name,
-          });
-        }
-      });
+      void session.send(file);
     }
   }
 
@@ -134,14 +115,25 @@ function MediaViewInner({
     const asset = toDelete;
     startDelete(async () => {
       try {
-        await deleteAssetAction(asset.id);
+        const refusal = await deleteAssetAction(asset.id);
+        if (refusal) {
+          toast.error("Couldn't delete file", { description: refusal.refused });
+          if (refusal.code === "conflict") {
+            setToDelete(null);
+            setPreview(asset);
+            setPreviewOpen(true);
+          }
+          return;
+        }
         toast.success("File deleted");
+        session.forget(asset.id);
         setToDelete(null);
       } catch (e) {
-        toast.error("Couldn't delete file", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete file", { description: UNREACHABLE });
       }
     });
-  }, [toDelete]);
+  }, [session, toDelete]);
 
   const hasFilters = state.search.length > 0 || activeKind !== "all";
   const showGrid = rows.length > 0;
@@ -222,17 +214,18 @@ function MediaViewInner({
               <AssetCard
                 key={asset.id}
                 asset={asset}
+                wasSent={sent.has(asset.id)}
                 onPreview={(a) => {
                   setPreview(a);
                   setPreviewOpen(true);
                 }}
                 onCopyLink={async (a) => {
                   try {
-                    if (!a.url) throw new Error("No link");
-                    await navigator.clipboard.writeText(a.url);
+                    await copyLink(freshLink(a.id, "url", getAssetAction));
                     toast.success("Link copied");
-                  } catch {
-                    toast.error("Couldn't copy link");
+                  } catch (e) {
+                    unstable_rethrow(e);
+                    toast.error("Couldn't copy link", { description: (e as Error).message });
                   }
                 }}
                 onDelete={canDelete ? (a) => setToDelete(a) : undefined}
@@ -266,13 +259,10 @@ function MediaViewInner({
         </div>
       )}
 
-      <UploadTray
-        uploads={uploads}
-        onDismiss={(id) => setUploads((l) => l.filter((u) => u.id !== id))}
-      />
-
       <AssetPreviewDialog
-        asset={preview}
+        asset={shownPreview}
+        wasSent={!!shownPreview && sent.has(shownPreview.id)}
+        onChecked={onChecked}
         open={previewOpen}
         onOpenChange={setPreviewOpen}
         onDelete={
@@ -291,8 +281,9 @@ function MediaViewInner({
         title="Delete this file?"
         description={
           <>
-            <span className="font-medium text-ink">{toDelete?.filename}</span> will be permanently
-            removed from storage. Anything referencing it will break.
+            This permanently deletes{" "}
+            <span className="font-medium text-ink">{toDelete?.filename}</span> from your media
+            library. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete file"
@@ -327,60 +318,6 @@ function Dropzone({ onBrowse }: { onBrowse: () => void }) {
         <span className="text-sm text-ink-3">Drag and drop here, or click to browse.</span>
       </span>
     </button>
-  );
-}
-
-function UploadTray({
-  uploads,
-  onDismiss,
-}: {
-  uploads: UploadItem[];
-  onDismiss: (id: string) => void;
-}) {
-  if (uploads.length === 0) return null;
-  return (
-    <div className="fixed right-4 bottom-4 z-40 w-72 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_16px_40px_-16px_rgba(24,24,27,0.3)]">
-      <div className="border-b border-line px-3 py-2 text-xs font-medium text-ink-3">
-        Uploading {uploads.filter((u) => u.status === "uploading").length || ""}
-      </div>
-      <ul role="list" className="max-h-64 divide-y divide-line overflow-y-auto">
-        {uploads.map((u) => (
-          <li key={u.id} className="flex items-center gap-2.5 px-3 py-2">
-            <span className="shrink-0">
-              {u.status === "done" ? (
-                <CheckCircle2 className="size-4 text-success" />
-              ) : u.status === "error" ? (
-                <X className="size-4 text-danger" />
-              ) : (
-                <Loader2 className="size-4 animate-spin text-ink-4" />
-              )}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="truncate text-sm text-ink">{u.name}</p>
-              {u.status === "uploading" && (
-                <span className="h-1 overflow-hidden rounded-full bg-surface-3">
-                  <span
-                    className="block h-full rounded-full bg-brand transition-[width] duration-200"
-                    style={{ width: `${Math.round(u.progress * 100)}%` }}
-                  />
-                </span>
-              )}
-              {u.status === "error" && <p className="text-xs text-danger">Failed</p>}
-            </div>
-            {u.status !== "uploading" && (
-              <button
-                type="button"
-                onClick={() => onDismiss(u.id)}
-                aria-label="Dismiss"
-                className="grid size-5 shrink-0 place-items-center rounded text-ink-4 hover:text-ink"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

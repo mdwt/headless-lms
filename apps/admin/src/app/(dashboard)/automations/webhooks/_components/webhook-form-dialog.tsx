@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { EventChecklist } from "@/components/forms/event-checklist";
 import { Input } from "@/components/ui/input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { AutomationTriggerInfo } from "@/lib/api/types";
 
 import { createWebhookAction } from "../actions";
@@ -51,11 +52,16 @@ export function WebhookFormDialog({
           events: values.events,
           description: values.description || undefined,
         });
+        if (isRefusal(webhook)) {
+          toast.error("Couldn't create webhook", { description: webhook.refused });
+          return;
+        }
         toast.success("Webhook created");
         onOpenChange(false);
         router.push(`/automations/webhooks/${webhook.id}`);
-      } catch (err) {
-        toast.error("Couldn't create webhook", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't create webhook", { description: UNREACHABLE });
       }
     });
   });

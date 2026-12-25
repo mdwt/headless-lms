@@ -1,84 +1,120 @@
 ---
 title: Architecture
-description: How everything fits together - easy to extend and modify.
+metaTitle: Headless LMS architecture, from request to database
+description: How the API, the web apps, the outside services and the plugins fit together, and what happens inside when someone uses your school.
 ---
 
-Headless LMS provides the building blocks to compose an LMS from npm packages. The backend is two libraries: `@headless-lms/core` holds the domain logic, and `@headless-lms/server`
-is the web server plus the wiring that composes core with its adapters.
+Headless LMS has one part in the middle that does all the deciding: the API. It holds the courses, the people, who has access to what, and every rule about them, and it keeps all of it in a Postgres database. Nothing else is allowed to decide anything.
 
-An _installation_ is a project that composes them with its own config, [adapters](/docs/adapters), and [plugins](/docs/plugins).
-Everything is swappable, and everything ships with defaults so it works out of the box.
+In front of the API sit the web apps. The admin app is where your team builds and runs courses, and the student app is where members learn. Both talk to the API the way any other frontend would, so a site or mobile app you build yourself gets exactly the same answers.
 
-## Ports and Adapters
+Around the API are the services it leans on for work it doesn't do itself: storing files, hosting video, sending email, running background work. Each of those is swappable, so you can pick the provider that suits you and change later without touching the rules in the middle. [Plugins](/docs/plugins) add things from the outside as well, such as posting to Slack or a different lesson editor.
 
-Headless-lms is built on the Ports and Adapters (Hexagonal) architecture. Each domain defines interfaces (Ports) for
-the features it provides and what infrastructure it needs (e.g. DB methods, file storage, email sending). A domain service
-implements these ports.
+This page walks through that picture from the outside in. By the end you'll know where a piece of behavior lives, which parts you can replace, and what happens between a click in the browser and a row in the database. You don't need it to run a school, but it helps a lot when you start changing things.
 
-- An **inbound port** is what a context _offers_: its use cases, like "list courses" or "grant access".
-- An **outbound port** is what a context _needs_: capabilities like "store a file" or "send an email".
+## The two backend libraries
 
-Adapters implement the outbound ports: Postgres for persistence, Better Auth for identity, S3-compatible storage for files, Resend for email, Hatchet for durable workflows, Postgres `LISTEN/NOTIFY` for delivery to every API instance.
-Because the core only knows the port interfaces, any adapter can be replaced without touching business logic.
+The backend is published as two npm packages. `@headless-lms/core` holds the domain logic, which means the rules of a learning platform and nothing about HTTP or any particular provider. `@headless-lms/server` is the web server, plus the wiring that joins the core to the services it needs.
 
-The inbound entry point is the HTTP layer. It calls into the core's services and owns no business logic and no permission checks of its own.
+An installation is a project that puts those two together with its own configuration, its [adapters](/docs/adapters) and its [plugins](/docs/plugins). A new project starts before you've chosen everything. Sending email, storing files and live chat each need an adapter before they work.
+
+## How a request travels
+
+When someone opens a course or saves a lesson, the browser sends a request to the HTTP layer, which is the part of the server that speaks the web's protocol. That layer checks the shape of the request and then hands it straight to the core. A change calls one service method in the core, and a read calls one query. The HTTP layer owns no business logic and no permission checks of its own.
+
+Inside the core, the service or query checks whether the caller is allowed, does the work, and reads or writes the database. If the work needs something from outside, such as a signed link to a file or an email to be sent, the core asks for it through an interface and whichever provider you chose carries it out.
+
+## How an event travels
+
+Most changes also produce a domain event, a small record that says something happened, such as "access was granted" or "a post was published". Events are how the rest of the system reacts without the code that made the change knowing about it.
+
+A write and its events are saved together. The service appends its events to an outbox, which is a table of events waiting to be sent, in the same database transaction as the write. So either both are stored or neither is, and no event is sent for a change that didn't happen.
+
+Every API process runs an outbox relay that picks up the committed events and publishes them on its in-process event bus. The automations part of the core listens there. It runs the school's automations, delivers its [webhooks](/docs/webhooks) and sends notifications. An event is handled on whichever API instance dispatched it.
+
+### Live chat across several instances
+
+Live chat needs more than that, because a member's connection can be open on one API instance while the message arrives through another. Every instance has to hear every chat change.
+
+The `PubSub` port carries that: a message published on any instance reaches every subscriber on every instance. A forwarder on the event bus publishes each chat change, which carries ids and never the body of a message. The chat hub on each instance then reads the current state and pushes it to the streams connected there. Delivery is best effort, so after a reconnect the hub tells its streams to load state again. The write path doesn't change. See [Postgres for live chat](/docs/adapters/pubsub/postgres).
 
 ## Bounded contexts
 
-The core is split into nine self-contained contexts. Each exposes one public surface, and contexts talk to each other only through those surfaces — never by reaching into another context's internals. A use case that spans contexts lives in the context whose responsibility it is; there is no orchestration tier above them.
+The core is split into nine bounded contexts. A bounded context is a self-contained area of the product that owns its own data and rules, the way a department owns its own paperwork. Each one exposes a single public surface, and contexts talk to each other only through those surfaces, never by reaching into another context's internals.
 
-| Context           | Owns                                                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **identity**      | Everyone in the system: the person, their profile and their sign-in, one model for learners and team alike                                                                  |
-| **organizations** | The tenant root: the organization, its people and invitations, the permission list, roles and assignments, and every permission check                                       |
-| **content**       | Authored content — courses, modules, activities, drip rules, downloads, and bundles of them                                                                                 |
-| **entitlements**  | Access grants: who can access what, and why. The only place access is checked; a grant to a bundle covers every item in it                                                  |
-| **progress**      | Per-student completion and derived progress                                                                                                                                 |
-| **assets**        | The org media library; public images (profile photos, published thumbnails and covers) at public URLs, every other file by a signed storage URL in the read that returns it |
-| **integrations**  | Which third-party integrations an org has connected                                                                                                                         |
-| **automations**   | Workflows and webhooks that react to domain events                                                                                                                          |
-| **discussion**    | Learner comments on activities — their replies, reactions, reports, and moderation state                                                                                    |
+| Context           | Owns                                                                                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **identity**      | Everyone in the system: the person, their profile and their sign-in, one model for learners and team alike                                                                                                                        |
+| **organizations** | The tenant root: the organization, its people and invitations, the permission list, roles and assignments, and every permission check                                                                                             |
+| **content**       | Authored content: courses with their modules and activities, downloads, communities with their spaces, events, and bundles of them                                                                                                |
+| **entitlements**  | Access grants: who can access what, and why. The only place access is checked; a grant to a bundle covers every item in it                                                                                                        |
+| **progress**      | Per-student completion and derived progress                                                                                                                                                                                       |
+| **assets**        | The org media library; public images (profile photos, published thumbnails and covers) at public URLs, every other file by a signed link, from storage or from the [video host](/docs/video-hosting), in the read that returns it |
+| **integrations**  | Which third-party integrations an org has connected                                                                                                                                                                               |
+| **automations**   | Automations, webhooks and notifications that react to domain events                                                                                                                                                               |
+| **discussion**    | Comments on activities, and the posts and chats members write in a community, with their replies, reactions, flags and moderation state                                                                                           |
 
-Contexts communicate two ways: **synchronously**, by calling another context's public service directly, and **decoupled**, through an event bus — domain events fan out to automations and integrations.
+A use case that spans contexts lives in the context whose responsibility it is. There is no orchestration tier above them.
 
-## Events and live delivery
+Contexts communicate in two ways. One is synchronous: a context calls another context's public service directly and waits for the answer. The other is decoupled, through the event bus described above, where domain events fan out to the automations context.
 
-A write and its domain events commit together: a service appends its events to an outbox in the same transaction as the write. Every API process runs an outbox relay that publishes the committed events on its in-process event bus, where automations and integrations handle them. An event is handled on whichever instance dispatched it.
+### Reads and reporting
 
-Live chat needs every instance to hear every chat change, because a member's stream can be open on one instance while the message is sent through another. The `PubSub` port carries that: a message published on any instance reaches every subscriber on every instance. A forwarder on the event bus publishes each chat change, which carries ids and never a body, and the chat hub on each instance reads the current state and pushes it to the streams connected there. Delivery is best effort; after a reconnect the hub tells its streams to load state again. The write path does not change. See [Postgres PubSub](/docs/adapters/pubsub/postgres).
+A write stays inside the context that owns the data. A read is a query, and a query may join any context's tables in one SQL statement, which is why a list of comments comes back with each author's name and photo. A query never writes, and it never reads the auth provider's tables or stored credentials. Each context owns the queries for its own resources: a course's learners belong to entitlements, and a person's progress belongs to progress.
+
+Reporting holds the two reads that belong to no single context, the organization's overview and a community's analytics. It owns no data and no rules.
+
+## Ports and adapters
+
+Headless LMS is built on the ports and adapters architecture, also called hexagonal architecture. The idea is that the core describes what it offers and what it needs as interfaces, and never names a concrete technology.
+
+A port is one of those interfaces, and there are two kinds:
+
+- An **inbound port** is what a context offers: its use cases, like "list courses" or "grant access". The context's own service implements it.
+- An **outbound port** is what a context needs from outside: capabilities like "store a file" or "send an email".
+
+An adapter is the code that fulfils an outbound port with a real service. The adapters in the repository include Postgres for persistence, Better Auth for identity, S3-compatible storage for files, a [video host](/docs/video-hosting) such as Cloudflare Stream for course videos, Resend for email, Hatchet or Cloudflare Workflows for durable workflows, and Postgres `LISTEN/NOTIFY` for delivery to every API instance.
+
+Because the core only knows the port interfaces, any adapter can be replaced without touching business logic. The [Adapters](/docs/adapters) page lists them and shows how to write one.
+
+The inbound entry point is the HTTP layer described under [How a request travels](/docs/architecture#how-a-request-travels).
 
 ## Roles and permissions
 
-Everyone in an organization is an **org user**, learners and team alike. What a person can open is decided by their grants. What they can do is decided by **permissions**, such as `courses:write` or `communities:moderate`.
+Everyone in an organization is an org user, learners and team alike. What a person can open is decided by their grants. What they can do is decided by permissions, such as `courses:write` or `communities:moderate`.
 
-A **role** is a named set of permissions. It is given on the whole organization, where it covers everything, or on one course, download or community, where it covers that item. A person's permissions on an item are their organization role's plus the role given to them there. The product ships Owner, Admin, Instructor, Moderator and Member; an organization can rename them, and change them or add its own through the API. A deployment can replace the set.
+A role is a named set of permissions. It is given on the whole organization, where it covers everything, or on one course, download, community or event, where it covers that item. A person's permissions on an item are their organization role's plus the role given to them there. The product ships Owner, Admin, Instructor, Moderator and Member. An organization can rename them, and change them or add its own through the API. A deployment can replace the set.
 
-Every check is a permission check at the top of the core service method that owns the action. Routes and MCP tools carry none, so the REST API, an MCP tool and a background job that reach the same method get the same answer. An API key carries a role and a connected app carries permissions as scopes, and each call is limited to what their creator holds at that moment. See [Permissions](/docs/mcp/permissions) for the list.
+Every check is a permission check in the core: at the top of the service method that owns a change, and in the access rule of each query. Routes and MCP tools carry none. So the REST API, an MCP tool and a background job that reach the same method or query get the same answer.
 
-## Reporting
-
-Cross-context reads live in a dedicated reporting layer alongside the contexts, not inside any of them. It composes each context's public service into views — the students list, the dashboard overview — and owns no data and no rules. It exists because a domain context depends on nothing outward, whereas reporting must read across many of them.
-
-## Plugins and automations
-
-[Plugins](/docs/plugins) extend an installation with third-party functionality — notifications, CRM integrations, analytics. A plugin defines **actions** the automation engine can invoke, so behavior like "send a Slack message when a student is granted access" is a configured automation, not custom code.
+An API key carries a role and a connected app carries permissions as scopes, and each call is limited to what their creator holds at that moment. See [Permissions](/docs/mcp/permissions) for the list.
 
 ## Multi-tenancy
 
-The organization is the tenant root: every org-scoped record belongs to exactly one organization. People are global; the link between a person and an organization is their org user, and every active org user holds a membership. Authentication is a single global account; the boundary a request comes through determines which organization it operates in.
+Multi-tenancy means that one installation serves many organizations and keeps each one's data apart. The organization is the tenant root: every org-scoped record belongs to exactly one organization.
 
-Better Auth is the **system of record** for accounts, sessions, organizations and memberships. The core holds a mirror, and makes membership writes through Better Auth after its own checks. Roles, assignments and every permission check are the core's. Swapping Better Auth for another provider is a data migration, not an adapter swap.
+People are global. The link between a person and an organization is their org user, and every active org user holds a membership. Authentication is a single global account, and the boundary a request comes through determines which organization it operates in.
+
+Better Auth is the system of record for accounts, sessions, organizations and memberships. The core holds a mirror, and makes membership writes through Better Auth after its own checks. Roles, assignments and every permission check are the core's. For that reason, swapping Better Auth for another provider is a data migration, not an adapter swap.
+
+## Plugins and automations
+
+[Plugins](/docs/plugins) extend an installation with third-party functionality. An integration plugin defines actions, such as posting a message to a Slack channel. An organization that has connected the integration runs them through [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction) with the connection's stored credentials.
+
+An automation reacts to domain events. Its steps use the actions the core defines, which are sending an email and granting access. A webhook delivers each event it subscribes to as a signed request to its URL.
 
 ## API surface
 
-The HTTP API is schema-first. Request and response shapes come from a shared Zod contract, which every route validates against — and the same contract produces the OpenAPI spec, from which the typed SDK is generated. The API, docs, and client can't drift apart. The admin dashboard and student portal are SDK consumers like any other frontend. An MCP endpoint exposes the platform to AI agents, authenticated via OAuth.
+The HTTP API is schema-first. Request and response shapes come from a shared Zod contract, and every route validates against it. The same contract produces the OpenAPI spec, and the typed SDK is generated from that spec, so the API, the docs and the client can't drift apart. See [API & SDK](/docs/api-reference).
+
+The admin app and the student app are SDK consumers like any other frontend. An MCP endpoint exposes the platform to [AI assistants](/docs/mcp), authenticated through OAuth.
 
 ## Dependency direction
 
-Dependencies point inward, always:
+Dependencies always point inward, toward the core:
 
-- Entry points (HTTP, CLI) → application wiring → core
-- Adapters → core, via ports
-- The core points nowhere outward
+- Entry points (HTTP, CLI) depend on the application wiring, which depends on the core.
+- Adapters depend on the core, through its ports.
+- The core depends on none of the other layers.
 
-The application layer builds the object graph — instantiating adapters and wiring each context's service — and starts nothing; each entry point starts its own process.
+The application layer builds the object graph, which means it creates the adapters and wires each context's service. It starts nothing. Each entry point starts its own process.

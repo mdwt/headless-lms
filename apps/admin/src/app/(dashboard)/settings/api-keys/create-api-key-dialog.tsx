@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,7 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ApiKeyRole } from "@/lib/api/types";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import type { OrgRole } from "@/lib/api/types";
 
 import { createApiKeyAction } from "./actions";
 
@@ -49,7 +50,7 @@ export function CreateApiKeyDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  roles: ApiKeyRole[];
+  roles: OrgRole[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -73,15 +74,20 @@ export function CreateApiKeyDialog({
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
-        const { key } = await createApiKeyAction({
+        const created = await createApiKeyAction({
           name: values.name,
           role: values.role,
           ...(values.expiry !== NEVER && { expiresInDays: Number(values.expiry) }),
         });
-        setCreatedKey(key);
+        if (isRefusal(created)) {
+          toast.error("Couldn't create the key", { description: created.refused });
+          return;
+        }
+        setCreatedKey(created.key);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't create the key", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't create the key", { description: UNREACHABLE });
       }
     });
   });
@@ -92,6 +98,7 @@ export function CreateApiKeyDialog({
       await navigator.clipboard.writeText(createdKey);
       toast.success("API key copied");
     } catch (err) {
+      unstable_rethrow(err);
       toast.error("Couldn't copy the key", { description: (err as Error).message });
     }
   }

@@ -9,7 +9,10 @@ export default async function CommunitySpacesTab({
   params: Promise<{ communityId: string }>;
 }) {
   const { communityId } = await params;
-  const { permissions } = await requirePermission("communities:read", communityId);
+  const { permissions } = await requirePermission(
+    ["communities:read", "communities:moderate"],
+    communityId,
+  );
   const spaces = await serverApi.communitySpaces(communityId);
 
   return (

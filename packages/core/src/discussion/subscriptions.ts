@@ -6,7 +6,7 @@ import type {
   SubjectRef,
   Subscription,
   SubscriptionItemType,
-  SubscriptionView,
+  SubscriptionDetail,
 } from '../types/index.js';
 import type {
   ChatService,
@@ -15,8 +15,8 @@ import type {
   PostService,
   SubscriptionInput,
   SubscriptionService,
-  SubscriptionsRepository,
-  SubscriptionUnitOfWork,
+  DiscussionRepository,
+  DiscussionUnitOfWork,
 } from './ports.js';
 import { discussionEvents } from './events.js';
 
@@ -31,7 +31,7 @@ function itemTypeOf(item: SubjectRef): SubscriptionItemType | null {
 export function activeSubscription(
   subscription: Subscription | undefined,
   at: Date,
-): SubscriptionView | null {
+): SubscriptionDetail | null {
   if (!subscription) {
     return null;
   }
@@ -46,20 +46,20 @@ export function activeSubscription(
 }
 
 export type SubscriptionServiceParams = {
-  repo: SubscriptionsRepository;
+  repo: DiscussionRepository;
   access: Pick<CommunityAccess, 'canOpenSpace' | 'isCommunityMember'>;
   posts: Pick<PostService, 'visible'>;
   chats: Pick<ChatService, 'chatSummary'>;
-  uow: SubscriptionUnitOfWork;
+  uow: DiscussionUnitOfWork;
   logger?: Logger;
 };
 
 export class SubscriptionServiceImpl implements SubscriptionService {
-  private readonly repo: SubscriptionsRepository;
+  private readonly repo: DiscussionRepository;
   private readonly access: Pick<CommunityAccess, 'canOpenSpace' | 'isCommunityMember'>;
   private readonly posts: Pick<PostService, 'visible'>;
   private readonly chats: Pick<ChatService, 'chatSummary'>;
-  private readonly uow: SubscriptionUnitOfWork;
+  private readonly uow: DiscussionUnitOfWork;
   private readonly logger: Logger;
 
   constructor(params: SubscriptionServiceParams) {
@@ -73,14 +73,18 @@ export class SubscriptionServiceImpl implements SubscriptionService {
 
   async setPost(postId: string, input: SubscriptionInput, actor: Actor): Promise<void> {
     await this.posts.visible(postId, actor);
-    await this.write(this.repo, actor.orgId, actor, 'post', postId, input);
+    await this.uow.run(({ discussion }) =>
+      this.write(discussion, actor.orgId, actor, 'post', postId, input),
+    );
   }
 
   async setSpace(spaceId: string, input: MuteInput, actor: Actor): Promise<void> {
     if (!(await this.access.canOpenSpace(spaceId, actor))) {
       throw new NotFoundError('Space', spaceId);
     }
-    await this.write(this.repo, actor.orgId, actor, 'space', spaceId, input);
+    await this.uow.run(({ discussion }) =>
+      this.write(discussion, actor.orgId, actor, 'space', spaceId, input),
+    );
   }
 
   async setChat(chatId: string, input: MuteInput, actor: Actor): Promise<void> {
@@ -95,8 +99,8 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     if (!summary.participants.some((user) => user.orgUserId === actor.id && user.leftAt === null)) {
       throw new ForbiddenError('You are not in this chat');
     }
-    await this.uow.run(async ({ subscriptions, outbox }) => {
-      await this.write(subscriptions, orgId, actor, 'chat', chatId, input);
+    await this.uow.run(async ({ discussion, outbox }) => {
+      await this.write(discussion, orgId, actor, 'chat', chatId, input);
       await outbox.append([
         discussionEvents.chatMuted.make({
           orgId,
@@ -118,11 +122,13 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     itemType: SubscriptionItemType,
     itemIds: string[],
     at: Date,
-  ): Promise<Record<string, SubscriptionView>> {
+  ): Promise<Record<string, SubscriptionDetail>> {
     if (itemIds.length === 0) {
       return {};
     }
-    const rows = await this.repo.forViewer(orgId, orgUserId, itemType, [...new Set(itemIds)]);
+    const rows = await this.repo.subscriptionsForViewer(orgId, orgUserId, itemType, [
+      ...new Set(itemIds),
+    ]);
     return Object.fromEntries(
       rows.flatMap((row) => {
         const view = activeSubscription(row, at);
@@ -150,11 +156,11 @@ export class SubscriptionServiceImpl implements SubscriptionService {
 
   async itemSubscriptions(orgId: string, item: SubjectRef): Promise<Subscription[]> {
     const itemType = itemTypeOf(item);
-    return itemType === null ? [] : this.repo.ofItem(orgId, itemType, item.id);
+    return itemType === null ? [] : this.repo.subscriptionsOfItem(orgId, itemType, item.id);
   }
 
   private async write(
-    repo: SubscriptionsRepository,
+    repo: DiscussionRepository,
     orgId: string,
     actor: Actor,
     itemType: SubscriptionItemType,
@@ -162,14 +168,14 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     input: SubscriptionInput,
   ): Promise<void> {
     if (input.state === 'none') {
-      await repo.remove(orgId, actor.id, itemType, itemId);
+      await repo.removeSubscription(orgId, actor.id, itemType, itemId);
       this.logger.debug('subscription removed', { orgId, itemType, itemId });
       return;
     }
     if (input.state === 'following' && itemType !== 'post') {
       throw new InvalidInputError('Only a post can be followed');
     }
-    await repo.upsert(orgId, {
+    await repo.upsertSubscription(orgId, {
       orgId,
       orgUserId: actor.id,
       itemType,

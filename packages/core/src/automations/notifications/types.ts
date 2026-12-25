@@ -241,12 +241,12 @@ export const NOTIFICATION_TYPES: NotificationTypeDeclaration[] = [
     type: 'space.invited',
     scopes: ['space'],
     reasons: ['subject'],
-    display: { space: ['spaceName', 'spaceId', 'inviterName'] },
+    display: { space: ['communityName', 'spaceName', 'spaceId', 'inviterName'] },
     email: { space: { template: 'invitedToSpace' } },
     push: {
       space: {
-        title: '{{inviterName}} invited you to {{spaceName}}',
-        body: 'Open {{spaceName}} to accept',
+        title: '{{communityName}} invited you to {{spaceName}}',
+        body: '{{inviterName}} sent the invite. Open {{spaceName}} to accept',
       },
     },
   },

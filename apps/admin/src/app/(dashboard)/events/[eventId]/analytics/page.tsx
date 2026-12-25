@@ -23,10 +23,9 @@ export default async function EventAnalyticsTab({
   const start = event.startsAt.slice(0, 10);
   const grants = cumulativeGrants(analytics.grantsOverTime, start < today ? start : today);
 
+  const capacity = event.settings.capacity;
   const filled =
-    analytics.capacity === null
-      ? "No limit"
-      : `${Math.round((analytics.attendees / analytics.capacity) * 100)}%`;
+    capacity === null ? "No limit" : `${Math.round((analytics.attendees / capacity) * 100)}%`;
 
   return (
     <section className="flex flex-col gap-10">

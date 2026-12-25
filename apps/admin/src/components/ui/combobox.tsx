@@ -45,6 +45,9 @@ export function Combobox({
   emptyText = "No matches",
   disabled,
   className,
+  onSearch,
+  searching,
+  onOpenChange,
   "aria-invalid": ariaInvalid,
 }: {
   id?: string;
@@ -56,16 +59,22 @@ export function Combobox({
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  onSearch?: (query: string) => void;
+  searching?: boolean;
+  onOpenChange?: (open: boolean) => void;
   "aria-invalid"?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<ComboboxOption | null>(null);
 
-  const selected = options.find((o) => o.value === value);
+  const selected =
+    options.find((o) => o.value === value) ?? (picked?.value === value ? picked : undefined);
 
   const { groups, hidden } = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const found = terms.length === 0 ? options : options.filter((o) => matches(o, terms));
+    const found =
+      onSearch || terms.length === 0 ? options : options.filter((o) => matches(o, terms));
     const visible = found.slice(0, MAX_VISIBLE);
 
     const byGroup = new Map<string, ComboboxOption[]>();
@@ -76,11 +85,18 @@ export function Combobox({
       else byGroup.set(key, [option]);
     }
     return { groups: [...byGroup], hidden: found.length - visible.length };
-  }, [options, query]);
+  }, [options, query, onSearch]);
 
   return (
     // `modal` so the listbox stays interactive inside a dialog's focus trap.
-    <Popover open={open} onOpenChange={setOpen} modal>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
+      modal
+    >
       <PopoverTrigger
         id={id}
         type="button"
@@ -112,12 +128,15 @@ export function Combobox({
         <Command shouldFilter={false} defaultValue={value || undefined} loop>
           <CommandInput
             value={query}
-            onValueChange={setQuery}
+            onValueChange={(next) => {
+              setQuery(next);
+              onSearch?.(next);
+            }}
             placeholder={searchPlaceholder}
             autoFocus
           />
           <CommandList>
-            <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandEmpty>{searching ? "Searching…" : emptyText}</CommandEmpty>
             {groups.map(([heading, items]) => (
               <CommandGroup key={heading || "_"} heading={heading || undefined}>
                 {items.map((option) => (
@@ -125,9 +144,11 @@ export function Combobox({
                     key={option.value}
                     value={option.value}
                     onSelect={() => {
+                      setPicked(option);
                       onValueChange(option.value);
                       setOpen(false);
                       setQuery("");
+                      onSearch?.("");
                     }}
                   >
                     <span className="min-w-0 flex-1">

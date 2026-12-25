@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import { Field } from "@/components/forms/field";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Select,
   SelectContent,
@@ -19,9 +20,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { OrgRole } from "@/lib/api/types";
 
-import { transferOwnershipAction } from "../team/actions";
+import { searchOwnershipCandidatesAction, transferOwnershipAction } from "../team/actions";
 
 const schema = z.object({
   newOwnerOrgUserId: z.string().min(1, "Select the new owner"),
@@ -31,11 +33,11 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export function TransferOwnership({
-  candidates,
+  ownerEmail,
   roles,
   defaultRoleKey,
 }: {
-  candidates: { id: string; name: string; email: string }[];
+  ownerEmail: string;
   roles: OrgRole[];
   defaultRoleKey: string;
 }) {
@@ -51,12 +53,19 @@ export function TransferOwnership({
     defaultValues: { newOwnerOrgUserId: "", previousOwnerRoleKey: defaultRoleKey },
   });
 
-  const options = useMemo(
-    () => candidates.map((c) => ({ value: c.id, label: c.name, description: c.email })),
-    [candidates],
-  );
+  const [picking, setPicking] = useState(false);
+  const candidates = useRemoteOptions(async (search) => {
+    const found = await searchOwnershipCandidatesAction(search, ownerEmail);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: c.id,
+          label: c.name,
+          description: c.email ?? undefined,
+        }));
+  }, picking);
 
-  const newOwner = candidates.find((c) => c.id === confirming?.newOwnerOrgUserId);
+  const newOwner = confirming ? candidates.optionFor(confirming.newOwnerOrgUserId) : undefined;
   const nextRole = roles.find((r) => r.key === confirming?.previousOwnerRoleKey);
 
   function transfer() {
@@ -64,12 +73,17 @@ export function TransferOwnership({
     const values = confirming;
     startTransition(async () => {
       try {
-        await transferOwnershipAction(values);
-        toast.success("Ownership transferred", { description: newOwner?.name });
+        const refusal = await transferOwnershipAction(values);
+        if (refusal) {
+          toast.error("Couldn't transfer ownership", { description: refusal.refused });
+          return;
+        }
+        toast.success("Ownership transferred", { description: newOwner?.label });
         setConfirming(null);
         router.refresh();
       } catch (e) {
-        toast.error("Couldn't transfer ownership", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't transfer ownership", { description: UNREACHABLE });
       }
     });
   }
@@ -81,7 +95,7 @@ export function TransferOwnership({
           title="Transfer ownership"
           description="Make another active team member the owner. You keep the org role you pick here."
           footer={
-            <Button type="submit" variant="destructive" disabled={candidates.length === 0}>
+            <Button type="submit" variant="destructive">
               Transfer ownership
             </Button>
           }
@@ -95,17 +109,18 @@ export function TransferOwnership({
                 label="New owner"
                 required
                 error={errors.newOwnerOrgUserId?.message}
-                hint={candidates.length === 0 ? "There's no other active team member." : undefined}
               >
                 <Combobox
                   id="new-owner"
                   value={field.value}
                   onValueChange={field.onChange}
-                  options={options}
+                  options={candidates.options}
+                  onSearch={candidates.onSearch}
+                  searching={candidates.searching}
+                  onOpenChange={(open) => open && setPicking(true)}
                   placeholder="Select a team member"
                   searchPlaceholder="Search by name or email…"
-                  emptyText="No team members match"
-                  disabled={candidates.length === 0}
+                  emptyText="No other active team member matches"
                   aria-invalid={!!errors.newOwnerOrgUserId}
                 />
               </Field>
@@ -146,7 +161,7 @@ export function TransferOwnership({
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
         title="Transfer ownership?"
-        description={`${newOwner?.name ?? "They"} becomes the owner of this organization and you become ${nextRole?.name ?? "a member"}. Only the new owner can transfer it back.`}
+        description={`${newOwner?.label ?? "They"} becomes the owner of this organization and you become ${nextRole?.name ?? "a member"}. Only the new owner can transfer it back.`}
         confirmLabel="Transfer ownership"
         pending={pending}
         onConfirm={transfer}

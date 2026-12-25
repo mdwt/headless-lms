@@ -1,19 +1,16 @@
 import { discussionEvents } from '../../../discussion/index.js';
 import type { DomainEvent } from '../../../shared/ports.js';
 import type { JsonValue, RecipientList, SubjectRef } from '../../../types/index.js';
-import {
-  communityModerators,
-  MESSAGE_EXCERPT,
-  POST_EXCERPT,
-  previousStatusOf,
-} from '../../community-mail.js';
+import { communityModerators, POST_EXCERPT, previousStatusOf } from '../../community-mail.js';
 import type { NotificationReads, RecipientRule } from '../../ports.js';
+import { PHOTO_EXCERPT } from '../excerpt.js';
 import {
   actorOr,
   chatReach,
   chatTitle,
   eventAt,
   listOf,
+  messageTextExcerpt,
   participantNames,
   Reasons,
   recipientsOf,
@@ -165,7 +162,7 @@ async function commentLists(
     postId: string | null;
     activityId: string | null;
     parentId: string | null;
-    orgUserId: string;
+    orgUserId: string | null;
     body: string;
     mentionedOrgUserIds: string[];
   },
@@ -286,7 +283,11 @@ const postPublished: RecipientRule = async (event, reads) => {
       authorName,
       excerpt: text,
     },
-    audience: { reason: 'space_member', spaceId: post.spaceId, exclude },
+    audience: {
+      reason: 'space_member',
+      spaceId: post.spaceId,
+      exclude: exclude.filter((id): id is string => id !== null),
+    },
   });
   return lists;
 };
@@ -298,7 +299,7 @@ async function awaitingReview(
     id: string;
     communityId: string;
     spaceId: string;
-    orgUserId: string;
+    orgUserId: string | null;
     title: string;
     status: string;
   },
@@ -665,7 +666,7 @@ function chatPending(event: DomainEvent, status: string): boolean {
 async function chatMentions(
   event: DomainEvent,
   reads: NotificationReads,
-  message: { id: string; chatId: string; orgUserId: string; body: string },
+  message: { id: string; chatId: string; orgUserId: string | null; body: string },
   mentioned: string[],
 ): Promise<RecipientList[]> {
   const orgId = event.orgId;
@@ -685,7 +686,7 @@ async function chatMentions(
       parent: { type: 'chat', id: message.chatId },
       display: {
         authorName: await reads.displayName(orgId, message.orgUserId),
-        excerpt: await textExcerpt(reads, orgId, message.body, MESSAGE_EXCERPT),
+        excerpt: await messageTextExcerpt(reads, orgId, message.body),
         chatTitle: await chatTitle(reads, orgId, chat, message.orgUserId),
       },
     },
@@ -722,7 +723,7 @@ const messageSent: RecipientRule = async (event, reads) => {
       display: {
         senderName,
         chatTitle: await chatTitle(reads, orgId, chat, message.orgUserId),
-        excerpt: await textExcerpt(reads, orgId, message.body, MESSAGE_EXCERPT),
+        excerpt: await messageTextExcerpt(reads, orgId, message.body),
         count: '1',
         summary: messageSummary(1),
       },
@@ -773,7 +774,7 @@ const messageReacted: RecipientRule = async (event, reads) => {
       subject: { type: 'message', id: reaction.messageId },
       parent: { type: 'chat', id: reaction.chatId },
       display: {
-        excerpt: await textExcerpt(reads, orgId, message.body, MESSAGE_EXCERPT),
+        excerpt: await messageTextExcerpt(reads, orgId, message.body, PHOTO_EXCERPT),
         reactorName: await reads.displayName(orgId, reaction.orgUserId),
         reaction: reaction.reaction,
       },
@@ -841,7 +842,7 @@ const chatCreated: RecipientRule = async (event, reads) => {
       parent: null,
       display: {
         senderName: await reads.displayName(orgId, created.createdBy),
-        excerpt: await textExcerpt(reads, orgId, body ?? '', MESSAGE_EXCERPT),
+        excerpt: await messageTextExcerpt(reads, orgId, body ?? ''),
       },
     },
     await recipientsOf(

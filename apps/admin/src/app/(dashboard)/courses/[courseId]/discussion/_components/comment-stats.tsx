@@ -5,7 +5,7 @@ export interface CommentCounts {
   pending: number;
   published: number;
   removed: number;
-  reported: number;
+  flagged: number;
 }
 
 const TONES = {
@@ -20,7 +20,7 @@ export function CommentStats({ counts }: { counts: CommentCounts }) {
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <Stat label="Total" value={counts.all} />
       <Stat label="Pending review" value={counts.pending} tone="warning" />
-      <Stat label="Reported" value={counts.reported} tone="danger" />
+      <Stat label="Reported" value={counts.flagged} tone="danger" />
       <Stat label="Removed" value={counts.removed} tone="muted" />
     </div>
   );

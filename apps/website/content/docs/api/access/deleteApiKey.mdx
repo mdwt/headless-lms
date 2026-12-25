@@ -1,5 +1,5 @@
 ---
-description: "DELETE /api/access/api-keys/{id}. Revoke an API key. Headless LMS Access API reference."
+description: "DELETE /api/access/api-keys/{apiKeyId}. Revoke an API key. Headless LMS Access API reference."
 title: Revoke an API key
 full: true
 _openapi:
@@ -22,7 +22,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/access/api-keys/{id}","method":"delete"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/access/api-keys/{apiKeyId}","method":"delete"}]} showDescription />
     </>
   );
 }

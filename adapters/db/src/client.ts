@@ -2,7 +2,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Logger } from "@headless-lms/core/shared/ports";
-import { noopLogger } from "@headless-lms/core/shared/logger";
+import { describeError, noopLogger } from "@headless-lms/core/shared/logger";
 
 /** Transaction executor — the same query surface as the root db.
  *  (Promoted from the structure.ts repository's local alias.) */
@@ -22,6 +22,7 @@ export interface DatabasePoolOptions {
   max?: number;
   idleTimeoutMillis?: number;
   connectionTimeoutMillis?: number;
+  jit?: boolean;
 }
 
 export function createDb(
@@ -29,9 +30,18 @@ export function createDb(
   logger: Logger = noopLogger,
   poolOptions: DatabasePoolOptions = {},
 ) {
-  const pool = new pg.Pool({ connectionString, ...poolOptions });
+  const { jit = false, ...options } = poolOptions;
+  const pool = new pg.Pool({
+    connectionString,
+    ...options,
+    ...(!jit && {
+      onConnect: async (client: pg.ClientBase) => {
+        await client.query("set jit = off");
+      },
+    }),
+  });
   pool.on("error", (error) => {
-    logger.warn("database connection lost", { error: error.message });
+    logger.warn("database connection lost", { error: describeError(error) });
   });
   return drizzle(pool);
 }

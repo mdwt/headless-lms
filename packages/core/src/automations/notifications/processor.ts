@@ -17,19 +17,30 @@ import type {
 } from '../../types/index.js';
 import type {
   AutomationEngine,
+  AutomationsRepository,
+  AutomationsUnitOfWork,
   ChatDebounce,
   NewDelivery,
   NewNotification,
   NotificationCategories,
   NotificationReads,
-  NotificationsRepository,
   RecipientRule,
 } from '../ports.js';
+import { automationEvents } from '../events.js';
 
 export const IN_APP = 'inApp';
 export const PUSH = 'push';
 export const MESSAGE_SENT = 'message.sent';
 export const DEVICE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+const REPLY_REASON: Reason = 'comment_author';
+
+function matchedReason(cover: NotificationCategory['covers'][number], pair: Pair): Reason {
+  if (cover.reasons.includes(REPLY_REASON) && pair.reasons.includes(REPLY_REASON)) {
+    return REPLY_REASON;
+  }
+  return cover.reasons.find((reason) => pair.reasons.includes(reason))!;
+}
 
 const noChatDebounce: ChatDebounce = {
   arm: async () => {},
@@ -68,7 +79,8 @@ export type NotificationProcessorParams = {
   categories: NotificationCategories;
   settings: Pick<NotificationSettingsService, 'getMany'>;
   devices: Pick<DevicesService, 'withActiveDevices'>;
-  repo: Pick<NotificationsRepository, 'insert' | 'pendingDeliveriesForEvent'>;
+  repo: Pick<AutomationsRepository, 'pendingDeliveriesForEvent'>;
+  uow: AutomationsUnitOfWork;
   engine: Pick<AutomationEngine, 'deliver'>;
   debounce?: ChatDebounce;
   now?: () => Date;
@@ -96,7 +108,8 @@ export class NotificationProcessor {
   private readonly categories: NotificationCategories;
   private readonly settings: Pick<NotificationSettingsService, 'getMany'>;
   private readonly devices: Pick<DevicesService, 'withActiveDevices'>;
-  private readonly repo: Pick<NotificationsRepository, 'insert' | 'pendingDeliveriesForEvent'>;
+  private readonly repo: NotificationProcessorParams['repo'];
+  private readonly uow: AutomationsUnitOfWork;
   private readonly engine: Pick<AutomationEngine, 'deliver'>;
   private readonly debounce: ChatDebounce;
   private readonly now: () => Date;
@@ -111,6 +124,7 @@ export class NotificationProcessor {
     this.settings = params.settings;
     this.devices = params.devices;
     this.repo = params.repo;
+    this.uow = params.uow;
     this.engine = params.engine;
     this.debounce = params.debounce ?? noChatDebounce;
     this.now = params.now ?? (() => new Date());
@@ -158,11 +172,22 @@ export class NotificationProcessor {
       );
     }
     if (filed.length > 0) {
-      await this.repo.insert(
-        orgId,
-        filed.map((entry) => entry.notification),
-        filed.flatMap((entry) => entry.deliveries),
-      );
+      await this.uow.run(async ({ automations, outbox }) => {
+        await automations.insertNotifications(
+          orgId,
+          filed.map((entry) => entry.notification),
+          filed.flatMap((entry) => entry.deliveries),
+        );
+        await outbox.append([
+          automationEvents.notificationsFiled.make({
+            orgId,
+            data: {
+              sourceEventId,
+              notificationIds: filed.map((entry) => entry.notification.id),
+            },
+          }),
+        ]);
+      });
       this.logger.info('notifications filed', {
         orgId,
         sourceEventId,
@@ -336,13 +361,7 @@ export class NotificationProcessor {
       categories.map((category) => category.key),
     );
     const configured = this.channels.list();
-    const withDevice = await this.peopleWithDevice(
-      orgId,
-      people,
-      categories,
-      settings,
-      configured,
-    );
+    const withDevice = await this.peopleWithDevice(orgId, people, categories, settings, configured);
     const filed: Filed[] = [];
     for (const person of people) {
       const entry = this.fileOne(
@@ -402,16 +421,22 @@ export class NotificationProcessor {
     configured: string[],
     hasDevice: boolean,
   ): Filed | null {
-    for (const category of categories) {
-      for (const { pair, cover } of this.coveredPairs(category, person.pairs)) {
-        let on = resolveChannels(category, settings, pair.list.spaceId, configured)
-          .filter((channel) => channel.enabled)
-          .map((channel) => channel.channel);
-        if (!hasDevice) {
-          on = on.filter((channel) => channel !== PUSH);
-        }
-        if (on.length > 0) {
-          return this.filed(sourceEventId, communityId, person, category, pair, cover, on);
+    for (const replyFirst of [true, false]) {
+      for (const category of categories) {
+        for (const { pair, cover } of this.coveredPairs(category, person.pairs)) {
+          const reason = matchedReason(cover, pair);
+          if (replyFirst && pair.reasons.includes(REPLY_REASON) && reason !== REPLY_REASON) {
+            continue;
+          }
+          let on = resolveChannels(category, settings, pair.list.spaceId, configured)
+            .filter((channel) => channel.enabled)
+            .map((channel) => channel.channel);
+          if (!hasDevice) {
+            on = on.filter((channel) => channel !== PUSH);
+          }
+          if (on.length > 0) {
+            return this.filed(sourceEventId, communityId, person, category, pair, reason, on);
+          }
         }
       }
     }
@@ -424,7 +449,7 @@ export class NotificationProcessor {
     person: Person,
     category: NotificationCategory,
     pair: Pair,
-    cover: NotificationCategory['covers'][number],
+    matched: Reason,
     on: string[],
   ): Filed {
     const list = pair.list;
@@ -438,7 +463,7 @@ export class NotificationProcessor {
         type: pair.type,
         scope: list.scope,
         reasons,
-        matchedReason: cover.reasons.find((reason) => pair.reasons.includes(reason))!,
+        matchedReason: matched,
         category: category.key,
         communityId,
         spaceId: list.spaceId,

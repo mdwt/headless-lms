@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { createClient, createConfig } from "./generated/client";
 import { Chats } from "./index";
 
-describe("streamMemberChatEvents", () => {
+describe("streamChatEvents", () => {
   it("is declared as an event stream", () => {
     const spec = JSON.parse(readFileSync(new URL("../openapi.json", import.meta.url), "utf8"));
-    const operation = spec.paths["/api/member/communities/{communityId}/chats/events"].get;
-    expect(operation.operationId).toBe("streamMemberChatEvents");
+    const operation = spec.paths["/api/communities/{communityId}/chats/events"].get;
+    expect(operation.operationId).toBe("streamChatEvents");
     expect(Object.keys(operation.responses["200"].content)).toEqual(["text/event-stream"]);
   });
 
@@ -27,7 +27,7 @@ describe("streamMemberChatEvents", () => {
         },
       }),
     );
-    const { stream } = await Chats.streamMemberChatEvents(
+    const { stream } = await Chats.streamChatEvents(
       { communityId: "cmy_1" },
       { client, sseMaxRetryAttempts: 0 },
     );
@@ -36,8 +36,6 @@ describe("streamMemberChatEvents", () => {
       events.push(event.type);
     }
     expect(events).toEqual(["ready", "unread"]);
-    expect(requested).toEqual([
-      "https://api.example.com/api/member/communities/cmy_1/chats/events",
-    ]);
+    expect(requested).toEqual(["https://api.example.com/api/communities/cmy_1/chats/events"]);
   });
 });

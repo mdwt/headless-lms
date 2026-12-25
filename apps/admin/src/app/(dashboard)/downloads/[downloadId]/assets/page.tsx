@@ -13,12 +13,12 @@ export default async function DownloadAssetsTab({
   const { downloadId } = await params;
   const { permissions } = await requirePermission("downloads:read", downloadId);
 
-  const assets = await serverApi.listDownloadAssets(downloadId);
+  const download = await serverApi.getDownload(downloadId);
 
   return (
     <DownloadAssetsPanel
       downloadId={downloadId}
-      assets={assets}
+      assets={download.files}
       canEdit={permissions.has("downloads:write", downloadId)}
     />
   );

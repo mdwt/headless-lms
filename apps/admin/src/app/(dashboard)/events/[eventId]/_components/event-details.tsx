@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   Controller,
   useForm,
@@ -27,11 +27,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { EventItem } from "@/lib/api/types";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { useUploads } from "../../../media/library-session-provider";
 import { updateEventAction, type EventPatch } from "../../actions";
 import {
   TYPE_LABEL,
@@ -67,11 +66,16 @@ function useSave(eventId: string, success: string) {
   function save(patch: EventPatch) {
     startTransition(async () => {
       try {
-        await updateEventAction(eventId, patch);
+        const saved = await updateEventAction(eventId, patch);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success(success);
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }
@@ -179,6 +183,7 @@ function CoverField({
   locked: boolean;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const [uploading, setUploading] = useState(false);
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -187,20 +192,19 @@ function CoverField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
+      await uploadAndAttach(file, {
         contentId: eventId,
-      });
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      await updateEventAction(eventId, { thumbnailAssetId: ticket.asset.id });
-      setUploadedUrl(asset.url);
-      toast.success("Cover updated");
-      router.refresh();
-    } catch (e) {
-      toast.error("Couldn't update cover", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
+        field: `cover-${eventId}`,
+        aim: "set as the event's cover",
+        done: "Cover updated",
+        failed: "Couldn't update cover",
+        attach: async (asset) => {
+          const saved = await updateEventAction(eventId, { thumbnailAssetId: asset.id });
+          if (isRefusal(saved)) return saved;
+          setUploadedUrl(asset.url);
+          router.refresh();
+          return null;
+        },
       });
     } finally {
       setUploading(false);

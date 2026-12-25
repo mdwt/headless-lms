@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
 
 import { useApp } from "@/lib/store";
-import { canPost, groupComments } from "./comment-state";
+import { canPost, groupComments, hasMore } from "./comment-state";
 import { useComments } from "./use-comments";
 import { CommentAvatar } from "./avatar";
 import { CommentComposer } from "./comment-composer";
@@ -21,6 +21,7 @@ export function DiscussionPanel({
 }) {
   const panel = useComments(activityId);
   const { showToast } = useApp();
+  const [loadingMore, setLoadingMore] = useState(false);
 
   // Surface a refused mutation once, then let the comments carry on.
   const lastError = useRef<string | null>(null);
@@ -58,7 +59,6 @@ export function DiscussionPanel({
 
   const config = panel.config;
   const nodes = groupComments(panel.comments);
-  const count = nodes.reduce((n, node) => n + 1 + node.replies.length, 0);
   const open = canPost(config);
 
   return (
@@ -67,7 +67,11 @@ export function DiscussionPanel({
         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
           <MessageCircle className="size-4 text-ink-3" />
           Discussion
-          {count > 0 && <span className="font-normal text-ink-3 tabular-nums">{count}</span>}
+          {panel.total > 0 && (
+            <span className="font-normal text-ink-3 tabular-nums">
+              {panel.total} {panel.total === 1 ? "thread" : "threads"}
+            </span>
+          )}
         </h2>
 
         {open ? (
@@ -104,7 +108,7 @@ export function DiscussionPanel({
                 viewerName={viewerName}
                 onReply={(body) => panel.post(body, comment.id)}
                 onEdit={(body) => panel.edit(comment.id, body)}
-                onRemove={() => panel.remove(comment.id, comment.author)}
+                onRemove={() => panel.remove(comment.id)}
                 onReact={(emoji) => panel.react(comment.id, emoji)}
                 onReport={async (reason) => {
                   try {
@@ -126,7 +130,7 @@ export function DiscussionPanel({
                           viewerName={viewerName}
                           isReply
                           onEdit={(body) => panel.edit(reply.id, body)}
-                          onRemove={() => panel.remove(reply.id, reply.author)}
+                          onRemove={() => panel.remove(reply.id)}
                           onReact={(emoji) => panel.react(reply.id, emoji)}
                           onReport={async (reason) => {
                             try {
@@ -143,6 +147,19 @@ export function DiscussionPanel({
                 }
               />
             ))}
+            {hasMore(panel) && (
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => {
+                  setLoadingMore(true);
+                  void panel.loadMore().finally(() => setLoadingMore(false));
+                }}
+                className="self-start rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-3 transition-colors hover:bg-hover-surface hover:text-ink disabled:opacity-40"
+              >
+                {loadingMore ? "Loading…" : "Show more comments"}
+              </button>
+            )}
           </div>
         )}
       </div>

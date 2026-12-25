@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { toast } from "sonner";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import type { SpaceTopic } from "@/lib/api/types";
 
 import { setSpaceTopicsAction } from "../../../../../actions";
@@ -31,15 +33,7 @@ function problemOf(drafts: Draft[]): string | null {
   return null;
 }
 
-export function TopicsEditor({
-  communityId,
-  spaceId,
-  topics,
-}: {
-  communityId: string;
-  spaceId: string;
-  topics: SpaceTopic[];
-}) {
+export function TopicsEditor({ spaceId, topics }: { spaceId: string; topics: SpaceTopic[] }) {
   const [drafts, setDrafts] = useState(() => draftsOf(topics));
   const [server, setServer] = useState(topics);
   const [isPending, startTransition] = useTransition();
@@ -61,14 +55,18 @@ export function TopicsEditor({
   function save() {
     startTransition(async () => {
       try {
-        await setSpaceTopicsAction(
-          communityId,
+        const refusal = await setSpaceTopicsAction(
           spaceId,
           drafts.map((d) => (d.id ? { id: d.id, name: d.name.trim() } : { name: d.name.trim() })),
         );
+        if (refusal) {
+          toast.error("Couldn't save topics", { description: refusal.refused });
+          return;
+        }
         toast.success("Topics saved");
-      } catch (err) {
-        toast.error("Couldn't save topics", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save topics", { description: UNREACHABLE });
       }
     });
   }

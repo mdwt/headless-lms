@@ -6,9 +6,8 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   AddBundleItem,
-  Bundle,
+  BundleDetail,
   BundleIdParam,
-  BundleItem,
   BundleItemParams,
   BundlesPage,
   BundlesQuery,
@@ -20,9 +19,12 @@ import { z } from 'zod';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
+const READ_BACK = 'Returns the bundle with its items, as `getBundle` reads it.';
+
 export async function bundlesRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const content = container.content;
+  const queries = container.queries.content;
 
   r.route({
     method: 'GET',
@@ -32,14 +34,11 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listBundles',
       tags: ['Content'],
       summary: 'List bundles',
-      description: 'Requires `bundles:read`.',
+      description: `Requires \`bundles:read\` (403 otherwise). Returns the bundles of the organization, each with the courses, downloads, communities and events it holds: their id, type and title, in the order they were added. Filter: \`search\` keeps names that contain the text. Sort keys: \`name\`, \`createdAt\`, \`updatedAt\`, each with \`-\` in front for descending; \`-createdAt\` when absent.`,
       querystring: BundlesQuery,
       response: { 200: BundlesPage, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listBundles(req.query, actor);
-    },
+    handler: async (req) => queries.listBundles(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -49,15 +48,13 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
     schema: {
       operationId: 'getBundle',
       tags: ['Content'],
-      summary: 'Get a bundle',
-      description: 'Requires `bundles:read`.',
+      summary: 'Get a bundle with its items',
+      description: `Requires \`bundles:read\` (403 otherwise). Returns the bundle with the courses, downloads, communities and events it holds: their id, type and title, in the order they were added. 404 when the bundle does not exist.`,
       params: BundleIdParam,
-      response: { 200: Bundle, ...refusals(403, 404) },
+      response: { 200: BundleDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.getBundle(req.params.bundleId, actor);
-    },
+    handler: async (req) =>
+      queries.getBundle(req.params.bundleId, await resolveActor(container, req)),
   });
 
   r.route({
@@ -68,14 +65,14 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'createBundle',
       tags: ['Content'],
       summary: 'Create a bundle, optionally with initial content',
-      description: `Requires \`bundles:write\`. 404 when an initial content id is unknown.`,
+      description: `Requires \`bundles:write\` (403 otherwise). Creates the bundle and puts the items named in \`contentIds\` in it, all or nothing. Emits \`content.bundle.created\`, and \`content.bundle.item.added\` when it starts with items. ${READ_BACK} 404 when one of \`contentIds\` is not an item of the organization.`,
       body: CreateBundle,
-      response: { 201: Bundle, ...refusals(403, 404) },
+      response: { 201: BundleDetail, ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
       const bundle = await content.createBundle(req.body, actor);
-      return reply.code(201).send(bundle);
+      return reply.code(201).send(await queries.getBundle(bundle.id, actor));
     },
   });
 
@@ -87,14 +84,15 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'updateBundle',
       tags: ['Content'],
       summary: 'Rename a bundle',
-      description: 'Requires `bundles:write`.',
+      description: `Requires \`bundles:write\` (403 otherwise). Changes the name and emits \`content.bundle.updated\`. ${READ_BACK} 404 when the bundle does not exist.`,
       params: BundleIdParam,
       body: UpdateBundle,
-      response: { 200: Bundle, ...refusals(403, 404) },
+      response: { 200: BundleDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.updateBundle(req.params.bundleId, req.body, actor);
+      await content.updateBundle(req.params.bundleId, req.body, actor);
+      return queries.getBundle(req.params.bundleId, actor);
     },
   });
 
@@ -106,7 +104,7 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'deleteBundle',
       tags: ['Content'],
       summary: 'Delete a bundle',
-      description: `Requires \`bundles:delete\`. Its content survives; access granted through the bundle ends.`,
+      description: `Requires \`bundles:delete\` (403 otherwise). Deletes the bundle and the grants made to it, so the access people had through it ends. Its items are kept. Emits \`content.bundle.deleted\`. 404 when the bundle does not exist.`,
       params: BundleIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
@@ -118,24 +116,6 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
   });
 
   r.route({
-    method: 'GET',
-    url: '/api/bundles/:bundleId/items',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'listBundleItems',
-      tags: ['Content'],
-      summary: "List a bundle's content",
-      description: 'Requires `bundles:read`.',
-      params: BundleIdParam,
-      response: { 200: z.array(BundleItem), ...refusals(403) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listBundleItems(req.params.bundleId, actor);
-    },
-  });
-
-  r.route({
     method: 'POST',
     url: '/api/bundles/:bundleId/items',
     preHandler: app.requireOrgSession,
@@ -143,14 +123,15 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'addBundleItem',
       tags: ['Content'],
       summary: 'Add content to a bundle',
-      description: `Requires \`bundles:write\`. Everyone who holds the bundle can open the content from then on. Returns the bundle's content.`,
+      description: `Requires \`bundles:write\` (403 otherwise). Puts a course, download, community or event in the bundle; everyone who holds an active grant to the bundle can open it from then on. Adding an item the bundle already holds changes nothing. Emits \`content.bundle.item.added\`. ${READ_BACK} 404 when the bundle or the item does not exist.`,
       params: BundleIdParam,
       body: AddBundleItem,
-      response: { 200: z.array(BundleItem), ...refusals(403, 404) },
+      response: { 200: BundleDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.addBundleItem(req.params.bundleId, req.body.contentId, actor);
+      await content.addBundleItem(req.params.bundleId, req.body.contentId, actor);
+      return queries.getBundle(req.params.bundleId, actor);
     },
   });
 
@@ -162,13 +143,14 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'removeBundleItem',
       tags: ['Content'],
       summary: 'Remove content from a bundle',
-      description: `Requires \`bundles:write\`. The content survives; access to it through the bundle ends. Returns the bundle's content.`,
+      description: `Requires \`bundles:write\` (403 otherwise). Takes the item out of the bundle; the item is kept and the access people had to it through the bundle ends. Emits \`content.bundle.item.removed\`. ${READ_BACK} 404 when the bundle does not exist.`,
       params: BundleItemParams,
-      response: { 200: z.array(BundleItem), ...refusals(403, 404) },
+      response: { 200: BundleDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.removeBundleItem(req.params.bundleId, req.params.contentId, actor);
+      await content.removeBundleItem(req.params.bundleId, req.params.contentId, actor);
+      return queries.getBundle(req.params.bundleId, actor);
     },
   });
 }

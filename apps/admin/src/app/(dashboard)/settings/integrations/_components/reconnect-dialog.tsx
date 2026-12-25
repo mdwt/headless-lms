@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import type { JsonValueInput } from "@headless-lms/sdk";
 
 import { useEffect, useTransition } from "react";
@@ -8,6 +9,7 @@ import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { SchemaFields, schemaDefaults } from "@/components/forms/schema-fields";
+import { UNREACHABLE } from "@/lib/api/refusal";
 
 import { reconnectIntegrationAction } from "../actions";
 import type { IntegrationRow } from "../integrations-view";
@@ -48,14 +50,19 @@ export function ReconnectDialog({
     if (!connection) return;
     startTransition(async () => {
       try {
-        await reconnectIntegrationAction(
+        const refusal = await reconnectIntegrationAction(
           connection.id,
           values.secrets as Record<string, JsonValueInput>,
         );
+        if (refusal) {
+          toast.error(`Couldn't reconnect ${name}`, { description: refusal.refused });
+          return;
+        }
         toast.success(`${name} reconnected`);
         onOpenChange(false);
-      } catch (err) {
-        toast.error(`Couldn't reconnect ${name}`, { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error(`Couldn't reconnect ${name}`, { description: UNREACHABLE });
       }
     });
   });

@@ -19,7 +19,6 @@
       "@headless-lms/core/types": ["./packages/core/src/types/index.ts"],
       "@headless-lms/core/schemas": ["./packages/core/src/types/schemas/index.ts"],
       "@headless-lms/core/shared/*": ["./packages/core/src/shared/*.ts"],
-      "@headless-lms/core/reporting/*": ["./packages/core/src/reporting/*/index.ts"],
       "@headless-lms/core/*": ["./packages/core/src/*/index.ts"],
       "@headless-lms/server": ["./packages/server/src/index.ts"],
       "@headless-lms/adapter-auth": ["./adapters/auth/src/index.ts"],
@@ -35,9 +34,33 @@
       "@headless-lms/adapter-push": ["./adapters/push/src/index.ts"],
       "@headless-lms/adapter-pubsub-postgres": ["./adapters/pubsub-postgres/src/index.ts"],
       "@headless-lms/adapter-workflow-hatchet": ["./adapters/workflow-hatchet/src/index.ts"],
+      "@headless-lms/adapter-workflow-cloudflare/server": [
+        "./adapters/workflow-cloudflare/src/server/index.ts"
+      ],
+      "@headless-lms/adapter-workflow-cloudflare/worker": [
+        "./adapters/workflow-cloudflare/src/worker/index.ts"
+      ],
       "@headless-lms/adapter-storage-minio": ["./adapters/storage-minio/src/index.ts"],
+      "@headless-lms/adapter-storage-s3": ["./adapters/storage-s3/src/index.ts"],
       "@headless-lms/plugin-slack": ["./plugins/slack/src/index.ts"],
-      "@headless-lms/content-plate": ["./plugins/content-plate/src/index.ts"]
+      "@headless-lms/content-plate": ["./plugins/content-plate/src/index.ts"],
+      "@headless-lms/adapter-video-cloudflare/server": [
+        "./adapters/video-cloudflare/src/server/index.ts"
+      ],
+      "@headless-lms/adapter-video-cloudflare/client": [
+        "./adapters/video-cloudflare/src/client/index.ts"
+      ],
+      "@headless-lms/adapter-video-mux/server": ["./adapters/video-mux/src/server/index.ts"],
+      "@headless-lms/adapter-video-mux/client": ["./adapters/video-mux/src/client/index.ts"],
+      "@headless-lms/adapter-video-bunny/server": ["./adapters/video-bunny/src/server/index.ts"],
+      "@headless-lms/adapter-video-bunny/client": ["./adapters/video-bunny/src/client/index.ts"],
+      "@headless-lms/adapter-video-mediaconvert/server": [
+        "./adapters/video-mediaconvert/src/server/index.ts"
+      ],
+      "@headless-lms/adapter-video-mediaconvert/client": [
+        "./adapters/video-mediaconvert/src/client/index.ts"
+      ],
+      "@headless-lms/video-upload": ["./packages/video-upload/src/index.ts"]
     }
   }
 }

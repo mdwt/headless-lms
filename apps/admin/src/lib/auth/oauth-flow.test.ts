@@ -134,6 +134,7 @@ describe("heldPermissions", () => {
   it("joins the org's permissions with every item's, once each", () => {
     expect(
       heldPermissions({
+        orgUserId: "ou_tina",
         orgRole: { key: "k", name: "Tutor" },
         isOwner: false,
         org: ["api_keys:read"],

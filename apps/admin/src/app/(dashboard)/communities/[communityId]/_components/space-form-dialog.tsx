@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 import { createSpaceAction } from "../../actions";
 import { ACCESS_RULES } from "./space-access";
@@ -71,11 +72,16 @@ export function SpaceFormDialog({
           accessRule: values.accessRule,
           capacity: values.accessRule === "all_members" ? null : parseCapacity(values.capacity),
         });
+        if (isRefusal(space)) {
+          toast.error("Couldn't create space", { description: space.refused });
+          return;
+        }
         toast.success("Space created");
         onOpenChange(false);
         router.push(`/communities/${communityId}/spaces/${space.id}`);
       } catch (e) {
-        toast.error("Couldn't create space", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't create space", { description: UNREACHABLE });
       }
     });
   });

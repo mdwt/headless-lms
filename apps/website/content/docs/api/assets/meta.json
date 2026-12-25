@@ -2,13 +2,11 @@
   "title": "Assets",
   "description": "The org media library: uploads, serving and lifecycle",
   "pages": [
-    "requestMemberUpload",
-    "finalizeMemberUpload",
-    "deleteMemberUpload",
+    "listAssets",
     "requestUpload",
     "confirmAsset",
-    "listAssets",
     "getAsset",
-    "deleteAsset"
+    "deleteAsset",
+    "listAssetUses"
   ]
 }

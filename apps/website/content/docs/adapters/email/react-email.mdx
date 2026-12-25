@@ -1,9 +1,73 @@
 ---
-title: React Email
-description: Render transactional emails from React Email components with the email-templates adapter.
+title: Email templates
+metaTitle: Email templates in Headless LMS, built on React Email
+description: Which emails Headless LMS sends, how to put your brand name on them, how to preview them, and how to replace them with templates of your own.
 ---
 
-`@headless-lms/adapter-email-templates` implements the `TemplateRenderer` port with [React Email](https://react.email). Given a template id and its params, it renders subject, HTML, and plain text at call time; the [email adapter](/docs/adapters/email/resend) then delivers the result.
+Every email that Headless LMS sends starts from a template: a ready-made layout with gaps for the things that change, such as the person's name, the course they were given access to, or the link they should click. There is one template for each kind of email, from the sign-in link to the digest of a community.
+
+The templates decide what an email says and how it looks. They don't send anything. Sending is the job of your [email provider](/docs/self-hosting/email), and the two are independent, so you can change provider without touching the look of your emails, and restyle your emails without changing provider.
+
+Headless LMS comes with a full set of templates, and the API in the repository already uses them. The one thing to set is the brand name that appears in them. This page shows that first, then lists every email, and then explains what a template knows about the email it writes, for developers who want to replace the set with their own.
+
+## Set your brand name
+
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. Two of them reach the templates of the repository's API. The first is the name shown in every email, and the second is the address of your admin app, which links to the admin app are built from.
+
+```bash title=".env"
+BRAND_NAME=Acme LMS
+ADMIN_APP_URL=https://admin.acme.com
+```
+
+| Variable        | Maps to     | Notes                                             |
+| --------------- | ----------- | ------------------------------------------------- |
+| `BRAND_NAME`    | `brandName` | Shown in every email. Defaults to `Headless LMS`. |
+| `ADMIN_APP_URL` | `baseUrl`   | Origin admin-app links resolve against.           |
+
+The templates need no other settings. An origin, in the second row, is the first part of a web address, such as `https://admin.acme.com`.
+
+## The emails Headless LMS sends
+
+The first group of templates covers accounts, access and courses. These are sent because something happened to a person's account or to what they may see.
+
+| Template          | Sent when                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `magicLink`       | A user asks for a sign-in link                                                           |
+| `passwordReset`   | A user requests a password reset                                                         |
+| `passwordChanged` | A user's password has been reset                                                         |
+| `studentInvite`   | A person is invited with a role that holds no permissions, to the organization's app     |
+| `memberInvite`    | A person is invited with a role that holds permissions, to the admin app; names the role |
+| `roleAssigned`    | A person is given a role that adds permissions, on the organization or on one item       |
+| `accessGranted`   | A student is granted access; for a community the grant opens, only by an automation      |
+| `accessRevoked`   | A student's access to content is revoked                                                 |
+| `courseCompleted` | A student completes a course                                                             |
+
+The second group is the email version of notifications. A member gets one of these when email is switched on for that kind of notification.
+
+| About                 | Templates                                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Community membership  | `welcomeToCommunity`, `membershipEndingSoon`, `membershipEnded`                                                                                  |
+| Posts                 | `newPostInSpace`, `yourPostWasPublished`, `yourPostWasRemoved`, `postAwaitingReview`, `postReacted`                                              |
+| Comments and mentions | `newCommentOnPost`, `replyToYourComment`, `yourCommentWasRemoved`, `commentReacted`, `somethingWasFlagged`, `mention`                            |
+| Joining a space       | `joinRequest`, `invitedToSpace`, `requestApproved`, `requestDeclined`                                                                            |
+| Chat                  | `newMessage`, `messageRequest`, `addedToGroupChat`, `messageReacted`, `messageWasFlagged`                                                        |
+| Digest                | `digest`                                                                                                                                         |
+| Course activities     | `courseActivityAdded`, `activityCommentCreated`, `activityCommentRemoved`, `activityCommentReacted`, `activityCommentFlagged`, `activityMention` |
+| Events                | `eventGranted`, `eventStartingSoon`, `eventChanged`, `eventCanceled`, `eventRevoked`                                                             |
+
+An automation can send any of these templates too, through its `sendEmail` action.
+
+## Preview the templates
+
+The templates are written with [React Email](https://react.email), a library for building emails out of React components. It comes with a preview that shows each template in the browser while you edit it. In the repository, this command starts it:
+
+```bash
+pnpm --filter @headless-lms/adapter-email-templates dev
+```
+
+## Your own installation
+
+The API in the repository already has the templates wired in. A project you made with `npm create headless-lms` starts without any, and until you add some, every email fails when Headless LMS tries to write it. Install the `@headless-lms/adapter-email-templates` package and pass its renderer to `createContainer` in the `templates` slot of your entry file:
 
 ```ts title="main.ts"
 import { ReactEmailTemplateRenderer } from "@headless-lms/adapter-email-templates";
@@ -13,51 +77,45 @@ const container = await createContainer(config, {
 });
 ```
 
-The adapter needs no configuration of its own — branding comes from the server config (see below).
+The renderer takes no options. The brand name and the admin app's address come from `emailBranding` in the server's configuration. A new project doesn't set it, so its emails say Headless LMS until you add `emailBranding: { brandName, baseUrl }` to the configuration in `src/config.ts`.
 
-## The template catalog
+Given the id of a template and the values for its gaps, the renderer produces the subject, the HTML version and the plain text version at the moment the email is sent. The email provider in the `email` slot then delivers the result.
 
-The catalog is closed and typed: every template id in `EmailTemplateParams` (from `@headless-lms/core/types`) must have an entry, or the adapter fails to typecheck. The server ships these templates:
+## What a template receives
 
-| Template            | Sent when                                                                                |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| `magicLink`         | A user signs in with a magic link                                                        |
-| `emailVerification` | A user must verify their email address                                                   |
-| `passwordReset`     | A user requests a password reset                                                         |
-| `passwordChanged`   | A user's password has been reset                                                         |
-| `studentInvite`     | A person is invited with a role that holds no permissions, to the student portal         |
-| `memberInvite`      | A person is invited with a role that holds permissions, to the admin app; names the role |
-| `roleAssigned`      | A person is given a role that adds permissions, on the organization or on one item       |
-| `accessGranted`     | A student is granted access to content                                                   |
-| `accessRevoked`     | A student's access to content is revoked                                                 |
-| `courseCompleted`   | A student completes a course                                                             |
+This section and the next are for developers who write templates. Besides the values that belong to one kind of email, which the code calls its params, every template receives a `TemplateContext`. It describes who the email is for and which organization and apps it is about. It is read when the email is sent, so a change to an organization or its apps applies to the next email.
 
-## Branding
+| Field          | Holds                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brandName`    | The installation's brand name.                                                                                                                                                                          |
+| `baseUrl`      | The admin app's origin.                                                                                                                                                                                 |
+| `organization` | The organization the email is about: `id`, `name`, `slug` and `metadata`. `null` for an email sent outside an organization. When set, the From line uses its name at the installation's sender address. |
+| `courseApp`    | The organization's [app](/docs/self-hosting/domains) that serves courses: `id`, `name`, `slug` and `domain`. `null` when it has none.                                                                   |
+| `communityApp` | The organization's app that serves the community, with the same fields. The same app as `courseApp` when one app serves both. `null` when it has none.                                                  |
+| `requestedApp` | The app a password reset, password changed or sign-in link email was asked for on. `null` for every other email.                                                                                        |
+| `recipient`    | The address the email goes to, as `email`, and the `id`, `firstName` and `lastName` of the person who has that address. Those three are `null` when nobody has it.                                      |
 
-Every template receives a `TemplateContext` — brand name, base URL, and the organization's hosts. The reference installation maps the first two from env:
+Links meant for members have to open on the organization's own domain and not on the admin app. A template builds them from the `domain` of one of the two apps, depending on what the link points to:
 
-| Variable        | Maps to     | Notes                                             |
-| --------------- | ----------- | ------------------------------------------------- |
-| `BRAND_NAME`    | `brandName` | Shown in every email. Defaults to `Headless LMS`. |
-| `ADMIN_APP_URL` | `baseUrl`   | Origin admin-app links resolve against.           |
+| Field                 | Links                                     |
+| --------------------- | ----------------------------------------- |
+| `courseApp.domain`    | Courses, lessons, downloads, the library  |
+| `communityApp.domain` | Communities, spaces, posts, chats, events |
 
-`hosts` holds the origins member-facing links resolve against, read from the organization's settings when the email is sent:
+`metadata` is the key-value pairs a [platform](/docs/api-keys#the-platform-key) stored with the organization when it created it, so the platform's templates can find their own customer from the organization.
 
-| Field             | Links                                     |
-| ----------------- | ----------------------------------------- |
-| `hosts.courses`   | Courses, lessons, downloads, the library  |
-| `hosts.community` | Communities, spaces, posts, chats, events |
+### Sign-in and password emails
 
-An organization starts with its slug under [`PLATFORM_HOST`](/docs/self-hosting#hosts) for both, and changes them with `PATCH /api/organizations`. `hosts` is `null` for an email sent outside an organization, such as a password reset.
+The password reset, password changed and sign-in link emails carry the organization and `requestedApp` when they are asked for on the domain of an app and the person is active in that app's organization. Asked for anywhere else, such as on the admin app, they carry no organization.
 
-## Previewing templates
+For example, Sarah asks for a sign-in link on `https://club.acme.com`. The `magicLink` template receives Acme as `organization`, Acme's community app as `requestedApp`, and Sarah as `recipient`. Its link opens at `https://club.acme.com/api/auth/...`.
 
-The package ships React Email's dev server for previewing templates in the browser:
+### When an app is missing
 
-```bash
-pnpm --filter @headless-lms/adapter-email-templates dev
-```
+A bundled template that links to an app the organization does not have fails to render, and the email is not sent. An organization without a community app, for example, can't be sent an email whose link goes to a community.
 
 ## Using your own templates
 
-Implement the `TemplateRenderer` port from `@headless-lms/core/types` — one `render(id, ctx, params)` method returning `{ subject, html, text }` — and pass it in the `templates` slot. The typed catalog guarantees you handle every email the server can send.
+You can replace the whole set. The `templates` slot takes anything that implements the `TemplateRenderer` port from `@headless-lms/core/types`. That is one method, `render(id, ctx, params)`, which returns `{ subject, html, text }`. Write your own and pass it in the `templates` slot in place of the bundled renderer.
+
+The list of templates is closed and typed. Every template id in `EmailTemplateParams`, also from `@headless-lms/core/types`, must have an entry, and the bundled adapter fails to typecheck when one is missing. The same type helps you: it tells you every email the server can send, and which values each one gets.

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,10 +10,12 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { BundleRow } from "@/lib/api/types";
 
 import { createBundleAction, updateBundleAction } from "../actions";
-import { ContentMultiSelect, type LiteContent } from "./content-multi-select";
+import { ContentMultiSelect } from "./content-multi-select";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120, "Keep it under 120 characters"),
@@ -27,13 +30,11 @@ export function BundleFormDialog({
   open,
   onOpenChange,
   bundle,
-  content,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present = edit mode; absent = create mode. */
   bundle?: BundleRow;
-  content: LiteContent[];
 }) {
   const isEdit = Boolean(bundle);
   const [pending, startTransition] = useTransition();
@@ -49,36 +50,42 @@ export function BundleFormDialog({
     defaultValues: { name: "", contentIds: [] },
   });
 
-  // Re-seed the form whenever the sheet opens (for the active bundle or a
-  // blank create). Key on the stable `bundle?.id`, NOT the whole object — a
-  // list revalidation while the sheet is open streams a new reference with
-  // identical data, and depending on it would wipe in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    reset({ name: bundle?.name ?? "", contentIds: bundle?.contentIds ?? [] });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, bundle?.id]);
+  useResetOnOpen(open, bundle?.id, reset, () => ({
+    name: bundle?.name ?? "",
+    contentIds: bundle?.items.map((item) => item.contentId) ?? [],
+  }));
 
   const onSubmit = handleSubmit((values) => {
     const name = values.name.trim();
     startTransition(async () => {
       try {
+        let refused: string | undefined;
         if (isEdit && bundle) {
-          const before = new Set(bundle.contentIds);
+          const held = bundle.items.map((item) => item.contentId);
+          const before = new Set(held);
           const after = new Set(values.contentIds);
-          await updateBundleAction(bundle.id, {
+          const refusal = await updateBundleAction(bundle.id, {
             name: name !== bundle.name ? name : undefined,
             addContentIds: values.contentIds.filter((id) => !before.has(id)),
-            removeContentIds: bundle.contentIds.filter((id) => !after.has(id)),
+            removeContentIds: held.filter((id) => !after.has(id)),
           });
+          refused = refusal?.refused;
         } else {
-          await createBundleAction({ name, contentIds: values.contentIds });
+          const created = await createBundleAction({ name, contentIds: values.contentIds });
+          refused = isRefusal(created) ? created.refused : undefined;
+        }
+        if (refused) {
+          toast.error(isEdit ? "Couldn't save" : "Couldn't create bundle", {
+            description: refused,
+          });
+          return;
         }
         toast.success(isEdit ? "Changes saved" : "Bundle created");
         onOpenChange(false);
       } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't save" : "Couldn't create bundle", {
-          description: (e as Error).message,
+          description: UNREACHABLE,
         });
       }
     });
@@ -117,7 +124,11 @@ export function BundleFormDialog({
                 id="contentIds"
                 value={field.value}
                 onValueChange={field.onChange}
-                content={content}
+                known={(bundle?.items ?? []).map((item) => ({
+                  id: item.contentId,
+                  title: item.title,
+                  type: item.type,
+                }))}
               />
             </Field>
           )}

@@ -20,13 +20,13 @@ export default async function EditAutomationPage({
 }) {
   const { automationId } = await params;
 
-  await requirePermission("automations:read");
+  const { permissions } = await requirePermission("automations:read");
 
   const dataPromise = Promise.all([
     serverApi.automationTriggers(),
     serverApi.automationActions(),
     serverApi.getAutomation(automationId),
-    serverApi.listConnections(),
+    permissions.has("integrations:read") ? serverApi.listConnections() : Promise.resolve([]),
   ]);
 
   let triggers: AutomationTriggerInfo[];

@@ -1,7 +1,8 @@
 import { nameMentions } from '../../../discussion/index.js';
 import type { DomainEvent } from '../../../shared/ports.js';
 import type { Reason, RecipientList, SubjectRef } from '../../../types/index.js';
-import { actorOf, excerpt } from '../../community-mail.js';
+import { actorOf, excerpt, MESSAGE_EXCERPT } from '../../community-mail.js';
+import { SENT_PHOTO_EXCERPT } from '../excerpt.js';
 import type { NotificationReads } from '../../ports.js';
 
 export type Recipient = NonNullable<RecipientList['recipients']>[number];
@@ -102,6 +103,15 @@ export async function textExcerpt(
   return excerpt(await nameMentions(text, (orgUserId) => reads.displayName(orgId, orgUserId)), max);
 }
 
+export async function messageTextExcerpt(
+  reads: NotificationReads,
+  orgId: string,
+  text: string,
+  photo = SENT_PHOTO_EXCERPT,
+): Promise<string> {
+  return (await textExcerpt(reads, orgId, text, MESSAGE_EXCERPT)) || photo;
+}
+
 export async function participantNames(
   reads: NotificationReads,
   orgId: string,
@@ -120,7 +130,7 @@ export async function chatTitle(
   reads: NotificationReads,
   orgId: string,
   chat: Chat,
-  senderOrgUserId: string,
+  senderOrgUserId: string | null,
 ): Promise<string> {
   if (chat.kind === 'direct') {
     return reads.displayName(orgId, senderOrgUserId);
@@ -134,7 +144,7 @@ export function chatReach(
   orgId: string,
   chat: Chat,
   chatId: string,
-  actor: string,
+  actor: string | null,
   at: Date,
 ): Reach {
   return {
@@ -151,7 +161,7 @@ export function chatReach(
       for (const orgUserId of orgUserIds) {
         if (
           present.has(orgUserId) &&
-          !(await reads.pairBlocked(orgId, chat.communityId, actor, orgUserId))
+          (actor === null || !(await reads.pairBlocked(orgId, chat.communityId, actor, orgUserId)))
         ) {
           unblocked.push(orgUserId);
         }

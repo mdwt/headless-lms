@@ -9,8 +9,9 @@ import {
   useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import Link from "@/components/ui/link";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -32,11 +33,17 @@ import {
   deleteActivityAction,
   updateActivitySettingsAction,
 } from "@/app/(dashboard)/courses/[courseId]/actions";
+import { useUploads } from "@/app/(dashboard)/media/library-session-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { activityPublished } from "@/lib/api/compose";
-import type { ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
+import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
+import { publishHeight } from "@/lib/publish-height";
+import { useLeaveSignal } from "@/lib/use-leave-signal";
+import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 import { cn } from "@/lib/utils";
 
 import type { BuilderPanel } from "../load-activity";
@@ -45,7 +52,18 @@ import { CurriculumPanel } from "./curriculum-panel";
 import { useAssetPicker } from "./editor-pick-asset";
 import { uploadEditorFile } from "./editor-upload";
 
-const { Editor, validate, meta } = editorModule;
+const { validate, meta } = editorModule;
+const Editor = dynamic(() => import("@/editor.config").then((m) => m.default.Editor), {
+  ssr: false,
+  loading: () => (
+    <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading the editor">
+      <Skeleton className="h-5 w-3/4" />
+      <Skeleton className="h-5 w-full" />
+      <Skeleton className="h-5 w-5/6" />
+      <Skeleton className="h-48 w-full" />
+    </div>
+  ),
+});
 const hasBlockLibrary = editorModule.slots?.includes("blocks") ?? false;
 const hasToolbar = editorModule.slots?.includes("toolbar") ?? false;
 
@@ -73,6 +91,8 @@ function toDefaults(settings: ActivitySettings): ActivityFormValues {
   };
 }
 
+const keepAboveBar = publishHeight("--bottom-bar-height");
+
 const PANELS: { id: BuilderPanel; label: string; title: string; icon: LucideIcon }[] = [
   { id: "curriculum", label: "Curriculum", title: "Curriculum", icon: ListTree },
   ...(hasBlockLibrary
@@ -99,8 +119,12 @@ function useIsDesktop() {
   );
 }
 
-function titleOf(activity: ActivityNode) {
-  return ((activity.settings ?? {}) as ActivitySettings).title?.trim() || "Untitled activity";
+function titleOf(activity: Pick<ActivityNode, "title">) {
+  return activity.title ?? "Untitled activity";
+}
+
+function savedTitle(activity: Activity): string | null {
+  return ((activity.settings ?? {}) as ActivitySettings).title?.trim() || null;
 }
 
 export function ActivityBuilder({
@@ -118,7 +142,7 @@ export function ActivityBuilder({
   course: { id: string; title: string };
   modules: ModuleTree[];
   moduleId: string;
-  activity: ActivityNode;
+  activity: Activity;
   initialConfig: unknown;
   foreignFormat: string | null;
   installedFormat: string;
@@ -129,6 +153,8 @@ export function ActivityBuilder({
   const router = useRouter();
   const isDesktop = useIsDesktop();
   const { pickAsset, picker } = useAssetPicker(course.id);
+  const leaveSignal = useLeaveSignal();
+  const { uploadToLibrary } = useUploads();
 
   const [panel, setPanel] = useState<BuilderPanel | null>(() => {
     if (initialPanel === "none") return null;
@@ -162,6 +188,7 @@ export function ActivityBuilder({
   const position = (currentModule?.activities.findIndex((a) => a.id === activity.id) ?? 0) + 1;
 
   const ordered = useMemo(() => modules.flatMap((m) => m.activities), [modules]);
+  const assetUrls = useMemo(() => activityAssetUrls(activity), [activity]);
   const index = ordered.findIndex((a) => a.id === activity.id);
   const previous = index > 0 ? ordered[index - 1] : undefined;
   const next = index >= 0 ? ordered[index + 1] : undefined;
@@ -177,12 +204,7 @@ export function ActivityBuilder({
     window.history.replaceState(null, "", url);
   }, [panel]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeUnload(dirty);
 
   const fitTitle = useCallback(() => {
     const el = titleEl.current;
@@ -219,7 +241,7 @@ export function ActivityBuilder({
 
     setSaving(true);
     try {
-      const refusal = await updateActivitySettingsAction(course.id, moduleId, activity.id, patch);
+      const refusal = await updateActivitySettingsAction(activity.id, patch);
       if (refusal) {
         toast.error("Couldn't save activity", { description: refusal.refused });
         return false;
@@ -229,13 +251,14 @@ export function ActivityBuilder({
       toast.success("Saved");
       router.refresh();
       return true;
-    } catch (err) {
-      toast.error("Couldn't save activity", { description: (err as Error).message });
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't save activity", { description: UNREACHABLE });
       return false;
     } finally {
       setSaving(false);
     }
-  }, [handleSubmit, isDirty, contentDirty, reset, course.id, moduleId, activity.id, router]);
+  }, [handleSubmit, isDirty, contentDirty, reset, activity.id, router]);
 
   const leave = useCallback(
     async (href: string) => {
@@ -272,11 +295,17 @@ export function ActivityBuilder({
   async function deleteActivity() {
     setDeleting(true);
     try {
-      await deleteActivityAction(course.id, moduleId, activity.id);
+      const modules = await deleteActivityAction(activity.id);
+      if (isRefusal(modules)) {
+        toast.error("Couldn't delete activity", { description: modules.refused });
+        setDeleting(false);
+        return;
+      }
       toast.success("Activity deleted");
       router.push(base);
-    } catch (err) {
-      toast.error("Couldn't delete activity", { description: (err as Error).message });
+    } catch (e) {
+      unstable_rethrow(e);
+      toast.error("Couldn't delete activity", { description: UNREACHABLE });
       setDeleting(false);
     }
   }
@@ -382,7 +411,7 @@ export function ActivityBuilder({
           </aside>
         ) : null}
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-surface-2">
+        <main className="flex min-w-0 flex-1 scroll-pb-[var(--upload-tray-room,0px)] flex-col overflow-y-auto bg-surface-2">
           {hasToolbar ? (
             <div className="pointer-events-none sticky top-0 z-20 flex justify-center px-3 pt-3 pb-2 sm:px-6">
               <div
@@ -392,7 +421,12 @@ export function ActivityBuilder({
             </div>
           ) : null}
 
-          <div className={cn("flex-1 px-3 pb-6 sm:px-6", !hasToolbar && "pt-6")}>
+          <div
+            className={cn(
+              "flex-1 px-3 pb-[calc(1.5rem+var(--upload-tray-room,0px))] sm:px-6",
+              !hasToolbar && "pt-6",
+            )}
+          >
             <article className="mx-auto flex w-full max-w-4xl flex-col gap-2 rounded-card bg-surface px-5 pt-8 shadow-card ring-1 ring-ink/5 sm:px-16 sm:pt-12">
               <div className="flex flex-col gap-1">
                 {currentModule ? <p className="text-sm text-ink-3">{currentModule.title}</p> : null}
@@ -429,14 +463,20 @@ export function ActivityBuilder({
                 onChange={onEditorChange}
                 onSave={onEditorSave}
                 pickAsset={pickAsset}
-                assetUrls={activity.assetUrls}
-                uploadFile={(file, opts) => uploadEditorFile(course.id, file, opts)}
+                assetUrls={assetUrls}
+                uploadFile={(file, opts) =>
+                  uploadEditorFile(course.id, file, {
+                    ...opts,
+                    send: uploadToLibrary,
+                    leaveSignal: leaveSignal(),
+                  })
+                }
                 slots={slots}
               />
             </article>
           </div>
 
-          <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center pb-1">
+          <div className="pointer-events-none sticky bottom-[calc(1rem+var(--upload-tray-room,0px))] z-20 flex justify-center pb-1 xl:bottom-4">
             <nav
               aria-label="Activities"
               className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-card ring-1 ring-ink/5"
@@ -462,6 +502,7 @@ export function ActivityBuilder({
       </div>
 
       <nav
+        ref={keepAboveBar}
         aria-label="Builder panels"
         className="flex shrink-0 justify-around border-t border-line px-2 py-1 lg:hidden"
       >
@@ -505,8 +546,9 @@ export function ActivityBuilder({
         title="Delete activity"
         description={
           <>
-            Delete <span className="font-medium text-ink">{titleOf(activity)}</span>? This
-            can&apos;t be undone.
+            Delete{" "}
+            <span className="font-medium text-ink">{titleOf({ title: savedTitle(activity) })}</span>
+            ? This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete activity"

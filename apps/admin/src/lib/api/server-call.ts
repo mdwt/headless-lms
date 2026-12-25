@@ -11,14 +11,16 @@ import "server-only";
  * `client.setConfig` with request state (which would leak cookies between users).
  */
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { configureSdk } from "@headless-lms/sdk";
 import { redirect } from "next/navigation";
 
 import { API_URL } from "./api-url";
+import { adminRequestOrigin } from "./request-origin";
 import { requireOrgSession } from "../auth/server-session";
 import { ApiError } from "./http";
-import { logger } from "@/lib/log";
+import { UNREACHABLE } from "./refusal";
+import { logger } from "../log";
 
 const log = logger.child({ name: "api" });
 
@@ -61,10 +63,17 @@ configureSdk({
           issues?: { path: string; message: string }[];
         }
       | undefined;
-    const status = response?.status ?? 500;
+    if (!response) return new ApiError(502, UNREACHABLE);
+    const { status } = response;
     const message =
-      body?.message ?? body?.error ?? response?.statusText ?? `Request failed (${status})`;
-    return new ApiError(status, message, requestId ?? body?.requestId, body?.issues ?? []);
+      body?.message ?? body?.error ?? response.statusText ?? `Request failed (${status})`;
+    return new ApiError(
+      status,
+      message,
+      requestId ?? body?.requestId,
+      body?.issues ?? [],
+      body?.error,
+    );
   },
 });
 
@@ -79,12 +88,17 @@ configureSdk({
  * many calls a page makes.
  */
 export async function authHeaders(): Promise<{
-  headers: { cookie: string; "x-request-id": string };
+  headers: { cookie: string; origin?: string; "x-request-id": string };
 }> {
   await requireOrgSession();
   // The API adopts this id (fastify requestIdHeader), so one id spans both
   // processes' logs for the call.
+  const origin = adminRequestOrigin(await headers(), process.env.ADMIN_APP_URL);
   return {
-    headers: { cookie: (await cookies()).toString(), "x-request-id": crypto.randomUUID() },
+    headers: {
+      cookie: (await cookies()).toString(),
+      "x-request-id": crypto.randomUUID(),
+      ...(origin && { origin }),
+    },
   };
 }

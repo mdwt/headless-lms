@@ -3,6 +3,7 @@
 // contract's JSON-Schema getters and validators.
 import { z } from 'zod';
 import type { Action, ActionContext, Validation } from '../types/index.js';
+import { ActionInputError } from './model.js';
 
 function toErrors(error: z.ZodError): string[] {
   return error.issues.map((issue) =>
@@ -48,6 +49,12 @@ export function zodAction<I extends z.ZodType, O extends z.ZodType>(def: {
     description: def.description,
     inputSchema: () => z.toJSONSchema(def.input) as Record<string, unknown>,
     outputSchema: () => z.toJSONSchema(def.output) as Record<string, unknown>,
-    invoke: async (ctx, input) => def.run(ctx, def.input.parse(input ?? {}) as z.infer<I>),
+    invoke: async (ctx, input) => {
+      const parsed = def.input.safeParse(input ?? {});
+      if (!parsed.success) {
+        throw new ActionInputError(toErrors(parsed.error));
+      }
+      return def.run(ctx, parsed.data as z.infer<I>);
+    },
   };
 }

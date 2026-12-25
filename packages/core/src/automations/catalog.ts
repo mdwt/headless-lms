@@ -1,6 +1,6 @@
-// automations context — the code-owned catalogs `availableActions()` and
-// `availableTriggers()` serve: built-in action definitions and the domain
-// event types automations may react to.
+// The code-owned catalogs `availableActions()` and `availableTriggers()`
+// serve: built-in action definitions and the domain event types automations
+// may react to.
 import type { z } from 'zod';
 import type { EmailTemplateId } from '../types/index.js';
 import { assetEvents } from '../assets/index.js';
@@ -20,7 +20,6 @@ export const ALL_EMAIL_TEMPLATE_IDS: Record<EmailTemplateId, true> = {
   memberInvite: true,
   passwordReset: true,
   passwordChanged: true,
-  emailVerification: true,
   accessGranted: true,
   accessRevoked: true,
   courseCompleted: true,
@@ -115,6 +114,12 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a user was updated',
   },
   {
+    event: identityEvents.profileUpdated,
+    label: 'Profile updated',
+    category: 'Users',
+    description: "a person changed their profile's display name, headline, bio, photo or fields",
+  },
+  {
     event: organizationEvents.organizationCreated,
     label: 'Organization created',
     category: 'Organization',
@@ -193,10 +198,34 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'an invite was created or re-issued',
   },
   {
+    event: organizationEvents.inviteUpdated,
+    label: 'Invite resent',
+    category: 'Organization',
+    description: 'an invite was sent again with a new link',
+  },
+  {
     event: organizationEvents.inviteAccepted,
     label: 'Invite accepted',
     category: 'Organization',
     description: 'an invite was accepted',
+  },
+  {
+    event: organizationEvents.appCreated,
+    label: 'App created',
+    category: 'Organization',
+    description: 'the organization added an app',
+  },
+  {
+    event: organizationEvents.appUpdated,
+    label: 'App updated',
+    category: 'Organization',
+    description: "an app's name, slug, domain or what it serves changed",
+  },
+  {
+    event: organizationEvents.appDeleted,
+    label: 'App deleted',
+    category: 'Organization',
+    description: 'the organization deleted an app',
   },
   {
     event: organizationEvents.studentCreated,
@@ -349,6 +378,30 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'an event was deleted',
   },
   {
+    event: contentEvents.eventAssetAdded,
+    label: 'Event file added',
+    category: 'Events',
+    description: 'a file was attached to an event',
+  },
+  {
+    event: contentEvents.eventAssetRemoved,
+    label: 'Event file removed',
+    category: 'Events',
+    description: 'a file was taken off an event',
+  },
+  {
+    event: contentEvents.eventAssetRenamed,
+    label: 'Event file renamed',
+    category: 'Events',
+    description: "an event file's display name changed",
+  },
+  {
+    event: contentEvents.eventAssetsReordered,
+    label: 'Event files reordered',
+    category: 'Events',
+    description: "an event's files were put in another order",
+  },
+  {
     event: contentEvents.eventStartingSoon,
     label: 'Event starting soon',
     category: 'Events',
@@ -457,6 +510,24 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a student completed a progress record',
   },
   {
+    event: progressEvents.videoStarted,
+    label: 'Video started',
+    category: 'Progress',
+    description: 'a student started a video in an activity',
+  },
+  {
+    event: progressEvents.videoWatched,
+    label: 'Video watched',
+    category: 'Progress',
+    description: 'a student watched more of a video, about once a minute',
+  },
+  {
+    event: progressEvents.videoFinished,
+    label: 'Video finished',
+    category: 'Progress',
+    description: 'a student reached the end of a video for the first time',
+  },
+  {
     event: integrationEvents.connectionCreated,
     label: 'Integration connected',
     category: 'Integrations',
@@ -505,10 +576,22 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a comment was removed',
   },
   {
+    event: discussionEvents.commentRestored,
+    label: 'Comment restored',
+    category: 'Discussion',
+    description: 'a removed comment was restored',
+  },
+  {
     event: discussionEvents.commentReported,
     label: 'Comment reported',
     category: 'Discussion',
     description: 'a comment was reported',
+  },
+  {
+    event: discussionEvents.commentFlagsResolved,
+    label: 'Comment reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a comment's open reports",
   },
   {
     event: discussionEvents.postCreated,
@@ -545,6 +628,12 @@ const TRIGGERS: CatalogTrigger[] = [
     label: 'Post reported',
     category: 'Discussion',
     description: 'a post was reported',
+  },
+  {
+    event: discussionEvents.postFlagsResolved,
+    label: 'Post reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a post's open reports",
   },
   {
     event: discussionEvents.chatCreated,
@@ -595,6 +684,12 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a message was reported',
   },
   {
+    event: discussionEvents.messageFlagsResolved,
+    label: 'Message reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a message's open reports",
+  },
+  {
     event: discussionEvents.digestDue,
     label: 'Digest due',
     category: 'Discussion',
@@ -607,10 +702,28 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'an asset upload was requested',
   },
   {
+    event: assetEvents.assetProcessing,
+    label: 'Video processing',
+    category: 'Assets',
+    description: 'a video arrived at its host and is being encoded',
+  },
+  {
+    event: assetEvents.assetProcessingProgressed,
+    label: 'Video processing progressed',
+    category: 'Assets',
+    description: 'a video was encoded further',
+  },
+  {
     event: assetEvents.assetReady,
     label: 'Upload ready',
     category: 'Assets',
     description: 'an asset was confirmed ready',
+  },
+  {
+    event: assetEvents.assetFailed,
+    label: 'Video failed',
+    category: 'Assets',
+    description: 'a video cannot be played',
   },
   {
     event: assetEvents.assetDeleted,
@@ -618,9 +731,15 @@ const TRIGGERS: CatalogTrigger[] = [
     category: 'Assets',
     description: 'an asset was deleted',
   },
+  {
+    event: assetEvents.assetUsageReported,
+    label: 'Video usage reported',
+    category: 'Assets',
+    description: "a day's video usage on one host was reported",
+  },
 ];
 
-export function catalogTriggers(): AvailableTriggers['triggers'] {
+export function catalogTriggers(): Omit<AvailableTriggers['triggers'][number], 'emailTemplates'>[] {
   return TRIGGERS.map(({ event, ...trigger }) => ({ type: event.type, ...trigger }));
 }
 

@@ -1,5 +1,5 @@
 ---
-description: "GET /api/access/apps. Apps connected to this organization as you. Headless LMS Access API reference."
+description: "GET /api/access/connected-apps. Apps connected to this organization as you. Headless LMS Access API reference."
 title: Apps connected to this organization as you
 full: true
 _openapi:
@@ -11,7 +11,8 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: Any active member of the organization. The apps you connected to this
+      - content: For any active member of the organization; no permission is needed. 403
+          for a caller who is not one. The apps you connected to this
           organization, each with the scopes you granted and when.
 ---
 
@@ -22,7 +23,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/access/apps","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/access/connected-apps","method":"get"}]} showDescription />
     </>
   );
 }

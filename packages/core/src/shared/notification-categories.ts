@@ -1,7 +1,12 @@
-import type { NotificationCategory, NotificationTypeDeclaration, Scope } from '../types/index.js';
+import type {
+  NotificationCategory,
+  NotificationCategoryListInUse,
+  NotificationTypeDeclaration,
+  Scope,
+} from '../types/index.js';
 import { notificationCategoryListSchema } from '../types/schemas/notifications.js';
 import { ValidationError, type ValidationProblem } from './errors.js';
-import type { NotificationTypeRegistry } from './ports.js';
+import type { ChannelRegistry, NotificationTypeRegistry } from './ports.js';
 
 export type CategoryListScope = 'org' | 'community';
 
@@ -167,4 +172,22 @@ export function storedCategoryList(value: unknown): NotificationCategory[] | nul
     throw new Error(`stored notification categories are invalid: ${parsed.error.message}`);
   }
   return parsed.data;
+}
+
+export interface NotificationCategoryLists {
+  inUse(listScope: CategoryListScope, stored: unknown): NotificationCategoryListInUse;
+}
+
+export function createNotificationCategoryLists(
+  types: Pick<NotificationTypeRegistry, 'defaults'>,
+  channels: Pick<ChannelRegistry, 'list'>,
+): NotificationCategoryLists {
+  return {
+    inUse(listScope, stored) {
+      const list = storedCategoryList(stored);
+      return list
+        ? { categories: offeringConfigured(list, channels.list()), source: 'stored' }
+        : { categories: types.defaults(listScope), source: 'default' };
+    },
+  };
 }

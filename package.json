@@ -30,6 +30,7 @@
     "@typescript-eslint/eslint-plugin": "^8.18.0",
     "@typescript-eslint/parser": "^8.18.0",
     "eslint": "^8.57.1",
+    "eslint-plugin-api-design": "link:./tools/eslint-plugin-api-design",
     "prettier": "^3.4.2",
     "typescript": "^5.9.3",
     "unrun": "^0.3.1",

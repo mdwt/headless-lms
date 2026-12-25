@@ -6,32 +6,59 @@ export {
   memberKindOf,
 } from './service.js';
 export { assetEvents } from './events.js';
-export { UPLOADS_REMOVE_UNATTACHED_JOB, assetsJobs, assetsRecurringJobs } from './jobs.js';
+export {
+  UPLOADS_REMOVE_UNATTACHED_JOB,
+  VIDEOS_REFRESH_JOB,
+  VIDEOS_REMOVE_JOB,
+  VIDEOS_REPORT_USAGE_JOB,
+  assetsJobs,
+  assetsRecurringJobs,
+} from './jobs.js';
 export type {
   AssetFiles,
+  AssetUsageReader,
+  AssetUseReader,
   AssetsService,
   AssetsRepository,
-  FileLinkRequest,
+  ContentTypeReader,
   LibraryAssetReader,
+  LibraryVideo,
+  LibraryVideos,
   MemberImageReader,
   MemberUpload,
-  MemberUploadInput,
   MemberUploadReader,
   OrgDirectory,
+  OrgVideoUsage,
+  PendingUpload,
   ReadyFile,
 } from './ports.js';
-export { createFileUrls, publicImageKey, publicImagePrefix } from './file-urls.js';
-export type { FileUrls } from './file-urls.js';
-export type { AssetCreated, AssetDeleted, AssetEvent, AssetReady } from './events.js';
+export {
+  STORAGE_HOST,
+  createAssetLinks,
+  createFileUrls,
+  publicImageKey,
+  publicImagePrefix,
+  savedName,
+} from './file-urls.js';
+export type { AssetLinks, FileUrls } from './file-urls.js';
+export { fakeAssetLinks } from './testing.js';
+export { assetsQueryAccess } from './queries.js';
+export type { AssetReach, AssetScope, AssetsQueries } from './queries.js';
+export type {
+  AssetCreated,
+  AssetDeleted,
+  AssetEvent,
+  AssetFailed,
+  AssetProcessing,
+  AssetProcessingProgressed,
+  AssetReady,
+  AssetUsageReported,
+} from './events.js';
 export type {
   Asset,
   AssetKind,
   AssetSource,
   AssetStatus,
-  AssetUrls,
-  AssetView,
-  AssetsQuery,
+  AssetUsageReport,
   RequestUploadInput,
-  UploadTicket,
-  Page,
 } from './model.js';

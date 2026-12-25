@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/ui/link";
+import { unstable_rethrow, usePathname } from "next/navigation";
 import { ChevronLeft, Settings2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { UNREACHABLE } from "@/lib/api/refusal";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Community, Space } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -33,9 +34,14 @@ export function SpaceHeader({ community, space }: { community: Community; space:
   function onDelete() {
     startTransition(async () => {
       try {
-        await deleteSpaceAndRedirectAction(community.id, space.id);
+        const refusal = await deleteSpaceAndRedirectAction(community.id, space.id);
+        if (refusal) {
+          toast.error("Couldn't delete space", { description: refusal.refused });
+          setConfirmingDelete(false);
+        }
       } catch (e) {
-        toast.error("Couldn't delete space", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete space", { description: UNREACHABLE });
         setConfirmingDelete(false);
       }
     });
@@ -45,7 +51,7 @@ export function SpaceHeader({ community, space }: { community: Community; space:
     <div className="flex flex-col gap-5">
       <Link
         href={`/communities/${community.id}/spaces`}
-        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 pointer-coarse:-my-3 pointer-coarse:py-3 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronLeft className="size-4" />
         {community.title}
@@ -106,8 +112,8 @@ export function SpaceHeader({ community, space }: { community: Community; space:
         title="Delete space?"
         description={
           <>
-            This permanently deletes <span className="font-medium text-ink">{space.name}</span> and
-            every post, comment and reaction in it. This can&apos;t be undone.
+            This permanently deletes <span className="font-medium text-ink">{space.name}</span>,
+            with every post, comment and reaction in it. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete space"

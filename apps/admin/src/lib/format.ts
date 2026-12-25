@@ -6,9 +6,33 @@
 export function fullName(p: {
   firstName?: string | null;
   lastName?: string | null;
-  email?: string;
+  email?: string | null;
 }): string {
-  return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
+  return joinedName(p) || (p.email ?? "");
+}
+
+function joinedName(p: { firstName?: string | null; lastName?: string | null }): string {
+  return [p.firstName, p.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+export const DELETED_USER = "Deleted user";
+
+export function authorName(
+  p: { firstName?: string | null; lastName?: string | null; email?: string | null } | null,
+): string {
+  return p ? fullName(p) : DELETED_USER;
+}
+
+export function personLines(
+  p: { firstName?: string | null; lastName?: string | null; email?: string | null },
+  fallback = "Unnamed person",
+): { name: string; email: string | null } {
+  const named = joinedName(p);
+  if (named) return { name: named, email: p.email || null };
+  return { name: p.email || fallback, email: null };
 }
 
 export function initials(name: string): string {
@@ -87,4 +111,17 @@ export function formatBytes(bytes: number): string {
 /** Human label for a content-editor format tag, e.g. "plate v1". */
 export function formatContentType(tag: { type: string; version?: number }): string {
   return tag.version != null ? `${tag.type} v${tag.version}` : tag.type;
+}
+
+const MENTION = /<@([A-Za-z0-9_]+)>/g;
+
+export function withMentionNames(
+  body: string,
+  mentions: { orgUserId: string; name: string }[],
+): string {
+  const names = new Map(mentions.map((mention) => [mention.orgUserId, mention.name]));
+  return body.replace(
+    MENTION,
+    (_token, orgUserId: string) => `@${names.get(orgUserId) ?? DELETED_USER}`,
+  );
 }

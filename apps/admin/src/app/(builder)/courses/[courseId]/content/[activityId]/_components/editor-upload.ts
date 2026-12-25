@@ -1,35 +1,62 @@
-/**
- * Editor media uploads, wired to the existing assets API — the same
- * three-step flow the media library uses: POST /api/uploads (mint asset +
- * presigned PUT ticket) → PUT the bytes to storage (XHR, real progress) →
- * POST /api/assets/:id/confirm.
- *
- * The returned URL is the staff library URL the confirm response carries, for
- * display in the editing session. The durable reference is the returned asset
- * `id`, which the editor persists on the media node; later reads of the
- * activity serve its URL in `assetUrls`.
- */
+import { unstable_rethrow } from "next/navigation";
+import type {
+  EditorMediaKind,
+  UploadedEditorFile,
+  UploadNotReadyError,
+} from "@headless-lms/editor";
 
-import type { UploadedEditorFile } from "@headless-lms/editor";
+import { isNotReady } from "@/app/(dashboard)/media/upload-flow";
+import { waitUntilReady, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
+import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
+import type { Asset } from "@/lib/api/types";
+import { joinSignals } from "@/lib/join-signals";
 
-import { confirmAssetAction, requestUploadAction } from "@/app/(dashboard)/media/actions";
-import { putToStorage } from "@/app/(dashboard)/media/upload-to-storage";
+interface EditorUploadOptions {
+  send: SendFile;
+  kind: EditorMediaKind;
+  onProgress?: (fraction: number) => void;
+  onStage?: (stage: "uploading" | "processing", percent?: number | null) => void;
+  signal?: AbortSignal;
+  leaveSignal?: AbortSignal;
+}
+
+async function sendAndWait(
+  courseId: string,
+  file: File,
+  { send, kind, onProgress, onStage, signal, leaveSignal }: EditorUploadOptions,
+): Promise<Asset | Refusal> {
+  const sent = await send(file, {
+    contentId: courseId,
+    asFile: kind === "file",
+    onProgress,
+    signal,
+  });
+  if (isRefusal(sent)) return sent;
+  const joined = joinSignals([signal, leaveSignal]);
+  return waitUntilReady(sent, { onStage, signal: joined.signal });
+}
+
+function rejectionOf(refusal: Refusal): Error {
+  const error = new Error(refusal.refused);
+  if (!isNotReady(refusal)) return error;
+  return Object.assign(error, { code: refusal.code }) satisfies UploadNotReadyError;
+}
 
 export async function uploadEditorFile(
   courseId: string,
   file: File,
-  opts: { onProgress?: (fraction: number) => void } = {},
+  opts: EditorUploadOptions,
 ): Promise<UploadedEditorFile> {
-  const ticket = await requestUploadAction({
-    filename: file.name,
-    contentType: file.type || "application/octet-stream",
-    contentId: courseId,
+  opts.onStage?.("uploading");
+  const asset = await sendAndWait(courseId, file, opts).catch((err: unknown) => {
+    unstable_rethrow(err);
+    opts.signal?.throwIfAborted();
+    if (opts.leaveSignal?.aborted) return new Promise<never>(() => {});
+    throw new Error(UNREACHABLE);
   });
-
-  await putToStorage(ticket.uploadUrl, ticket.headers, file, opts.onProgress);
-  const asset = await confirmAssetAction(ticket.asset.id);
-  if (!asset.url) {
-    throw new Error(`${file.name} has not finished uploading`);
+  if (isRefusal(asset)) throw rejectionOf(asset);
+  if (!asset.url || !asset.delivery) {
+    throw new Error(`${file.name} is in the library, but it can't be opened right now`);
   }
 
   return {
@@ -38,5 +65,6 @@ export async function uploadEditorFile(
     size: file.size,
     type: file.type,
     url: asset.url,
+    delivery: asset.delivery,
   };
 }

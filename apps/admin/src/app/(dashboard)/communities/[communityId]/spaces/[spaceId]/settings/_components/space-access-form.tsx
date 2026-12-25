@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Space } from "@/lib/api/types";
 
 import { updateSpaceAction } from "../../../../../actions";
@@ -37,7 +39,7 @@ function valuesOf(space: Space): FormValues {
   };
 }
 
-export function SpaceAccessForm({ communityId, space }: { communityId: string; space: Space }) {
+export function SpaceAccessForm({ space }: { space: Space }) {
   const [isPending, startTransition] = useTransition();
   const {
     register,
@@ -61,13 +63,18 @@ export function SpaceAccessForm({ communityId, space }: { communityId: string; s
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateSpaceAction(communityId, space.id, {
+        const saved = await updateSpaceAction(space.id, {
           accessRule: values.accessRule,
           capacity: values.accessRule === "all_members" ? null : parseCapacity(values.capacity),
         });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
-      } catch (err) {
-        toast.error("Couldn't save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
   }

@@ -45,11 +45,10 @@ export function SiteHeader() {
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 transition-colors hover:bg-surface hover:text-foreground",
+                "inline-flex h-8 items-center rounded-[5px] px-2.5 transition-colors hover:bg-surface hover:text-foreground",
                 isActive(item.href) ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {isActive(item.href) && <span className="dot !size-[5px]" />}
               {item.title}
             </Link>
           ))}

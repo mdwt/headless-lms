@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { betterAuth } from "better-auth";
 import { getSchema } from "better-auth/db";
 import { memoryAdapter } from "better-auth/adapters/memory";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { buildAuthOptions } from "./better-auth.js";
 import { withLoopbackNativeDefault } from "./client-registration.js";
 import type { CreateAuthOptions } from "./types.js";
@@ -42,7 +41,7 @@ const logger = {
 
 function memoryAuth() {
   const options = buildAuthOptions({
-    db: {} as NodePgDatabase,
+    db: {} as CreateAuthOptions["db"],
     baseUrl: "http://localhost:8100",
     secret: "a".repeat(32),
     trustedOrigins: [],

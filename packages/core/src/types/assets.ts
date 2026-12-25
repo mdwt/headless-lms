@@ -1,11 +1,16 @@
 export type {
   Asset,
+  AssetDetail,
   AssetKind,
+  AssetListItem,
+  AssetSort,
   AssetSource,
+  AssetUse,
+  AssetUseItemType,
+  AssetUseKind,
   AssetStatus,
-  AssetUrls,
-  AssetView,
   AssetsQuery,
   RequestUploadInput,
   UploadTicket,
+  VideoDelivery,
 } from './schemas/assets.js';

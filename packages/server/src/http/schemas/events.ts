@@ -1,31 +1,40 @@
 import { z } from 'zod';
+import type { EventAttendeesQuery as DomainEventAttendeesQuery } from '@headless-lms/core/types';
 import {
   addEventAssetInputSchema,
   eventAnalyticsSchema,
   eventAttendeeSchema,
-  eventFileSchema,
+  eventDetailSchema,
+  eventListItemSchema,
   eventLocationSchema,
   eventRecordingSchema,
   eventSettingsSchema,
   eventSortSchema,
   eventStatusSchema,
-  eventViewSchema,
+  eventWhenSchema,
   idSchema,
-  memberEventSchema,
-  memberEventSummarySchema,
   reorderEventAssetsInputSchema,
   timeZoneSchema,
 } from '@headless-lms/core/schemas';
-import { DateTimeInput, ListQuery, PageQuery, paginated } from './shared.js';
+import type { EventsQuery as DomainEventsQuery } from '@headless-lms/core/types';
+import {
+  DateTimeInput,
+  ListQuery,
+  PageQuery,
+  manyOf,
+  paginated,
+  queryBoolean,
+  type Matches,
+} from './shared.js';
 
 export const EventStatus = eventStatusSchema;
 export type EventStatus = z.infer<typeof EventStatus>;
 
-export const Event = eventViewSchema;
-export type Event = z.infer<typeof Event>;
+export const EventListItem = eventListItemSchema;
+export type EventListItem = z.infer<typeof EventListItem>;
 
-export const EventFile = eventFileSchema;
-export type EventFile = z.infer<typeof EventFile>;
+export const EventDetail = eventDetailSchema;
+export type EventDetail = z.infer<typeof EventDetail>;
 
 const EventTitle = z.string().trim().min(1).max(120);
 const EventDescription = z.string().max(5_000).describe('Markdown');
@@ -63,65 +72,91 @@ export const UpdateEvent = z.object({
 export type UpdateEvent = z.infer<typeof UpdateEvent>;
 
 export const EventsQuery = ListQuery.extend({
-  status: EventStatus.optional(),
-  from: DateTimeInput.optional().describe('Events that end after this time'),
-  to: DateTimeInput.optional().describe('Events that start before this time'),
-  sort: eventSortSchema.optional().describe('Default `startsAt`'),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps events whose title contains this text, ignoring case.'),
+  sort: eventSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `startsAt` when absent. `startsAt`: the start time, earliest first. `title`: the title.',
+    ),
+  status: manyOf(EventStatus)
+    .optional()
+    .describe(
+      'Keeps events with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `events:read` on it.',
+    ),
+  from: DateTimeInput.optional().describe('Keeps events that end after this time.'),
+  to: DateTimeInput.optional().describe('Keeps events that start before this time.'),
+  when: manyOf(eventWhenSchema)
+    .optional()
+    .describe(
+      '`upcoming` keeps events that have not ended yet, `past` those that have. Repeat the parameter or separate the values with commas; both when absent.',
+    ),
+  attending: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the events an active grant opens to the caller, `false` the ones none does.',
+    ),
+  permitted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the events the caller holds `events:read` on. `false` keeps the ones the caller sees only because they attend or the event is published and public.',
+    ),
 });
 export type EventsQuery = z.infer<typeof EventsQuery>;
+type _EventsQueryMatches = Matches<DomainEventsQuery, EventsQuery>;
 
-export const EventsPage = paginated(Event);
+export const EventsPage = paginated(EventListItem);
 export type EventsPage = z.infer<typeof EventsPage>;
 
-export const AddEventAsset = addEventAssetInputSchema;
+export const AddEventAsset = addEventAssetInputSchema.extend({
+  assetId: idSchema.describe('A ready file of the media library.'),
+  displayName: z
+    .string()
+    .optional()
+    .describe('The name the file shows under in the event. The filename when left out.'),
+});
 export type AddEventAsset = z.infer<typeof AddEventAsset>;
 
 export const RenameEventAsset = z.object({
-  displayName: z.string().trim().min(1).max(255).nullable(),
+  displayName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .nullable()
+    .describe('The name the file shows under in the event. Null shows the filename.'),
 });
 export type RenameEventAsset = z.infer<typeof RenameEventAsset>;
 
-export const ReorderEventAssets = reorderEventAssetsInputSchema;
+export const ReorderEventAssets = reorderEventAssetsInputSchema.extend({
+  assetIds: z
+    .array(idSchema)
+    .max(500)
+    .describe('The `assetId` of every file attached to the event, once each, in the new order.'),
+});
 export type ReorderEventAssets = z.infer<typeof ReorderEventAssets>;
 
-export const EventIdParam = z.object({ eventId: z.string() });
+export const EventIdParam = z.object({ eventId: z.string().describe('The event id.') });
 export type EventIdParam = z.infer<typeof EventIdParam>;
 
 export const EventAssetParams = z.object({
-  eventId: z.string(),
-  assetId: z.string(),
+  eventId: z.string().describe('The event id.'),
+  assetId: z.string().describe('The asset id.'),
 });
 export type EventAssetParams = z.infer<typeof EventAssetParams>;
 
-export const AddEventAttendee = z.object({ orgUserId: idSchema });
-export type AddEventAttendee = z.infer<typeof AddEventAttendee>;
-
-export const EventAttendeeParams = z.object({
-  eventId: z.string(),
-  orgUserId: z.string(),
-});
-export type EventAttendeeParams = z.infer<typeof EventAttendeeParams>;
-
-export const MemberEvent = memberEventSchema;
-export type MemberEvent = z.infer<typeof MemberEvent>;
-
-export const MemberEventsQuery = PageQuery.extend({
-  when: z
-    .enum(['upcoming', 'past'])
-    .optional()
-    .describe('`upcoming` (default): not yet ended, soonest first. `past`: ended, latest first'),
-  attending: z.stringbool().optional().describe('`true`: only the events the caller attends'),
-});
-export type MemberEventsQuery = z.infer<typeof MemberEventsQuery>;
-
-export const MemberEventSummary = memberEventSummarySchema;
-export type MemberEventSummary = z.infer<typeof MemberEventSummary>;
-
-export const MemberEventsPage = paginated(MemberEventSummary);
-export type MemberEventsPage = z.infer<typeof MemberEventsPage>;
-
 export const EventAttendee = eventAttendeeSchema;
 export type EventAttendee = z.infer<typeof EventAttendee>;
+
+export const EventAttendeesQuery = PageQuery;
+type _EventAttendeesQueryMatches = Matches<
+  DomainEventAttendeesQuery,
+  z.infer<typeof EventAttendeesQuery>
+>;
 
 export const EventAttendeesPage = paginated(EventAttendee);
 export type EventAttendeesPage = z.infer<typeof EventAttendeesPage>;

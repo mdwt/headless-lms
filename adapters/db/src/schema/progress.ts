@@ -10,10 +10,11 @@ import {
   jsonb,
   timestamp,
   primaryKey,
+  index,
   unique,
   foreignKey,
 } from "drizzle-orm/pg-core";
-import type { ProgressRecord } from "@headless-lms/core/schemas";
+import type { ProgressMedia, ProgressRecord } from "@headless-lms/core/schemas";
 import { genId } from "@headless-lms/core/shared/id";
 import { organizations, orgUsers } from "./organizations.js";
 import type { Expect, NoDrift } from "./drift.js";
@@ -23,7 +24,7 @@ export const progressRecords = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("progress")),
@@ -34,6 +35,7 @@ export const progressRecords = pgTable(
     targetId: text("target_id").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     position: jsonb("position").$type<ProgressRecord["position"]>(), // opaque typed payload; service interprets per target type
+    media: jsonb("media").$type<ProgressMedia>(),
     completedAt: timestamp("completed_at", { withTimezone: true }), // null = in progress
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -44,12 +46,15 @@ export const progressRecords = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
     targetUq: unique().on(t.orgId, t.orgUserId, t.targetType, t.targetId),
+    targetIdx: index("progress_records_target_idx").on(t.orgId, t.targetType, t.targetId),
     // The one org user reference the schema previously left unenforced.
     orgUserFk: foreignKey({
       columns: [t.orgId, t.orgUserId],
       foreignColumns: [orgUsers.orgId, orgUsers.id],
-    }),
+    }).onDelete("cascade"),
   }),
 );
 
-type _ProgressRecordsDrift = Expect<NoDrift<typeof progressRecords.$inferSelect, ProgressRecord>>;
+type _ProgressRecordsDrift = Expect<
+  NoDrift<Omit<typeof progressRecords.$inferSelect, "media">, ProgressRecord>
+>;

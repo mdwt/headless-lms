@@ -9,7 +9,7 @@ import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { accessRoutes } from './access.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_dom', name: 'Acme', slug: 'acme', externalId: 'org_auth' };
 const SESSION = {
@@ -56,10 +56,12 @@ const container = {
     getByExternalId: async (externalId: string) => (externalId === ORG.externalId ? ORG : null),
     getOrgUser: async () => ({ id: 'ou_1', status: 'active' }),
     actorFor: async () => actor,
-    resolveCaller: async () =>
+    ...resolvesTo(() =>
       resolvedCaller(ORG, { id: 'dom_usr_1' }, { id: 'ou_1', status: 'active' }, actor),
+    ),
     permissionList: () => permissionList(),
     viewerPermissions: (a: Actor) => ({
+      orgUserId: a.id,
       orgRole: { key: 'instructor', name: 'Instructor' },
       isOwner: a.permissions.isOwner(),
       org: ['courses:read'],
@@ -74,11 +76,13 @@ const container = {
         connectedAt: NOW,
       },
     ]),
-    revokeConnectedApp: record('revokeConnectedApp', undefined),
+    revokeConnectedApp: async (clientId: string, who: Actor) => {
+      calls.push(['revokeConnectedApp', clientId, who]);
+      if (clientId === 'missing') {
+        throw new NotFoundError('Connected app', clientId);
+      }
+    },
     listApiKeys: record('listApiKeys', [KEY]),
-    listApiKeyRoles: record('listApiKeyRoles', [
-      { key: 'instructor', name: 'Instructor', description: 'Teaches courses' },
-    ]),
     createApiKey: record('createApiKey', { ...KEY, key: 'secret' }),
     deleteApiKey: record('deleteApiKey', undefined),
   },
@@ -127,6 +131,7 @@ describe('access routes', () => {
     const res = await app.inject({ method: 'GET', url: '/api/access/permissions' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
+      orgUserId: 'ou_1',
       orgRole: { key: 'instructor', name: 'Instructor' },
       isOwner: false,
       org: ['courses:read'],
@@ -141,22 +146,29 @@ describe('access routes', () => {
   });
 
   it('passes the actor to the connected-app methods', async () => {
-    const listed = await app.inject({ method: 'GET', url: '/api/access/apps' });
+    const listed = await app.inject({ method: 'GET', url: '/api/access/connected-apps' });
     expect(listed.statusCode).toBe(200);
-    const revoked = await app.inject({ method: 'DELETE', url: '/api/access/apps/client_1' });
+    const revoked = await app.inject({
+      method: 'DELETE',
+      url: '/api/access/connected-apps/client_1',
+    });
     expect(revoked.statusCode).toBe(204);
     expect(calls).toEqual([
       ['listConnectedApps', actor],
       ['revokeConnectedApp', 'client_1', actor],
     ]);
+    const missing = await app.inject({
+      method: 'DELETE',
+      url: '/api/access/connected-apps/missing',
+    });
+    expect(missing.statusCode).toBe(404);
   });
 
   it('lists, creates and revokes api keys through organizations', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/access/api-keys' })).statusCode).toBe(200);
-    const roles = await app.inject({ method: 'GET', url: '/api/access/api-keys/roles' });
-    expect(roles.json()).toEqual([
-      { key: 'instructor', name: 'Instructor', description: 'Teaches courses' },
-    ]);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/access/api-keys/roles' })).statusCode,
+    ).toBe(404);
     const created = await app.inject({
       method: 'POST',
       url: '/api/access/api-keys',
@@ -170,7 +182,6 @@ describe('access routes', () => {
     ).toBe(204);
     expect(calls).toEqual([
       ['listApiKeys', actor],
-      ['listApiKeyRoles', actor],
       ['createApiKey', { name: 'CI', role: 'instructor', expiresInDays: 90 }, actor],
       ['deleteApiKey', 'key_1', actor],
     ]);

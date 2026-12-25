@@ -13,7 +13,7 @@ export const credentials = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id").notNull(),
     ciphertext: text("ciphertext").notNull(),
     keyVersion: integer("key_version").notNull().default(1),

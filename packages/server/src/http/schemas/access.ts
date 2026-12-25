@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { levelSchema, permissionSchema } from '@headless-lms/core/schemas';
+import { levelSchema, permissionSchema, viewerPermissionsSchema } from '@headless-lms/core/schemas';
 
 export const Permission = permissionSchema;
 export const Level = levelSchema;
@@ -14,12 +14,7 @@ export const PermissionDefinition = z.object({
 });
 export const PermissionDefinitionList = z.array(PermissionDefinition);
 
-export const ViewerPermissions = z.object({
-  orgRole: z.object({ key: z.string(), name: z.string() }),
-  isOwner: z.boolean(),
-  org: z.array(permissionSchema),
-  content: z.record(z.string(), z.array(permissionSchema)),
-});
+export const ViewerPermissions = viewerPermissionsSchema;
 
 export const ConnectedApp = z.object({
   clientId: z.string(),
@@ -29,7 +24,9 @@ export const ConnectedApp = z.object({
   connectedAt: z.coerce.date(),
 });
 export const ConnectedAppList = z.array(ConnectedApp);
-export const ClientIdParam = z.object({ clientId: z.string() });
+export const ClientIdParam = z.object({
+  clientId: z.string().describe('The OAuth client id of the connected app.'),
+});
 
 export const ApiKey = z.object({
   id: z.string(),
@@ -62,6 +59,4 @@ export const CreateApiKey = z.object({
     .optional()
     .describe('Days until the key stops working. Leave out for a key that does not expire'),
 });
-export const ApiKeyIdParam = z.object({ id: z.string() });
-export const ApiKeyRole = z.object({ key: z.string(), name: z.string(), description: z.string() });
-export const ApiKeyRoleList = z.array(ApiKeyRole);
+export const ApiKeyIdParam = z.object({ apiKeyId: z.string().describe('The API key id.') });

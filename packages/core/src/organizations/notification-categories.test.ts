@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { OrgNotificationCategories } from './notification-categories.js';
-import { SettingsService, type SettingsRepository } from '../shared/settings.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js';
 import { actorWith } from './testing.js';
 import type { NotificationCategory, NotificationTypeDeclaration } from '../types/index.js';
@@ -30,20 +29,18 @@ const DEFAULT: NotificationCategory[] = [
 
 function harness(configured = ['inApp', 'email']) {
   const rows = new Map<string, Record<string, unknown>>();
-  const repo: SettingsRepository = {
-    find: async (orgId, scopeId, namespace) => {
-      const value = rows.get(`${orgId}:${namespace}:${scopeId}`);
-      return value ? [{ namespace: namespace ?? '', scopeId, value }] : [];
-    },
-    patch: async (orgId, namespace, scopeId, patch) => {
-      const key = `${orgId}:${namespace}:${scopeId}`;
-      const value = { ...(rows.get(key) ?? {}), ...(patch as Record<string, unknown>) };
+  const settings = {
+    findSettings: async (orgId: string, scopeId: string) =>
+      rows.get(`${orgId}:organizations:${scopeId}`) ?? null,
+    patchSettings: async (orgId: string, scopeId: string, patch: Record<string, unknown>) => {
+      const key = `${orgId}:organizations:${scopeId}`;
+      const value = { ...(rows.get(key) ?? {}), ...patch };
       rows.set(key, value);
-      return { namespace, scopeId, value };
+      return value;
     },
   };
   const service = new OrgNotificationCategories({
-    settings: new SettingsService(repo),
+    repo: settings,
     types: {
       list: () => DECLARATIONS,
       get: (type) => DECLARATIONS.find((declaration) => declaration.type === type),
@@ -104,7 +101,8 @@ describe('org notification categories', () => {
     });
     const read = await service.get('org_1', ADMIN);
     expect(read).toEqual({ categories: [access], source: 'stored' });
-    await expect(service.replace('org_1', read.categories, ADMIN)).resolves.toEqual(read);
+    await service.replace('org_1', read.categories, ADMIN);
+    await expect(service.get('org_1', ADMIN)).resolves.toEqual(read);
   });
 
   it('stores and serves channels inApp, email, push, then the rest', async () => {
@@ -118,8 +116,7 @@ describe('org notification categories', () => {
         inApp: { default: true, locked: false },
       },
     };
-    const saved = await service.replace('org_1', [shuffled], ADMIN);
-    expect(Object.keys(saved.categories[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);
+    await service.replace('org_1', [shuffled], ADMIN);
     const stored = rows.get('org_1:organizations:org_1')!
       .notificationCategories as NotificationCategory[];
     expect(Object.keys(stored[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);
@@ -142,7 +139,6 @@ describe('org notification categories permissions', () => {
     const { service } = harness();
     const reader = actorWith({ orgId: 'org_1', org: ['notification_categories:read'] });
     await expect(service.get('org_1', reader)).resolves.toMatchObject({ source: 'default' });
-    expect(service.defaults(reader)).toEqual(service.defaults(ADMIN));
     await expect(service.replace('org_1', [], reader)).rejects.toThrow(ForbiddenError);
     await expect(service.reset('org_1', reader)).rejects.toThrow(ForbiddenError);
   });
@@ -153,7 +149,6 @@ describe('org notification categories permissions', () => {
     await expect(service.get('org_1', nobody)).rejects.toThrow(ForbiddenError);
     await expect(service.replace('org_1', [], nobody)).rejects.toThrow(ForbiddenError);
     await expect(service.reset('org_1', nobody)).rejects.toThrow(ForbiddenError);
-    expect(() => service.defaults(nobody)).toThrow(ForbiddenError);
     await expect(service.get('org_2', ADMIN)).rejects.toThrow(NotFoundError);
   });
 });

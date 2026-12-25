@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { entitlementEvents } from '../entitlements/index.js';
 import { organizationEvents } from '../organizations/index.js';
 import { discussionEvents } from '../discussion/index.js';
-import { executeAction } from './actions.js';
+import { executeAction, SEND_EMAIL_DERIVATIONS } from './actions.js';
 import { COMMUNITY_DERIVATIONS } from './community-derivations.js';
 import { emptyCommunityMail, type ActionDeps } from './community-mail.js';
 import type { DomainEvent } from '../shared/ports.js';
@@ -43,7 +43,7 @@ function deps(over: Partial<ActionDeps> = {}): ActionDeps {
       communitiesOpenedBy: vi.fn(async () => ['cmy_1']),
       openSpaceNames: vi.fn(async () => ['Announcements']),
       displayName: vi.fn(async () => 'Ann'),
-      memberCommunityTitles: vi.fn(async () => [{ id: 'cmy_1', title: 'Founders' }]),
+      memberCommunityIds: vi.fn(async () => ['cmy_1']),
       space: vi.fn(async () => ({ name: 'Announcements', communityId: 'cmy_1', capacity: 4 })),
     },
     grants: { grant: vi.fn() },
@@ -63,6 +63,7 @@ const ENTITLEMENT = {
   source: 'manual',
   grantedAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
+  revokedAt: null,
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
@@ -81,6 +82,28 @@ describe('community email derivations', () => {
           communityTitle: 'Founders',
           spaceNames: ['Announcements'],
         }),
+      }),
+    ]);
+  });
+
+  it("keeps an accessGranted automation's email for a grant to a community it opens", async () => {
+    const event = ready(
+      entitlementEvents.entitlementCreated.make({ orgId: 'org-1', data: ENTITLEMENT }),
+    );
+    const community = deps({
+      lookups: {
+        ...deps().lookups,
+        contentInfo: vi.fn(async () => ({
+          id: 'cmy_1',
+          title: 'Founders',
+          type: 'community' as const,
+        })),
+      },
+    });
+    expect(await SEND_EMAIL_DERIVATIONS.accessGranted!.derive(event, community)).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_1',
+        params: { contentTitle: 'Founders', contentId: 'cmy_1', contentType: 'community' },
       }),
     ]);
   });
@@ -206,6 +229,38 @@ describe('community email derivations', () => {
     expect(
       await COMMUNITY_DERIVATIONS.roleAssigned!.derive(assigned('member', 'moderator'), withRoles),
     ).toEqual([]);
+  });
+
+  it('names the community and the space in a space invitation', async () => {
+    const invited = ready(
+      entitlementEvents.spaceMemberCreated.make({
+        orgId: 'org-1',
+        data: {
+          orgId: 'org-1',
+          id: 'spm_1',
+          communityId: 'cmy_1',
+          spaceId: 'spc_1',
+          orgUserId: 'ou_1',
+          status: 'invited',
+          source: 'invite',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          updatedAt: new Date('2026-01-01T00:00:00Z'),
+        },
+        metadata: { actorId: 'ou_2' },
+      }),
+    );
+    expect(await COMMUNITY_DERIVATIONS.invitedToSpace!.derive(invited, deps())).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_1',
+        params: {
+          communityName: 'Founders',
+          spaceName: 'Announcements',
+          inviterName: 'Ann',
+          spaceId: 'spc_1',
+          communityId: 'cmy_1',
+        },
+      }),
+    ]);
   });
 
   it('emails the moderators among the community members only for a requested space member', async () => {
@@ -343,6 +398,7 @@ describe('community email audiences', () => {
     body: 'A reply',
     status: 'published' as const,
     removedBy: null,
+    editedAt: null,
     createdAt: at,
     updatedAt: at,
   };
@@ -443,6 +499,23 @@ describe('community email audiences', () => {
     expect(actionDeps.mail.communityMembersAmong).toHaveBeenCalledWith('org-1', 'cmy_1', [
       'ou_2',
       'ou_3',
+    ]);
+  });
+
+  it('says a message of only a photo was a photo', async () => {
+    const event = ready(
+      discussionEvents.messageSent.make({
+        orgId: 'org-1',
+        data: { ...message, body: '', mentionedOrgUserIds: [] },
+      }),
+    );
+    expect(
+      await COMMUNITY_DERIVATIONS.newMessage!.derive(event, chatDeps('open', ['ou_3'])),
+    ).toEqual([
+      expect.objectContaining({
+        orgUserId: 'ou_3',
+        params: expect.objectContaining({ excerpt: 'sent a photo' }),
+      }),
     ]);
   });
 
@@ -593,8 +666,8 @@ describe('executeAction fan-out', () => {
     });
 
   it('emails everyone after a rejected address and records who failed', async () => {
-    const send = vi.fn(async (to: string) => {
-      if (to === 'ou_2@example.com') {
+    const send = vi.fn(async (to: { email: string; orgUserId: string | null }) => {
+      if (to.email === 'ou_2@example.com') {
         throw new Error('address rejected');
       }
     });

@@ -1,6 +1,7 @@
-// content context — DTOs, owned by @headless-lms/core/types.
 export type {
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   Page,
   CreateCourseInput,
   UpdateCourseInput,
@@ -9,7 +10,6 @@ export type {
   UpdateDownloadInput,
   AddDownloadAssetInput,
   ReorderDownloadAssetsInput,
-  ListEventsQuery,
   CreateEventInput,
   UpdateEventInput,
   AddEventAssetInput,
@@ -17,7 +17,6 @@ export type {
   ListBundlesQuery,
   CreateBundleInput,
   UpdateBundleInput,
-  ListCommunitiesQuery,
   CreateCommunityInput,
   UpdateCommunityInput,
   PatchDmSettingsInput,

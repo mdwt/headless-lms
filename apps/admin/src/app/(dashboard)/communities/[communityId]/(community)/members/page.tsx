@@ -13,14 +13,12 @@ export default async function CommunityMembersTab({
 }) {
   const { communityId } = await params;
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
-  const { permissions } = await requirePermission("access:read");
+  const { permissions } = await requirePermission(
+    ["communities:read", "communities:moderate"],
+    communityId,
+  );
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
-  const [page, students, grants] = await Promise.all([
-    serverApi.communityMembers(communityId, listParams),
-    canGrant ? serverApi.studentsLite() : Promise.resolve([]),
-    canGrant ? serverApi.contentEntitlements(communityId) : Promise.resolve([]),
-  ]);
-  const holders = new Set(grants.filter((g) => g.status === "active").map((g) => g.orgUserId));
+  const page = await serverApi.communityMembers(communityId, listParams);
 
   return (
     <CommunityMembersTable
@@ -28,7 +26,6 @@ export default async function CommunityMembersTab({
       rows={page.rows}
       total={page.total}
       params={listParams}
-      grantCandidates={students.filter((s) => !holders.has(s.id))}
       canGrant={canGrant}
     />
   );

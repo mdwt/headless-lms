@@ -15,8 +15,8 @@ import { DrizzleOutboxAppender } from "./outbox.js";
 const url = process.env.TEST_DATABASE_URL;
 
 class SlowCountRepository extends DrizzleEntitlementsRepository {
-  override async grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]> {
-    const ids = await super.grantedOrgUserIds(orgId, contentId);
+  override async grantedOrgUserIds(orgId: string, targetIds: string[]): Promise<string[]> {
+    const ids = await super.grantedOrgUserIds(orgId, targetIds);
     await new Promise((resolve) => setTimeout(resolve, 150));
     return ids;
   }
@@ -38,7 +38,7 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Spanish in 90 Days', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Spanish in 90 Days', $1, $2)",
       [org, owner],
     );
     for (const orgUserId of [sarah, james, emma]) {
@@ -53,20 +53,17 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     service = new EntitlementsServiceImpl({
       repo: new DrizzleEntitlementsRepository(db),
       content: {
-        getSpace: async () => null,
-        listSpaces: async () => [],
-        getEvent: async (eventId) => {
-          const event = await content.findEventById(org, eventId);
-          if (!event) {
-            throw new Error("missing event");
-          }
-          return event;
-        },
+        contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
+        findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
+        listCommunitiesWithBundles: (orgIds, query) =>
+          content.listCommunitiesWithBundles(orgIds, query),
+        lookupSpace: async () => null,
+        lookupSpaces: async () => [],
+        lookupEvent: (orgId, eventId) => content.findEventById(orgId, eventId),
       },
       permissions: { holders: async () => [], systemActor: () => system },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new SlowCountRepository(tx),
-        spaces: new DrizzleContentRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),
       })),
     });
@@ -109,7 +106,7 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     expect(refused?.reason).toBeInstanceOf(ConflictError);
     expect((refused?.reason as ConflictError).code).toBe("full");
     await expect(
-      new DrizzleEntitlementsRepository(drizzle(pool)).grantedOrgUserIds(org, eventId),
+      new DrizzleEntitlementsRepository(drizzle(pool)).grantedOrgUserIds(org, [eventId]),
     ).resolves.toHaveLength(2);
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/adapter-defaults",
-  "version": "0.5.6",
+  "version": "0.6.2",
   "type": "module",
   "exports": {
     "./email": {
@@ -38,6 +38,10 @@
     "./body": {
       "types": "./dist/body/index.d.ts",
       "default": "./dist/body/index.js"
+    },
+    "./video": {
+      "types": "./dist/video/index.d.ts",
+      "default": "./dist/video/index.js"
     }
   },
   "files": [

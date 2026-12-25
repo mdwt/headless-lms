@@ -11,11 +11,14 @@ import { withAssetUrls } from "./asset-urls";
 import { BaseEditorKit } from "./editor/editor-base-kit";
 import { EditorStatic } from "./ui/editor-static";
 import { isNodeList } from "./validate";
+import { withoutComboboxInputs } from "./combobox-inputs";
 
 export function Renderer({ config, assetUrls }: { config: unknown; assetUrls: AssetUrls }) {
   const editor = createSlateEditor({
     plugins: BaseEditorKit,
-    value: isNodeList(config) ? withAssetUrls(config as Value, assetUrls) : [],
+    value: isNodeList(config)
+      ? withAssetUrls(withoutComboboxInputs(config as Value), assetUrls)
+      : [],
   });
 
   return <EditorStatic editor={editor} variant="select" />;

@@ -1,44 +1,24 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { unstable_rethrow } from "next/navigation";
+import { useTransition } from "react";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
 
 import { createCourseAction, updateCourseAction } from "../actions";
+import { CategoryInput } from "./category-input";
+import { courseFormSchema, type CourseFormValues } from "./course-form-schema";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { Course } from "@/lib/api/types";
 
-const CATEGORIES = [
-  "Design",
-  "Engineering",
-  "Product",
-  "Marketing",
-  "Data",
-  "Leadership",
-  "Finance",
-  "Operations",
-] as const;
-
-const schema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(120, "Keep it under 120 characters"),
-  category: z.string().min(1, "Pick a category"),
-  description: z.string().trim().max(600, "Keep it under 600 characters").optional(),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = CourseFormValues;
 
 const FORM_ID = "course-form";
 
@@ -46,11 +26,13 @@ export function CourseFormDialog({
   open,
   onOpenChange,
   course,
+  categories,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present = edit mode; absent = create mode. */
   course?: Course;
+  categories: string[];
 }) {
   const isEdit = Boolean(course);
   const [pending, startTransition] = useTransition();
@@ -59,11 +41,9 @@ export function CourseFormDialog({
     register,
     handleSubmit,
     reset,
-    setValue,
-    control,
     formState: { errors },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(courseFormSchema),
     defaultValues: {
       title: "",
       category: "",
@@ -71,37 +51,36 @@ export function CourseFormDialog({
     },
   });
 
-  // Re-seed the form whenever the dialog opens (for the active course or a blank
-  // create). Key on the stable `course?.id`, NOT the whole `course` object — a
-  // list revalidation while the dialog is open streams a new `course` reference
-  // with identical data, and depending on it would wipe in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    reset({
-      title: course?.title ?? "",
-      category: course?.category ?? "",
-      description: course?.description ?? "",
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, course?.id]);
-
-  const category = useWatch({ control, name: "category" });
+  useResetOnOpen(open, course?.id, reset, () => ({
+    title: course?.title ?? "",
+    category: course?.category ?? "",
+    description: course?.description ?? "",
+  }));
 
   const onSubmit = handleSubmit((values) => {
     const input = {
       title: values.title.trim(),
-      category: values.category,
+      category: values.category.trim(),
       description: values.description?.trim() ?? "",
     };
     startTransition(async () => {
       try {
-        if (isEdit && course) await updateCourseAction(course.id, input);
-        else await createCourseAction(input);
+        const saved =
+          isEdit && course
+            ? await updateCourseAction(course.id, input)
+            : await createCourseAction(input);
+        if (isRefusal(saved)) {
+          toast.error(isEdit ? "Couldn't Save" : "Couldn't create course", {
+            description: saved.refused,
+          });
+          return;
+        }
         toast.success(isEdit ? "Changes saved" : "Course created");
         onOpenChange(false);
       } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't Save" : "Couldn't create course", {
-          description: (e as Error).message,
+          description: UNREACHABLE,
         });
       }
     });
@@ -132,24 +111,14 @@ export function CourseFormDialog({
           />
         </Field>
 
-        <Field id="category" label="Category" required error={errors.category?.message}>
-          <Select
-            value={category || undefined}
-            onValueChange={(v) =>
-              setValue("category", v, { shouldValidate: true, shouldDirty: true })
-            }
-          >
-            <SelectTrigger id="category" aria-invalid={Boolean(errors.category)}>
-              <SelectValue placeholder="Select a category" />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <Field id="category" label="Category" error={errors.category?.message}>
+          <CategoryInput
+            id="category"
+            categories={categories}
+            placeholder="e.g. Marketing"
+            aria-invalid={Boolean(errors.category)}
+            {...register("category")}
+          />
         </Field>
 
         <Field

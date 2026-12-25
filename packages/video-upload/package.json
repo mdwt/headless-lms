@@ -1,0 +1,52 @@
+{
+  "name": "@headless-lms/video-upload",
+  "version": "0.1.2",
+  "description": "The upload interface every headless LMS video upload package implements. Types only.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "tsdown": "^0.22.9",
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdwt/headless-lms.git",
+    "directory": "packages/video-upload"
+  },
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "upload",
+    "types",
+    "typescript"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting/uploads#uploading-from-a-frontend",
+  "bugs": {
+    "url": "https://github.com/mdwt/headless-lms/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

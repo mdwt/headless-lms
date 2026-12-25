@@ -1,42 +1,54 @@
 // Invites resource schemas — domain-owned invites (staff + student).
 import { z } from 'zod';
-import { emailSchema, hostSchema, roleKeySchema } from '@headless-lms/core/schemas';
-
-export const Invite = z.object({
-  id: z.string(),
-  orgUserId: z.string().describe('The invited person, for granting access and item roles'),
-  email: z.string(),
-  roleKey: z.string(),
-  status: z.string(),
-  expiresAt: z.date().nullable(),
-  createdAt: z.date(),
-});
-export type Invite = z.infer<typeof Invite>;
+import { domainSchema, emailSchema, roleKeySchema } from '@headless-lms/core/schemas';
 
 export const CreateInvite = z.object({
   email: emailSchema,
-  roleKey: roleKeySchema.default('member'),
-  firstName: z.string().trim().min(1).optional(),
-  lastName: z.string().trim().min(1).optional(),
-  sendEmail: z.boolean().default(true),
-  host: hostSchema
+  roleKey: roleKeySchema
+    .default('member')
+    .describe('The org role the invite gives; `member` when left out.'),
+  firstName: z
+    .string()
+    .trim()
+    .min(1)
     .optional()
     .describe(
-      "The app the invited person lands on: one of the organization's hosts. Absent → the course host.",
+      'The first name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.',
+    ),
+  lastName: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'The last name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.',
+    ),
+  sendEmail: z
+    .boolean()
+    .default(true)
+    .describe(
+      'Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles.',
+    ),
+  domain: domainSchema
+    .optional()
+    .describe(
+      "The domain the invite link opens, for a role with no permissions: one of the organization's apps (409 otherwise). Absent → the app that serves courses. An invite for a role with permissions opens the admin app.",
     ),
 });
 export type CreateInvite = z.infer<typeof CreateInvite>;
 
-export const ResendInvite = z.object({
-  host: hostSchema
+export const ResendInvite = z.strictObject({
+  domain: domainSchema
     .optional()
     .describe(
-      "The app the invited person lands on: one of the organization's hosts. Absent → the course host.",
+      "The domain the invite link opens, for a role with no permissions: one of the organization's apps (409 otherwise). Absent → the app that serves courses. An invite for a role with permissions opens the admin app.",
     ),
 });
 export type ResendInvite = z.infer<typeof ResendInvite>;
 
-export const InviteTokenParam = z.object({ token: z.string().min(1) });
+export const InviteTokenParam = z.object({
+  token: z.string().min(1).describe('The invite token from the invitation link.'),
+});
 export type InviteTokenParam = z.infer<typeof InviteTokenParam>;
 
 /** Everything the invite landing page needs to render: who the invitation is

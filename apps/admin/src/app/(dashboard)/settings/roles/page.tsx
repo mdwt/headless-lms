@@ -8,6 +8,11 @@ export default async function RolesSettingsPage() {
   const [roles, catalogue] = await Promise.all([serverApi.listRoles(), serverApi.permissionList()]);
 
   return (
-    <RolesView roles={roles} catalogue={catalogue} canRename={permissions.has("roles:write")} />
+    <RolesView
+      roles={roles}
+      catalogue={catalogue}
+      canWrite={permissions.has("roles:write")}
+      canDelete={permissions.has("roles:delete")}
+    />
   );
 }

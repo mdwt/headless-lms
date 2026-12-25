@@ -7,7 +7,7 @@ import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { formatNumber } from "@/lib/format";
-import type { EventItem } from "@/lib/api/types";
+import type { EventListItem } from "@/lib/api/types";
 import type { Permissions } from "@/lib/permissions";
 
 import { formatEventDate, hasEnded } from "./_lib/event-time";
@@ -15,10 +15,10 @@ import { formatEventDate, hasEnded } from "./_lib/event-time";
 export function eventsColumns(opts: {
   permissions: Permissions;
   now: number;
-  onView: (event: EventItem) => void;
-  onTogglePublish: (event: EventItem) => void;
-  onDelete: (event: EventItem) => void;
-}): ColumnDef<EventItem, unknown>[] {
+  onView: (event: EventListItem) => void;
+  onTogglePublish: (event: EventListItem) => void;
+  onDelete: (event: EventListItem) => void;
+}): ColumnDef<EventListItem, unknown>[] {
   const { permissions, now, onView, onTogglePublish, onDelete } = opts;
 
   return [

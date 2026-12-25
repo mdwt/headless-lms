@@ -1,13 +1,15 @@
-// integrations context — the integration contract, connection entities, and
-// events. The contract (Integration, Action, ActionContext, Validation) is what
-// an integration package implements to be loaded by the platform; Connection is
-// an org's authenticated link to one external service.
+// The integration contract, connection entities, and events. The contract
+// (Integration, Action, ActionContext, Validation) is what an integration
+// package implements to be loaded by the platform; Connection is an org's
+// authenticated link to one external service.
 import type { Validation } from './schemas/integrations.js';
 
 export type {
   ConfigureInput,
   ConnectInput,
   Connection,
+  ConnectionDetail,
+  ConnectionListItem,
   Validation,
 } from './schemas/integrations.js';
 
@@ -52,6 +54,7 @@ export interface Integration {
   secretsSchema(): Record<string, unknown>;
   /** Validate a connection's config against this integration's schema. */
   validateConfig(config: unknown): Validation;
+  verifySecrets?(secrets: Record<string, unknown>): Promise<Validation>;
   /** The actions this integration can be invoked with (may be empty). */
   actions: Action[];
 }

@@ -1,15 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Webhook } from "@/lib/api/types";
 
-import { deleteWebhookAction, updateWebhookAction } from "../../actions";
+import { deleteWebhookAndRedirectAction, updateWebhookAction } from "../../actions";
 
 export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
   const router = useRouter();
@@ -20,11 +21,16 @@ export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
     const enabled = !webhook.enabled;
     startTransition(async () => {
       try {
-        await updateWebhookAction(webhook.id, { enabled });
+        const saved = await updateWebhookAction(webhook.id, { enabled });
+        if (isRefusal(saved)) {
+          toast.error("Couldn't update webhook", { description: saved.refused });
+          return;
+        }
         toast.success(enabled ? "Webhook enabled" : "Webhook disabled");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't update webhook", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't update webhook", { description: UNREACHABLE });
       }
     });
   }
@@ -32,11 +38,13 @@ export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
   function onConfirmDelete() {
     startTransition(async () => {
       try {
-        await deleteWebhookAction(webhook.id);
-        toast.success("Webhook deleted");
-        router.push("/automations/webhooks");
-      } catch (err) {
-        toast.error("Couldn't delete webhook", { description: (err as Error).message });
+        const refusal = await deleteWebhookAndRedirectAction(webhook.id);
+        if (refusal) {
+          toast.error("Couldn't delete webhook", { description: refusal.refused });
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't delete webhook", { description: UNREACHABLE });
       }
     });
   }

@@ -1,5 +1,21 @@
 import type { EmailTemplateId } from './email-templates.js';
-import type { JsonValue } from './shared.js';
+import type { JsonValue, Page } from './shared.js';
+import type { NotificationListItem } from './schemas/automations-notifications.js';
+
+export type {
+  NotificationActor,
+  NotificationDetail,
+  NotificationItem,
+  NotificationListItem,
+  NotificationUnreadCounts,
+} from './schemas/automations-notifications.js';
+export type { NotificationCategoryListInUse } from './schemas/notifications.js';
+export type {
+  CommunityNotificationSettings,
+  NotificationSettingChannel,
+  NotificationSettings,
+  NotificationSettingsCategory,
+} from './schemas/identity-notification-settings.js';
 
 export type Reason =
   | 'subject'
@@ -140,6 +156,15 @@ export interface NotificationFilter {
   reason?: Reason[];
   type?: string[];
   unread?: boolean;
+}
+
+export interface NotificationsQuery extends NotificationFilter {
+  page: number;
+  pageSize: number;
+}
+
+export interface NotificationListPage extends Page<NotificationListItem> {
+  unreadCount: number;
 }
 
 export interface RecipientList {

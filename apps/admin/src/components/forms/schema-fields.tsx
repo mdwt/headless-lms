@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Controller, type Control, type FieldValues } from "react-hook-form";
 
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isRefusal } from "@/lib/api/refusal";
 
 /**
  * Renders form fields from a flat JSON Schema object — the shape integrations
@@ -44,7 +46,7 @@ interface JsonSchemaProperty {
  *  integration's listing action, or explain why that's not possible. */
 export interface RemoteOptionsSource {
   /** Invoke the named action on the integration's connection. */
-  load?: (action: string) => Promise<Record<string, unknown>>;
+  load?: (action: string) => Promise<unknown>;
   /** Shown instead of the select when there is no active connection (or the load fails). */
   unavailable?: ReactNode;
 }
@@ -52,6 +54,10 @@ export interface RemoteOptionsSource {
 interface JsonSchemaObject {
   properties?: Record<string, JsonSchemaProperty>;
   required?: string[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** "botToken" → "Bot token", "statementDescriptor" → "Statement descriptor". */
@@ -180,6 +186,7 @@ interface RemoteOptionsResult {
   key: string;
   ok: boolean;
   options: { value: string; label: string }[];
+  refused?: string;
 }
 
 function RemoteOptionsSelect({
@@ -209,7 +216,11 @@ function RemoteOptionsSelect({
     load(action)
       .then((output) => {
         if (!alive) return;
-        const rows = output[items];
+        if (isRefusal(output)) {
+          setResult({ key, ok: false, options: [], refused: output.refused });
+          return;
+        }
+        const rows = isRecord(output) ? output[items] : undefined;
         const options = Array.isArray(rows)
           ? rows
               .map((row) => ({
@@ -220,7 +231,8 @@ function RemoteOptionsSelect({
           : [];
         setResult({ key, ok: true, options });
       })
-      .catch(() => {
+      .catch((e: unknown) => {
+        unstable_rethrow(e);
         if (alive) setResult({ key, ok: false, options: [] });
       });
     return () => {
@@ -233,7 +245,7 @@ function RemoteOptionsSelect({
   if (!load || current?.ok === false) {
     return (
       <div className="text-sm text-ink-3">
-        {remote?.unavailable ?? "These options can't be loaded right now."}
+        {current?.refused ?? remote?.unavailable ?? "These options can't be loaded right now."}
       </div>
     );
   }
@@ -245,7 +257,7 @@ function RemoteOptionsSelect({
     value && !listed.some((o) => o.value === value) ? [{ value, label: value }, ...listed] : listed;
 
   return (
-    <Select value={value || undefined} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange}>
       <SelectTrigger id={id} aria-invalid={invalid} disabled={loading}>
         <SelectValue placeholder={loading ? "Loading…" : "Select an option"} />
       </SelectTrigger>

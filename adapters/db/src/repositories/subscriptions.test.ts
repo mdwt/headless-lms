@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DrizzleSubscriptionsRepository } from "./subscriptions.js";
+import { DrizzleDiscussionRepository } from "./discussion.js";
 
 function capture(rows: unknown[][] = []) {
   const statements: { text: string; params: unknown[] }[] = [];
@@ -14,16 +14,16 @@ function capture(rows: unknown[][] = []) {
   };
   return {
     statements,
-    repo: new DrizzleSubscriptionsRepository(drizzle({ client: client as never })),
+    repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })),
   };
 }
 
 const at = new Date("2026-11-03T12:00:00.000Z");
 
-describe("DrizzleSubscriptionsRepository", () => {
+describe("DrizzleDiscussionRepository", () => {
   it("upserts one row per person and item, replacing its state and end time", async () => {
     const { repo, statements } = capture();
-    await repo.upsert("org_1", {
+    await repo.upsertSubscription("org_1", {
       orgId: "org_1",
       orgUserId: "ou_1",
       itemType: "chat",
@@ -65,7 +65,7 @@ describe("DrizzleSubscriptionsRepository", () => {
   it("skips the query for nobody", async () => {
     const { repo, statements } = capture();
     await expect(repo.mutedAmong("org_1", "chat", "cht_1", [], at)).resolves.toEqual([]);
-    await expect(repo.forViewer("org_1", "ou_1", "post", [])).resolves.toEqual([]);
+    await expect(repo.subscriptionsForViewer("org_1", "ou_1", "post", [])).resolves.toEqual([]);
     expect(statements).toHaveLength(0);
   });
 });

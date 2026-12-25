@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../shared/errors.js';
-import type { DomainEvent } from '../../shared/ports.js';
+import type { DomainEvent, NewDomainEvent } from '../../shared/ports.js';
 import type {
   NotificationCategory,
   Reason,
@@ -8,7 +8,13 @@ import type {
   StoredSetting,
 } from '../../types/index.js';
 import { emptyCommunityMail } from '../community-mail.js';
-import type { NewDelivery, NewNotification, NotificationReads } from '../ports.js';
+import type {
+  AutomationsRepository,
+  AutomationsUnitOfWork,
+  NewDelivery,
+  NewNotification,
+  NotificationReads,
+} from '../ports.js';
 import { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './defaults.js';
 import { NotificationProcessor } from './processor.js';
 import { NOTIFICATION_TYPES } from './types.js';
@@ -108,20 +114,22 @@ function memoryRepo() {
   return {
     notifications,
     deliveries,
-    insert: vi.fn(async (_orgId: string, rows: NewNotification[], news: NewDelivery[]) => {
-      const kept = new Set<string>();
-      for (const row of rows) {
-        if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
-          notifications.push(row);
-          kept.add(row.id);
+    insertNotifications: vi.fn(
+      async (_orgId: string, rows: NewNotification[], news: NewDelivery[]) => {
+        const kept = new Set<string>();
+        for (const row of rows) {
+          if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
+            notifications.push(row);
+            kept.add(row.id);
+          }
         }
-      }
-      deliveries.push(
-        ...news
-          .filter((delivery) => kept.has(delivery.notificationId))
-          .map((delivery) => ({ ...delivery, status: 'pending' })),
-      );
-    }),
+        deliveries.push(
+          ...news
+            .filter((delivery) => kept.has(delivery.notificationId))
+            .map((delivery) => ({ ...delivery, status: 'pending' })),
+        );
+      },
+    ),
     pendingDeliveriesForEvent: vi.fn(async (_orgId: string, sourceEventId: string) =>
       deliveries
         .filter(
@@ -147,10 +155,41 @@ type Options = {
   muted?: string[];
   deletedCommunities?: string[];
   categoryError?: Error;
+  failAppend?: boolean;
 };
 
 function build(options: Options = {}) {
   const repo = memoryRepo();
+  const appended: NewDomainEvent[] = [];
+  const uow: AutomationsUnitOfWork = {
+    run: async (fn) => {
+      const saved = {
+        notifications: [...repo.notifications],
+        deliveries: repo.deliveries.map((delivery) => ({ ...delivery })),
+      };
+      const pending: NewDomainEvent[] = [];
+      try {
+        const result = await fn({
+          automations: repo as unknown as AutomationsRepository,
+          credentials: {} as never,
+          outbox: {
+            append: async (events) => {
+              if (options.failAppend) {
+                throw new Error('outbox failed');
+              }
+              pending.push(...events);
+            },
+          },
+        });
+        appended.push(...pending);
+        return result;
+      } catch (err) {
+        repo.notifications.splice(0, repo.notifications.length, ...saved.notifications);
+        repo.deliveries.splice(0, repo.deliveries.length, ...saved.deliveries);
+        throw err;
+      }
+    },
+  };
   const configured = options.configured ?? ['inApp', 'email', 'push'];
   const reads: NotificationReads = {
     ...emptyCommunityMail,
@@ -167,7 +206,6 @@ function build(options: Options = {}) {
     activity: async () => null,
     userIdsOf: async (_o: string, ids: string[]) =>
       Object.fromEntries(ids.flatMap((id) => (PEOPLE[id] ? [[id, PEOPLE[id]!]] : []))),
-    emailOf: async () => null,
     contentInfo: async () => null,
     message: async () => null,
     postsPublished: async () => [],
@@ -217,11 +255,23 @@ function build(options: Options = {}) {
     settings: { getMany },
     devices: { withActiveDevices },
     repo,
+    uow,
     engine: { deliver },
     debounce,
     now: () => NOW,
   });
-  return { processor, repo, reads, listFor, getMany, withActiveDevices, deliver, debounce, rule };
+  return {
+    processor,
+    repo,
+    reads,
+    listFor,
+    getMany,
+    withActiveDevices,
+    deliver,
+    debounce,
+    rule,
+    appended,
+  };
 }
 
 function stored(repo: ReturnType<typeof memoryRepo>, userId: string) {
@@ -239,7 +289,7 @@ describe('NotificationProcessor', () => {
   it('does nothing for an event with no rule', async () => {
     const { processor, repo } = build();
     await processor.process({ ...EVENT, type: 'progress.record.completed' });
-    expect(repo.insert).not.toHaveBeenCalled();
+    expect(repo.insertNotifications).not.toHaveBeenCalled();
     expect(repo.pendingDeliveriesForEvent).not.toHaveBeenCalled();
   });
 
@@ -274,9 +324,37 @@ describe('NotificationProcessor', () => {
     const [emma] = stored(repo, 'usr_emma');
     expect(emma).toMatchObject({ type: 'comment.created', category: 'followed_posts' });
     expect(channelsOf(repo, emma!)).toEqual([]);
-    expect(repo.insert).toHaveBeenCalledTimes(1);
+    expect(repo.insertNotifications).toHaveBeenCalledTimes(1);
     expect(deliver).toHaveBeenCalledTimes(2);
     expect(deliver.mock.calls.map(([d]) => d.orgId)).toEqual(['org_1', 'org_1']);
+  });
+
+  it('files the notifications and their deliveries with automation.notifications.filed in one unit of work', async () => {
+    const { processor, repo, appended } = build({
+      devices: ['usr_sarah'],
+      lists: [mentionList([who('ou_sarah', 'mentioned')])],
+    });
+    await processor.process(EVENT);
+    expect(appended).toEqual([
+      expect.objectContaining({
+        type: 'automation.notifications.filed',
+        orgId: 'org_1',
+        data: { sourceEventId: 'evt_1', notificationIds: repo.notifications.map((row) => row.id) },
+      }),
+    ]);
+  });
+
+  it('stores no notification and dispatches no delivery when the filing event cannot be saved', async () => {
+    const { processor, repo, deliver, appended } = build({
+      devices: ['usr_sarah'],
+      failAppend: true,
+      lists: [mentionList([who('ou_sarah', 'mentioned')])],
+    });
+    await expect(processor.process(EVENT)).rejects.toThrow('outbox failed');
+    expect(repo.notifications).toEqual([]);
+    expect(repo.deliveries).toEqual([]);
+    expect(deliver).not.toHaveBeenCalled();
+    expect(appended).toEqual([]);
   });
 
   it('falls through to the next matching category when every channel of the first is off', async () => {
@@ -315,6 +393,58 @@ describe('NotificationProcessor', () => {
       matchedReason: 'follower',
       reasons: ['thread_participant', 'follower'],
     });
+  });
+
+  it('files a reply to the post author own comment as a reply', async () => {
+    const { processor, repo } = build({
+      lists: [commentList([who('ou_sarah', 'post_author', 'comment_author')])],
+    });
+    await processor.process(EVENT);
+    expect(stored(repo, 'usr_sarah')).toEqual([
+      expect.objectContaining({
+        category: 'replies_to_my_comments',
+        matchedReason: 'comment_author',
+        reasons: ['post_author', 'comment_author'],
+      }),
+    ]);
+  });
+
+  it('files a reply as a reply whatever order the stored categories are in', async () => {
+    const replies = DEFAULT_COMMUNITY_CATEGORIES.find((c) => c.key === 'replies_to_my_comments')!;
+    const comments = DEFAULT_COMMUNITY_CATEGORIES.find((c) => c.key === 'comments_on_my_posts')!;
+    const both: NotificationCategory = {
+      key: 'my_threads',
+      covers: [{ type: 'comment.created', reasons: ['post_author', 'comment_author'] }],
+      channels: { inApp: { default: true, locked: false } },
+    };
+    for (const categories of [[comments, replies], [both]]) {
+      const { processor, repo } = build({
+        categories: { cmy_1: categories },
+        lists: [commentList([who('ou_sarah', 'post_author', 'comment_author')])],
+      });
+      await processor.process(EVENT);
+      expect(stored(repo, 'usr_sarah')[0]).toMatchObject({ matchedReason: 'comment_author' });
+    }
+  });
+
+  it('files a reply on the post author post under comments when replies are fully off', async () => {
+    const { processor, repo } = build({
+      settings: {
+        usr_sarah: [
+          setting('replies_to_my_comments', 'inApp', false),
+          setting('replies_to_my_comments', 'email', false),
+          setting('replies_to_my_comments', 'push', false),
+        ],
+      },
+      lists: [commentList([who('ou_sarah', 'post_author', 'comment_author')])],
+    });
+    await processor.process(EVENT);
+    expect(stored(repo, 'usr_sarah')).toEqual([
+      expect.objectContaining({
+        category: 'comments_on_my_posts',
+        matchedReason: 'post_author',
+      }),
+    ]);
   });
 
   it('lets the list the rule returned first win when two lists match one category', async () => {
@@ -380,7 +510,7 @@ describe('NotificationProcessor', () => {
     });
     await processor.process(EVENT);
     expect(repo.notifications).toEqual([]);
-    expect(repo.insert).not.toHaveBeenCalled();
+    expect(repo.insertNotifications).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
   });
 

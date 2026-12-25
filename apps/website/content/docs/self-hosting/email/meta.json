@@ -1,0 +1,8 @@
+{
+  "title": "Email providers",
+  "pages": [
+    "../../adapters/email/resend",
+    "../../adapters/email/ses",
+    "../../adapters/email/react-email"
+  ]
+}

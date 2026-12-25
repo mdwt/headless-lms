@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { BookOpen, CalendarDays, Download, Plus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,6 +9,7 @@ import { Field } from "@/components/forms/field";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Dialog,
   DialogContent,
@@ -17,12 +18,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isRefusal, type Refusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { ContentType, SpaceLinkRow } from "@/lib/api/types";
 
 import {
   addSpaceLinkAction,
   removeSpaceLinkAction,
   reorderSpaceLinksAction,
+  searchLinkableContentAction,
 } from "../../../../../actions";
 import { SortableList, SortableRow } from "./sortable-row";
 
@@ -37,12 +40,10 @@ export function LinksEditor({
   communityId,
   spaceId,
   links: initial,
-  content,
 }: {
   communityId: string;
   spaceId: string;
   links: SpaceLinkRow[];
-  content: { id: string; title: string; type: ContentType }[];
 }) {
   const router = useRouter();
   const [links, setLinks] = useState(initial);
@@ -55,22 +56,24 @@ export function LinksEditor({
     setLinks(initial);
   }
 
-  const linked = new Set(links.map((l) => l.contentId));
-  const options = content
-    .filter((c) => !linked.has(c.id))
-    .map((c) => ({ value: c.id, label: c.title, group: TYPE[c.type].group }));
+  const linked = new Set([communityId, ...links.map((l) => l.contentId)]);
 
   function reorder(next: SpaceLinkRow[]) {
     setLinks(next);
     startTransition(async () => {
       try {
-        await reorderSpaceLinksAction(
-          communityId,
+        const refusal = await reorderSpaceLinksAction(
           spaceId,
           next.map((l) => l.id),
         );
-      } catch (err) {
-        toast.error("Couldn't reorder links", { description: (err as Error).message });
+        if (refusal) {
+          toast.error("Couldn't reorder links", { description: refusal.refused });
+          router.refresh();
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't reorder links", { description: UNREACHABLE });
         router.refresh();
       }
     });
@@ -79,10 +82,15 @@ export function LinksEditor({
   function remove(link: SpaceLinkRow) {
     startTransition(async () => {
       try {
-        await removeSpaceLinkAction(communityId, spaceId, link.id);
+        const refusal = await removeSpaceLinkAction(spaceId, link.id);
+        if (refusal) {
+          toast.error("Couldn't remove link", { description: refusal.refused });
+          return;
+        }
         toast.success("Link removed");
-      } catch (err) {
-        toast.error("Couldn't remove link", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't remove link", { description: UNREACHABLE });
       }
     });
   }
@@ -124,7 +132,6 @@ export function LinksEditor({
         variant="secondary"
         size="sm"
         className="w-fit"
-        disabled={options.length === 0}
         onClick={() => setAdding(true)}
       >
         <Plus />
@@ -134,8 +141,8 @@ export function LinksEditor({
       <AddLinkDialog
         open={adding}
         onOpenChange={setAdding}
-        options={options}
-        onAdd={(contentId) => addSpaceLinkAction(communityId, spaceId, contentId)}
+        linked={linked}
+        onAdd={(contentId) => addSpaceLinkAction(spaceId, contentId)}
       />
     </SettingsSection>
   );
@@ -144,26 +151,42 @@ export function LinksEditor({
 function AddLinkDialog({
   open,
   onOpenChange,
-  options,
+  linked,
   onAdd,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  options: { value: string; label: string; group: string }[];
-  onAdd: (contentId: string) => Promise<void>;
+  linked: Set<string>;
+  onAdd: (contentId: string) => Promise<Refusal | null>;
 }) {
   const [contentId, setContentId] = useState("");
   const [isPending, startTransition] = useTransition();
+  const content = useRemoteOptions(async (search) => {
+    const found = await searchLinkableContentAction(search);
+    return isRefusal(found)
+      ? found
+      : found.map((c) => ({
+          value: c.id,
+          label: c.title,
+          group: TYPE[c.type].group,
+        }));
+  }, open);
+  const options = content.options.filter((o) => !linked.has(o.value));
 
   function submit() {
     startTransition(async () => {
       try {
-        await onAdd(contentId);
+        const refusal = await onAdd(contentId);
+        if (refusal) {
+          toast.error("Couldn't add link", { description: refusal.refused });
+          return;
+        }
         toast.success("Link added");
         setContentId("");
         onOpenChange(false);
-      } catch (err) {
-        toast.error("Couldn't add link", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't add link", { description: UNREACHABLE });
       }
     });
   }
@@ -183,9 +206,11 @@ function AddLinkDialog({
             value={contentId}
             onValueChange={setContentId}
             options={options}
+            onSearch={content.onSearch}
+            searching={content.searching}
             placeholder="Select content"
             searchPlaceholder="Search courses, downloads and communities…"
-            emptyText="Nothing left to link."
+            emptyText="Nothing to link matches."
           />
         </Field>
         <DialogFooter>

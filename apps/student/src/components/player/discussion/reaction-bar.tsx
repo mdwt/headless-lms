@@ -15,7 +15,7 @@ export function ReactionBar({
   onReact,
 }: {
   reactions: ReactionCounts;
-  viewerReaction: ReactionEmoji | undefined;
+  viewerReaction: ReactionEmoji | null;
   canReact: boolean;
   onReact: (emoji: ReactionEmoji | null) => Promise<void>;
 }) {
@@ -58,7 +58,7 @@ export function ReactionBar({
       {canReact && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
-            className="grid size-6 place-items-center rounded-full text-ink-3 transition-colors hover:bg-hover-surface hover:text-ink"
+            className="grid size-6 place-items-center rounded-full text-ink-3 pointer-coarse:size-9 transition-colors hover:bg-hover-surface hover:text-ink"
             aria-label="Add reaction"
           >
             <SmilePlus className="size-4" />

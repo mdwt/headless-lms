@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { permissionsOf } from "./permissions";
 
 const james = permissionsOf({
+  orgUserId: "ou_james",
   orgRole: { key: "member", name: "Member" },
   isOwner: false,
   org: [],
@@ -10,6 +11,7 @@ const james = permissionsOf({
 });
 
 const tina = permissionsOf({
+  orgUserId: "ou_tina",
   orgRole: { key: "instructor", name: "Tutor" },
   isOwner: false,
   org: ["courses:read", "courses:write"],
@@ -35,8 +37,13 @@ describe("permissionsOf", () => {
   it("manages something only with a permission somewhere", () => {
     expect(james.manages).toBe(true);
     expect(
-      permissionsOf({ orgRole: { key: "m", name: "Member" }, isOwner: false, org: [], content: {} })
-        .manages,
+      permissionsOf({
+        orgUserId: "ou_emma",
+        orgRole: { key: "m", name: "Member" },
+        isOwner: false,
+        org: [],
+        content: {},
+      }).manages,
     ).toBe(false);
   });
 });

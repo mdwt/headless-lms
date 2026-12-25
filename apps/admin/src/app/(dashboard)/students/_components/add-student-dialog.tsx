@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,9 +11,9 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { ApiError } from "@/lib/api/http";
 
 import { addStudentAction } from "../actions";
+import { UNREACHABLE } from "@/lib/api/refusal";
 
 const FORM_ID = "add-student-form";
 
@@ -44,7 +44,6 @@ export function AddStudentDialog({
     register,
     handleSubmit,
     reset,
-    setError,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: DEFAULTS });
 
@@ -56,18 +55,19 @@ export function AddStudentDialog({
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
-        await addStudentAction(values);
+        const refusal = await addStudentAction(values);
+        if (refusal) {
+          toast.error("Couldn't add the student", { description: refusal.refused });
+          return;
+        }
         toast.success(values.sendEmail ? "Invite sent" : "Student added", {
           description: values.email,
         });
         onOpenChange(false);
         router.refresh();
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 409) {
-          setError("email", { message: "This person is already in your organization" });
-          return;
-        }
-        toast.error("Couldn't add the student", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't add the student", { description: UNREACHABLE });
       }
     });
   });

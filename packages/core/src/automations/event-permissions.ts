@@ -29,6 +29,10 @@ export function eventReadPermissions(type: string): readonly Permission[] {
   return BY_PREFIX.find(([prefix]) => type.startsWith(prefix))?.[1] ?? ['people:read'];
 }
 
+export function readsEvent(actor: Actor, type: string): boolean {
+  return eventReadPermissions(type).every((permission) => actor.permissions.has(permission));
+}
+
 export function assertReadsEvents(actor: Actor, types: readonly string[]): void {
   const missing = [...new Set(types.flatMap((type) => eventReadPermissions(type)))].filter(
     (permission) => !actor.permissions.has(permission),

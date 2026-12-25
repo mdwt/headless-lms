@@ -8,50 +8,30 @@ import {
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
 import { actorWith } from '../organizations/index.js';
-import type { SpaceDetail } from '../content/index.js';
+import type { SpaceAggregate } from '../content/index.js';
 import type { BodyParser, NewDomainEvent, Scheduler } from '../shared/ports.js';
 import { mentionTokens } from './mentions.js';
 import { PostServiceImpl } from './posts.js';
-import type {
-  AssetFiles,
-  FileLinkRequest,
-  MemberImageReader,
-  MemberUpload,
-  MemberUploadReader,
-} from '../assets/index.js';
-import { createFileUrls } from '../assets/index.js';
+import type { AssetFiles, MemberImageReader, MemberUploadReader } from '../assets/index.js';
 import type {
   AuthorPermissionReader,
-  AuthorProfileReader,
-  AuthorRecord,
   CommunityAccess,
   CreatePostInput,
-  FeedQuery,
-  PostCommentReader,
-  PostReactions,
-  PostRepository,
-  MentionsRepository,
-  PostUnitOfWork,
-  SubscriptionsRepository,
+  DiscussionRepository,
+  DiscussionUnitOfWork,
 } from './ports.js';
-import type { FlaggedComment, Post, PostFlag, Subscription } from '../types/index.js';
+import type { Post, PostFlag, Subscription } from '../types/index.js';
+import { discussionRepository } from './testing.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
   const of = (itemType: string, itemId: string) =>
     rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
-  const repo: MentionsRepository = {
-    async ofItem(_orgId, itemType, itemId) {
+  const repo = {
+    async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
     },
-    async forItems(_orgId, itemType, itemIds) {
-      return Object.fromEntries(
-        itemIds
-          .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
-          .filter(([, people]) => people.length > 0),
-      );
-    },
-    async sync(_orgId, itemType, itemId, orgUserIds, at) {
+    async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
         if (!orgUserIds.includes(row.orgUserId)) {
           rows.splice(rows.indexOf(row), 1);
@@ -62,12 +42,12 @@ function mentionStore() {
       rows.push(...added.map((orgUserId) => ({ itemType, itemId, orgUserId, createdAt: at })));
       return added;
     },
-    async removeItem(_orgId, itemType, itemId) {
+    async removeMentions(_orgId, itemType, itemId) {
       for (const row of of(itemType, itemId)) {
         rows.splice(rows.indexOf(row), 1);
       }
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -75,8 +55,8 @@ function subscriptionStore() {
   const rows: Subscription[] = [];
   const same = (row: Subscription, orgUserId: string, itemType: string, itemId: string) =>
     row.orgUserId === orgUserId && row.itemType === itemType && row.itemId === itemId;
-  const repo: SubscriptionsRepository = {
-    async upsert(_orgId, subscription) {
+  const repo = {
+    async upsertSubscription(_orgId, subscription) {
       const index = rows.findIndex((row) =>
         same(row, subscription.orgUserId, subscription.itemType, subscription.itemId),
       );
@@ -90,19 +70,19 @@ function subscriptionStore() {
       }
       rows.push({ ...subscription });
     },
-    async remove(_orgId, orgUserId, itemType, itemId) {
+    async removeSubscription(_orgId, orgUserId, itemType, itemId) {
       const index = rows.findIndex((row) => same(row, orgUserId, itemType, itemId));
       if (index >= 0) {
         rows.splice(index, 1);
       }
     },
-    async forViewer(_orgId, orgUserId, itemType, itemIds) {
+    async subscriptionsForViewer(_orgId, orgUserId, itemType, itemIds) {
       return rows.filter(
         (row) =>
           row.orgUserId === orgUserId && row.itemType === itemType && itemIds.includes(row.itemId),
       );
     },
-    async ofItem(_orgId, itemType, itemId) {
+    async subscriptionsOfItem(_orgId, itemType, itemId) {
       return rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
     },
     async followerIds(_orgId, postId) {
@@ -124,7 +104,7 @@ function subscriptionStore() {
         )
         .map((row) => row.orgUserId);
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -155,7 +135,7 @@ const elsewhere = actorWith({
 const outsider = actorWith({ id: 'ou_out', orgId: ORG });
 const PEOPLE: Actor[] = [member, other, moderator, staff, elsewhere, outsider];
 
-function space(over: Partial<SpaceDetail> = {}): SpaceDetail {
+function space(over: Partial<SpaceAggregate> = {}): SpaceAggregate {
   return {
     orgId: ORG,
     id: 'spc_1',
@@ -192,35 +172,12 @@ function draftInput(over: Partial<CreatePostInput> = {}): CreatePostInput {
   };
 }
 
-const feed: FeedQuery = { page: 1, pageSize: 20 };
+function readPost(svc: PostServiceImpl, postId: string, actor: Actor): Promise<Post> {
+  return svc.visible(postId, actor).then((found) => found.post);
+}
 
 function topic(id: string) {
   return { orgId: ORG, id, spaceId: 'spc_1', name: id, seq: 0, createdAt: AT, updatedAt: AT };
-}
-
-function feedOrder(a: Post, b: Post): number {
-  if (a.pinned !== b.pinned) {
-    return a.pinned ? -1 : 1;
-  }
-  const at = (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0);
-  if (at !== 0) {
-    return at;
-  }
-  return a.id < b.id ? 1 : -1;
-}
-
-const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-const signedLink = (assetId: string) => `https://signed.test/${assetId}`;
-
-function testUpload(id: string): MemberUpload {
-  const [kind, contentType] = id.includes('pdf')
-    ? (['document', 'application/pdf'] as const)
-    : id.includes('zip')
-      ? (['document', 'application/zip'] as const)
-      : id.includes('vid')
-        ? (['video', 'video/mp4'] as const)
-        : (['image', 'image/png'] as const);
-  return { id, kind, filename: `${id}.file`, contentType, size: 10 };
 }
 
 const testBodies: BodyParser = {
@@ -233,28 +190,29 @@ const testBodies: BodyParser = {
 
 function harness(options?: {
   open?: boolean;
-  spaces?: SpaceDetail[];
+  spaces?: SpaceAggregate[];
   people?: Actor[];
   gone?: string[];
   images?: Partial<
-    MemberImageReader & MemberUploadReader & Pick<AssetFiles, 'fileLinks' | 'syncPublicImages'>
+    MemberImageReader &
+      Pick<MemberUploadReader, 'ownsUpload'> &
+      Pick<AssetFiles, 'syncPublicImages'>
   >;
-  profiles?: Record<string, Partial<AuthorRecord>>;
   scheduler?: Partial<Pick<Scheduler, 'at' | 'cancel'>>;
   bodies?: BodyParser;
+  failAppendTypes?: readonly string[];
 }) {
   const rows: Post[] = [];
   const closed = new Set<string>();
   const bookmarks: { postId: string; orgUserId: string }[] = [];
   const flags: PostFlag[] = [];
-  const commentFlagRows: { spaceId: string; flag: FlaggedComment }[] = [];
   const commentRows: { postId: string; status: 'pending' | 'published' | 'removed' }[] = [];
   const reactions: { postId: string; orgUserId: string; emoji: string }[] = [];
   let current = options?.spaces ?? [space()];
   const calls: NewDomainEvent[][] = [];
 
-  const repo: PostRepository = {
-    async publishedBetween(orgId, communityId, from, to) {
+  const repo = {
+    async publishedPostsBetween(orgId, communityId, from, to) {
       return rows
         .filter(
           (row) =>
@@ -275,11 +233,11 @@ function harness(options?: {
           ).length,
         }));
     },
-    async insert(_orgId, post) {
+    async insertPost(_orgId, post) {
       rows.push({ ...post });
       return { ...post };
     },
-    async update(orgId, id, patch) {
+    async updatePost(orgId, id, patch) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       if (!post) {
         return null;
@@ -287,102 +245,44 @@ function harness(options?: {
       Object.assign(post, patch, { updatedAt: new Date() });
       return { ...post };
     },
-    async updateIf(orgId, id, guard, patch) {
+    async updatePostIf(orgId, id, guard, patch) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       if (
         !post ||
         post.status !== guard.status ||
         (guard.scheduledAt !== undefined &&
           post.scheduledAt?.getTime() !== guard.scheduledAt.getTime()) ||
-        (guard.dueBy !== undefined && (post.scheduledAt === null || post.scheduledAt > guard.dueBy))
+        (guard.dueBy !== undefined &&
+          (post.scheduledAt === null || post.scheduledAt > guard.dueBy)) ||
+        (guard.pinned !== undefined && post.pinned !== guard.pinned) ||
+        (guard.commentsClosed !== undefined && post.commentsClosed !== guard.commentsClosed) ||
+        (guard.reactionsEnabled !== undefined && post.reactionsEnabled !== guard.reactionsEnabled)
       ) {
         return null;
       }
       Object.assign(post, patch, { updatedAt: new Date() });
       return { ...post };
     },
-    async find(orgId, id) {
+    async deletePost(orgId, id, statuses) {
+      const index = rows.findIndex(
+        (row) => row.orgId === orgId && row.id === id && statuses.includes(row.status),
+      );
+      if (index < 0) {
+        return false;
+      }
+      rows.splice(index, 1);
+      return true;
+    },
+    async findPost(orgId, id) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       return post ? { ...post } : null;
     },
-    async findMany(orgId, ids) {
+    async findPosts(orgId, ids) {
       return rows
         .filter((row) => row.orgId === orgId && ids.includes(row.id))
         .map((row) => ({ ...row }));
     },
-    async listPublished(orgId, spaceIds, query) {
-      const matching = rows
-        .filter(
-          (row) =>
-            row.orgId === orgId &&
-            row.status === 'published' &&
-            spaceIds.includes(row.spaceId) &&
-            (query.topicId === undefined || row.topicId === query.topicId),
-        )
-        .sort(feedOrder);
-      const start = (query.page - 1) * query.pageSize;
-      return {
-        rows: matching.slice(start, start + query.pageSize).map((row) => ({ ...row })),
-        total: matching.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
-    },
-    async listByAuthor(orgId, orgUserId, spaceIds, query) {
-      const matching = rows
-        .filter(
-          (row) =>
-            row.orgId === orgId && row.orgUserId === orgUserId && spaceIds.includes(row.spaceId),
-        )
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
-      const start = (query.page - 1) * query.pageSize;
-      return {
-        rows: matching.slice(start, start + query.pageSize).map((row) => ({ ...row })),
-        total: matching.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
-    },
-    async listBookmarked(orgId, orgUserId, spaceIds, query) {
-      const matching = [...bookmarks]
-        .reverse()
-        .filter((mark) => mark.orgUserId === orgUserId)
-        .flatMap((mark) => rows.filter((row) => row.id === mark.postId))
-        .filter(
-          (row) =>
-            row.orgId === orgId &&
-            spaceIds.includes(row.spaceId) &&
-            (row.orgUserId === orgUserId || query.visibleStatuses.includes(row.status)),
-        );
-      const start = (query.page - 1) * query.pageSize;
-      return {
-        rows: matching.slice(start, start + query.pageSize).map((row) => ({ ...row })),
-        total: matching.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
-    },
-    async listPending(orgId, spaceId, limit) {
-      return rows
-        .filter((row) => row.orgId === orgId && row.spaceId === spaceId && row.status === 'pending')
-        .slice(0, limit)
-        .map((row) => ({ ...row }));
-    },
-    async reactionsOf(_orgId, postIds, viewerId) {
-      const byPost: Record<string, PostReactions> = {};
-      for (const reaction of reactions) {
-        if (!postIds.includes(reaction.postId)) {
-          continue;
-        }
-        const counts = (byPost[reaction.postId] ??= { reactions: {} });
-        counts.reactions[reaction.emoji] = (counts.reactions[reaction.emoji] ?? 0) + 1;
-        if (reaction.orgUserId === viewerId) {
-          counts.viewerReaction = reaction.emoji;
-        }
-      }
-      return byPost;
-    },
-    async setReaction(_orgId, postId, orgUserId, emoji) {
+    async setPostReaction(_orgId, postId, orgUserId, emoji) {
       const index = reactions.findIndex(
         (reaction) => reaction.postId === postId && reaction.orgUserId === orgUserId,
       );
@@ -394,12 +294,12 @@ function harness(options?: {
       }
       return index < 0 && emoji !== null;
     },
-    async bookmark(_orgId, postId, orgUserId) {
+    async bookmarkPost(_orgId, postId, orgUserId) {
       if (!bookmarks.some((mark) => mark.postId === postId && mark.orgUserId === orgUserId)) {
         bookmarks.push({ postId, orgUserId });
       }
     },
-    async unbookmark(_orgId, postId, orgUserId) {
+    async unbookmarkPost(_orgId, postId, orgUserId) {
       const index = bookmarks.findIndex(
         (mark) => mark.postId === postId && mark.orgUserId === orgUserId,
       );
@@ -407,41 +307,37 @@ function harness(options?: {
         bookmarks.splice(index, 1);
       }
     },
-    async bookmarkedAmong(_orgId, postIds, orgUserId) {
-      return bookmarks
-        .filter((mark) => mark.orgUserId === orgUserId && postIds.includes(mark.postId))
-        .map((mark) => mark.postId);
-    },
-    async insertFlag(_orgId, flag) {
-      if (flags.some((row) => row.postId === flag.postId && row.orgUserId === flag.orgUserId)) {
+    async insertPostFlag(_orgId, flag) {
+      if (
+        flags.some(
+          (row) =>
+            row.postId === flag.postId && row.orgUserId === flag.orgUserId && !row.resolvedAt,
+        )
+      ) {
         return null;
       }
       flags.push({ ...flag });
       return { ...flag };
     },
-    async findFlag(_orgId, postId, orgUserId) {
-      const flag = flags.find((row) => row.postId === postId && row.orgUserId === orgUserId);
+    async findOpenPostFlag(_orgId, postId, orgUserId) {
+      const flag = flags.find(
+        (row) => row.postId === postId && row.orgUserId === orgUserId && !row.resolvedAt,
+      );
       return flag ? { ...flag } : null;
     },
-    async listOpenFlags(orgId, spaceId, limit) {
-      const postIds = new Set(
-        rows.filter((row) => row.orgId === orgId && row.spaceId === spaceId).map((row) => row.id),
-      );
-      return flags
-        .filter((flag) => flag.orgId === orgId && postIds.has(flag.postId) && !flag.resolvedAt)
-        .slice(0, limit)
-        .map((flag) => ({ ...flag }));
-    },
-    async resolveFlags(orgId, postId, resolved) {
+    async resolvePostFlags(orgId, postId, resolved) {
+      let count = 0;
       for (const flag of flags) {
         if (flag.orgId === orgId && flag.postId === postId && !flag.resolvedAt) {
           flag.resolvedAt = resolved.resolvedAt;
           flag.resolvedBy = resolved.resolvedBy;
           flag.resolution = resolved.resolution;
+          count += 1;
         }
       }
+      return count;
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
 
   const access: CommunityAccess = {
     async isCommunityMember() {
@@ -473,27 +369,6 @@ function harness(options?: {
     },
   };
 
-  const comments: PostCommentReader = {
-    async listOpenFlagsForSpace(orgId, spaceId, limit) {
-      return commentFlagRows
-        .filter(
-          (row) =>
-            row.flag.orgId === orgId && row.spaceId === spaceId && row.flag.resolvedAt === null,
-        )
-        .slice(0, limit)
-        .map((row) => ({ ...row.flag, comment: { ...row.flag.comment } }));
-    },
-    async publishedCommentCounts(_orgId, postIds) {
-      const counts: Record<string, number> = {};
-      for (const row of commentRows) {
-        if (row.status === 'published' && postIds.includes(row.postId)) {
-          counts[row.postId] = (counts[row.postId] ?? 0) + 1;
-        }
-      }
-      return counts;
-    },
-  };
-
   const people = new Map((options?.people ?? PEOPLE).map((person) => [person.id, person]));
   const personOf = (orgUserId: string) =>
     people.get(orgUserId) ?? actorWith({ id: orgUserId, orgId: ORG });
@@ -509,44 +384,37 @@ function harness(options?: {
     },
   };
 
-  const profiles: AuthorProfileReader = {
-    async authorsOf(_orgId, orgUserIds) {
-      return Object.fromEntries(
-        orgUserIds.map((id) => [
-          id,
-          {
-            id,
-            firstName: 'First',
-            lastName: 'Last',
-            email: `${id}@example.test`,
-            image: null,
-            displayName: null,
-            headline: null,
-            imageAssetOrgId: null,
-            imageAssetId: null,
-            ...options?.profiles?.[id],
-          },
-        ]),
-      );
-    },
-  };
-
   const mentions = mentionStore();
+  const subscriptions = subscriptionStore();
+  const discussion = discussionRepository(repo, mentions.repo, subscriptions.repo);
   const tx = { open: false };
   const escapes: string[] = [];
-  const uow: PostUnitOfWork = {
+  const uow: DiscussionUnitOfWork = {
     run: async (fn) => {
       tx.open = true;
+      const saved = {
+        rows: rows.map((row) => ({ ...row })),
+        flags: flags.map((flag) => ({ ...flag })),
+      };
+      const pending: NewDomainEvent[][] = [];
       try {
-        return await fn({
-          posts: repo,
-          mentions: mentions.repo,
+        const result = await fn({
+          discussion,
           outbox: {
             async append(events: NewDomainEvent[]) {
-              calls.push(events);
+              if (events.some((event) => options?.failAppendTypes?.includes(event.type))) {
+                throw new Error('outbox failed');
+              }
+              pending.push(events);
             },
           },
         });
+        calls.push(...pending);
+        return result;
+      } catch (err) {
+        rows.splice(0, rows.length, ...saved.rows);
+        flags.splice(0, flags.length, ...saved.flags);
+        throw err;
       } finally {
         tx.open = false;
       }
@@ -574,30 +442,21 @@ function harness(options?: {
     cancel: vi.fn(options?.scheduler?.cancel ?? (async () => {})),
   };
 
-  const subscriptions = subscriptionStore();
   const svc = new PostServiceImpl({
-    repo,
+    repo: discussion,
     access: outsideTx('access', access),
-    subscriptions: subscriptions.repo,
-    mentions: mentions.repo,
     content: {
-      async getSpace(spaceId) {
-        return current.find((item) => item.id === spaceId) ?? null;
+      async lookupSpace(orgId, spaceId) {
+        return current.find((item) => item.orgId === orgId && item.id === spaceId) ?? null;
       },
     },
     authors,
-    profiles,
-    comments,
     images: {
-      fileLinks: async (_orgId: string, files: readonly FileLinkRequest[]) =>
-        Object.fromEntries(files.map(({ assetId }) => [assetId, signedLink(assetId)])),
       ownsImage: async () => true,
       ownsUpload: async () => true,
-      memberUploads: async (_orgId, ids) => ids.map(testUpload),
       ...options?.images,
       syncPublicImages,
     },
-    fileUrls,
     bodies: options?.bodies ?? testBodies,
     uow,
     scheduler,
@@ -611,13 +470,13 @@ function harness(options?: {
     syncPublicImages,
     rows,
     flags,
-    commentFlagRows,
+    reactions,
     commentRows,
     calls,
     subscriptions,
     mentions,
     closed,
-    setSpaces(next: SpaceDetail[]) {
+    setSpaces(next: SpaceAggregate[]) {
       current = next;
     },
   };
@@ -699,9 +558,6 @@ describe('posts', () => {
     expect((closed as Error).message.replace('spc_1', 'ID')).toBe(
       (missing as Error).message.replace('spc_missing', 'ID'),
     );
-    await expect(svc.spaceFeed('cmy_1', 'spc_1', feed, outsider)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
     expect(calls).toHaveLength(0);
   });
 
@@ -713,13 +569,13 @@ describe('posts', () => {
       expect(error).toBeInstanceOf(NotFoundError);
       return (error as Error).message.replace(created.id, 'ID').replace('pst_missing', 'ID');
     };
-    const expected = await message(svc.getPost('pst_missing', member));
+    const expected = await message(readPost(svc, 'pst_missing', member));
     for (const run of [
-      svc.getPost(created.id, outsider),
+      readPost(svc, created.id, outsider),
       svc.setReaction(created.id, '👍', outsider),
       svc.bookmark(created.id, outsider),
       svc.flag(created.id, 'spam', outsider),
-      svc.remove(created.id, null, outsider),
+      svc.remove(created.id, outsider),
     ]) {
       expect(await message(run)).toBe(expected);
     }
@@ -751,8 +607,8 @@ describe('posts', () => {
     const { svc, calls, setSpaces } = harness();
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
     const created = await svc.create(draftInput(), member);
-    await expect(svc.approve(created.id, null, member)).rejects.toBeInstanceOf(ForbiddenError);
-    const approved = await svc.approve(created.id, null, moderator);
+    await expect(svc.approve(created.id, member)).rejects.toBeInstanceOf(ForbiddenError);
+    const approved = await svc.approve(created.id, moderator);
     expect(approved.status).toBe('published');
     expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.post.published']);
     expect(calls.at(-1)?.[0]?.metadata).toEqual({
@@ -765,10 +621,10 @@ describe('posts', () => {
     const { svc, calls, flags } = harness();
     const created = await svc.create(draftInput(), member);
     await svc.flag(created.id, 'spam', other);
-    await expect(svc.remove(created.id, null, other)).rejects.toBeInstanceOf(ForbiddenError);
-    const removed = await svc.remove(created.id, null, member);
-    expect(removed.status).toBe('removed');
-    expect(removed.removedBy).toBe(member.id);
+    await expect(svc.remove(created.id, other)).rejects.toBeInstanceOf(ForbiddenError);
+    const removed = await svc.remove(created.id, member);
+    expect(removed?.status).toBe('removed');
+    expect(removed?.removedBy).toBe(member.id);
     expect(flags[0]).toMatchObject({ resolvedAt: null, resolution: null, resolvedBy: null });
     expect(calls.at(-1)?.[0]).toMatchObject({
       type: 'discussion.post.removed',
@@ -780,21 +636,88 @@ describe('posts', () => {
     const { svc, flags } = harness();
     const created = await svc.create(draftInput(), member);
     await svc.flag(created.id, 'spam', other);
-    await svc.remove(created.id, null, moderator);
+    await svc.remove(created.id, moderator);
     expect(flags[0]).toMatchObject({ resolution: 'removed', resolvedBy: moderator.id });
   });
 
-  it('refuses to remove a draft or a scheduled post', async () => {
+  it('emits discussion.post.flags.resolved when flags are dismissed or the post is removed', async () => {
     const { svc, calls } = harness();
+    const created = await svc.create(draftInput(), member);
+    await svc.flag(created.id, 'spam', other);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    const second = await svc.create(draftInput(), member);
+    await svc.flag(second.id, 'spam', other);
+    await svc.remove(second.id, moderator);
+    const resolved = calls
+      .flat()
+      .filter((event) => event.type === 'discussion.post.flags.resolved');
+    expect(resolved.map((event) => event.data)).toEqual([
+      {
+        postId: created.id,
+        spaceId: created.spaceId,
+        communityId: created.communityId,
+        resolution: 'dismissed',
+        resolvedBy: moderator.id,
+        resolvedAt: expect.any(Date),
+      },
+      {
+        postId: second.id,
+        spaceId: second.spaceId,
+        communityId: second.communityId,
+        resolution: 'removed',
+        resolvedBy: moderator.id,
+        resolvedAt: expect.any(Date),
+      },
+    ]);
+  });
+
+  it('leaves the flags open and the post up when the resolution event cannot be saved', async () => {
+    const { svc, flags, calls } = harness({
+      failAppendTypes: ['discussion.post.flags.resolved'],
+    });
+    const created = await svc.create(draftInput(), member);
+    await svc.flag(created.id, 'spam', other);
+    await expect(svc.resolveFlags(created.id, 'dismissed', moderator)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(svc.remove(created.id, moderator)).rejects.toThrow('outbox failed');
+    expect(flags[0]).toMatchObject({ resolvedAt: null, resolution: null });
+    expect((await svc.find(created.orgId, created.id))?.status).toBe('published');
+    expect(calls.flat().some((event) => event.type === 'discussion.post.flags.resolved')).toBe(
+      false,
+    );
+  });
+
+  it('deletes the author’s draft and scheduled post for good, cancels the timer and emits nothing', async () => {
+    const { svc, calls, rows, scheduler } = harness();
     const draft = await svc.create(draftInput({ mode: 'draft' }), member);
     const scheduled = await svc.create(
       draftInput({ mode: 'schedule', scheduledAt: new Date(Date.now() + 24 * 60 * 60_000) }),
       member,
     );
     calls.length = 0;
-    await expect(svc.remove(draft.id, null, member)).rejects.toBeInstanceOf(ConflictError);
-    await expect(svc.remove(scheduled.id, null, member)).rejects.toBeInstanceOf(ConflictError);
+    await expect(svc.remove(draft.id, member)).resolves.toBeNull();
+    expect(scheduler.cancel).not.toHaveBeenCalled();
+    await expect(svc.remove(scheduled.id, member)).resolves.toBeNull();
+    expect(scheduler.cancel).toHaveBeenCalledWith('discussion.post.publish', scheduled.id);
+    expect(rows).toHaveLength(0);
     expect(calls).toHaveLength(0);
+    await expect(svc.remove(draft.id, member)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('lets no one but the author delete a draft or scheduled post', async () => {
+    const { svc, rows } = harness();
+    const draft = await svc.create(draftInput({ mode: 'draft' }), member);
+    const scheduled = await svc.create(
+      draftInput({ mode: 'schedule', scheduledAt: new Date(Date.now() + 24 * 60 * 60_000) }),
+      member,
+    );
+    for (const actor of [other, moderator, staff]) {
+      await expect(svc.remove(draft.id, actor)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(svc.remove(scheduled.id, actor)).rejects.toBeInstanceOf(NotFoundError);
+    }
+    expect(rows).toHaveLength(2);
   });
 
   it('refuses to schedule a post that is awaiting review', async () => {
@@ -807,27 +730,11 @@ describe('posts', () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
-  it('finds a post to moderate only in the community it names', async () => {
-    const { svc, setSpaces } = harness();
-    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
-    const created = await svc.create(draftInput(), member);
-    await expect(svc.approve(created.id, 'cmy_other', staff)).rejects.toBeInstanceOf(NotFoundError);
-    expect((await svc.approve(created.id, 'cmy_1', staff)).status).toBe('published');
-    await svc.flag(created.id, 'spam', other);
-    await expect(
-      svc.resolveFlags(created.id, 'dismissed', 'cmy_other', staff),
-    ).rejects.toBeInstanceOf(NotFoundError);
-    await expect(svc.remove(created.id, 'cmy_other', staff)).rejects.toBeInstanceOf(NotFoundError);
-    expect((await svc.remove(created.id, 'cmy_1', staff)).status).toBe('removed');
-    await expect(svc.restore(created.id, 'cmy_other', staff)).rejects.toBeInstanceOf(NotFoundError);
-    expect((await svc.restore(created.id, 'cmy_1', staff)).status).toBe('pending');
-  });
-
   it('restores a removed post to published', async () => {
     const { svc } = harness();
     const created = await svc.create(draftInput(), member);
-    const removed = await svc.remove(created.id, null, member);
-    const restored = await svc.restore(removed.id, null, staff);
+    await svc.remove(created.id, member);
+    const restored = await svc.restore(created.id, staff);
     expect(restored.status).toBe('published');
     expect(restored.removedBy).toBeNull();
     expect(restored.publishedAt).toBeInstanceOf(Date);
@@ -837,8 +744,8 @@ describe('posts', () => {
     const { svc, calls, setSpaces } = harness();
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
     const created = await svc.create(draftInput(), member);
-    const removed = await svc.remove(created.id, null, member);
-    const restored = await svc.restore(removed.id, null, moderator);
+    await svc.remove(created.id, member);
+    const restored = await svc.restore(created.id, moderator);
     expect(restored.status).toBe('pending');
     expect(restored.publishedAt).toBeNull();
     expect(calls.at(-1)?.[0]).toMatchObject({
@@ -846,8 +753,8 @@ describe('posts', () => {
       metadata: { actorId: moderator.id, previousStatus: 'removed' },
     });
     const staffPost = await svc.create(draftInput({ title: 'Staff' }), staff);
-    const staffRemoved = await svc.remove(staffPost.id, null, staff);
-    const staffRestored = await svc.restore(staffRemoved.id, null, moderator);
+    await svc.remove(staffPost.id, staff);
+    const staffRestored = await svc.restore(staffPost.id, moderator);
     expect(staffRestored.status).toBe('published');
   });
 
@@ -862,38 +769,70 @@ describe('posts', () => {
     expect(calls.at(-1)?.[0]?.type).toBe('discussion.post.updated');
   });
 
-  it('hides drafts from other members and serves the published feed pinned first', async () => {
-    const { svc, rows } = harness();
+  it('removes, restores and approves a post once when two moderators act at the same time', async () => {
+    const { svc, calls, setSpaces } = harness();
+    const created = await svc.create(draftInput(), member);
+    const before = calls.length;
+    const removals = await Promise.allSettled([
+      svc.remove(created.id, moderator),
+      svc.remove(created.id, staff),
+    ]);
+    expect(removals.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(removals.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: expect.any(ConflictError),
+    });
+    const restores = await Promise.allSettled([
+      svc.restore(created.id, moderator),
+      svc.restore(created.id, staff),
+    ]);
+    expect(restores.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
+    const pending = await svc.create(draftInput({ title: 'Held' }), member);
+    const approvals = await Promise.allSettled([
+      svc.approve(pending.id, moderator),
+      svc.approve(pending.id, staff),
+    ]);
+    expect(approvals.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual([
+      'discussion.post.removed',
+      'discussion.post.published',
+      'discussion.post.created',
+      'discussion.post.published',
+    ]);
+  });
+
+  it('pins and closes comments once when two moderators act at the same time', async () => {
+    const { svc, calls } = harness();
+    const created = await svc.create(draftInput(), member);
+    const before = calls.length;
+    const pins = await Promise.all([svc.pin(created.id, moderator), svc.pin(created.id, staff)]);
+    expect(pins.every((post) => post.pinned)).toBe(true);
+    const closes = await Promise.all([
+      svc.closeComments(created.id, moderator),
+      svc.closeComments(created.id, staff),
+    ]);
+    expect(closes.every((post) => post.commentsClosed)).toBe(true);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.post.updated', 'discussion.post.updated']);
+  });
+
+  it('hides drafts from other members', async () => {
+    const { svc } = harness();
     const draft = await svc.create(draftInput({ mode: 'draft', title: 'Draft' }), member);
-    await expect(svc.getPost(draft.id, other)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(svc.getPost(draft.id, member)).resolves.toMatchObject({ title: 'Draft' });
-    const older = await svc.create(draftInput({ title: 'Older' }), member);
-    const newer = await svc.create(draftInput({ title: 'Newer' }), member);
-    const olderRow = rows.find((row) => row.id === older.id);
-    const newerRow = rows.find((row) => row.id === newer.id);
-    if (olderRow?.publishedAt && newerRow?.publishedAt) {
-      olderRow.publishedAt = new Date('2026-10-01T00:00:00.000Z');
-      newerRow.publishedAt = new Date('2026-10-20T00:00:00.000Z');
-      newerRow.pinned = true;
-    }
-    const page = await svc.spaceFeed('cmy_1', 'spc_1', feed, other);
-    expect(page.rows.map((row) => row.title)).toEqual(['Newer', 'Older']);
-    expect(page.rows.some((row) => row.id === draft.id)).toBe(false);
+    await expect(readPost(svc, draft.id, other)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(readPost(svc, draft.id, member)).resolves.toMatchObject({ title: 'Draft' });
   });
 
-  it('reads the member feed from the spaces the person can open', async () => {
-    const { svc, setSpaces } = harness();
-    setSpaces([space(), space({ id: 'spc_2', name: 'Other', seq: 1 })]);
-    await svc.create(draftInput(), member);
-    await svc.create(draftInput({ spaceId: 'spc_2', title: 'Second' }), member);
-    const page = await svc.memberFeed('cmy_1', feed, member);
-    expect(page.rows).toHaveLength(2);
-    expect(page.total).toBe(2);
-    const hidden = await svc.memberFeed('cmy_1', feed, outsider);
-    expect(hidden.rows).toHaveLength(0);
-  });
-
-  it('flags a visible post once and lets a moderator resolve the flag without an event', async () => {
+  it('flags a visible post once and lets a moderator resolve the flag', async () => {
     const { svc, calls, flags } = harness();
     const created = await svc.create(draftInput(), member);
     const flagged = await svc.flag(created.id, 'spam', other);
@@ -904,146 +843,52 @@ describe('posts', () => {
     expect(calls).toHaveLength(reported);
     expect(flags).toHaveLength(1);
     const before = calls.length;
-    await expect(svc.resolveFlags(created.id, 'dismissed', null, other)).rejects.toBeInstanceOf(
+    await expect(svc.resolveFlags(created.id, 'dismissed', other)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await svc.resolveFlags(created.id, 'dismissed', null, moderator);
-    expect(calls).toHaveLength(before);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.post.flags.resolved']);
     expect(flags.find((flag) => flag.id === flagged.id)?.resolution).toBe('dismissed');
   });
 
+  it('takes a new report after the earlier one was dismissed or the post was restored', async () => {
+    const { svc, calls, flags } = harness();
+    const created = await svc.create(draftInput(), member);
+    const first = await svc.flag(created.id, 'spam', other);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    const before = calls.length;
+    const second = await svc.flag(created.id, 'still spam', other);
+    expect(second.id).not.toBe(first.id);
+    expect(second).toMatchObject({ reason: 'still spam', resolvedAt: null });
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.post.reported']);
+    await svc.remove(created.id, moderator);
+    await svc.restore(created.id, moderator);
+    const third = await svc.flag(created.id, 'back again', other);
+    expect(flags.map((flag) => [flag.id, flag.resolution])).toEqual([
+      [first.id, 'dismissed'],
+      [second.id, 'removed'],
+      [third.id, null],
+    ]);
+  });
+
   it('refuses a reaction when reactions are off', async () => {
-    const { svc, setSpaces } = harness();
+    const { svc, setSpaces, reactions } = harness();
     setSpaces([space({ settings: { comments: true, reactions: false, requireReview: false } })]);
     const created = await svc.create(draftInput(), member);
     await expect(svc.setReaction(created.id, '👍', other)).rejects.toBeInstanceOf(ForbiddenError);
     await svc.setReactions(created.id, true, moderator);
-    const counts = await svc.setReaction(created.id, '👍', other);
-    expect(counts.viewerReaction).toBe('👍');
-  });
-
-  it('shows pending posts and open flags to a moderator and refuses a member', async () => {
-    const { svc, setSpaces } = harness();
-    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
-    const created = await svc.create(draftInput(), member);
-    await svc.flag(created.id, 'check', moderator);
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', member)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.pending.map((post) => post.id)).toEqual([created.id]);
-    expect(queue.flags).toHaveLength(1);
-    expect(queue.commentFlags).toEqual([]);
-  });
-
-  it('caps each queue list at the oldest hundred', async () => {
-    const { svc, commentFlagRows } = harness();
-    const flag: FlaggedComment = {
-      id: 'crp_0',
-      orgId: ORG,
-      commentId: 'cmt_1',
-      orgUserId: other.id,
-      reason: 'spam',
-      resolvedAt: null,
-      resolution: null,
-      resolvedBy: null,
-      createdAt: AT,
-      updatedAt: AT,
-      comment: {
-        id: 'cmt_1',
-        postId: 'pst_1',
-        body: 'x',
-        orgUserId: member.id,
-        status: 'published',
-      },
-    };
-    for (let i = 0; i < 105; i++) {
-      commentFlagRows.push({ spaceId: 'spc_1', flag: { ...flag, id: `crp_${i}` } });
-    }
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.commentFlags).toHaveLength(100);
-    expect(queue.commentFlags[0]?.id).toBe('crp_0');
-  });
-
-  it('includes open comment flags on that space and leaves resolved and other spaces out', async () => {
-    const { svc, commentFlagRows } = harness();
-    const open: FlaggedComment = {
-      id: 'crp_open',
-      orgId: ORG,
-      commentId: 'cmt_1',
-      orgUserId: other.id,
-      reason: 'spam',
-      resolvedAt: null,
-      resolution: null,
-      resolvedBy: null,
-      createdAt: AT,
-      updatedAt: AT,
-      comment: {
-        id: 'cmt_1',
-        postId: 'pst_1',
-        body: 'Buy now',
-        orgUserId: member.id,
-        status: 'published',
-      },
-    };
-    commentFlagRows.push(
-      { spaceId: 'spc_1', flag: open },
-      {
-        spaceId: 'spc_1',
-        flag: {
-          ...open,
-          id: 'crp_resolved',
-          resolvedAt: AT,
-          resolution: 'dismissed',
-          resolvedBy: moderator.id,
-        },
-      },
-      { spaceId: 'spc_2', flag: { ...open, id: 'crp_other', commentId: 'cmt_2' } },
-    );
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.commentFlags.map((flag) => flag.id)).toEqual(['crp_open']);
-    expect(queue.commentFlags[0]?.comment).toMatchObject({
-      id: 'cmt_1',
-      postId: 'pst_1',
-      body: 'Buy now',
-      orgUserId: member.id,
-      status: 'published',
-    });
-  });
-
-  it("carries each flagged comment's author, named as other author views name them", async () => {
-    const { svc, commentFlagRows } = harness({
-      profiles: { [member.id]: { displayName: 'Sarah', firstName: 'Sarah', lastName: 'Jones' } },
-    });
-    commentFlagRows.push({
-      spaceId: 'spc_1',
-      flag: {
-        id: 'crp_1',
-        orgId: ORG,
-        commentId: 'cmt_1',
-        orgUserId: other.id,
-        reason: 'spam',
-        resolvedAt: null,
-        resolution: null,
-        resolvedBy: null,
-        createdAt: AT,
-        updatedAt: AT,
-        comment: {
-          id: 'cmt_1',
-          postId: 'pst_1',
-          body: 'Buy now',
-          orgUserId: member.id,
-          status: 'published',
-        },
-      },
-    });
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.commentFlags[0]?.comment.author).toMatchObject({
-      id: member.id,
-      displayName: 'Sarah',
-      firstName: 'Sarah',
-      lastName: 'Jones',
-    });
+    await svc.setReaction(created.id, '👍', other);
+    expect(reactions).toEqual([{ postId: created.id, orgUserId: other.id, emoji: '👍' }]);
   });
 
   it('refuses a cover the author did not upload', async () => {
@@ -1075,281 +920,27 @@ describe('posts', () => {
       member,
     );
     for (const reader of [moderator, staff]) {
-      await expect(svc.getPost(draft.id, reader)).rejects.toBeInstanceOf(NotFoundError);
-      await expect(svc.getPost(scheduled.id, reader)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(readPost(svc, draft.id, reader)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(readPost(svc, scheduled.id, reader)).rejects.toBeInstanceOf(NotFoundError);
       await expect(svc.pin(draft.id, reader)).rejects.toBeInstanceOf(NotFoundError);
     }
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
     const pending = await svc.create(draftInput(), member);
-    await expect(svc.getPost(pending.id, moderator)).resolves.toMatchObject({
+    await expect(readPost(svc, pending.id, moderator)).resolves.toMatchObject({
       status: 'pending',
     });
-    await svc.remove(pending.id, null, moderator);
-    await expect(svc.getPost(pending.id, staff)).resolves.toMatchObject({
+    await svc.remove(pending.id, moderator);
+    await expect(readPost(svc, pending.id, staff)).resolves.toMatchObject({
       status: 'removed',
     });
   });
 
-  it('refuses a space of another community on create, feed and queue', async () => {
+  it('refuses a space of another community on create', async () => {
     const { svc, calls } = harness();
     await expect(
       svc.create(draftInput({ communityId: 'cmy_other' }), member),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(calls).toHaveLength(0);
-    await expect(svc.spaceFeed('cmy_other', 'spc_1', feed, member)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    await expect(svc.moderationQueue('cmy_other', 'spc_1', moderator)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-  });
-
-  it('lists your own posts in every status and the posts you bookmarked that you can still see', async () => {
-    const { svc } = harness();
-    const draft = await svc.create(draftInput({ mode: 'draft', title: 'Draft' }), member);
-    const published = await svc.create(draftInput({ title: 'Published' }), member);
-    await svc.create(draftInput({ title: 'Theirs' }), other);
-    const own = await svc.listOwn('cmy_1', feed, member);
-    expect(own.rows.map((post) => post.id).sort()).toEqual([draft.id, published.id].sort());
-    expect(own.total).toBe(2);
-    expect(own.rows[0]?.author.id).toBe(member.id);
-
-    const theirs = await svc.create(draftInput({ title: 'Saved' }), other);
-    await svc.bookmark(theirs.id, member);
-    await svc.bookmark(published.id, other);
-    const saved = await svc.listBookmarked('cmy_1', feed, member);
-    expect(saved.rows.map((post) => post.id)).toEqual([theirs.id]);
-    expect(saved.rows[0]?.bookmarked).toBe(true);
-    await svc.remove(theirs.id, null, moderator);
-    expect((await svc.listBookmarked('cmy_1', feed, member)).rows).toEqual([]);
-    expect((await svc.listBookmarked('cmy_1', feed, moderator)).rows).toEqual([]);
-    await svc.bookmark(theirs.id, moderator);
-    expect(
-      (await svc.listBookmarked('cmy_1', feed, moderator)).rows.map((post) => post.id),
-    ).toEqual([theirs.id]);
-    expect((await svc.listOwn('cmy_1', feed, outsider)).rows).toEqual([]);
-  });
-
-  it('pages own posts and bookmarks newest first and carries the total', async () => {
-    const { svc, rows } = harness();
-    const ids: string[] = [];
-    for (const [index, title] of ['One', 'Two', 'Three'].entries()) {
-      const post = await svc.create(draftInput({ title }), member);
-      const row = rows.find((item) => item.id === post.id);
-      row!.createdAt = new Date(AT.getTime() + index * 60_000);
-      ids.push(post.id);
-      await svc.bookmark(post.id, other);
-    }
-    const first = await svc.listOwn('cmy_1', { page: 1, pageSize: 2 }, member);
-    expect(first.rows.map((post) => post.id)).toEqual([ids[2], ids[1]]);
-    expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
-    const second = await svc.listOwn('cmy_1', { page: 2, pageSize: 2 }, member);
-    expect(second.rows.map((post) => post.id)).toEqual([ids[0]]);
-    const saved = await svc.listBookmarked('cmy_1', { page: 1, pageSize: 2 }, other);
-    expect(saved.rows.map((post) => post.id)).toEqual([ids[2], ids[1]]);
-    expect(saved).toMatchObject({ total: 3, page: 1, pageSize: 2 });
-  });
-
-  it('carries reaction counts, the viewer reaction, comment count, subscription and bookmark on every post view', async () => {
-    const { svc, commentRows, subscriptions } = harness();
-    const post = await svc.create(draftInput(), member);
-    await svc.create(draftInput({ title: 'Other' }), member);
-    await svc.setReaction(post.id, '👍', member);
-    await svc.setReaction(post.id, '👍', other);
-    await svc.setReaction(post.id, '🎉', moderator);
-    await subscriptions.repo.upsert(ORG, {
-      orgId: ORG,
-      orgUserId: other.id,
-      itemType: 'post',
-      itemId: post.id,
-      state: 'following',
-      mutedUntil: null,
-      createdAt: AT,
-    });
-    await svc.bookmark(post.id, other);
-    commentRows.push(
-      { postId: post.id, status: 'published' },
-      { postId: post.id, status: 'published' },
-      { postId: post.id, status: 'pending' },
-      { postId: post.id, status: 'removed' },
-    );
-    const state = {
-      reactions: { '👍': 2, '🎉': 1 },
-      commentCount: 2,
-    };
-    expect(await svc.getPost(post.id, other)).toMatchObject({
-      ...state,
-      viewerReaction: '👍',
-      subscription: { state: 'following', mutedUntil: null },
-      bookmarked: true,
-    });
-    expect(await svc.getPost(post.id, moderator)).toMatchObject({
-      ...state,
-      viewerReaction: '🎉',
-      subscription: null,
-      bookmarked: false,
-    });
-    const bare = { reactions: {}, viewerReaction: null, commentCount: 0 };
-    const feedPage = await svc.spaceFeed('cmy_1', 'spc_1', feed, other);
-    expect(feedPage.rows.find((row) => row.id === post.id)).toMatchObject({
-      ...state,
-      viewerReaction: '👍',
-      subscription: { state: 'following', mutedUntil: null },
-      bookmarked: true,
-    });
-    expect(feedPage.rows.find((row) => row.title === 'Other')).toMatchObject({
-      ...bare,
-      subscription: null,
-      bookmarked: false,
-    });
-    expect(
-      (await svc.memberFeed('cmy_1', feed, member)).rows.find((row) => row.id === post.id),
-    ).toMatchObject({
-      viewerReaction: '👍',
-      subscription: null,
-      bookmarked: false,
-    });
-    expect(
-      (await svc.listOwn('cmy_1', feed, member)).rows.find((row) => row.id === post.id),
-    ).toMatchObject(state);
-    expect((await svc.listBookmarked('cmy_1', feed, other)).rows[0]).toMatchObject({
-      ...state,
-      bookmarked: true,
-    });
-    expect(await svc.pin(post.id, moderator)).toMatchObject({
-      ...state,
-      viewerReaction: '🎉',
-    });
-    await subscriptions.repo.remove(ORG, other.id, 'post', post.id);
-    await svc.unbookmark(post.id, other);
-    await svc.setReaction(post.id, null, other);
-    expect(await svc.getPost(post.id, other)).toMatchObject({
-      reactions: { '👍': 1, '🎉': 1 },
-      viewerReaction: null,
-      subscription: null,
-      bookmarked: false,
-    });
-  });
-
-  it('pages a feed by page and size, pinned first, then newest, then id', async () => {
-    const { svc, rows } = harness();
-    const titles = ['One', 'Two', 'Three', 'Four', 'Five'];
-    for (const [index, title] of titles.entries()) {
-      const post = await svc.create(draftInput({ title }), member);
-      const row = rows.find((item) => item.id === post.id);
-      if (row) {
-        row.publishedAt = new Date(Date.UTC(2026, 9, 1 + index));
-        row.pinned = title === 'Two';
-      }
-    }
-    const first = await svc.spaceFeed('cmy_1', 'spc_1', { page: 1, pageSize: 2 }, other);
-    expect(first.rows.map((row) => row.title)).toEqual(['Two', 'Five']);
-    expect(first).toMatchObject({ total: 5, page: 1, pageSize: 2 });
-    const second = await svc.memberFeed('cmy_1', { page: 2, pageSize: 2 }, other);
-    expect(second.rows.map((row) => row.title)).toEqual(['Four', 'Three']);
-    const last = await svc.spaceFeed('cmy_1', 'spc_1', { page: 3, pageSize: 2 }, other);
-    expect(last.rows.map((row) => row.title)).toEqual(['One']);
-    expect(last).toMatchObject({ total: 5, page: 3, pageSize: 2 });
-    const beyond = await svc.spaceFeed('cmy_1', 'spc_1', { page: 4, pageSize: 2 }, other);
-    expect(beyond.rows).toEqual([]);
-    expect(beyond.total).toBe(5);
-  });
-
-  it('serves each post with its author profile, and the photo only when it is in this org', async () => {
-    const { svc } = harness({
-      profiles: {
-        ou_member: {
-          displayName: 'Sarah Lee',
-          headline: 'Founder at Acme',
-          imageAssetOrgId: ORG,
-          imageAssetId: 'ast_photo',
-        },
-        ou_other: { imageAssetOrgId: 'org-2', imageAssetId: 'ast_elsewhere', image: 'https://img' },
-      },
-    });
-    const mine = await svc.create(draftInput({ title: 'Mine' }), member);
-    await svc.create(draftInput({ title: 'Theirs' }), other);
-    const read = await svc.getPost(mine.id, other);
-    expect(read.author).toEqual({
-      id: member.id,
-      firstName: 'First',
-      lastName: 'Last',
-      displayName: 'Sarah Lee',
-      headline: 'Founder at Acme',
-      image: null,
-      imageAssetId: 'ast_photo',
-      imageUrl: fileUrls.publicImage(ORG, member.id, 'ast_photo'),
-      team: false,
-      roleName: null,
-    });
-    const feedPage = await svc.spaceFeed('cmy_1', 'spc_1', feed, member);
-    const theirs = feedPage.rows.find((row) => row.title === 'Theirs');
-    expect(theirs?.author).toMatchObject({
-      displayName: 'First Last',
-      image: 'https://img',
-      imageAssetId: null,
-      imageUrl: null,
-    });
-  });
-
-  it('serves the cover and author photo URLs from every call that returns a post', async () => {
-    const { svc, setSpaces } = harness({
-      profiles: { ou_member: { imageAssetOrgId: ORG, imageAssetId: 'ast_photo' } },
-    });
-    const signed = {
-      coverUrl: expect.stringMatching(
-        /^(https:\/\/signed\.test\/ast_cover|https:\/\/cdn\.test\/public\/org-1\/[^/]+\/ast_cover)$/,
-      ),
-      author: { imageUrl: fileUrls.publicImage(ORG, member.id, 'ast_photo') },
-    };
-    const created = await svc.create(draftInput({ coverAssetId: 'ast_cover' }), member);
-    expect(created).toMatchObject(signed);
-    const id = created.id;
-    expect(await svc.update(id, { title: 'Hello' }, member)).toMatchObject(signed);
-    expect(await svc.update(id, { title: 'Revised' }, member)).toMatchObject(signed);
-    expect(await svc.getPost(id, other)).toMatchObject(signed);
-    expect(await svc.pin(id, moderator)).toMatchObject(signed);
-    expect(await svc.pin(id, moderator)).toMatchObject(signed);
-    expect(await svc.unpin(id, moderator)).toMatchObject(signed);
-    expect(await svc.closeComments(id, moderator)).toMatchObject(signed);
-    expect(await svc.openComments(id, moderator)).toMatchObject(signed);
-    expect(await svc.setReactions(id, false, moderator)).toMatchObject(signed);
-    expect((await svc.spaceFeed('cmy_1', 'spc_1', feed, other)).rows[0]).toMatchObject(signed);
-    expect((await svc.memberFeed('cmy_1', feed, other)).rows[0]).toMatchObject(signed);
-    expect((await svc.listOwn('cmy_1', feed, member)).rows[0]).toMatchObject(signed);
-    await svc.bookmark(id, other);
-    expect((await svc.listBookmarked('cmy_1', feed, other)).rows[0]).toMatchObject(signed);
-    expect(await svc.remove(id, null, member)).toMatchObject(signed);
-    expect(await svc.restore(id, null, moderator)).toMatchObject(signed);
-
-    const draft = await svc.create(
-      draftInput({ mode: 'draft', coverAssetId: 'ast_cover' }),
-      member,
-    );
-    expect(draft).toMatchObject(signed);
-    expect(
-      await svc.schedule(draft.id, new Date(Date.now() + 24 * 60 * 60_000), member),
-    ).toMatchObject(signed);
-    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
-    const submitted = await svc.submit(draft.id, member);
-    expect(submitted).toMatchObject({ status: 'pending', ...signed });
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.pending[0]).toMatchObject(signed);
-    expect(await svc.approve(draft.id, null, moderator)).toMatchObject(signed);
-  });
-
-  it('serves no cover URL for a post without a cover, a public one when published and a signed one otherwise', async () => {
-    const { svc } = harness();
-    const bare = await svc.create(draftInput(), member);
-    expect(bare).toMatchObject({ coverAssetId: null, coverUrl: null, author: { imageUrl: null } });
-    const covered = await svc.create(draftInput({ coverAssetId: 'ast_cover' }), member);
-    expect(covered.status).toBe('published');
-    expect(covered.coverUrl).toBe(fileUrls.publicImage(ORG, covered.id, 'ast_cover'));
-    const draft = await svc.create(
-      draftInput({ mode: 'draft', coverAssetId: 'ast_cover' }),
-      member,
-    );
-    expect(draft.coverUrl).toBe(signedLink('ast_cover'));
   });
 
   it('publishes the cover when a post is published and withdraws it when the post is removed', async () => {
@@ -1359,24 +950,12 @@ describe('posts', () => {
       member,
     );
     await svc.submit(draft.id, member);
-    const removed = await svc.remove(draft.id, null, member);
-    expect(removed.coverUrl).toBe(signedLink('ast_cover'));
+    await svc.remove(draft.id, member);
     expect(syncPublicImages.mock.calls).toEqual([
       [ORG, draft.id, []],
       [ORG, draft.id, ['ast_cover']],
       [ORG, draft.id, []],
     ]);
-  });
-
-  it('links a draft cover only for whoever can read the draft', async () => {
-    const { svc } = harness();
-    const draft = await svc.create(
-      draftInput({ mode: 'draft', title: 'Draft', coverAssetId: 'ast_cover' }),
-      member,
-    );
-    await expect(svc.getPost(draft.id, other)).rejects.toThrow(NotFoundError);
-    await expect(svc.getPost(draft.id, outsider)).rejects.toThrow(NotFoundError);
-    expect((await svc.getPost(draft.id, member)).coverUrl).toBe(signedLink('ast_cover'));
   });
 });
 
@@ -1471,8 +1050,8 @@ describe('scheduled posts', () => {
       draftInput({ mode: 'schedule', scheduledAt: later() }),
       member,
     );
-    const find = repo.find.bind(repo);
-    vi.spyOn(repo, 'find').mockImplementationOnce(async (orgId, id) => {
+    const find = repo.findPost.bind(repo);
+    vi.spyOn(repo, 'findPost').mockImplementationOnce(async (orgId, id) => {
       const post = await find(orgId, id);
       Object.assign(rows[0]!, { status: 'published', scheduledAt: null, publishedAt: new Date() });
       return post;
@@ -1570,8 +1149,8 @@ describe('scheduled posts', () => {
     const when = later();
     const created = await svc.create(draftInput({ mode: 'schedule', scheduledAt: when }), member);
     calls.length = 0;
-    const find = repo.find.bind(repo);
-    vi.spyOn(repo, 'find').mockImplementationOnce(async (orgId, id) => {
+    const find = repo.findPost.bind(repo);
+    vi.spyOn(repo, 'findPost').mockImplementationOnce(async (orgId, id) => {
       const post = await find(orgId, id);
       Object.assign(rows[0]!, { status: 'published', scheduledAt: null });
       return post;
@@ -1666,32 +1245,6 @@ describe('post body files', () => {
   const owned = (ids: string[]) => ({
     ownsUpload: async (_orgId: string, assetId: string) => ids.includes(assetId),
   });
-  const asset = (_postId: string, id: string) => {
-    const { kind, filename, size } = testUpload(id);
-    return { url: signedLink(id), kind, filename, size };
-  };
-
-  it('describes each image, video and file the body shows', async () => {
-    const { svc } = harness();
-    const post = await svc.create(
-      draftInput({
-        body: '![](asset:ast_a) text ![](asset:ast_vid) [notes](asset:ast_pdf) ![](asset:ast_a)',
-      }),
-      member,
-    );
-    expect(post.assets).toEqual({
-      ast_a: asset(post.id, 'ast_a'),
-      ast_vid: asset(post.id, 'ast_vid'),
-      ast_pdf: asset(post.id, 'ast_pdf'),
-    });
-    expect((await svc.create(draftInput(), member)).assets).toEqual({});
-  });
-
-  it('leaves out of the view a file that is no longer ready', async () => {
-    const { svc } = harness({ images: { memberUploads: async () => [] } });
-    const post = await svc.create(draftInput({ body: '![](asset:ast_a)' }), member);
-    expect(post.assets).toEqual({});
-  });
 
   it('refuses a body showing a file the author did not upload, and stores nothing', async () => {
     const { svc, rows } = harness({ images: owned(['ast_a']) });
@@ -1706,16 +1259,17 @@ describe('post body files', () => {
     const { svc } = harness({ images: owned(ids) });
     const body = ids.map((id) => `![](asset:${id})`).join(' ');
     await expect(svc.create(draftInput({ body }), member)).rejects.toThrow(InvalidInputError);
-    const fits = await svc.create(
-      draftInput({
-        body: ids
-          .slice(1)
-          .map((id) => `![](asset:${id})`)
-          .join(' '),
-      }),
-      member,
-    );
-    expect(Object.keys(fits.assets)).toHaveLength(20);
+    await expect(
+      svc.create(
+        draftInput({
+          body: ids
+            .slice(1)
+            .map((id) => `![](asset:${id})`)
+            .join(' '),
+        }),
+        member,
+      ),
+    ).resolves.toMatchObject({ status: 'published' });
   });
 
   it('checks the files of a new body on update, and leaves the stored body alone when one is refused', async () => {
@@ -1728,42 +1282,9 @@ describe('post body files', () => {
     await expect(svc.update(post.id, { body: '![](asset:ast_theirs)' }, member)).rejects.toThrow(
       NotFoundError,
     );
-    expect((await svc.getPost(post.id, member)).body).toBe('![](asset:ast_a)');
+    expect((await readPost(svc, post.id, member)).body).toBe('![](asset:ast_a)');
     const updated = await svc.update(post.id, { body: '![](asset:ast_b)' }, member);
-    expect(updated.assets).toEqual({ ast_b: asset(post.id, 'ast_b') });
-  });
-
-  it('links a file for whoever can read the post while its body shows it', async () => {
-    const { svc } = harness();
-    const post = await svc.create(draftInput({ body: '![](asset:ast_a)' }), member);
-    expect((await svc.getPost(post.id, other)).assets).toEqual({ ast_a: asset(post.id, 'ast_a') });
-    await expect(svc.getPost(post.id, outsider)).rejects.toThrow(NotFoundError);
-    await svc.update(post.id, { body: 'No file now' }, member);
-    expect((await svc.getPost(post.id, other)).assets).toEqual({});
-    const draft = await svc.create(draftInput({ mode: 'draft', body: '![](asset:ast_a)' }), member);
-    await expect(svc.getPost(draft.id, other)).rejects.toThrow(NotFoundError);
-    expect((await svc.getPost(draft.id, member)).assets).toEqual({
-      ast_a: asset(draft.id, 'ast_a'),
-    });
-  });
-
-  it('opens images, video, audio and PDFs in place and makes any other file a download', async () => {
-    const fileLinks = vi.fn(async (_orgId: string, files: readonly FileLinkRequest[]) =>
-      Object.fromEntries(files.map(({ assetId }) => [assetId, signedLink(assetId)])),
-    );
-    const { svc } = harness({ images: { fileLinks } });
-    await svc.create(
-      draftInput({
-        body: '![](asset:ast_a) ![](asset:ast_vid) [a](asset:ast_pdf) [b](asset:ast_zip)',
-      }),
-      member,
-    );
-    expect(fileLinks.mock.lastCall?.[1]).toEqual([
-      { assetId: 'ast_a' },
-      { assetId: 'ast_vid' },
-      { assetId: 'ast_pdf' },
-      { assetId: 'ast_zip', saveAs: 'ast_zip.file' },
-    ]);
+    expect(updated.body).toBe('![](asset:ast_b)');
   });
 });
 
@@ -1779,7 +1300,7 @@ describe('post mentions', () => {
 
   it('keeps the people who can open the space from the title and body, once each', async () => {
     const { svc, calls, mentions } = harness();
-    const post = await svc.create(
+    await svc.create(
       draftInput({
         title: 'For <@ou_other>',
         body: 'Hi <@ou_mod>, <@ou_out> and <@ou_other> again; <@ou_staff',
@@ -1794,10 +1315,6 @@ describe('post mentions', () => {
     expect(lastOf(calls, 'discussion.post.created')?.data).not.toHaveProperty(
       'mentionedOrgUserIds',
     );
-    expect(post.mentions).toEqual([
-      { orgUserId: other.id, name: 'First Last' },
-      { orgUserId: moderator.id, name: 'First Last' },
-    ]);
   });
 
   it('takes the body mentions from the body parser', async () => {
@@ -1814,7 +1331,7 @@ describe('post mentions', () => {
     await svc.submit(draft.id, member);
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
     const pending = await svc.create(draftInput({ body: '<@ou_other>' }), member);
-    await svc.approve(pending.id, null, moderator);
+    await svc.approve(pending.id, moderator);
     expect(escapes).toEqual([]);
   });
 
@@ -1852,7 +1369,7 @@ describe('post mentions', () => {
     expect(lastOf(calls, 'discussion.post.published')).toBeUndefined();
     expect(mentionedIn(lastOf(calls, 'discussion.post.created'))).toBeUndefined();
     closed.add(staff.id);
-    await svc.approve(pending.id, null, moderator);
+    await svc.approve(pending.id, moderator);
     expect(mentionedIn(lastOf(calls, 'discussion.post.published'))).toEqual([other.id]);
   });
 
@@ -1892,8 +1409,8 @@ describe('post mentions', () => {
   it('publishes a restored post again as a restore, mentioning no one', async () => {
     const { svc, calls, mentions } = harness();
     const post = await svc.create(draftInput({ body: 'cc <@ou_other>' }), member);
-    await svc.remove(post.id, null, moderator);
-    await svc.restore(post.id, null, moderator);
+    await svc.remove(post.id, moderator);
+    await svc.restore(post.id, moderator);
     expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.post.published']);
     expect(lastOf(calls, 'discussion.post.published')).toMatchObject({
       data: { id: post.id, status: 'published', mentionedOrgUserIds: [] },
@@ -1942,14 +1459,14 @@ describe('post moderation on permissions', () => {
 
   type Act = (svc: PostServiceImpl, postId: string, actor: Actor) => Promise<unknown>;
   const acts: [string, Act][] = [
-    ['approve', (svc, id, actor) => svc.approve(id, null, actor)],
-    ['remove', (svc, id, actor) => svc.remove(id, null, actor)],
+    ['approve', (svc, id, actor) => svc.approve(id, actor)],
+    ['remove', (svc, id, actor) => svc.remove(id, actor)],
     ['pin', (svc, id, actor) => svc.pin(id, actor)],
     ['unpin', (svc, id, actor) => svc.unpin(id, actor)],
     ['closeComments', (svc, id, actor) => svc.closeComments(id, actor)],
     ['openComments', (svc, id, actor) => svc.openComments(id, actor)],
     ['setReactions', (svc, id, actor) => svc.setReactions(id, false, actor)],
-    ['resolveFlags', (svc, id, actor) => svc.resolveFlags(id, 'dismissed', null, actor)],
+    ['resolveFlags', (svc, id, actor) => svc.resolveFlags(id, 'dismissed', actor)],
   ];
 
   it.each(acts)('%s passes with communities:moderate on the post’s community', async (_, act) => {
@@ -1963,7 +1480,7 @@ describe('post moderation on permissions', () => {
     const { svc, setSpaces } = harness();
     setSpaces([review()]);
     const post = await svc.create(draftInput(), member);
-    const published = await svc.approve(post.id, null, moderator);
+    const published = await svc.approve(post.id, moderator);
     await expect(act(svc, published.id, elsewhere)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -1976,59 +1493,46 @@ describe('post moderation on permissions', () => {
   it('restores a removed post only for a moderator of its community', async () => {
     const { svc } = harness();
     const post = await svc.create(draftInput(), member);
-    await svc.remove(post.id, null, moderator);
-    await expect(svc.restore(post.id, null, member)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(svc.restore(post.id, null, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(svc.restore(post.id, null, moderator)).resolves.toMatchObject({
+    await svc.remove(post.id, moderator);
+    await expect(svc.restore(post.id, member)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.restore(post.id, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.restore(post.id, moderator)).resolves.toMatchObject({
       status: 'published',
     });
-  });
-
-  it('opens the moderation queue only with communities:moderate on the community', async () => {
-    const { svc } = harness();
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', moderator)).resolves.toMatchObject({
-      pending: [],
-    });
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', elsewhere)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', member)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
   });
 
   it('shows pending and removed posts only to a moderator of the community', async () => {
     const { svc, setSpaces } = harness();
     setSpaces([review()]);
     const pending = await svc.create(draftInput(), member);
-    await expect(svc.getPost(pending.id, moderator)).resolves.toMatchObject({
+    await expect(readPost(svc, pending.id, moderator)).resolves.toMatchObject({
       status: 'pending',
     });
-    await expect(svc.getPost(pending.id, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(svc.getPost(pending.id, other)).rejects.toBeInstanceOf(NotFoundError);
-    await svc.remove(pending.id, null, moderator);
-    await expect(svc.getPost(pending.id, moderator)).resolves.toMatchObject({
+    await expect(readPost(svc, pending.id, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(readPost(svc, pending.id, other)).rejects.toBeInstanceOf(NotFoundError);
+    await svc.remove(pending.id, moderator);
+    await expect(readPost(svc, pending.id, moderator)).resolves.toMatchObject({
       status: 'removed',
     });
-    await expect(svc.getPost(pending.id, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(readPost(svc, pending.id, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('re-runs review on restore with the author’s permissions on the community', async () => {
     const { svc, setSpaces } = harness();
     setSpaces([review()]);
     const byMember = await svc.create(draftInput(), member);
-    await svc.approve(byMember.id, null, moderator);
-    await svc.remove(byMember.id, null, moderator);
-    expect((await svc.restore(byMember.id, null, moderator)).status).toBe('pending');
+    await svc.approve(byMember.id, moderator);
+    await svc.remove(byMember.id, moderator);
+    expect((await svc.restore(byMember.id, moderator)).status).toBe('pending');
 
     const byElsewhere = await svc.create(draftInput(), elsewhere);
-    await svc.approve(byElsewhere.id, null, moderator);
-    await svc.remove(byElsewhere.id, null, moderator);
-    expect((await svc.restore(byElsewhere.id, null, moderator)).status).toBe('pending');
+    await svc.approve(byElsewhere.id, moderator);
+    await svc.remove(byElsewhere.id, moderator);
+    expect((await svc.restore(byElsewhere.id, moderator)).status).toBe('pending');
 
     const byModerator = await svc.create(draftInput(), moderator);
-    await svc.remove(byModerator.id, null, moderator);
-    expect((await svc.restore(byModerator.id, null, staff)).status).toBe('published');
+    await svc.remove(byModerator.id, moderator);
+    expect((await svc.restore(byModerator.id, staff)).status).toBe('published');
   });
 
   it('publishes a due post as its author, skipping review when the author moderates there', async () => {
@@ -2054,25 +1558,5 @@ describe('post moderation on permissions', () => {
       scheduledAt: null,
     });
     expect(calls.flat().map((event) => event.type)).toEqual(['discussion.post.updated']);
-  });
-
-  it('badges a post author as team with the role name only in the community they moderate', async () => {
-    const emma = actorWith({
-      id: 'ou_emma',
-      orgId: ORG,
-      content: { cmy_1: ['communities:moderate'] },
-      contentRoles: { cmy_1: MODERATOR_ROLE },
-    });
-    const { svc, setSpaces } = harness({ people: [...PEOPLE, emma] });
-    const spring = await svc.create(draftInput(), emma);
-    expect(spring.author).toMatchObject({ team: true, roleName: 'Moderator' });
-    setSpaces([space({ id: 'spc_2', communityId: 'cmy_2' })]);
-    const autumn = await svc.create(draftInput({ communityId: 'cmy_2', spaceId: 'spc_2' }), emma);
-    expect(autumn.author).toMatchObject({ team: false, roleName: null });
-    const byMember = await svc.create(
-      draftInput({ communityId: 'cmy_2', spaceId: 'spc_2' }),
-      member,
-    );
-    expect(byMember.author).toMatchObject({ team: false, roleName: null });
   });
 });

@@ -1,17 +1,27 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
-import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { serializerCompiler } from 'fastify-type-provider-zod';
 import type { Container } from '../app/container.js';
 import type { ServerConfig } from './config.js';
 import { registerCors } from './plugins/cors.js';
 import { registerOpenApi } from './plugins/openapi.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerWellKnown } from './well-known.js';
-import { errorHandler, notFoundHandler } from './plugins/error-handler.js';
+import { errorHandler, frameworkErrorHandler, notFoundHandler } from './plugins/error-handler.js';
 import { registerRoutes } from './routes.js';
 import { registerMcp } from './mcp/route.js';
 import { trackEventStreams } from './sse.js';
+import { requestIdFrom } from './request-id.js';
+import { validatorCompiler } from './validation.js';
 
 const STREAMS_CLOSE_MS = 2000;
+
+export function applySecurityHeaders(reply: {
+  header: (name: string, value: string) => unknown;
+}): void {
+  reply.header('X-Content-Type-Options', 'nosniff');
+  reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  reply.header('X-Frame-Options', 'DENY');
+}
 
 export async function buildServer(
   config: ServerConfig,
@@ -25,9 +35,8 @@ export async function buildServer(
     // Fastify's own request/response pair per call — noisy in a dev console,
     // useful as an access log in production. Our own logs are unaffected.
     disableRequestLogging: config.requestLogging === false,
-    // Adopt the caller's correlation id when it sends one, so one id joins
-    // the client's log line to this process's.
-    requestIdHeader: 'x-request-id',
+    genReqId: (req) => requestIdFrom(req.headers['x-request-id']),
+    frameworkErrors: frameworkErrorHandler,
   });
 
   // Enter the request-scoped log context: every line logged inside this
@@ -36,6 +45,7 @@ export async function buildServer(
   // quote it when reporting a failure.
   app.addHook('onRequest', (request, reply, done) => {
     reply.header('x-request-id', request.id);
+    applySecurityHeaders(reply);
     container.requestContext.run({ reqId: request.id }, done);
   });
 

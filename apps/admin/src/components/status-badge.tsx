@@ -6,9 +6,9 @@ import type {
   EntitlementStatus,
   EventStatus,
   IntegrationStatus,
-  MemberStatus,
   ItemRole,
 } from "@/lib/api/types";
+import type { InviteState } from "@/lib/invite-state";
 import { cn } from "@/lib/utils";
 
 const DOT: Record<string, string> = {
@@ -68,8 +68,15 @@ export function EntitlementStatusBadge({ status }: { status: EntitlementStatus }
   );
 }
 
-export function MemberStatusBadge({ status }: { status: MemberStatus }) {
-  return status === "active" ? (
+export function MemberStatusBadge({ state }: { state: InviteState }) {
+  if (state === "not_invited") {
+    return (
+      <StatusBadge variant="neutral" dot>
+        Not invited
+      </StatusBadge>
+    );
+  }
+  return state === "active" ? (
     <StatusBadge variant="success" dot>
       Active
     </StatusBadge>
@@ -114,20 +121,14 @@ const CONTENT_NOUN: Record<ItemRole["contentType"], string> = {
   event: "Event",
 };
 
-export function ItemRoleBadges({
-  items,
-  titles,
-}: {
-  items: ItemRole[];
-  titles: Record<string, string>;
-}) {
+export function ItemRoleBadges({ items }: { items: ItemRole[] }) {
   if (items.length === 0) return <span className="text-ink-4">—</span>;
   return (
     <div className="flex max-w-[22rem] flex-wrap gap-1.5">
       {items.map((item) => (
         <Badge key={item.contentId} variant="outline" className="max-w-full">
           <span className="truncate">
-            {item.roleName} · {titles[item.contentId] ?? CONTENT_NOUN[item.contentType]}
+            {item.roleName} · {item.title || CONTENT_NOUN[item.contentType]}
           </span>
         </Badge>
       ))}
@@ -143,6 +144,20 @@ export function EnabledBadge({ enabled }: { enabled: boolean }) {
   ) : (
     <StatusBadge variant="neutral" dot>
       Disabled
+    </StatusBadge>
+  );
+}
+
+export function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
+  const map = {
+    completed: { variant: "success", label: "Completed" },
+    failed: { variant: "danger", label: "Failed" },
+    running: { variant: "neutral", label: "Running" },
+  } as const;
+  const { variant, label } = map[status];
+  return (
+    <StatusBadge variant={variant} dot>
+      {label}
     </StatusBadge>
   );
 }

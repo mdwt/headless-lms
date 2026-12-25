@@ -1,6 +1,5 @@
 import editorModule from "@/editor.config";
 import { ForbiddenView } from "@/components/full-page-states";
-import { courseSettingsOf } from "@/lib/api/compose";
 import type { ActivitySettings } from "@/lib/api/types";
 import { formatContentType } from "@/lib/format";
 
@@ -20,13 +19,13 @@ export default async function ActivityBuilderPage({
   if (!loaded) return <ForbiddenView description="You don't have access to manage this course." />;
   const { course, modules, parent, activity } = loaded;
 
-  const stored = ((activity.settings ?? {}) as ActivitySettings).content;
+  const { content: stored, ...settings } = (activity.settings ?? {}) as ActivitySettings;
   const { meta } = editorModule;
   const foreign =
     stored != null && (stored.type !== meta.type || stored.version !== meta.version)
       ? stored
       : null;
-  const courseSettings = courseSettingsOf(course);
+  const courseSettings = course.settings;
 
   return (
     <ActivityBuilder
@@ -34,7 +33,7 @@ export default async function ActivityBuilderPage({
       course={{ id: course.id, title: course.title }}
       modules={modules}
       moduleId={parent.id}
-      activity={activity}
+      activity={{ ...activity, settings }}
       initialConfig={stored != null && !foreign ? stored.config : null}
       foreignFormat={foreign ? formatContentType(foreign) : null}
       installedFormat={formatContentType(meta)}

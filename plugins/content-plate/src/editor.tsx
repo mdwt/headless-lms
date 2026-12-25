@@ -12,6 +12,7 @@ import { useEffect } from "react";
 import type { PageEditorProps } from "@headless-lms/editor";
 
 import { withAssetUrls, withoutAssetUrls } from "./asset-urls";
+import { withoutComboboxInputs } from "./combobox-inputs";
 
 import { EditorKit } from "./editor/editor-kit";
 import { HostSlotsProvider } from "./hooks/use-host-slots";
@@ -35,7 +36,7 @@ export function Editor({
   const editor = usePlateEditor({
     plugins: EditorKit,
     value: isNodeList(initialConfig)
-      ? withAssetUrls(initialConfig as Value, assetUrls)
+      ? withAssetUrls(withoutComboboxInputs(initialConfig as Value), assetUrls)
       : EMPTY_VALUE,
   });
 
@@ -43,7 +44,7 @@ export function Editor({
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "s") {
         e.preventDefault();
-        void onSave(withoutAssetUrls(editor.children));
+        void onSave(withoutAssetUrls(withoutComboboxInputs(editor.children)));
       }
     };
     window.addEventListener("keydown", handler);
@@ -54,7 +55,12 @@ export function Editor({
     <UploadProvider uploadFile={uploadFile ?? null}>
       <PickAssetProvider pickAsset={pickAsset ?? null}>
         <HostSlotsProvider slots={slots ?? NO_SLOTS}>
-          <Plate editor={editor} onValueChange={({ value }) => onChange?.(withoutAssetUrls(value))}>
+          <Plate
+            editor={editor}
+            onValueChange={({ value }) =>
+              onChange?.(withoutAssetUrls(withoutComboboxInputs(value)))
+            }
+          >
             <EditorContainer className="h-auto overflow-visible" variant="default">
               <EditorArea placeholder="Type '/' for commands…" variant="default" />
             </EditorContainer>

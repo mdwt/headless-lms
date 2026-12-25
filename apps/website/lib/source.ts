@@ -7,6 +7,18 @@ export const source = loader({
   baseUrl: "/docs",
   source: docs.toFumadocsSource(),
   plugins: [openapiPlugin()],
+  pageTree: {
+    transformers: [
+      {
+        file(node, filePath) {
+          const file = filePath ? this.storage.read(filePath) : undefined;
+          return file?.format === "page" && file.data.navTitle
+            ? { ...node, name: file.data.navTitle }
+            : node;
+        },
+      },
+    ],
+  },
 });
 
 export const blog = loader({
@@ -15,6 +27,6 @@ export const blog = loader({
 });
 
 export const changelog = loader({
-  baseUrl: "/changelog",
+  baseUrl: "/docs/changelog",
   source: toFumadocsSource(changelogCollection, []),
 });

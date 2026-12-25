@@ -1,0 +1,185 @@
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { genId } from "@headless-lms/core/shared/id";
+import { runMigrations } from "../migrate.js";
+import { DrizzleEntitlementsRepository } from "./entitlements.js";
+import { DrizzleContentRepository } from "./content.js";
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)("admin reads on Postgres", () => {
+  let pool: pg.Pool;
+  let entitlementsRepo: DrizzleEntitlementsRepository;
+  let content: DrizzleContentRepository;
+  const org = genId("organization");
+  const course = genId("course");
+  const download = genId("download");
+  const event = genId("contentEvent");
+  const community = genId("community");
+  const bundle = genId("bundle");
+  const module = genId("module");
+  const lessons = [genId("activity"), genId("activity")];
+  const spaces = { general: genId("space"), advanced: genId("space"), quiet: genId("space") };
+  const people = {
+    emma: genId("orgUser"),
+    oliver: genId("orgUser"),
+    sophie: genId("orgUser"),
+  };
+
+  async function contentItem(id: string, type: string): Promise<void> {
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, $3)", [
+      org,
+      id,
+      type,
+    ]);
+  }
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url });
+    const db = drizzle(pool);
+    entitlementsRepo = new DrizzleEntitlementsRepository(db);
+    content = new DrizzleContentRepository(db);
+    const owner = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
+    await pool.query(
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Pottery School', $1, $2)",
+      [org, owner],
+    );
+    for (const [name, orgUserId] of Object.entries(people)) {
+      const user = genId("user");
+      await pool.query("insert into users (id, email, first_name) values ($1, $2, $3)", [
+        user,
+        `${name}.${org}@test`,
+        name[0]!.toUpperCase() + name.slice(1),
+      ]);
+      await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
+        org,
+        orgUserId,
+        user,
+      ]);
+    }
+    await contentItem(course, "course");
+    await pool.query(
+      "insert into courses (org_id, id, title, slug, status) values ($1, $2, 'Wheel Throwing', $2, 'published')",
+      [org, course],
+    );
+    await contentItem(download, "download");
+    await pool.query(
+      "insert into downloads (org_id, id, title, slug) values ($1, $2, 'Glaze Recipes', $2)",
+      [org, download],
+    );
+    await contentItem(event, "event");
+    await pool.query(
+      `insert into events (org_id, id, title, starts_at, ends_at, time_zone, status)
+       values ($1, $2, 'Open Studio Night', now(), now() + interval '2 hours', 'UTC', 'canceled')`,
+      [org, event],
+    );
+    await contentItem(community, "community");
+    await pool.query(
+      "insert into communities (org_id, id, title, slug) values ($1, $2, 'Potters Circle', $2)",
+      [org, community],
+    );
+    await pool.query("insert into bundles (org_id, id, name) values ($1, $2, 'Studio Pass')", [
+      org,
+      bundle,
+    ]);
+    await pool.query(
+      "insert into modules (org_id, id, course_id, title, seq) values ($1, $2, $3, 'Basics', 1)",
+      [org, module, course],
+    );
+    for (const [i, lesson] of lessons.entries()) {
+      await pool.query(
+        "insert into activities (org_id, id, module_id, course_id, seq) values ($1, $2, $3, $4, $5)",
+        [org, lesson, module, course, i + 1],
+      );
+    }
+    for (const [i, space] of Object.values(spaces).entries()) {
+      await pool.query(
+        "insert into spaces (org_id, id, community_id, name, seq) values ($1, $2, $3, $4, $5)",
+        [org, space, community, `Space ${i + 1}`, i + 1],
+      );
+    }
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  describe("revoke date", () => {
+    it("sets the revoke date on revoke and clears it when the grant is given again", async () => {
+      const granted = await entitlementsRepo.insert(org, {
+        orgUserId: people.sophie,
+        contentId: download,
+        bundleId: null,
+        expiresAt: null,
+        source: "manual",
+      });
+      expect(granted.revokedAt).toBeNull();
+      const before = Date.now();
+      const revoked = await entitlementsRepo.revoke(org, granted.id);
+      expect(revoked?.status).toBe("revoked");
+      expect(revoked?.revokedAt?.getTime()).toBeGreaterThanOrEqual(before - 1000);
+      const regranted = await entitlementsRepo.insert(org, {
+        orgUserId: people.sophie,
+        contentId: download,
+        bundleId: null,
+        expiresAt: null,
+        source: "manual",
+      });
+      expect(regranted.id).toBe(granted.id);
+      expect(regranted.status).toBe("active");
+      expect(regranted.revokedAt).toBeNull();
+    });
+
+    it("backfills the revoke date of existing revoked grants from when the row last changed", async () => {
+      const migration = readFileSync(
+        new URL("../../drizzle/0026_entitlement_revoked_at.sql", import.meta.url),
+        "utf8",
+      );
+      const backfill = migration
+        .split("--> statement-breakpoint")
+        .map((statement) => statement.trim())
+        .find((statement) => statement.startsWith("UPDATE"));
+      expect(backfill).toBeDefined();
+      const revokedId = genId("entitlement");
+      const activeId = genId("entitlement");
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await client.query(
+          `insert into entitlements (org_id, id, org_user_id, content_id, status, source, updated_at)
+           values ($1, $2, $3, $4, 'revoked', 'manual', '2026-04-02T10:00:00Z'),
+                  ($1, $5, $6, $4, 'active', 'manual', '2026-04-03T10:00:00Z')`,
+          [org, revokedId, people.emma, event, activeId, people.sophie],
+        );
+        await client.query(backfill!);
+        const { rows } = await client.query<{ id: string; revoked_at: Date | null }>(
+          "select id, revoked_at from entitlements where org_id = $1 and id = any($2)",
+          [org, [revokedId, activeId]],
+        );
+        const byId = new Map(rows.map((row) => [row.id, row.revoked_at]));
+        expect(byId.get(revokedId)?.toISOString()).toBe("2026-04-02T10:00:00.000Z");
+        expect(byId.get(activeId)).toBeNull();
+      } finally {
+        await client.query("rollback");
+        client.release();
+      }
+    });
+  });
+
+  describe("space links", () => {
+    it("carry the type and title of what they link to", async () => {
+      await content.addSpaceLink(org, spaces.quiet, course);
+      const detail = await content.addSpaceLink(org, spaces.quiet, download);
+      expect(detail.links.map((link) => [link.contentId, link.type, link.title])).toEqual([
+        [course, "course", "Wheel Throwing"],
+        [download, "download", "Glaze Recipes"],
+      ]);
+      const read = await content.findSpace(org, spaces.quiet);
+      expect(read?.links.map((link) => link.title)).toEqual(["Wheel Throwing", "Glaze Recipes"]);
+    });
+  });
+});

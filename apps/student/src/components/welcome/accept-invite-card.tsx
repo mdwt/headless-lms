@@ -5,7 +5,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { authClient, signOut } from "@/lib/auth/client";
+import { signOut } from "@/lib/auth/client";
 import { acceptInvite } from "@/app/welcome/actions";
 import { useRouter } from "next/navigation";
 
@@ -36,8 +36,6 @@ export function AcceptInviteCard({
         setError(failure.error);
         return;
       }
-      // The cached session predates the org the accept just stamped.
-      await authClient.getSession({ query: { disableCookieCache: true } });
       router.replace("/");
     });
   }
@@ -75,7 +73,7 @@ export function AcceptInviteCard({
 
       <button
         type="button"
-        onClick={() => void signOut()}
+        onClick={() => void signOut().then(() => router.refresh())}
         className="text-center text-sm text-ink-3 underline-offset-4 hover:text-ink hover:underline"
       >
         Use a different account

@@ -73,10 +73,10 @@ export function ImagePreview() {
       >
         {!prevDisabled && !nextDisabled && (
           <div className="flex rounded-sm bg-black/70">
-            <Button {...prevProps} disabled={prevDisabled}>
+            <Button {...prevProps} aria-label="Previous" disabled={prevDisabled}>
               <ArrowLeftIcon className="size-5" />
             </Button>
-            <Button {...nextProps} disabled={nextDisabled}>
+            <Button {...nextProps} aria-label="Next" disabled={nextDisabled}>
               <ArrowRightIcon className="size-5" />
             </Button>
           </div>

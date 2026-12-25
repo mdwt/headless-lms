@@ -2,16 +2,42 @@
 // The closed EmailTemplateId union is the guarantee that templates exist: a
 // TemplateRenderer implementation must answer every member or fail typecheck.
 import type { ContentType } from './schemas/content.js';
-import type { Hosts } from './schemas/organizations.js';
 
 /** Branding threaded into every template. */
-export interface TemplateContext {
+export interface EmailBranding {
   /** Product or organization name shown in the email. */
   brandName: string;
   /** Origin links resolve against (e.g. the admin app URL). */
   baseUrl: string;
-  /** The organization's course app and community app origins; null for an email sent outside an organization. */
-  hosts: Hosts | null;
+}
+
+export interface TemplateOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  metadata: Record<string, string>;
+}
+
+export interface TemplateApp {
+  id: string;
+  name: string;
+  slug: string;
+  domain: string;
+}
+
+export interface TemplateRecipient {
+  email: string;
+  id: string | null;
+  firstName: string | null;
+  lastName: string | null;
+}
+
+export interface TemplateContext extends EmailBranding {
+  organization: TemplateOrganization | null;
+  courseApp: TemplateApp | null;
+  communityApp: TemplateApp | null;
+  requestedApp: TemplateApp | null;
+  recipient: TemplateRecipient;
 }
 
 /** A fully rendered email, ready for an EmailSender. */
@@ -32,11 +58,10 @@ export interface EventEmailParams {
 /** Template id → params. Adding an email = adding a row here. */
 export interface EmailTemplateParams {
   magicLink: { url: string };
-  studentInvite: { inviteUrl: string; studentName: string };
+  studentInvite: { inviteUrl: string; studentName: string | null };
   memberInvite: { inviteUrl: string; inviterName: string; role: string };
   passwordReset: { resetUrl: string };
   passwordChanged: Record<string, never>;
-  emailVerification: { verifyUrl: string };
   accessGranted: { contentTitle: string; contentId: string; contentType: ContentType | 'bundle' };
   accessRevoked: { contentTitle: string };
   courseCompleted: { courseTitle: string };
@@ -82,7 +107,13 @@ export interface EmailTemplateParams {
   yourCommentWasRemoved: { postTitle: string; postId: string; communityId: string };
   requestApproved: { spaceName: string; spaceId: string; communityId: string };
   requestDeclined: { spaceName: string; communityId: string };
-  invitedToSpace: { spaceName: string; inviterName: string; spaceId: string; communityId: string };
+  invitedToSpace: {
+    communityName: string;
+    spaceName: string;
+    inviterName: string;
+    spaceId: string;
+    communityId: string;
+  };
   messageRequest: { senderName: string; excerpt: string; chatId: string; communityId: string };
   newMessage: {
     senderName: string;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,11 +13,11 @@ import { SettingsSection, SettingsSurface } from "@/components/forms/settings-se
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError } from "@/lib/api/http";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetWhen } from "@/lib/use-reset-form";
 import type { Download } from "@/lib/api/types";
 
-import { confirmAssetAction, requestUploadAction } from "../../../media/actions";
-import { putToStorage } from "../../../media/upload-to-storage";
+import { useUploads } from "../../../media/library-session-provider";
 import { updateDownloadAction } from "../../actions";
 
 const schema = z.object({
@@ -48,24 +48,32 @@ export function DownloadDetailsForm({ download }: { download: Download }) {
     },
   });
 
-  // Re-sync when the server sends a fresh download (after a save revalidates).
-  useEffect(() => {
-    reset({
+  useResetWhen(
+    reset,
+    () => ({
       title: download.title,
       category: download.category,
       description: download.description,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [download.id, download.title, download.category, download.description]);
+    }),
+    download.id,
+    download.title,
+    download.category,
+    download.description,
+  );
 
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateDownloadAction(download.id, values);
+        const saved = await updateDownloadAction(download.id, values);
+        if (isRefusal(saved)) {
+          toast.error("Couldn't Save", { description: saved.refused });
+          return;
+        }
         toast.success("Changes saved");
         router.refresh();
-      } catch (err) {
-        toast.error("Couldn't Save", { description: (err as Error).message });
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Couldn't Save", { description: UNREACHABLE });
       }
     });
   }
@@ -120,6 +128,7 @@ function ThumbnailField({
   url: string | null;
 }) {
   const router = useRouter();
+  const { uploadAndAttach } = useUploads();
   const [uploading, setUploading] = useState(false);
   // The download's thumbnail URL is stable across replacements, so a fresh
   // upload previews through its own asset URL instead.
@@ -130,22 +139,19 @@ function ThumbnailField({
   async function onFileSelected(file: File) {
     setUploading(true);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
+      await uploadAndAttach(file, {
         contentId: downloadId,
-      });
-      await putToStorage(ticket.uploadUrl, ticket.headers ?? {}, file);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      // Thumbnail-only patch: omit every other field so a concurrent edit to
-      // the title/category/description elsewhere isn't clobbered.
-      await updateDownloadAction(downloadId, { thumbnailAssetId: ticket.asset.id });
-      setUploadedUrl(asset.url);
-      toast.success("Thumbnail updated");
-      router.refresh();
-    } catch (e) {
-      toast.error("Couldn't update thumbnail", {
-        description: e instanceof ApiError ? e.message : (e as Error).message,
+        field: `thumbnail-${downloadId}`,
+        aim: "set as the download's thumbnail",
+        done: "Thumbnail updated",
+        failed: "Couldn't update thumbnail",
+        attach: async (asset) => {
+          const saved = await updateDownloadAction(downloadId, { thumbnailAssetId: asset.id });
+          if (isRefusal(saved)) return saved;
+          setUploadedUrl(asset.url);
+          router.refresh();
+          return null;
+        },
       });
     } finally {
       setUploading(false);

@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
+  check,
+  index,
   jsonb,
   pgTable,
   text,
@@ -9,6 +12,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type {
+  App,
   Invite,
   Organization,
   OrganizationMetadata,
@@ -26,7 +30,7 @@ export const organizations = pgTable("organizations", {
   externalId: text("external_id").unique(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
-  ownerId: text("owner_id")
+  createdBy: text("created_by")
     .notNull()
     .references(() => users.id),
   metadata: jsonb("metadata").$type<OrganizationMetadata>().notNull().default({}),
@@ -43,7 +47,7 @@ export const orgUsers = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("orgUser")),
@@ -65,6 +69,7 @@ export const orgUsers = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
     userUq: unique().on(t.orgId, t.userId),
+    userIdx: index("org_users_user_idx").on(t.userId),
   }),
 );
 
@@ -73,11 +78,13 @@ export const invites = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("invite")),
     email: text("email").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     roleKey: text("role").notNull().default("member"),
     status: text("status", {
       enum: ["pending", "accepted", "rejected", "canceled"],
@@ -102,6 +109,36 @@ export const invites = pgTable(
   }),
 );
 
+export const apps = pgTable(
+  "apps",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    id: text("id")
+      .notNull()
+      .$defaultFn(() => genId("app")),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    domain: text("domain").notNull(),
+    courses: boolean("courses").notNull(),
+    community: boolean("community").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.orgId, t.id] }),
+    slugUq: unique("apps_org_slug_uq").on(t.orgId, t.slug),
+    domainUq: unique("apps_domain_uq").on(t.domain),
+    coursesUq: uniqueIndex("apps_courses_uq")
+      .on(t.orgId)
+      .where(sql`${t.courses}`),
+    communityUq: uniqueIndex("apps_community_uq")
+      .on(t.orgId)
+      .where(sql`${t.community}`),
+    serves: check("apps_serves_ck", sql`${t.courses} or ${t.community}`),
+  }),
+);
+
+type _AppsDrift = Expect<NoDrift<typeof apps.$inferSelect, App>>;
 type _OrganizationsDrift = Expect<NoDrift<typeof organizations.$inferSelect, Organization>>;
 type _OrgUsersDrift = Expect<NoDrift<typeof orgUsers.$inferSelect, OrgUser>>;
 type _InvitesDrift = Expect<NoDrift<typeof invites.$inferSelect, Invite>>;

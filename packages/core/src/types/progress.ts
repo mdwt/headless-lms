@@ -1,4 +1,12 @@
 export type {
+  ActivityProgress,
+  ActivityProgressStatus,
+  CourseActivityEngagement,
+  CourseAnalytics,
+  CourseProgress,
+  PersonCourseProgress,
+  PersonProgress,
+  ProgressMedia,
   ProgressRecord,
   ProgressRecordInput,
   ProgressReportItem,

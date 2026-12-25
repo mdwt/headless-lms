@@ -1,26 +1,28 @@
-// organizations context — public surface.
 export { OrganizationServiceImpl } from './service.js';
 export type { OrganizationServiceParams, InviteUrls } from './service.js';
 export { OrgNotificationCategories } from './notification-categories.js';
-export { OrgHostSettings } from './hosts.js';
-export type { OrgHostIndex, OrgHostSettingsParams } from './hosts.js';
+export { OrgApps, servesCommunity } from './apps.js';
 export { NotificationCatalog } from './notification-catalog.js';
 export type {
   NotificationCatalogParams,
   NotificationCatalogService,
 } from './notification-catalog.js';
 export { organizationEvents } from './events.js';
+export { ORGANIZATION_SETTINGS_NAMESPACE } from './settings.js';
+export { organizationsQueryAccess } from './queries.js';
+export type { OrganizationsQueries, RolesScope } from './queries.js';
+export { orgRoleSet } from './role-set.js';
+export type { OrgRoleSet } from './role-set.js';
 export { actorWith } from './testing.js';
 export type { ActorShape } from './testing.js';
 
 export type {
   OrganizationService,
-  MembersRepository,
-  TeamRow,
+  OrgUsersQuery,
+  ContentItemReader,
   OrgAdmin,
   ApiKeys,
   Accounts,
-  ApiKeyRole,
   StoredApiKey,
   NewApiKey,
   CallerLimit,
@@ -28,6 +30,10 @@ export type {
   PlatformOrganization,
   PlatformOrganizationDetails,
   PlatformOrganizationInput,
+  UpdatePlatformOrganizationInput,
+  PlatformAccountInOrganization,
+  PlatformAccountInOrganizationInput,
+  PersonInOrganization,
   GrantReader,
   TransferOwnershipInput,
   CreateApiKeyInput,
@@ -36,26 +42,24 @@ export type {
   AuthHeaders,
   AuthOrganization,
   OrganizationsRepository,
-  RolesRepository,
   ActorFacts,
   CallerFacts,
+  CallerLookup,
   ResolvedCaller,
+  SessionCaller,
   NewOrganizationRow,
   NewInviteRow,
+  Invitee,
   CreatedInvite,
+  AppAt,
+  AppLookup,
+  LinkDomain,
 } from './ports.js';
 export type { Organization, OrganizationMetadata, OrgUser, Invite } from './model.js';
 export { InviteError, OrganizationRuleError } from './members.js';
 export type {
-  AssignmentView,
   CreateRoleInput,
   InviteDetails,
-  ItemRole,
-  Member,
-  MemberStatus,
-  MembersQuery,
-  Page,
-  RoleView,
   UpdateRoleInput,
   ViewerPermissions,
 } from './members.js';

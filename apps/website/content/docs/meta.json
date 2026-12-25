@@ -3,21 +3,25 @@
   "pages": [
     "---Getting started---",
     "index",
-    "self-hosting",
-    "---Concepts---",
+    "quick-start",
+    "---Self-hosting---",
+    "...self-hosting",
+    "---How it works---",
     "architecture",
     "project-structure",
+    "---Build on it---",
+    "building-a-frontend",
     "api-reference",
     "api-keys",
     "webhooks",
-    "building-a-frontend",
+    "---Extend it---",
+    "adapters/index",
+    "...plugins",
     "editor",
     "---AI assistants---",
     "...mcp",
-    "---Adapters---",
-    "...adapters",
-    "---Plugins---",
-    "...plugins",
-    "api"
+    "api",
+    "---Releases---",
+    "[Changelog](/docs/changelog)"
   ]
 }

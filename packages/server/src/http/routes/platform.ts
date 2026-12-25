@@ -10,9 +10,11 @@ import {
   PlatformOrganizationQuery,
   PlatformOrgIdParam,
   refusals,
+  UpdatePlatformOrganization,
 } from '../schemas/index.js';
 
 export async function platformRoutes(app: FastifyInstance, container: Container): Promise<void> {
+  app.addHook('onRequest', app.requirePlatform);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const tags = ['Platform'];
   const organizations = container.organizations;
@@ -20,12 +22,11 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
   r.route({
     method: 'POST',
     url: '/api/platform/organizations',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'createPlatformOrganization',
       tags,
       summary: 'Create an organization and its first API key',
-      description: `Requires the platform key as \`Authorization: Bearer <platform key>\`. Creates the organization, owned by the platform account, with its metadata, and an API key for the platform account with the Owner role and no expiry. The key is returned once. 409 when the slug is in use.`,
+      description: `Requires the platform key as \`Authorization: Bearer <platform key>\`. Creates the organization, owned by the platform account, with its metadata and how the platform account appears in it: the name shown wherever the platform account is named in the organization, and the address its emails about the organization go to. Also creates an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with \`POST /api/apps\` and the returned key. 409 when the slug is in use.`,
       body: CreatePlatformOrganization,
       response: { 201: PlatformOrganization, ...refusals(400, 409) },
     },
@@ -33,8 +34,12 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
       const created = await organizations.createPlatformOrganization(req.body);
       return reply.code(201).send({
         organization: {
-          ...created.organization,
-          createdAt: created.organization.createdAt.toISOString(),
+          id: created.organization.id,
+          name: created.organization.name,
+          slug: created.organization.slug,
+          createdAt: created.organization.createdAt,
+          metadata: created.organization.metadata,
+          platformAccount: created.organization.platformAccount,
         },
         apiKey: created.apiKey,
       });
@@ -44,7 +49,6 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
   r.route({
     method: 'GET',
     url: '/api/platform/organizations',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'getPlatformOrganization',
       tags,
@@ -55,14 +59,45 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
     },
     handler: async (req) => {
       const org = await organizations.getPlatformOrganization(req.query.slug);
-      return { ...org, createdAt: org.createdAt.toISOString() };
+      return {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        createdAt: org.createdAt,
+        metadata: org.metadata,
+        platformAccount: org.platformAccount,
+      };
+    },
+  });
+
+  r.route({
+    method: 'PATCH',
+    url: '/api/platform/organizations/:orgId',
+    schema: {
+      operationId: 'updatePlatformOrganization',
+      tags,
+      summary: 'Change how the platform account appears in an organization',
+      description: `Requires the platform key as \`Authorization: Bearer <platform key>\`. Sets the name the platform account is shown under in the organization and the address its emails about the organization go to, and returns the organization. 404 when the organization was not created with the platform key.`,
+      params: PlatformOrgIdParam,
+      body: UpdatePlatformOrganization,
+      response: { 200: PlatformOrganizationDetails, ...refusals(400, 404) },
+    },
+    handler: async (req) => {
+      const org = await organizations.updatePlatformOrganization(req.params.orgId, req.body);
+      return {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        createdAt: org.createdAt,
+        metadata: org.metadata,
+        platformAccount: org.platformAccount,
+      };
     },
   });
 
   r.route({
     method: 'POST',
     url: '/api/platform/organizations/:orgId/api-keys',
-    preHandler: app.requirePlatform,
     schema: {
       operationId: 'createPlatformApiKey',
       tags,

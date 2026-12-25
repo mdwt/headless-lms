@@ -1,15 +1,56 @@
 ---
 title: Resend
-description: Send transactional email through Resend with the email-resend adapter.
+metaTitle: Send Headless LMS transactional email through Resend
+description: Connect Headless LMS to Resend so that sign-in links, invites and notifications are sent from an address on your own domain.
 ---
 
-`@headless-lms/adapter-email-resend` implements the `EmailSender` port with [Resend](https://resend.com). The server hands it fully rendered emails (subject, HTML, plain text) — rendering is the [templates adapter's](/docs/adapters/email/react-email) job.
+[Resend](https://resend.com) is a service that delivers email for applications. Headless LMS writes each email, such as a sign-in link, an invite or a notification, and hands it to Resend, which gets it to the recipient's inbox.
 
-## Setup
+To use it you need a Resend account and a domain you can prove is yours, so that your emails come from your own address. The API that comes with the repository is already set up for Resend, which means that connecting it comes down to two settings.
 
-1. Create a [Resend](https://resend.com) account and an API key.
-2. Verify your sending domain in Resend so you can send from your own address.
-3. Set the environment variables and inject the adapter.
+When you've finished this page, your installation sends its emails through your Resend account, from your address. If you're still deciding between providers, [Choose an email provider](/docs/self-hosting/email) compares them. What the emails say and look like is covered by [Email templates](/docs/adapters/email/react-email).
+
+## What you need
+
+You need a [Resend](https://resend.com) account, and access to the DNS records of the domain you want to send from, because Resend asks you to add records there to verify the domain.
+
+You also need an installation of Headless LMS that you can restart, because the API reads its email settings when it starts.
+
+## Set up Resend
+
+There are two things to do in Resend before Headless LMS can send.
+
+First, create an API key in your Resend account. An API key is a secret that lets Headless LMS send through your account, so keep it out of your code and out of version control.
+
+Second, verify your sending domain in Resend. Until you do, you can't send from your own address. Resend gives every account the address `onboarding@resend.dev` for testing, but it only delivers to the address of the Resend account's owner, so it is no use for real members.
+
+## Environment variables
+
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. Two of them connect the repository's API to Resend: the API key, and the address your emails come from.
+
+```bash title=".env"
+RESEND_API_KEY=<your API key>
+EMAIL_FROM=Acme LMS <noreply@acme.com>
+```
+
+| Variable         | Required | Maps to  | Notes                                                                                                                                                                                                                          |
+| ---------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RESEND_API_KEY` | yes      | `apiKey` | When it is empty, the API has no way to send, and every send fails with an error.                                                                                                                                              |
+| `EMAIL_FROM`     | no       | `from`   | For example `Acme LMS <noreply@acme.com>`, on a domain you verified in Resend. Defaults to `onboarding@resend.dev`. An email for an organization keeps this address and uses the organization's name as the From display name. |
+
+The "Maps to" column names the option of the adapter that each variable fills, which matters only if you wire the adapter yourself.
+
+Restart the API after you set them. One more variable can get in the way: when `EMAIL_SINK_DIR` is set, the repository's API writes every email to that folder as files and sends nothing, whether `RESEND_API_KEY` is set or not. It is meant for development, so make sure it is not set on an installation that should send. [Choose an email provider](/docs/self-hosting/email#read-emails-without-sending-them-for-development) explains it.
+
+## Check that it works
+
+Ask for an email that Headless LMS sends on request. The quickest is a password reset for your own account from the admin app's sign-in screen, or a sign-in link from the student app. The email should arrive from the address in `EMAIL_FROM`.
+
+If nothing arrives, read the API's log. `email send failed: no transport configured` means that the API started without `RESEND_API_KEY`. An error that contains `resend responded` and a status means that Resend refused the email, and the reason Resend gave follows it.
+
+## Your own installation
+
+A project you made with `npm create headless-lms` starts without an email provider. To add Resend, install the `@headless-lms/adapter-email-resend` package and pass the adapter to `createContainer` in the `email` slot of your entry file:
 
 ```ts title="main.ts"
 import { ResendEmailAdapter } from "@headless-lms/adapter-email-resend";
@@ -24,17 +65,16 @@ const container = await createContainer(config, {
 });
 ```
 
-The adapter reads no environment itself — your installation parses env into a `ResendEmailConfig` and constructs it. In the reference installation, an unset `RESEND_API_KEY` means no adapter is injected and email sends fail loudly instead of silently dropping.
+The adapter reads no environment variables itself. Your code reads them and builds the adapter's options, a `ResendEmailConfig` with `apiKey` and `from`, so the variable names in your own project are yours to choose.
 
-## Environment variables
+A new project has no templates either, and without them no email can be written. Add the templates in the `templates` slot at the same time, as [Email templates](/docs/adapters/email/react-email#your-own-installation) shows.
 
-These are the variables the reference installation (`apps/api`) maps to the adapter's config:
+## How it sends
 
-| Variable         | Required | Maps to  | Notes                                                                                                 |
-| ---------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `RESEND_API_KEY` | yes      | `apiKey` | Unset → no adapter injected; sends fail loudly.                                                       |
-| `EMAIL_FROM`     | no       | `from`   | e.g. `Acme LMS <noreply@acme.com>`, on a verified Resend domain. Defaults to `onboarding@resend.dev`. |
+Headless LMS hands the adapter an email that is already complete: a recipient, a subject, a plain text version and usually an HTML version. Writing the email from a template happens before that and is not Resend's job. The adapter passes the email to Resend's API with your key.
+
+When Resend answers with an error, sending fails with the status and Resend's message. What happens next depends on the kind of error. An answer that says the request itself is wrong, which is any status from 400 to 499 except 408 and 429, counts as a refusal that trying again won't change. For a notification email, the delivery is then marked as failed at once. Any other failure, such as a 429 because you're sending too fast or a problem on Resend's side, is an ordinary error, and a notification email is tried again by your [workflow provider](/docs/self-hosting/workflows).
 
 ## Using a different provider
 
-Implement the `EmailSender` port from `@headless-lms/core/types` — a single `send(message)` method — and pass your implementation in the `email` slot instead.
+Resend is not required. The `email` slot takes anything that implements the `EmailSender` port from `@headless-lms/core/types`, which is a single `send(message)` method. Write your own implementation and pass it in the `email` slot in place of the Resend adapter. [Adapters](/docs/adapters) has more on writing one.

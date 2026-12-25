@@ -33,7 +33,7 @@ import type {
   ChatUser,
   Comment,
   CommentReaction,
-  CommentReport,
+  CommentFlag,
   DigestRun,
   Mention,
   Message,
@@ -57,13 +57,13 @@ export const posts = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("post")),
     communityId: text("community_id").notNull(),
     spaceId: text("space_id").notNull(),
-    orgUserId: text("org_user_id").notNull(),
+    orgUserId: text("org_user_id"),
     topicId: text("topic_id"),
     title: text("title").notNull(),
     body: text("body").notNull(),
@@ -95,7 +95,7 @@ export const posts = pgTable(
     authorFk: foreignKey({
       columns: [t.orgId, t.orgUserId],
       foreignColumns: [orgUsers.orgId, orgUsers.id],
-    }),
+    }).onDelete("set null"),
     topicFk: foreignKey({
       columns: [t.orgId, t.spaceId, t.topicId],
       foreignColumns: [spaceTopics.orgId, spaceTopics.spaceId, spaceTopics.id],
@@ -135,7 +135,7 @@ export const postReactions = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     postId: text("post_id").notNull(),
     orgUserId: text("org_user_id").notNull(),
     emoji: text("emoji").notNull(),
@@ -163,7 +163,7 @@ export const postBookmarks = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     postId: text("post_id").notNull(),
     orgUserId: text("org_user_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -191,7 +191,7 @@ export const postFlags = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("postFlag")),
@@ -209,7 +209,9 @@ export const postFlags = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
-    reporterUq: unique().on(t.orgId, t.postId, t.orgUserId),
+    openReporterUq: uniqueIndex("post_flags_open_reporter_uq")
+      .on(t.orgId, t.postId, t.orgUserId)
+      .where(sql`${t.resolvedAt} is null`),
     postFk: foreignKey({
       columns: [t.orgId, t.postId],
       foreignColumns: [posts.orgId, posts.id],
@@ -231,7 +233,7 @@ export const comments = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("comment")),
@@ -239,12 +241,13 @@ export const comments = pgTable(
     postId: text("post_id"),
     communityId: text("community_id"),
     parentId: text("parent_id"),
-    orgUserId: text("org_user_id").notNull(),
+    orgUserId: text("org_user_id"),
     body: text("body").notNull(),
     status: text("status", { enum: ["pending", "published", "removed"] })
       .notNull()
       .default("published"),
     removedBy: text("removed_by"),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -268,7 +271,7 @@ export const comments = pgTable(
     authorFk: foreignKey({
       columns: [t.orgId, t.orgUserId],
       foreignColumns: [orgUsers.orgId, orgUsers.id],
-    }),
+    }).onDelete("set null"),
     // SET NULL is narrowed to the nullable column in 0009_community_indexes.sql; drizzle cannot express it.
     removedByFk: foreignKey({
       columns: [t.orgId, t.removedBy],
@@ -300,7 +303,7 @@ export const commentReactions = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     commentId: text("comment_id").notNull(),
     orgUserId: text("org_user_id").notNull(),
     emoji: text("emoji").notNull(),
@@ -328,7 +331,7 @@ export const commentFlags = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("commentReport")),
@@ -346,7 +349,9 @@ export const commentFlags = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
-    reporterUq: unique().on(t.orgId, t.commentId, t.orgUserId),
+    openReporterUq: uniqueIndex("comment_flags_open_reporter_uq")
+      .on(t.orgId, t.commentId, t.orgUserId)
+      .where(sql`${t.resolvedAt} is null`),
     commentFk: foreignKey({
       columns: [t.orgId, t.commentId],
       foreignColumns: [comments.orgId, comments.id],
@@ -368,7 +373,7 @@ export const chats = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("chat")),
@@ -411,7 +416,7 @@ export const chatUsers = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     communityId: text("community_id").notNull(),
     chatId: text("chat_id").notNull(),
     orgUserId: text("org_user_id").notNull(),
@@ -443,13 +448,13 @@ export const messages = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("message")),
     communityId: text("community_id").notNull(),
     chatId: text("chat_id").notNull(),
-    orgUserId: text("org_user_id").notNull(),
+    orgUserId: text("org_user_id"),
     body: text("body").notNull(),
     replyToId: text("reply_to_id"),
     clientId: uuid("client_id"),
@@ -471,7 +476,7 @@ export const messages = pgTable(
     authorFk: foreignKey({
       columns: [t.orgId, t.orgUserId],
       foreignColumns: [orgUsers.orgId, orgUsers.id],
-    }),
+    }).onDelete("set null"),
     replyFk: foreignKey({
       columns: [t.orgId, t.replyToId],
       foreignColumns: [t.orgId, t.id],
@@ -487,7 +492,7 @@ export const messageAttachments = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     communityId: text("community_id").notNull(),
     messageId: text("message_id").notNull(),
     assetId: text("asset_id").notNull(),
@@ -517,7 +522,7 @@ export const messageReactions = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     communityId: text("community_id").notNull(),
     messageId: text("message_id").notNull(),
     orgUserId: text("org_user_id").notNull(),
@@ -546,7 +551,7 @@ export const messageFlags = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("messageFlag")),
@@ -565,7 +570,9 @@ export const messageFlags = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
-    reporterUq: unique().on(t.orgId, t.messageId, t.orgUserId),
+    openReporterUq: uniqueIndex("message_flags_open_reporter_uq")
+      .on(t.orgId, t.messageId, t.orgUserId)
+      .where(sql`${t.resolvedAt} is null`),
     messageFk: foreignKey({
       columns: [t.orgId, t.messageId, t.communityId],
       foreignColumns: [messages.orgId, messages.id, messages.communityId],
@@ -587,7 +594,7 @@ export const blockedUsers = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     communityId: text("community_id").notNull(),
     blockerOrgUserId: text("blocker_org_user_id").notNull(),
     blockedOrgUserId: text("blocked_org_user_id").notNull(),
@@ -680,7 +687,7 @@ type _CommentsDrift = Expect<NoDrift<typeof comments.$inferSelect, Comment>>;
 type _CommentReactionsDrift = Expect<
   NoDrift<typeof commentReactions.$inferSelect, CommentReaction>
 >;
-type _CommentFlagsDrift = Expect<NoDrift<typeof commentFlags.$inferSelect, CommentReport>>;
+type _CommentFlagsDrift = Expect<NoDrift<typeof commentFlags.$inferSelect, CommentFlag>>;
 type _ChatsDrift = Expect<NoDrift<typeof chats.$inferSelect, Chat>>;
 type _ChatUsersDrift = Expect<NoDrift<typeof chatUsers.$inferSelect, ChatUser>>;
 type _MessagesDrift = Expect<NoDrift<typeof messages.$inferSelect, Message>>;

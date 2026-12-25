@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -7,8 +8,9 @@ import { toast } from "sonner";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
-import { confirmAssetAction, requestUploadAction } from "@/app/(dashboard)/media/actions";
-import { putToStorage } from "@/app/(dashboard)/media/upload-to-storage";
+import { showUploadRefusal } from "@/app/(dashboard)/media/upload-refusal";
+import { useUploads } from "@/app/(dashboard)/media/library-session-provider";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 
 import { updateCommunityAction } from "../../../../actions";
@@ -26,6 +28,7 @@ export function CommunityThumbnail({
     assetId && url ? { id: assetId, url } : null,
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const { uploadToLibrary } = useUploads();
   const [busy, setBusy] = useState<"upload" | "save" | null>(null);
   const [progress, setProgress] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -35,11 +38,19 @@ export function CommunityThumbnail({
     setPreview(next);
     setBusy("save");
     try {
-      await updateCommunityAction(communityId, { thumbnailAssetId: next?.id ?? null });
+      const saved = await updateCommunityAction(communityId, {
+        thumbnailAssetId: next?.id ?? null,
+      });
+      if (isRefusal(saved)) {
+        setPreview(rollback);
+        toast.error("Couldn't save", { description: saved.refused });
+        return;
+      }
       toast.success(next ? "Thumbnail updated" : "Thumbnail removed");
-    } catch (err) {
+    } catch (e) {
+      unstable_rethrow(e);
       setPreview(rollback);
-      toast.error("Couldn't save", { description: (err as Error).message });
+      toast.error("Couldn't save", { description: UNREACHABLE });
     } finally {
       setBusy(null);
     }
@@ -62,17 +73,22 @@ export function CommunityThumbnail({
     setBusy("upload");
     setProgress(0);
     try {
-      const ticket = await requestUploadAction({
-        filename: file.name,
-        contentType: file.type,
+      const asset = await uploadToLibrary(file, {
         contentId: communityId,
+        onProgress: setProgress,
       });
-      await putToStorage(ticket.uploadUrl, ticket.headers, file, setProgress);
-      const asset = await confirmAssetAction(ticket.asset.id);
-      if (!asset.url) throw new Error(`${file.name} has not finished uploading`);
+      if (isRefusal(asset) || !asset.url) {
+        showUploadRefusal(
+          isRefusal(asset) ? asset : { refused: `${file.name} has not finished uploading` },
+          `community-${communityId}`,
+        );
+        setBusy(null);
+        return;
+      }
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
-      toast.error("Upload failed", { description: (err as Error).message });
+      unstable_rethrow(err);
+      toast.error("Upload failed", { description: UNREACHABLE });
       setBusy(null);
     }
   }

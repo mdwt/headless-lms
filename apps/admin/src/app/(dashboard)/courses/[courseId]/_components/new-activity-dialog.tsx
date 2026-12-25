@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,9 +10,11 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
+import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { ActivitySettings } from "@/lib/api/types";
 
-import { saveActivityAction } from "../actions";
+import { createActivityAction } from "../actions";
 
 const schema = z.object({
   title: z
@@ -33,12 +36,10 @@ const FORM_ID = "new-activity-form";
 export function NewActivityDialog({
   open,
   onOpenChange,
-  courseId,
   moduleId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  courseId: string;
   moduleId: string;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -53,20 +54,21 @@ export function NewActivityDialog({
     defaultValues: { title: "" },
   });
 
-  // Clear the previous draft whenever the modal reopens.
-  useEffect(() => {
-    if (open) reset({ title: "" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  useResetOnOpen(open, undefined, reset, () => ({ title: "" }));
 
   function onValid(values: FormValues) {
     const settings: ActivitySettings = { title: values.title, published: false };
 
     startTransition(async () => {
       try {
-        await saveActivityAction(courseId, moduleId, { settings });
-      } catch (err) {
-        toast.error("Something went wrong", { description: (err as Error).message });
+        const modules = await createActivityAction(moduleId, settings);
+        if (isRefusal(modules)) {
+          toast.error("Something went wrong", { description: modules.refused });
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error("Something went wrong", { description: UNREACHABLE });
         return;
       }
       toast.success("Activity added");

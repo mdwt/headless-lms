@@ -59,8 +59,10 @@ export function useDataTable(opts?: { pageSize?: number; initialSort?: SortingSt
   );
 
   /**
-   * Atomically write a set of query params. `null` deletes; arrays are appended
-   * as repeated params; strings are set. Rebuilt from the current `searchParams`
+   * Atomically write a set of query params. `null` deletes; arrays are joined
+   * into one comma-separated value, never repeated params, because the Next
+   * router keys a page by its search params with repeated keys collapsed to
+   * the last one; strings are set. Rebuilt from the current `searchParams`
    * (so it always sees the freshest URL) and pushed with `router.replace` (no
    * history spam) without scrolling.
    */
@@ -70,8 +72,7 @@ export function useDataTable(opts?: { pageSize?: number; initialSort?: SortingSt
       for (const [key, value] of Object.entries(patch)) {
         sp.delete(key);
         if (value == null) continue;
-        if (Array.isArray(value)) for (const v of value) sp.append(key, v);
-        else sp.set(key, value);
+        sp.set(key, Array.isArray(value) ? value.join(",") : value);
       }
       const qs = sp.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });

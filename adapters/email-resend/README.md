@@ -18,4 +18,4 @@ const container = await createContainer(config, {
 | Variable         | Required | Maps to  | Notes                                                                                                 |
 | ---------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------- |
 | `RESEND_API_KEY` | yes      | `apiKey` | Unset → no adapter injected; email sends fail loudly.                                                 |
-| `EMAIL_FROM`     | no       | `from`   | e.g. `Acme LMS <noreply@acme.com>`, on a verified Resend domain. Defaults to `onboarding@resend.dev`. |
+| `EMAIL_FROM`     | no       | `from`   | e.g. `Acme LMS <noreply@acme.com>`, on a verified Resend domain. Defaults to `onboarding@resend.dev`. An email for an organization keeps this address and uses the organization's name as the From display name. |

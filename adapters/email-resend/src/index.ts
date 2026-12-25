@@ -1,6 +1,6 @@
 // Resend implementation of the EmailSender port.
 import type { EmailSender, EmailMessage, Logger } from "@headless-lms/core/types";
-import { EmailRejectedError } from "@headless-lms/core/shared/mailer";
+import { EmailRejectedError, emailFrom } from "@headless-lms/core/shared/mailer";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
@@ -29,7 +29,7 @@ export class ResendEmailAdapter implements EmailSender {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        from: this.config.from,
+        from: emailFrom(this.config.from, message.fromName),
         to: message.to,
         subject: message.subject,
         text: message.text,

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { AutomationsServiceImpl } from './service.js';
+import { sendEmailRefusal } from './actions.js';
 import { createHmac } from 'node:crypto';
 import {
   ActionFailedError,
@@ -14,7 +15,6 @@ import type { CreateAutomationInput } from './types.js';
 import type {
   AutomationDispatch,
   AutomationEngine,
-  AutomationRunsRepository,
   AutomationsRepository,
   AutomationsUnitOfWork,
   WebhookSender,
@@ -49,6 +49,7 @@ const ADMIN = actorWith({
     'access:read',
     'access:write',
     'progress:read',
+    'communities:moderate',
   ],
 });
 
@@ -61,6 +62,7 @@ const SAMPLE_ENTITLEMENT: Entitlement = {
   status: 'active',
   grantedAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
+  revokedAt: null,
   source: 'manual',
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-01T00:00:00Z'),
@@ -151,25 +153,27 @@ function fakeRepo(over?: Partial<AutomationsRepository>): AutomationsRepository 
     update: vi.fn().mockResolvedValue(AUTOMATION),
     delete: vi.fn().mockResolvedValue(AUTOMATION),
     findById: vi.fn().mockResolvedValue(AUTOMATION),
-    listByOrg: vi.fn().mockResolvedValue([AUTOMATION]),
     listByTrigger: vi.fn().mockResolvedValue([AUTOMATION]),
     listSchedules: vi.fn().mockResolvedValue([]),
-    ...over,
-  };
-}
-
-function fakeRunsRepo(over?: Partial<AutomationRunsRepository>): AutomationRunsRepository {
-  return {
-    insert: vi.fn().mockResolvedValue(RUN),
-    findById: vi.fn().mockResolvedValue(RUN),
-    restart: vi.fn().mockResolvedValue(RUN),
-    recordOutcome: vi.fn().mockResolvedValue({
+    insertRun: vi.fn().mockResolvedValue(RUN),
+    findRunById: vi.fn().mockResolvedValue(RUN),
+    restartRun: vi.fn().mockResolvedValue(RUN),
+    recordRunOutcome: vi.fn().mockResolvedValue({
       ...RUN,
       status: 'completed',
       finishedAt: new Date('2026-01-02T00:00:05Z'),
     }),
-    list: vi.fn().mockResolvedValue({ rows: [RUN], total: 1, page: 1, pageSize: 20 }),
     recentRecipients: vi.fn().mockResolvedValue([]),
+    insertNotifications: vi.fn().mockResolvedValue(undefined),
+    pendingDeliveriesForEvent: vi.fn().mockResolvedValue([]),
+    findDelivery: vi.fn().mockResolvedValue(null),
+    markDeliverySent: vi.fn().mockResolvedValue(undefined),
+    recordDeliveryError: vi.fn().mockResolvedValue(undefined),
+    markDeliveryFailed: vi.fn().mockResolvedValue(undefined),
+    markRead: vi.fn().mockResolvedValue(true),
+    markAllRead: vi.fn().mockResolvedValue(0),
+    unreadSubjectIds: vi.fn().mockResolvedValue([]),
+    markReadAbout: vi.fn().mockResolvedValue(0),
     ...over,
   };
 }
@@ -218,18 +222,14 @@ function fakeWebhooks(status = 200): WebhookSender {
 
 /** Pass-through unit of work: runs the callback with the fake repos as the
  *  tx-bound scope plus a capturing outbox appender. */
-function fakeUow(
-  repo: AutomationsRepository,
-  runsRepo: AutomationRunsRepository,
-  credentials: CredentialStore,
-) {
+function fakeUow(repo: AutomationsRepository, credentials: CredentialStore) {
   const appended: NewDomainEvent[] = [];
   const append = vi.fn(async (events: NewDomainEvent[]) => {
     appended.push(...events);
   });
   const outbox: OutboxAppender = { append };
   const uow: AutomationsUnitOfWork = {
-    run: (fn) => fn({ automations: repo, runs: runsRepo, credentials, outbox }),
+    run: (fn) => fn({ automations: repo, credentials, outbox }),
   };
   return { uow, append, appended };
 }
@@ -244,7 +244,6 @@ function fakeLookups(over?: Partial<MailerLookups>): MailerLookups {
 
 function build(
   repo = fakeRepo(),
-  runsRepo = fakeRunsRepo(),
   engine = fakeEngine(),
   mailer = fakeMailer(),
   integrations = fakeIntegrations(),
@@ -253,10 +252,9 @@ function build(
   webhooks = fakeWebhooks(),
   logger: Logger = noopLogger,
 ) {
-  const { uow, append, appended } = fakeUow(repo, runsRepo, credentials);
+  const { uow, append, appended } = fakeUow(repo, credentials);
   const svc = new AutomationsServiceImpl({
     repo,
-    runsRepo,
     uow,
     engine,
     mailer,
@@ -276,7 +274,6 @@ function build(
   return {
     svc,
     repo,
-    runsRepo,
     engine,
     mailer,
     integrations,
@@ -317,11 +314,11 @@ describe('AutomationsService.handle', () => {
   });
 
   it("matches an enabled automation's trigger, opens a run, and dispatches it", async () => {
-    const { svc, repo, runsRepo, engine, appended } = build();
+    const { svc, repo, engine, appended } = build();
     await svc.handle(ENTITLEMENT_CREATED_EVENT);
 
     expect(repo.listByTrigger).toHaveBeenCalledWith('org-1', 'entitlement.created');
-    expect(runsRepo.insert).toHaveBeenCalledWith(
+    expect(repo.insertRun).toHaveBeenCalledWith(
       'org-1',
       expect.objectContaining({
         orgId: 'org-1',
@@ -351,37 +348,35 @@ describe('AutomationsService.handle', () => {
   });
 
   it('skips a disabled automation even when its trigger matches', async () => {
-    const { svc, runsRepo, engine } = build(
+    const { svc, repo, engine } = build(
       fakeRepo({ listByTrigger: vi.fn().mockResolvedValue([DISABLED_AUTOMATION]) }),
     );
     await svc.handle(ENTITLEMENT_CREATED_EVENT);
-    expect(runsRepo.insert).not.toHaveBeenCalled();
+    expect(repo.insertRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
   it('is a no-op for an event type with no matching automations', async () => {
-    const { svc, repo, runsRepo, engine } = build(
-      fakeRepo({ listByTrigger: vi.fn().mockResolvedValue([]) }),
-    );
+    const { svc, repo, engine } = build(fakeRepo({ listByTrigger: vi.fn().mockResolvedValue([]) }));
     await svc.handle({ ...ENTITLEMENT_CREATED_EVENT, type: 'progress.record.completed' });
     expect(repo.listByTrigger).toHaveBeenCalledWith('org-1', 'progress.record.completed');
-    expect(runsRepo.insert).not.toHaveBeenCalled();
+    expect(repo.insertRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
   it('never throws — a dispatch failure is logged and the run is recorded failed', async () => {
     const engine = fakeEngine({ dispatch: vi.fn().mockRejectedValue(new Error('queue down')) });
-    const runsRepo = fakeRunsRepo({
-      recordOutcome: vi.fn().mockResolvedValue({
+    const repo = fakeRepo({
+      recordRunOutcome: vi.fn().mockResolvedValue({
         ...RUN,
         status: 'failed',
         finishedAt: new Date('2026-01-02T00:00:01Z'),
       }),
     });
-    const { svc, appended } = build(fakeRepo(), runsRepo, engine);
+    const { svc, appended } = build(repo, engine);
 
     await expect(svc.handle(ENTITLEMENT_CREATED_EVENT)).resolves.toBeUndefined();
-    expect(runsRepo.recordOutcome).toHaveBeenCalledWith('org-1', 'run_1', {
+    expect(repo.recordRunOutcome).toHaveBeenCalledWith('org-1', 'run_1', {
       status: 'failed',
       actionResults: [],
       finishedAt: new Date('2026-01-02T00:00:00.000Z'),
@@ -393,11 +388,11 @@ describe('AutomationsService.handle', () => {
   });
 
   it('never throws even when listByTrigger itself fails', async () => {
-    const { svc, runsRepo, engine } = build(
+    const { svc, repo, engine } = build(
       fakeRepo({ listByTrigger: vi.fn().mockRejectedValue(new Error('db down')) }),
     );
     await expect(svc.handle(ENTITLEMENT_CREATED_EVENT)).resolves.toBeUndefined();
-    expect(runsRepo.insert).not.toHaveBeenCalled();
+    expect(repo.insertRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
@@ -407,7 +402,7 @@ describe('AutomationsService.handle', () => {
       id: 'atm_loop',
       triggers: ['automation.run.started'],
     };
-    const { svc, repo, runsRepo, engine } = build(
+    const { svc, repo, engine } = build(
       fakeRepo({ listByTrigger: vi.fn().mockResolvedValue([selfTriggering]) }),
     );
     await svc.handle({
@@ -420,20 +415,20 @@ describe('AutomationsService.handle', () => {
     });
     // The guard returns before even loading trigger matches.
     expect(repo.listByTrigger).not.toHaveBeenCalled();
-    expect(runsRepo.insert).not.toHaveBeenCalled();
+    expect(repo.insertRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
   it('dedupes a redelivered trigger event: the second handle appends and dispatches nothing', async () => {
-    const runsRepo = fakeRunsRepo({
-      insert: vi.fn().mockResolvedValueOnce(RUN).mockResolvedValueOnce(null),
+    const repo = fakeRepo({
+      insertRun: vi.fn().mockResolvedValueOnce(RUN).mockResolvedValueOnce(null),
     });
-    const { svc, engine, appended } = build(fakeRepo(), runsRepo, fakeEngine());
+    const { svc, engine, appended } = build(repo, fakeEngine());
 
     await svc.handle(ENTITLEMENT_CREATED_EVENT);
     await svc.handle(ENTITLEMENT_CREATED_EVENT);
 
-    expect(runsRepo.insert).toHaveBeenCalledTimes(2);
+    expect(repo.insertRun).toHaveBeenCalledTimes(2);
     expect(engine.dispatch).toHaveBeenCalledTimes(1);
     expect(appended).toEqual([
       expect.objectContaining({
@@ -456,7 +451,7 @@ describe('AutomationsService.runAction', () => {
 
   it('runs sendEmail and derives to/params from an entitlement.created event', async () => {
     const mailer = fakeMailer();
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), fakeEngine(), mailer);
+    const { svc } = build(fakeRepo(), fakeEngine(), mailer);
     const result = await svc.runAction(
       dispatch(
         { type: 'sendEmail', input: { template: 'accessGranted' } },
@@ -471,7 +466,7 @@ describe('AutomationsService.runAction', () => {
       recipients: ['s1'],
     });
     expect(mailer.send).toHaveBeenCalledWith(
-      'bob@example.com',
+      { email: 'bob@example.com', orgUserId: 's1' },
       'accessGranted',
       { contentTitle: 'Intro', contentId: 'c1', contentType: 'course' },
       'org-1',
@@ -482,7 +477,6 @@ describe('AutomationsService.runAction', () => {
     const { logger, entries } = createCapturingLogger();
     const { svc } = build(
       fakeRepo(),
-      fakeRunsRepo(),
       fakeEngine(),
       fakeMailer(),
       undefined,
@@ -508,7 +502,7 @@ describe('AutomationsService.runAction', () => {
 
   it('derives accessRevoked (no contentId) from an entitlement.deleted event', async () => {
     const mailer = fakeMailer();
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), fakeEngine(), mailer);
+    const { svc } = build(fakeRepo(), fakeEngine(), mailer);
     const result = await svc.runAction(
       dispatch(
         { type: 'sendEmail', input: { template: 'accessRevoked' } },
@@ -518,7 +512,7 @@ describe('AutomationsService.runAction', () => {
     );
     expect(result.status).toBe('completed');
     expect(mailer.send).toHaveBeenCalledWith(
-      'bob@example.com',
+      { email: 'bob@example.com', orgUserId: 's1' },
       'accessRevoked',
       { contentTitle: 'Intro' },
       'org-1',
@@ -530,7 +524,6 @@ describe('AutomationsService.runAction', () => {
     const { logger, entries } = createCapturingLogger();
     const { svc } = build(
       fakeRepo(),
-      fakeRunsRepo(),
       fakeEngine(),
       mailer,
       undefined,
@@ -565,7 +558,7 @@ describe('AutomationsService.runAction', () => {
 
   it('throws a clear, named error for an underivable trigger/template pairing', async () => {
     const mailer = fakeMailer();
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), fakeEngine(), mailer);
+    const { svc } = build(fakeRepo(), fakeEngine(), mailer);
     await expect(
       svc.runAction(
         dispatch(
@@ -580,7 +573,7 @@ describe('AutomationsService.runAction', () => {
 
   it('throws an error naming an unknown template', async () => {
     const mailer = fakeMailer();
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), fakeEngine(), mailer);
+    const { svc } = build(fakeRepo(), fakeEngine(), mailer);
     await expect(
       svc.runAction(
         dispatch({ type: 'sendEmail', input: { template: 'nope' } }, ENTITLEMENT_CREATED_EVENT),
@@ -592,7 +585,7 @@ describe('AutomationsService.runAction', () => {
 
   it('throws for an unknown action type', async () => {
     const mailer = fakeMailer();
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), fakeEngine(), mailer);
+    const { svc } = build(fakeRepo(), fakeEngine(), mailer);
     await expect(
       svc.runAction(dispatch({ type: 'not-an-action', input: {} }, ENTITLEMENT_CREATED_EVENT), 0),
     ).rejects.toThrow(/not-an-action/);
@@ -615,15 +608,15 @@ describe('AutomationsService.finalize', () => {
       status: 'completed' as const,
       finishedAt: new Date('2026-01-02T00:00:05Z'),
     };
-    const runsRepo = fakeRunsRepo({ recordOutcome: vi.fn().mockResolvedValue(completedRun) });
-    const { svc, appended } = build(fakeRepo(), runsRepo);
+    const repo = fakeRepo({ recordRunOutcome: vi.fn().mockResolvedValue(completedRun) });
+    const { svc, appended } = build(repo);
     const results: AutomationActionResult[] = [
       { index: 0, type: 'sendEmail', status: 'completed' },
     ];
 
     await svc.finalize(dispatch, results);
 
-    expect(runsRepo.recordOutcome).toHaveBeenCalledWith('org-1', 'run_1', {
+    expect(repo.recordRunOutcome).toHaveBeenCalledWith('org-1', 'run_1', {
       status: 'completed',
       actionResults: results,
       finishedAt: new Date('2026-01-02T00:00:00.000Z'),
@@ -643,8 +636,8 @@ describe('AutomationsService.finalize', () => {
       status: 'failed' as const,
       finishedAt: new Date('2026-01-02T00:00:05Z'),
     };
-    const runsRepo = fakeRunsRepo({ recordOutcome: vi.fn().mockResolvedValue(failedRun) });
-    const { svc, appended } = build(fakeRepo(), runsRepo);
+    const repo = fakeRepo({ recordRunOutcome: vi.fn().mockResolvedValue(failedRun) });
+    const { svc, appended } = build(repo);
     const results: AutomationActionResult[] = [
       { index: 0, type: 'sendEmail', status: 'failed', error: 'smtp down' },
     ];
@@ -669,7 +662,6 @@ describe('AutomationsService.finalize', () => {
     const { logger, entries } = createCapturingLogger();
     const { svc } = build(
       fakeRepo(),
-      fakeRunsRepo(),
       undefined,
       undefined,
       undefined,
@@ -701,7 +693,6 @@ describe('AutomationsService.finalize', () => {
     const { logger, entries } = createCapturingLogger();
     const { svc } = build(
       fakeRepo(),
-      fakeRunsRepo(),
       undefined,
       undefined,
       undefined,
@@ -731,8 +722,8 @@ describe('AutomationsService.finalize', () => {
   });
 
   it('treats a partial run (fewer results than actions) as failed', async () => {
-    const runsRepo = fakeRunsRepo();
-    const { svc } = build(fakeRepo(), runsRepo);
+    const repo = fakeRepo();
+    const { svc } = build(repo);
     await svc.finalize(
       {
         ...dispatch,
@@ -743,7 +734,7 @@ describe('AutomationsService.finalize', () => {
       },
       [{ index: 0, type: 'sendEmail', status: 'completed' }],
     );
-    expect(runsRepo.recordOutcome).toHaveBeenCalledWith(
+    expect(repo.recordRunOutcome).toHaveBeenCalledWith(
       'org-1',
       'run_1',
       expect.objectContaining({ status: 'failed' }),
@@ -819,7 +810,7 @@ describe('AutomationsService CRUD', () => {
       {
         name: 'Hourly',
         triggers: ['schedule:0 * * * *', 'discussion.message.sent'],
-        actions: [{ type: 'sendEmail', input: { template: 'digest' } }],
+        actions: [{ type: 'grantAccess', input: { contentId: 'crs_1' } }],
       },
       ADMIN,
     );
@@ -842,6 +833,87 @@ describe('AutomationsService CRUD', () => {
     expect(repo.insert).not.toHaveBeenCalled();
     expect(repo.update).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
+  });
+
+  it('rejects on create a sendEmail template the runner cannot derive from a trigger', async () => {
+    const { svc, repo, append } = build();
+    const refused = [
+      {
+        triggers: ['progress.record.completed'],
+        template: 'courseCompleted',
+        message:
+          'sendEmail: template "courseCompleted" cannot be derived from event "progress.record.completed"',
+      },
+      {
+        triggers: ['entitlement.created', 'entitlement.deleted'],
+        template: 'accessGranted',
+        message:
+          'sendEmail: template "accessGranted" cannot be derived from event "entitlement.deleted"',
+      },
+      {
+        triggers: ['schedule:0 7 * * *'],
+        template: 'digest',
+        message:
+          'sendEmail: template "digest" cannot be derived from event "automation.schedule.fired"',
+      },
+      {
+        triggers: ['entitlement.created'],
+        template: 'nope',
+        message: 'sendEmail: unknown template "nope"',
+      },
+    ];
+    for (const { triggers, template, message } of refused) {
+      await expect(
+        svc.create(
+          { name: 'Email', triggers, actions: [{ type: 'sendEmail', input: { template } }] },
+          ADMIN,
+        ),
+      ).rejects.toThrow(new InvalidInputError(message));
+    }
+    expect(repo.insert).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+
+    await svc.create(
+      {
+        name: 'Access email',
+        triggers: ['entitlement.created'],
+        actions: [{ type: 'sendEmail', input: { template: 'accessGranted' } }],
+      },
+      ADMIN,
+    );
+    expect(repo.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects on update a sendEmail template the runner cannot derive from the triggers it ends up with', async () => {
+    const { svc, repo, append } = build();
+    await expect(svc.update('atm_1', { triggers: ['entitlement.deleted'] }, ADMIN)).rejects.toThrow(
+      new InvalidInputError(
+        'sendEmail: template "accessGranted" cannot be derived from event "entitlement.deleted"',
+      ),
+    );
+    await expect(
+      svc.update(
+        'atm_1',
+        { actions: [{ type: 'sendEmail', input: { template: 'courseCompleted' } }] },
+        ADMIN,
+      ),
+    ).rejects.toThrow(
+      new InvalidInputError(
+        'sendEmail: template "courseCompleted" cannot be derived from event "entitlement.created"',
+      ),
+    );
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+
+    await svc.update(
+      'atm_1',
+      {
+        triggers: ['entitlement.deleted'],
+        actions: [{ type: 'sendEmail', input: { template: 'accessRevoked' } }],
+      },
+      ADMIN,
+    );
+    expect(repo.update).toHaveBeenCalledTimes(1);
   });
 
   it('rejects updating an automation to a trigger in the automation.* namespace', async () => {
@@ -915,113 +987,6 @@ describe('AutomationsService CRUD', () => {
     await expect(svc.delete('missing', ADMIN)).rejects.toThrow(NotFoundError);
     expect(append).not.toHaveBeenCalled();
   });
-
-  it('lists and gets automations via the read repository, without a uow', async () => {
-    const { svc, repo, append } = build();
-    expect(await svc.list(undefined, ADMIN)).toEqual([AUTOMATION]);
-    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', undefined);
-    expect(await svc.get('atm_1', ADMIN)).toEqual(AUTOMATION);
-    expect(repo.findById).toHaveBeenCalledWith('org-1', 'atm_1');
-    expect(append).not.toHaveBeenCalled();
-  });
-
-  it('lists runs via the runs read repository', async () => {
-    const { svc, runsRepo } = build();
-    const page = await svc.listRuns('atm_1', { page: 1, pageSize: 20 }, ADMIN);
-    expect(page.rows).toEqual([RUN]);
-    expect(runsRepo.list).toHaveBeenCalledWith('org-1', 'atm_1', { page: 1, pageSize: 20 });
-  });
-
-  it('keeps a webhook signing secret reference out of listed and fetched automations', async () => {
-    const repo = fakeRepo({
-      listByOrg: vi.fn().mockResolvedValue([AUTOMATION, WEBHOOK_AUTOMATION]),
-      findById: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
-    });
-    const { svc } = build(repo);
-    const listed = await svc.list(undefined, ADMIN);
-    expect(listed[0]).toEqual(AUTOMATION);
-    expect(listed[1]!.actions).toEqual([
-      { type: 'deliverWebhook', input: { url: 'https://crm.example.com/hooks' } },
-    ]);
-    const fetched = await svc.get('atm_wh', ADMIN);
-    expect(fetched!.actions[0]!.input).not.toHaveProperty('secretRef');
-  });
-
-  it.each([
-    {
-      type: 'discussion.message.sent',
-      hidden: 'body',
-      data: {
-        orgId: 'org-1',
-        id: 'msg_1',
-        communityId: 'cmy_1',
-        chatId: 'cht_1',
-        orgUserId: 'ou_1',
-        body: 'my private message',
-        replyToId: null,
-        editedAt: null,
-        deletedAt: null,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-    },
-    {
-      type: 'organization.invite.created',
-      hidden: 'tokenHash',
-      data: {
-        id: 'inv_1',
-        orgId: 'org-1',
-        email: 'ann@example.com',
-        roleKey: 'member',
-        status: 'pending',
-        invitedBy: 'ou_1',
-        tokenHash: 'hash',
-        expiresAt: null,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-    },
-  ])(
-    'lists $type runs with only the published fields of the event',
-    async ({ type, hidden, data }) => {
-      const event = {
-        type,
-        version: 1,
-        id: 'evt_9',
-        orgId: 'org-1',
-        occurredAt: '2026-01-01T00:00:00Z',
-        metadata: { requestId: 'req_1' },
-        data,
-      } as unknown as DomainEvent;
-      const runsRepo = fakeRunsRepo({
-        list: vi.fn().mockResolvedValue({
-          rows: [{ ...RUN, trigger: type, event }],
-          total: 1,
-          page: 1,
-          pageSize: 20,
-        }),
-      });
-      const { svc } = build(fakeRepo(), runsRepo);
-      const page = await svc.listRuns('atm_1', { page: 1, pageSize: 20 }, ADMIN);
-      const listed = page.rows[0]!.event;
-      expect(listed).not.toHaveProperty('metadata');
-      expect(listed.data).not.toHaveProperty(hidden);
-      expect(listed.data).toEqual(expect.objectContaining({ id: data.id, orgId: 'org-1' }));
-      expect(page.total).toBe(1);
-    },
-  );
-
-  it('lists a run whose event has no published shape without its data', async () => {
-    const event = { ...ENTITLEMENT_CREATED_EVENT, type: 'automation.created' } as DomainEvent;
-    const runsRepo = fakeRunsRepo({
-      list: vi
-        .fn()
-        .mockResolvedValue({ rows: [{ ...RUN, event }], total: 1, page: 1, pageSize: 20 }),
-    });
-    const { svc } = build(fakeRepo(), runsRepo);
-    const page = await svc.listRuns('atm_1', { page: 1, pageSize: 20 }, ADMIN);
-    expect(page.rows[0]!.event.data).toBeNull();
-  });
 });
 
 describe('AutomationsService.availableActions', () => {
@@ -1043,7 +1008,7 @@ describe('AutomationsService.availableActions', () => {
         },
       ]),
     });
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), fakeEngine(), fakeMailer(), integrations);
+    const { svc } = build(fakeRepo(), fakeEngine(), fakeMailer(), integrations);
 
     expect(svc.availableActions(ADMIN)).toEqual([
       {
@@ -1084,7 +1049,23 @@ describe('AutomationsService.availableTriggers', () => {
       label: 'Access granted',
       category: 'Access',
       description: 'a student was granted access to content',
+      emailTemplates: expect.arrayContaining(['accessGranted']),
     });
+  });
+
+  it('lists for each trigger the email templates a workflow on it can send', () => {
+    const { svc } = build();
+    const { triggers } = svc.availableTriggers(ADMIN);
+    const byType = new Map(triggers.map((trigger) => [trigger.type, trigger.emailTemplates]));
+    expect(byType.get('entitlement.created')).toContain('accessGranted');
+    expect(byType.get('entitlement.created')).not.toContain('courseCompleted');
+    expect(byType.get('entitlement.deleted')).toContain('accessRevoked');
+    expect(byType.get('identity.user.created')).toEqual([]);
+    for (const trigger of triggers) {
+      for (const template of trigger.emailTemplates) {
+        expect(sendEmailRefusal(template, trigger.type)).toBeUndefined();
+      }
+    }
   });
 
   it('excludes the automation.* family', () => {
@@ -1136,12 +1117,6 @@ describe('AutomationsService workflow guards', () => {
       expect.objectContaining({ triggers: ['entitlement.created'] }),
     );
   });
-
-  it('filters the list by kind', async () => {
-    const { svc, repo } = build();
-    await svc.list({ kind: 'workflow' }, ADMIN);
-    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', 'workflow');
-  });
 });
 
 describe('AutomationsService.rerun', () => {
@@ -1153,18 +1128,18 @@ describe('AutomationsService.rerun', () => {
   };
 
   it('restarts the same run and dispatches it again', async () => {
-    const runsRepo = fakeRunsRepo({ findById: vi.fn().mockResolvedValue(FAILED_RUN) });
-    const { svc, engine, appended } = build(fakeRepo(), runsRepo);
+    const repo = fakeRepo({ findRunById: vi.fn().mockResolvedValue(FAILED_RUN) });
+    const { svc, engine, appended } = build(repo);
 
-    const run = await svc.rerun('atm_1', 'run_1', ADMIN);
+    const run = await svc.rerun('run_1', ADMIN);
 
     expect(run).toEqual(RUN);
-    expect(runsRepo.restart).toHaveBeenCalledWith(
+    expect(repo.restartRun).toHaveBeenCalledWith(
       'org-1',
       'run_1',
       new Date('2026-01-02T00:00:00.000Z'),
     );
-    expect(runsRepo.insert).not.toHaveBeenCalled();
+    expect(repo.insertRun).not.toHaveBeenCalled();
     expect(appended).toEqual([
       expect.objectContaining({ type: 'automation.run.started', data: RUN }),
     ]);
@@ -1177,7 +1152,7 @@ describe('AutomationsService.rerun', () => {
     });
   });
 
-  it('reruns with the full stored event and returns only its published fields', async () => {
+  it('reruns with the full stored event', async () => {
     const event = {
       type: 'discussion.message.sent',
       version: 1,
@@ -1199,58 +1174,54 @@ describe('AutomationsService.rerun', () => {
       },
     } as unknown as DomainEvent;
     const stored = { ...FAILED_RUN, trigger: event.type, event };
-    const runsRepo = fakeRunsRepo({
-      findById: vi.fn().mockResolvedValue(stored),
-      restart: vi.fn().mockResolvedValue({ ...stored, status: 'running', actionResults: [] }),
+    const repo = fakeRepo({
+      findRunById: vi.fn().mockResolvedValue(stored),
+      restartRun: vi.fn().mockResolvedValue({ ...stored, status: 'running', actionResults: [] }),
     });
-    const { svc, engine } = build(fakeRepo(), runsRepo);
+    const { svc, engine } = build(repo);
 
-    const run = await svc.rerun('atm_1', 'run_1', ADMIN);
+    await svc.rerun('run_1', ADMIN);
 
     expect(vi.mocked(engine.dispatch).mock.calls[0]![0].event).toEqual(event);
-    expect(run.event.data).not.toHaveProperty('body');
-    expect(run.event.data).toEqual(expect.objectContaining({ id: 'msg_1', chatId: 'cht_1' }));
   });
 
   it('refuses a run that is still running', async () => {
-    const runsRepo = fakeRunsRepo({ restart: vi.fn().mockResolvedValue(null) });
-    const { svc, engine, append } = build(fakeRepo(), runsRepo);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).rejects.toThrow(ConflictError);
+    const repo = fakeRepo({ restartRun: vi.fn().mockResolvedValue(null) });
+    const { svc, engine, append } = build(repo);
+    await expect(svc.rerun('run_1', ADMIN)).rejects.toThrow(ConflictError);
     expect(append).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
-  it('throws NotFoundError when the run belongs to another automation', async () => {
-    const runsRepo = fakeRunsRepo({
-      findById: vi.fn().mockResolvedValue({ ...FAILED_RUN, automationId: 'atm_other' }),
-    });
-    const { svc, engine } = build(fakeRepo(), runsRepo);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).rejects.toThrow(NotFoundError);
-    expect(runsRepo.restart).not.toHaveBeenCalled();
+  it('throws NotFoundError when the run does not exist', async () => {
+    const repo = fakeRepo({ findRunById: vi.fn().mockResolvedValue(null) });
+    const { svc, engine } = build(repo);
+    await expect(svc.rerun('run_1', ADMIN)).rejects.toThrow(NotFoundError);
+    expect(repo.restartRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
   it('throws NotFoundError when the automation no longer exists', async () => {
-    const runsRepo = fakeRunsRepo({ findById: vi.fn().mockResolvedValue(FAILED_RUN) });
-    const { svc, engine } = build(
-      fakeRepo({ findById: vi.fn().mockResolvedValue(null) }),
-      runsRepo,
-    );
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).rejects.toThrow(NotFoundError);
-    expect(runsRepo.restart).not.toHaveBeenCalled();
+    const repo = fakeRepo({
+      findById: vi.fn().mockResolvedValue(null),
+      findRunById: vi.fn().mockResolvedValue(FAILED_RUN),
+    });
+    const { svc, engine } = build(repo);
+    await expect(svc.rerun('run_1', ADMIN)).rejects.toThrow(NotFoundError);
+    expect(repo.restartRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
   it('records the run as failed again when dispatch fails', async () => {
     const failed = { ...RUN, status: 'failed' as const };
-    const runsRepo = fakeRunsRepo({
-      findById: vi.fn().mockResolvedValue(FAILED_RUN),
-      recordOutcome: vi.fn().mockResolvedValue(failed),
+    const repo = fakeRepo({
+      findRunById: vi.fn().mockResolvedValue(FAILED_RUN),
+      recordRunOutcome: vi.fn().mockResolvedValue(failed),
     });
     const engine = fakeEngine({ dispatch: vi.fn().mockRejectedValue(new Error('queue down')) });
-    const { svc } = build(fakeRepo(), runsRepo, engine);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).resolves.toEqual(failed);
-    expect(runsRepo.recordOutcome).toHaveBeenCalledWith(
+    const { svc } = build(repo, engine);
+    await expect(svc.rerun('run_1', ADMIN)).resolves.toEqual(failed);
+    expect(repo.recordRunOutcome).toHaveBeenCalledWith(
       'org-1',
       'run_1',
       expect.objectContaining({ status: 'failed' }),
@@ -1265,31 +1236,11 @@ describe('AutomationsService webhooks', () => {
       update: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
       delete: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
       findById: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
-      listByOrg: vi.fn().mockResolvedValue([WEBHOOK_AUTOMATION]),
       ...over,
     });
 
-  const WEBHOOK = {
-    orgId: 'org-1',
-    id: 'atm_wh',
-    url: 'https://crm.example.com/hooks',
-    events: ['entitlement.created', 'entitlement.deleted'],
-    description: 'CRM sync',
-    enabled: true,
-    createdAt: new Date('2026-01-01T00:00:00Z'),
-    updatedAt: new Date('2026-01-01T00:00:00Z'),
-  };
-
   const buildWebhooks = (credentials = fakeCredentials(), repo = webhookRepo()) =>
-    build(
-      repo,
-      fakeRunsRepo(),
-      fakeEngine(),
-      fakeMailer(),
-      fakeIntegrations(),
-      fakeLookups(),
-      credentials,
-    );
+    build(repo, fakeEngine(), fakeMailer(), fakeIntegrations(), fakeLookups(), credentials);
 
   it('creates a webhook automation with a stored signing secret and returns the secret once', async () => {
     const { svc, repo, credentials, appended } = buildWebhooks();
@@ -1317,7 +1268,7 @@ describe('AutomationsService webhooks', () => {
         },
       ],
     });
-    expect(created).toEqual({ ...WEBHOOK, secret: stored['secret'] });
+    expect(created).toEqual({ id: 'atm_wh', secret: stored['secret'] });
     expect(appended).toEqual([
       expect.objectContaining({ type: 'automation.created', data: WEBHOOK_AUTOMATION }),
     ]);
@@ -1334,16 +1285,8 @@ describe('AutomationsService webhooks', () => {
     expect(repo.insert).not.toHaveBeenCalled();
   });
 
-  it('lists and gets webhooks as their own shape', async () => {
-    const { svc, repo } = buildWebhooks();
-    expect(await svc.listWebhooks(ADMIN)).toEqual([WEBHOOK]);
-    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', 'webhook');
-    expect(await svc.getWebhook('atm_wh', ADMIN)).toEqual(WEBHOOK);
-  });
-
   it('does not treat a workflow as a webhook', async () => {
     const { svc, repo, credentials } = build();
-    await expect(svc.getWebhook('atm_1', ADMIN)).rejects.toThrow(NotFoundError);
     await expect(svc.updateWebhook('atm_1', { enabled: false }, ADMIN)).rejects.toThrow(
       NotFoundError,
     );
@@ -1417,7 +1360,6 @@ describe('AutomationsService.runAction deliverWebhook', () => {
   const buildWith = (webhooks: WebhookSender, credentials = fakeCredentials()) =>
     build(
       fakeRepo(),
-      fakeRunsRepo(),
       fakeEngine(),
       fakeMailer(),
       fakeIntegrations(),
@@ -1470,6 +1412,7 @@ describe('AutomationsService.runAction deliverWebhook', () => {
         source: 'manual',
         grantedAt: '2026-01-01T00:00:00.000Z',
         expiresAt: null,
+        revokedAt: null,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
@@ -1590,7 +1533,32 @@ describe('AutomationsService.runAction deliverWebhook', () => {
         externalId: 'ext_org',
         name: 'Acme',
         slug: 'acme',
-        ownerId: 'usr_1',
+        createdBy: 'usr_1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    },
+    {
+      field: 'createdBy',
+      type: 'organization.updated',
+      data: {
+        id: 'org-1',
+        name: 'Acme',
+        slug: 'acme',
+        createdBy: 'usr_1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    },
+    {
+      field: 'ownerId',
+      type: 'organization.created',
+      data: {
+        id: 'org-1',
+        name: 'Acme',
+        slug: 'acme',
+        ownerId: 'usr_old',
+        createdBy: 'usr_old',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
@@ -1643,6 +1611,36 @@ describe('AutomationsService.runAction deliverWebhook', () => {
     await expect(failure).rejects.toThrow('deliverWebhook: the endpoint could not be reached');
   });
 
+  it('logs an unreachable endpoint as one warning without a stack', async () => {
+    const webhooks: WebhookSender = {
+      send: vi.fn().mockRejectedValue(new Error('getaddrinfo ENOTFOUND webhook-sink.invalid')),
+    };
+    const { logger, entries } = createCapturingLogger();
+    const { svc } = build(
+      fakeRepo(),
+      fakeEngine(),
+      fakeMailer(),
+      fakeIntegrations(),
+      fakeLookups(),
+      fakeCredentials(),
+      webhooks,
+      logger,
+    );
+    await expect(svc.runAction(dispatch, 0)).rejects.toThrow(ActionFailedError);
+    expect(entries).toEqual([
+      {
+        level: 'warn',
+        msg: 'webhook endpoint not reached',
+        meta: {
+          orgId: dispatch.orgId,
+          automationId: dispatch.automationId,
+          eventId: dispatch.event.id,
+          reason: 'getaddrinfo ENOTFOUND webhook-sink.invalid',
+        },
+      },
+    ]);
+  });
+
   it('throws when the signing secret is gone', async () => {
     const { svc } = buildWith(
       fakeWebhooks(),
@@ -1657,13 +1655,13 @@ describe('schedule reconcile after commit', () => {
     const engine = fakeEngine({
       syncSchedules: vi.fn().mockRejectedValue(new Error('hatchet down')),
     });
-    const { svc, appended } = build(fakeRepo(), fakeRunsRepo(), engine);
+    const { svc, appended } = build(fakeRepo(), engine);
     await expect(
       svc.create(
         {
           name: 'Daily',
           triggers: ['schedule:0 7 * * *'],
-          actions: [{ type: 'sendEmail', input: { template: 'digest' } }],
+          actions: [{ type: 'grantAccess', input: { contentId: 'crs_1' } }],
         },
         ADMIN,
       ),
@@ -1676,7 +1674,7 @@ describe('schedule reconcile after commit', () => {
     const engine = fakeEngine({
       syncSchedules: vi.fn().mockRejectedValue(new Error('hatchet down')),
     });
-    const { svc } = build(fakeRepo(), fakeRunsRepo(), engine);
+    const { svc } = build(fakeRepo(), engine);
     await expect(svc.update('atm_1', { name: 'Renamed' }, ADMIN)).resolves.toEqual(AUTOMATION);
     await expect(svc.delete('atm_1', ADMIN)).resolves.toBeUndefined();
   });
@@ -1693,7 +1691,7 @@ describe('fireSchedule slots', () => {
   }
 
   function withWork(automation: Automation) {
-    return build(fakeRepo({ findById: vi.fn().mockResolvedValue(automation) }), fakeRunsRepo());
+    return build(fakeRepo({ findById: vi.fn().mockResolvedValue(automation) }));
   }
 
   it('opens a run for every slot of an enabled schedule', async () => {
@@ -1703,9 +1701,9 @@ describe('fireSchedule slots', () => {
   });
 
   it('keys the run on the slot minute so a late fire of a slot dedupes', async () => {
-    const { svc, runsRepo } = withWork(scheduled('sendEmail'));
+    const { svc, repo } = withWork(scheduled('sendEmail'));
     await svc.fireSchedule('org-1', 'atm_1', new Date('2026-01-02T07:00:42.123Z'));
-    expect(runsRepo.insert).toHaveBeenCalledWith(
+    expect(repo.insertRun).toHaveBeenCalledWith(
       'org-1',
       expect.objectContaining({
         event: expect.objectContaining({
@@ -1720,8 +1718,7 @@ describe('fireSchedule slots', () => {
     const insert = vi.fn().mockResolvedValueOnce(RUN).mockResolvedValue(null);
     const automation = scheduled('sendEmail');
     const { svc, engine } = build(
-      fakeRepo({ findById: vi.fn().mockResolvedValue(automation) }),
-      fakeRunsRepo({ insert }),
+      fakeRepo({ findById: vi.fn().mockResolvedValue(automation), insertRun: insert }),
     );
     await svc.fireSchedule('org-1', 'atm_1', new Date('2026-01-02T07:00:00Z'));
     await svc.fireSchedule('org-1', 'atm_1', new Date('2026-01-02T07:00:30Z'));
@@ -1730,9 +1727,9 @@ describe('fireSchedule slots', () => {
   });
 
   it('never fires a slot from before the automation existed', async () => {
-    const { svc, runsRepo } = withWork(scheduled('sendEmail', new Date('2026-01-02T08:15:00Z')));
+    const { svc, repo } = withWork(scheduled('sendEmail', new Date('2026-01-02T08:15:00Z')));
     await svc.fireSchedule('org-1', 'atm_1', new Date('2026-01-02T07:00:00Z'));
-    expect(runsRepo.insert).not.toHaveBeenCalled();
+    expect(repo.insertRun).not.toHaveBeenCalled();
   });
 });
 
@@ -1743,15 +1740,10 @@ describe('AutomationsService permissions', () => {
     expect(() => svc.availableActions(nobody)).toThrow(ForbiddenError);
     expect(() => svc.availableTriggers(nobody)).toThrow(ForbiddenError);
     const calls: (() => Promise<unknown>)[] = [
-      () => svc.list(undefined, nobody),
-      () => svc.get('atm_1', nobody),
       () => svc.create({ name: 'x', triggers: ['entitlement.created'], actions: [] }, nobody),
       () => svc.update('atm_1', { enabled: false }, nobody),
       () => svc.delete('atm_1', nobody),
-      () => svc.listRuns('atm_1', { page: 1, pageSize: 20 }, nobody),
-      () => svc.rerun('atm_1', 'run_1', nobody),
-      () => svc.listWebhooks(nobody),
-      () => svc.getWebhook('atm_1', nobody),
+      () => svc.rerun('run_1', nobody),
       () => svc.createWebhook({ url: 'https://x.test', events: ['entitlement.created'] }, nobody),
       () => svc.updateWebhook('atm_1', { enabled: false }, nobody),
       () => svc.deleteWebhook('atm_1', nobody),
@@ -1786,6 +1778,33 @@ describe('AutomationsService permissions', () => {
     ).rejects.toThrow(/access:write/);
   });
 
+  it('needs the read permission of every event a workflow is triggered by, and of a run it reruns', async () => {
+    const { svc, repo } = build();
+    const writer = actorWith({ orgId: 'org-1', org: ['automations:write'] });
+    await expect(
+      svc.create(
+        { name: 'Invites', triggers: ['organization.invite.created'], actions: [] },
+        writer,
+      ),
+    ).rejects.toThrow(/people:read/);
+    await expect(
+      svc.update('atm_1', { triggers: ['entitlement.created'] }, writer),
+    ).rejects.toThrow(/access:read/);
+    await expect(
+      svc.create({ name: 'Nightly', triggers: ['schedule:0 0 * * *'], actions: [] }, writer),
+    ).resolves.toBeDefined();
+    expect(repo.insert).toHaveBeenCalledTimes(1);
+    const delivery = build(
+      fakeRepo({
+        findRunById: vi
+          .fn()
+          .mockResolvedValue({ ...RUN, status: 'failed', trigger: 'organization.invite.created' }),
+      }),
+    );
+    await expect(delivery.svc.rerun('run_1', writer)).rejects.toThrow(/people:read/);
+    expect(delivery.repo.restartRun).not.toHaveBeenCalled();
+  });
+
   it('needs the read permission of every event a webhook receives', async () => {
     const { svc } = build();
     const writer = actorWith({ orgId: 'org-1', org: ['automations:write'] });
@@ -1803,7 +1822,6 @@ describe('AutomationsService permissions', () => {
       orgId: 'org-1',
       content: { crs_1: ['courses:read', 'courses:write', 'courses:moderate', 'progress:read'] },
     });
-    await expect(svc.list(undefined, james)).rejects.toThrow(ForbiddenError);
     await expect(
       svc.create({ name: 'x', triggers: ['entitlement.created'], actions: [] }, james),
     ).rejects.toThrow(ForbiddenError);
@@ -1832,6 +1850,8 @@ describe('AutomationsService permissions', () => {
       id: 'ivt_1',
       orgId: 'org-1',
       email: 'ivy@example.com',
+      firstName: null,
+      lastName: null,
       roleKey: 'admin',
       status: 'pending' as const,
       invitedBy: 'usr_2',

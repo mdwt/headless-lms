@@ -21,7 +21,7 @@ export const connections = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id").notNull(),
     integrationId: text("integration_id").notNull(),
     config: jsonb("config").$type<Connection["config"]>().notNull().default({}),
