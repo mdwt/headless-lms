@@ -3,7 +3,8 @@
   "pages": [
     "---Getting started---",
     "index",
-    "self-hosting",
+    "---Self-hosting---",
+    "...self-hosting",
     "---Concepts---",
     "architecture",
     "project-structure",
