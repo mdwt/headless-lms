@@ -102,6 +102,13 @@ export async function deleteDownloadAndRedirectAction(downloadId: string): Promi
   redirect("/downloads");
 }
 
+export async function downloadFilesAction(downloadId: string): Promise<DownloadAsset[] | Refusal> {
+  return refusableValue(async () => {
+    const download = await Content.getDownload({ downloadId }, await authHeaders());
+    return download.files;
+  });
+}
+
 export async function addDownloadAssetAction(
   downloadId: string,
   assetId: string,

@@ -60,9 +60,9 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
 
   it("reads the org, the org user, the assignments and the org roles in one query", async () => {
     queries.length = 0;
-    const facts = await roles.callerFacts(orgExternal, sarah.user);
+    const { caller } = await roles.callerFacts(orgExternal, sarah.external, null);
     expect(queries).toHaveLength(1);
-    expect(facts).toMatchObject({
+    expect(caller).toMatchObject({
       orgId: org,
       userId: sarah.user,
       orgUser: {
@@ -77,26 +77,70 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
   });
 
   it("answers an invited org user, a person with no org user, no person and an unknown org", async () => {
-    await expect(roles.callerFacts(orgExternal, ivy.user)).resolves.toMatchObject({
-      userId: ivy.user,
-      orgUser: { orgUserId: ivy.orgUser, status: "invited", assignments: [] },
+    await expect(roles.callerFacts(orgExternal, ivy.external, null)).resolves.toMatchObject({
+      caller: {
+        userId: ivy.user,
+        orgUser: { orgUserId: ivy.orgUser, status: "invited", assignments: [] },
+      },
     });
-    await expect(roles.callerFacts(orgExternal, stranger.user)).resolves.toEqual({
-      orgId: org,
-      userId: stranger.user,
-      orgUser: null,
+    await expect(roles.callerFacts(orgExternal, stranger.external, null)).resolves.toEqual({
+      caller: { orgId: org, userId: stranger.user, orgUser: null },
+      at: null,
     });
-    await expect(roles.callerFacts(orgExternal, null)).resolves.toEqual({
-      orgId: org,
-      userId: null,
-      orgUser: null,
+    await expect(roles.callerFacts(orgExternal, "ba_no_person", null)).resolves.toEqual({
+      caller: { orgId: org, userId: null, orgUser: null },
+      at: null,
     });
-    await expect(roles.callerFacts("ba_no_org", sarah.user)).resolves.toBeNull();
+    await expect(roles.callerFacts("ba_no_org", sarah.external, null)).resolves.toEqual({
+      caller: null,
+      at: null,
+    });
   });
 
-  it("reads no identity or content table", () => {
+  it("finds the person by the account, never by their own id", async () => {
+    await expect(roles.callerFacts(orgExternal, sarah.user, null)).resolves.toMatchObject({
+      caller: { userId: null, orgUser: null },
+    });
+  });
+
+  it("answers the app of the domain with its organization in the same query", async () => {
+    const app = {
+      orgId: org,
+      id: genId("app"),
+      name: "Makers",
+      slug: "makers",
+      domain: `https://${org}.test`,
+      courses: true,
+      community: false,
+    };
+    await roles.createApp(app);
+    const at = {
+      app,
+      organization: { id: org, externalId: orgExternal, name: "Makers Club", slug: org },
+    };
+    queries.length = 0;
+    const own = await roles.callerFacts(orgExternal, sarah.external, app.domain);
+    expect(queries).toHaveLength(1);
+    expect(own).toMatchObject({ caller: { orgUser: { orgUserId: sarah.orgUser } }, at });
+    await expect(roles.callerFacts("ba_no_org", sarah.external, app.domain)).resolves.toEqual({
+      caller: null,
+      at,
+    });
+    await expect(
+      roles.callerFacts(orgExternal, sarah.external, "https://nobody.test"),
+    ).resolves.toMatchObject({ caller: { orgId: org }, at: null });
+  });
+
+  it("reads only the person's id from identity, and no content table", async () => {
+    queries.length = 0;
+    await roles.callerFacts(orgExternal, sarah.external, null);
     const read = queries.join("\n");
-    expect(read).not.toMatch(/\b(users|user_profiles|ba_user|content_items)\b/);
+    expect(read).not.toMatch(/\b(user_profiles|ba_[a-z]+|content_items)\b/);
+    expect([...read.matchAll(/\bu\.([a-z_]+)/g)].map((match) => match[1]).sort()).toEqual([
+      "external_id",
+      "id",
+      "id",
+    ]);
   });
 });
 

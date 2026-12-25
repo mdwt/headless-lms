@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/adapter-email-resend",
-  "version": "0.1.17",
+  "version": "0.1.22",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

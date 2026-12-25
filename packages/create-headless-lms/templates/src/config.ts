@@ -47,6 +47,18 @@ export function parseMemberFileMaxBytes(): number {
   return value;
 }
 
+function parseDeliveryExpiry(): number {
+  const raw = process.env.DELIVERY_URL_EXPIRY;
+  if (raw === undefined || raw === "") {
+    return 21600;
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 604800) {
+    throw new Error(`invalid DELIVERY_URL_EXPIRY "${raw}" (expected an integer from 1 to 604800)`);
+  }
+  return value;
+}
+
 /** A comma-separated variable as a list; unset or empty → undefined. */
 export function parseList(name: string): string[] | undefined {
   const values = (process.env[name] ?? "")
@@ -108,7 +120,7 @@ export function loadServerConfig(): ServerConfig {
     // can never drift from what better-auth is configured with.
     publicUrl: container.authBaseURL,
     clientOrigins: parseClientOrigins(),
-    deliveryExpirySeconds: Number(process.env.DELIVERY_URL_EXPIRY ?? 21600),
+    deliveryExpirySeconds: parseDeliveryExpiry(),
     memberImageMaxBytes: parseMemberImageMaxBytes(),
     memberFileMaxBytes: parseMemberFileMaxBytes(),
     // LISTEN needs a session connection; behind a transaction-mode pooler

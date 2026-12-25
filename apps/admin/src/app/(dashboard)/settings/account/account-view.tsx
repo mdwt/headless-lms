@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 
-import { signOut } from "@/lib/auth/client";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import { useCurrentUser, useOrganization } from "@/lib/auth/session-context";
+import { useSignOut } from "@/components/app-shell/use-sign-out";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
@@ -15,14 +14,7 @@ export function AccountView() {
   const user = useCurrentUser();
   const organization = useOrganization();
   const permissions = usePermissions();
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-
-  async function handleSignOut() {
-    setPending(true);
-    await signOut();
-    router.replace("/login");
-  }
+  const { ask, pending, dialog } = useSignOut();
 
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -44,11 +36,12 @@ export function AccountView() {
           <span className="text-sm font-medium text-ink">Sign out</span>
           <span className="text-sm text-ink-3">End your session on this device.</span>
         </div>
-        <Button variant="destructive" onClick={handleSignOut} disabled={pending}>
+        <Button variant="destructive" onClick={ask} disabled={pending}>
           <LogOut />
           Sign out
         </Button>
       </div>
+      {dialog}
     </div>
   );
 }

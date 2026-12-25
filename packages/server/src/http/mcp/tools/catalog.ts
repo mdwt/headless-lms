@@ -83,7 +83,7 @@ export const catalogTools: Tool[] = [
     name: 'add_download_asset',
     title: 'Add file to download',
     description:
-      'Add an uploaded file to the end of a download. Find file ids with list_assets. Needs downloads:write on the download. Returns the download as get_download shows it.',
+      'Add an uploaded file to the end of a download. Find file ids with list_assets, with downloadable: true for the files a download can use. A video with no file to save is refused with a conflict: it must be uploaded for this download. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -240,7 +240,7 @@ export const catalogTools: Tool[] = [
     name: 'list_assets',
     title: 'List assets',
     description:
-      "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
+      "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. status is pending until the file has arrived, processing while a video is being encoded, ready, or failed with failureReason. delivery says how url plays: file for the file itself, hls for the HLS manifest of a streamed video. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member), contentId, downloadable: true for the files a download or event can use, or delivery (file or hls). Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
     kind: 'read',
     idempotent: true,
     openWorld: false,

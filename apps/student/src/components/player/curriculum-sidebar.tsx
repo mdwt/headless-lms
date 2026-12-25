@@ -97,6 +97,7 @@ export function CurriculumSidebar({
             <div key={mod.id} className="mb-0.5">
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => onToggleModule(mod.id)}
                 className="flex w-full items-center gap-[11px] rounded-[9px] px-2.5 py-[11px] text-left hover:bg-hover-surface-2"
               >
@@ -186,6 +187,7 @@ function LessonRow({
   return (
     <button
       type="button"
+      aria-current={isCurrent ? "step" : undefined}
       onClick={onSelect}
       disabled={locked}
       className={cn(

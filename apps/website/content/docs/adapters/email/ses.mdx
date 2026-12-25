@@ -1,0 +1,96 @@
+---
+title: Amazon SES
+metaTitle: Send Headless LMS transactional email with Amazon SES
+description: Send the sign-in links, invites and notifications of Headless LMS through Amazon SES, from an address you verified in your AWS account.
+---
+
+Amazon SES, short for Simple Email Service, is the part of Amazon's cloud that delivers email. Headless LMS writes each email, such as a sign-in link, an invite or a notification, and hands it to SES, which gets it to the recipient's inbox.
+
+It suits you if your installation already runs on AWS. Your emails then go out through the account you already have, and a server that runs there can send with the permissions it has been given, so there is no extra secret to store.
+
+SES takes a little more work to connect than the other provider, because the API that comes with the repository isn't wired for it. You add it in a project of your own with a few lines of code, which this page shows. When you've finished, your installation sends its emails through SES from your own address. If you're still deciding, [Choose an email provider](/docs/self-hosting/email) compares the two. What the emails say and look like is covered by [Email templates](/docs/adapters/email/react-email).
+
+## What you need
+
+You need an AWS account in which you may use SES, and you need to know which AWS region you'll send from, such as `eu-west-1`.
+
+You need an address or a domain that you can prove is yours, because SES only sends from one it has verified.
+
+You also need your own Headless LMS project, the kind that `npm create headless-lms` makes, because you add SES in its code. [Quick start](/docs/quick-start) covers making one.
+
+## Verify your sender in SES
+
+SES calls a sender that it has checked a verified identity. An identity is either one email address or a whole domain, and you verify it in the region you send from. Follow AWS's own guide, [Creating and verifying identities in Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/creating-identities.html), for the address or domain your emails should come from.
+
+The address you later give Headless LMS as its sender has to be that verified identity, or an address on that verified domain. SES refuses emails from any other sender.
+
+A new SES account starts in what AWS calls the sandbox. While it's there, SES only delivers to addresses you've verified as well, so your members would receive nothing. Ask AWS to move the account out of it before you go live, as described in [Production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html). The sandbox applies to each region separately.
+
+## Decide how Headless LMS signs in to AWS
+
+SES only accepts email from a caller it can identify, so Headless LMS needs AWS credentials that are allowed to send email. There are two ways to provide them.
+
+If you leave the access keys out, the adapter uses AWS's default credential chain. That is the usual lookup of the AWS tools: the IAM role of the server it runs on, the standard AWS environment variables, or a shared profile on the machine. On AWS this is the tidier choice, because there is no key for you to store.
+
+If your server runs somewhere else, give the adapter an access key id and a secret access key. It uses them only when both are set.
+
+## Add SES to your project
+
+Install the adapter in your project:
+
+```bash
+pnpm add @headless-lms/adapter-email-ses
+```
+
+Then build the adapter in your entry file and pass it to `createContainer` in the `email` slot. It needs the region and the sender address. The example reads them from environment variables, together with the optional settings:
+
+```ts title="main.ts"
+import { SesEmailAdapter } from "@headless-lms/adapter-email-ses";
+
+const container = await createContainer(config, {
+  adapters: {
+    email: new SesEmailAdapter({
+      region: process.env.SES_REGION!,
+      from: process.env.EMAIL_FROM!,
+      accessKeyId: process.env.SES_ACCESS_KEY,
+      secretAccessKey: process.env.SES_SECRET_KEY,
+      configurationSetName: process.env.SES_CONFIGURATION_SET,
+    }),
+  },
+});
+```
+
+A new project has no templates, and without them no email can be written. Add them in the `templates` slot at the same time, as [Email templates](/docs/adapters/email/react-email#your-own-installation) shows.
+
+## Environment variables
+
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. The SES adapter reads none by itself. The code above reads them and passes them on, so these names are a convention that you can change in your own project.
+
+```bash title=".env"
+SES_REGION=eu-west-1
+EMAIL_FROM=Acme LMS <noreply@acme.com>
+```
+
+| Variable                | Required | Maps to                | Notes                                                                                                                                                                          |
+| ----------------------- | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SES_REGION`            | yes      | `region`               | The AWS region you send from.                                                                                                                                                  |
+| `EMAIL_FROM`            | yes      | `from`                 | For example `Acme LMS <noreply@acme.com>`, a verified SES identity. An email for an organization keeps this address and uses the organization's name as the From display name. |
+| `SES_ACCESS_KEY`        | no       | `accessKeyId`          | Leave out to use the default credential chain.                                                                                                                                 |
+| `SES_SECRET_KEY`        | no       | `secretAccessKey`      | Leave out to use the default credential chain.                                                                                                                                 |
+| `SES_CONFIGURATION_SET` | no       | `configurationSetName` | The SES configuration set to send through.                                                                                                                                     |
+
+The "Maps to" column names the option of the adapter that each variable fills.
+
+A configuration set is a named group of sending rules in SES. If you've made one, name it here and every email is sent through it. If you haven't, leave the variable out.
+
+## Check that it works
+
+Start your API and ask for an email that Headless LMS sends on request, such as a sign-in link for your own account. It should arrive from the address in `EMAIL_FROM`.
+
+If nothing arrives, read the API's log. When SES refuses an email, the error in the log starts with `ses` and says what SES objected to, for example a sender or a recipient that isn't verified.
+
+## How it sends
+
+Headless LMS hands the adapter an email that is already complete: a recipient, a subject, a plain text version and usually an HTML version. Writing the email from a template happens before that. The adapter sends it with version 2 of the SES API, as one email to one recipient, with the subject and both versions encoded as UTF-8.
+
+When SES returns an error, the adapter decides whether trying again could help. An error that SES blames on the request, and that isn't about sending too fast, counts as a refusal. For a notification email, the delivery is then marked as failed at once. Throttling, which is SES telling you that you're sending faster than your account allows, and any failure on SES's side are ordinary errors, and a notification email is tried again by your [workflow provider](/docs/self-hosting/workflows).

@@ -13,7 +13,7 @@ export function WebhookHeader({ webhook }: { webhook: Webhook }) {
     <div className="flex flex-col gap-5">
       <Link
         href="/automations/webhooks"
-        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-sm text-ink-3 pointer-coarse:-my-3 pointer-coarse:py-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <ChevronLeft className="size-4" />
         Webhooks

@@ -50,7 +50,7 @@ type Asset = {
   url: string | null;
   downloadUrl: string | null;
 };
-type Ticket = { asset: Asset; uploadUrl: string; method: string };
+type Ticket = { asset: Asset; protocol: string; uploadUrl: string; method: string };
 
 describe.skipIf(!url)(
   'workflows, webhooks, integrations, uploads, devices and the profile, end to end on Postgres',
@@ -489,17 +489,22 @@ describe.skipIf(!url)(
       it('registers, confirms and lists a library file for a team member', async () => {
         const ticket = await upload(
           sarah,
-          { filename: 'intro.mp4', contentType: 'video/mp4' },
+          { filename: 'intro.mp4', contentType: 'video/mp4', size: 5000 },
           5000,
         );
 
-        expect(ticket).toMatchObject({ method: 'PUT', expiresInSeconds: 300, headers: {} });
+        expect(ticket).toMatchObject({
+          protocol: 'put',
+          method: 'PUT',
+          expiresInSeconds: 300,
+          headers: {},
+        });
         expect(ticket.asset).toMatchObject({
           orgId,
           kind: 'video',
           source: 'library',
           filename: 'intro.mp4',
-          size: 0,
+          size: 5000,
           status: 'pending',
           contentId: null,
           url: null,

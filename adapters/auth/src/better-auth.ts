@@ -41,6 +41,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { apiKey } from "@better-auth/api-key";
 import { getIP } from "@better-auth/core/utils/ip";
 import { and, count, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { ac, OWNER_MEMBERSHIP, PARTICIPANT_MEMBERSHIP, roles } from "./access.js";
 import {
   accessTokenAuthorization,
@@ -292,13 +293,8 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       log: authLog(opts.logger),
     },
     session: {
-      // Signed short-lived cookie cache: avoids a Postgres session lookup on
-      // every request. The BFF verifies the session per request (each API call
-      // + every SSR getSession), so without this each one is a DB round-trip.
-      // The cache holds for maxAge; sign-out / expiry still invalidate it.
       cookieCache: {
-        enabled: true,
-        maxAge: 5 * 60,
+        enabled: false,
       },
     },
     advanced: {
@@ -309,6 +305,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       database: {
         // Prefixed, KSUID-bodied ids for every better-auth table (usr_, org_, …).
         generateId: () => prefixId("id"),
+        joins: true,
       },
       // Cross-subdomain shared session cookie for admin/api/web on one parent
       // domain (e.g. `.example.com` in prod). Without a domain the cookie is
@@ -326,7 +323,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       },
     },
     database: surfacingDriverErrors(
-      drizzleAdapter(opts.db, {
+      drizzleAdapter(drizzle(opts.db.$client, { schema: authSchema }), {
         provider: "pg",
         schema: authSchema,
       }),
@@ -749,7 +746,7 @@ export class BetterAuth
 
   async revokeConnectedApp(orgId: string, userExternalId: string, clientId: string): Promise<void> {
     if (!this.mcp.oauthEnabled) {
-      return;
+      throw new NotFoundError("Connected app", clientId);
     }
     const ctx = await this.auth.$context;
     const where = [
@@ -757,6 +754,10 @@ export class BetterAuth
       { field: "userId", value: userExternalId },
       { field: "referenceId", value: orgId },
     ];
+    const consent = await ctx.adapter.findOne({ model: "oauthConsent", where });
+    if (!consent) {
+      throw new NotFoundError("Connected app", clientId);
+    }
     await ctx.adapter.deleteMany({ model: "oauthAccessToken", where });
     await ctx.adapter.deleteMany({ model: "oauthRefreshToken", where });
     await ctx.adapter.deleteMany({ model: "oauthConsent", where });
@@ -805,9 +806,6 @@ export class BetterAuth
     };
   }
 
-  /** Stamps the org onto the caller's session row. The 5-minute cookie cache
-   *  still holds the pre-stamp session, so callers refresh it client-side with
-   *  `getSession({ disableCookieCache: true })`. */
   async stampActiveOrganization(headers: AuthHeaders, orgId: string): Promise<boolean> {
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const token = (session?.session as { token?: string } | undefined)?.token;

@@ -53,7 +53,7 @@ function RangeSelector({ active }: { active: EnrollmentRangeKey }) {
           aria-pressed={r.key === active}
           onClick={() => select(r.key)}
           className={cn(
-            "rounded-[5px] px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
+            "rounded-[5px] px-2.5 py-1 pointer-coarse:px-3 pointer-coarse:py-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
             r.key === active ? "bg-selected text-ink" : "text-ink-3 hover:bg-hover hover:text-ink",
           )}
         >

@@ -16,3 +16,10 @@ export function resolvedCaller<
     actor: user && orgUser ? actor : null,
   };
 }
+
+export function resolvesTo(caller: () => ResolvedCaller | null) {
+  return {
+    resolveCaller: async () => caller(),
+    resolveSessionCaller: async () => ({ caller: caller(), at: null }),
+  };
+}

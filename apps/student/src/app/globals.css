@@ -13,7 +13,7 @@
    shadcn primitives inherit the design.
 
    Theming: light values live on :root, dark overrides on `.dark` (applied to
-   <html> by next-themes; system-preference by default). Components style with
+   <html> before paint; system-preference by default). Components style with
    tokens, so most need no `dark:` variants.
    ========================================================================= */
 

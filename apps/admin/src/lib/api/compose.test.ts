@@ -42,15 +42,15 @@ describe("grantTargetValue and grantTargetOf", () => {
 });
 
 describe("activityAssetUrls", () => {
-  it("keys the link of each file an activity uses by its asset id", () => {
+  it("maps each file to its url and delivery", () => {
     const files = [
-      { assetId: "ast_video", url: "https://files.test/video" },
-      { assetId: "ast_slides", url: "https://files.test/slides" },
+      { assetId: "ast_video", url: "https://files.test/video.m3u8", delivery: "hls" },
+      { assetId: "ast_slides", url: "https://files.test/slides", delivery: "file" },
     ] as Activity["files"];
 
     expect(activityAssetUrls({ files })).toEqual({
-      ast_video: "https://files.test/video",
-      ast_slides: "https://files.test/slides",
+      ast_video: { url: "https://files.test/video.m3u8", delivery: "hls" },
+      ast_slides: { url: "https://files.test/slides", delivery: "file" },
     });
     expect(activityAssetUrls({ files: [] })).toEqual({});
   });

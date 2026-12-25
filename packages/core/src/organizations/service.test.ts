@@ -13,6 +13,7 @@ import type {
 import type { Invite, Organization, OrgUser } from './model.js';
 import type { StoredOrgRole } from './org-roles.js';
 import type { AssignmentRow } from './effective-permissions.js';
+import type { LibraryVideos } from '../assets/index.js';
 import type { IdentityService } from '../identity/index.js';
 import type { NewDomainEvent } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
@@ -144,7 +145,14 @@ function store(
       orgs.set(id, updated);
       return updated;
     },
-    delete: async (id) => orgs.get(id)!,
+    delete: async (id) => {
+      const org = orgs.get(id);
+      if (!org) {
+        throw new Error('failed to delete organization');
+      }
+      orgs.delete(id);
+      return org;
+    },
     findById: async (id) => orgs.get(id) ?? null,
     listIds: async () => [...orgs.keys()],
     findByExternalId: async (id) => [...orgs.values()].find((o) => o.externalId === id) ?? null,
@@ -276,26 +284,31 @@ function store(
             (filter.userIds === undefined || filter.userIds.includes(u.userId)),
         )
         .sort((a, b) => a.id.localeCompare(b.id)),
-    callerFacts: async (authOrgId, userId) => {
+    callerFacts: async (authOrgId, authUserId, domain) => {
+      const app = [...apps.values()].find((a) => a.domain === domain);
+      const at = app ? { app, organization: orgs.get(app.orgId)! } : null;
       const org = [...orgs.values()].find((o) => o.externalId === authOrgId);
       if (!org) {
-        return null;
+        return { caller: null, at };
       }
-      const user = userId ? people.get(userId) : undefined;
+      const user = [...people.values()].find((p) => p.externalId === authUserId);
       const orgUser = user
         ? [...orgUsers.values()].find((u) => u.orgId === org.id && u.userId === user.id)
         : undefined;
       return {
-        orgId: org.id,
-        userId: user?.id ?? null,
-        orgUser: orgUser
-          ? {
-              orgUserId: orgUser.id,
-              status: orgUser.status,
-              assignments: assignments.filter((a) => a.orgUserId === orgUser.id).map(toRow),
-              storedRoles: [...storedRoles],
-            }
-          : null,
+        caller: {
+          orgId: org.id,
+          userId: user?.id ?? null,
+          orgUser: orgUser
+            ? {
+                orgUserId: orgUser.id,
+                status: orgUser.status,
+                assignments: assignments.filter((a) => a.orgUserId === orgUser.id).map(toRow),
+                storedRoles: [...storedRoles],
+              }
+            : null,
+        },
+        at,
       };
     },
     actorFacts: async (_orgId, id) => {
@@ -617,6 +630,10 @@ function store(
   });
   const send = vi.fn(async () => {});
   const images = { syncPublicImages: vi.fn(async () => {}) };
+  const videos = {
+    libraryVideos: vi.fn<LibraryVideos['libraryVideos']>(async () => []),
+    scheduleVideoRemoval: vi.fn<LibraryVideos['scheduleVideoRemoval']>(async () => {}),
+  };
   const sessions = {
     stampActiveOrganization: vi.fn(async () => true),
     confirmEmail: vi.fn(async () => {}),
@@ -629,6 +646,7 @@ function store(
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
     }),
     images,
+    videos,
     uow,
     orgAdmin: () => orgAdmin,
     sessions: () => sessions,
@@ -683,6 +701,7 @@ function store(
     orgUsers,
     people,
     images,
+    videos,
     sessions,
     events,
     orgAdmin,
@@ -752,6 +771,51 @@ describe('displayNames', () => {
 
     expect(Object.keys(names)).toEqual([s.james.orgUser.id]);
     expect(names[s.james.orgUser.id]).toBeTruthy();
+  });
+});
+
+describe('deleteOrganization', () => {
+  const VIDEOS = [
+    { host: 'mux', key: 'upl_1' },
+    { host: 'storage', key: `org/${ORG}/video/asset_1/lesson-1.mp4` },
+  ];
+
+  it('reads the library videos before the row goes and hands them over once it is gone', async () => {
+    const steps: string[] = [];
+    const deletedEvents = () => w.events.filter((e) => e.type === 'organization.deleted').length;
+    w.videos.libraryVideos.mockImplementation(async (orgId) => {
+      steps.push(`read ${orgId}, org there: ${w.orgs.has(ORG)}`);
+      return VIDEOS;
+    });
+    w.videos.scheduleVideoRemoval.mockImplementation(async (orgId) => {
+      steps.push(`remove ${orgId}, org there: ${w.orgs.has(ORG)}, saved: ${deletedEvents()}`);
+    });
+
+    expect((await w.service.deleteOrganization(ORG)).id).toBe(ORG);
+
+    expect(steps).toEqual([
+      `read ${ORG}, org there: true`,
+      `remove ${ORG}, org there: false, saved: 1`,
+    ]);
+    expect(w.videos.scheduleVideoRemoval.mock.calls).toEqual([[ORG, VIDEOS]]);
+  });
+
+  it('removes no video when the organization is not deleted', async () => {
+    const failing = await world({ failAppendTypes: ['organization.deleted'] });
+    failing.w.videos.libraryVideos.mockResolvedValue(VIDEOS);
+
+    await expect(failing.w.service.deleteOrganization(ORG)).rejects.toThrow('outbox failed');
+
+    expect(failing.w.orgs.has(ORG)).toBe(true);
+    expect(failing.w.videos.scheduleVideoRemoval).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing when the videos cannot be read', async () => {
+    w.videos.libraryVideos.mockRejectedValue(new Error('connection terminated'));
+
+    await expect(w.service.deleteOrganization(ORG)).rejects.toThrow('connection terminated');
+
+    expect(w.orgs.has(ORG)).toBe(true);
   });
 });
 
@@ -2601,6 +2665,29 @@ describe('people on a domain', () => {
       expect(w.service.acceptsSession(at({ id: ORG, externalId: null }), GLOBEX)).toBe(false);
     });
 
+    it('resolves the caller of a session with the app of the domain, in one lookup', async () => {
+      await globex();
+      const authOrgId = w.orgs.get(ORG)!.externalId!;
+      const account = s.james.person.externalId!;
+      const caller = { orgId: ORG, orgUserId: s.james.orgUser.id };
+      const callerFacts = vi.spyOn(w.roles, 'callerFacts');
+
+      expect(
+        await w.service.resolveSessionCaller(authOrgId, account, GLOBEX_APP.domain),
+      ).toMatchObject({ caller, at: { app: GLOBEX_APP, organization: { id: GLOBEX } } });
+      expect(callerFacts).toHaveBeenCalledTimes(1);
+      expect(
+        await w.service.resolveSessionCaller(authOrgId, account, 'https://nobody.test'),
+      ).toMatchObject({ caller, at: null });
+      expect(await w.service.resolveSessionCaller(authOrgId, account, null)).toMatchObject({
+        caller,
+        at: null,
+      });
+      expect(
+        await w.service.resolveSessionCaller('org_missing', account, GLOBEX_APP.domain),
+      ).toMatchObject({ caller: null, at: { app: GLOBEX_APP } });
+    });
+
     it("describes on an app's domain only an invite to that app's organization", async () => {
       await w.repo.upsertPendingInvite(ORG, {
         email: 'ivy@example.com',
@@ -2641,6 +2728,13 @@ describe('people on a domain', () => {
 
     it("treats one of the installation's own addresses as no app's, even when an app has it", async () => {
       await w.repo.createApp({ ...GLOBEX_APP, domain: 'https://admin.platform.test' });
+      expect(
+        await w.service.resolveSessionCaller(
+          w.orgs.get(ORG)!.externalId!,
+          s.james.person.externalId!,
+          'https://admin.platform.test',
+        ),
+      ).toMatchObject({ caller: { orgId: ORG }, at: null });
       expect(
         await w.service.sessionOrganization(s.james.person, ['https://admin.platform.test']),
       ).toEqual({ refused: false, orgId: ORG });
@@ -2683,13 +2777,15 @@ describe('people through organizations', () => {
     ).resolves.toEqual([s.james.orgUser]);
   });
 
-  it('resolve the caller from the person identity names, then the org facts', async () => {
+  it('resolve the caller from the account id in one lookup', async () => {
     const externalId = w.people.get(s.james.orgUser.userId)!.externalId!;
     const callerFacts = vi.spyOn(w.roles, 'callerFacts');
-    await w.service.resolveCaller(
+    const caller = await w.service.resolveCaller(
       [...w.orgs.values()].find((o) => o.id === ORG)!.externalId!,
       externalId,
     );
-    expect(callerFacts).toHaveBeenCalledWith(expect.any(String), s.james.orgUser.userId);
+    expect(caller?.userId).toBe(s.james.orgUser.userId);
+    expect(callerFacts).toHaveBeenCalledTimes(1);
+    expect(callerFacts).toHaveBeenCalledWith(expect.any(String), externalId, null);
   });
 });

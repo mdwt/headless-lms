@@ -326,6 +326,28 @@ describe('platform routes', () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it('checks the platform key before query and body validation', async () => {
+    const badBody = await app.inject({
+      method: 'POST',
+      url: '/api/platform/organizations',
+      payload: { name: '' },
+    });
+    expect(badBody.statusCode).toBe(401);
+    const wrongKey = await app.inject({
+      method: 'POST',
+      url: '/api/platform/organizations',
+      headers: { authorization: `Bearer ${'x'.repeat(40)}` },
+      payload: { name: '' },
+    });
+    expect(wrongKey.statusCode).toBe(401);
+    const missingQuery = await app.inject({
+      method: 'GET',
+      url: '/api/platform/organizations',
+    });
+    expect(missingQuery.statusCode).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
   it('refuses a missing or wrong platform key, and an API key, before doing anything', async () => {
     for (const headers of [
       {},

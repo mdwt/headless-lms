@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PendingUpload } from '@headless-lms/core/assets';
 import type {
   AssetsQuery as DomainAssetsQuery,
   RequestUploadInput as DomainRequestUploadInput,
@@ -12,8 +13,9 @@ import {
   assetStatusSchema,
   assetUseSchema,
   uploadTicketSchema,
+  videoDeliverySchema,
 } from '@headless-lms/core/schemas';
-import { PageQuery, paginated, type Matches } from './shared.js';
+import { PageQuery, paginated, queryTrue, type Matches } from './shared.js';
 
 export const AssetKind = assetKindSchema.describe(
   'The media class, derived by the server from the content type.',
@@ -60,6 +62,16 @@ export const AssetsQuery = z.strictObject({
     .describe(
       'The id of a course, download, community or event. Keeps the files uploaded for that item.',
     ),
+  downloadable: queryTrue()
+    .optional()
+    .describe(
+      '`true` keeps the files that have a `downloadUrl`: the ready library files, without the videos whose video host has no file to hand out. These are the files a download or an event can use. `true` is the only value; leave it out to list every file.',
+    ),
+  delivery: videoDeliverySchema
+    .optional()
+    .describe(
+      'Keeps files by how they are handed out, whatever their `status`. `file`: as the file itself, which is every file except a library video on a video host. `hls`: as an HLS manifest, which is a library video on a video host. Leave it out to list both.',
+    ),
 });
 export type AssetsQuery = z.infer<typeof AssetsQuery>;
 type _AssetsQueryMatches = Matches<DomainAssetsQuery, AssetsQuery>;
@@ -100,6 +112,20 @@ export const RequestUpload = z
       .describe(
         'The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.',
       ),
+    size: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'The size of the file in bytes. Required, and more than 0, for a library video. Ignored for every other file.',
+      ),
+    asFile: z
+      .boolean()
+      .optional()
+      .describe(
+        'True keeps a library video as a plain file people can save, such as a video in the File block of a lesson, instead of sending it to the video host that streams it. False when absent. A video uploaded for a download or an event is always kept as a file. Ignored for every other file.',
+      ),
   })
   .strict();
 export type RequestUpload = z.infer<typeof RequestUpload>;
@@ -107,3 +133,8 @@ type _RequestUploadMatches = Matches<DomainRequestUploadInput, RequestUpload>;
 
 export const UploadTicket = uploadTicketSchema;
 export type UploadTicket = z.infer<typeof UploadTicket>;
+type UploadInstruction<T> = T extends unknown ? Omit<T, 'asset'> : never;
+type _UploadTicketMatches = Matches<
+  UploadInstruction<UploadTicket>,
+  UploadInstruction<PendingUpload>
+>;
