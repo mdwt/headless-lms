@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type {
   NewDelivery,
   NewNotification,
@@ -160,6 +160,23 @@ export async function findDelivery(
     : null;
 }
 
+function openDelivery(): SQL {
+  return or(eq(d.status, "pending"), eq(d.status, "sending"))!;
+}
+
+export async function claimDelivery(
+  db: DbExecutor,
+  orgId: string,
+  deliveryId: string,
+): Promise<boolean> {
+  const rows = await db
+    .update(d)
+    .set({ status: "sending" })
+    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), eq(d.status, "pending")))
+    .returning({ id: d.id });
+  return rows.length > 0;
+}
+
 export async function markDeliverySent(
   db: DbExecutor,
   orgId: string,
@@ -169,7 +186,7 @@ export async function markDeliverySent(
   await db
     .update(d)
     .set({ status: "sent", sentAt: at })
-    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), eq(d.status, "pending")));
+    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), openDelivery()));
 }
 
 export async function recordDeliveryError(
@@ -180,8 +197,8 @@ export async function recordDeliveryError(
 ): Promise<void> {
   await db
     .update(d)
-    .set({ lastError: error })
-    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), eq(d.status, "pending")));
+    .set({ status: "pending", lastError: error })
+    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), openDelivery()));
 }
 
 export async function markDeliveryFailed(
@@ -193,7 +210,7 @@ export async function markDeliveryFailed(
   await db
     .update(d)
     .set({ status: "failed", lastError: error })
-    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), eq(d.status, "pending")));
+    .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), openDelivery()));
 }
 
 export async function markRead(

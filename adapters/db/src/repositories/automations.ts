@@ -248,6 +248,10 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return notificationQueries.findDelivery(this.db, orgId, deliveryId);
   }
 
+  claimDelivery(orgId: string, deliveryId: string): Promise<boolean> {
+    return notificationQueries.claimDelivery(this.db, orgId, deliveryId);
+  }
+
   markDeliverySent(orgId: string, deliveryId: string, at: Date): Promise<void> {
     return notificationQueries.markDeliverySent(this.db, orgId, deliveryId, at);
   }
