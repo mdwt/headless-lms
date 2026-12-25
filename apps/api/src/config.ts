@@ -10,6 +10,7 @@ import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny/server
 import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare/server";
 import type { MediaConvertConfig } from "@headless-lms/adapter-video-mediaconvert/server";
 import type { MuxConfig } from "@headless-lms/adapter-video-mux/server";
+import type { CloudflareWorkflowsConfig } from "@headless-lms/adapter-workflow-cloudflare/server";
 
 export function loadHatchetClientToken(env: NodeJS.ProcessEnv = process.env): string {
   const token = env.HATCHET_CLIENT_TOKEN?.trim();
@@ -19,6 +20,51 @@ export function loadHatchetClientToken(env: NodeJS.ProcessEnv = process.env): st
     );
   }
   return token;
+}
+
+export type WorkflowConfig =
+  { adapter: "hatchet" } | { adapter: "cloudflare"; cloudflare: CloudflareWorkflowsConfig };
+
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+function isWorkerUrl(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+  const { protocol, hostname } = new URL(value);
+  return protocol === "https:" || (protocol === "http:" && LOOPBACK_HOSTS.includes(hostname));
+}
+
+function loadCloudflareWorkflowsConfig(): CloudflareWorkflowsConfig {
+  const names = ["CLOUDFLARE_WORKFLOWS_URL", "CLOUDFLARE_WORKFLOWS_SECRET"];
+  const env = providerEnv("Cloudflare Workflows", names, trimmedEnv);
+  if (!env) {
+    throw new Error(`WORKFLOW_ADAPTER is cloudflare: set ${names.join(", ")}`);
+  }
+  const workerUrl = env.CLOUDFLARE_WORKFLOWS_URL!;
+  const secret = env.CLOUDFLARE_WORKFLOWS_SECRET!;
+  if (!isWorkerUrl(workerUrl)) {
+    throw new Error(
+      "invalid CLOUDFLARE_WORKFLOWS_URL (expected the Worker's https address, or http on a loopback host)",
+    );
+  }
+  requireHeaderSecret("CLOUDFLARE_WORKFLOWS_SECRET", secret);
+  if (secret.length < 32) {
+    throw new Error("invalid CLOUDFLARE_WORKFLOWS_SECRET (expected at least 32 characters)");
+  }
+  return { workerUrl, secret };
+}
+
+export function loadWorkflowConfig(): WorkflowConfig {
+  const adapter = trimmedEnv("WORKFLOW_ADAPTER") || "hatchet";
+  if (adapter === "hatchet") {
+    loadHatchetClientToken();
+    return { adapter };
+  }
+  if (adapter === "cloudflare") {
+    return { adapter, cloudflare: loadCloudflareWorkflowsConfig() };
+  }
+  throw new Error(`invalid WORKFLOW_ADAPTER "${adapter}" (expected one of hatchet, cloudflare)`);
 }
 
 /** EMAIL_SINK_DIR wins over RESEND_API_KEY: development writes every email there. */

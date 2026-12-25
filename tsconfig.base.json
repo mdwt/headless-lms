@@ -34,6 +34,12 @@
       "@headless-lms/adapter-push": ["./adapters/push/src/index.ts"],
       "@headless-lms/adapter-pubsub-postgres": ["./adapters/pubsub-postgres/src/index.ts"],
       "@headless-lms/adapter-workflow-hatchet": ["./adapters/workflow-hatchet/src/index.ts"],
+      "@headless-lms/adapter-workflow-cloudflare/server": [
+        "./adapters/workflow-cloudflare/src/server/index.ts"
+      ],
+      "@headless-lms/adapter-workflow-cloudflare/worker": [
+        "./adapters/workflow-cloudflare/src/worker/index.ts"
+      ],
       "@headless-lms/adapter-storage-minio": ["./adapters/storage-minio/src/index.ts"],
       "@headless-lms/adapter-storage-s3": ["./adapters/storage-s3/src/index.ts"],
       "@headless-lms/plugin-slack": ["./plugins/slack/src/index.ts"],

@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { buildServer, closeOnSignals, createContainer } from "@headless-lms/server";
 import { MarkdownBodyParser } from "@headless-lms/adapter-body-markdown";
 import { ResendEmailAdapter } from "@headless-lms/adapter-email-resend";
-import { HatchetAutomationEngine } from "@headless-lms/adapter-workflow-hatchet";
 import { ReactEmailTemplateRenderer } from "@headless-lms/adapter-email-templates";
 import { PushAdapter } from "@headless-lms/adapter-push";
 import { PostgresPubSub } from "@headless-lms/adapter-pubsub-postgres";
@@ -11,14 +10,15 @@ import { FileSinkEmailAdapter } from "@headless-lms/adapter-defaults/email";
 import {
   loadEmailConfig,
   loadEmailSinkDir,
-  loadHatchetClientToken,
   loadPushConfig,
   loadServerConfig,
   loadStorageConfig,
   loadVideoConfig,
+  loadWorkflowConfig,
 } from "./config.js";
 import { buildStorage } from "./storage.js";
 import { buildVideoHosts } from "./video.js";
+import { buildWorkflows } from "./workflows.js";
 
 const config = loadServerConfig();
 const emailConfig = loadEmailConfig();
@@ -27,7 +27,7 @@ const pushConfig = loadPushConfig();
 const storageConfig = loadStorageConfig();
 const storage = buildStorage(storageConfig);
 const video = loadVideoConfig(storageConfig);
-loadHatchetClientToken();
+const workflowConfig = loadWorkflowConfig();
 const container = await createContainer(config, {
   pluginsDir: fileURLToPath(new URL("./plugins/", import.meta.url)),
   adapters: {
@@ -37,7 +37,7 @@ const container = await createContainer(config, {
     storage,
     ...buildVideoHosts(video, storage),
     templates: new ReactEmailTemplateRenderer(),
-    workflows: (logger) => new HatchetAutomationEngine(undefined, logger),
+    workflows: (logger) => buildWorkflows(workflowConfig, logger),
     push: pushConfig,
     pushSender: new PushAdapter(pushConfig),
     pubsub: (logger) => new PostgresPubSub({ connectionString: config.pubsubDatabaseUrl, logger }),

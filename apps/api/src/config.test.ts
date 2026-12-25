@@ -8,6 +8,7 @@ import {
   loadServerConfig,
   loadStorageConfig,
   loadVideoConfig,
+  loadWorkflowConfig,
   parseList,
   parseMemberImageMaxBytes,
 } from "./config.js";
@@ -85,6 +86,76 @@ describe("loadHatchetClientToken", () => {
   it("returns the token when one is set", () => {
     process.env.HATCHET_CLIENT_TOKEN = " hatchet-token ";
     expect(loadHatchetClientToken()).toBe("hatchet-token");
+  });
+});
+
+describe("loadWorkflowConfig", () => {
+  const SECRET = "s".repeat(32);
+  const VARS = [
+    "WORKFLOW_ADAPTER",
+    "HATCHET_CLIENT_TOKEN",
+    "CLOUDFLARE_WORKFLOWS_URL",
+    "CLOUDFLARE_WORKFLOWS_SECRET",
+  ];
+  const saved = Object.fromEntries(VARS.map((name) => [name, process.env[name]]));
+
+  function set(env: Record<string, string>): void {
+    for (const name of VARS) {
+      delete process.env[name];
+    }
+    Object.assign(process.env, env);
+  }
+
+  afterEach(() => {
+    for (const name of VARS) {
+      if (saved[name] === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = saved[name];
+      }
+    }
+  });
+
+  it("is Hatchet by default and needs its token", () => {
+    set({});
+    expect(() => loadWorkflowConfig()).toThrow("HATCHET_CLIENT_TOKEN is not set");
+    set({ HATCHET_CLIENT_TOKEN: "token" });
+    expect(loadWorkflowConfig()).toEqual({ adapter: "hatchet" });
+  });
+
+  it("reads Cloudflare Workflows without a Hatchet token", () => {
+    set({
+      WORKFLOW_ADAPTER: "cloudflare",
+      CLOUDFLARE_WORKFLOWS_URL: "https://workflows.example.workers.dev",
+      CLOUDFLARE_WORKFLOWS_SECRET: SECRET,
+    });
+    expect(loadWorkflowConfig()).toEqual({
+      adapter: "cloudflare",
+      cloudflare: { workerUrl: "https://workflows.example.workers.dev", secret: SECRET },
+    });
+  });
+
+  it("refuses an unknown adapter and an incomplete, insecure or weak configuration", () => {
+    set({ WORKFLOW_ADAPTER: "temporal" });
+    expect(() => loadWorkflowConfig()).toThrow('invalid WORKFLOW_ADAPTER "temporal"');
+    set({ WORKFLOW_ADAPTER: "cloudflare" });
+    expect(() => loadWorkflowConfig()).toThrow(
+      "set CLOUDFLARE_WORKFLOWS_URL, CLOUDFLARE_WORKFLOWS_SECRET",
+    );
+    set({ WORKFLOW_ADAPTER: "cloudflare", CLOUDFLARE_WORKFLOWS_SECRET: SECRET });
+    expect(() => loadWorkflowConfig()).toThrow("set CLOUDFLARE_WORKFLOWS_URL");
+    set({
+      WORKFLOW_ADAPTER: "cloudflare",
+      CLOUDFLARE_WORKFLOWS_URL: "http://workflows.example.com",
+      CLOUDFLARE_WORKFLOWS_SECRET: SECRET,
+    });
+    expect(() => loadWorkflowConfig()).toThrow("invalid CLOUDFLARE_WORKFLOWS_URL");
+    set({
+      WORKFLOW_ADAPTER: "cloudflare",
+      CLOUDFLARE_WORKFLOWS_URL: "http://localhost:8787",
+      CLOUDFLARE_WORKFLOWS_SECRET: "short",
+    });
+    expect(() => loadWorkflowConfig()).toThrow("invalid CLOUDFLARE_WORKFLOWS_SECRET");
   });
 });
 

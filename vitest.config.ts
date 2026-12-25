@@ -129,6 +129,10 @@ export default defineConfig({
         replacement: r("./adapters/video-mediaconvert/src/client/index.ts"),
       },
       {
+        find: "@headless-lms/adapter-workflow-cloudflare/server",
+        replacement: r("./adapters/workflow-cloudflare/src/server/index.ts"),
+      },
+      {
         find: "@headless-lms/video-upload",
         replacement: r("./packages/video-upload/src/index.ts"),
       },
