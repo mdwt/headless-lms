@@ -9,7 +9,7 @@ import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { accessRoutes } from './access.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_dom', name: 'Acme', slug: 'acme', externalId: 'org_auth' };
 const SESSION = {
@@ -56,8 +56,9 @@ const container = {
     getByExternalId: async (externalId: string) => (externalId === ORG.externalId ? ORG : null),
     getOrgUser: async () => ({ id: 'ou_1', status: 'active' }),
     actorFor: async () => actor,
-    resolveCaller: async () =>
+    ...resolvesTo(() =>
       resolvedCaller(ORG, { id: 'dom_usr_1' }, { id: 'ou_1', status: 'active' }, actor),
+    ),
     permissionList: () => permissionList(),
     viewerPermissions: (a: Actor) => ({
       orgUserId: a.id,
@@ -75,7 +76,12 @@ const container = {
         connectedAt: NOW,
       },
     ]),
-    revokeConnectedApp: record('revokeConnectedApp', undefined),
+    revokeConnectedApp: async (clientId: string, who: Actor) => {
+      calls.push(['revokeConnectedApp', clientId, who]);
+      if (clientId === 'missing') {
+        throw new NotFoundError('Connected app', clientId);
+      }
+    },
     listApiKeys: record('listApiKeys', [KEY]),
     createApiKey: record('createApiKey', { ...KEY, key: 'secret' }),
     deleteApiKey: record('deleteApiKey', undefined),
@@ -151,6 +157,11 @@ describe('access routes', () => {
       ['listConnectedApps', actor],
       ['revokeConnectedApp', 'client_1', actor],
     ]);
+    const missing = await app.inject({
+      method: 'DELETE',
+      url: '/api/access/connected-apps/missing',
+    });
+    expect(missing.statusCode).toBe(404);
   });
 
   it('lists, creates and revokes api keys through organizations', async () => {

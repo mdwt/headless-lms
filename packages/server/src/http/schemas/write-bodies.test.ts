@@ -8,7 +8,7 @@ describe('write request bodies', () => {
     const routeDir = fileURLToPath(new URL('../routes', import.meta.url));
     const schemaDir = fileURLToPath(new URL('.', import.meta.url));
     const bodies = new Set<string>();
-    for (const file of readdirSync(routeDir)) {
+    for (const file of readdirSync(routeDir, { encoding: 'utf8', recursive: true })) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) {
         continue;
       }
@@ -37,6 +37,7 @@ describe('write request bodies', () => {
     }
     expect(loose, `schemas under ${root}`).toEqual([]);
     expect(bodies.size).toBeGreaterThan(0);
+    expect(bodies.has('UpdateProfile')).toBe(true);
   });
 });
 

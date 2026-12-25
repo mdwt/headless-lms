@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { personLines, withMentionNames } from "./format";
+import { fullName, personLines, withMentionNames } from "./format";
 
 describe("personLines", () => {
   it("shows a named person's name with the address under it", () => {
@@ -24,6 +24,36 @@ describe("personLines", () => {
       name: "Student",
       email: null,
     });
+  });
+
+  it("trims each name and drops a blank one", () => {
+    expect(
+      personLines({ firstName: "  Emma ", lastName: "   ", email: "emma@example.com" }),
+    ).toEqual({
+      name: "Emma",
+      email: "emma@example.com",
+    });
+  });
+
+  it("shows a person whose names are only spaces by their address", () => {
+    expect(personLines({ firstName: " ", lastName: "  ", email: "new@example.com" })).toEqual({
+      name: "new@example.com",
+      email: null,
+    });
+  });
+});
+
+describe("fullName", () => {
+  it("joins trimmed names without a stray space", () => {
+    expect(fullName({ firstName: "   ", lastName: " Adams", email: "emma@example.com" })).toBe(
+      "Adams",
+    );
+  });
+
+  it("falls back to the address when both names are blank", () => {
+    expect(fullName({ firstName: " ", lastName: "", email: "emma@example.com" })).toBe(
+      "emma@example.com",
+    );
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFileUrls } from '../../assets/index.js';
+import { createFileUrls, fakeAssetLinks } from '../../assets/index.js';
 import { actorWith } from '../../organizations/index.js';
 import { ForbiddenError } from '../../shared/errors.js';
 import { flagsQueryAccess } from './flags.js';
@@ -102,10 +102,10 @@ describe('createPostFileUrls', () => {
   const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
   const files = createPostFileUrls({
     fileUrls,
-    links: {
+    links: fakeAssetLinks({
       sign: async (key, saveAs) =>
         `https://signed.test/${key}${saveAs ? `?download=${saveAs}` : ''}`,
-    },
+    }),
   });
   const cover = { orgId: 'org_acme', postId: 'pst_1', assetId: 'ast_cover', key: 'uploads/cover' };
 

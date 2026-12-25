@@ -14,6 +14,7 @@ import { APIContracts } from "@hatchet-dev/typescript-sdk/clients/rest/index.js"
 import {
   ConcurrencyLimitStrategy,
   HatchetClient as Hatchet,
+  type Duration,
 } from "@hatchet-dev/typescript-sdk/v1/index.js";
 import type { LogConstructor } from "@hatchet-dev/typescript-sdk/clients/hatchet-client/client-config.js";
 import {
@@ -33,6 +34,7 @@ const JOB_CRON_PREFIX = "hlms-job:";
 const RECONCILE_EVERY_MS = 5 * 60_000;
 const ACTION_RETRIES = 3;
 const JOB_RETRIES = 3;
+const JOB_TIMEOUT = "15m";
 const RETRY_BACKOFF = { factor: 5, maxSeconds: 300 };
 
 interface ActionTaskInput {
@@ -124,6 +126,7 @@ export interface HatchetClientLike {
     name: string;
     retries?: number;
     backoff?: { factor?: number; maxSeconds?: number };
+    executionTimeout?: Duration;
     concurrency?: {
       expression: string;
       maxRuns?: number;
@@ -175,19 +178,77 @@ function withoutStack(err: ActionFailedError): ActionFailedError {
   return retried;
 }
 
-export function sdkLogger(logger: Logger): LogConstructor {
+const CONNECTION_FAILURE =
+  /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|EHOSTUNREACH|socket hang up|\b(?:could not|failed to|unable to) connect\b|\breconnecting in\b/i;
+const GRPC_UNAVAILABLE = /\bUNAVAILABLE\b/;
+const CONNECTION_LOG_INTERVAL_MS = 30_000;
+const CONNECTION_LOG_KEYS = 100;
+
+function isConnectionFailure(text: string): boolean {
+  return CONNECTION_FAILURE.test(text) || GRPC_UNAVAILABLE.test(text);
+}
+
+function asError(error: unknown): Error | undefined {
+  if (!error) {
+    return undefined;
+  }
+  if (error instanceof Error) {
+    return error;
+  }
+  return new Error(typeof error === "string" ? error : "Hatchet reported an error");
+}
+
+function connectionText(message: string, error: unknown): string {
+  const detail = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return `${message} ${detail}`;
+}
+
+export function sdkLogger(logger: Logger, now: () => number = Date.now): LogConstructor {
+  const lastConnectionLog = new Map<string, number>();
   return (context) => {
     const log = logger.child({ hatchet: context });
-    const failure = (error?: Error, extra?: object) => ({ ...extra, ...(error && { err: error }) });
+    const failure = (error?: unknown, extra?: object) => {
+      const err = asError(error);
+      return { ...extra, ...(err && { err }) };
+    };
+    const allow = (message: string, error?: unknown) => {
+      if (!isConnectionFailure(connectionText(message, error))) {
+        return true;
+      }
+      const at = now();
+      const key = message.replace(/\d+/g, "#");
+      const previous = lastConnectionLog.get(key);
+      if (previous !== undefined && at - previous < CONNECTION_LOG_INTERVAL_MS) {
+        return false;
+      }
+      lastConnectionLog.delete(key);
+      if (lastConnectionLog.size >= CONNECTION_LOG_KEYS) {
+        const oldest = lastConnectionLog.keys().next().value;
+        if (oldest !== undefined) {
+          lastConnectionLog.delete(oldest);
+        }
+      }
+      lastConnectionLog.set(key, at);
+      return true;
+    };
     return {
       debug: (message, extra) => log.debug(message, extra),
       info: (message, extra) => log.info(message, extra),
       green: (message, extra) => log.info(message, extra),
-      warn: (message, error, extra) => log.warn(message, failure(error, extra)),
-      error: (message, error, extra) =>
-        isActionRunFailure(message)
-          ? log.debug(message, failure(error, extra))
-          : log.error(message, failure(error, extra)),
+      warn: (message, error, extra) => {
+        if (allow(message, error)) {
+          log.warn(message, failure(error, extra));
+        }
+      },
+      error: (message, error, extra) => {
+        if (isActionRunFailure(message)) {
+          log.debug(message, failure(error, extra));
+          return;
+        }
+        if (allow(message, error)) {
+          log.error(message, failure(error, extra));
+        }
+      },
       util: (key, message, extra) => log.debug(message, { ...extra, key }),
     };
   };
@@ -233,6 +294,7 @@ export class HatchetAutomationEngine implements AutomationEngine, Scheduler {
       name: JOB_TASK_NAME,
       retries: JOB_RETRIES,
       backoff: RETRY_BACKOFF,
+      executionTimeout: JOB_TIMEOUT,
       concurrency: {
         expression: "input.job + ':' + input.key",
         maxRuns: 1,

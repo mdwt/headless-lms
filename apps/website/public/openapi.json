@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Headless LMS API",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "description": "API documentation for the Headless LMS platform. Every route under /api takes a signed-in session or an API key, sent in the `x-api-key` header or as `Authorization: Bearer <key>`. The platform routes take the platform key as `Authorization: Bearer <platform key>`.",
     "license": {
       "name": "MIT",
@@ -73,7 +73,7 @@
         "tags": [
           "Organizations"
         ],
-        "description": "For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.",
+        "description": "For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.",
         "requestBody": {
           "required": true,
           "content": {
@@ -83,7 +83,8 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 100
                   },
                   "slug": {
                     "description": "Unique. Left out, one is generated from the name.",
@@ -95,7 +96,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -316,7 +318,8 @@
                 "required": [
                   "name",
                   "slug"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -4117,7 +4120,8 @@
                 },
                 "required": [
                   "roleKey"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -4542,7 +4546,8 @@
                 },
                 "required": [
                   "roleKey"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -5685,7 +5690,8 @@
                 },
                 "required": [
                   "email"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -6719,7 +6725,7 @@
         "tags": [
           "People"
         ],
-        "description": "For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.",
+        "description": "For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6734,7 +6740,8 @@
                 },
                 "required": [
                   "token"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -8387,7 +8394,8 @@
                   "domain",
                   "courses",
                   "community"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -8678,7 +8686,8 @@
                     "description": "Whether the app serves communities and events",
                     "type": "boolean"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -9969,7 +9978,8 @@
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -10769,7 +10779,8 @@
                     },
                     "additionalProperties": false
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -23971,13 +23982,13 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "How many files the download holds."
+                            "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                           },
                           "totalSize": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "The size of those files together, in bytes."
+                            "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                           }
                         },
                         "required": [
@@ -24180,7 +24191,8 @@
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -24253,13 +24265,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -24312,7 +24324,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -24551,7 +24563,7 @@
         "tags": [
           "Content"
         ],
-        "description": "For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. `accessCount` is the number of people who hold an active grant to it, directly or through a bundle, for every caller who may read the download. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
+        "description": "For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. A file that is not ready and a video whose link could not be signed are left out. `accessCount` is the number of people who hold an active grant to it, directly or through a bundle, for every caller who may read the download. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
         "parameters": [
           {
             "schema": {
@@ -24631,13 +24643,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -24690,7 +24702,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -24910,7 +24922,8 @@
                     "type": "string",
                     "minLength": 1
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -24994,13 +25007,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -25053,7 +25066,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -25543,7 +25556,7 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `downloads:write` on the download (403 otherwise). Adds the file after the last one and emits `content.download.asset.added`. Returns the download with its files, as `getDownload` reads it. 409 when the file is not a ready library file or is already in the download. A file not uploaded for the download needs `media:read` (403 otherwise). 404 when the download does not exist.",
+        "description": "Requires `downloads:write` on the download (403 otherwise). Adds the file after the last one and emits `content.download.asset.added`. Returns the download with its files, as `getDownload` reads it. 409 when the file is not a ready library file, is already in the download, or is a video whose video host has no file to save: upload that video for the download instead. A file not uploaded for the download needs `media:read` (403 otherwise). 404 when the download does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -25648,13 +25661,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -25707,7 +25720,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -26076,13 +26089,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -26135,7 +26148,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -26417,7 +26430,8 @@
                 },
                 "required": [
                   "displayName"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -26510,13 +26524,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -26569,7 +26583,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -26895,13 +26909,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many files the download holds."
+                      "description": "How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The size of those files together, in bytes."
+                      "description": "The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out."
                     },
                     "files": {
                       "type": "array",
@@ -26954,7 +26968,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The files of the download, in order. Empty for a download without files."
+                      "description": "The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files."
                     },
                     "accessCount": {
                       "type": "integer",
@@ -27959,7 +27973,8 @@
                   "startsAt",
                   "endsAt",
                   "timeZone"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -28303,7 +28318,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -28516,7 +28531,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. Every caller who sees the event gets its `location` and `recording`. 404 when the event does not exist or the caller does not see it.",
+        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. A file that is not ready and a video whose link could not be signed are left out. Every caller who sees the event gets its `location` and `recording`. 404 when the event does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -28867,7 +28882,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -29247,7 +29262,8 @@
                     },
                     "additionalProperties": false
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -29602,7 +29618,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -30621,7 +30637,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -30884,7 +30900,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files and emits `content.event.asset.added` with the event's files in order. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.",
+        "description": "Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files and emits `content.event.asset.added` with the event's files in order. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file, is already attached, or is a video whose video host has no file to save: upload that video for the event instead.",
         "requestBody": {
           "required": true,
           "content": {
@@ -31260,7 +31276,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -31899,7 +31915,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -32180,7 +32196,8 @@
                 },
                 "required": [
                   "displayName"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -32544,7 +32561,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -33140,7 +33157,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -34231,7 +34248,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -34769,7 +34787,8 @@
                     "minLength": 1,
                     "maxLength": 200
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -35308,7 +35327,8 @@
                 },
                 "required": [
                   "contentId"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -36425,7 +36445,7 @@
         "tags": [
           "Progress"
         ],
-        "description": "For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. Returns `completed` or `in-progress`. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.",
+        "description": "For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. A request holds at most 100 reports, and `asset` at most 128 characters. A report with an `asset` and the numbers `seconds`, `furthest` and `watched` is a video's and raises the video playback events, for at most 100 videos an activity and for figures of at most 31536000 seconds, a year; beyond those its position is stored and nothing is raised. Returns `completed` or `in-progress`. 400 when the body is invalid. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.",
         "requestBody": {
           "required": true,
           "content": {
@@ -36437,12 +36457,14 @@
                     "type": "string"
                   },
                   "reports": {
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 128
                         },
                         "completed": {
                           "type": "boolean"
@@ -45472,7 +45494,7 @@
         "tags": [
           "Discussion"
         ],
-        "description": "Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 403 also when the comment is not awaiting review. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.",
+        "description": "Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it. 409 when the comment is not awaiting review.",
         "parameters": [
           {
             "schema": {
@@ -45879,6 +45901,31 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -48395,12 +48442,14 @@
                 "properties": {
                   "title": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 200
                   }
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -48719,7 +48768,7 @@
         "tags": [
           "Content"
         ],
-        "description": "For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each file with a signed link, ordered by module and then by position in the module. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
+        "description": "For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each file with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`), ordered by module and then by position in the module. A file that is not ready and a video whose link could not be signed are left out. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
         "parameters": [
           {
             "schema": {
@@ -48795,7 +48844,15 @@
                             },
                             "url": {
                               "type": "string",
-                              "description": "A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again."
+                              "description": "A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again."
+                            },
+                            "delivery": {
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "hls"
+                              ],
+                              "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video."
                             },
                             "filename": {
                               "type": "string",
@@ -48825,6 +48882,7 @@
                             "assetId",
                             "seq",
                             "url",
+                            "delivery",
                             "filename",
                             "contentType",
                             "size",
@@ -48832,7 +48890,7 @@
                           ],
                           "additionalProperties": false
                         },
-                        "description": "The library files the activity uses, in the order recorded when it was saved. Empty when it uses none."
+                        "description": "The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none."
                       }
                     },
                     "required": [
@@ -49007,7 +49065,7 @@
         "tags": [
           "Content"
         ],
-        "description": "For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.",
+        "description": "For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`). A file that is not ready and a video whose link could not be signed are left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.",
         "parameters": [
           {
             "schema": {
@@ -49081,7 +49139,15 @@
                           },
                           "url": {
                             "type": "string",
-                            "description": "A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again."
+                            "description": "A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again."
+                          },
+                          "delivery": {
+                            "type": "string",
+                            "enum": [
+                              "file",
+                              "hls"
+                            ],
+                            "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video."
                           },
                           "filename": {
                             "type": "string",
@@ -49111,6 +49177,7 @@
                           "assetId",
                           "seq",
                           "url",
+                          "delivery",
                           "filename",
                           "contentType",
                           "size",
@@ -49118,7 +49185,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The library files the activity uses, in the order recorded when it was saved. Empty when it uses none."
+                      "description": "The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none."
                     }
                   },
                   "required": [
@@ -49991,7 +50058,8 @@
                 },
                 "required": [
                   "orderedIds"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -50320,12 +50388,14 @@
                 "properties": {
                   "title": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 200
                   }
                 },
                 "required": [
                   "title"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -50977,7 +51047,8 @@
                 },
                 "required": [
                   "orderedIds"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -51344,7 +51415,8 @@
                 "required": [
                   "moduleId",
                   "position"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -52585,7 +52657,7 @@
                   },
                   "expiresAt": {
                     "nullable": true,
-                    "description": "When access ends; null never expires. Not used when a person registers themselves for an event.",
+                    "description": "When access ends; null never expires. A time in the past is rejected. Not used when a person registers themselves for an event.",
                     "type": "string",
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
@@ -52594,7 +52666,8 @@
                 "required": [
                   "orgUserId",
                   "expiresAt"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -53219,7 +53292,8 @@
                 },
                 "required": [
                   "orgUserId"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -53932,10 +54006,12 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 200
                   },
                   "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000
                   },
                   "triggers": {
                     "minItems": 1,
@@ -54815,10 +54891,12 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 200
                   },
                   "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000
                   },
                   "triggers": {
                     "minItems": 1,
@@ -55464,7 +55542,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.",
+        "description": "Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. The runs of a deleted workflow or webhook stay listed. 404 when the organization has neither a workflow or webhook with that id nor any run of one. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -55814,6 +55892,31 @@
             }
           },
           "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -56942,7 +57045,6 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
                     "description": "The http or https address each subscribed event is POSTed to. It must be a public address."
                   },
                   "events": {
@@ -56956,7 +57058,8 @@
                     "description": "The event types to deliver, from the trigger list. Duplicates are dropped."
                   },
                   "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000
                   }
                 },
                 "required": [
@@ -57456,7 +57559,6 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
                     "description": "The http or https address each subscribed event is POSTed to. It must be a public address."
                   },
                   "events": {
@@ -57470,7 +57572,8 @@
                     "description": "The event types to deliver, from the trigger list. Duplicates are dropped."
                   },
                   "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000
                   },
                   "enabled": {
                     "description": "A disabled webhook receives no deliveries.",
@@ -59504,11 +59607,11 @@
     "/api/assets": {
       "post": {
         "operationId": "requestUpload",
-        "summary": "Register a file you are about to upload and get a presigned upload URL",
+        "summary": "Register a file you are about to upload and get a ticket to upload it",
         "tags": [
           "Assets"
         ],
-        "description": "Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.",
+        "description": "Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the ticket that says how to send its bytes. Send the file to `uploadUrl` the way `protocol` says, then confirm the asset.\n\n| `protocol` | Fields beside `asset`, `uploadUrl` and `expiresInSeconds` | What to do |\n|---|---|---|\n| `put` | `method`, `headers` | One PUT of the whole file with the headers. |\n| `chunked-put` | `chunkSize` | PUT the file in order, in chunks of `chunkSize` bytes, each with `Content-Range: bytes <first>-<last>/<total>`. The last chunk is whatever remains. A 308 means the upload is not complete: go on from the byte after the `Range` the answer reports, or from the end of the chunk you sent when the answer to a chunk carries no `Range` you can read. A browser may not be shown that header, and Mux's own client takes the chunk as stored then. A 308 that does not move the upload forward counts as a failed attempt. A 200 or 201 ends the upload. After a failed chunk, ask where the upload stands with an empty PUT whose `Content-Range` has `*` in place of `<first>-<last>`, and go on from the byte after the `Range` of the 308 you get back, or from the first byte when it carries none. |\n| `tus` | `create`, `headers`, `metadata`, `chunkSize` | Upload with the tus 1.0.0 protocol. When `create` is true, `uploadUrl` is a creation endpoint: create the upload there with `metadata`. When false, the upload exists: send its bytes to `uploadUrl`. `headers` go on every request. A `chunkSize` that is not null is the chunk size to use. |\n\nEvery file that is not a library video gets a `put` ticket. A library video, a library file whose content type starts with `video/`, needs `size`, its size in bytes; which protocol its ticket has depends on the video host of the installation, and a client that uploads videos handles the protocol of that host. `asFile: true` keeps a library video as a plain file people can save instead of one that is streamed, and a video uploaded for a download or an event is always kept so; `size` and `asFile` are ignored for every other file.\n\nWho may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid, `contentId` comes with `source: member`, a library video has no `size` or a `size` of 0, or the video host cannot take the file; the message says why. 404 when `contentId` is not a content item of the organization. 503 when the video host does not answer; nothing is registered.",
         "requestBody": {
           "required": true,
           "content": {
@@ -59539,6 +59642,16 @@
                   "contentId": {
                     "description": "The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.",
                     "type": "string"
+                  },
+                  "size": {
+                    "description": "The size of the file in bytes. Required, and more than 0, for a library video. Ignored for every other file.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "asFile": {
+                    "description": "True keeps a library video as a plain file people can save, such as a video in the File block of a lesson, instead of sending it to the video host that streams it. False when absent. A video uploaded for a download or an event is always kept as a file. Ignored for every other file.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -59556,144 +59669,572 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "asset": {
+                  "oneOf": [
+                    {
                       "type": "object",
                       "properties": {
-                        "orgId": {
+                        "asset": {
+                          "type": "object",
+                          "properties": {
+                            "orgId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The organization the file belongs to."
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video",
+                                "audio",
+                                "document"
+                              ],
+                              "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "library",
+                                "member"
+                              ],
+                              "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
+                            },
+                            "filename": {
+                              "type": "string",
+                              "description": "The name the file was uploaded under."
+                            },
+                            "contentType": {
+                              "type": "string",
+                              "description": "The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this."
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ],
+                              "description": "`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`."
+                            },
+                            "uploadedBy": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The org user id of the person who registered the upload."
+                            },
+                            "contentId": {
+                              "nullable": true,
+                              "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "url": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.",
+                              "type": "string"
+                            },
+                            "downloadUrl": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.",
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`."
+                            },
+                            "delivery": {
+                              "nullable": true,
+                              "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.",
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "hls",
+                                null
+                              ]
+                            },
+                            "durationSeconds": {
+                              "nullable": true,
+                              "description": "The length of a library video in seconds. Null unless its video host reported it.",
+                              "type": "number"
+                            },
+                            "failureReason": {
+                              "nullable": true,
+                              "description": "Why a library video failed. Null unless `failed`.",
+                              "type": "string"
+                            },
+                            "processingPercent": {
+                              "nullable": true,
+                              "description": "How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.",
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "orgId",
+                            "id",
+                            "kind",
+                            "source",
+                            "filename",
+                            "contentType",
+                            "size",
+                            "status",
+                            "uploadedBy",
+                            "contentId",
+                            "url",
+                            "downloadUrl",
+                            "host",
+                            "delivery",
+                            "durationSeconds",
+                            "failureReason",
+                            "processingPercent",
+                            "createdAt",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The registered file, `pending` until it is confirmed."
+                        },
+                        "uploadUrl": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "The organization the file belongs to."
+                          "description": "The URL to send the bytes of the file to, the way `protocol` says."
                         },
-                        "id": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "image",
-                            "video",
-                            "audio",
-                            "document"
-                          ],
-                          "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
-                        },
-                        "source": {
-                          "type": "string",
-                          "enum": [
-                            "library",
-                            "member"
-                          ],
-                          "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
-                        },
-                        "filename": {
-                          "type": "string",
-                          "description": "The name the file was uploaded under."
-                        },
-                        "contentType": {
-                          "type": "string",
-                          "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
-                        },
-                        "size": {
+                        "expiresInSeconds": {
                           "type": "integer",
                           "minimum": 0,
+                          "exclusiveMinimum": true,
                           "maximum": 9007199254740991,
-                          "description": "The stored size in bytes. 0 while pending."
+                          "description": "How long `uploadUrl` accepts the upload, in seconds from now."
                         },
-                        "status": {
+                        "protocol": {
                           "type": "string",
                           "enum": [
-                            "pending",
-                            "ready"
+                            "put"
                           ],
-                          "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
+                          "description": "One PUT of the whole file to `uploadUrl`."
                         },
-                        "uploadedBy": {
+                        "method": {
                           "type": "string",
-                          "minLength": 1,
-                          "description": "The org user id of the person who registered the upload."
+                          "enum": [
+                            "PUT"
+                          ],
+                          "description": "The HTTP method to send the bytes with."
                         },
-                        "contentId": {
-                          "nullable": true,
-                          "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "url": {
-                          "nullable": true,
-                          "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
-                          "type": "string"
-                        },
-                        "downloadUrl": {
-                          "nullable": true,
-                          "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
+                        "headers": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Headers to send with the upload, exactly as given."
                         }
                       },
                       "required": [
-                        "orgId",
-                        "id",
-                        "kind",
-                        "source",
-                        "filename",
-                        "contentType",
-                        "size",
-                        "status",
-                        "uploadedBy",
-                        "contentId",
-                        "url",
-                        "downloadUrl",
-                        "createdAt",
-                        "updatedAt"
+                        "asset",
+                        "uploadUrl",
+                        "expiresInSeconds",
+                        "protocol",
+                        "method",
+                        "headers"
                       ],
-                      "additionalProperties": false,
-                      "description": "The registered file, `pending` until it is confirmed."
+                      "additionalProperties": false
                     },
-                    "uploadUrl": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The presigned storage URL to send the bytes of the file to."
-                    },
-                    "method": {
-                      "type": "string",
-                      "enum": [
-                        "PUT"
-                      ],
-                      "description": "The HTTP method to send them with."
-                    },
-                    "expiresInSeconds": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true,
-                      "maximum": 9007199254740991,
-                      "description": "How long `uploadUrl` accepts the upload, in seconds from now."
-                    },
-                    "headers": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
+                      "properties": {
+                        "asset": {
+                          "type": "object",
+                          "properties": {
+                            "orgId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The organization the file belongs to."
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video",
+                                "audio",
+                                "document"
+                              ],
+                              "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "library",
+                                "member"
+                              ],
+                              "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
+                            },
+                            "filename": {
+                              "type": "string",
+                              "description": "The name the file was uploaded under."
+                            },
+                            "contentType": {
+                              "type": "string",
+                              "description": "The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this."
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ],
+                              "description": "`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`."
+                            },
+                            "uploadedBy": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The org user id of the person who registered the upload."
+                            },
+                            "contentId": {
+                              "nullable": true,
+                              "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "url": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.",
+                              "type": "string"
+                            },
+                            "downloadUrl": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.",
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`."
+                            },
+                            "delivery": {
+                              "nullable": true,
+                              "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.",
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "hls",
+                                null
+                              ]
+                            },
+                            "durationSeconds": {
+                              "nullable": true,
+                              "description": "The length of a library video in seconds. Null unless its video host reported it.",
+                              "type": "number"
+                            },
+                            "failureReason": {
+                              "nullable": true,
+                              "description": "Why a library video failed. Null unless `failed`.",
+                              "type": "string"
+                            },
+                            "processingPercent": {
+                              "nullable": true,
+                              "description": "How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.",
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "orgId",
+                            "id",
+                            "kind",
+                            "source",
+                            "filename",
+                            "contentType",
+                            "size",
+                            "status",
+                            "uploadedBy",
+                            "contentId",
+                            "url",
+                            "downloadUrl",
+                            "host",
+                            "delivery",
+                            "durationSeconds",
+                            "failureReason",
+                            "processingPercent",
+                            "createdAt",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The registered file, `pending` until it is confirmed."
+                        },
+                        "uploadUrl": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The URL to send the bytes of the file to, the way `protocol` says."
+                        },
+                        "expiresInSeconds": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "description": "How long `uploadUrl` accepts the upload, in seconds from now."
+                        },
+                        "protocol": {
+                          "type": "string",
+                          "enum": [
+                            "chunked-put"
+                          ],
+                          "description": "PUTs of the file in order, in chunks, each with `Content-Range: bytes <first>-<last>/<total>`."
+                        },
+                        "chunkSize": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "description": "The size of every chunk in bytes. The last chunk is whatever remains."
+                        }
                       },
-                      "description": "Headers to send with the upload, exactly as given."
+                      "required": [
+                        "asset",
+                        "uploadUrl",
+                        "expiresInSeconds",
+                        "protocol",
+                        "chunkSize"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "asset": {
+                          "type": "object",
+                          "properties": {
+                            "orgId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The organization the file belongs to."
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video",
+                                "audio",
+                                "document"
+                              ],
+                              "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "library",
+                                "member"
+                              ],
+                              "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
+                            },
+                            "filename": {
+                              "type": "string",
+                              "description": "The name the file was uploaded under."
+                            },
+                            "contentType": {
+                              "type": "string",
+                              "description": "The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this."
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ],
+                              "description": "`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`."
+                            },
+                            "uploadedBy": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The org user id of the person who registered the upload."
+                            },
+                            "contentId": {
+                              "nullable": true,
+                              "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "url": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.",
+                              "type": "string"
+                            },
+                            "downloadUrl": {
+                              "nullable": true,
+                              "description": "A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.",
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`."
+                            },
+                            "delivery": {
+                              "nullable": true,
+                              "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.",
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "hls",
+                                null
+                              ]
+                            },
+                            "durationSeconds": {
+                              "nullable": true,
+                              "description": "The length of a library video in seconds. Null unless its video host reported it.",
+                              "type": "number"
+                            },
+                            "failureReason": {
+                              "nullable": true,
+                              "description": "Why a library video failed. Null unless `failed`.",
+                              "type": "string"
+                            },
+                            "processingPercent": {
+                              "nullable": true,
+                              "description": "How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.",
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "orgId",
+                            "id",
+                            "kind",
+                            "source",
+                            "filename",
+                            "contentType",
+                            "size",
+                            "status",
+                            "uploadedBy",
+                            "contentId",
+                            "url",
+                            "downloadUrl",
+                            "host",
+                            "delivery",
+                            "durationSeconds",
+                            "failureReason",
+                            "processingPercent",
+                            "createdAt",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The registered file, `pending` until it is confirmed."
+                        },
+                        "uploadUrl": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The URL to send the bytes of the file to, the way `protocol` says."
+                        },
+                        "expiresInSeconds": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "description": "How long `uploadUrl` accepts the upload, in seconds from now."
+                        },
+                        "protocol": {
+                          "type": "string",
+                          "enum": [
+                            "tus"
+                          ],
+                          "description": "An upload with the tus 1.0.0 protocol."
+                        },
+                        "create": {
+                          "type": "boolean",
+                          "description": "When true, `uploadUrl` is a creation endpoint: create the upload there with `metadata`. When false, the upload exists: send its bytes to `uploadUrl`."
+                        },
+                        "headers": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Headers to send with every request, exactly as given."
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The tus metadata to create the upload with."
+                        },
+                        "chunkSize": {
+                          "nullable": true,
+                          "description": "The chunk size to use, in bytes. Null when any size will do.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "asset",
+                        "uploadUrl",
+                        "expiresInSeconds",
+                        "protocol",
+                        "create",
+                        "headers",
+                        "metadata",
+                        "chunkSize"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "asset",
-                    "uploadUrl",
-                    "method",
-                    "expiresInSeconds",
-                    "headers"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -59894,6 +60435,38 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "description": "Ids of what the request left behind, such as the post kept as a draft",
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       },
@@ -59903,7 +60476,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for, a signed link that shows each ready file and a signed link that downloads a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
+        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for, a signed link that shows each ready file and a signed link that downloads a ready library file. `status` is `pending` until the file has arrived, `processing` while a video host encodes a library video, `ready` when the file can be used and `failed` when a library video could not be uploaded or encoded; only a `ready` file has links, and a `ready` video whose link could not be signed, for example because its video host is no longer set up, has none either. `host` names where the file is kept, and `delivery` says how `url` is played: `file` for the file itself, `hls` for the HLS manifest of a video on a host that streams it. A video whose host has no file to hand out has no `downloadUrl`. `durationSeconds`, `failureReason` and `processingPercent` are the length of a video, why it failed and how far its encoding is, each null when it does not apply or the host does not report it. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. `downloadable=true` keeps the files that have a `downloadUrl`, which are the ones a download or an event can use. `delivery` keeps the files handed out as the file itself (`file`) or the library videos on a video host (`hls`). The filters `search`, `kind`, `source`, `contentId`, `downloadable` and `delivery` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -59992,6 +60565,31 @@
             "name": "contentId",
             "required": false,
             "description": "The id of a course, download, community or event. Keeps the files uploaded for that item."
+          },
+          {
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "in": "query",
+            "name": "downloadable",
+            "required": false,
+            "description": "`true` keeps the files that have a `downloadUrl`: the ready library files, without the videos whose video host has no file to hand out. These are the files a download or an event can use. `true` is the only value; leave it out to list every file."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "file",
+                "hls"
+              ]
+            },
+            "in": "query",
+            "name": "delivery",
+            "required": false,
+            "description": "Keeps files by how they are handed out, whatever their `status`. `file`: as the file itself, which is every file except a library video on a video host. `hls`: as an HLS manifest, which is a library video on a video host. Leave it out to list both."
           }
         ],
         "responses": {
@@ -60040,21 +60638,23 @@
                           },
                           "contentType": {
                             "type": "string",
-                            "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
+                            "description": "The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this."
                           },
                           "size": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "The stored size in bytes. 0 while pending."
+                            "description": "The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending."
                           },
                           "status": {
                             "type": "string",
                             "enum": [
                               "pending",
-                              "ready"
+                              "processing",
+                              "ready",
+                              "failed"
                             ],
-                            "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
+                            "description": "`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`."
                           },
                           "uploadedBy": {
                             "type": "string",
@@ -60069,13 +60669,44 @@
                           },
                           "url": {
                             "nullable": true,
-                            "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
+                            "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.",
                             "type": "string"
                           },
                           "downloadUrl": {
                             "nullable": true,
-                            "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                            "description": "A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.",
                             "type": "string"
+                          },
+                          "host": {
+                            "type": "string",
+                            "description": "Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`."
+                          },
+                          "delivery": {
+                            "nullable": true,
+                            "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.",
+                            "type": "string",
+                            "enum": [
+                              "file",
+                              "hls",
+                              null
+                            ]
+                          },
+                          "durationSeconds": {
+                            "nullable": true,
+                            "description": "The length of a library video in seconds. Null unless its video host reported it.",
+                            "type": "number"
+                          },
+                          "failureReason": {
+                            "nullable": true,
+                            "description": "Why a library video failed. Null unless `failed`.",
+                            "type": "string"
+                          },
+                          "processingPercent": {
+                            "nullable": true,
+                            "description": "How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.",
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           },
                           "createdAt": {
                             "type": "string",
@@ -60099,6 +60730,11 @@
                           "contentId",
                           "url",
                           "downloadUrl",
+                          "host",
+                          "delivery",
+                          "durationSeconds",
+                          "failureReason",
+                          "processingPercent",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -60287,7 +60923,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.",
+        "description": "Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. A library video may come back `processing`, while its video host encodes it, or `failed`: each call on one that is `pending` or `processing` asks the video host again, so a client may repeat it until the video is `ready` or `failed`. A video host that does not answer leaves the video as it was. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.",
         "parameters": [
           {
             "schema": {
@@ -60340,21 +60976,23 @@
                     },
                     "contentType": {
                       "type": "string",
-                      "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
+                      "description": "The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this."
                     },
                     "size": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The stored size in bytes. 0 while pending."
+                      "description": "The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending."
                     },
                     "status": {
                       "type": "string",
                       "enum": [
                         "pending",
-                        "ready"
+                        "processing",
+                        "ready",
+                        "failed"
                       ],
-                      "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
+                      "description": "`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`."
                     },
                     "uploadedBy": {
                       "type": "string",
@@ -60369,13 +61007,44 @@
                     },
                     "url": {
                       "nullable": true,
-                      "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
+                      "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.",
                       "type": "string"
                     },
                     "downloadUrl": {
                       "nullable": true,
-                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.",
                       "type": "string"
+                    },
+                    "host": {
+                      "type": "string",
+                      "description": "Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`."
+                    },
+                    "delivery": {
+                      "nullable": true,
+                      "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.",
+                      "type": "string",
+                      "enum": [
+                        "file",
+                        "hls",
+                        null
+                      ]
+                    },
+                    "durationSeconds": {
+                      "nullable": true,
+                      "description": "The length of a library video in seconds. Null unless its video host reported it.",
+                      "type": "number"
+                    },
+                    "failureReason": {
+                      "nullable": true,
+                      "description": "Why a library video failed. Null unless `failed`.",
+                      "type": "string"
+                    },
+                    "processingPercent": {
+                      "nullable": true,
+                      "description": "How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "createdAt": {
                       "type": "string",
@@ -60399,6 +61068,11 @@
                     "contentId",
                     "url",
                     "downloadUrl",
+                    "host",
+                    "delivery",
+                    "durationSeconds",
+                    "failureReason",
+                    "processingPercent",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -60614,7 +61288,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.",
+        "description": "Returns one asset in the shape of a row of the asset list: its `status` (`pending`, `processing`, `ready` or `failed`), its `host`, its links once it is `ready` (none for a video whose link could not be signed), with `delivery` saying whether `url` is the file itself (`file`) or an HLS manifest (`hls`), and for a library video its `durationSeconds`, `failureReason` and `processingPercent`. `downloadUrl` is null for a video whose host has no file to hand out. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.",
         "parameters": [
           {
             "schema": {
@@ -60667,21 +61341,23 @@
                     },
                     "contentType": {
                       "type": "string",
-                      "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
+                      "description": "The MIME type of the uploaded file: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed. How a video plays is `delivery`, not this."
                     },
                     "size": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The stored size in bytes. 0 while pending."
+                      "description": "The stored size in bytes. For a library video, the size declared when it was registered, replaced by the figure of its video host when the host reports one. 0 for any other file while pending."
                     },
                     "status": {
                       "type": "string",
                       "enum": [
                         "pending",
-                        "ready"
+                        "processing",
+                        "ready",
+                        "failed"
                       ],
-                      "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
+                      "description": "`pending` from registering the upload until its file has arrived. `processing` while the video host encodes a library video. `ready` when the file can be used. `failed` when a library video could not be uploaded or encoded, or its video host no longer has it; `failureReason` says why. Only a library video is ever `processing` or `failed`."
                     },
                     "uploadedBy": {
                       "type": "string",
@@ -60696,13 +61372,44 @@
                     },
                     "url": {
                       "nullable": true,
-                      "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
+                      "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. For a library video, the link that plays it, the way `delivery` says. Null unless `ready`, and for a video whose link could not be signed.",
                       "type": "string"
                     },
                     "downloadUrl": {
                       "nullable": true,
-                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null unless `ready`, for every member upload, and for a video whose host has no file to hand out or whose link could not be signed.",
                       "type": "string"
+                    },
+                    "host": {
+                      "type": "string",
+                      "description": "Where the file is kept: `storage` for the object storage of the installation, otherwise the id of the video host that holds the video, such as `cloudflare`."
+                    },
+                    "delivery": {
+                      "nullable": true,
+                      "description": "How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.",
+                      "type": "string",
+                      "enum": [
+                        "file",
+                        "hls",
+                        null
+                      ]
+                    },
+                    "durationSeconds": {
+                      "nullable": true,
+                      "description": "The length of a library video in seconds. Null unless its video host reported it.",
+                      "type": "number"
+                    },
+                    "failureReason": {
+                      "nullable": true,
+                      "description": "Why a library video failed. Null unless `failed`.",
+                      "type": "string"
+                    },
+                    "processingPercent": {
+                      "nullable": true,
+                      "description": "How far the encoding of a library video is, 0 to 100. Null unless `processing` on a video host that reports it.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "createdAt": {
                       "type": "string",
@@ -60726,6 +61433,11 @@
                     "contentId",
                     "url",
                     "downloadUrl",
+                    "host",
+                    "delivery",
+                    "durationSeconds",
+                    "failureReason",
+                    "processingPercent",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -61711,7 +62423,8 @@
                 "required": [
                   "integrationId",
                   "secrets"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -62221,7 +62934,8 @@
                     "description": "An inactive connection runs no action.",
                     "type": "boolean"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -62745,7 +63459,8 @@
                 },
                 "required": [
                   "secrets"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -63040,7 +63755,8 @@
                       "$ref": "#/components/schemas/JsonValueInput"
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -63951,7 +64667,7 @@
         "tags": [
           "Access"
         ],
-        "description": "For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.",
+        "description": "For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused. 404 when you have no connection to that app.",
         "parameters": [
           {
             "schema": {
@@ -64043,6 +64759,31 @@
             }
           },
           "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -64339,7 +65080,8 @@
                 "required": [
                   "name",
                   "role"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -65535,8 +66277,9 @@
                     "description": "The post's text, in the installation's body format (plain text unless the installation sets one). Mention a member with `<@orgUserId>`."
                   },
                   "topicId": {
+                    "default": null,
+                    "description": "One of the space's topics. Leave out, or null, to put the post under no topic.",
                     "nullable": true,
-                    "description": "One of the space's topics, or null to put the post under no topic.",
                     "type": "string",
                     "minLength": 1
                   },
@@ -65578,8 +66321,9 @@
                     ]
                   },
                   "coverAssetId": {
+                    "default": null,
+                    "description": "A ready image the caller uploaded through `requestUpload` with `source: member`. Leave out, or null, for no cover.",
                     "nullable": true,
-                    "description": "A ready image the caller uploaded through `requestUpload` with `source: member`, or null for no cover.",
                     "type": "string",
                     "minLength": 1
                   },
@@ -65593,8 +66337,9 @@
                     "description": "`draft` keeps the post to yourself. `submit` publishes it, or holds it for review when the space requires review and you do not moderate the community. `schedule` submits it at `scheduledAt`."
                   },
                   "scheduledAt": {
+                    "default": null,
+                    "description": "When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`. Leave out otherwise.",
                     "nullable": true,
-                    "description": "When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`; ignored otherwise.",
                     "type": "string",
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
@@ -65604,10 +66349,7 @@
                   "spaceId",
                   "title",
                   "body",
-                  "topicId",
-                  "coverAssetId",
-                  "mode",
-                  "scheduledAt"
+                  "mode"
                 ],
                 "additionalProperties": false
               }
@@ -88515,7 +89257,8 @@
                 "required": [
                   "name",
                   "platformAccount"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -89106,7 +89849,8 @@
                 },
                 "required": [
                   "platformAccount"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -89393,7 +90137,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }

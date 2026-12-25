@@ -1,0 +1,108 @@
+---
+title: Change video provider
+metaTitle: Change video provider in Headless LMS without moving videos
+description: How to move new uploads to another video host while existing videos keep playing, how Headless LMS decides which host is active, and how to add your own.
+---
+
+The video host you start with doesn't have to be the one you stay with. You might begin with videos in your own file storage and add a host that encodes once students need it, or move from one provider to another because the price or the limits suit you better.
+
+Headless LMS makes that a small change, because it never moves a video. Every video remembers which host holds it. When you switch, new uploads go to the new host, and the videos you already have keep playing from the old one for as long as its settings stay in place. Nothing is re-uploaded, and authors and students see no difference.
+
+This page shows how to make the switch and what to leave in place afterwards. The second half is reference for whoever runs or builds the installation: the exact rules for which host is active, how to connect hosts in a project of your own, and what it takes to write a host for a provider that isn't supported yet. If you're still deciding which host to use, start with [Choose a video host](/docs/video-hosting).
+
+## What you need
+
+You need an account at the new provider and the settings its page asks for. Each provider has a setup page: [Cloudflare Stream](/docs/video-hosting/cloudflare), [Mux](/docs/video-hosting/mux), [Bunny Stream](/docs/video-hosting/bunny) and [AWS MediaConvert](/docs/video-hosting/mediaconvert).
+
+You also need to be able to change your installation's settings and restart the server.
+
+## Move to another host
+
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env`. One of them, `VIDEO_HOST`, names the host that new videos go to. Switching takes two changes to those settings:
+
+1. Add the new provider's variables, as its setup page describes. Leave the old provider's variables where they are.
+2. Set `VIDEO_HOST` to the new host's id, which is one of `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`, and restart the server.
+
+From then on new uploads go to the new host. Every provider whose variables are set stays connected, so its videos keep playing. No video is moved.
+
+If you use the admin app from the repository, check that it can upload to the new host. It works unchanged with the storage host, Cloudflare Stream and AWS MediaConvert, and needs one package replaced for [Mux](/docs/video-hosting/mux#the-admin-app-in-the-repository) or [Bunny Stream](/docs/video-hosting/bunny#the-admin-app-in-the-repository). A frontend of your own uploads with the new provider's package, as [Upload videos](/docs/video-hosting/uploads#uploading-from-a-frontend) explains.
+
+## Keep the old host's settings
+
+Keep a provider's variables for as long as any of its videos remain. They're what lets Headless LMS sign playback links for those videos.
+
+If you remove them anyway, the server still starts, and it logs an error that names the host. That host's videos are then listed without links, and a download or an event leaves such a file out when it's read. The admin app shows no row to detach the file from in that state. The API can still detach it, with `DELETE /api/downloads/{downloadId}/assets/{assetId}` and `DELETE /api/events/{eventId}/assets/{assetId}`.
+
+## Which host is active
+
+The active host is the one new videos go to. There is one per installation, and it's set by configuration, so an organization can't choose its own. These are the five hosts that come with Headless LMS, with the id that `VIDEO_HOST` and each video's `host` field use, and the package the server side lives in:
+
+| Host                                                 | Id             | Package                                           |
+| ---------------------------------------------------- | -------------- | ------------------------------------------------- |
+| [Storage](/docs/video-hosting/storage) (the default) | `storage`      | `@headless-lms/adapter-defaults/video`            |
+| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | `cloudflare`   | `@headless-lms/adapter-video-cloudflare/server`   |
+| [Mux](/docs/video-hosting/mux)                       | `mux`          | `@headless-lms/adapter-video-mux/server`          |
+| [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | `@headless-lms/adapter-video-bunny/server`        |
+| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | `@headless-lms/adapter-video-mediaconvert/server` |
+
+The package of each of the four providers holds both sides of that provider: `/server` is the host, and `/client` is the [upload for a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend).
+
+The API in the repository (`apps/api`) works out the active host from `VIDEO_HOST` and from which providers have their variables set. A provider counts as configured when all of its required variables are present. The table gives the result for each case, including the ones where the server refuses to start so that a half-finished configuration can't go unnoticed.
+
+| Case                                                  | Result                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A provider with none of its required variables set    | Not configured                                                                                                           |
+| A provider with some of its required variables set    | Startup fails, naming the missing ones                                                                                   |
+| Every configured provider                             | Wired, so its videos keep playing                                                                                        |
+| `VIDEO_HOST` set                                      | That host is active                                                                                                      |
+| `VIDEO_HOST` unset, one provider configured           | That provider is active                                                                                                  |
+| `VIDEO_HOST` unset, no provider configured            | `storage` is active                                                                                                      |
+| `VIDEO_HOST` unset, two or more providers configured  | Startup fails and says to set it                                                                                         |
+| `VIDEO_HOST` names a provider that is not configured  | Startup fails                                                                                                            |
+| AWS MediaConvert configured without a storage adapter | Startup fails. Only an installation of your own can come to this: the API in the repository always has a storage adapter |
+| AWS MediaConvert configured with the MinIO adapter    | Startup fails and says to set `STORAGE_ADAPTER=s3`                                                                       |
+
+The last two rows are about file storage. The storage host works with whichever storage adapter your installation uses. AWS MediaConvert is different, because it encodes from and into the bucket, so it needs the [S3 storage adapter](/docs/adapters/storage/s3). The API in the repository chooses its storage adapter with `STORAGE_ADAPTER`, which is `minio` by default or `s3`.
+
+## Wiring hosts yourself
+
+In a project of your own, the one `npm create headless-lms` makes, you connect the hosts in code. Such a project starts with no video provider and runs on the storage host, and each provider's page gives the lines to add under "Your own installation".
+
+The container, which is the object that holds your installation's adapters, takes the active host in the `video` slot and the others that still hold videos in `videoHosts`. The storage host is always wired, so you never list it. Two hosts with the same id fail the build of the container.
+
+The example makes Mux the active host and keeps Cloudflare Stream connected for the videos that are still there:
+
+```ts title="main.ts"
+import { createContainer } from "@headless-lms/server";
+import { MuxVideoHost } from "@headless-lms/adapter-video-mux/server";
+import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
+
+const container = await createContainer(config, {
+  adapters: {
+    storage,
+    video: new MuxVideoHost(muxConfig),
+    videoHosts: [new CloudflareStreamVideoHost(cloudflareConfig)],
+  },
+});
+await container.assets.auditVideoHosts();
+```
+
+The last line checks each host's settings against its provider. Await `auditVideoHosts` before the server listens. It throws when a host's check finds a setting that doesn't work, such as a wrong API token, and that stops startup. What a check couldn't ask, because the provider didn't answer, answered with a server error or refused a permission the check needs, is logged as a warning and startup goes on.
+
+## Writing your own host
+
+If your provider isn't one of the four, you can write a host for it. A video host is an implementation of the `VideoHost` port from `@headless-lms/core/types`. A port is the interface Headless LMS expects from a kind of service, and your host is the place a video is uploaded to, processed by and played from. Headless LMS calls it for the things in this table. The methods with a question mark are optional.
+
+| Method          | What it does                                                        |
+| --------------- | ------------------------------------------------------------------- |
+| `createUpload`  | Reserves a video and says how to send its bytes.                    |
+| `uploaded`      | Says whether the bytes of a `pending` video have arrived.           |
+| `status`        | Reports the state of a `processing` video.                          |
+| `playback`      | Signs the link that plays the video. It makes no network call.      |
+| `download?`     | Signs a link to the video's file, on a host that keeps one.         |
+| `remove`        | Deletes everything the host holds for the video.                    |
+| `notification?` | Verifies a request from the provider and names the video it is for. |
+| `check?`        | Asks at startup whether the host's configuration works.             |
+| `usage?`        | Reports what the provider counts per organization over a period.    |
+
+Each asset records the id of the host that holds it, so give your host an id of its own and keep it stable. You then pass the host to the container as shown under [Wiring hosts yourself](#wiring-hosts-yourself). The pages on [uploads](/docs/video-hosting/uploads), [processing](/docs/video-hosting/processing), [playback](/docs/video-hosting/playback) and [usage](/docs/video-hosting/usage) describe when each method is called and what Headless LMS does with the answer, and [Adapters](/docs/adapters) covers adapters in general.

@@ -1,3 +1,4 @@
+import type { AssetUrls } from "@headless-lms/editor";
 import type { ReactNode } from "react";
 
 import editorModule from "@/editor.config";
@@ -12,7 +13,7 @@ import type { ActivityContent } from "@/lib/api/types";
 // config in a foreign format renders a notice, never the content.
 export function renderActivityContent(
   content: ActivityContent | null,
-  assetUrls: Record<string, string>,
+  assetUrls: AssetUrls,
 ): ReactNode {
   const { Renderer, meta } = editorModule;
 

@@ -13,12 +13,13 @@ import { contains } from "../../sql/contains.js";
 import { covers, openItemsOf } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray, toDate } from "../../sql/values.js";
+import { savedFileUrl, type StoredFile } from "../file-links.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
 
-type ListedFile = Omit<DownloadFile, "url"> & { key: string };
+type ListedFile = Omit<DownloadFile, "url"> & StoredFile;
 
 type DownloadRecord = Counted & {
   org_id: string;
@@ -182,7 +183,10 @@ export async function getDownload(
             'filename', f.filename,
             'contentType', f.content_type,
             'size', f.size,
-            'key', f.key)
+            'key', f.key,
+            'host', f.host,
+            'kind', f.kind,
+            'source', f.source)
           order by da.seq, da.id) as files
         from download_assets da
         join assets f on f.org_id = da.org_id and f.id = da.asset_id and f.status = 'ready'
@@ -194,14 +198,25 @@ export async function getDownload(
   if (!row) {
     throw new NotFoundError("Download", downloadId);
   }
+  const files = await Promise.all(
+    row.files.map(async (file): Promise<DownloadFile | null> => {
+      const url = await savedFileUrl(ports, file, file.displayName);
+      return url === null
+        ? null
+        : {
+            assetId: file.assetId,
+            seq: file.seq,
+            displayName: file.displayName,
+            filename: file.filename,
+            contentType: file.contentType,
+            size: file.size,
+            url,
+          };
+    }),
+  );
   return {
     ...(await toDownload(ports, row)),
-    files: await Promise.all(
-      row.files.map(async ({ key, ...file }) => ({
-        ...file,
-        url: await ports.links.sign(key, file.displayName ?? file.filename),
-      })),
-    ),
+    files: files.filter((file) => file !== null),
     accessCount: row.access_count,
   };
 }

@@ -16,7 +16,7 @@ function mapNodes<T>(nodes: T[], at: (node: Node) => Node): T[] {
   });
 }
 
-function withoutUrl({ url: _url, ...node }: Node): Node {
+function withoutLink({ url: _url, delivery: _delivery, ...node }: Node): Node {
   return node;
 }
 
@@ -25,11 +25,11 @@ export function withAssetUrls<T>(nodes: T[], assetUrls: AssetUrls): T[] {
     if (typeof node.assetId !== "string") {
       return node;
     }
-    const url = assetUrls[node.assetId];
-    return url ? { ...node, url } : withoutUrl(node);
+    const link = assetUrls[node.assetId];
+    return link ? { ...node, url: link.url, delivery: link.delivery } : withoutLink(node);
   });
 }
 
 export function withoutAssetUrls<T>(nodes: T[]): T[] {
-  return mapNodes(nodes, (node) => (typeof node.assetId === "string" ? withoutUrl(node) : node));
+  return mapNodes(nodes, (node) => (typeof node.assetId === "string" ? withoutLink(node) : node));
 }

@@ -88,8 +88,16 @@ function chatUser(orgUserId: string, leftAt: Date | null = null): ChatUser {
 function harness() {
   const store = subscriptionStore();
   const events: NewDomainEvent[] = [];
+  const outsideUnitOfWork: Partial<DiscussionRepository> = {
+    async upsertSubscription() {
+      throw new Error('subscription written outside the unit of work');
+    },
+    async removeSubscription() {
+      throw new Error('subscription removed outside the unit of work');
+    },
+  };
   const svc = new SubscriptionServiceImpl({
-    repo: discussionRepository(store.repo),
+    repo: discussionRepository(outsideUnitOfWork, store.repo),
     uow: {
       run: (fn) =>
         fn({

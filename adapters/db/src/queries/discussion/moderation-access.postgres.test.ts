@@ -14,6 +14,7 @@ import { actorWith } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { ForbiddenError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
+import { noopLogger } from "@headless-lms/core/shared/logger";
 import { guardQueries, type GuardedQueries } from "@headless-lms/core/shared/queries";
 import { DrizzleContentQueries } from "../content.js";
 import { DrizzleCommentsQueries } from "./comments.js";
@@ -92,7 +93,7 @@ describe.skipIf(!url)("who reads a community's moderation and membership, on Pos
     fixture = await communityFixture(url!);
     const db = fixture.db;
     content = guardQueries<ContentQueries>(
-      new DrizzleContentQueries(db, { roles, fileUrls, links, categoryLists }),
+      new DrizzleContentQueries(db, { roles, fileUrls, links, categoryLists, logger: noopLogger }),
       contentQueryAccess,
     );
     posts = guardQueries<PostsQueries>(

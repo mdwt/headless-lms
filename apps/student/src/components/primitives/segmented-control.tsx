@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "inline-flex items-center justify-center gap-2 transition-colors",
               size === "icon"
-                ? "h-[30px] w-8 rounded-[8px]"
+                ? "h-[30px] w-8 rounded-[8px] pointer-coarse:h-10 pointer-coarse:w-10"
                 : "rounded-full px-[14px] py-[7px] text-[13px]",
               active
                 ? "bg-surface text-ink shadow-[0_1px_2px_rgba(20,20,18,0.08)] dark:bg-hover-surface dark:shadow-none"

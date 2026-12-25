@@ -148,5 +148,15 @@ describe('course tools', () => {
     ]);
   });
 
+  it('refuse a module title longer than 200 characters', () => {
+    const input = (name: string) => courseTools.find((tool) => tool.name === name)!.input;
+    const title = 'x'.repeat(201);
+    expect(input('create_module').safeParse({ courseId: 'crs_1', title }).success).toBe(false);
+    expect(
+      input('create_module').safeParse({ courseId: 'crs_1', title: 'x'.repeat(200) }).success,
+    ).toBe(true);
+    expect(input('update_module').safeParse({ moduleId: 'mod_1', title }).success).toBe(false);
+  });
+
   it.each(cases)('$tool calls $service once', (c) => runCase(courseTools, c));
 });

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { ThemeProvider } from "next-themes";
+import { ThemeProvider, ThemeScript } from "@/components/theme-provider";
 import "./globals.css";
 import { AppProvider } from "@/lib/store";
 import { Toast } from "@/components/primitives/toast";
@@ -21,16 +21,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    // suppressHydrationWarning: next-themes sets the theme class on <html>
+    // suppressHydrationWarning: the theme script sets the class on <html>
     // before hydration.
     <html lang="en" className={pretendard.variable} suppressHydrationWarning>
       <body>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
+        <ThemeScript />
+        <ThemeProvider>
           <AppProvider>
             {children}
             <Toast />

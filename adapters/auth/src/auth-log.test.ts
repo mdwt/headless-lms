@@ -16,6 +16,15 @@ describe("authLog", () => {
     expect(logger.info).toHaveBeenCalledWith("Failed to validate API key:", { err: refused });
   });
 
+  it("logs an invalid origin at warn", () => {
+    const logger = capture();
+
+    authLog(logger)("error", "Invalid origin");
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith("Invalid origin", undefined);
+  });
+
   it("keeps a server failure and a plain message at their own level", () => {
     const logger = capture();
     const broken = Object.assign(new Error("db down"), { statusCode: 500 });

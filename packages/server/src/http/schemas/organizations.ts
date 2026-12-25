@@ -9,7 +9,7 @@ export type Organization = z.infer<typeof Organization>;
 
 export const CreateOrganization = z
   .object({
-    name: z.string().min(1),
+    name: z.string().min(1).max(100),
     slug: z
       .string()
       .min(1)

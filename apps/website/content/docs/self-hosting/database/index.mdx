@@ -1,0 +1,107 @@
+---
+title: Choose a database
+metaTitle: Choose a Postgres database to host Headless LMS
+description: What Headless LMS keeps in its Postgres database, what to look for in a provider, and where the guides and connection settings are.
+---
+
+Almost everything your school knows is kept in one database: the organizations and the people in them, courses and lessons, who has access to what, how far each learner has got, community posts, chat messages and sign-in sessions. Files and videos are the exception. They live in [storage](/docs/self-hosting/media), and the database only remembers where each one is.
+
+Headless LMS uses [Postgres](https://www.postgresql.org), an open source database, and it doesn't run without one. There's no other database to pick and no built-in one to fall back on, so this is the one service every installation has to have.
+
+Any Postgres will do. You can rent one from a company that runs it for you, or run it yourself next to the server. This page explains what to check before you choose, lists the providers that have a step-by-step guide, and describes the settings that connect Headless LMS to the database.
+
+## What to look for
+
+Headless LMS uses plain Postgres, and its tables need no Postgres extensions, so the choice mostly comes down to price, location and how much of the upkeep you want to do yourself. A few things are worth checking first.
+
+### The Postgres version
+
+The development setup in the repository, and the one a new project gets from `npm create headless-lms`, both run Postgres 17. That is the version Headless LMS is developed against.
+
+### Direct connections and poolers
+
+Many hosted databases give you two addresses. One connects you straight to Postgres. The other goes through a pooler, a service in front of the database that shares a small number of real connections among many clients, so the database isn't overwhelmed when a lot of them connect at once.
+
+Poolers usually work in what is called transaction mode: you only hold a real connection for the length of one transaction, and the next one may run on a different connection. The everyday queries of the API work through such a pooler. Two things don't, because they need one connection that stays theirs, called a session connection:
+
+- **Live chat.** The API listens for chat changes with a Postgres feature called `LISTEN/NOTIFY`, and Postgres only delivers those messages to the connection that asked for them.
+- **Migrations.** These are the scripts that create and update the tables, and they have to run on a direct connection too.
+
+So if your provider has a pooler, check that it also gives you a direct address. You'll use the pooled one for the API's queries and the direct one for live chat and migrations. The [Neon guide](/docs/self-hosting/neon) shows this with real addresses.
+
+### Enough connections
+
+Every running copy of the API keeps its own set of open connections to the database. Postgres has a ceiling on how many it accepts in total, and small hosted plans can set it low. If you plan to run several copies of the API, add up what they'll open and compare it with what your plan allows. The numbers are under [Tune the connection pool](#tune-the-connection-pool).
+
+## Providers with a guide
+
+| Provider                            | What it is                                                          | Guide                                               |
+| ----------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------- |
+| [Neon](https://neon.com)            | Postgres that Neon runs for you, with a pooled and a direct address | [Neon](/docs/self-hosting/neon)                     |
+| Postgres in Docker, on your machine | The database the development setup starts for you                   | [Run it on your computer](/docs/self-hosting/local) |
+
+A provider without a guide works the same way: create a database there, copy its connection address, and follow [Connect Headless LMS to the database](#connect-headless-lms-to-the-database) below.
+
+## Postgres on your own computer
+
+For development you don't need a provider at all. The repository has a Docker Compose file, `docker/docker-compose.yml`, that starts Postgres 17 on port `8005` with a database called `headless_lms`, and the example settings file already points at it. The same Postgres server also holds a second database for Hatchet, the workflow engine the development setup starts beside it.
+
+A project made with `npm create headless-lms` asks where the database is. If you pick Postgres through Docker Compose, it writes a Compose file of its own with Postgres 17 on the same port and fills in the address for you. If you pick an existing database, you paste its address.
+
+[Run it on your computer](/docs/self-hosting/local) walks through the whole local setup.
+
+## Connect Headless LMS to the database
+
+Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. The database needs one of them, and live chat can use a second.
+
+```bash title=".env"
+DATABASE_URL=postgres://postgres:postgres@localhost:8005/headless_lms
+```
+
+| Variable              | Required | Default        | What it is                                                                                                                    |
+| --------------------- | -------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | yes      |                | The address of the database, as a Postgres connection string. The API's queries and the migrations use it.                    |
+| `PUBSUB_DATABASE_URL` | no       | `DATABASE_URL` | The address live chat listens on. Set it to the direct address when `DATABASE_URL` goes through a pooler in transaction mode. |
+
+The value above is the local database from the previous section. For a hosted database, paste the connection string your provider shows you.
+
+### Create the tables
+
+A new database is empty. Migrations create the tables, and you run them again after each upgrade to bring the tables up to date. They read `DATABASE_URL`, so when that address goes through a pooler, run them with the direct address in its place, as the [Neon guide](/docs/self-hosting/neon#create-the-tables) does.
+
+In a project made with `npm create headless-lms`:
+
+```bash
+pnpm migrate
+```
+
+In the repository:
+
+```bash
+pnpm db:migrate
+```
+
+### Live chat uses a second connection
+
+Members see new chat messages, reactions and typing without reloading the page. To make that work, every running copy of the API keeps one extra connection open to Postgres and listens on it for chat changes. It's the same database, reached a second time, and it's the connection that has to be direct.
+
+If `DATABASE_URL` already connects straight to Postgres, there's nothing to do, because live chat uses that address when `PUBSUB_DATABASE_URL` isn't set. If it goes through a pooler, set `PUBSUB_DATABASE_URL` to the direct address. [Postgres for live chat](/docs/adapters/pubsub/postgres) explains how the listening connection behaves and what happens when it drops.
+
+## Tune the connection pool
+
+The API keeps a pool of open connections and hands one to each query. You can leave it alone to begin with. These settings matter when you run several copies of the API or your database plan allows few connections.
+
+The API in the repository reads them from the environment. Each one is optional, and a value that isn't a whole number in range stops the API at startup with an error that names the variable.
+
+| Variable                              | Default when unset | What it does                                                                                    |
+| ------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_POOL_MAX`                   | 10                 | The most connections one API process opens for its queries. At least 1.                         |
+| `DATABASE_POOL_IDLE_TIMEOUT_MS`       | 10000              | How long an unused connection stays open, in milliseconds.                                      |
+| `DATABASE_POOL_CONNECTION_TIMEOUT_MS` | no limit           | How long a query waits for a free connection before it fails, in milliseconds.                  |
+| `DATABASE_JIT`                        | off                | `on` or `off`. When it's off, the API turns off Postgres's JIT compiler on each new connection. |
+
+Keep `DATABASE_POOL_MAX` multiplied by the number of API processes below the `max_connections` of your Postgres. Live chat adds a little on top for each process: one listening connection and up to two more for publishing.
+
+Settings that belong to a single connection, such as `statement_timeout`, `application_name` or `options=-c lock_timeout=...`, go in the query string of `DATABASE_URL` and not in a variable of their own.
+
+A project made with `npm create headless-lms` doesn't read the `DATABASE_POOL_*` variables. Its `config.ts` builds the server's configuration, and you set the same values there as `databasePool`, with `max`, `idleTimeoutMillis`, `connectionTimeoutMillis` and `jit`.

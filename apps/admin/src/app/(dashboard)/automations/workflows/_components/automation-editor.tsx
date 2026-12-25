@@ -255,7 +255,7 @@ export function AutomationEditor({
               onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
               placeholder="Add a description…"
               aria-label="Workflow description"
-              className="-mx-1.5 w-full max-w-xl rounded-md bg-transparent px-1.5 py-0.5 text-sm text-ink-2 outline-none transition-colors placeholder:text-ink-4 hover:bg-hover/60 focus:bg-surface focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="-mx-1.5 w-full max-w-xl rounded-md bg-transparent px-1.5 py-0.5 text-sm text-ink-2 outline-none max-sm:text-base pointer-coarse:text-base transition-colors placeholder:text-ink-4 hover:bg-hover/60 focus:bg-surface focus-visible:ring-2 focus-visible:ring-ring/40"
             />
           </div>
         </div>

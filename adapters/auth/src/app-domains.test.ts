@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { betterAuth } from "better-auth";
 import { getSchema } from "better-auth/db";
 import { memoryAdapter } from "better-auth/adapters/memory";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { BetterAuth, buildAuthOptions } from "./better-auth.js";
 import type { CreateAuthOptions, RequestDomains } from "./types.js";
 
@@ -47,7 +46,7 @@ function world(opts: Pick<CreateAuthOptions, "cookieDomain"> & { appDomains?: bo
         : { refused: false, domain: returnTo && domains.has(returnTo) ? returnTo : null },
   };
   const options = buildAuthOptions({
-    db: {} as NodePgDatabase,
+    db: {} as CreateAuthOptions["db"],
     baseUrl: API,
     secret: "a".repeat(32),
     trustedOrigins: [ADMIN],
@@ -132,7 +131,7 @@ function world(opts: Pick<CreateAuthOptions, "cookieDomain"> & { appDomains?: bo
   };
   const adapter = new BetterAuth(
     {
-      db: {} as NodePgDatabase,
+      db: {} as CreateAuthOptions["db"],
       baseUrl: API,
       logger: logger as unknown as CreateAuthOptions["logger"],
       mcp: { oauthEnabled: false },
@@ -251,6 +250,42 @@ describe("the session cookie", () => {
       expect(cookie).toMatch(/secure/i);
       expect(cookie).toMatch(/samesite=lax/i);
     }
+  });
+
+  it("stops working the moment the session is signed out, even if its cookies are replayed", async () => {
+    const w = world();
+    await w.signUp("sarah@example.com");
+    const signedIn = await w.signIn("sarah@example.com", ACME);
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    expect(cookie).toContain("session_token=");
+    const live = await w.auth.api.getSession({ headers: new Headers({ cookie }) });
+    expect(live?.user.email).toBe("sarah@example.com");
+
+    const signedOut = await w.auth.handler(
+      new Request(`${API}/api/auth/sign-out`, {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: ACME,
+          "content-type": "application/json",
+          "sec-fetch-site": "same-origin",
+          "sec-fetch-mode": "cors",
+          "sec-fetch-dest": "empty",
+        },
+      }),
+    );
+    expect(signedOut.status).toBe(200);
+
+    const replayed = cookie.includes("session_data=")
+      ? cookie
+      : `${cookie}; better-auth.session_data=replayed`;
+    expect(replayed).toContain("session_data=");
+    const session = await w.auth.api.getSession({ headers: new Headers({ cookie: replayed }) });
+    expect(session).toBeNull();
+    expect(await w.adapter.verify({ cookie: replayed })).toBeNull();
   });
 
   it("carries the cookie domain when one is set", async () => {

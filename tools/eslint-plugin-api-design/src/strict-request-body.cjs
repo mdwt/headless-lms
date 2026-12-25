@@ -15,7 +15,7 @@ function bodyNamesFromRoutes(cwd) {
     scanned = names;
     return names;
   }
-  for (const file of fs.readdirSync(dir)) {
+  for (const file of fs.readdirSync(dir, { recursive: true })) {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) {
       continue;
     }

@@ -472,19 +472,42 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
       expect(JSON.stringify(page.rows[0])).not.toContain("never shown");
     });
 
-    it("answers an empty page for an unknown automation and keeps to the organization", async () => {
-      await expect(listRuns({}, "atm_missing")).resolves.toEqual({
-        rows: [],
-        total: 0,
-        page: 1,
-        pageSize: 20,
+    it("is not found when the organization has neither the automation nor a run of it", async () => {
+      await expect(listRuns({}, "atm_missing")).rejects.toThrow(NotFoundError);
+      await expect(
+        queries.listAutomationRuns(foreign, { page: 1, pageSize: 20 }, runScope),
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("lists the runs of a deleted automation and keeps to the organization", async () => {
+      const deleted = genId("automation");
+      await automation(org, deleted, "workflow", {
+        name: "Retired welcome",
+        triggers: ["message.sent"],
+        actions: [{ type: "sendEmail", input: { template: "accessGranted" } }],
+        createdAt: "2026-10-07T09:00:00Z",
       });
+      const kept = await run(org, deleted, {
+        status: "completed",
+        startedAt: base,
+        finishedAt: base,
+      });
+      await pool.query("delete from automations where org_id = $1 and id = $2", [org, deleted]);
+
+      const page = await listRuns({}, deleted);
       const elsewhereRuns = await queries.listAutomationRuns(
         welcome,
         { page: 1, pageSize: 20 },
         outsideRuns,
       );
+
+      expect(page.total).toBe(1);
+      expect(page.rows[0]).toMatchObject({ id: kept, automationId: deleted, orgId: org });
       expect(elsewhereRuns.total).toBe(1);
+      expect(elsewhereRuns.rows[0]).toMatchObject({ orgId: elsewhere, automationId: welcome });
+      await expect(
+        queries.listAutomationRuns(deleted, { page: 1, pageSize: 20 }, outsideRuns),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
