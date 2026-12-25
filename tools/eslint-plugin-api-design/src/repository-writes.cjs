@@ -71,6 +71,7 @@ const READS = [
   "findUserByExternalId",
   "findUserById",
   "findUsersWithDevices",
+  "firstUsageDay",
   "followerIds",
   "getDownload",
   "grantedOrgUserIds",
@@ -112,6 +113,7 @@ const READS = [
   "publishedPostsBetween",
   "readMedia",
   "recentRecipients",
+  "reportedUsageDays",
   "roleKeyUsage",
   "spacesLinkingContent",
   "storedRoles",
@@ -119,6 +121,7 @@ const READS = [
   "subscriptionsOfItem",
   "topicsInUse",
   "unreadSubjectIds",
+  "unreadUsage",
   "videoUsageByOrg",
 ];
 
@@ -191,6 +194,7 @@ const WRITES = [
   "markRead",
   "markReadAbout",
   "markReady",
+  "markUsageRead",
   "markVideoReady",
   "moveActivity",
   "patchCommunitySettings",
