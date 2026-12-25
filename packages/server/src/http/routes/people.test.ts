@@ -15,7 +15,7 @@ import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { organizationsRoutes } from './organizations.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const orgUser = { id: 'ou_sarah', orgId: ORG.id, status: 'active' };
@@ -145,7 +145,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
     setOrgRole: command('setOrgRole'),
     assignRole: command('assignRole'),
     unassignRole: command('unassignRole'),

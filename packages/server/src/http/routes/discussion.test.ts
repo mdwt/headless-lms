@@ -11,7 +11,7 @@ import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { discussionRoutes } from './discussion.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -158,7 +158,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   discussion: {
     postComment: command('postComment', COMMENT.id),

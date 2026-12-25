@@ -11,7 +11,7 @@ import { uploadTicketSchema } from '@headless-lms/core/schemas';
 import { InvalidInputError } from '@headless-lms/core/shared/errors';
 import type { AssetsService, PendingUpload } from '@headless-lms/core/assets';
 import type { Asset, AssetDetail } from '@headless-lms/core/types';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const JAMES = actorWith({ id: 'ou_james', orgId: ORG.id });
@@ -68,8 +68,9 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => ({ id: JAMES.id, orgId: ORG.id }),
     actorFor: async () => JAMES,
-    resolveCaller: async () =>
+    ...resolvesTo(() =>
       resolvedCaller(ORG, { id: 'usr_1' }, { id: JAMES.id, orgId: ORG.id }, JAMES),
+    ),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
@@ -217,7 +218,11 @@ describe('limits per member', () => {
       expect(res.statusCode).toBe(201);
     }
 
-    const refused = await limitedApp.inject({ method: 'POST', url: '/api/assets', payload: UPLOAD });
+    const refused = await limitedApp.inject({
+      method: 'POST',
+      url: '/api/assets',
+      payload: UPLOAD,
+    });
 
     expect(refused.statusCode).toBe(429);
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);

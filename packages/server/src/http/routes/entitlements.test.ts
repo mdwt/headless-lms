@@ -24,7 +24,7 @@ import {
   EventAnalytics as EventAnalyticsSchema,
   EventAttendeesPage,
 } from '../schemas/index.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { courseAnalyticsRoutes } from './course-analytics.js';
 import { dashboardRoutes } from './dashboard.js';
 import { entitlementsRoutes } from './entitlements.js';
@@ -187,7 +187,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   entitlements: { grant: command('grant'), revoke: command('revoke') },
   queries: { entitlements: guardQueries<EntitlementsQueries>(port, entitlementsQueryAccess) },

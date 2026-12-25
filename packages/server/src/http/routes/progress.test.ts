@@ -25,7 +25,7 @@ import {
   Overview as OverviewSchema,
   PersonProgress as PersonProgressSchema,
 } from '../schemas/index.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { communitiesRoutes } from './communities.js';
 import { courseAnalyticsRoutes } from './course-analytics.js';
 import { dashboardRoutes } from './dashboard.js';
@@ -194,7 +194,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   queries: {
     progress: guardQueries<ProgressQueries>(progress, progressQueryAccess),

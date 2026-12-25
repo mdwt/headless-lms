@@ -41,6 +41,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { apiKey } from "@better-auth/api-key";
 import { getIP } from "@better-auth/core/utils/ip";
 import { and, count, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { ac, OWNER_MEMBERSHIP, PARTICIPANT_MEMBERSHIP, roles } from "./access.js";
 import {
   accessTokenAuthorization,
@@ -304,6 +305,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       database: {
         // Prefixed, KSUID-bodied ids for every better-auth table (usr_, org_, …).
         generateId: () => prefixId("id"),
+        joins: true,
       },
       // Cross-subdomain shared session cookie for admin/api/web on one parent
       // domain (e.g. `.example.com` in prod). Without a domain the cookie is
@@ -321,7 +323,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       },
     },
     database: surfacingDriverErrors(
-      drizzleAdapter(opts.db, {
+      drizzleAdapter(drizzle(opts.db.$client, { schema: authSchema }), {
         provider: "pg",
         schema: authSchema,
       }),

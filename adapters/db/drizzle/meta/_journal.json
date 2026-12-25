@@ -246,6 +246,13 @@
       "when": 1798170709723,
       "tag": "0034_usage_provider_read",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798189963283,
+      "tag": "0035_auth_indexes",
+      "breakpoints": true
     }
   ]
 }

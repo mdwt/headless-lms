@@ -1,6 +1,6 @@
 import { type GenericEndpointContext, type Session, type User } from "better-auth";
 import { type OrganizationOptions } from "better-auth/plugins";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { NodePgClient, NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { LinkDomain } from "@headless-lms/core/organizations";
 import type { Logger } from "@headless-lms/core/types";
@@ -67,7 +67,7 @@ export type SessionUse =
   { kind: "read" } | { kind: "switch"; to: { id?: string | null; slug?: string } };
 
 export interface CreateAuthOptions {
-  db: NodePgDatabase;
+  db: NodePgDatabase & { $client: NodePgClient };
   baseUrl: string;
   secret: string;
   trustedOrigins: string[];

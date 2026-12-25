@@ -24,6 +24,8 @@ import type {
   PlatformOrganizationInput,
   UpdatePlatformOrganizationInput,
   ResolvedCaller,
+  CallerFacts,
+  SessionCaller,
   SessionOrganization,
   StoredApiKey,
   TransferOwnershipInput,
@@ -110,7 +112,7 @@ export interface InviteUrls {
 
 export type OrganizationServiceParams = {
   repo: OrganizationsRepository;
-  apps: Pick<OrgApps, 'find'>;
+  apps: Pick<OrgApps, 'find' | 'isReserved'>;
   people: IdentityService;
   content: () => ContentItemReader;
   images: Pick<AssetFiles, 'syncPublicImages'>;
@@ -221,7 +223,7 @@ function limitScopes(
 
 export class OrganizationServiceImpl implements OrganizationService {
   private readonly repo: OrganizationsRepository;
-  private readonly apps: Pick<OrgApps, 'find'>;
+  private readonly apps: Pick<OrgApps, 'find' | 'isReserved'>;
   private readonly people: IdentityService;
   private readonly content: () => ContentItemReader;
   private readonly images: Pick<AssetFiles, 'syncPublicImages'>;
@@ -546,11 +548,21 @@ export class OrganizationServiceImpl implements OrganizationService {
     authUserId: string,
     limit?: CallerLimit,
   ): Promise<ResolvedCaller | null> {
-    const person = await this.people.getUserByExternalId(authUserId);
-    const facts = await this.repo.callerFacts(authOrgId, person?.id ?? null);
-    if (!facts) {
-      return null;
-    }
+    const { caller } = await this.repo.callerFacts(authOrgId, authUserId, null);
+    return caller ? this.callerFrom(caller, limit) : null;
+  }
+
+  async resolveSessionCaller(
+    authOrgId: string,
+    authUserId: string,
+    domain: string | null,
+  ): Promise<SessionCaller> {
+    const appDomain = domain !== null && !this.apps.isReserved(domain) ? domain : null;
+    const { caller, at } = await this.repo.callerFacts(authOrgId, authUserId, appDomain);
+    return { caller: caller ? this.callerFrom(caller) : null, at };
+  }
+
+  private callerFrom(facts: CallerFacts, limit?: CallerLimit): ResolvedCaller {
     const orgUser = facts.orgUser;
     if (orgUser?.status !== 'active') {
       return {

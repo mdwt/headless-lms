@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { betterAuth } from "better-auth";
 import { getSchema } from "better-auth/db";
 import { memoryAdapter } from "better-auth/adapters/memory";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { BetterAuth, buildAuthOptions } from "./better-auth.js";
 import type { CreateAuthOptions, RequestDomains } from "./types.js";
 
@@ -47,7 +46,7 @@ function world(opts: Pick<CreateAuthOptions, "cookieDomain"> & { appDomains?: bo
         : { refused: false, domain: returnTo && domains.has(returnTo) ? returnTo : null },
   };
   const options = buildAuthOptions({
-    db: {} as NodePgDatabase,
+    db: {} as CreateAuthOptions["db"],
     baseUrl: API,
     secret: "a".repeat(32),
     trustedOrigins: [ADMIN],
@@ -132,7 +131,7 @@ function world(opts: Pick<CreateAuthOptions, "cookieDomain"> & { appDomains?: bo
   };
   const adapter = new BetterAuth(
     {
-      db: {} as NodePgDatabase,
+      db: {} as CreateAuthOptions["db"],
       baseUrl: API,
       logger: logger as unknown as CreateAuthOptions["logger"],
       mcp: { oauthEnabled: false },

@@ -4,7 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   ActorFacts,
   AssignmentRow,
-  CallerFacts,
+  CallerLookup,
   CreateOrgUserInput,
   Invite,
   Invitee,
@@ -25,6 +25,7 @@ import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/errors";
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
+import { callerFacts } from "./organizations/caller.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
 import { findOrgUsers } from "./organizations/people.js";
@@ -420,8 +421,8 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.actorFacts(this.db, orgId, orgUserId);
   }
 
-  callerFacts(authOrgId: string, userId: string | null): Promise<CallerFacts | null> {
-    return roles.callerFacts(this.db, authOrgId, userId);
+  callerFacts(authOrgId: string, authUserId: string, domain: string | null): Promise<CallerLookup> {
+    return callerFacts(this.db, authOrgId, authUserId, domain);
   }
 
   storedRoles(orgId: string): Promise<StoredOrgRole[]> {

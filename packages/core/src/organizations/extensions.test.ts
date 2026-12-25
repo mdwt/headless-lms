@@ -112,7 +112,7 @@ function service(storedRoles: StoredOrgRole[] = []) {
   };
   const svc = new OrganizationServiceImpl({
     repo,
-    apps: { find: async () => null },
+    apps: { find: async () => null, isReserved: () => false },
     people: {} as IdentityService,
     content: () => ({
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,

@@ -64,6 +64,11 @@ const REPOSITORY_SQL_REASON =
 const QUERY_SECRETS_REASON =
   "A query never reads the auth provider's tables or stored credentials (docs/api-design.md, rule 4).";
 
+const CALLER_LOOKUP = `${REPOSITORIES}/organizations/caller.ts`;
+const CALLER_LOOKUP_REASON =
+  "The caller lookup is the one repository read that joins users, only to find the person an account belongs to; every other table it reads is organizations' own.";
+const { users: _users, ...TABLES_BESIDE_USERS } = TABLE_MODULES;
+
 const ROUTES = "packages/server/src/http/routes";
 const MCP_TOOLS = "packages/server/src/http/mcp/tools";
 const AUTH_PROVIDER =
@@ -539,6 +544,20 @@ module.exports = {
         "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON),
       },
     })),
+    {
+      files: [CALLER_LOOKUP],
+      rules: {
+        "api-design/sql-tables": [
+          "error",
+          {
+            tables: TABLES_BESIDE_USERS,
+            allow: ["organizations", "roles"],
+            reason: CALLER_LOOKUP_REASON,
+          },
+        ],
+        "api-design/no-writes": "error",
+      },
+    },
     {
       files: [`${QUERIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
