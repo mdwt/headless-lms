@@ -284,7 +284,7 @@ A hosted video has no file to hand out unless its host keeps one.
 
 Deleting an organization also deletes its library videos at their hosts, the storage host included. The job `assets.videos.remove` does this after the organization is gone, so a video can stay at its provider until the job has run. Before it schedules the job, the API logs the host and key of every video to remove. The videos raise no `asset.deleted` events.
 
-When a video cannot be removed, the API logs an error with the organization, the host and the video's key, and the job fails once it has tried the others. Hatchet runs a failed job again. The in-process engine does not, and it loses the job when the server stops within the 10 seconds before it runs: the videos are then the ones that log line names. A video on a host that is not configured stays there, and the API logs a warning with the same details. If the job cannot be scheduled, the organization is still deleted and the API logs one error that lists the host and key of each video left behind. The organization's other files stay in object storage.
+When a video cannot be removed, the API logs an error with the organization, the host and the video's key, and the job fails once it has tried the others. Hatchet and Cloudflare Workflows run a failed job again. The in-process engine does not, and it loses the job when the server stops within the 10 seconds before it runs: the videos are then the ones that log line names. A video on a host that is not configured stays there, and the API logs a warning with the same details. If the job cannot be scheduled, the organization is still deleted and the API logs one error that lists the host and key of each video left behind. The organization's other files stay in object storage.
 
 ## Usage
 
@@ -302,7 +302,7 @@ An organization gets no event for a host on which it has no `ready` video at the
 
 When an organization's figures cannot be saved, the others are still saved and the run fails. A retry asks the provider only about the organizations still missing, and no organization gets two events for one day.
 
-On Hatchet a job gets 15 minutes to run, and a failed run is retried. The default in-process engine runs recurring jobs one after another with no time limit and no retry, so a long usage run delays the other recurring jobs, the status refresh among them, until it ends.
+On Hatchet and Cloudflare Workflows a job gets 15 minutes to run, and a failed run is retried. The default in-process engine runs recurring jobs one after another with no time limit and no retry, so a long usage run delays the other recurring jobs, the status refresh among them, until it ends.
 
 | Field                       | Meaning                                                          | Filled by                                            |
 | --------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |

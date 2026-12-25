@@ -86,3 +86,7 @@ tmp
 .codex
 .vercel
 .env*
+
+# Cloudflare Workers — local secrets and state
+.dev.vars*
+.wrangler/

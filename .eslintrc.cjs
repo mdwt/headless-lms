@@ -487,6 +487,34 @@ module.exports = {
       },
     },
     {
+      files: ["adapters/workflow-cloudflare/src/worker/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              {
+                group: [
+                  "@headless-lms/*",
+                  "!@headless-lms/core",
+                  "@headless-lms/core/*",
+                  "!@headless-lms/core/types",
+                  "node:*",
+                ],
+                message: "the worker entry runs on Cloudflare; it imports only types from the core",
+              },
+              {
+                group: ["**/server/**"],
+                message: "the worker entry never imports the server entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: [`${REPOSITORIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
       rules: {

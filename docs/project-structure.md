@@ -35,6 +35,7 @@ adapters/
   video-mux/         @headless-lms/adapter-video-mux — Mux: /server is the VideoHost, /client the browser upload
   video-bunny/       @headless-lms/adapter-video-bunny — Bunny Stream: /server is the VideoHost, /client the browser upload
   video-mediaconvert/ @headless-lms/adapter-video-mediaconvert — AWS MediaConvert: /server is the VideoHost, /client the browser upload
+  workflow-cloudflare/ @headless-lms/adapter-workflow-cloudflare — AutomationEngine and Scheduler via Cloudflare Workflows: /server is the engine, /worker the Worker
   workflow-hatchet/  @headless-lms/adapter-workflow-hatchet — AutomationEngine and Scheduler via Hatchet
 ```
 
@@ -52,7 +53,7 @@ workspace). Two shapes:
 
 - **Bundled per entry**, to `dist/` with `.d.ts` — `utils`, `editor`, `plugins/slack`,
   `video-upload` and the leaf adapters (`email-resend`, `email-templates`,
-  `push`, `storage-minio`, `video-*`, `workflow-hatchet`). The cli bundles to a single bin.
+  `push`, `storage-minio`, `video-*`, `workflow-*`). The cli bundles to a single bin.
 - **Transpiled file-for-file** (`unbundle: true`) — `core`, the three db-backed
   adapters (`db`, `auth`, `defaults`), the server, the api installation and the
   scaffolder's project template (`create-headless-lms/templates`). Core and the
@@ -120,7 +121,7 @@ the in-process `InlineAutomationEngine`; for webhooks, `FetchWebhookSender`. The
 `pubsub` slot has no default: without it there is no live chat, and the chat stream
 answers 503. `apps/api/src/config.ts` is the only file
 on the backend that touches `process.env`; `adapters/email-resend`, `push`,
-`pubsub-postgres`, `storage-minio` and `workflow-hatchet` each carry a README for the
+`pubsub-postgres`, `storage-minio`, `workflow-hatchet` and `workflow-cloudflare` each carry a README for the
 env or connection they expect.
 
 `@headless-lms/core/integrations` holds the code that must exist at runtime — the
