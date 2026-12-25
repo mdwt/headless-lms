@@ -1,63 +1,57 @@
 ---
 title: API keys and the platform
-description: Call the API from a server with an API key, and create organizations for your own customers with the platform key.
+metaTitle: Headless LMS API keys and the platform key explained
+description: Let your own servers and scripts call the API with an API key, and create a separate school for each of your customers with the platform key.
 ---
 
-## API keys
+When a person uses Headless LMS, they sign in and the browser remembers them. A program can't do that. If your billing system needs to give a buyer access to a course, or a nightly script needs to export a list of learners, nobody is there to type a password. An API key is the answer: a long secret that your program sends with each request, so the API knows on whose behalf it is calling.
 
-A server, script or agent calls the API with an API key instead of a session. Create one in **Settings → API keys**, or with [`POST /api/access/api-keys`](/docs/api/access/createApiKey) while signed in. A key can't create another key.
+A key always stands for the person who created it, inside one school, and it can do only what that person can do. You decide how much of that it gets by giving it a role, and you can take it away at any moment by revoking it.
 
-- A key acts as the person who created it, in the organization it was created in.
-- A key carries one of the organization's roles. On every request it holds that role's current permissions, limited to what its creator holds at that moment. A change to the role, or to the creator's roles, applies from the next request.
-- A request made with a key passes the same permission checks as the same person signed in. Access to content is still decided by grants.
-- A key can expire after 1 to 365 days, or never. It is shown once; afterwards only its first characters are shown. It is stored hashed, and every key starts with `hlms_`.
-- You can choose only a role whose permissions you hold. A role can't be deleted while a key carries it, and removing a person from the organization revokes their keys there.
+The second half of this page is about a different situation. If you run a product of your own and want to offer courses to each of your customers, with every customer getting a separate school that they never sign in to Headless LMS for, you use the platform key. It lets your backend create those schools and hands you an API key for each one.
 
-Send the key in the `x-api-key` header or as a bearer token. Every route under `/api`, and `/mcp`, accepts it:
+By the end of the page you'll have a key, know how to send it, and know whether the platform key is something you need. Most installations with a single school don't.
+
+## What you need
+
+You need to be signed in to the admin app as someone who is allowed to manage API keys, which is the `api_keys:write` permission. A key is created by a signed-in person, never by another key.
+
+For the platform key you need access to the settings of the installation, because it is switched on there and not in the admin app.
+
+## Create an API key
+
+In the admin app, open **Settings → API keys** and create a key. You give it one of the organization's roles and choose whether it expires: after 30, 90, 180 or 365 days, or never. Through the API you can choose any number of days from 1 to 365.
+
+The key is shown once, so copy it then. Afterwards only its first characters are shown, because the API stores it hashed and can't show it again. Every key starts with `hlms_`.
+
+You can also create a key through the API with [`POST /api/access/api-keys`](/docs/api/access/createApiKey), while signed in. A key can't create another key.
+
+## Send the key with a request
+
+Send the key in the `x-api-key` header, or as a bearer token in the `Authorization` header. Every route under `/api` accepts it, and so does `/mcp`, the endpoint for [AI assistants](/docs/mcp#connect-with-an-api-key). The request below lists the organization's courses with a key held in an environment variable.
 
 ```bash
 curl https://<your-api-host>/api/courses \
   -H "x-api-key: $LMS_API_KEY"
 ```
 
-A request that carries a key is judged on the key alone: an unknown, revoked or expired key gets `401`, and the request never falls back to a session cookie. Signing in, creating an organization as a signed-in person, accepting an invite and creating an API key need a session.
+A request that carries a key is judged on the key alone. An unknown, revoked or expired key gets `401`, and the request never falls back to a session cookie that happens to be sent with it.
+
+A few things can't be done with a key and need a signed-in person: signing in, creating an organization as a signed-in person, accepting an invite and creating an API key.
+
+## What a key is allowed to do
+
+A key acts as the person who created it, in the organization it was created in. A request made with it passes the same permission checks as the same person signed in, and access to content is still decided by grants.
+
+The key carries one of the organization's roles. On every request it holds that role's current permissions, limited to what its creator holds at that moment. So if you change the role, or the creator's own roles change, the key changes with them from the next request.
+
+That link to a role and a person has a few consequences. You can choose only a role whose permissions you hold yourself. A role can't be deleted while a key carries it. And removing a person from the organization revokes their keys there.
 
 ## The platform key
 
-A platform that runs Headless LMS for its own customers, with its own dashboard and no Headless LMS sign-in for those customers, creates one organization per customer with the platform key.
+The platform key is for a business that runs Headless LMS for its own customers. Think of a store builder, a coaching tool or a membership product that wants to add courses. Its customers build their courses in its dashboard and never see a Headless LMS sign-in. Behind the scenes, each customer has their own organization, and the platform's backend creates and manages it.
 
-| Variable                 | Meaning                                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `PLATFORM_KEY`           | The platform key, at least 32 characters. Unset: the platform routes don't exist.              |
-| `PLATFORM_ACCOUNT_EMAIL` | The platform account's email address. Required with `PLATFORM_KEY`.                            |
-| `PLATFORM_ACCOUNT_NAME`  | The platform account's display name, shown wherever its actions are shown. Default `Platform`. |
-
-The platform account owns every organization the platform creates. It has no password and can't sign in by any method; it acts only through its API keys. It appears in each organization's people list as the owner.
-
-Send the platform key as `Authorization: Bearer <platform key>`. It works only on the platform routes, and an API key never works on them.
-
-[`POST /api/platform/organizations`](/docs/api/platform/createPlatformOrganization) creates an organization and an API key for the platform account with the Owner role and no expiry:
-
-```bash
-curl https://<your-api-host>/api/platform/organizations \
-  -H "Authorization: Bearer $PLATFORM_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Sarah'\''s Yoga","slug":"sarahs-yoga","metadata":{"customerId":"cus_8f2k"}}'
-```
-
-The response carries the organization, with the `metadata` you sent, and the key, which is named `Platform`. Store the organization and the key against your customer; every later call for that customer uses the key. A slug in use gets `409`. Leave `slug` out and one is generated from the name, with a random ending; the response carries it. Send a slug of your own when you want to find the organization again after a lost response.
-
-The organization starts with no [app](/docs/self-hosting#apps-and-domains). Create one with [`POST /api/apps`](/docs/api/apps/createApp) and the customer's key, at the address their frontend is served at, such as `https://sarahs-yoga.example.com`. When a customer connects their own domain, send it to [`PATCH /api/apps/{appId}`](/docs/api/apps/updateApp) with their key. A domain another app already has gets `409`, and so does one of the installation's own addresses.
-
-Every email about that organization reaches your [email templates](/docs/adapters/email/react-email#what-a-template-receives) with the organization and the metadata you stored with it, the password reset, password changed and sign-in link emails included when they are asked for on one of its domains.
-
-Notifications meant for the organization's owner, such as a post awaiting review, a request to join a space or flagged content, go to the platform account. Their emails go to the organization's `notificationEmail`, which you can send when you create it, and change or clear with [`PATCH /api/platform/organizations/{orgId}`](/docs/api/platform/updatePlatformOrganization). Without one, the platform account gets those notifications in the app only. Send the address of the people who run that organization, such as your customer's own.
-
-[`POST /api/platform/organizations/{orgId}/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, with the `name` you send, the Owner role and no expiry, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey).
-
-[`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) finds an organization the platform created by its slug. When the response to creating an organization never arrived, look it up by the slug you sent, then create a key for it.
-
-### Example
+### An example
 
 A store builder runs Headless LMS for the sellers on its platform. Its servers hold the platform key, and its own dashboard is where sellers build their courses.
 
@@ -65,3 +59,64 @@ A store builder runs Headless LMS for the sellers on its platform. Its servers h
 2. Sarah builds a course in the platform's dashboard. Its backend calls `POST /api/courses` with Sarah's key, and the course is created in her organization.
 3. James buys the course. The platform's backend grants it to him with Sarah's key.
 4. James signs in at `https://sarah.example.com` with his own account and opens the course. His session decides what he sees.
+
+So the platform key creates the organization, and the everyday calls use the ordinary API key that came back. You need the platform key again only for a few things around the organization itself, such as replacing a lost key. The rest of this section shows each call.
+
+### The platform account
+
+Every organization needs an owner, and Sarah has no Headless LMS account. So the platform has one account of its own, the platform account, which owns every organization the platform creates.
+
+The platform account has no password and can't sign in by any method. It acts only through its API keys. It appears in each organization's people list as the owner, under the name you send for that organization.
+
+### Turn the platform key on
+
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. The platform key is off until you set these, and while `PLATFORM_KEY` is unset the platform routes don't exist at all.
+
+| Variable                 | Meaning                                                                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `PLATFORM_KEY`           | The platform key, at least 32 characters. Unset: the platform routes don't exist.                                                   |
+| `PLATFORM_ACCOUNT_EMAIL` | The platform account's email address. Required with `PLATFORM_KEY`.                                                                 |
+| `PLATFORM_ACCOUNT_NAME`  | The platform account's name. Inside an organization it is shown by the name sent for that organization instead. Default `Platform`. |
+
+Send the platform key as `Authorization: Bearer <platform key>`. It works only on the platform routes, and an API key never works on them.
+
+### Create an organization for a customer
+
+[`POST /api/platform/organizations`](/docs/api/platform/createPlatformOrganization) creates an organization, and with it an API key for the platform account that has the Owner role and no expiry.
+
+The request carries the organization's `name`, an optional `slug` and `metadata` of your own, and `platformAccount`, which is how the platform account appears in that organization. `platformAccount` holds the `firstName` and `lastName` it is shown by (leave `lastName` out when it has a single name) and the `email` its emails about the organization go to. The example creates Sarah's organization.
+
+```bash
+curl https://<your-api-host>/api/platform/organizations \
+  -H "Authorization: Bearer $PLATFORM_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Sarah'\''s Yoga","slug":"sarahs-yoga","metadata":{"customerId":"cus_8f2k"},"platformAccount":{"firstName":"Sarah","lastName":"Lee","email":"sarah@sarahsyoga.example"}}'
+```
+
+The response carries the organization, with the `metadata` you sent, and the key, which is named `Platform`. Store the organization and the key against your customer, because every later call for that customer uses the key.
+
+A slug that is already in use gets `409`. If you leave `slug` out, one is generated from the name with a random ending, and the response carries it. Send a slug of your own when you want to be able to find the organization again after a lost response.
+
+### Give the organization an address
+
+The organization starts with no [app](/docs/self-hosting/domains). An app is the record that ties a web address to an organization, so until there is one the organization has no address of its own.
+
+Create one with [`POST /api/apps`](/docs/api/apps/createApp) and the customer's key, at the address their frontend is served at, such as `https://sarahs-yoga.example.com`. When a customer connects their own domain, send it to [`PATCH /api/apps/{appId}`](/docs/api/apps/updateApp) with their key. A domain another app already has gets `409`, and so does one of the installation's own addresses.
+
+### How your customer appears in their organization
+
+Inside the organization, the platform account is shown by the `firstName` and `lastName` you sent, or the `firstName` alone, wherever a person is named. That includes the people list, post and comment authors, chats, notifications and emails.
+
+Notifications meant for the organization's owner, such as a post awaiting review, a request to join a space or flagged content, go to the platform account, and their emails go to the `email` you sent. For that reason, send your customer's own name and address. You can change them later with [`PATCH /api/platform/organizations/{orgId}`](/docs/api/platform/updatePlatformOrganization).
+
+### Emails carry your metadata
+
+Every email about that organization reaches your [email templates](/docs/adapters/email/react-email#what-a-template-receives) with the organization and the metadata you stored with it. That includes the password reset, password changed and sign-in link emails, when they are asked for on one of the organization's domains.
+
+### Replace a lost or leaked key
+
+[`POST /api/platform/organizations/{orgId}/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, with the `name` you send, the Owner role and no expiry. Then revoke the old key, using the new one, through [`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey).
+
+### Find an organization again
+
+[`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) finds an organization the platform created by its slug. When the response to creating an organization never arrived, look it up by the slug you sent, then create a key for it.

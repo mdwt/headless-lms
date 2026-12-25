@@ -1,5 +1,159 @@
 # @headless-lms/core
 
+## 0.23.0
+
+### Minor Changes
+
+- [#253](https://github.com/mdwt/headless-lms/pull/253) [`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61) Thanks [@mdwt](https://github.com/mdwt)! - A signed-in request makes two database reads before its own work, where it made six on an app's domain and four elsewhere. Nothing is cached: a sign-out, a removed person and a changed role apply on the next request, as before.
+
+  - Better Auth's joins are on, so a session comes with its user in one query. `BetterAuth` and `createAuth` need a `db` with its `$client`, which `createDb` and Drizzle's own `drizzle()` return.
+  - `OrganizationsRepository.callerFacts` takes the account id and the request's domain, and answers the person, the organization, their roles and the domain's app in one query.
+  - Migration 0035 adds seven indexes to the auth tables: `user_id` on `ba_session`, `ba_account` and `ba_member`, `organization_id` on `ba_member` and `ba_invitation`, `email` on `ba_invitation`, and `identifier` on `ba_verification`.
+
+## 0.22.0
+
+### Minor Changes
+
+- [#245](https://github.com/mdwt/headless-lms/pull/245) [`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1) Thanks [@mdwt](https://github.com/mdwt)! - Cloudflare Workflows as an alternative to Hatchet for automations, webhook and notification deliveries, organizations' schedules and scheduled jobs. The new package `@headless-lms/adapter-workflow-cloudflare` has two entry points: `/server` is the engine for the API, and `/worker` is the Worker that runs on Cloudflare.
+
+  - `AutomationEngine` has an optional method, `handleCallback`, for an engine that runs outside the API's process. `buildServer` adds `POST /api/automation-engine/callbacks` when the engine has it.
+  - The repository's API picks the engine with `WORKFLOW_ADAPTER`: `hatchet`, the default, or `cloudflare`.
+
+## 0.21.0
+
+### Minor Changes
+
+- [#238](https://github.com/mdwt/headless-lms/pull/238) [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b) Thanks [@mdwt](https://github.com/mdwt)! - `GET /api/assets` and the `list_assets` MCP tool take a `delivery` filter: `file` lists the files handed out as the file itself, `hls` the library videos on a video host. Combine `delivery=file` with `downloadable=true` to list what a lesson's file block can hold.
+
+- [#243](https://github.com/mdwt/headless-lms/pull/243) [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784) Thanks [@mdwt](https://github.com/mdwt)! - Cloudflare Stream, Mux and Bunny Stream check their configuration at startup, as AWS MediaConvert already did.
+
+  - `VideoHost.check` may resolve with `{ unchecked }`, the questions it could not ask. `auditVideoHosts()` logs each as a warning and goes on; a check that throws still stops startup.
+  - Cloudflare Stream lists the account's signing keys. It fails when Cloudflare refuses the account id or the API token, or when no key has the id in `signingKeyId`.
+  - Mux lists one asset and reads the signing key. It fails when Mux refuses the access token or answers that the key does not exist. A token without System read permission leaves the key unchecked.
+  - Bunny Stream lists one video, then asks the pull zone for a playlist with no token and for a signed link to a file that does not exist. It fails when Bunny refuses the library id or the API key, or when the pull zone answers a link with no token with anything other than 403, so an installation whose pull zone has token authentication off no longer starts. A 403 to the signed link is logged as a warning about the token key.
+  - A provider that does not answer, or answers with a server error or 429, three times leaves its question unchecked, and startup goes on.
+  - None of these checks can show that the private signing key belongs to its id, and Bunny's encoding settings (Keep original files, MP4 Fallback, Early-Play) are not checked.
+
+- [#238](https://github.com/mdwt/headless-lms/pull/238) [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b) Thanks [@mdwt](https://github.com/mdwt)! - Pluggable video hosting: a `VideoHost` port, a storage host as the default, and one package per provider for Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert. Each has two entry points: `/server` is the video host for the API, and `/client` is the browser upload for a frontend. `@headless-lms/video-upload` holds the types every `/client` implements.
+
+  What changed on the wire:
+
+  - The upload ticket of `POST /api/assets` is a union on `protocol`: `put`, `chunked-put` or `tus`. Check `protocol === "put"` before reading `headers`.
+  - `size` is required when registering a library video. `asFile` keeps a video as a plain file.
+  - Asset reads and activity files carry `delivery` (`file` or `hls`).
+  - Assets have two new statuses, `processing` and `failed`.
+  - A progress report holds at most 100 items, and an item's `asset` at most 128 characters.
+  - `POST /api/assets` answers 503 when the video host does not answer. Nothing is registered.
+  - A pending library video's `size` is the size declared when it was registered, replaced by the video host's figure when the host reports one. It was 0 while pending.
+  - A `ready` video whose link could not be signed has a null `url` and `downloadUrl`. A video whose host has no file to hand out has a null `downloadUrl`.
+  - Adding a file to a download, or attaching one to an event, answers 409 when it is a video whose host has no file to save.
+  - `getDownload`, `getEvent` and an activity's files leave out a library video whose link could not be signed. A download's and an event's files also leave out a video whose host has no file to hand out.
+
+  What changed in the editor contract:
+
+  - `uploadFile` rejects with an `UploadNotReadyError` when the host has the file, or was sent it, and it cannot be used yet. Its `code` is `upload_processing` or `upload_unconfirmed`. Show its `message` and where to find the file, and do not ask for the file again.
+  - `AssetUrls` values are `{ url, delivery }`, no longer strings.
+  - `UploadedEditorFile` has a required `delivery` (`file` or `hls`): what `uploadFile` and `pickAsset` resolve with must carry it.
+  - The options of `uploadFile` have a required `kind`, and an optional `onStage` beside `onProgress`.
+
+  What changed in a project `create-headless-lms` scaffolds:
+
+  - `DELIVERY_URL_EXPIRY` must be an integer from 1 to 604800. Any other value stops startup, and the message names the variable.
+  - `src/main.ts` calls `container.assets.auditVideoHosts()` before the server starts, and exits with code 1 when a configured video host fails its check.
+
+  What changed for an installation with its own container or database adapter:
+
+  - `AssetsServiceImpl` takes `hosts` (the video hosts), `activeHost` (the id of the one new library videos go to) and `scheduler`.
+  - `createAssetLinks` takes a third argument, `{ hosts, logger? }`.
+  - `ProgressServiceImpl` takes `scheduler`.
+  - `OrganizationServiceImpl` takes `videos`, the assets service's `LibraryVideos`. Deleting an organization reads its library videos first and schedules the job `assets.videos.remove`, which removes them at their hosts.
+  - `AssetsRepository` has thirteen new methods: `libraryVideos`, `hostCounts`, `markChecked`, `startProcessing`, `raisePercent`, `replaceKey`, `markVideoReady`, `markFailed`, `expireUpload`, `dueVideos`, `findByHostKey`, `videoUsageByOrg` and `insertUsageReport`. `delete` returns the deleted asset, or null, in place of a boolean.
+  - `ProgressRepository` has three new methods: `findById`, `readMedia` and `saveMedia`.
+  - The `Asset` type has six new required fields: `host`, `durationSeconds`, `failureReason`, `processingPercent`, `uploadExpiresAt` and `checkedAt`. A repository of your own must return them.
+  - `PendingUpload` is a union on `protocol`. Only the `put` member has `method`.
+  - `LibraryAssetReader.libraryAssetsFor` returns a required `downloadable` for each asset, and `LibraryAssetRef` has a required `downloadable`.
+  - `AssetLinks` has three new required methods: `video`, `videoDownload` and `downloadableHosts`.
+  - `AssetsService` has the new methods `libraryVideos`, `scheduleVideoRemoval`, `auditVideoHosts`, `removeVideos`, `refreshVideo`, `videoNotification`, `refreshDueVideos` and `reportVideoUsage`.
+  - `ProgressService` has a new method, `flushVideo`.
+  - `ContentQueryPorts`, the ports of `DrizzleContentQueries`, has a required `logger`.
+
+  What changed in the Hatchet adapter:
+
+  - Every job run through the job task has an execution timeout of 15 minutes. Before, the Hatchet SDK's default applied.
+
+- [#243](https://github.com/mdwt/headless-lms/pull/243) [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784) Thanks [@mdwt](https://github.com/mdwt)! - The daily video usage report fills in what it missed.
+
+  - Each run looks back over the six days before the day it is due for. A day for which a host has no report is reported then, with the LMS figures of that run and the provider figures of the day, as long as the host reported an earlier day.
+  - A report whose provider figures could not be read carries `providerRead: false`. A later run within those seven days reads the provider again, saves the figures and emits a second `asset.usage.reported` for that organization, host and day, with `providerRead: true`.
+  - Migration `0034_usage_provider_read` adds `provider_read` to `asset_usage_reports`; rows already there count as read.
+  - `AssetsRepository` has four new methods: `firstUsageDay`, `reportedUsageDays`, `unreadUsage` and `markUsageRead`.
+
+### Patch Changes
+
+- [#243](https://github.com/mdwt/headless-lms/pull/243) [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784) Thanks [@mdwt](https://github.com/mdwt)! - Deleting a library video whose removal at its video host fails now schedules the job `assets.videos.remove` for that video, so the scheduler retries the removal. The same holds when a video is removed after its row could not be saved, or after a refresh found the row gone. When the retry cannot be scheduled, the video's host and key are logged as an error.
+
+## 0.20.2
+
+### Patch Changes
+
+- [#233](https://github.com/mdwt/headless-lms/pull/233) [`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b) Thanks [@mdwt](https://github.com/mdwt)! - `displayName` trims each name part and treats a blank part as missing, so a name of spaces falls back like an empty one. Post and space subscriptions are written through the unit of work. A library upload refused at finalize because its stored type is not a single content type is discarded with its stored object. The runs of a deleted automation can be listed again.
+
+## 0.20.1
+
+### Patch Changes
+
+- [#214](https://github.com/mdwt/headless-lms/pull/214) [`41737ea`](https://github.com/mdwt/headless-lms/commit/41737ea0f1ee5b1b40665e3385f2f74b31fa1325) Thanks [@mdwt](https://github.com/mdwt)! - Add displayName, the one way to join a person's first and last name. Slack uses it for the student name in a notification. Callers that already joined those parts with empty ones omitted produce the same text.
+
+## 0.20.0
+
+### Minor Changes
+
+- [#204](https://github.com/mdwt/headless-lms/pull/204) [`c27db33`](https://github.com/mdwt/headless-lms/commit/c27db3337a4c41d559b29b531f184e32604b09e6) Thanks [@mdwt](https://github.com/mdwt)! - A lesson can be moved to another module of the same course at a chosen position with `POST /api/activities/{activityId}/move`. It keeps its id, content, comments and learners' progress, and both modules are numbered again without gaps.
+
+## 0.19.0
+
+### Minor Changes
+
+- [#197](https://github.com/mdwt/headless-lms/pull/197) [`5954a1f`](https://github.com/mdwt/headless-lms/commit/5954a1f8fbc7d3be514eee10c3febca30f122216) Thanks [@mdwt](https://github.com/mdwt)! - Comment lists and the comment detail no longer carry the author's email. Only the moderation comment list returns `authorEmail`.
+
+- [#201](https://github.com/mdwt/headless-lms/pull/201) [`30ae624`](https://github.com/mdwt/headless-lms/commit/30ae624529bb0429c5c3809f20c9dfd75c88433f) Thanks [@mdwt](https://github.com/mdwt)! - A comment now carries `editedAt`: the time its author last changed the text, or null when it was never edited. Editing a comment with the same text leaves it null. Comment reads, the `editComment` response and the `discussion.comment.*` events return it. Adds a nullable `edited_at` column to `comments`.
+
+- [#202](https://github.com/mdwt/headless-lms/pull/202) [`ca38bde`](https://github.com/mdwt/headless-lms/commit/ca38bded9ff622cfc084c6f17d0a46ddca7455bf) Thanks [@mdwt](https://github.com/mdwt)! - An invited person is shown in the organization by the first and last name given on their invite, before they accept: in the people list and search, on learners, members, attendees and comment authors. Only the invite's name is shown, never a name the person set on an existing account. Resending an invite keeps its name, and a new invite with a name replaces it. Once the person is active, their own profile name applies. Adds the nullable `first_name` and `last_name` columns to `invites` (migration `0031_invite_name`).
+
+### Patch Changes
+
+- [#203](https://github.com/mdwt/headless-lms/pull/203) [`d37b3a4`](https://github.com/mdwt/headless-lms/commit/d37b3a48d250c5bfc85f5d268d23f18ef64b3e1f) Thanks [@mdwt](https://github.com/mdwt)! - Declining a message request marks its request notification read, as accepting it does.
+
+## 0.18.1
+
+### Patch Changes
+
+- [#192](https://github.com/mdwt/headless-lms/pull/192) [`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb) Thanks [@mdwt](https://github.com/mdwt)! - `platformAccount.lastName` is optional and can be null when the platform account is a business with a single name; it is then shown by its first name alone wherever a person is named, and responses return `lastName: null`. `GET /api/platform/organizations?slug=` returns `platformAccount: null` for an organization created before `platformAccount` was recorded, where it used to fail, and the platform account shows under its own name there.
+
+## 0.18.0
+
+### Minor Changes
+
+- [#190](https://github.com/mdwt/headless-lms/pull/190) [`e933c7d`](https://github.com/mdwt/headless-lms/commit/e933c7d35de0a7603e0e593722fff1d8fbfda43a) Thanks [@mdwt](https://github.com/mdwt)! - Creating an organization with the platform key takes `platformAccount`: the first name, last name and email the platform account has in that organization. Inside the organization the platform account is shown by that name wherever a person is named, such as the people list, post and comment authors, chats, notifications and emails, and its emails about the organization go to that address. `PATCH /api/platform/organizations/{orgId}` changes it. `notificationEmail` is removed.
+
+## 0.17.0
+
+### Minor Changes
+
+- [#184](https://github.com/mdwt/headless-lms/pull/184) [`c0fde74`](https://github.com/mdwt/headless-lms/commit/c0fde74e622c7c4b8830680f13f9c5b6aeaec8c3) Thanks [@mdwt](https://github.com/mdwt)! - The recipient of a message request can decline it with `POST /api/chats/{chatId}/decline` (`declineChat`, `ChatService.decline`). The pending direct chat becomes `closed` and `discussion.chat.updated` is emitted. Nobody can send in a closed chat, so the sender cannot send that person another request in that community; `startDirectChat` returns the closed chat.
+
+- [#186](https://github.com/mdwt/headless-lms/pull/186) [`f627319`](https://github.com/mdwt/headless-lms/commit/f627319f8e7c58064896d716bf8ce09cc06c53ff) Thanks [@mdwt](https://github.com/mdwt)! - Refusing to delete a file that is in use now says where it is used, for example `This file is used as the thumbnail of the course "Intro to Sales" and as a file in the lesson "Week 1", so it can't be deleted.` `GET /api/assets/:assetId/uses` (`listAssetUses`) lists where a library file is used in content: the kind of use and the item's id and title, for a course, download, community, event, space or lesson.
+
+### Patch Changes
+
+- [#174](https://github.com/mdwt/headless-lms/pull/174) [`957ae83`](https://github.com/mdwt/headless-lms/commit/957ae83fa3980ac2308d2033b61ddfef33ba306d) Thanks [@mdwt](https://github.com/mdwt)! - The student invitation email greets the person by their stored first and last name, never by their email address. A new person gets the name the invite gives; an existing account keeps its own. With no stored name the greeting carries no name. `studentInvite`'s `studentName` is `null` when there is no name.
+
+- [#181](https://github.com/mdwt/headless-lms/pull/181) [`09a3a60`](https://github.com/mdwt/headless-lms/commit/09a3a600ec8bfd63bb6e1f89d171275b363ecb48) Thanks [@mdwt](https://github.com/mdwt)! - A grant that opens a community sends only the community welcome, not an access granted notice as well. A grant to a course, download or anything else still sends access granted. A bundle grant sends access granted when the bundle holds anything besides the communities it opens, and a welcome for each community.
+
+- [#183](https://github.com/mdwt/headless-lms/pull/183) [`9dc8077`](https://github.com/mdwt/headless-lms/commit/9dc8077df7f536c06db824ac928bfa0da3742662) Thanks [@mdwt](https://github.com/mdwt)! - The `emailVerification` email template is removed. Every account is created verified, so nothing sends it. It is gone from `EmailTemplateParams`, the template catalog and the React Email templates, and an automation's `sendEmail` action can no longer name it.
+
+- [#177](https://github.com/mdwt/headless-lms/pull/177) [`2421963`](https://github.com/mdwt/headless-lms/commit/24219630f824fb1916fb2168a3c6cc1d92cdbb32) Thanks [@mdwt](https://github.com/mdwt)! - A space invitation names the community as well as the space. The `invitedToSpace` email params and the `space.invited` notification display carry `communityName`, and the email and push read "<community> invited you to <space>".
+
 ## 0.16.0
 
 ### Minor Changes

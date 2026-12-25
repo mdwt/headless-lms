@@ -14,6 +14,19 @@ describe("createDb", () => {
     await db.$client.end();
   });
 
+  it("logs the cause of an AggregateError, whose own message is empty", async () => {
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), child: vi.fn() };
+    const db = createDb("postgres://localhost:1/none", logger);
+    const refused = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), {
+      code: "ECONNREFUSED",
+    });
+    expect(() => db.$client.emit("error", new AggregateError([refused]))).not.toThrow();
+    expect(logger.warn).toHaveBeenCalledWith("database connection lost", {
+      error: "connect ECONNREFUSED 127.0.0.1:5432",
+    });
+    await db.$client.end();
+  });
+
   it("sizes the pool and its timeouts from the options, and keeps pg's defaults otherwise", async () => {
     const tuned = createDb("postgres://localhost:1/none", undefined, {
       max: 25,

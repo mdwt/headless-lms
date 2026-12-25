@@ -24,7 +24,7 @@ import type {
   Space,
   SpaceAggregate,
 } from './model.js';
-import type { AssetKind } from '../types/index.js';
+import type { AssetKind, AssetUse } from '../types/index.js';
 import type {
   AddDownloadAssetInput,
   AddEventAssetInput,
@@ -61,6 +61,7 @@ export interface ContentService
   ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   findBundleItems(
     orgId: string,
     query: { bundleIds?: string[]; contentIds?: string[] },
@@ -83,6 +84,7 @@ export interface LibraryAssetRef {
   id: string;
   contentId: string | null;
   kind: AssetKind;
+  downloadable: boolean;
 }
 
 export interface ContentAssetReader {
@@ -146,6 +148,15 @@ export interface CourseManagementService {
   deleteModule(moduleId: string, actor: Actor): Promise<Module>;
   /** @throws NotFoundError when no module with this id exists in the org. */
   reorderActivities(moduleId: string, orderedIds: string[], actor: Actor): Promise<Module>;
+  /**
+   * @throws NotFoundError when the activity or the target module does not exist in the org.
+   * @throws ConflictError when the target module belongs to another course.
+   */
+  moveActivity(
+    activityId: string,
+    target: { moduleId: string; position: number },
+    actor: Actor,
+  ): Promise<Activity>;
   /** @throws NotFoundError when no module with this id exists in the org. */
   createActivity(moduleId: string, input: SaveActivityInput, actor: Actor): Promise<Activity>;
   /** @throws NotFoundError when no activity with this id exists in the org. */
@@ -212,6 +223,7 @@ export interface BundlesService {
 export interface ContentRepository {
   contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
   listContentTitles(
     orgId: string,
     query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
@@ -250,6 +262,13 @@ export interface ContentRepository {
     courseId: string,
     moduleId: string,
     orderedIds: string[],
+  ): Promise<Module[]>;
+  moveActivity(
+    orgId: string,
+    courseId: string,
+    activityId: string,
+    targetModuleId: string,
+    position: number,
   ): Promise<Module[]>;
   saveActivity(
     orgId: string,

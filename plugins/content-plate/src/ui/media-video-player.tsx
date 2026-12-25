@@ -1,9 +1,9 @@
 "use client";
-// Vidstack island for the static video node. Emits media facts to the host's
-// MediaTracking context; plays plain progressive sources (no hls.js). The
-// resume choreography lives in media-playback.ts, tested there.
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { VideoOffIcon } from "lucide-react";
 import {
+  HLSProviderLoader,
+  isHLSSrc,
   MediaPlayer,
   MediaProvider as VidstackMediaProvider,
   type MediaPlayerInstance,
@@ -13,26 +13,128 @@ import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/l
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 
+import { cn } from "../lib/utils";
 import { useMediaTracking, type MediaTrackingEvent } from "../media";
 import {
+  configureHls,
   consumeSeekSuppression,
   createResumeState,
+  type HlsLibrary,
+  loadHlsLibrary,
   resumeTarget,
-  videoMimeType,
+  videoSource,
 } from "./media-playback";
 
-export function MediaVideoPlayer({
-  assetId,
-  url,
-  name,
-}: {
+type Problem = "missing" | "failed" | "unsupported";
+
+interface VideoFailure {
+  url: string;
+  problem: Exclude<Problem, "missing">;
+}
+
+interface VideoProps {
   assetId?: string;
   url: string;
   name?: string;
-}) {
+  delivery?: "file" | "hls";
+}
+
+const PROBLEM_TEXT: Record<Problem, string> = {
+  failed: "This video could not be loaded. Reload the page to try again.",
+  missing: "This video is not available.",
+  unsupported:
+    "This browser cannot play this video. Open the page in a current version of Chrome, Edge, Firefox or Safari.",
+};
+
+export function videoProblem(
+  url: string | undefined,
+  failure: VideoFailure | null,
+): Problem | null {
+  if (!url) return "missing";
+  return failure?.url === url ? failure.problem : null;
+}
+
+export function VideoProblem({ problem }: { problem: Problem }) {
+  return (
+    <div
+      aria-label="Video"
+      className="flex aspect-video w-screen max-w-full select-none flex-col items-center justify-center gap-2 rounded-sm bg-muted p-4 text-center text-muted-foreground text-sm"
+      role="group"
+    >
+      <VideoOffIcon aria-hidden className="size-6 shrink-0" />
+      <p className="max-w-[45ch] text-pretty" role="alert">
+        {PROBLEM_TEXT[problem]}
+      </p>
+    </div>
+  );
+}
+
+export function MediaVideoPlayer({ url, ...props }: Omit<VideoProps, "url"> & { url?: string }) {
+  const [failure, setFailure] = useState<VideoFailure | null>(null);
+  const problem = videoProblem(url, failure);
+  const onFailure = useCallback(
+    (next: VideoFailure["problem"]) => {
+      if (!url) return;
+      setFailure((current) => (current?.url === url ? current : { url, problem: next }));
+    },
+    [url],
+  );
+
+  if (problem || !url) return <VideoProblem problem={problem ?? "missing"} />;
+
+  return <VideoPlayer key={props.assetId ?? url} {...props} onFailure={onFailure} url={url} />;
+}
+
+const subscribeToNothing = () => () => {};
+
+function useIsHydrated() {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+}
+
+function useHlsLibrary(isNeeded: boolean, onFailure: (problem: "failed") => void) {
+  const [library, setLibrary] = useState<HlsLibrary | null>(null);
+
+  useEffect(() => {
+    if (!isNeeded) return;
+    let isCurrent = true;
+    loadHlsLibrary().then(
+      (loaded) => {
+        if (isCurrent) setLibrary(() => loaded);
+      },
+      () => {
+        if (isCurrent) onFailure("failed");
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [isNeeded, onFailure]);
+
+  return library;
+}
+
+function VideoPlayer({
+  assetId,
+  url,
+  name,
+  delivery,
+  onFailure,
+}: VideoProps & { onFailure: (problem: VideoFailure["problem"]) => void }) {
   const { onEvent, startPosition } = useMediaTracking();
   const playerRef = useRef<MediaPlayerInstance>(null);
   const stateRef = useRef(createResumeState());
+  const isHydrated = useIsHydrated();
+  const source = videoSource(url, name, delivery);
+  const isHls = isHLSSrc(source);
+  const [isInView, setIsInView] = useState(false);
+  const [hasOwnSize, setHasOwnSize] = useState(false);
+  const library = useHlsLibrary(isHls && isInView && HLSProviderLoader.supported, onFailure);
+  const isProviderReady =
+    !isHls || library !== null || (isHydrated && !HLSProviderLoader.supported);
 
   const duration = () => {
     const raw = playerRef.current?.duration;
@@ -46,15 +148,34 @@ export function MediaVideoPlayer({
   return (
     <MediaPlayer
       ref={playerRef}
-      className="overflow-hidden rounded-sm"
-      src={{ src: url, type: videoMimeType(name) }}
+      className={cn(
+        "isolate overflow-hidden rounded-sm",
+        isHls && !hasOwnSize && "w-screen! max-w-full",
+      )}
+      src={source}
+      viewType="video"
       playsInline
+      onCanLoad={() => setIsInView(true)}
+      onLoadedMetadata={() => setHasOwnSize(true)}
+      onProviderChange={(provider) => {
+        if (library) configureHls(provider, library);
+      }}
+      onHlsUnsupported={() => onFailure("unsupported")}
+      onError={() =>
+        onFailure(playerRef.current?.state.source.src === "" ? "unsupported" : "failed")
+      }
       onCanPlay={() => {
         const saved = assetId ? startPosition?.(assetId) : undefined;
         const { target, next } = resumeTarget(stateRef.current, saved, duration());
         stateRef.current = next;
         if (target != null && playerRef.current) {
           playerRef.current.currentTime = target;
+        }
+      }}
+      onErrorCapture={(event) => {
+        const fromSource = event.target instanceof HTMLSourceElement;
+        if (fromSource && playerRef.current?.provider?.type === "video") {
+          onFailure("failed");
         }
       }}
       onPlay={() => emit("play", playerRef.current?.currentTime ?? 0)}
@@ -69,7 +190,7 @@ export function MediaVideoPlayer({
       onEnded={() => emit("ended", playerRef.current?.duration ?? 0)}
       onTimeUpdate={(detail: MediaTimeUpdateEventDetail) => emit("timeupdate", detail.currentTime)}
     >
-      <VidstackMediaProvider />
+      {isProviderReady && <VidstackMediaProvider />}
       <DefaultVideoLayout icons={defaultLayoutIcons} />
     </MediaPlayer>
   );

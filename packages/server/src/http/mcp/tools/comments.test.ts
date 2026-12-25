@@ -21,13 +21,13 @@ const COMMENT: CommentListItem = {
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },
   post: null,
   author: SARAH,
-  authorEmail: 'sarah@example.com',
   body: 'When do we use usted?',
   status: 'published',
   removedBy: null,
   reactions: { '👍': 2 },
   viewerReaction: null,
   mentions: [],
+  editedAt: null,
   createdAt: NOW,
   updatedAt: NOW,
 };
@@ -38,6 +38,7 @@ const SHOWN = {
 };
 const MODERATED: CommentModerationItem = {
   ...COMMENT,
+  authorEmail: 'sarah@example.com',
   body: 'When do we use usted?',
   flags: [
     {
@@ -50,6 +51,7 @@ const MODERATED: CommentModerationItem = {
 };
 const SHOWN_MODERATED = {
   ...SHOWN,
+  authorEmail: MODERATED.authorEmail,
   body: MODERATED.body,
   flags: MODERATED.flags.map((flag) => ({ ...flag, createdAt: NOW.toISOString() })),
 };
@@ -124,7 +126,7 @@ const cases: ToolCase[] = [
     reads: getComment,
   },
   {
-    tool: 'dismiss_comment_flags',
+    tool: 'resolve_comment_flags',
     args: { commentId: 'cmt_1', resolution: 'dismissed' },
     service: 'discussion.resolveFlags',
     expected: ['cmt_1', 'dismissed', OWNER],
@@ -142,7 +144,7 @@ describe('comment tools', () => {
       ['approve_comment', 'write', true, false],
       ['restore_comment', 'write', true, false],
       ['remove_comment', 'destructive', true, false],
-      ['dismiss_comment_flags', 'write', true, false],
+      ['resolve_comment_flags', 'write', true, false],
     ]);
   });
 

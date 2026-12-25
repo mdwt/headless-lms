@@ -53,7 +53,7 @@ export const catalogTools: Tool[] = [
     name: 'create_download',
     title: 'Create download',
     description:
-      'Create a draft download. Needs downloads:write on the org. Add files with add_download_file and publish it with update_download. Returns the download as get_download shows it.',
+      'Create a draft download. Needs downloads:write on the org. Add files with add_download_asset and publish it with update_download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -80,10 +80,10 @@ export const catalogTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'add_download_file',
+    name: 'add_download_asset',
     title: 'Add file to download',
     description:
-      'Add an uploaded file to the end of a download. Find file ids with list_assets. Needs downloads:write on the download. Returns the download as get_download shows it.',
+      'Add an uploaded file to the end of a download. Find file ids with list_assets, with downloadable: true for the files a download can use. A video with no file to save is refused with a conflict: it must be uploaded for this download. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -95,7 +95,7 @@ export const catalogTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'rename_download_file',
+    name: 'rename_download_asset',
     title: 'Rename download file',
     description:
       'Set the name a file shows under in a download. null shows the file name. Needs downloads:write on the download. Returns the download as get_download shows it.',
@@ -110,7 +110,7 @@ export const catalogTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'reorder_download_files',
+    name: 'reorder_download_assets',
     title: 'Reorder download files',
     description:
       'Set the file order of a download. Pass every file id of the download in the new order. Needs downloads:write on the download. Returns the download as get_download shows it.',
@@ -125,7 +125,7 @@ export const catalogTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'remove_download_file',
+    name: 'remove_download_asset',
     title: 'Remove file from download',
     description:
       'Take a file out of a download. The uploaded file itself is kept. Needs downloads:write on the download. Returns the download as get_download shows it.',
@@ -180,7 +180,7 @@ export const catalogTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'rename_bundle',
+    name: 'update_bundle',
     title: 'Rename bundle',
     description:
       'Rename a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.',
@@ -240,7 +240,7 @@ export const catalogTools: Tool[] = [
     name: 'list_assets',
     title: 'List assets',
     description:
-      "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
+      "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. status is pending until the file has arrived, processing while a video is being encoded, ready, or failed with failureReason. delivery says how url plays: file for the file itself, hls for the HLS manifest of a streamed video. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member), contentId, downloadable: true for the files a download or event can use, or delivery (file or hls). Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
     kind: 'read',
     idempotent: true,
     openWorld: false,

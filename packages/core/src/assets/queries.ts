@@ -1,7 +1,14 @@
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
 import { scopeOf as viewerOf, type QueryAccess, type QueryScope } from '../shared/queries.js';
-import type { AssetDetail, AssetListItem, AssetsQuery, ContentType, Page } from '../types/index.js';
+import type {
+  AssetDetail,
+  AssetListItem,
+  AssetUse,
+  AssetsQuery,
+  ContentType,
+  Page,
+} from '../types/index.js';
 import { ITEM_WRITE_PERMISSION } from './item-permissions.js';
 
 export interface AssetReach {
@@ -17,6 +24,7 @@ export interface AssetScope extends QueryScope {
 export interface AssetsQueries {
   listAssets(query: AssetsQuery, scope: AssetScope): Promise<Page<AssetListItem>>;
   getAsset(id: string, scope: AssetScope): Promise<AssetDetail>;
+  listAssetUses(id: string, scope: AssetScope): Promise<AssetUse[]>;
 }
 
 function reachOf(actor: Actor): AssetScope['reach'] {
@@ -49,4 +57,5 @@ export const assetsQueryAccess: QueryAccess<AssetsQueries> = {
     return scope;
   },
   getAsset: scopeOf,
+  listAssetUses: scopeOf,
 };

@@ -38,6 +38,7 @@ export const commentSchema = z
     body: z.string(),
     status: commentStatusSchema,
     removedBy: idSchema.nullable(),
+    editedAt: z.coerce.date().nullable(),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })
@@ -48,13 +49,23 @@ export type CommentInput = z.input<typeof commentSchema>;
 export const commentAuthorSchema = z
   .object({
     id: idSchema.describe('The org user id: the person in this organization.'),
-    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
-    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    firstName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the first name on the organization's own invite. Null when not set.",
+      ),
+    lastName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the last name on the organization's own invite. Null when not set.",
+      ),
     displayName: z
       .string()
       .nullable()
       .describe(
-        'The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.',
+        "The name to show: the display name the person set, else their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none is set.",
       ),
     headline: z
       .string()
@@ -195,11 +206,6 @@ export const commentListItemSchema = z
       .describe(
         "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.",
       ),
-    authorEmail: emailSchema
-      .nullable()
-      .describe(
-        "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
-      ),
     body: z
       .string()
       .nullable()
@@ -227,6 +233,10 @@ export const commentListItemSchema = z
       .describe(
         'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment.',
       ),
+    editedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When the author last edited the text. Null when never.'),
     createdAt: z.coerce.date().describe('When it was written.'),
     updatedAt: z.coerce.date().describe('When it last changed.'),
   })
@@ -238,6 +248,11 @@ export type CommentDetail = z.output<typeof commentDetailSchema>;
 
 export const commentModerationItemSchema = commentListItemSchema
   .extend({
+    authorEmail: emailSchema
+      .nullable()
+      .describe(
+        "The author's email, for moderators only. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+      ),
     body: z.string().describe('The text, also when the comment is removed.'),
     mentions: z
       .array(mentionListItemSchema)
@@ -696,10 +711,14 @@ export const chatStateSchema = z
   .object({
     chatId: idSchema,
     unread: z.number().int().min(0).describe("The caller's unread messages in the chat."),
-    lastReadMessageId: idSchema.nullable().describe('The last message the caller read. Null before the first.'),
+    lastReadMessageId: idSchema
+      .nullable()
+      .describe('The last message the caller read. Null before the first.'),
     subscription: subscriptionDetailSchema
       .nullable()
-      .describe("The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed."),
+      .describe(
+        "The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed.",
+      ),
   })
   .strict();
 export type ChatState = z.output<typeof chatStateSchema>;
@@ -707,7 +726,9 @@ export type ChatState = z.output<typeof chatStateSchema>;
 export const chatStatesSchema = z
   .object({
     unread: chatUnreadSummarySchema,
-    chats: z.array(chatStateSchema).describe("The caller's state in each chat they are in in the community, by chat id."),
+    chats: z
+      .array(chatStateSchema)
+      .describe("The caller's state in each chat they are in in the community, by chat id."),
   })
   .strict();
 export type ChatStates = z.output<typeof chatStatesSchema>;

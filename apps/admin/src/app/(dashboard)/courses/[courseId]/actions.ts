@@ -11,6 +11,7 @@ import { authHeaders } from "@/lib/api/server-call";
 import type { ActivitySettings, Course, CourseSettings, ModuleTree } from "@/lib/api/types";
 
 import { activityAssetIds } from "./_lib/activity-asset-ids";
+import { copyActivityFiles } from "./_lib/copy-activity-files";
 import { saveRefusal, type SaveRefusal } from "./_lib/save-refusal";
 
 /**
@@ -76,6 +77,21 @@ export async function reorderActivitiesAction(
 ): Promise<ModuleTree[] | Refusal> {
   return refusableValue(async () => {
     const modules = await Content.reorderActivities({ moduleId, orderedIds }, await authHeaders());
+    revalidateBuilder();
+    return modules;
+  });
+}
+
+export async function moveActivityAction(
+  activityId: string,
+  moduleId: string,
+  position: number,
+): Promise<ModuleTree[] | Refusal> {
+  return refusableValue(async () => {
+    const modules = await Content.moveActivity(
+      { activityId, moduleId, position },
+      await authHeaders(),
+    );
     revalidateBuilder();
     return modules;
   });
@@ -156,7 +172,9 @@ export async function setCoursePublishedAction(
  * its settings and thumbnail, then recreate every module and activity in
  * order (activities carry their settings blob and their files verbatim).
  */
-export async function duplicateCourseAction(courseId: string): Promise<Course | Refusal> {
+export async function duplicateCourseAction(
+  courseId: string,
+): Promise<{ course: Course; incompleteLessons: string[] } | Refusal> {
   return refusableValue(async () => {
     const headers = await authHeaders();
     const [course, modules, activities] = await Promise.all([
@@ -182,6 +200,7 @@ export async function duplicateCourseAction(courseId: string): Promise<Course | 
       headers,
     );
 
+    const incompleteLessons: string[] = [];
     const copiedModuleIds = new Set<string>();
     for (const mod of modules) {
       const tree = await Content.createModule({ courseId: copy.id, title: mod.title }, headers);
@@ -190,19 +209,24 @@ export async function duplicateCourseAction(courseId: string): Promise<Course | 
       copiedModuleIds.add(newModule.id);
 
       for (const activity of activities.filter((a) => a.moduleId === mod.id)) {
-        const assetIds = activity.files.map((file) => file.assetId);
         const settings =
           activity.settings &&
           typeof activity.settings === "object" &&
           !Array.isArray(activity.settings)
             ? activity.settings
             : null;
-        await Content.createActivity({ moduleId: newModule.id, settings, assetIds }, headers);
+        const complete = await copyActivityFiles(editorModule, activity, async (assetIds) => {
+          await Content.createActivity({ moduleId: newModule.id, settings, assetIds }, headers);
+        });
+        if (!complete) {
+          const { title } = (settings ?? {}) as ActivitySettings;
+          incompleteLessons.push(title || "Untitled activity");
+        }
       }
     }
 
     revalidateBuilder();
-    return copy;
+    return { course: copy, incompleteLessons };
   });
 }
 

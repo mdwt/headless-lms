@@ -7,8 +7,22 @@ export const CreateInvite = z.object({
   roleKey: roleKeySchema
     .default('member')
     .describe('The org role the invite gives; `member` when left out.'),
-  firstName: z.string().trim().min(1).optional(),
-  lastName: z.string().trim().min(1).optional(),
+  firstName: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'The first name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.',
+    ),
+  lastName: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'The last name the organization sees for the person until they accept. When `firstName` or `lastName` is given, both replace the name on a pending invite to the same email; otherwise that name is kept.',
+    ),
   sendEmail: z
     .boolean()
     .default(true)

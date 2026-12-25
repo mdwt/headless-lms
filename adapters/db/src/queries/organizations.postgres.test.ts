@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import { ALL_PERMISSIONS, orgRoleSet, type RolesScope } from "@headless-lms/core/organizations";
+import {
+  ALL_PERMISSIONS,
+  ORGANIZATION_SETTINGS_NAMESPACE,
+  orgRoleSet,
+  type RolesScope,
+} from "@headless-lms/core/organizations";
 import {
   appListItemSchema,
   notificationCategoryListInUseSchema,
@@ -19,6 +25,7 @@ import type { PeopleQuery, PeopleSort, Permission, PersonListItem } from "@headl
 import { runMigrations } from "../migrate.js";
 import { DrizzleProgressQueries } from "./progress.js";
 import { DrizzleOrganizationsQueries } from "./organizations.js";
+import { personBadge } from "./organizations/sql.js";
 import { categoryLists, DEFAULT_CATEGORIES } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -500,6 +507,183 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
           .sort();
       expect(await teamOf(true)).toEqual(["sarah"]);
       expect(await teamOf(false)).toEqual(["emma", "james", "oliver"]);
+    });
+
+    it("shows the account that created the organization by the platform account details stored for it", async () => {
+      const own = genId("organization");
+      const ownScope: QueryScope = { orgId: own, viewerId: "ou_viewer" };
+      const platform = genId("orgUser");
+      const james = genId("orgUser");
+      const platformUser = genId("user");
+      await pool.query(
+        "insert into users (id, external_id, email, first_name) values ($1, $2, $3, 'Platform')",
+        [platformUser, `ba_${platformUser}`, emailOf("platform")],
+      );
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Yoga', $1, $2)",
+        [own, platformUser],
+      );
+      await pool.query(
+        "insert into org_users (org_id, id, user_id, status) values ($1, $2, $3, 'active')",
+        [own, platform, platformUser],
+      );
+      await person(own, james, "james.yoga", ["James", "Park"]);
+      await pool.query(
+        "insert into settings (org_id, namespace, scope_id, value) values ($1, $2, $1, $3)",
+        [
+          own,
+          ORGANIZATION_SETTINGS_NAMESPACE,
+          JSON.stringify({
+            platformAccount: { firstName: "Sarah", lastName: "Lee", email: emailOf("studio") },
+          }),
+        ],
+      );
+
+      const rows = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows;
+      expect(rows.map((row) => [row.firstName, row.lastName, row.email])).toEqual([
+        ["James", "Park", emailOf("james.yoga")],
+        ["Sarah", "Lee", emailOf("studio")],
+      ]);
+      expect(
+        (
+          await queries.listPeople({ page: 1, pageSize: 20, search: "sarah lee" }, ownScope)
+        ).rows.map((row) => row.id),
+      ).toEqual([platform]);
+      const badge = await drizzle(pool).execute<{ first_name: string; display_name: string }>(
+        sql`select * from ${personBadge(orgRoleSet().defaults, sql`${own}`, sql`${platform}`, sql`null`)} b`,
+      );
+      expect(badge.rows[0]).toMatchObject({ first_name: "Sarah", display_name: "Sarah Lee" });
+
+      const plain = (await list()).rows.find((row) => row.id === people.sarah);
+      expect(plain).toMatchObject({ firstName: "Sarah", lastName: "Lee", email: emailOf("sarah") });
+    });
+
+    it("shows a platform account with no last name by its first name alone, and an org without details by the account's own name", async () => {
+      const own = genId("organization");
+      const ownScope: QueryScope = { orgId: own, viewerId: "ou_viewer" };
+      const platform = genId("orgUser");
+      const platformUser = genId("user");
+      await pool.query(
+        "insert into users (id, external_id, email, first_name, last_name) values ($1, $2, $3, 'Platform', 'Account')",
+        [platformUser, `ba_${platformUser}`, emailOf("platform.single")],
+      );
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Yoga', $1, $2)",
+        [own, platformUser],
+      );
+      await pool.query(
+        "insert into org_users (org_id, id, user_id, status) values ($1, $2, $3, 'active')",
+        [own, platform, platformUser],
+      );
+      const badge = () =>
+        drizzle(pool).execute<{
+          first_name: string;
+          last_name: string | null;
+          display_name: string;
+        }>(
+          sql`select * from ${personBadge(orgRoleSet().defaults, sql`${own}`, sql`${platform}`, sql`null`)} b`,
+        );
+
+      const before = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows[0];
+      expect(before).toMatchObject({ firstName: "Platform", lastName: "Account" });
+      expect((await badge()).rows[0]).toMatchObject({ display_name: "Platform Account" });
+
+      await pool.query(
+        "insert into settings (org_id, namespace, scope_id, value) values ($1, $2, $1, $3)",
+        [
+          own,
+          ORGANIZATION_SETTINGS_NAMESPACE,
+          JSON.stringify({
+            platformAccount: {
+              firstName: "Sarahs Yoga",
+              lastName: null,
+              email: emailOf("studio.single"),
+            },
+          }),
+        ],
+      );
+
+      const rows = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows;
+      expect(rows.map((row) => [row.firstName, row.lastName, row.email])).toEqual([
+        ["Sarahs Yoga", null, emailOf("studio.single")],
+      ]);
+      expect(
+        (
+          await queries.listPeople({ page: 1, pageSize: 20, search: "sarahs yoga" }, ownScope)
+        ).rows.map((row) => row.id),
+      ).toEqual([platform]);
+      expect((await badge()).rows[0]).toMatchObject({
+        first_name: "Sarahs Yoga",
+        last_name: null,
+        display_name: "Sarahs Yoga",
+      });
+    });
+
+    it("shows an invited person by the name on their invite only, and an active person by their own name", async () => {
+      const own = genId("organization");
+      const ownScope: QueryScope = { orgId: own, viewerId: "ou_viewer" };
+      const grace = genId("orgUser");
+      const noah = genId("orgUser");
+      const ella = genId("orgUser");
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Pottery', $1, $2)",
+        [own, owner],
+      );
+      const graceUser = await person(own, grace, "grace.pottery", ["Grace", "Hall"], "invited");
+      await pool.query("insert into user_profiles (user_id, display_name) values ($1, 'Gee')", [
+        graceUser,
+      ]);
+      await person(own, noah, "noah.pottery", ["Noah", "Hill"], "invited");
+      await person(own, ella, "ella.pottery", ["Ella", "Stone"]);
+      const invited = async (
+        email: string,
+        names: [string | null, string | null],
+        status: "pending" | "accepted",
+      ) =>
+        pool.query(
+          "insert into invites (org_id, id, email, first_name, last_name, role, status, invited_by) values ($1, $2, $3, $4, $5, 'member', $6, $7)",
+          [own, genId("invite"), email, names[0], names[1], status, owner],
+        );
+      await invited(emailOf("grace.pottery"), ["Gracie", "Lane"], "pending");
+      await invited(emailOf("noah.pottery"), [null, null], "pending");
+      await invited(emailOf("ella.pottery"), ["Ellie", "Brook"], "accepted");
+      const badge = async (orgUserId: string) =>
+        (
+          await drizzle(pool).execute<{
+            first_name: string | null;
+            last_name: string | null;
+            display_name: string | null;
+          }>(
+            sql`select * from ${personBadge(orgRoleSet().defaults, sql`${own}`, sql`${orgUserId}`, sql`null`)} b`,
+          )
+        ).rows[0];
+      const search = async (text: string) =>
+        (await queries.listPeople({ page: 1, pageSize: 20, search: text }, ownScope)).rows.map(
+          (row) => row.id,
+        );
+
+      const rows = (await queries.listPeople({ page: 1, pageSize: 20 }, ownScope)).rows;
+      expect(rows.map((row) => [row.id, row.firstName, row.lastName])).toEqual([
+        [ella, "Ella", "Stone"],
+        [grace, "Gracie", "Lane"],
+        [noah, null, null],
+      ]);
+      expect(await badge(grace)).toMatchObject({
+        first_name: "Gracie",
+        last_name: "Lane",
+        display_name: "Gracie Lane",
+      });
+      expect(await badge(noah)).toMatchObject({
+        first_name: null,
+        last_name: null,
+        display_name: null,
+      });
+      expect(await badge(ella)).toMatchObject({ first_name: "Ella", display_name: "Ella Stone" });
+      expect(await search("gracie lane")).toEqual([grace]);
+      expect(await search("hall")).toEqual([]);
+      expect(await search("gee")).toEqual([]);
+      expect(await search("hill")).toEqual([]);
+      expect(await search("brook")).toEqual([]);
     });
 
     it("leaves out people an active grant opens the item to, directly or through a bundle", async () => {

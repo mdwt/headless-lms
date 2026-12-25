@@ -36,6 +36,7 @@ export interface CommunityMailReads {
     orgId: string,
     grant: { contentId: string | null; bundleId: string | null },
   ): Promise<string[]>;
+  bundleContentIds(orgId: string, bundleId: string): Promise<string[]>;
   communityMembersAmong(orgId: string, communityId: string, ids: string[]): Promise<string[]>;
   spaceOpenersAmong(orgId: string, spaceId: string, ids: string[]): Promise<string[]>;
   spaceOpeners(orgId: string, spaceId: string): Promise<string[]>;
@@ -118,6 +119,7 @@ export const emptyCommunityMail: CommunityMailReads = {
   space: async () => null,
   openSpaceNames: async () => [],
   communitiesOpenedBy: async () => [],
+  bundleContentIds: async () => [],
   communityMembersAmong: async () => [],
   spaceOpenersAmong: async () => [],
   spaceOpeners: async () => [],

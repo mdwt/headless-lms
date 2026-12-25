@@ -6,11 +6,7 @@ import type {
   SubscriptionService,
 } from '../../discussion/index.js';
 import type { EntitlementsService } from '../../entitlements/index.js';
-import {
-  UNNAMED_MEMBER,
-  type IdentityService,
-  type NotificationSettingsService,
-} from '../../identity/index.js';
+import { UNNAMED_MEMBER, type NotificationSettingsService } from '../../identity/index.js';
 import type { OrganizationService } from '../../organizations/index.js';
 import type { MailerLookups } from '../../shared/mailer.js';
 import type { BodyParser } from '../../shared/ports.js';
@@ -31,7 +27,10 @@ async function titleOf(
 }
 
 export type CommunityMailDeps = {
-  content: Pick<ContentService, 'lookupSpace' | 'lookupSpaces' | 'listContentTitles'>;
+  content: Pick<
+    ContentService,
+    'lookupSpace' | 'lookupSpaces' | 'listContentTitles' | 'findBundleItems'
+  >;
   entitlements: Pick<
     EntitlementsService,
     | 'communitiesOpenedBy'
@@ -70,8 +69,7 @@ export type NotificationReadsDeps = CommunityMailDeps & {
 
 export type MailerLookupsDeps = {
   content: Pick<ContentService, 'listContentTitles'>;
-  organizations: Pick<OrganizationService, 'getOrgUsersByIds'>;
-  identity: Pick<IdentityService, 'getUserById'>;
+  organizations: Pick<OrganizationService, 'getOrgUsersByIds' | 'personIn'>;
 };
 
 async function contentItemInfo(
@@ -95,8 +93,8 @@ export function mailerLookups(deps: MailerLookupsDeps): MailerLookups {
       if (!orgUser) {
         return null;
       }
-      const user = await deps.identity.getUserById(orgUser.userId);
-      return user ? { userId: orgUser.userId, email: user.email } : null;
+      const person = await deps.organizations.personIn(orgId, orgUser.userId);
+      return person ? { userId: orgUser.userId, email: person.email } : null;
     },
     contentInfo: (orgId, contentId) => contentItemInfo(deps.content, orgId, contentId),
   };
@@ -124,6 +122,10 @@ export function communityMailReads(deps: CommunityMailDeps): {
       return spaces.map((space) => space.name);
     },
     communitiesOpenedBy: (orgId, grant) => deps.entitlements.communitiesOpenedBy(orgId, grant),
+    async bundleContentIds(orgId, bundleId) {
+      const items = await deps.content.findBundleItems(orgId, { bundleIds: [bundleId] });
+      return items.map((item) => item.contentId);
+    },
     communityMembersAmong: (orgId, communityId, ids) =>
       deps.entitlements.communityMembersAmong(orgId, communityId, ids),
     spaceOpenersAmong: (orgId, spaceId, ids) =>

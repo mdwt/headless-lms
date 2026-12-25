@@ -1,0 +1,59 @@
+---
+title: Playback and downloads
+metaTitle: Video playback, signed links and downloads in Headless LMS
+description: How a player gets a course video from Headless LMS, how long a playback link lasts, and which videos people can download as a file.
+---
+
+When a student opens a lesson, their player needs an address to fetch the video from. Headless LMS hands out that address only after it has checked that the student has access to the content, and the address stops working after a while. So a video is never open to everyone, even though the player needs no login of its own.
+
+How the video then plays depends on where it's kept. A video in file storage is one file, and the player fetches it like any other file. A video on a [video host](/docs/video-hosting) that encodes is a stream: the player first gets a list of the available qualities and then fetches the video in short pieces, switching quality as the connection allows.
+
+This page is for someone building a player or a frontend. It explains how to tell the two apart, how long a link lasts and how to get a fresh one, and why some videos can be downloaded as a file while others can't.
+
+## Playback and delivery
+
+The asset list, the asset detail and the files of an activity give each file one `url`, and a field called `delivery` that says how to play it. There are two values. `file` means the `url` is the file itself. `hls` means it's an HLS manifest: HLS is the common format for adaptive streaming, and the manifest is the list of qualities and pieces that a player reads first.
+
+Which one you get follows from the host that holds the video:
+
+| Host                                                   | `delivery` | `url` is        |
+| ------------------------------------------------------ | ---------- | --------------- |
+| storage                                                | `file`     | The file        |
+| Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert | `hls`      | An HLS manifest |
+
+`delivery` is `file` for every file that isn't a video, and null on an asset whose `url` is null. Download files, event files and attachments carry a `url` and no `delivery`, because each of them is a file to save or show as it is.
+
+### What a player needs
+
+The link is signed, which means it carries a signature that makes it valid for a limited time. The signature travels in the link and reaches every rendition and segment through the manifest, so the player adds nothing to its requests. A player that takes a file and an HLS stream plays videos from all five hosts, and it needs no provider package.
+
+Videos stay private this way. The link is handed out after access to the content has been checked, and it expires. Until it does, anyone who has the link can play it.
+
+### How long a link lasts
+
+One setting, `DELIVERY_URL_EXPIRY`, is the lifetime of every signed link, a hosted video's playback link included. The default is six hours (`21600`). The API in the repository takes a whole number of seconds from 1 to 604800, which is seven days, and it doesn't start with any other value.
+
+Keep it longer than your longest video, because a shorter value stops that video part-way. Cloudflare Stream caps a link at 24 hours whatever you set. When a link has run out, read the item again and you get a fresh one.
+
+### When a link can't be signed
+
+A read never fails as a whole because one video's link couldn't be signed. An asset comes back with `url`, `delivery` and `downloadUrl` null, and a lesson, a download or an event leaves that file out. A frontend has to allow for a null `url` on an asset for that reason.
+
+## Downloads
+
+Playing a video and saving it are different things. A hosted video has no file to hand out unless its host keeps one, so whether people can download a video depends on the host:
+
+| Host                                 | Downloadable | The file                                         |
+| ------------------------------------ | ------------ | ------------------------------------------------ |
+| storage                              | Yes          | The stored object                                |
+| AWS MediaConvert                     | Yes          | The uploaded original, which stays in the bucket |
+| Cloudflare Stream, Mux, Bunny Stream | No           | None                                             |
+
+In the API this shows up in a few places:
+
+- `downloadUrl` on an asset is null for a video that isn't downloadable.
+- Adding such a video to a download, or attaching it to an event, is refused with a 409. Upload the video for that download or event instead. That copy goes to the storage host, where it's kept as a file.
+- `GET /api/assets?downloadable=true` lists only the files that have a `downloadUrl`.
+- `GET /api/assets?delivery=file` lists the files handed out as themselves, and `delivery=hls` the library videos on a video host. A lesson's File block offers only files with `downloadable=true` and `delivery=file`, so a video that plays as HLS is never offered there.
+
+If you know in advance that a video is meant to be saved and not watched, register it with `asFile: true`. It's then kept as a file people can save, whatever the installation's video host is. [Upload videos](/docs/video-hosting/uploads#which-uploads-go-where) lists which uploads are kept as files.

@@ -52,21 +52,39 @@ export interface CreateApiKeyInput {
 
 export type CallerLimit = { scopes: readonly Permission[] } | { roleKey: string };
 
+export interface PlatformAccountInOrganization {
+  firstName: string;
+  lastName: string | null;
+  email: string;
+}
+
+export interface PlatformAccountInOrganizationInput {
+  firstName: string;
+  lastName?: string | null | undefined;
+  email: string;
+}
+
 export interface PlatformOrganizationInput {
   name: string;
   slug?: string | undefined;
   metadata?: OrganizationMetadata | undefined;
-  notificationEmail?: string | null | undefined;
+  platformAccount: PlatformAccountInOrganizationInput;
 }
 
 export interface UpdatePlatformOrganizationInput {
-  notificationEmail: string | null;
+  platformAccount: PlatformAccountInOrganizationInput;
 }
 
 export type PlatformOrganizationDetails = AuthOrganization & {
   metadata: OrganizationMetadata;
-  notificationEmail: string | null;
+  platformAccount: PlatformAccountInOrganization | null;
 };
+
+export interface PersonInOrganization {
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+}
 
 export type SessionOrganization = { refused: true } | { refused: false; orgId: string | null };
 
@@ -128,6 +146,11 @@ export interface OrganizationService {
     authUserId: string,
     limit?: CallerLimit,
   ): Promise<ResolvedCaller | null>;
+  resolveSessionCaller(
+    authOrgId: string,
+    authUserId: string,
+    domain: string | null,
+  ): Promise<SessionCaller>;
   systemActor(orgId: string): Actor;
   permissionsOfMany(
     orgId: string,
@@ -180,7 +203,7 @@ export interface OrganizationService {
     input: UpdatePlatformOrganizationInput,
   ): Promise<PlatformOrganizationDetails>;
   isPlatformAccount(email: string): boolean;
-  notificationEmailOf(orgId: string, userId: string): Promise<string | null>;
+  personIn(orgId: string, userId: string): Promise<PersonInOrganization | null>;
 }
 
 export interface ActorFacts {
@@ -196,11 +219,21 @@ export interface CallerFacts {
   orgUser: ActorFacts | null;
 }
 
+export interface CallerLookup {
+  caller: CallerFacts | null;
+  at: AppAt | null;
+}
+
 export interface ResolvedCaller {
   orgId: string;
   userId: string | null;
   orgUserId: string | null;
   actor: Actor | null;
+}
+
+export interface SessionCaller {
+  caller: ResolvedCaller | null;
+  at: AppAt | null;
 }
 
 export interface OrgUsersQuery {
@@ -230,6 +263,8 @@ export interface Invitee {
 
 export interface NewInviteRow {
   email: string;
+  firstName: string | null;
+  lastName: string | null;
   roleKey: string;
   invitedBy: string;
   tokenHash: string;
@@ -282,7 +317,7 @@ export interface OrganizationsRepository {
   updateOrgUser(orgId: string, id: string, patch: UpdateOrgUserInput): Promise<OrgUser | null>;
   deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null>;
   actorFacts(orgId: string, orgUserId: string): Promise<ActorFacts | null>;
-  callerFacts(authOrgId: string, userId: string | null): Promise<CallerFacts | null>;
+  callerFacts(authOrgId: string, authUserId: string, domain: string | null): Promise<CallerLookup>;
   storedRoles(orgId: string): Promise<StoredOrgRole[]>;
   saveStoredRole(orgId: string, role: StoredOrgRole): Promise<void>;
   deleteStoredRole(orgId: string, key: string): Promise<boolean>;

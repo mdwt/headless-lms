@@ -35,6 +35,10 @@ const container = {
         ? { orgId: ORG.id, userId: authUserId, orgUserId: 'ou_1', actor: null }
         : null;
     },
+    resolveSessionCaller: async (authOrgId: string, authUserId: string) => ({
+      caller: await container.organizations.resolveCaller(authOrgId, authUserId),
+      at: null,
+    }),
   },
 } as unknown as Container;
 
@@ -206,7 +210,7 @@ describe("a request from an app's domain", () => {
   beforeAll(async () => {
     scoped = Fastify();
     scoped.setErrorHandler(errorHandler);
-    const world = {
+    const world: Container = {
       ...container,
       auth: {
         ...container.auth,
@@ -239,6 +243,14 @@ describe("a request from an app's domain", () => {
           removed
             ? { orgId: ORG.id, userId: authUserId, orgUserId: null, actor: null }
             : container.organizations.resolveCaller(authOrgId, authUserId),
+        resolveSessionCaller: async (
+          authOrgId: string,
+          authUserId: string,
+          domain: string | null,
+        ) => ({
+          caller: await world.organizations.resolveCaller(authOrgId, authUserId),
+          at: domain ? await world.apps.at(domain) : null,
+        }),
         acceptsSession: (at: { organization: typeof ORG }, authOrgId: string) =>
           at.organization.externalId === authOrgId,
         acceptsSwitch: (at: { organization: typeof ORG }, to: { id?: string }) =>
@@ -429,5 +441,194 @@ describe('better-auth catch-all', () => {
     });
     expect(res.json()).toEqual({ url: 'https://lms.example.com/api/auth/oauth2/token?x=1' });
     await echo.close();
+  });
+});
+
+describe('a cookie-authenticated state change', () => {
+  const COOKIE = 'better-auth.session_token=abc; better-auth.session_data=cached';
+  const appAt = async (domain: string) =>
+    domain === 'https://learn.acme.test' ? { app: { id: 'app_1' }, organization: ORG } : null;
+  let guarded: FastifyInstance;
+  let forwarded = 0;
+
+  beforeAll(async () => {
+    guarded = Fastify();
+    guarded.setErrorHandler(errorHandler);
+    registerAuth(guarded, {
+      ...container,
+      trustedOrigins: ['https://admin.example.com', 'https://lms.example.com'],
+      auth: {
+        ...container.auth,
+        handler: async () => {
+          forwarded += 1;
+          return new Response(null);
+        },
+      },
+      apps: { at: appAt },
+      organizations: {
+        ...container.organizations,
+        resolveSessionCaller: async (
+          authOrgId: string,
+          authUserId: string,
+          domain: string | null,
+        ) => ({
+          caller: await container.organizations.resolveCaller(authOrgId, authUserId),
+          at: domain ? await appAt(domain) : null,
+        }),
+        acceptsSession: () => true,
+      },
+    } as unknown as Container);
+    guarded.post('/org-scoped', { preHandler: guarded.requireOrgSession }, async () => ({
+      ok: true,
+    }));
+    guarded.delete('/org-scoped', { preHandler: guarded.requireOrgSession }, async () => ({
+      ok: true,
+    }));
+    guarded.post('/session-only', { preHandler: guarded.requireSession }, async () => ({
+      ok: true,
+    }));
+    await guarded.ready();
+  });
+
+  afterAll(async () => {
+    await guarded.close();
+  });
+
+  it('refuses an origin that is neither a trusted origin nor a registered app', async () => {
+    const res = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE, origin: 'https://evil.example' },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('allows a trusted origin and a registered app domain', async () => {
+    for (const origin of ['https://admin.example.com', 'https://learn.acme.test']) {
+      const res = await guarded.inject({
+        method: 'POST',
+        url: '/org-scoped',
+        headers: { cookie: COOKIE, origin },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+  });
+
+  it('accepts a cookie write that carries the admin origin and refuses any other', async () => {
+    const admin = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: {
+        cookie: COOKIE,
+        origin: 'https://admin.example.com',
+        'x-request-id': '11111111-1111-1111-1111-111111111111',
+      },
+    });
+    expect(admin.statusCode).toBe(200);
+    expect(admin.json()).toEqual({ ok: true });
+    const other = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE, origin: 'https://evil.example' },
+    });
+    expect(other.statusCode).toBe(403);
+    expect(other.json().message).toBe('The request origin is not allowed');
+  });
+
+  it('accepts the origin from Referer when Origin is missing', async () => {
+    const res = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE, referer: 'https://admin.example.com/courses' },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('refuses a cookie write whose Origin is `null`, whatever the Referer says', async () => {
+    const res = await guarded.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE, origin: 'null', referer: 'https://admin.example.com/courses' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().message).toBe('The request origin is not allowed');
+  });
+
+  it('guards the routes that need a session but no organization', async () => {
+    const write = (origin: string) =>
+      guarded.inject({
+        method: 'POST',
+        url: '/session-only',
+        headers: { cookie: COOKIE, origin },
+      });
+    expect((await write('https://evil.example')).statusCode).toBe(403);
+    expect((await write('null')).statusCode).toBe(403);
+    expect((await write('https://admin.example.com')).statusCode).toBe(200);
+  });
+
+  it('refuses a cookie write to the better-auth routes before better-auth sees it', async () => {
+    forwarded = 0;
+    const signOut = (headers: Record<string, string>) =>
+      guarded.inject({
+        method: 'POST',
+        url: '/api/auth/sign-out',
+        headers: { cookie: COOKIE, ...headers },
+        payload: {},
+      });
+    const refused = await signOut({ origin: 'https://evil.example' });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().message).toBe('The request origin is not allowed');
+    expect((await signOut({ origin: 'null' })).statusCode).toBe(403);
+    expect(forwarded).toBe(0);
+    expect((await signOut({ origin: 'https://learn.acme.test' })).statusCode).toBe(200);
+    expect(forwarded).toBe(1);
+  });
+
+  it('refuses a cookie write that names no origin', async () => {
+    const res = await guarded.inject({
+      method: 'DELETE',
+      url: '/org-scoped',
+      headers: { cookie: COOKIE },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('does not apply to an API key, even from an unknown origin', async () => {
+    const keyed = Fastify();
+    keyed.setErrorHandler(errorHandler);
+    registerAuth(keyed, {
+      ...container,
+      trustedOrigins: ['https://admin.example.com'],
+      auth: {
+        ...container.auth,
+        verifyApiKey: async () => ({
+          userId: 'usr_k',
+          orgId: ORG.id,
+          clientId: 'api-key:key_1',
+          limit: { roleKey: 'owner' },
+        }),
+      },
+      organizations: {
+        resolveCaller: async () => ({
+          orgId: ORG.id,
+          userId: 'usr_k',
+          orgUserId: 'ou_k',
+          actor: null,
+        }),
+      },
+    } as unknown as Container);
+    keyed.post('/org-scoped', { preHandler: keyed.requireOrgSession }, async () => ({ ok: true }));
+    await keyed.ready();
+    const res = await keyed.inject({
+      method: 'POST',
+      url: '/org-scoped',
+      headers: {
+        'x-api-key': 'hlms_good',
+        cookie: COOKIE,
+        origin: 'https://evil.example',
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    await keyed.close();
   });
 });

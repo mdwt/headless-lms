@@ -41,6 +41,19 @@ async function grantSubject(
   return { ref: { type, id: grant.contentId }, ...info };
 }
 
+async function opensBeyond(
+  reads: NotificationReads,
+  orgId: string,
+  grant: Grant,
+  communityIds: Set<string>,
+): Promise<boolean> {
+  if (grant.bundleId) {
+    const items = await reads.bundleContentIds(orgId, grant.bundleId);
+    return items.length === 0 || items.some((id) => !communityIds.has(id));
+  }
+  return !grant.contentId || !communityIds.has(grant.contentId);
+}
+
 async function membershipEnded(
   event: DomainEvent,
   reads: NotificationReads,
@@ -140,13 +153,15 @@ const spaceMemberCreated: RecipientRule = async (event, reads) => {
   if (member.status === 'invited') {
     const inviter = actorOr(event, null);
     const found = await spaceBase(reads, orgId, member, 'space.invited', inviter);
-    if (!found) {
+    const communityName = found ? await reads.communityTitle(orgId, member.communityId) : null;
+    if (!found || communityName === null) {
       return [];
     }
     return listOf(
       {
         ...found.base,
         display: {
+          communityName,
           spaceName: found.space.name,
           spaceId: member.spaceId,
           inviterName: inviter ? await reads.displayName(orgId, inviter) : 'A member',
@@ -233,29 +248,13 @@ const entitlementCreated: RecipientRule = async (event, reads) => {
     return [];
   }
   const lists: RecipientList[] = [];
-  const target = await grantSubject(reads, orgId, grant);
-  if (target) {
-    lists.push(
-      ...listOf(
-        {
-          type: 'access.granted',
-          scope: 'org',
-          actorId: actor,
-          communityId: null,
-          spaceId: null,
-          subject: target.ref,
-          parent: null,
-          display: { contentTitle: target.title, contentType: target.type },
-        },
-        subject,
-      ),
-    );
-  }
+  const welcomed = new Set<string>();
   for (const communityId of await reads.communitiesOpenedBy(orgId, grant)) {
     const title = await reads.communityTitle(orgId, communityId);
     if (title === null) {
       continue;
     }
+    welcomed.add(communityId);
     lists.push(
       ...listOf(
         {
@@ -270,6 +269,26 @@ const entitlementCreated: RecipientRule = async (event, reads) => {
             communityTitle: title,
             spaceNames: await reads.openSpaceNames(orgId, grant.orgUserId, communityId),
           },
+        },
+        subject,
+      ),
+    );
+  }
+  const target = (await opensBeyond(reads, orgId, grant, welcomed))
+    ? await grantSubject(reads, orgId, grant)
+    : null;
+  if (target) {
+    lists.unshift(
+      ...listOf(
+        {
+          type: 'access.granted',
+          scope: 'org',
+          actorId: actor,
+          communityId: null,
+          spaceId: null,
+          subject: target.ref,
+          parent: null,
+          display: { contentTitle: target.title, contentType: target.type },
         },
         subject,
       ),

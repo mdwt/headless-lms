@@ -1,10 +1,9 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
@@ -14,16 +13,12 @@ import { toast } from "sonner";
 
 import { createCourseAction, updateCourseAction } from "../actions";
 import { CategoryInput } from "./category-input";
+import { courseFormSchema, type CourseFormValues } from "./course-form-schema";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { Course } from "@/lib/api/types";
 
-const schema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(120, "Keep it under 120 characters"),
-  category: z.string().trim().min(1, "Enter a category").max(100, "Keep it under 100 characters"),
-  description: z.string().trim().max(600, "Keep it under 600 characters").optional(),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = CourseFormValues;
 
 const FORM_ID = "course-form";
 
@@ -48,7 +43,7 @@ export function CourseFormDialog({
     reset,
     formState: { errors },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(courseFormSchema),
     defaultValues: {
       title: "",
       category: "",
@@ -56,19 +51,11 @@ export function CourseFormDialog({
     },
   });
 
-  // Re-seed the form whenever the dialog opens (for the active course or a blank
-  // create). Key on the stable `course?.id`, NOT the whole `course` object — a
-  // list revalidation while the dialog is open streams a new `course` reference
-  // with identical data, and depending on it would wipe in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    reset({
-      title: course?.title ?? "",
-      category: course?.category ?? "",
-      description: course?.description ?? "",
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, course?.id]);
+  useResetOnOpen(open, course?.id, reset, () => ({
+    title: course?.title ?? "",
+    category: course?.category ?? "",
+    description: course?.description ?? "",
+  }));
 
   const onSubmit = handleSubmit((values) => {
     const input = {
@@ -124,7 +111,7 @@ export function CourseFormDialog({
           />
         </Field>
 
-        <Field id="category" label="Category" required error={errors.category?.message}>
+        <Field id="category" label="Category" error={errors.category?.message}>
           <CategoryInput
             id="category"
             categories={categories}

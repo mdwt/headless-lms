@@ -5,8 +5,12 @@ export type {
   AssetListItem,
   AssetSort,
   AssetSource,
+  AssetUse,
+  AssetUseItemType,
+  AssetUseKind,
   AssetStatus,
   AssetsQuery,
   RequestUploadInput,
   UploadTicket,
+  VideoDelivery,
 } from './schemas/assets.js';

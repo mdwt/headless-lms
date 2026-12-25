@@ -103,7 +103,7 @@ export const automationTools: Tool[] = [
     name: 'list_automation_runs',
     title: 'List workflow runs and webhook deliveries',
     description:
-      'Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.',
+      'Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. The runs of a deleted workflow or webhook stay listed. Not found when the organization has neither the automation nor any run of it. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

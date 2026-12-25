@@ -15,6 +15,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       lookupModule: reject,
       lookupEvent: reject,
       listContentTitles: reject,
+      findBundleItems: reject,
     },
     entitlements: {
       communitiesOpenedBy: reject,

@@ -33,6 +33,7 @@ import {
   deleteActivityAction,
   updateActivitySettingsAction,
 } from "@/app/(dashboard)/courses/[courseId]/actions";
+import { useUploads } from "@/app/(dashboard)/media/library-session-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +41,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
+import { publishHeight } from "@/lib/publish-height";
+import { useLeaveSignal } from "@/lib/use-leave-signal";
+import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 import { cn } from "@/lib/utils";
 
 import type { BuilderPanel } from "../load-activity";
@@ -86,6 +90,8 @@ function toDefaults(settings: ActivitySettings): ActivityFormValues {
     comments: settings.comments ?? "inherit",
   };
 }
+
+const keepAboveBar = publishHeight("--bottom-bar-height");
 
 const PANELS: { id: BuilderPanel; label: string; title: string; icon: LucideIcon }[] = [
   { id: "curriculum", label: "Curriculum", title: "Curriculum", icon: ListTree },
@@ -147,6 +153,8 @@ export function ActivityBuilder({
   const router = useRouter();
   const isDesktop = useIsDesktop();
   const { pickAsset, picker } = useAssetPicker(course.id);
+  const leaveSignal = useLeaveSignal();
+  const { uploadToLibrary } = useUploads();
 
   const [panel, setPanel] = useState<BuilderPanel | null>(() => {
     if (initialPanel === "none") return null;
@@ -196,12 +204,7 @@ export function ActivityBuilder({
     window.history.replaceState(null, "", url);
   }, [panel]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useWarnBeforeUnload(dirty);
 
   const fitTitle = useCallback(() => {
     const el = titleEl.current;
@@ -408,7 +411,7 @@ export function ActivityBuilder({
           </aside>
         ) : null}
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-surface-2">
+        <main className="flex min-w-0 flex-1 scroll-pb-[var(--upload-tray-room,0px)] flex-col overflow-y-auto bg-surface-2">
           {hasToolbar ? (
             <div className="pointer-events-none sticky top-0 z-20 flex justify-center px-3 pt-3 pb-2 sm:px-6">
               <div
@@ -418,7 +421,12 @@ export function ActivityBuilder({
             </div>
           ) : null}
 
-          <div className={cn("flex-1 px-3 pb-6 sm:px-6", !hasToolbar && "pt-6")}>
+          <div
+            className={cn(
+              "flex-1 px-3 pb-[calc(1.5rem+var(--upload-tray-room,0px))] sm:px-6",
+              !hasToolbar && "pt-6",
+            )}
+          >
             <article className="mx-auto flex w-full max-w-4xl flex-col gap-2 rounded-card bg-surface px-5 pt-8 shadow-card ring-1 ring-ink/5 sm:px-16 sm:pt-12">
               <div className="flex flex-col gap-1">
                 {currentModule ? <p className="text-sm text-ink-3">{currentModule.title}</p> : null}
@@ -456,13 +464,19 @@ export function ActivityBuilder({
                 onSave={onEditorSave}
                 pickAsset={pickAsset}
                 assetUrls={assetUrls}
-                uploadFile={(file, opts) => uploadEditorFile(course.id, file, opts)}
+                uploadFile={(file, opts) =>
+                  uploadEditorFile(course.id, file, {
+                    ...opts,
+                    send: uploadToLibrary,
+                    leaveSignal: leaveSignal(),
+                  })
+                }
                 slots={slots}
               />
             </article>
           </div>
 
-          <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center pb-1">
+          <div className="pointer-events-none sticky bottom-[calc(1rem+var(--upload-tray-room,0px))] z-20 flex justify-center pb-1 xl:bottom-4">
             <nav
               aria-label="Activities"
               className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-card ring-1 ring-ink/5"
@@ -488,6 +502,7 @@ export function ActivityBuilder({
       </div>
 
       <nav
+        ref={keepAboveBar}
         aria-label="Builder panels"
         className="flex shrink-0 justify-around border-t border-line px-2 py-1 lg:hidden"
       >

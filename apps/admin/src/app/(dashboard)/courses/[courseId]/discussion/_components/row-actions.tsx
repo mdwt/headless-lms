@@ -125,7 +125,7 @@ export function RowActions({
               <Button
                 size="icon-sm"
                 variant="ghost"
-                className="opacity-0 transition-opacity group-hover:opacity-100 aria-expanded:opacity-100"
+                className="opacity-0 transition-opacity group-hover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
               >
                 <MoreHorizontal />
                 <span className="sr-only">More actions</span>

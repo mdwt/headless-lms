@@ -14,6 +14,7 @@ const PEOPLE = '/api/organizations/people';
 type PersonRow = {
   id: string;
   firstName: string | null;
+  lastName: string | null;
   email: string | null;
   status: string;
   joinedAt: string | null;
@@ -236,6 +237,40 @@ describe.skipIf(!url)('the people of an organization, end to end on Postgres', (
       [james, 'Member', 'Tutor'],
       [emma, 'Tutor', undefined],
     ]);
+  });
+
+  it('shows an invited person by the name on their invite at once, after a resend, and after a new invite', async () => {
+    const email = `grace-${tag}@example.com`;
+    const created = await call('POST', '/api/organizations/invites', {
+      email,
+      roleKey: 'admin',
+      firstName: 'Grace',
+      lastName: 'Hall',
+      sendEmail: false,
+    });
+    expect(created.statusCode).toBe(201);
+    const grace = (created.json() as { id: string }).id;
+    const named = async () =>
+      (await people(`?email=${email}`)).rows.map((row) => [
+        row.id,
+        row.firstName,
+        row.lastName,
+        row.status,
+      ]);
+
+    expect(await named()).toEqual([[grace, 'Grace', 'Hall', 'invited']]);
+    expect((await people('?search=grace hall')).rows.map((row) => row.id)).toEqual([grace]);
+    expect((await call('POST', `${PEOPLE}/${grace}/invite/resend`, {})).statusCode).toBe(204);
+    expect(await named()).toEqual([[grace, 'Grace', 'Hall', 'invited']]);
+    await call('POST', '/api/organizations/invites', { email, roleKey: 'admin', sendEmail: false });
+    expect(await named()).toEqual([[grace, 'Grace', 'Hall', 'invited']]);
+    await call('POST', '/api/organizations/invites', {
+      email,
+      roleKey: 'admin',
+      firstName: 'Gracie',
+      sendEmail: false,
+    });
+    expect(await named()).toEqual([[grace, 'Gracie', null, 'invited']]);
   });
 
   it('no longer serves the student list, the student and the roles of a person', async () => {

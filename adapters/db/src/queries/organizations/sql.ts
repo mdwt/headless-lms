@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import {
   ALL_PERMISSIONS,
   MEMBER_ROLE_KEY,
+  ORGANIZATION_SETTINGS_NAMESPACE,
   OWNER_ROLE_KEY,
   PERMISSIONS,
   withImplied,
@@ -31,14 +32,43 @@ export function roleCte(orgId: string): SQL {
   )`;
 }
 
-export function profileColumns(person: SQL, user: SQL, profile: SQL): SQL {
+export function platformAccountShown(person: SQL, alias: SQL): SQL {
+  return sql`left join lateral (
+    select pa_setting.value -> 'platformAccount' ->> 'firstName' as first_name,
+      pa_setting.value -> 'platformAccount' ->> 'lastName' as last_name,
+      pa_setting.value -> 'platformAccount' ->> 'email' as email
+    from organizations pa_org
+    join settings pa_setting
+      on pa_setting.org_id = pa_org.id
+      and pa_setting.namespace = ${ORGANIZATION_SETTINGS_NAMESPACE}
+      and pa_setting.scope_id = pa_org.id
+    where pa_org.id = ${person}.org_id
+      and pa_org.created_by = ${person}.user_id
+      and pa_setting.value -> 'platformAccount' is not null
+  ) ${alias} on true`;
+}
+
+export function profileColumns(
+  person: SQL,
+  user: SQL,
+  profile: SQL,
+  shown: SQL,
+  invited: SQL,
+): SQL {
   const active = sql`${person}.status = 'active'`;
-  return sql`case when ${active} then ${user}.first_name end as first_name,
-      case when ${active} then ${user}.last_name end as last_name,
-      case when ${active} then coalesce(
+  const platform = sql`${shown}.email is not null`;
+  return sql`case when ${active} then case when ${platform} then ${shown}.first_name else ${user}.first_name end
+        else ${invited}.first_name end as first_name,
+      case when ${active} then case when ${platform} then ${shown}.last_name else ${user}.last_name end
+        else ${invited}.last_name end as last_name,
+      case when ${active} and ${platform} then
+        nullif(concat_ws(' ', nullif(${shown}.first_name, ''), nullif(${shown}.last_name, '')), '')
+      when ${active} then coalesce(
         nullif(regexp_replace(${profile}.display_name, '^\\s+|\\s+$', '', 'g'), ''),
         nullif(concat_ws(' ', nullif(${user}.first_name, ''), nullif(${user}.last_name, '')), '')
-      ) end as display_name,
+      )
+      else nullif(concat_ws(' ', nullif(${invited}.first_name, ''), nullif(${invited}.last_name, '')), '')
+      end as display_name,
       case when ${active} then ${profile}.headline end as headline,
       case when ${active} then ${profile}.bio end as bio,
       case when ${active} and ${profile}.image_asset_org_id = ${person}.org_id
@@ -57,7 +87,7 @@ export function personNameMatches(person: SQL, search: string): SQL {
 export function personCtes(orgId: string): SQL {
   return sql`invite as (
     select distinct on (lower(i.email))
-      lower(i.email) as email_key, i.email, i.role, i.status, i.created_at
+      lower(i.email) as email_key, i.email, i.first_name, i.last_name, i.role, i.status, i.created_at
     from invites i
     where i.org_id = ${orgId}
     order by lower(i.email), (i.status = 'pending') desc, i.created_at desc, i.id desc
@@ -65,8 +95,8 @@ export function personCtes(orgId: string): SQL {
   person as (
     select ou.id, ou.status,
       case when ou.status = 'active' then ou.updated_at end as joined_at,
-      ${profileColumns(sql`ou`, sql`u`, sql`up`)},
-      case when ou.status = 'active' then u.email else inv.email end as email,
+      ${profileColumns(sql`ou`, sql`u`, sql`up`, sql`pa`, sql`inv`)},
+      case when ou.status = 'active' then coalesce(pa.email, u.email) else inv.email end as email,
       case when inv.status = 'pending' then inv.created_at end as invited_at,
       held.role_key as assigned_role_key,
       coalesce(
@@ -78,6 +108,7 @@ export function personCtes(orgId: string): SQL {
     from org_users ou
     join users u on u.id = ou.user_id
     left join user_profiles up on up.user_id = u.id
+    ${platformAccountShown(sql`ou`, sql`pa`)}
     left join invite inv on inv.email_key = lower(u.email)
     left join role_assignments held
       on held.org_id = ou.org_id and held.org_user_id = ou.id and held.content_id is null
@@ -253,13 +284,22 @@ export function personBadges(
   const team = sql`(coalesce(pb_item.team, false) or coalesce(pb_org.team, pb_member.team, false))`;
   return sql`(
     select pb_person.id, pb_person.status,
-      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`)},
+      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`, sql`pb_shown`, sql`pb_invite`)},
       (${contentId}::text is not null and ${team}) as team,
       case when ${contentId}::text is not null and ${team}
         then coalesce(pb_item.name, pb_org.name, pb_member.name, 'Member') end as role_name
     from org_users pb_person
     join users pb_user on pb_user.id = pb_person.user_id
     left join user_profiles pb_profile on pb_profile.user_id = pb_user.id
+    ${platformAccountShown(sql`pb_person`, sql`pb_shown`)}
+    left join lateral (
+      select pb_invited.first_name, pb_invited.last_name
+      from invites pb_invited
+      where pb_invited.org_id = pb_person.org_id
+        and lower(pb_invited.email) = lower(pb_user.email)
+      order by (pb_invited.status = 'pending') desc, pb_invited.created_at desc, pb_invited.id desc
+      limit 1
+    ) pb_invite on true
     left join lateral (
       select pb_role.name, pb_role.team
       from role_assignments pb_held

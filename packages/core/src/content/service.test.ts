@@ -47,6 +47,7 @@ function makeRepo(): ContentRepository {
   return {
     contentTypeOf: vi.fn(),
     assetsInUse: vi.fn().mockResolvedValue([]),
+    assetUses: vi.fn().mockResolvedValue([]),
     findSettings: vi.fn().mockResolvedValue(null),
     patchSettings: vi.fn(),
     listContentTitles: vi.fn(),
@@ -65,6 +66,7 @@ function makeRepo(): ContentRepository {
     updateModule: vi.fn(),
     deleteModule: vi.fn(),
     reorderActivities: vi.fn(),
+    moveActivity: vi.fn(),
     saveActivity: vi.fn(),
     deleteActivity: vi.fn(),
     getDownload: vi.fn(),
@@ -140,10 +142,16 @@ function library(
   ids: (id: string) => boolean = () => true,
   contentId: string | null = null,
   kindOf: (id: string) => AssetKind = () => 'image',
+  downloadable = true,
 ) {
   return {
     libraryAssetsFor: vi.fn(async (_orgId: string, assetIds: string[]) =>
-      assetIds.filter(ids).map((id) => ({ id, contentId, kind: kindOf(id) })),
+      assetIds.filter(ids).map((id) => ({
+        id,
+        contentId,
+        kind: kindOf(id),
+        downloadable,
+      })),
     ),
   };
 }
@@ -814,6 +822,92 @@ describe('activities', () => {
       );
     }
     expect(repo.reorderActivities).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+});
+
+describe('moving an activity', () => {
+  it('moves it into another module of the course and emits a reorder for each module', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ id: 'm2' }));
+    const after = [makeModule({ id: 'm1' }), makeModule({ id: 'm2', seq: 1 })];
+    vi.mocked(repo.moveActivity).mockResolvedValue(after);
+
+    const { svc, appended } = build(repo);
+    const moved = await svc.moveActivity('act1', { moduleId: 'm2', position: 1 }, ownerIn('org1'));
+
+    expect(repo.moveActivity).toHaveBeenCalledWith('org1', 'c1', 'act1', 'm2', 1);
+    expect(moved).toEqual(makeActivity({ moduleId: 'm2' }));
+    expect(appended).toEqual([
+      { type: 'content.course.activities.reordered', version: 1, orgId: 'org1', data: after[0] },
+      { type: 'content.course.activities.reordered', version: 1, orgId: 'org1', data: after[1] },
+    ]);
+  });
+
+  it("behaves like a reorder when the module is the activity's own", async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+    const after = [makeModule()];
+    vi.mocked(repo.moveActivity).mockResolvedValue(after);
+
+    const { svc, appended } = build(repo);
+    await svc.moveActivity('act1', { moduleId: 'm1', position: 2 }, ownerIn('org1'));
+
+    expect(repo.moveActivity).toHaveBeenCalledWith('org1', 'c1', 'act1', 'm1', 2);
+    expect(appended).toEqual([
+      { type: 'content.course.activities.reordered', version: 1, orgId: 'org1', data: after[0] },
+    ]);
+  });
+
+  it('refuses a module of another course', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ id: 'm9', courseId: 'c2' }));
+
+    const { svc, append } = build(repo);
+    await expect(
+      svc.moveActivity('act1', { moduleId: 'm9', position: 0 }, ownerIn('org1')),
+    ).rejects.toThrow(ConflictError);
+    expect(repo.moveActivity).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it('throws NotFoundError for a missing activity or module', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(null);
+    const { svc } = build(repo);
+    await expect(
+      svc.moveActivity('nope', { moduleId: 'm1', position: 0 }, ownerIn('org1')),
+    ).rejects.toThrow(NotFoundError);
+
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findModule).mockResolvedValue(null);
+    await expect(
+      svc.moveActivity('act1', { moduleId: 'nope', position: 0 }, ownerIn('org1')),
+    ).rejects.toThrow(NotFoundError);
+    expect(repo.moveActivity).not.toHaveBeenCalled();
+  });
+
+  it('needs courses:write on the course of the activity and of the module', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ courseId: 'crs_1' }));
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_1' }));
+    vi.mocked(repo.moveActivity).mockResolvedValue([makeModule({ courseId: 'crs_1' })]);
+    const { svc, append } = build(repo);
+    const reader = actorWith({ orgId: 'org1', content: { crs_1: ['courses:read'] } });
+
+    await expect(svc.moveActivity('act1', { moduleId: 'm1', position: 0 }, reader)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(repo.moveActivity).not.toHaveBeenCalled();
+
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_2' }));
+    await expect(svc.moveActivity('act1', { moduleId: 'm2', position: 0 }, JAMES)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(repo.moveActivity).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
 });
@@ -1731,6 +1825,7 @@ describe('space images', () => {
           id,
           contentId: id === 'ast_own' ? 'cmy_1' : null,
           kind: 'image' as const,
+          downloadable: true,
         })),
       ),
     };
@@ -1864,6 +1959,7 @@ describe('permissions', () => {
       'updateModule',
       'deleteModule',
       'reorderActivities',
+      'moveActivity',
       'createActivity',
       'updateActivity',
       'deleteActivity',
@@ -1989,6 +2085,7 @@ describe('permissions', () => {
           id,
           contentId: id === 'ast_own' ? 'crs_1' : null,
           kind: 'document' as const,
+          downloadable: true,
         })),
       ),
     };
@@ -2035,6 +2132,72 @@ describe('permissions', () => {
     );
     await expect(svc.deleteCommunity('cmy_1', host)).rejects.toThrow(ForbiddenError);
     await expect(svc.createCommunity({ title: 'New' }, host)).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe('videos in downloads and events', () => {
+  const video = (downloadable: boolean) =>
+    library(
+      () => true,
+      null,
+      () => 'video',
+      downloadable,
+    );
+
+  function withItems(downloadable: boolean) {
+    const repo = makeRepo();
+    vi.mocked(repo.getDownload).mockResolvedValue(makeDownload({ id: 'dl_1' }));
+    vi.mocked(repo.findEventById).mockResolvedValue(makeEvent({ id: 'evn_1' }));
+    vi.mocked(repo.addDownloadAsset).mockResolvedValue([]);
+    vi.mocked(repo.addEventAsset).mockResolvedValue([]);
+    return build(repo, video(downloadable));
+  }
+
+  it('adding a video that is not downloadable to a download is a conflict', async () => {
+    const { svc, repo, append } = withItems(false);
+
+    const adding = svc.addDownloadAsset('dl_1', { assetId: 'ast_1' }, ownerIn('org1'));
+
+    await expect(adding).rejects.toBeInstanceOf(ConflictError);
+    await expect(adding).rejects.toThrow(
+      'A download cannot use a video that has no file to save. Upload the video for this download. Not downloadable: ast_1',
+    );
+    expect(repo.addDownloadAsset).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it('attaching a video that is not downloadable to an event is a conflict', async () => {
+    const { svc, repo, append } = withItems(false);
+
+    const attaching = svc.addEventAsset('evn_1', { assetId: 'ast_1' }, ownerIn('org1'));
+
+    await expect(attaching).rejects.toBeInstanceOf(ConflictError);
+    await expect(attaching).rejects.toThrow(
+      'An event cannot use a video that has no file to save. Upload the video for this event. Not downloadable: ast_1',
+    );
+    expect(repo.addEventAsset).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it('a downloadable video is added', async () => {
+    const { svc, repo } = withItems(true);
+
+    await svc.addDownloadAsset('dl_1', { assetId: 'ast_1' }, ownerIn('org1'));
+    await svc.addEventAsset('evn_1', { assetId: 'ast_1' }, ownerIn('org1'));
+
+    expect(repo.addDownloadAsset).toHaveBeenCalledWith('org1', 'dl_1', { assetId: 'ast_1' });
+    expect(repo.addEventAsset).toHaveBeenCalledWith('org1', 'evn_1', { assetId: 'ast_1' });
+  });
+
+  it('a video that is not downloadable is used in a lesson', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.saveActivity).mockResolvedValue({ modules: [], activity: makeActivity() });
+    const { svc } = build(repo, video(false));
+
+    await svc.updateActivity('act1', { assetIds: ['ast_1'] }, ownerIn('org1'));
+
+    expect(repo.saveActivity).toHaveBeenCalledTimes(1);
   });
 });
 

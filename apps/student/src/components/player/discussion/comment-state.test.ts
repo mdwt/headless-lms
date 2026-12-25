@@ -41,7 +41,6 @@ function comment(over: Partial<CommentListItem> = {}): CommentListItem {
     activity: { id: "act_1", title: "Greetings", courseId: "crs_1", courseTitle: "Spanish Basics" },
     post: null,
     author,
-    authorEmail: "sarah@example.com",
     body: "hello",
     status: "published",
     removedBy: null,
@@ -49,6 +48,7 @@ function comment(over: Partial<CommentListItem> = {}): CommentListItem {
     viewerReaction: null,
     mentions: [],
     createdAt: "2026-07-27T00:00:00.000Z",
+    editedAt: null,
     updatedAt: "2026-07-27T00:00:00.000Z",
     ...over,
   };

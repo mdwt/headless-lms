@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { NO_ROLE_LITERALS } = require("./tools/eslint/no-role-literals.cjs");
 
 const CONTEXTS = [
   "identity",
@@ -14,34 +15,6 @@ const CONTEXTS = [
 ];
 
 const CROSS_CONTEXT_DEEP_IMPORTS = CONTEXTS.flatMap((c) => [`../${c}/*`, `!../${c}/index.js`]);
-
-const ROLE_NAME = "/^(role|roleKey|roleName)$/";
-const ROLE_LITERAL_MESSAGE =
-  "decide with a permission check, never by comparing a role's name or key";
-const NO_ROLE_LITERALS = [
-  "error",
-  ...["left", "right"].flatMap((side) => {
-    const other = side === "left" ? "right" : "left";
-    return [
-      {
-        selector: `BinaryExpression[operator=/^[!=]==?$/][${side}.type='Identifier'][${side}.name=${ROLE_NAME}][${other}.type='Literal'][${other}.raw=/^['\"]/]`,
-        message: ROLE_LITERAL_MESSAGE,
-      },
-      {
-        selector: `BinaryExpression[operator=/^[!=]==?$/][${side}.type='MemberExpression'][${side}.property.name=${ROLE_NAME}][${other}.type='Literal'][${other}.raw=/^['\"]/]`,
-        message: ROLE_LITERAL_MESSAGE,
-      },
-    ];
-  }),
-  {
-    selector: `SwitchStatement[discriminant.property.name=${ROLE_NAME}]`,
-    message: ROLE_LITERAL_MESSAGE,
-  },
-  {
-    selector: `SwitchStatement[discriminant.name=${ROLE_NAME}]`,
-    message: ROLE_LITERAL_MESSAGE,
-  },
-];
 
 const REPORTING_CROSS_CONTEXT_DEEP_IMPORTS = CONTEXTS.flatMap((c) => [
   `../../${c}/*`,
@@ -90,6 +63,11 @@ const REPOSITORY_SQL_REASON =
   "A repository reads and writes only its own context's tables; a read that joins another context's tables is a query (docs/api-design.md, rules 1 and 3).";
 const QUERY_SECRETS_REASON =
   "A query never reads the auth provider's tables or stored credentials (docs/api-design.md, rule 4).";
+
+const CALLER_LOOKUP = `${REPOSITORIES}/organizations/caller.ts`;
+const CALLER_LOOKUP_REASON =
+  "The caller lookup is the one repository read that joins users, only to find the person an account belongs to; every other table it reads is organizations' own.";
+const { users: _users, ...TABLES_BESIDE_USERS } = TABLE_MODULES;
 
 const ROUTES = "packages/server/src/http/routes";
 const MCP_TOOLS = "packages/server/src/http/mcp/tools";
@@ -226,6 +204,12 @@ const WRITE_EXCEPTIONS = [
     reason:
       "returns whether the report completed the activity, an outcome of the command, not a resource",
   },
+  {
+    method: "POST",
+    url: "/api/video-hosts/:hostId/notifications",
+    reason:
+      "a provider's notification has no organization caller; it only names a video to refresh",
+  },
 ];
 
 const sqlTablesRule = (allow, reason) => ["error", { tables: TABLE_MODULES, allow, reason }];
@@ -322,6 +306,13 @@ function matchesPattern(pattern, file) {
   }
 })();
 
+const COERCE_NUMBER = {
+  selector:
+    "CallExpression[callee.object.object.name='z'][callee.object.property.name='coerce'][callee.property.name='number']",
+  message:
+    "Use queryNumber() from packages/server/src/http/schemas/shared.ts. z.coerce.number() turns the boolean true into 1, so ?page=true is accepted as page 1.",
+};
+
 module.exports = {
   root: true,
   parser: "@typescript-eslint/parser",
@@ -340,7 +331,32 @@ module.exports = {
   },
   overrides: [
     {
-      files: ["packages/server/**/*.ts", "packages/core/**/*.ts", "adapters/*/src/**/*.ts"],
+      files: ["packages/**/*.ts", "adapters/**/*.ts", "plugins/**/*.ts"],
+      excludedFiles: ["packages/core/src/shared/person-name.ts"],
+      rules: { "api-design/display-name": "error" },
+    },
+    {
+      files: ["packages/core/src/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "api-design/write-in-unit-of-work": [
+          "error",
+          { allow: ["patchSettings", "bookmarkPost", "unbookmarkPost"] },
+        ],
+      },
+    },
+    {
+      files: ["packages/core/src/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: { "api-design/no-pool-read-in-transaction": "error" },
+    },
+    {
+      files: [
+        "packages/server/**/*.ts",
+        "packages/core/**/*.ts",
+        "adapters/*/src/**/*.ts",
+        "apps/api/src/**/*.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",
@@ -353,6 +369,7 @@ module.exports = {
             ],
           },
         ],
+        "api-design/describe-logged-error": "error",
       },
     },
     {
@@ -435,6 +452,74 @@ module.exports = {
       },
     },
     {
+      files: ["adapters/video-*/src/client/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              {
+                group: ["@headless-lms/*", "!@headless-lms/video-upload", "@aws-sdk/*", "node:*"],
+                message: "the client entry runs in a browser; it imports no server code",
+              },
+              {
+                group: ["**/server/**"],
+                message: "the client entry never imports the server entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["adapters/video-*/src/server/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              ...ADAPTER_RESTRICTED_IMPORTS.patterns,
+              {
+                group: ["**/client/**"],
+                message: "the server entry never imports the client entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["adapters/workflow-cloudflare/src/worker/**/*.ts"],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              {
+                group: [
+                  "@headless-lms/*",
+                  "!@headless-lms/core",
+                  "@headless-lms/core/*",
+                  "!@headless-lms/core/types",
+                  "node:*",
+                ],
+                message: "the worker entry runs on Cloudflare; it imports only types from the core",
+              },
+              {
+                group: ["**/server/**"],
+                message: "the worker entry never imports the server entry",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: [`${REPOSITORIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
       rules: {
@@ -443,6 +528,7 @@ module.exports = {
           "a repository reads only its own context's tables; import its context's schema module, never the schema index",
         ),
         "api-design/sql-tables": sqlTablesRule([], REPOSITORY_SQL_REASON),
+        "api-design/translate-db-errors": "error",
       },
     },
     ...REPOSITORY_SCHEMA.map(({ files, schema, owner, message }) => ({
@@ -458,6 +544,20 @@ module.exports = {
         "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON),
       },
     })),
+    {
+      files: [CALLER_LOOKUP],
+      rules: {
+        "api-design/sql-tables": [
+          "error",
+          {
+            tables: TABLES_BESIDE_USERS,
+            allow: ["organizations", "roles"],
+            reason: CALLER_LOOKUP_REASON,
+          },
+        ],
+        "api-design/no-writes": "error",
+      },
+    },
     {
       files: [`${QUERIES}/**/*.ts`],
       excludedFiles: REPOSITORY_TESTS,
@@ -486,6 +586,7 @@ module.exports = {
         ],
         "api-design/sql-tables": sqlTablesRule(QUERY_SCHEMA, QUERY_SECRETS_REASON),
         "api-design/no-writes": "error",
+        "api-design/translate-db-errors": "error",
       },
     },
     {
@@ -551,6 +652,12 @@ module.exports = {
       rules: {
         "api-design/get-calls-one-query": ["error", { exceptions: READ_EXCEPTIONS }],
         "api-design/command-not-query": ["error", { exceptions: WRITE_EXCEPTIONS }],
+      },
+    },
+    {
+      files: ["packages/server/src/http/schemas/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": ["error", ...NO_ROLE_LITERALS.slice(1), COERCE_NUMBER],
       },
     },
     {

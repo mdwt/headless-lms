@@ -26,7 +26,11 @@ export function fullName(p: {
   lastName?: string | null;
   email?: string;
 }): string {
-  return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
+  const named = [p.firstName, p.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
+  return named || (p.email ?? "");
 }
 
 /** Up-to-two-letter initials from a display name. */

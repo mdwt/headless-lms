@@ -43,7 +43,6 @@ const SAMPLE_PARAMS: { [K in EmailTemplateId]: EmailTemplateParams[K] } = {
   },
   passwordReset: { resetUrl: "http://localhost:8002/reset?token=t" },
   passwordChanged: {},
-  emailVerification: { verifyUrl: "http://localhost:8002/verify?token=t" },
   accessGranted: { contentTitle: "Fly Tying 101", contentId: "c1", contentType: "course" },
   accessRevoked: { contentTitle: "Fly Tying 101" },
   courseCompleted: { courseTitle: "Fly Tying 101" },
@@ -97,7 +96,13 @@ const SAMPLE_PARAMS: { [K in EmailTemplateId]: EmailTemplateParams[K] } = {
   yourCommentWasRemoved: { postTitle: "Hello", postId: "pst_1", communityId: "cmy_1" },
   requestApproved: { spaceName: "SaaS", spaceId: "spc_1", communityId: "cmy_1" },
   requestDeclined: { spaceName: "SaaS", communityId: "cmy_1" },
-  invitedToSpace: { spaceName: "SaaS", inviterName: "Ann", spaceId: "spc_1", communityId: "cmy_1" },
+  invitedToSpace: {
+    communityName: "Founders Club",
+    spaceName: "SaaS",
+    inviterName: "Ann",
+    spaceId: "spc_1",
+    communityId: "cmy_1",
+  },
   messageRequest: { senderName: "Ann", excerpt: "Hello", chatId: "cht_1", communityId: "cmy_1" },
   newMessage: {
     senderName: "Ann",
@@ -284,6 +289,12 @@ describe("ReactEmailTemplateRenderer", () => {
     });
     expect(unnamed.text).toContain("You've been invited to Acme");
     expect(unnamed.text).not.toContain("Hi ");
+  });
+
+  it("names the community and the space in a space invitation", async () => {
+    const content = await renderer.render("invitedToSpace", CTX, SAMPLE_PARAMS.invitedToSpace);
+    expect(content.subject).toBe("Founders Club invited you to SaaS");
+    expect(content.text).toContain("Ann invited you to SaaS in Founders Club.");
   });
 
   it("links passwordReset to the reset url", async () => {

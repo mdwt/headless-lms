@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { ActivitySettings } from "@/lib/api/types";
 
 import { createActivityAction } from "../actions";
@@ -53,11 +54,7 @@ export function NewActivityDialog({
     defaultValues: { title: "" },
   });
 
-  // Clear the previous draft whenever the modal reopens.
-  useEffect(() => {
-    if (open) reset({ title: "" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  useResetOnOpen(open, undefined, reset, () => ({ title: "" }));
 
   function onValid(values: FormValues) {
     const settings: ActivitySettings = { title: values.title, published: false };

@@ -1,6 +1,24 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { fakeContainer, listTools, toolContext } from '../test-support.js';
 import { TOOLS } from './index.js';
+
+const routesDir = fileURLToPath(new URL('../../routes/', import.meta.url));
+
+const snakeCase = (operationId: string) =>
+  operationId.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+
+const operationNames = () =>
+  new Set(
+    readdirSync(routesDir)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .flatMap((file) =>
+        [...readFileSync(`${routesDir}${file}`, 'utf8').matchAll(/operationId: '(\w+)'/g)].map(
+          (match) => snakeCase(match[1]!),
+        ),
+      ),
+  );
 
 const NAMES = [
   'list_courses',
@@ -8,7 +26,7 @@ const NAMES = [
   'create_course',
   'update_course',
   'create_module',
-  'rename_module',
+  'update_module',
   'reorder_modules',
   'delete_course',
   'delete_module',
@@ -16,14 +34,14 @@ const NAMES = [
   'get_download',
   'create_download',
   'update_download',
-  'add_download_file',
-  'rename_download_file',
-  'reorder_download_files',
-  'remove_download_file',
+  'add_download_asset',
+  'rename_download_asset',
+  'reorder_download_assets',
+  'remove_download_asset',
   'delete_download',
   'list_bundles',
   'create_bundle',
-  'rename_bundle',
+  'update_bundle',
   'add_bundle_item',
   'remove_bundle_item',
   'delete_bundle',
@@ -36,15 +54,15 @@ const NAMES = [
   'delete_event',
   'list_event_attendees',
   'get_event_analytics',
-  'add_event_file',
-  'rename_event_file',
-  'reorder_event_files',
-  'remove_event_file',
-  'list_access',
-  'grant_access',
-  'revoke_access',
+  'add_event_asset',
+  'rename_event_asset',
+  'reorder_event_assets',
+  'remove_event_asset',
+  'list_entitlements',
+  'grant_entitlement',
+  'revoke_entitlement',
   'get_overview',
-  'get_enrollment_trend',
+  'list_enrollment_series',
   'get_course_analytics',
   'list_course_learners',
   'get_person_progress',
@@ -61,7 +79,7 @@ const NAMES = [
   'set_org_role',
   'assign_role',
   'unassign_role',
-  'invite_person',
+  'create_invite',
   'resend_invite',
   'cancel_invite',
   'remove_person',
@@ -89,7 +107,7 @@ const NAMES = [
   'approve_comment',
   'restore_comment',
   'remove_comment',
-  'dismiss_comment_flags',
+  'resolve_comment_flags',
   'list_communities',
   'get_community',
   'list_spaces',
@@ -117,10 +135,10 @@ const NAMES = [
   'list_posts',
   'get_post',
   'approve_post',
-  'dismiss_post_flags',
+  'resolve_post_flags',
   'remove_post',
   'restore_post',
-  'dismiss_message_flags',
+  'resolve_message_flags',
   'lock_chat',
   'unlock_chat',
 ];
@@ -128,6 +146,13 @@ const NAMES = [
 describe('tool registry', () => {
   it('is exactly the designed tools, in order', () => {
     expect(TOOLS.map((tool) => tool.name)).toEqual(NAMES);
+  });
+
+  it('names every tool after the REST operation it calls', () => {
+    const operations = operationNames();
+    for (const tool of TOOLS) {
+      expect(operations.has(tool.name), tool.name).toBe(true);
+    }
   });
 
   it('lists every tool with an object input schema, its output schema and explicit hints', async () => {

@@ -8,7 +8,7 @@ import {
   usePlaceholderPopoverState,
 } from "@platejs/media/react";
 import { AudioLinesIcon, FileUpIcon, FilmIcon, ImageIcon } from "lucide-react";
-import { KEYS } from "platejs";
+import { KEYS, PathApi } from "platejs";
 import { PlateElement, type PlateElementProps, useEditorPlugin, withHOC } from "platejs/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
@@ -16,7 +16,8 @@ import { useFilePicker } from "use-file-picker";
 
 import { cn } from "../lib/utils";
 import { type PickAssetKind, usePickAsset } from "../hooks/use-pick-asset";
-import { getErrorMessage, type UploadedFile, useUploadFile } from "../hooks/use-upload-file";
+import { type UploadedFile, useUploadFile } from "../hooks/use-upload-file";
+import { getErrorMessage } from "../lib/run-upload";
 
 import { BlockActionButton } from "./block-context-menu";
 import { Button } from "./button";
@@ -25,11 +26,12 @@ import { mediaNodeProps } from "./media-node-props";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Spinner } from "./spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+import { UploadAnnouncement, UploadStatus } from "./upload-status";
 
 const CONTENT: Record<
   string,
   {
-    content: ReactNode;
+    content: string;
     icon: ReactNode;
   }
 > = {
@@ -62,6 +64,8 @@ export const PlaceholderElement = withHOC(PlaceholderProvider, (props: PlateElem
   const file: File | undefined = updatedFiles?.[0];
   const progress = file ? progresses?.[file.name] : undefined;
 
+  const upload = useUploadFile();
+
   const imageRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (!imageRef.current) return;
@@ -77,35 +81,31 @@ export const PlaceholderElement = withHOC(PlaceholderProvider, (props: PlateElem
 
   return (
     <PlateElement className="my-1" {...props}>
-      <MediaPlaceholderPopover>
+      <MediaPlaceholderPopover upload={upload}>
         {(!progressing || !isImage) && (
           <div
+            aria-disabled={upload.isUploading}
             className={cn(
-              "flex cursor-pointer select-none items-center rounded-sm bg-muted p-3 pr-9 transition-bg-ease hover:bg-primary/10",
+              "flex select-none items-center rounded-sm bg-muted p-3 pr-9",
+              !upload.isUploading && "cursor-pointer transition-bg-ease hover:bg-primary/10",
             )}
             contentEditable={false}
             role="button"
           >
-            <div className="relative mr-3 flex text-muted-foreground/80 [&_svg]:size-6">
+            <div className="relative mr-3 flex shrink-0 text-muted-foreground/80 [&_svg]:size-6">
               {currentContent.icon}
             </div>
-            <div className="whitespace-nowrap text-muted-foreground text-sm">
-              <div>{progressing ? file?.name : currentContent.content}</div>
-
-              {progressing && !isImage && (
-                <div className="mt-1 flex items-center gap-1.5">
-                  <div>{formatBytes(file.size)}</div>
-                  <div>–</div>
-                  <div className="flex items-center">
-                    <Spinner className="mr-1 size-3.5" />
-                    {progress ?? 0}%
-                  </div>
-                </div>
-              )}
-            </div>
+            <UploadStatus
+              file={file}
+              idle={currentContent.content}
+              progress={progress ?? 0}
+              upload={upload}
+            />
           </div>
         )}
       </MediaPlaceholderPopover>
+
+      <UploadAnnouncement file={file} upload={upload} />
 
       {isImage && progressing && file && (
         <ImageProgress file={file} imageRef={imageRef} progress={progress} />
@@ -158,7 +158,13 @@ const MEDIA_CONFIG: Record<
   },
 };
 
-function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
+function MediaPlaceholderPopover({
+  children,
+  upload,
+}: {
+  children: ReactNode;
+  upload: ReturnType<typeof useUploadFile>;
+}) {
   const { api, editor, getOption, tf } = useEditorPlugin(PlaceholderPlugin);
 
   const {
@@ -178,17 +184,17 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
 
   const multiple = getOption("multiple") ?? true;
 
-  const { isUploading, progress, uploadedFile, uploadFile, uploadingFile } = useUploadFile();
+  const { isUploading, progress, uploadedFile, uploadFile, uploadingFile, stopUpload } = upload;
 
   const pickAsset = usePickAsset();
 
   const replaceCurrentPlaceholder = useCallback(
     (file: File) => {
       setUpdatedFiles([file]);
-      void uploadFile(file);
+      void uploadFile(file, currentMedia.pickKind);
       api.placeholder.addUploadingFile(element.id as string, file);
     },
-    [element.id, setUpdatedFiles, uploadFile, api.placeholder],
+    [element.id, setUpdatedFiles, uploadFile, currentMedia.pickKind, api.placeholder],
   );
 
   /** Open file picker */
@@ -205,7 +211,12 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
       replaceCurrentPlaceholder(firstFile);
 
       if (restFiles.length > 0) {
-        tf.insert.media(restFiles as unknown as FileList);
+        const path = editor.api.findPath(element);
+
+        tf.insert.media(
+          restFiles as unknown as FileList,
+          path && { at: PathApi.next(path), nextBlock: false },
+        );
       }
     },
   });
@@ -225,6 +236,22 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReplaced]);
+
+  useEffect(
+    () => () => {
+      const isInUse = editor.api.some({
+        at: [],
+        match: (node) =>
+          node.placeholderId === id ||
+          (node.id === id && node.type === editor.getType(KEYS.placeholder)),
+      });
+      if (isInUse) return;
+
+      stopUpload();
+      api.placeholder.removeUploadingFile(id as string);
+    },
+    [api.placeholder, editor, id, stopUpload],
+  );
 
   /** Turn this placeholder into a real media node. One path for both sources:
    *  a fresh upload and an asset picked out of the host's library. */
@@ -284,8 +311,12 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
     [editor, mediaType],
   );
 
+  const onOpenChange = (next: boolean) => {
+    setOpen(next && !isUploading);
+  };
+
   useEffect(() => {
-    setOpen(selected);
+    setOpen(selected && !isUploading);
   }, [selected, setOpen]);
 
   useEffect(() => {
@@ -303,7 +334,7 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
   if (readOnly) return <>{children}</>;
 
   return (
-    <Popover modal={false} onOpenChange={setOpen} open={open}>
+    <Popover modal={false} onOpenChange={onOpenChange} open={open && !isUploading}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
 
       <PopoverContent
@@ -338,9 +369,11 @@ function MediaPlaceholderPopover({ children }: { children: ReactNode }) {
             <Button className="w-full" onClick={openFilePicker} variant="brand">
               {currentMedia.buttonText}
             </Button>
-            <div className="mt-3 text-muted-foreground text-xs">
-              The maximum size per file is 5MB
-            </div>
+            {mediaType !== KEYS.video && (
+              <div className="mt-3 text-muted-foreground text-xs">
+                The maximum size per file is 5MB
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent className="w-[300px] px-3 pt-2 pb-3 text-center" value="embed">
@@ -408,25 +441,4 @@ function ImageProgress({
       )}
     </div>
   );
-}
-
-function formatBytes(
-  bytes: number,
-  opts: {
-    decimals?: number;
-    sizeType?: "accurate" | "normal";
-  } = {},
-) {
-  const { decimals = 0, sizeType = "normal" } = opts;
-
-  const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
-  const accurateSizes = ["Bytes", "KiB", "MiB", "GiB", "TiB"];
-
-  if (bytes === 0) return "0 Byte";
-
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-
-  return `${(bytes / 1024 ** i).toFixed(decimals)} ${
-    sizeType === "accurate" ? (accurateSizes[i] ?? "Bytest") : (sizes[i] ?? "Bytes")
-  }`;
 }

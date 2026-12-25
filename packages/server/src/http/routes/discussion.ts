@@ -137,7 +137,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'editComment',
       tags,
       summary: 'Edit your own comment',
-      description: `Author only; a moderator cannot edit someone else's comment. Replaces the body, records the people it now mentions and emits \`discussion.comment.updated\`. Returns ${COMMENT}. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. ${REACH}`,
+      description: `Author only; a moderator cannot edit someone else's comment. Replaces the body, sets \`editedAt\` when the text changed, records the people it now mentions and emits \`discussion.comment.updated\`. Returns ${COMMENT}. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. ${REACH}`,
       params: CommentIdParam,
       body: EditComment,
       response: { 200: CommentDetail, ...refusals(400, 403, 404) },
@@ -192,9 +192,9 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'approveComment',
       tags,
       summary: 'Publish a comment awaiting review',
-      description: `${MODERATOR} Sets a pending comment to \`published\` and emits \`discussion.comment.published\`, naming the people it mentions. Returns ${COMMENT}. 403 also when the comment is not awaiting review. ${REACH}`,
+      description: `${MODERATOR} Sets a pending comment to \`published\` and emits \`discussion.comment.published\`, naming the people it mentions. Returns ${COMMENT}. ${REACH} 409 when the comment is not awaiting review.`,
       params: CommentIdParam,
-      response: { 200: CommentDetail, ...refusals(403, 404) },
+      response: { 200: CommentDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

@@ -60,6 +60,7 @@ const COMMENT = {
   body: 'Nice one <@ou_noah>',
   status: 'published' as const,
   removedBy: null,
+  editedAt: null,
   createdAt: T,
   updatedAt: T,
 };

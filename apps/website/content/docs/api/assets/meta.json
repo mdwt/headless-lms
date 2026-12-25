@@ -6,6 +6,7 @@
     "requestUpload",
     "confirmAsset",
     "getAsset",
-    "deleteAsset"
+    "deleteAsset",
+    "listAssetUses"
   ]
 }

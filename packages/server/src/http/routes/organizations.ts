@@ -58,7 +58,7 @@ export async function organizationsRoutes(
       tags,
       summary: 'Create an organization and make it active',
       description:
-        'For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.',
+        'For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.',
       body: CreateOrganization,
       response: { 201: Organization, ...refusals(400) },
     },
@@ -247,7 +247,7 @@ export async function organizationsRoutes(
       tags: peopleTags,
       summary: "The organization's people",
       description:
-        "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
+        "Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the name, the email and the role on the organization's own invite; their photo is null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.",
       querystring: PeopleQuery,
       response: { 200: PeoplePage, ...refusals(400, 403) },
     },
@@ -461,7 +461,7 @@ export async function organizationsRoutes(
       tags: peopleTags,
       summary: 'Accept an invite with the signed-in account',
       description:
-        "For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.",
+        "For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.",
       body: AcceptInvite,
       response: { 200: AcceptInviteResult, ...refusals(400, 404) },
     },

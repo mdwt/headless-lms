@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { betterAuth } from "better-auth";
 import { getSchema } from "better-auth/db";
 import { memoryAdapter } from "better-auth/adapters/memory";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { BetterAuth, buildAuthOptions } from "./better-auth.js";
 import type { CreateAuthOptions } from "./types.js";
 
@@ -17,7 +16,7 @@ const logger = {
 
 function memoryAuth(ip: Pick<CreateAuthOptions, "trustedProxies" | "ipAddressHeaders">) {
   const options = buildAuthOptions({
-    db: {} as NodePgDatabase,
+    db: {} as CreateAuthOptions["db"],
     baseUrl: "http://localhost:8100",
     secret: "a".repeat(32),
     trustedOrigins: [],
@@ -99,7 +98,7 @@ describe("the client IP the adapter reports", () => {
     const auth = memoryAuth(ip);
     return new BetterAuth(
       {
-        db: {} as NodePgDatabase,
+        db: {} as CreateAuthOptions["db"],
         baseUrl: "http://localhost:8100",
         logger: logger as unknown as CreateAuthOptions["logger"],
         mcp: { oauthEnabled: false },

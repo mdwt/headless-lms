@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { AssetsQuery } from './assets.js';
 import { AutomationRunsQuery, AutomationsQuery, WebhooksQuery } from './automations.js';
 import { CommentThreadsQuery } from './discussion.js';
@@ -46,3 +48,38 @@ describe('list and lookup query strings', () => {
     }
   });
 });
+
+describe('every exported query schema', () => {
+  it('refuses a parameter it does not declare', async () => {
+    const dir = fileURLToPath(new URL('.', import.meta.url));
+    const names = readdirSync(dir)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .map((file) => file.slice(0, -'.ts'.length));
+    const loose: string[] = [];
+    for (const name of names) {
+      const loaded = (await import(/* @vite-ignore */ `./${name}.js`)) as Record<string, unknown>;
+      for (const [exportName, value] of Object.entries(loaded)) {
+        if (!exportName.endsWith('Query') || !isSchema(value)) {
+          continue;
+        }
+        const parsed = value.safeParse({ notADeclaredField: 'x' });
+        const unrecognized =
+          !parsed.success &&
+          (parsed.error?.issues ?? []).some((issue) => issue.code === 'unrecognized_keys');
+        if (!unrecognized) {
+          loose.push(`${name}.ts ${exportName}`);
+        }
+      }
+    }
+    expect(
+      loose,
+      'End the schema with .strict(), or build it with z.strictObject, as PeopleQuery does. An undeclared query parameter is a 400, not a value that gets stripped.',
+    ).toEqual([]);
+  });
+});
+
+function isSchema(value: unknown): value is {
+  safeParse(data: unknown): { success: boolean; error?: { issues: { code: string }[] } };
+} {
+  return typeof value === 'object' && value !== null && 'safeParse' in value;
+}

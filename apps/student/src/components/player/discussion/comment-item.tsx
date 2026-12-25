@@ -116,13 +116,16 @@ export function CommentItem({
                   Awaiting review
                 </span>
               )}
-              <span className="text-[11.5px] text-ink-4">{relativeTime(comment.createdAt)}</span>
+              <span className="text-[11.5px] text-ink-4">
+                {relativeTime(comment.createdAt)}
+                {comment.editedAt ? " · edited" : ""}
+              </span>
             </div>
 
             {hasMenu && !editing && !confirmingDelete && (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-hover-surface hover:text-ink"
+                  className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md pointer-coarse:size-10 text-ink-4 transition-colors hover:bg-hover-surface hover:text-ink"
                   aria-label="Comment actions"
                 >
                   <MoreHorizontal className="size-4" />
@@ -219,7 +222,7 @@ export function CommentItem({
             <button
               type="button"
               onClick={() => setReplying((v) => !v)}
-              className="text-[12px] font-medium text-ink-3 transition-colors hover:text-ink"
+              className="text-[12px] font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3 pointer-coarse:px-1 pointer-coarse:py-3"
             >
               Reply
             </button>

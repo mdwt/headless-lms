@@ -26,7 +26,7 @@ function handledBy(event: DomainEvent): Handled | null {
     const actorId = event.metadata?.actorId;
     if (
       !parsed.success ||
-      parsed.data.data.status !== 'open' ||
+      (parsed.data.data.status !== 'open' && parsed.data.data.status !== 'closed') ||
       previousStatusOf(event) !== 'pending' ||
       typeof actorId !== 'string'
     ) {

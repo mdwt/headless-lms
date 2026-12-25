@@ -70,7 +70,7 @@ export const communityModerationTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'dismiss_post_flags',
+    name: 'resolve_post_flags',
     title: 'Dismiss post flags',
     description:
       'Close every open flag on a post and leave it up. Needs communities:moderate on its community. Returns the post as get_post reads it afterwards.',
@@ -115,7 +115,7 @@ export const communityModerationTools: Tool[] = [
     },
   }),
   defineTool({
-    name: 'dismiss_message_flags',
+    name: 'resolve_message_flags',
     title: 'Dismiss message flags',
     description:
       "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat.",

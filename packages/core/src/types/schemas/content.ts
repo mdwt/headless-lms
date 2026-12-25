@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assetKindSchema } from './assets.js';
+import { assetKindSchema, videoDeliverySchema } from './assets.js';
 import { activityCommentsRuleSchema, commentSettingsSchema } from './discussion.js';
 import { idSchema, jsonRecordSchema, jsonValueSchema } from './shared.js';
 
@@ -230,8 +230,11 @@ export const activityFileSchema = z
     url: z
       .string()
       .describe(
-        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.',
+        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.',
       ),
+    delivery: videoDeliverySchema.describe(
+      'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.',
+    ),
     filename: z.string().describe('The name the file was uploaded with.'),
     contentType: z.string().describe('The media type stored with the file, such as `video/mp4`.'),
     size: z.number().int().min(0).describe('In bytes.'),
@@ -245,7 +248,7 @@ export const activityListItemSchema = activitySchema
     files: z
       .array(activityFileSchema)
       .describe(
-        'The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.',
+        'The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.',
       ),
   })
   .strict();
@@ -490,8 +493,20 @@ export const downloadListItemSchema = downloadSchema
       .describe(
         'The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.',
       ),
-    fileCount: z.number().int().min(0).describe('How many files the download holds.'),
-    totalSize: z.number().int().min(0).describe('The size of those files together, in bytes.'),
+    fileCount: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'How many files the download holds: every attached file that is `ready`, including a video whose link could not be signed and which `files` therefore leaves out.',
+      ),
+    totalSize: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'The size of the files `fileCount` counts together, in bytes, including a video whose link could not be signed and which `files` therefore leaves out.',
+      ),
   })
   .strict();
 export type DownloadListItem = z.output<typeof downloadListItemSchema>;
@@ -500,7 +515,9 @@ export const downloadDetailSchema = downloadListItemSchema
   .extend({
     files: z
       .array(downloadFileSchema)
-      .describe('The files of the download, in order. Empty for a download without files.'),
+      .describe(
+        'The files of the download, in order. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty for a download without files.',
+      ),
     accessCount: z
       .number()
       .int()
@@ -1041,7 +1058,7 @@ export const eventAttendeeSchema = z
     name: z
       .string()
       .describe(
-        'The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.',
+        "The display name the person set, else their first and last name, else `A member`. For an invited person, the first and last name on the organization's own invite, else `A member`.",
       ),
     email: z
       .string()

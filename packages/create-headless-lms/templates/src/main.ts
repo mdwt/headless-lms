@@ -14,6 +14,14 @@ const container = await createContainer(config, {
     storage: storageConfig && new MinioStorageAdapter(storageConfig),
   },
 });
+try {
+  await container.assets.auditVideoHosts();
+} catch (err) {
+  container.logger.error("video host audit failed", {
+    err: err instanceof Error ? err : new Error(String(err)),
+  });
+  process.exit(1);
+}
 const app = await buildServer(config, container);
 
 try {

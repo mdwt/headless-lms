@@ -1,4 +1,3 @@
-// discussion context — ports.
 // Inbound: the use cases the service implements.
 // Outbound: the persistence contract the repository fulfils.
 import type {
@@ -123,7 +122,7 @@ export interface DiscussionRepository {
   updateComment(
     orgId: string,
     id: string,
-    patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
+    patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'editedAt' | 'updatedAt'>>,
     status?: Comment['status'],
   ): Promise<Comment | null>;
   setCommentReaction(

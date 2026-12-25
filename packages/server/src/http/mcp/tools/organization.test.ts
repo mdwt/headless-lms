@@ -187,7 +187,7 @@ const cases: ToolCase[] = [
     reads: getPerson,
   },
   {
-    tool: 'invite_person',
+    tool: 'create_invite',
     args: { email: 'sam@acme.test', firstName: 'Sam' },
     service: 'organizations.createInvite',
     expected: [
@@ -253,7 +253,7 @@ describe('organization tools', () => {
       ['set_org_role', 'write', true, false],
       ['assign_role', 'write', true, false],
       ['unassign_role', 'destructive', true, false],
-      ['invite_person', 'write', false, true],
+      ['create_invite', 'write', false, true],
       ['resend_invite', 'write', false, true],
       ['cancel_invite', 'destructive', false, false],
       ['remove_person', 'destructive', false, false],

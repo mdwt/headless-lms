@@ -29,7 +29,7 @@ export function HeaderSearch({ view }: { view: DashboardParams }) {
         onChange={(e) => setValue(e.target.value)}
         placeholder="Search courses"
         aria-label="Search courses"
-        className="w-full min-w-0 bg-transparent outline-none placeholder:text-ink-4"
+        className="w-full min-w-0 bg-transparent outline-none placeholder:text-ink-4 max-sm:text-base pointer-coarse:text-base"
       />
     </form>
   );

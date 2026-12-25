@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { toast } from "sonner";
 
 import { Field } from "@/components/forms/field";
@@ -13,18 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetWhen } from "@/lib/use-reset-form";
 import type { Course } from "@/lib/api/types";
 
 import { updateCourseDetailsAction } from "../../actions";
 import { CategoryInput } from "../../../_components/category-input";
+import { courseFormSchema, type CourseFormValues } from "../../../_components/course-form-schema";
 
-const schema = z.object({
-  title: z.string().trim().min(1, "A title is required").max(120, "Keep it under 120 characters"),
-  category: z.string().trim().min(1, "Enter a category").max(100, "Keep it under 100 characters"),
-  description: z.string().trim().max(600, "Keep the description under 600 characters"),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = CourseFormValues;
 
 /** Settings → Basics: the course's title, category, and description. */
 export function BasicsForm({ course, categories }: { course: Course; categories: string[] }) {
@@ -36,7 +31,7 @@ export function BasicsForm({ course, categories }: { course: Course; categories:
     reset,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(courseFormSchema),
     defaultValues: {
       title: course.title,
       category: course.category,
@@ -44,16 +39,19 @@ export function BasicsForm({ course, categories }: { course: Course; categories:
     },
   });
 
-  // Re-sync when the server sends a fresh course (after a save revalidates).
-  useEffect(() => {
-    reset({ title: course.title, category: course.category, description: course.description });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [course.id, course.title, course.category, course.description]);
+  useResetWhen(
+    reset,
+    () => ({ title: course.title, category: course.category, description: course.description }),
+    course.id,
+    course.title,
+    course.category,
+    course.description,
+  );
 
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        const saved = await updateCourseDetailsAction(course.id, values);
+        const saved = await updateCourseDetailsAction(course.id, { ...values, description: values.description ?? "" });
         if (isRefusal(saved)) {
           toast.error("Couldn't Save", { description: saved.refused });
           return;
@@ -81,7 +79,7 @@ export function BasicsForm({ course, categories }: { course: Course; categories:
         <Field id="title" label="Title" required error={errors.title?.message}>
           <Input id="title" {...register("title")} />
         </Field>
-        <Field id="category" label="Category" required error={errors.category?.message}>
+        <Field id="category" label="Category" error={errors.category?.message}>
           <CategoryInput
             id="category"
             categories={categories}

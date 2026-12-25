@@ -73,9 +73,9 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'revokeConnectedApp',
       tags,
       summary: 'Disconnect an app',
-      description: `For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.`,
+      description: `For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused. 404 when you have no connection to that app.`,
       params: ClientIdParam,
-      response: { 204: z.void(), ...refusals(403) },
+      response: { 204: z.void(), ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
       await organizations.revokeConnectedApp(

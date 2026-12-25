@@ -1,6 +1,6 @@
-// automations context — the code-owned catalogs `availableActions()` and
-// `availableTriggers()` serve: built-in action definitions and the domain
-// event types automations may react to.
+// The code-owned catalogs `availableActions()` and `availableTriggers()`
+// serve: built-in action definitions and the domain event types automations
+// may react to.
 import type { z } from 'zod';
 import type { EmailTemplateId } from '../types/index.js';
 import { assetEvents } from '../assets/index.js';
@@ -20,7 +20,6 @@ export const ALL_EMAIL_TEMPLATE_IDS: Record<EmailTemplateId, true> = {
   memberInvite: true,
   passwordReset: true,
   passwordChanged: true,
-  emailVerification: true,
   accessGranted: true,
   accessRevoked: true,
   courseCompleted: true,
@@ -511,6 +510,24 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a student completed a progress record',
   },
   {
+    event: progressEvents.videoStarted,
+    label: 'Video started',
+    category: 'Progress',
+    description: 'a student started a video in an activity',
+  },
+  {
+    event: progressEvents.videoWatched,
+    label: 'Video watched',
+    category: 'Progress',
+    description: 'a student watched more of a video, about once a minute',
+  },
+  {
+    event: progressEvents.videoFinished,
+    label: 'Video finished',
+    category: 'Progress',
+    description: 'a student reached the end of a video for the first time',
+  },
+  {
     event: integrationEvents.connectionCreated,
     label: 'Integration connected',
     category: 'Integrations',
@@ -685,16 +702,40 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'an asset upload was requested',
   },
   {
+    event: assetEvents.assetProcessing,
+    label: 'Video processing',
+    category: 'Assets',
+    description: 'a video arrived at its host and is being encoded',
+  },
+  {
+    event: assetEvents.assetProcessingProgressed,
+    label: 'Video processing progressed',
+    category: 'Assets',
+    description: 'a video was encoded further',
+  },
+  {
     event: assetEvents.assetReady,
     label: 'Upload ready',
     category: 'Assets',
     description: 'an asset was confirmed ready',
   },
   {
+    event: assetEvents.assetFailed,
+    label: 'Video failed',
+    category: 'Assets',
+    description: 'a video cannot be played',
+  },
+  {
     event: assetEvents.assetDeleted,
     label: 'Asset deleted',
     category: 'Assets',
     description: 'an asset was deleted',
+  },
+  {
+    event: assetEvents.assetUsageReported,
+    label: 'Video usage reported',
+    category: 'Assets',
+    description: "a day's video usage on one host was reported",
   },
 ];
 

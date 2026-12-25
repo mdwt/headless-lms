@@ -13,7 +13,11 @@ const nothing = [
 
 describe('assetsQueryAccess', () => {
   it('has an entry for every query', () => {
-    expect(Object.keys(assetsQueryAccess).sort()).toEqual(['getAsset', 'listAssets']);
+    expect(Object.keys(assetsQueryAccess).sort()).toEqual([
+      'getAsset',
+      'listAssetUses',
+      'listAssets',
+    ]);
   });
 
   describe('listAssets', () => {

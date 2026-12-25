@@ -232,14 +232,17 @@ export const requestDeclined = defineEmail<"requestDeclined">({
 });
 
 export const invitedToSpace = defineEmail<"invitedToSpace">({
-  subject: (_ctx, params) => `${params.inviterName} invited you to ${params.spaceName}`,
+  subject: (_ctx, params) => `${params.communityName} invited you to ${params.spaceName}`,
   heading: (params) => params.spaceName,
-  lines: (params) => [`${params.inviterName} invited you.`],
+  lines: (params) => [
+    `${params.inviterName} invited you to ${params.spaceName} in ${params.communityName}.`,
+  ],
   button: (ctx, params) => ({
     href: space(ctx, params.communityId, params.spaceId),
     label: "Accept",
   }),
   preview: {
+    communityName: "Founders Club",
     spaceName: "SaaS",
     inviterName: "Ann",
     spaceId: "spc_1",

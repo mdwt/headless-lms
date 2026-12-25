@@ -1,4 +1,3 @@
-// organizations context — public surface.
 export { OrganizationServiceImpl } from './service.js';
 export type { OrganizationServiceParams, InviteUrls } from './service.js';
 export { OrgNotificationCategories } from './notification-categories.js';
@@ -32,6 +31,9 @@ export type {
   PlatformOrganizationDetails,
   PlatformOrganizationInput,
   UpdatePlatformOrganizationInput,
+  PlatformAccountInOrganization,
+  PlatformAccountInOrganizationInput,
+  PersonInOrganization,
   GrantReader,
   TransferOwnershipInput,
   CreateApiKeyInput,
@@ -42,7 +44,9 @@ export type {
   OrganizationsRepository,
   ActorFacts,
   CallerFacts,
+  CallerLookup,
   ResolvedCaller,
+  SessionCaller,
   NewOrganizationRow,
   NewInviteRow,
   Invitee,

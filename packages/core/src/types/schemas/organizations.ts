@@ -152,8 +152,18 @@ export type ItemRole = z.infer<typeof itemRoleSchema>;
 export const personListItemSchema = z
   .object({
     id: idSchema.describe('The org user id: the person in this organization.'),
-    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
-    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    firstName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the first name on the organization's own invite. Null when not set.",
+      ),
+    lastName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the last name on the organization's own invite. Null when not set.",
+      ),
     email: z
       .string()
       .nullable()
@@ -255,8 +265,18 @@ export const roleHolderListItemSchema = z
     roleName: z.string().describe('The name the organization uses for that role.'),
     contentId: idSchema.describe('The content item the role is held on.'),
     contentType: contentTypeSchema,
-    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
-    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    firstName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the first name on the organization's own invite. Null when not set.",
+      ),
+    lastName: z
+      .string()
+      .nullable()
+      .describe(
+        "For an invited person, the last name on the organization's own invite. Null when not set.",
+      ),
     email: z
       .string()
       .nullable()
@@ -377,6 +397,8 @@ export const inviteSchema = z
     id: idSchema,
     orgId: idSchema,
     email: emailSchema,
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
     roleKey: z.string(),
     status: z.enum(['pending', 'accepted', 'rejected', 'canceled']),
     invitedBy: idSchema,

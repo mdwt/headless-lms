@@ -23,8 +23,8 @@ export type ContentRefPayload = z.infer<typeof ContentRefPayload>;
 /** The metadata entitlement.* events carry (mirrors the domain event snapshot). */
 export const EntitlementEventPayload = z.object({
   id: z.string().optional(),
-  firstName: z.string(),
-  lastName: z.string(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
   studentEmail: z.string(),
   content: ContentRefPayload,
   grantedAt: z.string().describe("ISO-8601 timestamp"),

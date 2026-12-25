@@ -66,6 +66,7 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
       body: "A question",
       status: "published",
       removedBy: null,
+      editedAt: null,
       createdAt: at,
       updatedAt: at,
       ...over,
@@ -220,6 +221,19 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
     ]);
     const byId = await content.listActivities(org, { ids: [glazing] }, ["title"]);
     expect(byId.map((activity) => activity.courseId)).toEqual([otherCourse]);
+  });
+
+  it("stores when a comment was edited and leaves it null on a new comment", async () => {
+    const question = comment({ activityId: lessons.shaping, body: "Wet clay?" });
+    await expect(repo.insertComment(org, question)).resolves.toMatchObject({ editedAt: null });
+    const editedAt = tick();
+
+    await expect(
+      repo.updateComment(org, question.id, { body: "Wet clay or dry?", editedAt }),
+    ).resolves.toMatchObject({ body: "Wet clay or dry?", editedAt });
+    await expect(repo.updateComment(org, question.id, { body: "Same" })).resolves.toMatchObject({
+      editedAt,
+    });
   });
 
   it("keeps one open flag per person on a comment and takes a new one once it is resolved", async () => {

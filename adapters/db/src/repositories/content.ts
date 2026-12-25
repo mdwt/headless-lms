@@ -48,7 +48,7 @@ import type {
   UpdateDownloadInput,
   UpdateSpaceInput,
 } from "@headless-lms/core/content";
-import type { ContentType } from "@headless-lms/core/types";
+import type { AssetUse, ContentType } from "@headless-lms/core/types";
 import {
   communitySettingsDefaults,
   courseSettingsDefaults,
@@ -108,7 +108,6 @@ function topicInUse(err: unknown): ConflictError | undefined {
     cause: err,
   });
 }
-
 
 const courseSettingsJoin = and(
   eq(settings.orgId, courses.orgId),
@@ -235,6 +234,59 @@ export class DrizzleContentRepository implements ContentRepository {
       union select ids.id from spaces t join ids on ids.id in (t.cover_asset_id, t.background_asset_id, t.icon_asset_id) where t.org_id = ${orgId}
     `);
     return (result.rows as { asset_id: string }[]).map((row) => row.asset_id);
+  }
+
+  async assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    const result = await this.db.execute<{
+      kind: AssetUse["kind"];
+      type: AssetUse["item"]["type"];
+      id: string;
+      title: string | null;
+      parent_id: string | null;
+    }>(sql`
+      select kind, type, id, title, parent_id from (
+        select 1 as seq, 'thumbnail' as kind, 'course' as type, t.id, t.title, null as parent_id
+          from courses t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 2, 'thumbnail', 'download', t.id, t.title, null
+          from downloads t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 3, 'thumbnail', 'community', t.id, t.title, null
+          from communities t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 4, 'thumbnail', 'event', t.id, t.title, null
+          from events t where t.org_id = ${orgId} and t.thumbnail_asset_id = ${assetId}
+        union all
+        select 5, 'file', 'activity', a.id, a.settings ->> 'title', a.course_id
+          from activity_assets t
+          join activities a on a.org_id = t.org_id and a.id = t.activity_id
+          where t.org_id = ${orgId} and t.asset_id = ${assetId}
+        union all
+        select 6, 'file', 'download', d.id, d.title, null
+          from download_assets t
+          join downloads d on d.org_id = t.org_id and d.id = t.download_id
+          where t.org_id = ${orgId} and t.asset_id = ${assetId}
+        union all
+        select 7, 'file', 'event', e.id, e.title, null
+          from event_assets t
+          join events e on e.org_id = t.org_id and e.id = t.event_id
+          where t.org_id = ${orgId} and t.asset_id = ${assetId}
+        union all
+        select 8, 'cover', 'space', t.id, t.name, t.community_id
+          from spaces t where t.org_id = ${orgId} and t.cover_asset_id = ${assetId}
+        union all
+        select 9, 'background', 'space', t.id, t.name, t.community_id
+          from spaces t where t.org_id = ${orgId} and t.background_asset_id = ${assetId}
+        union all
+        select 10, 'icon', 'space', t.id, t.name, t.community_id
+          from spaces t where t.org_id = ${orgId} and t.icon_asset_id = ${assetId}
+      ) uses
+      order by seq, title, id
+    `);
+    return result.rows.map((row) => ({
+      kind: row.kind,
+      item: { type: row.type, id: row.id, title: row.title ?? "", parentId: row.parent_id },
+    }));
   }
 
   async listContentTitles(
@@ -577,34 +629,98 @@ export class DrizzleContentRepository implements ContentRepository {
   ): Promise<Module[]> {
     return this.tx(async (tx) => {
       await this.assertModule(tx, orgId, courseId, moduleId);
-      // Two-phase to dodge the unique(org_id, module_id, seq) constraint mid-swap:
-      // park rows at negative seqs, then assign the final 0..n-1.
-      for (let i = 0; i < orderedIds.length; i++) {
-        await tx
-          .update(activities)
-          .set({ seq: -(i + 1) })
-          .where(
-            and(
-              eq(activities.orgId, orgId),
-              eq(activities.moduleId, moduleId),
-              eq(activities.id, orderedIds[i]!),
-            ),
-          );
-      }
-      for (let i = 0; i < orderedIds.length; i++) {
-        await tx
-          .update(activities)
-          .set({ seq: i })
-          .where(
-            and(
-              eq(activities.orgId, orgId),
-              eq(activities.moduleId, moduleId),
-              eq(activities.id, orderedIds[i]!),
-            ),
-          );
-      }
+      await this.resequenceActivities(tx, orgId, moduleId, orderedIds);
       return this.listModules(tx, orgId, courseId);
     });
+  }
+
+  moveActivity(
+    orgId: string,
+    courseId: string,
+    activityId: string,
+    targetModuleId: string,
+    position: number,
+  ): Promise<Module[]> {
+    return this.tx(async (tx) => {
+      await this.assertModule(tx, orgId, courseId, targetModuleId);
+      const [activity] = await tx
+        .select({ moduleId: activities.moduleId })
+        .from(activities)
+        .where(
+          and(
+            eq(activities.orgId, orgId),
+            eq(activities.id, activityId),
+            eq(activities.courseId, courseId),
+          ),
+        )
+        .limit(1);
+      if (!activity) {
+        throw new NotFoundError("Activity", activityId);
+      }
+      const orderedIn = async (moduleId: string): Promise<string[]> =>
+        (
+          await tx
+            .select({ id: activities.id })
+            .from(activities)
+            .where(and(eq(activities.orgId, orgId), eq(activities.moduleId, moduleId)))
+            .orderBy(activities.seq)
+        )
+          .map((row) => row.id)
+          .filter((id) => id !== activityId);
+
+      const targetIds = await orderedIn(targetModuleId);
+      const at = Math.max(0, Math.min(position, targetIds.length));
+      targetIds.splice(at, 0, activityId);
+
+      if (activity.moduleId !== targetModuleId) {
+        const [{ top } = { top: 0 }] = await tx
+          .select({ top: sql<number>`coalesce(max(${activities.seq}), 0) + 1` })
+          .from(activities)
+          .where(and(eq(activities.orgId, orgId), eq(activities.moduleId, targetModuleId)));
+        const sourceIds = await orderedIn(activity.moduleId);
+        await tx
+          .update(activities)
+          .set({ moduleId: targetModuleId, seq: top })
+          .where(and(eq(activities.orgId, orgId), eq(activities.id, activityId)));
+        await this.resequenceActivities(tx, orgId, activity.moduleId, sourceIds);
+      }
+      await this.resequenceActivities(tx, orgId, targetModuleId, targetIds);
+      return this.listModules(tx, orgId, courseId);
+    });
+  }
+
+  // Two-phase to dodge the unique(org_id, module_id, seq) constraint mid-swap:
+  // park rows at negative seqs, then assign the final 0..n-1.
+  private async resequenceActivities(
+    tx: Tx,
+    orgId: string,
+    moduleId: string,
+    orderedIds: string[],
+  ): Promise<void> {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await tx
+        .update(activities)
+        .set({ seq: -(i + 1) })
+        .where(
+          and(
+            eq(activities.orgId, orgId),
+            eq(activities.moduleId, moduleId),
+            eq(activities.id, orderedIds[i]!),
+          ),
+        );
+    }
+    for (let i = 0; i < orderedIds.length; i++) {
+      await tx
+        .update(activities)
+        .set({ seq: i })
+        .where(
+          and(
+            eq(activities.orgId, orgId),
+            eq(activities.moduleId, moduleId),
+            eq(activities.id, orderedIds[i]!),
+          ),
+        );
+    }
   }
 
   saveActivity(
@@ -699,6 +815,17 @@ export class DrizzleContentRepository implements ContentRepository {
             eq(activities.moduleId, moduleId),
           ),
         );
+      const remaining = await tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(and(eq(activities.orgId, orgId), eq(activities.moduleId, moduleId)))
+        .orderBy(activities.seq);
+      await this.resequenceActivities(
+        tx,
+        orgId,
+        moduleId,
+        remaining.map((row) => row.id),
+      );
 
       return this.listModules(tx, orgId, courseId);
     });

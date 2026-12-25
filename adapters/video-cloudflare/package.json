@@ -1,0 +1,65 @@
+{
+  "name": "@headless-lms/adapter-video-cloudflare",
+  "version": "0.1.2",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./client": "./src/client/index.ts"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit"
+  },
+  "dependencies": {
+    "@headless-lms/core": "workspace:*",
+    "@headless-lms/video-upload": "workspace:*",
+    "tus-js-client": "^4.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsdown": "^0.22.9",
+    "typescript": "^5.7.2"
+  },
+  "description": "Cloudflare Stream for the headless LMS: the video host for the server and the upload for the browser",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdwt/headless-lms.git",
+    "directory": "adapters/video-cloudflare"
+  },
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "video-hosting",
+    "cloudflare",
+    "cloudflare-stream",
+    "hls",
+    "tus",
+    "upload"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting/cloudflare",
+  "bugs": {
+    "url": "https://github.com/mdwt/headless-lms/issues"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "default": "./dist/client/index.js"
+      }
+    }
+  }
+}

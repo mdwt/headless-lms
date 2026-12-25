@@ -25,7 +25,7 @@ import {
   Overview as OverviewSchema,
   PersonProgress as PersonProgressSchema,
 } from '../schemas/index.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { communitiesRoutes } from './communities.js';
 import { courseAnalyticsRoutes } from './course-analytics.js';
 import { dashboardRoutes } from './dashboard.js';
@@ -194,7 +194,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   queries: {
     progress: guardQueries<ProgressQueries>(progress, progressQueryAccess),
@@ -202,7 +202,12 @@ const container = {
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
-  progress: {},
+  progress: {
+    report: async (...args: unknown[]) => {
+      calls.push(['report', ...args]);
+      return { completedAt: null };
+    },
+  },
   content: {},
 } as unknown as Container;
 
@@ -265,6 +270,33 @@ describe("the caller's own course progress route", () => {
     const res = await get('/api/member/courses/crs_9/progress');
 
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('the usage report route', () => {
+  const report = (reports: unknown[]) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/member/progress',
+      payload: { activity: 'act_1', reports },
+    });
+  const items = (count: number, asset: string) =>
+    Array.from({ length: count }, () => ({ asset, seconds: 10 }));
+
+  it('takes 100 reports whose asset is 128 characters', async () => {
+    const reports = items(100, 'a'.repeat(128));
+
+    const res = await report(reports);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: 'in-progress' });
+    expect(calls).toEqual([['report', { activityId: 'act_1', reports }, actor]]);
+  });
+
+  it('answers 400 for more than 100 reports and for an asset over 128 characters', async () => {
+    expect((await report(items(101, 'ast_1'))).statusCode).toBe(400);
+    expect((await report(items(1, 'a'.repeat(129)))).statusCode).toBe(400);
+    expect(calls).toEqual([]);
   });
 });
 

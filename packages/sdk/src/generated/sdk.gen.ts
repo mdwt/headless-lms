@@ -240,6 +240,8 @@ import type {
   ListAppsResponses,
   ListAssetsErrors,
   ListAssetsResponses,
+  ListAssetUsesErrors,
+  ListAssetUsesResponses,
   ListAutomationActionsErrors,
   ListAutomationActionsResponses,
   ListAutomationRunsErrors,
@@ -322,6 +324,8 @@ import type {
   MarkChatReadResponses,
   MarkMemberNotificationReadErrors,
   MarkMemberNotificationReadResponses,
+  MoveActivityErrors,
+  MoveActivityResponses,
   OpenPostCommentsErrors,
   OpenPostCommentsResponses,
   PinPostErrors,
@@ -550,7 +554,7 @@ export class Organizations {
   /**
    * Create an organization and make it active
    *
-   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
+   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
    */
   public static createOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -853,7 +857,7 @@ export class People {
   /**
    * The organization's people
    *
-   * Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the email and the role on the organization's own invite; their name and photo are null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.
+   * Requires `people:read`; 403 without it. Returns a page of the people in the organization, active and invited, one row per person. Each row joins the person's name, email and profile photo, their org role by the name the organization uses, the roles they hold on content items with each item's title and type, the number of grants made to them, their average course progress and when they were last active. Of an invited person it shows only the name, the email and the role on the organization's own invite; their photo is null until they accept. The filters `search`, `email` (an exact match, ignoring case), `status`, `orgRole`, `team` and `withoutAccessTo` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is `name`. 400 when a query parameter is invalid.
    */
   public static listPeople<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1266,7 +1270,7 @@ export class People {
   /**
    * Accept an invite with the signed-in account
    *
-   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
+   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
    */
   public static acceptInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2699,7 +2703,7 @@ export class Content {
   /**
    * Get a download with its files
    *
-   * For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. `accessCount` is the number of people who hold an active grant to it, directly or through a bundle, for every caller who may read the download. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
+   * For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. A file that is not ready and a video whose link could not be signed are left out. `accessCount` is the number of people who hold an active grant to it, directly or through a bundle, for every caller who may read the download. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static getDownload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2773,7 +2777,7 @@ export class Content {
   /**
    * Add a library file to a download
    *
-   * Requires `downloads:write` on the download (403 otherwise). Adds the file after the last one and emits `content.download.asset.added`. Returns the download with its files, as `getDownload` reads it. 409 when the file is not a ready library file or is already in the download. A file not uploaded for the download needs `media:read` (403 otherwise). 404 when the download does not exist.
+   * Requires `downloads:write` on the download (403 otherwise). Adds the file after the last one and emits `content.download.asset.added`. Returns the download with its files, as `getDownload` reads it. 409 when the file is not a ready library file, is already in the download, or is a video whose video host has no file to save: upload that video for the download instead. A file not uploaded for the download needs `media:read` (403 otherwise). 404 when the download does not exist.
    */
   public static addDownloadAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3256,7 +3260,7 @@ export class Content {
   /**
    * List a course's activities
    *
-   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each file with a signed link, ordered by module and then by position in the module. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
+   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each file with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`), ordered by module and then by position in the module. A file that is not ready and a video whose link could not be signed are left out. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static listActivities<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3306,7 +3310,7 @@ export class Content {
   /**
    * Get one activity
    *
-   * For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
+   * For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`). A file that is not ready and a video whose link could not be signed are left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
    */
   public static getActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3511,6 +3515,49 @@ export class Content {
     >({
       responseStyle: "data",
       url: "/api/modules/{moduleId}/activities/reorder",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Move an activity to another module
+   *
+   * Requires `courses:write` on the activity's course (403 otherwise). Puts the activity in the module sent at the position sent and numbers the activities of the module it left and of the module it joined again without gaps. The activity keeps its id, its settings, its files, its comments and learners' progress. The module may be the activity's own, which reorders it. Emits `content.course.activities.reordered` for each module changed. Returns the course's modules with their activities, as `listModules` reads them. 404 when the activity or the module does not exist; 409 when the module is in another course.
+   */
+  public static moveActivity<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+      moduleId: string;
+      position: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<MoveActivityResponses, MoveActivityErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "activityId" },
+            { in: "body", key: "moduleId" },
+            { in: "body", key: "position" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      MoveActivityResponses,
+      MoveActivityErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/activities/{activityId}/move",
       ...options,
       ...params,
       headers: {
@@ -4282,7 +4329,7 @@ export class Communities {
   /**
    * List the members of a community
    *
-   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
+   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the name and the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4896,7 +4943,7 @@ export class Events {
   /**
    * Get an event
    *
-   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. Every caller who sees the event gets its `location` and `recording`. 404 when the event does not exist or the caller does not see it.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. A file that is not ready and a video whose link could not be signed are left out. Every caller who sees the event gets its `location` and `recording`. 404 when the event does not exist or the caller does not see it.
    */
   public static getEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5084,7 +5131,7 @@ export class Events {
   /**
    * Attach a file to an event
    *
-   * Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files and emits `content.event.asset.added` with the event's files in order. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.
+   * Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files and emits `content.event.asset.added` with the event's files in order. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file, is already attached, or is a video whose video host has no file to save: upload that video for the event instead.
    */
   public static addEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5247,7 +5294,7 @@ export class Events {
   /**
    * List an event's attendees
    *
-   * Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name, email and photo, `source` and `grantedAt`; an invited person shows only the email of the organization's invite. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.
+   * Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name, email and photo, `source` and `grantedAt`; an invited person shows only the name and the email of the organization's invite. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.
    */
   public static listEventAttendees<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5381,7 +5428,7 @@ export class Progress {
   /**
    * Report usage on an activity
    *
-   * For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. Returns `completed` or `in-progress`. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.
+   * For a member who can open the course: with `courses:read` on it, or through an active grant while the course is published. Stores each report's position for its asset (or for the activity when no asset is named) and records the caller as having opened the activity. The activity is completed the first time a report says `completed: true`, unless the activity sets a completion rule other than `manual`, which no report completes; once every published activity of its module, or of the course, is completed, that module or the course is completed too. A request holds at most 100 reports, and `asset` at most 128 characters. A report with an `asset` and the numbers `seconds`, `furthest` and `watched` is a video's and raises the video playback events, for at most 100 videos an activity and for figures of at most 31536000 seconds, a year; beyond those its position is stored and nothing is raised. Returns `completed` or `in-progress`. 400 when the body is invalid. 403 when you have not accepted your invitation to the organization. 404 when the organization has no such activity, the activity is not published, or you cannot open its course.
    */
   public static reportProgress<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5654,7 +5701,7 @@ export class Discussion {
   /**
    * Edit your own comment
    *
-   * Author only; a moderator cannot edit someone else's comment. Replaces the body, records the people it now mentions and emits `discussion.comment.updated`. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.
+   * Author only; a moderator cannot edit someone else's comment. Replaces the body, sets `editedAt` when the text changed, records the people it now mentions and emits `discussion.comment.updated`. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.
    */
   public static editComment<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5745,7 +5792,7 @@ export class Discussion {
   /**
    * Publish a comment awaiting review
    *
-   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 403 also when the comment is not awaiting review. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.
+   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Sets a pending comment to `published` and emits `discussion.comment.published`, naming the people it mentions. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body. 404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it. 409 when the comment is not awaiting review.
    */
   public static approveComment<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6075,11 +6122,11 @@ export class Posts {
       spaceId: string;
       title: string;
       body: string;
-      topicId: string | null;
+      topicId?: string | null;
       extra?: JsonValueInput | null;
-      coverAssetId: string | null;
+      coverAssetId?: string | null;
       mode: "draft" | "submit" | "schedule";
-      scheduledAt: string | null;
+      scheduledAt?: string | null;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError, "data"> {
@@ -6951,7 +6998,7 @@ export class Entitlements {
   /**
    * List a course's learners with their access and progress
    *
-   * Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.
+   * Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the name and the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.
    */
   public static listCourseLearners<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7277,7 +7324,7 @@ export class Automations {
   /**
    * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. The runs of a deleted workflow or webhook stay listed. 404 when the organization has neither a workflow or webhook with that id nor any run of one. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7635,7 +7682,7 @@ export class Assets {
   /**
    * Browse the organization's uploaded files
    *
-   * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for, a signed link that shows each ready file and a signed link that downloads a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
+   * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for, a signed link that shows each ready file and a signed link that downloads a ready library file. `status` is `pending` until the file has arrived, `processing` while a video host encodes a library video, `ready` when the file can be used and `failed` when a library video could not be uploaded or encoded; only a `ready` file has links, and a `ready` video whose link could not be signed, for example because its video host is no longer set up, has none either. `host` names where the file is kept, and `delivery` says how `url` is played: `file` for the file itself, `hls` for the HLS manifest of a video on a host that streams it. A video whose host has no file to hand out has no `downloadUrl`. `durationSeconds`, `failureReason` and `processingPercent` are the length of a video, why it failed and how far its encoding is, each null when it does not apply or the host does not report it. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. `downloadable=true` keeps the files that have a `downloadUrl`, which are the ones a download or an event can use. `delivery` keeps the files handed out as the file itself (`file`) or the library videos on a video host (`hls`). The filters `search`, `kind`, `source`, `contentId`, `downloadable` and `delivery` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
    */
   public static listAssets<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -7646,6 +7693,8 @@ export class Assets {
       kind?: "image" | "video" | "audio" | "document";
       source?: "library" | "member";
       contentId?: string;
+      downloadable?: true;
+      delivery?: "file" | "hls";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAssetsResponses, ListAssetsErrors, ThrowOnError, "data"> {
@@ -7661,6 +7710,8 @@ export class Assets {
             { in: "query", key: "kind" },
             { in: "query", key: "source" },
             { in: "query", key: "contentId" },
+            { in: "query", key: "downloadable" },
+            { in: "query", key: "delivery" },
           ],
         },
       ],
@@ -7679,9 +7730,19 @@ export class Assets {
   }
 
   /**
-   * Register a file you are about to upload and get a presigned upload URL
+   * Register a file you are about to upload and get a ticket to upload it
    *
-   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
+   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the ticket that says how to send its bytes. Send the file to `uploadUrl` the way `protocol` says, then confirm the asset.
+   *
+   * | `protocol` | Fields beside `asset`, `uploadUrl` and `expiresInSeconds` | What to do |
+   * |---|---|---|
+   * | `put` | `method`, `headers` | One PUT of the whole file with the headers. |
+   * | `chunked-put` | `chunkSize` | PUT the file in order, in chunks of `chunkSize` bytes, each with `Content-Range: bytes <first>-<last>/<total>`. The last chunk is whatever remains. A 308 means the upload is not complete: go on from the byte after the `Range` the answer reports, or from the end of the chunk you sent when the answer to a chunk carries no `Range` you can read. A browser may not be shown that header, and Mux's own client takes the chunk as stored then. A 308 that does not move the upload forward counts as a failed attempt. A 200 or 201 ends the upload. After a failed chunk, ask where the upload stands with an empty PUT whose `Content-Range` has `*` in place of `<first>-<last>`, and go on from the byte after the `Range` of the 308 you get back, or from the first byte when it carries none. |
+   * | `tus` | `create`, `headers`, `metadata`, `chunkSize` | Upload with the tus 1.0.0 protocol. When `create` is true, `uploadUrl` is a creation endpoint: create the upload there with `metadata`. When false, the upload exists: send its bytes to `uploadUrl`. `headers` go on every request. A `chunkSize` that is not null is the chunk size to use. |
+   *
+   * Every file that is not a library video gets a `put` ticket. A library video, a library file whose content type starts with `video/`, needs `size`, its size in bytes; which protocol its ticket has depends on the video host of the installation, and a client that uploads videos handles the protocol of that host. `asFile: true` keeps a library video as a plain file people can save instead of one that is streamed, and a video uploaded for a download or an event is always kept so; `size` and `asFile` are ignored for every other file.
+   *
+   * Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid, `contentId` comes with `source: member`, a library video has no `size` or a `size` of 0, or the video host cannot take the file; the message says why. 404 when `contentId` is not a content item of the organization. 503 when the video host does not answer; nothing is registered.
    */
   public static requestUpload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7689,6 +7750,8 @@ export class Assets {
       contentType: string;
       source?: "library" | "member";
       contentId?: string;
+      size?: number;
+      asFile?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
@@ -7701,6 +7764,8 @@ export class Assets {
             { in: "body", key: "contentType" },
             { in: "body", key: "source" },
             { in: "body", key: "contentId" },
+            { in: "body", key: "size" },
+            { in: "body", key: "asFile" },
           ],
         },
       ],
@@ -7726,7 +7791,7 @@ export class Assets {
   /**
    * Confirm an upload completed
    *
-   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
+   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. A library video may come back `processing`, while its video host encodes it, or `failed`: each call on one that is `pending` or `processing` asks the video host again, so a client may repeat it until the video is `ready` or `failed`. A video host that does not answer leaves the video as it was. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
    */
   public static confirmAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7751,7 +7816,7 @@ export class Assets {
   /**
    * Delete an asset nothing references
    *
-   * Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.
+   * Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it; the message names where a content item uses it, and `listAssetUses` lists those uses.
    */
   public static deleteAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7776,7 +7841,7 @@ export class Assets {
   /**
    * Get an asset
    *
-   * Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.
+   * Returns one asset in the shape of a row of the asset list: its `status` (`pending`, `processing`, `ready` or `failed`), its `host`, its links once it is `ready` (none for a video whose link could not be signed), with `delivery` saying whether `url` is the file itself (`file`) or an HLS manifest (`hls`), and for a library video its `durationSeconds`, `failureReason` and `processingPercent`. `downloadUrl` is null for a video whose host has no file to hand out. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.
    */
   public static getAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7793,6 +7858,31 @@ export class Assets {
         ...params,
       },
     );
+  }
+
+  /**
+   * List where a file is used
+   *
+   * Returns every place in content that uses the asset: the thumbnail of a course, download, community or event; a file of a lesson, download or event; the cover, background or icon of a space, each with the item's id and title. Empty when nothing uses it. Read with the same permissions as `getAsset`. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.
+   */
+  public static listAssetUses<ThrowOnError extends boolean = false>(
+    parameters: {
+      assetId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListAssetUsesResponses, ListAssetUsesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "assetId" }] }]);
+    return (options?.client ?? client).get<
+      ListAssetUsesResponses,
+      ListAssetUsesErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{assetId}/uses",
+      ...options,
+      ...params,
+    });
   }
 }
 
@@ -8158,7 +8248,7 @@ export class Access {
   /**
    * Disconnect an app
    *
-   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused.
+   * For any active member of the organization; no permission is needed. 403 for a caller who is not one. Revokes your consent and tokens for the app in this organization; its next call is refused. 404 when you have no connection to that app.
    */
   public static revokeConnectedApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9178,7 +9268,7 @@ export class Platform {
   /**
    * Create an organization and its first API key
    *
-   * Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata and the address the platform account's notification emails for it go to, and an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.
+   * Requires the platform key as `Authorization: Bearer <platform key>`. Creates the organization, owned by the platform account, with its metadata and how the platform account appears in it: the name shown wherever the platform account is named in the organization, and the address its emails about the organization go to. Also creates an API key for the platform account with the Owner role and no expiry. The key is returned once. The organization starts with no app; create one with `POST /api/apps` and the returned key. 409 when the slug is in use.
    */
   public static createPlatformOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9187,7 +9277,17 @@ export class Platform {
       metadata?: {
         [key: string]: string;
       };
-      notificationEmail?: string | null;
+      platformAccount: {
+        firstName: string;
+        /**
+         * Left out or null when the platform account is a business with a single name.
+         */
+        lastName?: string | null;
+        /**
+         * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+         */
+        email: string;
+      };
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -9204,7 +9304,7 @@ export class Platform {
             { in: "body", key: "name" },
             { in: "body", key: "slug" },
             { in: "body", key: "metadata" },
-            { in: "body", key: "notificationEmail" },
+            { in: "body", key: "platformAccount" },
           ],
         },
       ],
@@ -9228,14 +9328,24 @@ export class Platform {
   }
 
   /**
-   * Change where an organization's notification emails go
+   * Change how the platform account appears in an organization
    *
-   * Requires the platform key as `Authorization: Bearer <platform key>`. Sets the address the platform account's notification emails for the organization go to, or null to send none, and returns the organization. 404 when the organization was not created with the platform key.
+   * Requires the platform key as `Authorization: Bearer <platform key>`. Sets the name the platform account is shown under in the organization and the address its emails about the organization go to, and returns the organization. 404 when the organization was not created with the platform key.
    */
   public static updatePlatformOrganization<ThrowOnError extends boolean = false>(
     parameters: {
       orgId: string;
-      notificationEmail: string | null;
+      platformAccount: {
+        firstName: string;
+        /**
+         * Left out or null when the platform account is a business with a single name.
+         */
+        lastName?: string | null;
+        /**
+         * Where the platform account's emails about this organization are sent, such as a post awaiting review or a flagged message.
+         */
+        email: string;
+      };
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -9250,7 +9360,7 @@ export class Platform {
         {
           args: [
             { in: "path", key: "orgId" },
-            { in: "body", key: "notificationEmail" },
+            { in: "body", key: "platformAccount" },
           ],
         },
       ],

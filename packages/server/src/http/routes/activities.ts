@@ -7,6 +7,7 @@ import {
   CourseIdPathParam,
   CreateModule,
   ModuleList,
+  MoveActivity,
   ModulePathParam,
   ReorderInput,
   SaveActivity,
@@ -55,7 +56,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       operationId: 'listActivities',
       tags,
       summary: "List a course's activities",
-      description: `${SEES_COURSE} Returns every activity with its whole settings and the files it uses, each file with a signed link, ordered by module and then by position in the module. A caller without \`courses:read\` on the course gets the published activities only. Not paged or filtered. ${NO_COURSE} ${NOT_ACTIVE}`,
+      description: `${SEES_COURSE} Returns every activity with its whole settings and the files it uses, each file with a signed link and \`delivery\`, which says whether the link is the file itself (\`file\`) or the HLS manifest of a video (\`hls\`), ordered by module and then by position in the module. A file that is not ready and a video whose link could not be signed are left out. A caller without \`courses:read\` on the course gets the published activities only. Not paged or filtered. ${NO_COURSE} ${NOT_ACTIVE}`,
       params: CourseIdPathParam,
       response: { 200: ActivityList, ...refusals(403, 404) },
     },
@@ -71,7 +72,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       operationId: 'getActivity',
       tags,
       summary: 'Get one activity',
-      description: `For a caller who holds \`courses:read\` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold \`courses:read\` on the course. ${NOT_ACTIVE}`,
+      description: `For a caller who holds \`courses:read\` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link and \`delivery\`, which says whether the link is the file itself (\`file\`) or the HLS manifest of a video (\`hls\`). A file that is not ready and a video whose link could not be signed are left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold \`courses:read\` on the course. ${NOT_ACTIVE}`,
       params: ActivityPathParam,
       response: { 200: ActivityDetail, ...refusals(403, 404) },
     },
@@ -179,6 +180,26 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
         actor,
       );
       return queries.listModules(module.courseId, actor);
+    },
+  });
+
+  r.route({
+    method: 'POST',
+    url: '/api/activities/:activityId/move',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'moveActivity',
+      tags,
+      summary: 'Move an activity to another module',
+      description: `Requires \`courses:write\` on the activity's course (403 otherwise). Puts the activity in the module sent at the position sent and numbers the activities of the module it left and of the module it joined again without gaps. The activity keeps its id, its settings, its files, its comments and learners' progress. The module may be the activity's own, which reorders it. Emits \`content.course.activities.reordered\` for each module changed. ${TREE} 404 when the activity or the module does not exist; 409 when the module is in another course.`,
+      params: ActivityPathParam,
+      body: MoveActivity,
+      response: { 200: ModuleList, ...refusals(403, 404, 409) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      const activity = await content.moveActivity(req.params.activityId, req.body, actor);
+      return queries.listModules(activity.courseId, actor);
     },
   });
 

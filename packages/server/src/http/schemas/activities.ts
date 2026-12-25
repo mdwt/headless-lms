@@ -37,16 +37,28 @@ export const ActivityPathParam = z.object({
 });
 export type ActivityPathParam = z.infer<typeof ActivityPathParam>;
 
-export const CreateModule = z.object({ title: z.string().min(1) });
+export const CreateModule = z.object({ title: z.string().min(1).max(200) });
 export type CreateModule = z.infer<typeof CreateModule>;
 
-export const UpdateModule = z.object({ title: z.string().min(1) });
+export const UpdateModule = z.object({ title: z.string().min(1).max(200) });
 export type UpdateModule = z.infer<typeof UpdateModule>;
 
 export const ReorderInput = z.object({
   orderedIds: z.array(idSchema).max(500).describe('Every id in the collection, in the new order'),
 });
 export type ReorderInput = z.infer<typeof ReorderInput>;
+
+export const MoveActivity = z.object({
+  moduleId: idSchema.describe('The module to move the activity into, in the same course.'),
+  position: z
+    .number()
+    .int()
+    .min(0)
+    .describe(
+      'Where the activity sits in that module, counting from 0. A position past the last one puts it last.',
+    ),
+});
+export type MoveActivity = z.infer<typeof MoveActivity>;
 
 export const SaveActivity = saveActivityInputSchema.extend({
   settings: saveActivityInputSchema.shape.settings.describe(

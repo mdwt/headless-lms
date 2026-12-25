@@ -62,7 +62,7 @@ import {
 } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import { spaceSettingsDefaults } from '../types/schemas/content.js';
-import type { EventMetadata, JsonValue, Permission } from '../types/index.js';
+import type { AssetUse, EventMetadata, JsonValue, Permission } from '../types/index.js';
 
 /** URL-safe slug derived from a title. Domain rule owned by the service. */
 function slugify(title: string): string {
@@ -217,8 +217,9 @@ export class ContentService
     requested: (string | null | undefined)[],
     attached: () => Promise<(string | null)[]>,
     user: string,
-    images = false,
+    rule?: 'image' | { savedFor: 'download' | 'event' },
   ): Promise<void> {
+    const images = rule === 'image';
     const ids = [...new Set(requested.filter((id): id is string => typeof id === 'string'))];
     if (ids.length === 0) {
       return;
@@ -250,6 +251,19 @@ export class ContentService
       throw new ConflictError(
         `${user} can only use an image from the media library here. Not an image: ${notImages.join(', ')}`,
       );
+    }
+    if (typeof rule === 'object') {
+      const unsavable = checked.filter((id) => found.get(id)?.downloadable !== true);
+      if (unsavable.length > 0) {
+        this.logger.warn('library assets refused — not downloadable', {
+          orgId,
+          contentId: itemId,
+          assetIds: unsavable,
+        });
+        throw new ConflictError(
+          `${user} cannot use a video that has no file to save. Upload the video for this ${rule.savedFor}. Not downloadable: ${unsavable.join(', ')}`,
+        );
+      }
     }
     if (added.length === 0 || actor.permissions.has('media:read')) {
       return;
@@ -301,6 +315,10 @@ export class ContentService
 
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
+  }
+
+  assetUses(orgId: string, assetId: string): Promise<AssetUse[]> {
+    return this.repo.assetUses(orgId, assetId);
   }
 
   async getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null> {
@@ -360,7 +378,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.courseAssetIds(orgId, id),
       'A course',
-      true,
+      'image',
     );
     const { settings, ...fields } = patch;
     const course = await this.uow.run(async ({ content, outbox }) => {
@@ -583,6 +601,55 @@ export class ContentService
     return module;
   }
 
+  async moveActivity(
+    activityId: string,
+    target: { moduleId: string; position: number },
+    actor: Actor,
+  ): Promise<Activity> {
+    const activity = await this.writableActivity(activityId, actor);
+    const targetModule = await this.writableModule(target.moduleId, actor);
+    const orgId = actor.orgId;
+    const courseId = activity.courseId;
+    if (targetModule.courseId !== courseId) {
+      this.logger.warn('activity move rejected — module of another course', {
+        orgId,
+        activityId,
+        moduleId: target.moduleId,
+      });
+      throw new ConflictError("The module is not in the activity's course");
+    }
+    const moved = await this.uow.run(async ({ content, outbox }) => {
+      const all = await content.moveActivity(
+        orgId,
+        courseId,
+        activityId,
+        target.moduleId,
+        target.position,
+      );
+      const affected = [...new Set([activity.moduleId, target.moduleId])].map((id) => {
+        const found = all.find((m) => m.id === id);
+        if (!found) {
+          throw new NotFoundError('Module', id);
+        }
+        return found;
+      });
+      await outbox.append(
+        affected.map((data) => contentEvents.activitiesReordered.make({ orgId, data })),
+      );
+      return { ...activity, moduleId: target.moduleId };
+    });
+    this.logger.info('activity moved', {
+      orgId,
+      courseId,
+      activityId,
+      fromModuleId: activity.moduleId,
+      toModuleId: target.moduleId,
+      position: target.position,
+      actorId: actor.id,
+    });
+    return moved;
+  }
+
   async createActivity(
     moduleId: string,
     input: SaveActivityInput,
@@ -700,7 +767,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.downloadAssetIds(orgId, id),
       'A download',
-      true,
+      'image',
     );
     const download = await this.uow.run(async ({ content, outbox }) => {
       const updated = await content.updateDownload(orgId, id, patch);
@@ -760,6 +827,7 @@ export class ContentService
       [input.assetId],
       () => this.downloadAssetIds(orgId, downloadId),
       'A download',
+      { savedFor: 'download' },
     );
     await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.addDownloadAsset(orgId, downloadId, input);
@@ -871,7 +939,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       () => this.eventAssetIds(orgId, id),
       'An event',
-      true,
+      'image',
     );
     const { settings, ...fields } = patch;
     const { previous, event } = await this.uow.run(async ({ content, outbox }) => {
@@ -1056,6 +1124,7 @@ export class ContentService
       [input.assetId],
       () => this.eventAssetIds(orgId, eventId),
       'An event',
+      { savedFor: 'event' },
     );
     await this.uow.run(async ({ content, outbox }) => {
       const assets = await content.addEventAsset(orgId, eventId, input);
@@ -1330,7 +1399,7 @@ export class ContentService
       [patch.thumbnailAssetId],
       async () => [(await this.repo.findCommunityById(orgId, id))?.thumbnailAssetId ?? null],
       'A community',
-      true,
+      'image',
     );
     const { settings, ...fields } = patch;
     const community = await this.uow.run(async ({ content, outbox }) => {
@@ -1464,7 +1533,7 @@ export class ContentService
         return current ? spaceImageIds(current) : [];
       },
       'A space',
-      true,
+      'image',
     );
     const space = await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);

@@ -81,6 +81,7 @@ import type {
   CommentsPage,
   Community,
   CommunityMember,
+  CommunityAnalytics,
   CommunityModeration,
   FlaggedItem,
   MessageQueueEntry,
@@ -555,6 +556,9 @@ const reads = {
       total: found.total,
       page,
     };
+  },
+  async communityAnalytics(communityId: string): Promise<CommunityAnalytics> {
+    return await Communities.getCommunityAnalytics({ communityId }, await authHeaders());
   },
   async communityModeration(communityId: string): Promise<CommunityModeration> {
     const [pending, flaggedPosts, flaggedComments, flaggedMessages] = await Promise.all([

@@ -4,14 +4,14 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { commentsQueryAccess, type CommentsQueries } from '@headless-lms/core/discussion';
 import { actorWith } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
-import { NotFoundError } from '@headless-lms/core/shared/errors';
+import { ConflictError, NotFoundError } from '@headless-lms/core/shared/errors';
 import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { CommentModerationItem, CommentListItem } from '@headless-lms/core/types';
 import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 import { discussionRoutes } from './discussion.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -58,16 +58,17 @@ const COMMENT: CommentListItem = {
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },
   post: null,
   author: JAMES,
-  authorEmail: 'james@example.com',
   body: 'When do we use usted?',
   status: 'published',
   removedBy: null,
   reactions: { '👍': 2 },
   viewerReaction: '👍',
   mentions: [{ orgUserId: 'ou_emma', name: 'Emma Stone' }],
+  editedAt: null,
   createdAt: AT,
   updatedAt: AT,
 };
+const EDITED: CommentListItem = { ...COMMENT, id: 'cmt_2', editedAt: AT };
 const SHOWN = {
   ...COMMENT,
   createdAt: AT.toISOString(),
@@ -75,6 +76,7 @@ const SHOWN = {
 };
 const MODERATED: CommentModerationItem = {
   ...COMMENT,
+  authorEmail: 'james@example.com',
   body: 'When do we use usted?',
   flags: [
     {
@@ -87,6 +89,7 @@ const MODERATED: CommentModerationItem = {
 };
 const SHOWN_MODERATED = {
   ...SHOWN,
+  authorEmail: MODERATED.authorEmail,
   body: MODERATED.body,
   flags: MODERATED.flags.map((flag) => ({ ...flag, createdAt: AT.toISOString() })),
 };
@@ -122,6 +125,9 @@ const port: CommentsQueries = {
   },
   getComment: async (commentId, scope) => {
     calls.push(['getComment', commentId, scope]);
+    if (commentId === EDITED.id) {
+      return EDITED;
+    }
     if (commentId !== COMMENT.id) {
       throw new NotFoundError('Comment', commentId);
     }
@@ -152,14 +158,19 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   discussion: {
     postComment: command('postComment', COMMENT.id),
     edit: command('edit'),
     remove: command('remove'),
     restore: command('restore'),
-    approve: command('approve'),
+    approve: async (commentId: string, ...rest: unknown[]) => {
+      if (commentId === 'cmt_published') {
+        throw new ConflictError('Only a comment awaiting review can be approved');
+      }
+      return command('approve')(commentId, ...rest);
+    },
     setReaction: command('setReaction'),
     flag: command('flag', { id: 'crp_1' }),
     resolveFlags: command('resolveFlags'),
@@ -296,6 +307,17 @@ describe('comment commands', () => {
     ]);
   });
 
+  it('returns when an edited comment was edited', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/comments/cmt_2',
+      payload: { body: 'Edited' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: 'cmt_2', editedAt: AT.toISOString() });
+  });
+
   it('answers every command on a comment with the comment as the query reads it afterwards', async () => {
     const COMMENTS = '/api/comments/cmt_1';
     const commands = [
@@ -336,6 +358,13 @@ describe('comment commands', () => {
       ['resolveFlags', 'cmt_1', 'dismissed'],
       read,
     ]);
+  });
+
+  it('answers 409 when approving a comment that is not awaiting review', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/comments/cmt_published/approve' });
+
+    expect(res.statusCode).toBe(409);
+    expect(calls).toEqual([]);
   });
 
   it.each([

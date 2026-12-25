@@ -4,7 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   ActorFacts,
   AssignmentRow,
-  CallerFacts,
+  CallerLookup,
   CreateOrgUserInput,
   Invite,
   Invitee,
@@ -25,6 +25,7 @@ import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/errors";
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
+import { callerFacts } from "./organizations/caller.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
 import { findOrgUsers } from "./organizations/people.js";
@@ -63,6 +64,8 @@ function toInvite(row: typeof invites.$inferSelect): Invite {
     id: row.id,
     orgId: row.orgId,
     email: row.email,
+    firstName: row.firstName,
+    lastName: row.lastName,
     roleKey: row.roleKey,
     status: row.status,
     invitedBy: row.invitedBy,
@@ -175,6 +178,8 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
       .values({
         orgId,
         email: input.email,
+        firstName: input.firstName,
+        lastName: input.lastName,
         roleKey: input.roleKey,
         status: "pending",
         invitedBy: input.invitedBy,
@@ -185,6 +190,10 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
         target: [invites.orgId, invites.email],
         targetWhere: sql`${invites.status} = 'pending'`,
         set: {
+          ...((input.firstName !== null || input.lastName !== null) && {
+            firstName: input.firstName,
+            lastName: input.lastName,
+          }),
           roleKey: input.roleKey,
           invitedBy: input.invitedBy,
           tokenHash: input.tokenHash,
@@ -412,8 +421,8 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.actorFacts(this.db, orgId, orgUserId);
   }
 
-  callerFacts(authOrgId: string, userId: string | null): Promise<CallerFacts | null> {
-    return roles.callerFacts(this.db, authOrgId, userId);
+  callerFacts(authOrgId: string, authUserId: string, domain: string | null): Promise<CallerLookup> {
+    return callerFacts(this.db, authOrgId, authUserId, domain);
   }
 
   storedRoles(orgId: string): Promise<StoredOrgRole[]> {

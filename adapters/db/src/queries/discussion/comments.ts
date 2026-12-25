@@ -55,11 +55,11 @@ type CommentRecord = {
   activity: CommentActivity | null;
   post: CommentPost | null;
   author: PersonBadgeRecord | null;
-  author_email: string | null;
   remover: PersonBadgeRecord | null;
   reactions: ReactionCounts;
   viewer_reaction: string | null;
   mentions: MentionListItem[];
+  edited_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -75,6 +75,7 @@ type ActivityThreadRecord = ThreadRecord & {
 
 type ModerationRecord = Counted &
   CommentRecord & {
+    author_email: string | null;
     body: string;
     flags: FlagRecord[];
     count_pending: number;
@@ -122,7 +123,7 @@ function located(scope: CommentsScope, where: SQL): SQL {
   const lesson = lessonSide(scope);
   const post = postSide(scope);
   return sql`
-    select c.org_id, c.id, c.parent_id, c.org_user_id, c.body, c.status, c.removed_by,
+    select c.org_id, c.id, c.parent_id, c.org_user_id, c.body, c.status, c.removed_by, c.edited_at,
       c.created_at, c.updated_at, c.activity_id, c.post_id,
       a.course_id, co.title as course_title,
       case
@@ -166,7 +167,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
   const badgeOf = (orgUserId: SQL) => personBadge(defaults, orgId, orgUserId, sql`l.item_id`);
   return {
     columns: sql`
-      l.id, l.parent_id, l.status, l.created_at, l.updated_at,
+      l.id, l.parent_id, l.status, l.edited_at, l.created_at, l.updated_at,
       ${moderation ? sql`l.body` : sql`case when l.status <> 'removed' then l.body end`} as body,
       case when l.activity_id is not null then jsonb_build_object(
         'id', l.activity_id, 'title', l.activity_title,
@@ -177,7 +178,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
         'spaceId', l.space_id, 'communityId', l.community_id
       ) end as post,
       case when author.id is not null then to_jsonb(author) end as author,
-      writer.email as author_email,
+      ${moderation ? sql`writer.email as author_email,` : sql``}
       case when remover.id is not null then to_jsonb(remover) end as remover,
       coalesce(reacted.counts, '{}'::jsonb) as reactions,
       reacted.viewer as viewer_reaction,
@@ -236,13 +237,13 @@ function toComment(ports: CommentsQueryPorts, orgId: string, row: CommentRecord)
     activity: row.activity,
     post: row.post,
     author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
-    authorEmail: row.author_email,
     body: row.body,
     status: row.status,
     removedBy: row.remover ? toAuthor(orgId, row.remover, ports.fileUrls) : null,
     reactions: row.reactions,
     viewerReaction: row.viewer_reaction,
     mentions: row.mentions,
+    editedAt: toDate(row.edited_at),
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
   };
@@ -255,6 +256,7 @@ function toModerationItem(
 ): CommentModerationItem {
   return {
     ...toComment(ports, orgId, row),
+    authorEmail: row.author_email,
     body: row.body,
     flags: row.flags.map((flag) => toFlag(orgId, flag, ports.fileUrls)),
   };

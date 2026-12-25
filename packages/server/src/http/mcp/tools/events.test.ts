@@ -167,7 +167,7 @@ const cases: ToolCase[] = [
     },
   },
   {
-    tool: 'add_event_file',
+    tool: 'add_event_asset',
     args: { eventId: 'evn_1', assetId: 'ast_1' },
     service: 'content.addEventAsset',
     expected: ['evn_1', { assetId: 'ast_1' }, OWNER],
@@ -175,7 +175,7 @@ const cases: ToolCase[] = [
     reads: getEvent,
   },
   {
-    tool: 'rename_event_file',
+    tool: 'rename_event_asset',
     args: { eventId: 'evn_1', assetId: 'ast_1', displayName: 'Slides' },
     service: 'content.renameEventAsset',
     expected: ['evn_1', 'ast_1', 'Slides', OWNER],
@@ -183,7 +183,7 @@ const cases: ToolCase[] = [
     reads: getEvent,
   },
   {
-    tool: 'reorder_event_files',
+    tool: 'reorder_event_assets',
     args: { eventId: 'evn_1', assetIds: ['ast_2', 'ast_1'] },
     service: 'content.reorderEventAssets',
     expected: ['evn_1', ['ast_2', 'ast_1'], OWNER],
@@ -191,7 +191,7 @@ const cases: ToolCase[] = [
     reads: getEvent,
   },
   {
-    tool: 'remove_event_file',
+    tool: 'remove_event_asset',
     args: { eventId: 'evn_1', assetId: 'ast_1' },
     service: 'content.removeEventAsset',
     expected: ['evn_1', 'ast_1', OWNER],
@@ -211,10 +211,10 @@ describe('event tools', () => {
       ['delete_event', 'destructive', true, false],
       ['list_event_attendees', 'read', true, false],
       ['get_event_analytics', 'read', true, false],
-      ['add_event_file', 'write', false, false],
-      ['rename_event_file', 'write', true, false],
-      ['reorder_event_files', 'write', true, false],
-      ['remove_event_file', 'destructive', true, false],
+      ['add_event_asset', 'write', false, false],
+      ['rename_event_asset', 'write', true, false],
+      ['reorder_event_assets', 'write', true, false],
+      ['remove_event_asset', 'destructive', true, false],
     ]);
   });
 
@@ -227,10 +227,10 @@ describe('event tools', () => {
       'create_event',
       'update_event',
       'cancel_event',
-      'add_event_file',
-      'rename_event_file',
-      'reorder_event_files',
-      'remove_event_file',
+      'add_event_asset',
+      'rename_event_asset',
+      'reorder_event_assets',
+      'remove_event_asset',
     ]);
   });
 });

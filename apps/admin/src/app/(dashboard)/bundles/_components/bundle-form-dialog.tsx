@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
+import { useResetOnOpen } from "@/lib/use-reset-form";
 import type { BundleRow } from "@/lib/api/types";
 
 import { createBundleAction, updateBundleAction } from "../actions";
@@ -49,18 +50,10 @@ export function BundleFormDialog({
     defaultValues: { name: "", contentIds: [] },
   });
 
-  // Re-seed the form whenever the sheet opens (for the active bundle or a
-  // blank create). Key on the stable `bundle?.id`, NOT the whole object — a
-  // list revalidation while the sheet is open streams a new reference with
-  // identical data, and depending on it would wipe in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    reset({
-      name: bundle?.name ?? "",
-      contentIds: bundle?.items.map((item) => item.contentId) ?? [],
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, bundle?.id]);
+  useResetOnOpen(open, bundle?.id, reset, () => ({
+    name: bundle?.name ?? "",
+    contentIds: bundle?.items.map((item) => item.contentId) ?? [],
+  }));
 
   const onSubmit = handleSubmit((values) => {
     const name = values.name.trim();

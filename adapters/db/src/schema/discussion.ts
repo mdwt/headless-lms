@@ -247,6 +247,7 @@ export const comments = pgTable(
       .notNull()
       .default("published"),
     removedBy: text("removed_by"),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

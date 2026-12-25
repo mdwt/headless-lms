@@ -1,5 +1,143 @@
 # @headless-lms/adapter-workflow-hatchet
 
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [[`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61)]:
+  - @headless-lms/core@0.23.0
+  - @headless-lms/adapter-defaults@0.6.2
+
+## 0.3.12
+
+### Patch Changes
+
+- [#247](https://github.com/mdwt/headless-lms/pull/247) [`dc0c5c2`](https://github.com/mdwt/headless-lms/commit/dc0c5c2a2d844d2be44198199429149f099f8be1) Thanks [@mdwt](https://github.com/mdwt)! - The npm page of each provider package links to its setup guide on headless-lms.dev and carries keywords.
+
+- Updated dependencies [[`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1)]:
+  - @headless-lms/core@0.22.0
+  - @headless-lms/adapter-defaults@0.6.1
+
+## 0.3.11
+
+### Patch Changes
+
+- [#238](https://github.com/mdwt/headless-lms/pull/238) [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b) Thanks [@mdwt](https://github.com/mdwt)! - Pluggable video hosting: a `VideoHost` port, a storage host as the default, and one package per provider for Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert. Each has two entry points: `/server` is the video host for the API, and `/client` is the browser upload for a frontend. `@headless-lms/video-upload` holds the types every `/client` implements.
+
+  What changed on the wire:
+
+  - The upload ticket of `POST /api/assets` is a union on `protocol`: `put`, `chunked-put` or `tus`. Check `protocol === "put"` before reading `headers`.
+  - `size` is required when registering a library video. `asFile` keeps a video as a plain file.
+  - Asset reads and activity files carry `delivery` (`file` or `hls`).
+  - Assets have two new statuses, `processing` and `failed`.
+  - A progress report holds at most 100 items, and an item's `asset` at most 128 characters.
+  - `POST /api/assets` answers 503 when the video host does not answer. Nothing is registered.
+  - A pending library video's `size` is the size declared when it was registered, replaced by the video host's figure when the host reports one. It was 0 while pending.
+  - A `ready` video whose link could not be signed has a null `url` and `downloadUrl`. A video whose host has no file to hand out has a null `downloadUrl`.
+  - Adding a file to a download, or attaching one to an event, answers 409 when it is a video whose host has no file to save.
+  - `getDownload`, `getEvent` and an activity's files leave out a library video whose link could not be signed. A download's and an event's files also leave out a video whose host has no file to hand out.
+
+  What changed in the editor contract:
+
+  - `uploadFile` rejects with an `UploadNotReadyError` when the host has the file, or was sent it, and it cannot be used yet. Its `code` is `upload_processing` or `upload_unconfirmed`. Show its `message` and where to find the file, and do not ask for the file again.
+  - `AssetUrls` values are `{ url, delivery }`, no longer strings.
+  - `UploadedEditorFile` has a required `delivery` (`file` or `hls`): what `uploadFile` and `pickAsset` resolve with must carry it.
+  - The options of `uploadFile` have a required `kind`, and an optional `onStage` beside `onProgress`.
+
+  What changed in a project `create-headless-lms` scaffolds:
+
+  - `DELIVERY_URL_EXPIRY` must be an integer from 1 to 604800. Any other value stops startup, and the message names the variable.
+  - `src/main.ts` calls `container.assets.auditVideoHosts()` before the server starts, and exits with code 1 when a configured video host fails its check.
+
+  What changed for an installation with its own container or database adapter:
+
+  - `AssetsServiceImpl` takes `hosts` (the video hosts), `activeHost` (the id of the one new library videos go to) and `scheduler`.
+  - `createAssetLinks` takes a third argument, `{ hosts, logger? }`.
+  - `ProgressServiceImpl` takes `scheduler`.
+  - `OrganizationServiceImpl` takes `videos`, the assets service's `LibraryVideos`. Deleting an organization reads its library videos first and schedules the job `assets.videos.remove`, which removes them at their hosts.
+  - `AssetsRepository` has thirteen new methods: `libraryVideos`, `hostCounts`, `markChecked`, `startProcessing`, `raisePercent`, `replaceKey`, `markVideoReady`, `markFailed`, `expireUpload`, `dueVideos`, `findByHostKey`, `videoUsageByOrg` and `insertUsageReport`. `delete` returns the deleted asset, or null, in place of a boolean.
+  - `ProgressRepository` has three new methods: `findById`, `readMedia` and `saveMedia`.
+  - The `Asset` type has six new required fields: `host`, `durationSeconds`, `failureReason`, `processingPercent`, `uploadExpiresAt` and `checkedAt`. A repository of your own must return them.
+  - `PendingUpload` is a union on `protocol`. Only the `put` member has `method`.
+  - `LibraryAssetReader.libraryAssetsFor` returns a required `downloadable` for each asset, and `LibraryAssetRef` has a required `downloadable`.
+  - `AssetLinks` has three new required methods: `video`, `videoDownload` and `downloadableHosts`.
+  - `AssetsService` has the new methods `libraryVideos`, `scheduleVideoRemoval`, `auditVideoHosts`, `removeVideos`, `refreshVideo`, `videoNotification`, `refreshDueVideos` and `reportVideoUsage`.
+  - `ProgressService` has a new method, `flushVideo`.
+  - `ContentQueryPorts`, the ports of `DrizzleContentQueries`, has a required `logger`.
+
+  What changed in the Hatchet adapter:
+
+  - Every job run through the job task has an execution timeout of 15 minutes. Before, the Hatchet SDK's default applied.
+
+- Updated dependencies [[`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784)]:
+  - @headless-lms/core@0.21.0
+  - @headless-lms/adapter-defaults@0.6.0
+
+## 0.3.10
+
+### Patch Changes
+
+- [#233](https://github.com/mdwt/headless-lms/pull/233) [`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b) Thanks [@mdwt](https://github.com/mdwt)! - Logs show a `Date` as its ISO string, a `URL` as its address, a `Map` or `Set` by its entries and a buffer as its byte count, where they used to become `{}` or one field per byte. Credentials are redacted from logged meta, headers and better-auth details: `authorization`, `cookie`, `set-cookie`, `x-api-key`, `apiKey`, `token`, `accessToken`, `refreshToken`, `idToken`, `password` and `clientSecret`. The Hatchet SDK logger throttles only connection failures and reconnect notices, treats messages that differ only in numbers as one, and keeps at most 100 throttled messages.
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b), [`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/core@0.20.2
+  - @headless-lms/adapter-defaults@0.5.19
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [[`41737ea`](https://github.com/mdwt/headless-lms/commit/41737ea0f1ee5b1b40665e3385f2f74b31fa1325)]:
+  - @headless-lms/core@0.20.1
+  - @headless-lms/adapter-defaults@0.5.18
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @headless-lms/adapter-defaults@0.5.17
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [[`c27db33`](https://github.com/mdwt/headless-lms/commit/c27db3337a4c41d559b29b531f184e32604b09e6)]:
+  - @headless-lms/core@0.20.0
+  - @headless-lms/adapter-defaults@0.5.16
+
+## 0.3.6
+
+### Patch Changes
+
+- Updated dependencies [[`5954a1f`](https://github.com/mdwt/headless-lms/commit/5954a1f8fbc7d3be514eee10c3febca30f122216), [`30ae624`](https://github.com/mdwt/headless-lms/commit/30ae624529bb0429c5c3809f20c9dfd75c88433f), [`d37b3a4`](https://github.com/mdwt/headless-lms/commit/d37b3a48d250c5bfc85f5d268d23f18ef64b3e1f), [`ca38bde`](https://github.com/mdwt/headless-lms/commit/ca38bded9ff622cfc084c6f17d0a46ddca7455bf)]:
+  - @headless-lms/core@0.19.0
+  - @headless-lms/adapter-defaults@0.5.15
+
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [[`b396c28`](https://github.com/mdwt/headless-lms/commit/b396c28a637cb5a8c744c109c16fbe57eb8a6ecb)]:
+  - @headless-lms/core@0.18.1
+  - @headless-lms/adapter-defaults@0.5.14
+
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [[`e933c7d`](https://github.com/mdwt/headless-lms/commit/e933c7d35de0a7603e0e593722fff1d8fbfda43a)]:
+  - @headless-lms/core@0.18.0
+  - @headless-lms/adapter-defaults@0.5.13
+
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [[`c0fde74`](https://github.com/mdwt/headless-lms/commit/c0fde74e622c7c4b8830680f13f9c5b6aeaec8c3), [`f627319`](https://github.com/mdwt/headless-lms/commit/f627319f8e7c58064896d716bf8ce09cc06c53ff), [`957ae83`](https://github.com/mdwt/headless-lms/commit/957ae83fa3980ac2308d2033b61ddfef33ba306d), [`09a3a60`](https://github.com/mdwt/headless-lms/commit/09a3a600ec8bfd63bb6e1f89d171275b363ecb48), [`9dc8077`](https://github.com/mdwt/headless-lms/commit/9dc8077df7f536c06db824ac928bfa0da3742662), [`2421963`](https://github.com/mdwt/headless-lms/commit/24219630f824fb1916fb2168a3c6cc1d92cdbb32)]:
+  - @headless-lms/core@0.17.0
+  - @headless-lms/adapter-defaults@0.5.12
+
 ## 0.3.2
 
 ### Patch Changes
