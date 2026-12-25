@@ -1,5 +1,53 @@
 # @headless-lms/adapter-auth
 
+## 0.7.0
+
+### Minor Changes
+
+- [#253](https://github.com/mdwt/headless-lms/pull/253) [`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61) Thanks [@mdwt](https://github.com/mdwt)! - A signed-in request makes two database reads before its own work, where it made six on an app's domain and four elsewhere. Nothing is cached: a sign-out, a removed person and a changed role apply on the next request, as before.
+
+  - Better Auth's joins are on, so a session comes with its user in one query. `BetterAuth` and `createAuth` need a `db` with its `$client`, which `createDb` and Drizzle's own `drizzle()` return.
+  - `OrganizationsRepository.callerFacts` takes the account id and the request's domain, and answers the person, the organization, their roles and the domain's app in one query.
+  - Migration 0035 adds seven indexes to the auth tables: `user_id` on `ba_session`, `ba_account` and `ba_member`, `organization_id` on `ba_member` and `ba_invitation`, `email` on `ba_invitation`, and `identifier` on `ba_verification`.
+
+### Patch Changes
+
+- Updated dependencies [[`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61)]:
+  - @headless-lms/core@0.23.0
+  - @headless-lms/adapter-db@0.17.0
+
+## 0.6.14
+
+### Patch Changes
+
+- Updated dependencies [[`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1)]:
+  - @headless-lms/core@0.22.0
+  - @headless-lms/adapter-db@0.16.1
+
+## 0.6.13
+
+### Patch Changes
+
+- Updated dependencies [[`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784)]:
+  - @headless-lms/core@0.21.0
+  - @headless-lms/adapter-db@0.16.0
+
+## 0.6.12
+
+### Patch Changes
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/core@0.20.2
+  - @headless-lms/adapter-db@0.15.3
+
+## 0.6.11
+
+### Patch Changes
+
+- Updated dependencies [[`7ad4b1b`](https://github.com/mdwt/headless-lms/commit/7ad4b1bd561421bd2d56a56713c46d9a759a00fb), [`41737ea`](https://github.com/mdwt/headless-lms/commit/41737ea0f1ee5b1b40665e3385f2f74b31fa1325)]:
+  - @headless-lms/adapter-db@0.15.2
+  - @headless-lms/core@0.20.1
+
 ## 0.6.10
 
 ### Patch Changes

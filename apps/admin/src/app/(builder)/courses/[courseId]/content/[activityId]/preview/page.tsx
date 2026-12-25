@@ -42,7 +42,7 @@ export default async function ActivityPreviewPage({
         <p className="min-w-0 flex-1 truncate text-sm text-ink-3">Preview of the saved version</p>
       </header>
 
-      <main className="flex-1 px-3 py-6 sm:px-6 sm:py-8">
+      <main className="flex-1 px-3 pt-6 pb-[calc(1.5rem+var(--upload-tray-room,0px))] sm:px-6 sm:pt-8 sm:pb-[calc(2rem+var(--upload-tray-room,0px))]">
         <article className="mx-auto flex w-full max-w-4xl flex-col gap-6 rounded-card bg-surface px-5 py-8 shadow-card ring-1 ring-ink/5 sm:px-16 sm:py-12">
           <h1 className="text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
             {title}

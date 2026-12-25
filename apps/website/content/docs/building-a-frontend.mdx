@@ -1,27 +1,66 @@
 ---
 title: Building a frontend
-description: Read a signed-in member's courses, downloads and community, and show their files.
+metaTitle: Build your own frontend on the Headless LMS API
+description: Build your own site or app for members on the Headless LMS API, from signing people in to showing their courses, files, lessons and live chat.
 ---
 
-The student app in `apps/student` is one frontend over the API, and any other frontend uses the same routes. A member reads courses, downloads, communities and events at the same URLs as the admin app, and each read returns what that member may see. The routes under `/api/member` hold only the member's own profile, devices, push configuration, notifications, notification settings and progress.
+Headless LMS comes with a student app, the site where members sign in and learn. It is one way to present a school, and you don't have to use it. The word "headless" means the part people see is separate from the part that holds the data, so you can build your own site or mobile app, in your own design, on the same API.
 
-## Domains and the organization
+Your frontend doesn't have to work out who may see what. A member asks the API for courses and gets back the ones they're allowed to see. They ask for a lesson and get its content along with links to its files that work for them. The rules stay on the server, and your code shows what comes back.
 
-A frontend runs on the domain of one of an organization's [apps](/docs/self-hosting#apps-and-domains), and the API reads that domain to know which organization a request is for. One deployment can serve many organizations: each organization's domain points at it.
+This page follows the order you'd build in. First you connect your site to the API and find out which school a visitor is looking at. Then you sign people in, read what they can see, and show files and lesson content. Live chat comes last, because it is the most involved part and many frontends don't need it.
 
-- **Reach the API under `/api` on your own domain.** Forward `/api` to the API, unchanged. The browser's calls, the session cookie and the links in sign-in emails then all use the domain the person is on.
-- **A browser request carries its domain** in the `Origin` header, or else the `Referer`. A call your server makes for a visitor has neither: send the visitor's domain as `Origin`.
-- **Send the visitor's IP address** as `X-Forwarded-For` on what you forward and on what your server calls. The API's rate limits count it. See [Behind a proxy](/docs/self-hosting#behind-a-proxy).
+It is written for a web developer. You'll see HTTP requests and some TypeScript. By the end you'll know the calls that sign members in, show them their courses and files, and run live chat, and the cases to handle around each one.
 
-### Which organization is this domain?
+## What you need
 
-[`GET /api/app`](/docs/api/apps/getApp) answers for the domain of the request, before anyone has signed in. It needs no session and no key, and takes no domain as a parameter.
+You need a running API with at least one organization in it, and a web address for your frontend. [Quick start](/docs/quick-start) shows how to start one.
+
+Your address has to be registered with the organization as an app, which is the record that ties a domain to an organization. [Apps and domains](/docs/self-hosting/domains) explains how to add one.
+
+If you write TypeScript, install the [SDK](/docs/api-reference). Every call on this page has a typed function in it.
+
+## What the API gives a member
+
+The student app in `apps/student` is one frontend over the API, and any other frontend uses the same routes. There is no separate "student API". A member reads courses, downloads, communities and events at the same URLs as the admin app, and each read returns what that member may see.
+
+The routes under `/api/member` are the exception. They hold only the member's own things: their profile, devices, push configuration, notifications, notification settings and progress.
+
+## Connect your site to the API
+
+A frontend runs on the domain of one of an organization's [apps](/docs/self-hosting/domains), and the API reads that domain to know which organization a request is for. One deployment can serve many organizations, because each organization's domain points at it. So the first job is to make sure the API always sees the right domain.
+
+### Serve the API under your own domain
+
+Reach the API under `/api` on your own domain, by forwarding `/api` to the API unchanged. The browser's calls, the session cookie and the links in sign-in emails then all use the domain the person is on. [Serving a domain](/docs/self-hosting/domains#serving-a-domain) shows the setup.
+
+### Tell the API which domain a request is for
+
+A request from a browser carries its domain by itself, in the `Origin` header or else the `Referer`. A call that your server makes for a visitor has neither, so send the visitor's domain as `Origin` on those.
+
+This matters most for writes. A `POST`, `PUT`, `PATCH` or `DELETE` that carries the session cookie answers `403` unless its `Origin`, or else its `Referer`, is an app's domain or an origin in `CLIENT_ORIGIN`, the setting that lists extra allowed origins. An `Origin` of `null` is refused. So a server that forwards the visitor's session cookie to the API sends the visitor's domain as `Origin` as well. A call made with an API key is not checked this way.
+
+### Pass on the visitor's IP address
+
+Send the visitor's IP address as `X-Forwarded-For`, both on what you forward and on what your server calls. The API's rate limits count requests per address, and without it every visitor would look like your server. See [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses).
+
+### Send only the parameters a list declares
+
+A list answers `400` to any query parameter it doesn't declare, such as a misspelt `pageSize`. A typo shows up as an error and isn't silently ignored.
+
+## Find out which organization a domain belongs to
+
+Before anyone signs in, your frontend usually wants the school's name for the sign-in page, and wants to know whether the domain is a school at all. [`GET /api/app`](/docs/api/apps/getApp) answers that for the domain the request comes from. It needs no session and no key, and takes no domain as a parameter.
+
+The request below is what a server would send for a visitor on `learn.acme.com`:
 
 ```bash
 curl https://<your-api-host>/api/app \
   -H "Origin: https://learn.acme.com" \
   -H "X-Forwarded-For: 203.0.113.7"
 ```
+
+The answer names the organization and the app, and says what the app serves:
 
 ```json
 {
@@ -30,52 +69,94 @@ curl https://<your-api-host>/api/app \
 }
 ```
 
-- `404` means the request carries no domain, or the domain is no app's. Answer it with your own `404`.
-- `app.courses` and `app.community` say what the app serves. A course frontend on a community-only domain has nothing to show.
-- It is limited to 100 requests in 10 seconds per client IP address, and answers `429` with `Retry-After` beyond that.
+`app.courses` and `app.community` tell you which parts to show. A course frontend on a community-only domain has nothing to show.
 
-## Sessions and the organization
+Two answers need handling. A `404` means the request carries no domain, or the domain is no app's, and you should answer it with your own `404`. The route is also limited to 100 requests in 10 seconds per client IP address, and answers `429` with a `Retry-After` header beyond that.
 
-- A member signs in with email and password, or with a sign-in link, through Better Auth (`/api/auth/*`). The session is a cookie on your domain.
-- The organization comes from the session. The API sets it when the session is created, from the domain the person signed in on. A frontend never sends an organization id.
-- A person who is not in the organization of your domain is refused: sign-in answers `401` with the code `FAILED_TO_CREATE_SESSION`.
-- A sign-in from a domain that is no app's answers `403` with the code `INVALID_ORIGIN`.
-- A person with an open invite to the organization gets a session with no organization. [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) sets it. The session cookie keeps a cached copy of the session for up to five minutes, so read the session once with `GET /api/auth/get-session?disableCookieCache=true` afterwards to refresh it.
-- The routes a member reads, such as `/api/courses`, `/api/communities` and everything under `/api/member`, answer `401` without a session, and with a session for another organization. Sign the person out and ask them to sign in again.
+## Sign people in
+
+A member signs in with an email address and password, or with a sign-in link sent by email. Both go through Better Auth, the authentication library Headless LMS uses, on the routes under `/api/auth/*`. The result is a session, kept as a cookie on your domain.
+
+You never tell the API which organization a session is for. The API sets it when the session is created, from the domain the person signed in on, and every later request reads it from the session. A frontend never sends an organization id.
 
 ### Password reset and sign-in links
 
-Name a page on your own domain as the return address, and the email's link opens on your domain:
+For both of these, the API emails the person a link. You name a page on your own domain as the return address, and the link opens there.
 
 | The person asks for | Call                                                                                   | The link lands on                       |
 | ------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- |
 | A password reset    | `POST /api/auth/request-password-reset` with `email` and `redirectTo`                  | `redirectTo`, with `token` in the query |
 | A sign-in link      | `POST /api/auth/sign-in/magic-link` with `email`, `callbackURL` and `errorCallbackURL` | `callbackURL`, signed in                |
 
-- Set the new password with `POST /api/auth/reset-password`, sending `newPassword` and the `token`.
-- A link that returns to an app's domain is sent only to a person who is active in that app's organization. The call answers the same either way.
-- A sign-in link that fails lands on `errorCallbackURL` with `error` in the query.
+After a reset link, set the new password with `POST /api/auth/reset-password`, sending `newPassword` and the `token`. A sign-in link that fails lands on `errorCallbackURL` with `error` in the query.
 
-## Access
+A link that returns to an app's domain is sent only to a person who is active in that app's organization. The call answers the same either way, so the response doesn't reveal whether an address belongs to a member.
 
-The API decides what a member can open. A member can open a course, a download or a community when they hold an active grant to it, or to a bundle that contains it. Grants to bundles are resolved on the server; a frontend never sees the difference.
+### People who were invited
 
-A read returns only what the caller can see. A course, download, community or event the member cannot see is left out of lists and answers `404` when read on its own, never `403`, so a response never confirms that it exists; treat it as "not available to this member". List what a grant opens to the member with [`GET /api/courses?granted=true`](/docs/api/content/listCourses) and [`GET /api/downloads?granted=true`](/docs/api/content/listDownloads).
+A person with an open invite to the organization gets a session with no organization yet. [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) sets it. The next request reads the session from the database and sees the organization.
 
-## Showing actions
+### When sign-in is refused
 
-The server checks every action against the person's permissions. A frontend reads those permissions to show only the actions the person can take, such as moderating a post or opening a draft course:
+A person who is not in the organization of your domain is refused: sign-in answers `401` with the code `FAILED_TO_CREATE_SESSION`.
 
-- [`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the member's org user id and org role, whether they own the organization, the permissions they hold on the whole organization, and those a role on a content item gives them on that item. On one item, a person holds their organization permissions plus that item's.
+A sign-in from a domain that is no app's and not in `CLIENT_ORIGIN` answers `403`. Without a session cookie, Better Auth answers it with the code `INVALID_ORIGIN`. With a session cookie, the API refuses it first, with the error `forbidden` and the message `The request origin is not allowed`.
+
+### When a session stops working
+
+The routes a member reads, such as `/api/courses`, `/api/communities` and everything under `/api/member`, answer `401` without a session, and also with a session for another organization. In both cases, sign the person out and ask them to sign in again.
+
+## Read what a member can see
+
+The API decides what a member can open. A member can open a course, a download or a community when they hold an active grant to it, or to a bundle that contains it. A grant is the record that gives a person access. Grants to bundles are resolved on the server, so a frontend never sees the difference.
+
+To build a "My courses" page, list what a grant opens to the member with [`GET /api/courses?granted=true`](/docs/api/content/listCourses) and [`GET /api/downloads?granted=true`](/docs/api/content/listDownloads).
+
+A read returns only what the caller can see. A course, download, community or event the member cannot see is left out of lists. Read on its own, it answers `404` and never `403`, so a response never confirms that it exists. Treat a `404` as "not available to this member".
+
+### Show only the actions a person can take
+
+Some members can do more than read, such as moderating a post or opening a draft course. The server checks every action against the person's permissions, and a frontend reads those permissions so it can show only the buttons that will work.
+
+[`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the member's org user id and org role, whether they own the organization, the permissions they hold on the whole organization, and those a role on a content item gives them on that item. On one item, a person holds their organization permissions plus that item's.
 
 Decide from permissions, never from a role's key or name. An organization can rename its roles and change what they hold.
 
 ## Files
 
-Responses carry every file's URL in its file fields, so a frontend puts them straight into `src` or `href` and never asks for a file by asset id. There are two kinds of URL:
+Responses carry every file's URL in its file fields. A frontend puts them straight into `src` or `href` and never asks for a file by asset id.
 
-- **Public images.** A profile photo, the thumbnail of a published course, download, community or event (published or canceled), the cover of a published post, and the cover, background and icon of a space in a published community, is a public storage URL (`STORAGE_PUBLIC_URL`, the CDN or bucket origin). It needs no cookie, is cached for good, and changes when the image changes. Allow that origin wherever your frontend restricts image hosts, such as Next.js `images.remotePatterns`.
-- **Signed storage URLs** for everything else. The read that returns the file has already checked access, so the URL goes straight to storage (or the CDN in front of it) and needs no cookie. It expires; read the item again for a fresh one.
+There are two kinds of URL, and the difference is who can use them.
+
+Public images have a public storage URL, under `STORAGE_PUBLIC_URL`, which is the origin of your CDN or bucket. These are a profile photo, the thumbnail of a published course, download, community or event (published or canceled), the cover of a published post, and the cover, background and icon of a space in a published community. A public URL needs no cookie, is cached for good, and changes when the image changes. Allow that origin wherever your frontend restricts image hosts, such as Next.js `images.remotePatterns`.
+
+Everything else gets a signed URL, a link with a signature in it that proves the server approved it. The read that returns the file has already checked access, so the URL goes straight to storage (or the CDN in front of it), or for a hosted video to the video host, and needs no cookie. It expires, and reading the item again gives a fresh one.
+
+### Show an image, a video and a download
+
+The example renders a course thumbnail, the first file of a lesson as a video, and a file as a download link.
+
+A video in a lesson says in `delivery` how to play its URL: `file` is the file itself, and `hls` is an HLS manifest, a playlist of video segments that needs an HLS player. `HlsPlayer` below stands for one, such as a component built on hls.js. See [Playback and `delivery`](/docs/video-hosting/playback#playback-and-delivery).
+
+```tsx
+<>
+  {course.thumbnailUrl && <img src={course.thumbnailUrl} alt="" />}
+  {activity.files[0].delivery === "hls" ? (
+    <HlsPlayer src={activity.files[0].url} />
+  ) : (
+    <video src={activity.files[0].url} controls />
+  )}
+  <a href={file.url} download>
+    {file.displayName ?? file.filename}
+  </a>
+</>
+```
+
+To upload a video from a frontend, see [Uploading from a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend).
+
+### Which field holds which file
+
+The table lists every file a response can carry, the field it is in, and who receives a URL for it. Nobody else gets the URL.
 
 | File                                   | Field                                                                                                                                                                                                                                                   | Who gets the URL                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,27 +169,21 @@ Responses carry every file's URL in its file fields, so a frontend puts them str
 | Message attachment                     | `url` on each of `attachments`                                                                                                                                                                                                                          | The chat's participants while the message stands; a holder of `communities:moderate` on the community who reads the message, also after it is deleted                             |
 | Your own upload                        | `url` on a confirmed upload                                                                                                                                                                                                                             | Only the person who uploaded it                                                                                                                                                   |
 
-Nobody else gets the URL.
-
-```tsx
-{course.thumbnailUrl && <img src={course.thumbnailUrl} alt="" />}
-<video src={activity.files[0].url} controls />
-<a href={file.url} download>
-  {file.displayName ?? file.filename}
-</a>
-```
-
 ### Link lifetimes
 
-A public image URL never expires. A signed URL is signed when the read is made and expires `DELIVERY_URL_EXPIRY` seconds later (six hours by default), long enough for a lesson left open or a long video. Reading the item again returns a fresh URL.
+A public image URL never expires. A signed URL is signed when the read is made and expires after the number of seconds in the `DELIVERY_URL_EXPIRY` setting. That is six hours by default, and at most 24 hours for a video on Cloudflare Stream, which is long enough for a lesson left open or a long video. Reading the item again returns a fresh URL.
 
 ## Lesson content
 
-A lesson's content is in its activity's `settings.content`, as `{ type, version, config }`. `config` is in the editor's own format: render it with the editor's `Renderer`, passing as `assetUrls` a map from the `assetId` of each of the activity's `files` to its `url`. See [Custom editor](/docs/editor).
+A lesson is an activity in a course, and what the author wrote is in the activity's `settings.content`, as `{ type, version, config }`. `config` is in the lesson editor's own format, so your frontend doesn't parse it. It hands it to the editor's `Renderer` component, which knows how to display it.
+
+The `Renderer` also needs the links to the lesson's files. Pass them as `assetUrls`, a map from the `assetId` of each of the activity's `files` to its `{ url, delivery }`. See [Custom editor](/docs/editor) for the code.
 
 ## Live chat
 
-A member's chats update over one server-sent event stream per tab: [`GET /api/communities/{communityId}/chats/events`](/docs/api/chats/streamChatEvents). The browser opens it with the session cookie, from an origin the API allows. The SDK exposes it as `Chats.streamChatEvents`, which yields each event with its `type`:
+Communities can have direct and group chats, and members expect new messages to appear without reloading. The API pushes chat changes to the browser over a server-sent event stream, a single long-lived HTTP response that the server keeps writing events into.
+
+There is one stream per tab: [`GET /api/communities/{communityId}/chats/events`](/docs/api/chats/streamChatEvents). The browser opens it with the session cookie, from an origin the API allows. The SDK exposes it as `Chats.streamChatEvents`, which yields each event with its `type`:
 
 ```ts
 const { stream } = await Chats.streamChatEvents(
@@ -120,17 +195,27 @@ for await (const event of stream) {
 }
 ```
 
-The stream never replays what a member missed. A client loads state whenever the stream asks it to, and applies events on top.
+The one thing to understand before building on it is that the stream never replays what a member missed. It only reports changes from now on. So a client loads the current state whenever the stream asks it to, and applies events on top.
 
 ### Load state on `ready` and `resync`
+
+The stream sends `ready` when it opens and `resync` when the client may have missed something. Both mean "load the state again". These are the steps:
 
 1. Open the stream.
 2. On `ready`, start buffering events, and load the first page of the inbox ([`listChats`](/docs/api/chats/listChats) with `requests=false`), the pending requests (`requests=true`) and the latest page of the open chat ([`listMessages`](/docs/api/chats/listMessages)). The `unread` event after `ready` sets the badge.
 3. When the loads settle, replace the inbox rows and the requests with them, drop every loaded thread but the open one, merge the open chat's page by message id, and then apply the buffered events in order.
 4. While connected, apply events as they arrive.
-5. On `resync`, wait a random 0–3 s and repeat steps 2 and 3.
+5. On `resync`, wait a random 0 to 3 s and repeat steps 2 and 3.
 
-### Events
+### Send a message
+
+Give each send a new `clientId` (a UUID) and show the message as pending. Replace it with the returned message, or with the `message.created` whose sender is the viewer and whose `clientId` matches, whichever arrives first.
+
+A retry of a failed send reuses its `clientId`, and the API returns the message already stored instead of sending it twice. Call [`sendChatTyping`](/docs/api/chats/sendChatTyping) at most every 3 s while the member types.
+
+### Apply each event
+
+This table lists every event the stream sends, the data it carries and what to do with it.
 
 | Event               | Data                                                        | Apply                                                                                                                               |
 | ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -147,16 +232,18 @@ The stream never replays what a member missed. A client loads state whenever the
 | `resync`            |                                                             | Load state                                                                                                                          |
 | `closed`            | `reason`: `shutdown`                                        | The stream has ended                                                                                                                |
 
-The `chat` of `chat.updated` is the chat as [`getChat`](/docs/api/chats/getChat) returns it to the viewer, and the `message` of `message.created` and `message.updated` is the message as [`listMessages`](/docs/api/chats/listMessages) returns it to the viewer, their own `viewerReaction` included. Unread counts come from `chat.state` and `unread`; a client never counts them itself. When a mute lapses, read the totals again from the `unread` and `requests` of a [`listChats`](/docs/api/chats/listChats) page.
+The `chat` of `chat.updated` is the chat as [`getChat`](/docs/api/chats/getChat) returns it to the viewer. The `message` of `message.created` and `message.updated` is the message as [`listMessages`](/docs/api/chats/listMessages) returns it to the viewer, their own `viewerReaction` included.
 
-### Sending
+Unread counts come from `chat.state` and `unread`, and a client never counts them itself. When a mute lapses, read the totals again from the `unread` and `requests` of a [`listChats`](/docs/api/chats/listChats) page.
 
-Give each send a new `clientId` (a UUID) and show the message as pending. Replace it with the returned message, or with the `message.created` whose sender is the viewer and whose `clientId` matches, whichever arrives first. A retry of a failed send reuses its `clientId`, and the API returns the message already stored instead of sending it twice. Call [`sendChatTyping`](/docs/api/chats/sendChatTyping) at most every 3 s while the member types.
+### Reconnect when the stream drops
 
-### Reconnecting
+Connections drop, and the API closes streams when it restarts. On a dropped connection, or `closed` with `shutdown`, reconnect after a random 0 to 5 s. The new stream starts with `ready`. While connects keep failing, back off exponentially with full jitter, from 1 s up to 30 s. Jitter means a random wait, so that many clients don't all reconnect at the same instant.
 
-- On a dropped connection or `closed` with `shutdown`, reconnect after a random 0–5 s; the new stream starts with `ready`. While connects keep failing, back off exponentially with full jitter, from 1 s up to 30 s.
-- A `401` when connecting means the session ended: send the member to sign in. A `403` means they can no longer open the community.
-- With the SDK's own retries off, a refused connect ends the stream without its status. Pass the client a `fetch` that records each response's status, and read it when a stream ends before `ready`.
-- When connects keep failing, poll the inbox's first page, which carries the unread totals, and the open chat's latest page every 15 s while the tab is visible, one request at a time, and stop once a stream reaches `ready`.
-- Close the stream when the tab has been hidden for a while, and reopen it when the tab is visible again.
+The status of a refused connect tells you what to do. A `401` means the session ended, so send the member to sign in. A `403` means they can no longer open the community.
+
+With the SDK's own retries off, as in the example above, a refused connect ends the stream without its status. To see it, pass the client a `fetch` that records each response's status, and read it when a stream ends before `ready`.
+
+When connects keep failing, fall back to polling. Poll the inbox's first page, which carries the unread totals, and the open chat's latest page every 15 s while the tab is visible, one request at a time. Stop once a stream reaches `ready`.
+
+Close the stream when the tab has been hidden for a while, and reopen it when the tab is visible again.

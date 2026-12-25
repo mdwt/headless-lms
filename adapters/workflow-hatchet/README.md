@@ -33,7 +33,7 @@ Two more tasks run on the same worker:
   logged and dropped.
 
 `start()` registers every task on one worker, reconciles the product job crons and
-starts the worker; call it after the server listens. The `automation-schedule` crons
+starts the worker; call it before the server listens, and exit if it throws. The `automation-schedule` crons
 for an org's own `schedule:` triggers are unchanged.
 
 ```ts
@@ -58,3 +58,8 @@ setups.
 
 See the Hatchet TypeScript SDK docs for the full set of `HATCHET_CLIENT_*` variables
 (host/port, TLS, namespace, …).
+
+## Documentation
+
+- [Hatchet](https://headless-lms.dev/docs/adapters/workflows/hatchet): the setup, the constraints and how to check that it runs
+- [Adapters](https://headless-lms.dev/docs/adapters): how an installation wires its adapters

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { createFileUrls, type AssetLinks } from "@headless-lms/core/assets";
+import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import type { ReadScope } from "@headless-lms/core/content";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import type { OwnProgressScope } from "@headless-lms/core/progress";
@@ -13,6 +13,7 @@ import {
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
+import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentQueries } from "./content.js";
@@ -515,12 +516,13 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
 
   describe("the progress a course row carries", () => {
     it("shows each person the same figures as their own course progress", async () => {
-      const links: AssetLinks = { sign: async (key) => `https://signed.test/${key}` };
+      const links = fakeAssetLinks({ sign: async (key) => `https://signed.test/${key}` });
       const content = new DrizzleContentQueries(db, {
         roles: orgRoleSet(),
         fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
         links,
         categoryLists,
+        logger: noopLogger,
       });
       for (const viewer of [people.james, people.tom, people.lucy]) {
         const scope: ReadScope = {

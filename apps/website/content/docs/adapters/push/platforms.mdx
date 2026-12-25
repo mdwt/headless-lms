@@ -1,21 +1,143 @@
 ---
-title: APNs, FCM and Web Push
-description: Send push notifications to iOS apps, Android apps and browsers with the push adapter.
+title: Push notifications
+navTitle: Push providers
+metaTitle: Push notifications for iOS, Android and browsers
+description: Let members get notifications on their phone or in their browser, by connecting Headless LMS to Apple, Google and Web Push.
 ---
 
-`@headless-lms/adapter-push` implements the `PushSender` port. It sends straight to each platform's push service, with no third-party push service in between:
+A push notification is the short message that appears on a phone's lock screen or in the corner of a browser, also when the app isn't open. For a learning platform it is how a member finds out that someone replied to them, that a new post is up, or that a live session starts soon, without having to check.
 
-| Provider  | Platform | Sent through                                                                                                                        |
-| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `apns`    | iOS      | HTTP/2 to Apple, or Apple's sandbox for a development build; token auth with the team's `.p8` key; the topic is the app's bundle id |
-| `fcm`     | Android  | FCM HTTP v1 with the Firebase project's service account                                                                             |
-| `webpush` | browsers | the subscription's endpoint, signed with your VAPID key pair and encrypted with the subscription's keys                             |
+Headless LMS sends push notifications straight to the services that the device makers run, with no other push service in between. There are three of them. Apple's service, called APNs, reaches iPhone and iPad apps. Google's, called FCM, reaches Android apps. Web Push reaches browsers.
 
-When at least one provider is configured, the server registers the `push` notification channel: categories can offer it, members can switch it on and off, and each notification a member gets by push goes to every device they registered and used in the last 30 days. Without the adapter, or with no provider configured, there is no `push` channel and devices can't register.
+You turn on only the ones you have an app for. If your members use a website and nothing else, Web Push is all you need, though on an iPhone or iPad it only reaches people who have added the site to their Home Screen. If you've built a phone app for iOS, add Apple, and so on. Once at least one is turned on, push appears as a channel beside email and in-app notifications, and each member can switch it on or off for themselves. With none turned on, there is no push channel and nothing else changes.
 
-## Setup
+This page covers each of the three: what to get from the platform, the settings to give Headless LMS, and what your app has to do so that a device can receive pushes.
 
-The adapter reads no environment itself. Your installation parses env into a `PushConfig` and passes both the config and the adapter:
+## What you need
+
+Push is something an app takes part in. The device has to ask its platform for a push address, and the app has to hand that address to Headless LMS. So you need an app, or a website, in which you can add that code. [Building a frontend](/docs/building-a-frontend) covers frontends in general.
+
+For each platform you also need credentials from its maker, which the sections below name. And you need an installation you can restart, because the API reads its push settings when it starts.
+
+## How the settings work
+
+Headless LMS reads its settings from environment variables, usually in a file called `.env`. Each platform has its own group of variables in the API that comes with the repository, and the sections below show them.
+
+A platform is turned on when all the variables of its group are set, and left off when none of them are. Setting only some of a group stops the API when it starts, with a message that names the missing ones, so a half-finished setup can't go unnoticed.
+
+## Apple devices (APNs)
+
+APNs, the Apple Push Notification service, delivers to apps on iPhone and iPad.
+
+### What you need from Apple
+
+You need an Apple developer account and three things from it: your team id, a push key, and the bundle ids of your apps. The key is a file ending in `.p8` that Apple lets you download, and it has a key id of its own. A bundle id is the identifier of an app, such as `com.acme.learn`.
+
+### Settings
+
+Put the four values in your `.env`. The key file has several lines, and an environment variable holds one, so write it on a single line with `\n` wherever the file has a line break.
+
+```bash title=".env"
+APNS_TEAM_ID=
+APNS_KEY_ID=
+APNS_KEY=
+APNS_BUNDLE_IDS=
+```
+
+| Variable          | Notes                                                 |
+| ----------------- | ----------------------------------------------------- |
+| `APNS_TEAM_ID`    | Apple developer team id                               |
+| `APNS_KEY_ID`     | id of the `.p8` key                                   |
+| `APNS_KEY`        | the `.p8` key, `\n` for newlines                      |
+| `APNS_BUNDLE_IDS` | comma-separated bundle ids of the apps the key serves |
+
+### Register an iOS device
+
+Your app asks iOS for its APNs device token and registers it with Headless LMS. Along with the token it sends `appId`, which is the app's bundle id and has to be one of `APNS_BUNDLE_IDS`, and `environment`, which is `production` or `sandbox`. Apple runs a separate sandbox service for development builds, and Headless LMS sends to the one the device registered for.
+
+An app built with Expo has to register the native token, the one `getDevicePushTokenAsync` returns. An Expo push token won't work, because it belongs to Expo's own service and not to Apple's.
+
+## Android devices (FCM)
+
+FCM, Firebase Cloud Messaging, is Google's service for delivering to Android apps.
+
+### What you need from Google
+
+You need a Firebase project for your app and that project's service account. A service account is a set of credentials for a program, and Firebase gives it to you as a JSON file.
+
+### Settings
+
+There is one variable, and it holds the whole content of that JSON file:
+
+```bash title=".env"
+FCM_SERVICE_ACCOUNT=
+```
+
+| Variable              | Notes                                       |
+| --------------------- | ------------------------------------------- |
+| `FCM_SERVICE_ACCOUNT` | the Firebase project's service account JSON |
+
+If the value isn't valid JSON, the API stops when it starts and says so.
+
+### Register an Android device
+
+Your app asks FCM for its registration token and registers that token with Headless LMS.
+
+## Browsers (Web Push)
+
+Web Push is the standard that lets a website send notifications through the browser, once the visitor has allowed it.
+
+### What you need
+
+Web Push needs no account anywhere. You create a pair of keys yourself, called a VAPID key pair. The browser gets the public key when it subscribes, and Headless LMS signs every push with the private key, which is how the browser's push service knows the push comes from you. This command prints a new pair:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+You also need a contact address for yourself, which push services ask for so that they can reach the sender of a push.
+
+### Settings
+
+```bash title=".env"
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=
+```
+
+| Variable            | Notes                                                             |
+| ------------------- | ----------------------------------------------------------------- |
+| `VAPID_PUBLIC_KEY`  | from `npx web-push generate-vapid-keys`; the same on every server |
+| `VAPID_PRIVATE_KEY` | the private key of the same pair                                  |
+| `VAPID_SUBJECT`     | a `mailto:` or `https:` contact                                   |
+
+Create the pair once and keep it. If you run several copies of the API, give all of them the same pair, because a browser's subscription is tied to the public key it subscribed with.
+
+### Register a browser
+
+The browser first needs your public key. It reads it from `GET /api/member/push-config`, documented under [Read what a browser needs to subscribe](/docs/api/notifications/getMemberPushConfig), where `vapidPublicKey` is the key, or `null` when Web Push isn't turned on.
+
+It then subscribes with `pushManager.subscribe({ applicationServerKey })`, using that key. The subscription it gets back has an endpoint, which is the address pushes are sent to, and two keys named `p256dh` and `auth`, which Headless LMS uses to encrypt each push for that browser. Register the endpoint as the token, together with those two keys.
+
+Browsers sometimes replace a subscription. When that happens the browser fires `pushsubscriptionchange`, and your code should register again with the new one.
+
+## Registering and removing devices
+
+Whatever the platform, the calls to Headless LMS are the same two. An app registers its push address with [`POST /api/member/devices`](/docs/api/notifications/registerMemberDevice) after sign-in and again on every launch, so that Headless LMS knows the device is still in use. Before it signs the member out, it removes the address with [`DELETE /api/member/devices/:deviceId`](/docs/api/notifications/removeMemberDevice), so that the device stops receiving that member's notifications.
+
+A notification that a member gets by push goes to every device they registered and have used in the last 30 days.
+
+Headless LMS refuses to register a device for a platform that isn't turned on.
+
+## Check that it works
+
+After you restart the API with a platform's settings, sign in to your app on a real device or browser and let it register. Then cause a notification for that member while push is switched on in their notification settings. The push should arrive on the device.
+
+For Web Push there is a quicker first check: `GET /api/member/push-config` returns your public key in `vapidPublicKey` once Web Push is turned on.
+
+## Your own installation
+
+The API in the repository is already wired for push, so the settings above are all it needs. A project you made with `npm create headless-lms` starts without push. To add it, install the `@headless-lms/adapter-push` package and pass two things to `createContainer`:
 
 ```ts title="main.ts"
 import { PushAdapter } from "@headless-lms/adapter-push";
@@ -29,33 +151,50 @@ const container = await createContainer(config, {
 });
 ```
 
-`push` tells the server which providers exist (the device routes refuse an unconfigured provider, and a browser reads the VAPID public key from `GET /api/member/push-config`); `pushSender` does the sending.
+The two slots do different jobs. `push` tells the server which platforms exist, so that the device routes can refuse one that isn't set up and a browser can read the VAPID public key. `pushSender` does the sending.
 
-## Registering devices
+The adapter reads no environment variables itself. `loadPushConfig` stands for your own code that reads them and builds a `PushConfig`. The one in the repository is in `apps/api/src/config.ts`, and you can copy it. The object has one optional entry for each platform:
 
-An app registers its push address after sign-in and on every launch with `POST /api/member/devices`, and removes it with `DELETE /api/member/devices/:deviceId` before it signs out.
+| Entry     | Holds                                    |
+| --------- | ---------------------------------------- |
+| `apns`    | `teamId`, `keyId`, `key` and `bundleIds` |
+| `fcm`     | `serviceAccount`, the parsed JSON        |
+| `webpush` | `publicKey`, `privateKey` and `subject`  |
 
-- **iOS:** the APNs device token, with `appId` the app's bundle id (one of `APNS_BUNDLE_IDS`) and `environment` `production` or `sandbox`. An app built with Expo registers the native token from `getDevicePushTokenAsync`, not an Expo push token.
-- **Android:** the FCM registration token.
-- **Browser:** subscribe with `pushManager.subscribe({ applicationServerKey })` using the key from `push-config`, then register the subscription's endpoint as the token with its `p256dh` and `auth` keys. Register again on `pushsubscriptionchange`.
+Without the adapter, or with a `PushConfig` that has no entry, there is no `push` channel and devices can't register.
 
-## What a push carries
+## How a push is sent
 
-Every push has a title and body, rendered from the notification, and `data`: `{ notificationId, type, subject, parent, communityId, spaceId, courseId }`, so the app can open the item and mark the notification read; `courseId` names the course of a notification on a course activity. On FCM every `data` value is a string, with `subject` and `parent` JSON-encoded.
+This part is reference. It describes what reaches the device and how failures are handled.
 
-A delivery is sent when at least one device accepts it. A network error, a `429` or a `5xx` from every device is retried by the workflow engine; an answer that won't change on a retry fails the delivery at once. Devices the provider reports as gone are removed.
+### How each platform is reached
 
-## Environment variables
+| Provider  | Platform | Sent through                                                                                                                        |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `apns`    | iOS      | HTTP/2 to Apple, or Apple's sandbox for a development build; token auth with the team's `.p8` key; the topic is the app's bundle id |
+| `fcm`     | Android  | FCM HTTP v1 with the Firebase project's service account                                                                             |
+| `webpush` | browsers | the subscription's endpoint, signed with your VAPID key pair and encrypted with the subscription's keys                             |
 
-These are the variables the reference installation (`apps/api`) maps to `PushConfig`. A provider is configured when all of its variables are set; setting only some of them stops the server at startup.
+The names in the first column are the ones the API uses for the three platforms.
 
-| Variable              | Provider | Notes                                                             |
-| --------------------- | -------- | ----------------------------------------------------------------- |
-| `APNS_TEAM_ID`        | APNs     | Apple developer team id                                           |
-| `APNS_KEY_ID`         | APNs     | id of the `.p8` key                                               |
-| `APNS_KEY`            | APNs     | the `.p8` key, `\n` for newlines                                  |
-| `APNS_BUNDLE_IDS`     | APNs     | comma-separated bundle ids of the apps the key serves             |
-| `FCM_SERVICE_ACCOUNT` | FCM      | the Firebase project's service account JSON                       |
-| `VAPID_PUBLIC_KEY`    | Web Push | from `npx web-push generate-vapid-keys`; the same on every server |
-| `VAPID_PRIVATE_KEY`   | Web Push |                                                                   |
-| `VAPID_SUBJECT`       | Web Push | a `mailto:` or `https:` contact                                   |
+### What a push carries
+
+Every push has a title and a body, written from the notification. It also carries `data`, a small set of values your app can use to open the right screen and mark the notification as read:
+
+```text
+{ notificationId, type, subject, parent, communityId, spaceId, courseId }
+```
+
+`courseId` names the course when the notification is about a course activity. On FCM every `data` value is a string, so `subject` and `parent` arrive JSON-encoded and your Android app has to parse them.
+
+### Delivery and retries
+
+A delivery counts as sent when at least one of the member's devices accepts it.
+
+If no device accepts the message and at least one fails with a network error, a `429` or a `5xx`, which are the answers that mean "try later", the delivery is tried again by your [workflow provider](/docs/self-hosting/workflows). An answer that won't change on a retry fails the delivery at once.
+
+When a platform reports that a device is gone, for example because the app was uninstalled, Headless LMS removes that device.
+
+### When push is turned on
+
+When at least one platform is configured, the server registers the `push` notification channel. Notification categories can then offer it, members can switch it on and off, and deliveries go out as described above.

@@ -13,6 +13,8 @@
     "test": "vitest run",
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "workflows:dev": "wrangler dev -c worker/wrangler.jsonc",
+    "workflows:deploy": "wrangler deploy -c worker/wrangler.jsonc",
     "db:migrate": "tsx --env-file=../../.env ../../packages/cli/src/index.ts migrate"
   },
   "dependencies": {
@@ -23,6 +25,12 @@
     "@headless-lms/adapter-push": "workspace:*",
     "@headless-lms/adapter-pubsub-postgres": "workspace:*",
     "@headless-lms/adapter-storage-minio": "workspace:*",
+    "@headless-lms/adapter-storage-s3": "workspace:*",
+    "@headless-lms/adapter-video-bunny": "workspace:*",
+    "@headless-lms/adapter-video-cloudflare": "workspace:*",
+    "@headless-lms/adapter-video-mediaconvert": "workspace:*",
+    "@headless-lms/adapter-video-mux": "workspace:*",
+    "@headless-lms/adapter-workflow-cloudflare": "workspace:*",
     "@headless-lms/adapter-workflow-hatchet": "workspace:*",
     "@headless-lms/plugin-slack": "workspace:*",
     "@headless-lms/server": "workspace:*",
@@ -34,6 +42,7 @@
     "tsdown": "^0.22.9",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "^4.177.0"
   }
 }

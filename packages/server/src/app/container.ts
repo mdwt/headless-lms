@@ -45,6 +45,7 @@ import {
   type RequestLogContext,
 } from '@headless-lms/adapter-defaults/logging';
 import { StorageAdapter } from '@headless-lms/adapter-defaults/storage';
+import { StorageVideoHost } from '@headless-lms/adapter-defaults/video';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { BetterAuth } from '@headless-lms/adapter-auth';
 
@@ -64,6 +65,7 @@ import {
 } from '@headless-lms/core/entitlements';
 import {
   ProgressServiceImpl,
+  progressJobs,
   progressQueryAccess,
   type ProgressQueries,
 } from '@headless-lms/core/progress';
@@ -171,6 +173,7 @@ import type {
   PushSender,
   Scheduler,
   TemplateRenderer,
+  VideoHost,
 } from '@headless-lms/core/shared/ports';
 import type { AutomationEngine, PushConfig, WebhookSender } from '@headless-lms/core/types';
 
@@ -195,6 +198,8 @@ export interface AdapterOverrides {
   pubsub?: PubSub | ((logger: Logger) => PubSub);
   /** Delivers outbox events to their subscribers, or a factory given its logger. Absent → InMemoryEventBus (same process). */
   eventBus?: EventBus | ((logger: Logger) => EventBus);
+  video?: VideoHost;
+  videoHosts?: VideoHost[];
 }
 
 export interface BuildContainerOptions {
@@ -355,6 +360,7 @@ export interface Container {
   requestContext: RequestLogContext;
   /** Identity's session-write port; the auth adapter fulfils it. */
   sessions: SessionAdmin;
+  trustedOrigins: readonly string[];
 }
 
 export async function buildContainer(
@@ -408,8 +414,17 @@ export async function buildContainer(
   );
 
   const fileUrls = createFileUrls((key) => storage.publicUrl(key));
+  const storageVideoHost = new StorageVideoHost(storage);
+  const activeVideoHost = options?.adapters?.video;
+  const videoHosts: VideoHost[] = [
+    storageVideoHost,
+    ...(activeVideoHost ? [activeVideoHost] : []),
+    ...(options?.adapters?.videoHosts ?? []),
+  ];
   const assets: AssetsServiceImpl = new AssetsServiceImpl({
     storage,
+    hosts: videoHosts,
+    activeHost: (activeVideoHost ?? storageVideoHost).id,
     repo: new DrizzleAssetsRepository(db, assetsLogger),
     uow: new DrizzleUnitOfWork(db, (tx) => ({
       assets: new DrizzleAssetsRepository(tx, assetsLogger),
@@ -418,6 +433,7 @@ export async function buildContainer(
     content: () => content,
     usage: () => [content, discussion, identity],
     uses: () => content,
+    scheduler: automationEngine,
     memberImageMaxBytes: config.memberImageMaxBytes,
     memberFileMaxBytes: config.memberFileMaxBytes,
     logger: assetsLogger,
@@ -486,6 +502,7 @@ export async function buildContainer(
     people: identity,
     content: () => content,
     images: assets,
+    videos: assets,
     uow: organizationsUow,
     orgAdmin: () => {
       if (!orgAdminRef.current) {
@@ -610,6 +627,7 @@ export async function buildContainer(
     access: entitlements,
     system: organizations,
     uow: progressUow,
+    scheduler: automationEngine,
     logger: progressLogger,
   });
 
@@ -629,7 +647,10 @@ export async function buildContainer(
     scheduler: automationEngine,
     logger: discussionLogger,
   });
-  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds, {
+    hosts: videoHosts,
+    logger: assetsLogger,
+  });
   const chatsQueries = new DrizzleChatsQueries(db, {
     roles: orgRoleSet(options?.roles),
     fileUrls,
@@ -751,6 +772,7 @@ export async function buildContainer(
         fileUrls,
         links: assetLinks,
         categoryLists,
+        logger: contentLogger,
       }),
       contentQueryAccess,
     ),
@@ -868,6 +890,7 @@ export async function buildContainer(
       ...discussionJobs({ posts, digests, logger: discussionLogger }),
       ...contentJobs({ events: content, logger: contentLogger }),
       ...entitlementsJobs({ grants: entitlements }),
+      ...progressJobs({ progress, logger: progressLogger }),
       ...assetsJobs({ assets, orgs: organizations, logger: assetsLogger }),
       ...notificationJobs({
         processor: notificationProcessor,
@@ -1077,5 +1100,6 @@ export async function buildContainer(
     requestContext: requestLogContext,
     // Better Auth owns the session store; the same instance fulfils SessionAdmin.
     sessions: auth,
+    trustedOrigins: config.trustedOrigins,
   };
 }

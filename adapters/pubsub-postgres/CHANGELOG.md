@@ -1,5 +1,42 @@
 # @headless-lms/adapter-pubsub-postgres
 
+## 0.2.10
+
+### Patch Changes
+
+- Updated dependencies [[`eba96ab`](https://github.com/mdwt/headless-lms/commit/eba96abd4b4506b8400db92a5bd224d6c4c44d61)]:
+  - @headless-lms/core@0.23.0
+
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [[`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1)]:
+  - @headless-lms/core@0.22.0
+
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [[`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`393beee`](https://github.com/mdwt/headless-lms/commit/393beee3f18a11050998bb10b29877d1826e975b), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784), [`8ba9324`](https://github.com/mdwt/headless-lms/commit/8ba9324691aa7f41531c2dc36b625c2c12834784)]:
+  - @headless-lms/core@0.21.0
+
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [[`ef98b4a`](https://github.com/mdwt/headless-lms/commit/ef98b4ae167d004f4d2851c455f85167ef489f1b)]:
+  - @headless-lms/core@0.20.2
+
+## 0.2.6
+
+### Patch Changes
+
+- [#208](https://github.com/mdwt/headless-lms/pull/208) [`7ad4b1b`](https://github.com/mdwt/headless-lms/commit/7ad4b1bd561421bd2d56a56713c46d9a759a00fb) Thanks [@mdwt](https://github.com/mdwt)! - A pooled database connection that fails, and a pub/sub handler that throws, are logged with `describeError`, so an `AggregateError` keeps the cause of the failure instead of an empty message.
+
+- Updated dependencies [[`41737ea`](https://github.com/mdwt/headless-lms/commit/41737ea0f1ee5b1b40665e3385f2f74b31fa1325)]:
+  - @headless-lms/core@0.20.1
+
 ## 0.2.5
 
 ### Patch Changes

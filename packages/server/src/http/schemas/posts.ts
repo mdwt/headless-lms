@@ -118,22 +118,26 @@ export const CreatePost = z
     title: PostTitle,
     body: PostBody,
     topicId: idSchema
-      .nullable()
-      .describe("One of the space's topics, or null to put the post under no topic."),
+      .nullish()
+      .default(null)
+      .describe("One of the space's topics. Leave out, or null, to put the post under no topic."),
     extra: PostExtra.default({}),
     coverAssetId: idSchema
-      .nullable()
+      .nullish()
+      .default(null)
       .describe(
-        'A ready image the caller uploaded through `requestUpload` with `source: member`, or null for no cover.',
+        'A ready image the caller uploaded through `requestUpload` with `source: member`. Leave out, or null, for no cover.',
       ),
     mode: z
       .enum(['draft', 'submit', 'schedule'])
       .describe(
         '`draft` keeps the post to yourself. `submit` publishes it, or holds it for review when the space requires review and you do not moderate the community. `schedule` submits it at `scheduledAt`.',
       ),
-    scheduledAt: DateTimeInput.nullable().describe(
-      'When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`; ignored otherwise.',
-    ),
+    scheduledAt: DateTimeInput.nullish()
+      .default(null)
+      .describe(
+        'When a scheduled post is submitted. Required, and in the future, when `mode` is `schedule`. Leave out otherwise.',
+      ),
   })
   .strict();
 

@@ -1,6 +1,6 @@
 import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { createAssetLinks } from "@headless-lms/core/assets";
+import { fakeAssetLinks } from "@headless-lms/core/assets";
 import { orgRoleSet, type OrganizationServiceImpl } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { genId } from "@headless-lms/core/shared/id";
@@ -11,13 +11,9 @@ export { fileUrls };
 
 export const roles = orgRoleSet();
 
-export const links = createAssetLinks(
-  {
-    presignDownload: async ({ key, downloadFilename }) =>
-      `https://files.test/${key}${downloadFilename ? `?download=${downloadFilename}` : ""}`,
-  },
-  300,
-);
+export const links = fakeAssetLinks({
+  sign: async (key, saveAs) => `https://files.test/${key}${saveAs ? `?download=${saveAs}` : ""}`,
+});
 
 export type PostStatusName = "draft" | "scheduled" | "pending" | "published" | "removed";
 

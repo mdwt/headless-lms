@@ -119,14 +119,20 @@ export type ListQuery = z.infer<typeof ListQuery>;
 /** A filter that keeps several values: repeat the parameter, or separate the values with commas. */
 const booleanText = z.stringbool();
 
+function readBoolean(value: unknown): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const parsed = booleanText.safeParse(value);
+  return parsed.success ? parsed.data : value;
+}
+
 export function queryBoolean() {
-  return z.preprocess((value) => {
-    if (typeof value !== 'string') {
-      return value;
-    }
-    const parsed = booleanText.safeParse(value);
-    return parsed.success ? parsed.data : value;
-  }, z.boolean());
+  return z.preprocess(readBoolean, z.boolean());
+}
+
+export function queryTrue() {
+  return z.preprocess(readBoolean, z.literal(true));
 }
 
 function splitEach(value: unknown): unknown {

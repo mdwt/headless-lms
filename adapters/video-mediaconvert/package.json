@@ -1,0 +1,66 @@
+{
+  "name": "@headless-lms/adapter-video-mediaconvert",
+  "version": "0.1.2",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./client": "./src/client/index.ts"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-mediaconvert": "^3.1196.0",
+    "@headless-lms/core": "workspace:*",
+    "@headless-lms/video-upload": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsdown": "^0.22.9",
+    "typescript": "^5.7.2"
+  },
+  "description": "AWS MediaConvert for the headless LMS: the video host for the server and the upload for the browser",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdwt/headless-lms.git",
+    "directory": "adapters/video-mediaconvert"
+  },
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "video-hosting",
+    "aws",
+    "mediaconvert",
+    "cloudfront",
+    "s3",
+    "hls"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting/mediaconvert",
+  "bugs": {
+    "url": "https://github.com/mdwt/headless-lms/issues"
+  },
+  "files": [
+    "dist",
+    "cloudfront"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "default": "./dist/client/index.js"
+      }
+    }
+  }
+}

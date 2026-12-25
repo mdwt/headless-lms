@@ -1,0 +1,4 @@
+{
+  "title": "Workflow providers",
+  "pages": ["../../adapters/workflows/hatchet", "../../adapters/workflows/cloudflare"]
+}

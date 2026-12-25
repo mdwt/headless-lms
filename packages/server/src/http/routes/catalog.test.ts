@@ -21,7 +21,7 @@ import { activitiesRoutes } from './activities.js';
 import { bundlesRoutes } from './bundles.js';
 import { coursesRoutes } from './courses.js';
 import { downloadsRoutes } from './downloads.js';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const orgUser = { id: 'ou_sarah', orgId: ORG.id, status: 'active' };
@@ -90,6 +90,7 @@ const ACTIVITY: ActivityDetail = {
       assetId: 'ast_video',
       seq: 0,
       url: 'https://signed.test/ast_video',
+      delivery: 'hls',
       filename: 'hello.mp4',
       contentType: 'video/mp4',
       size: 5000,
@@ -214,7 +215,7 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
-    resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    ...resolvesTo(() => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor)),
   },
   content: {
     createCourse: command('createCourse', { id: 'crs_1' }),
@@ -493,6 +494,14 @@ describe('module and activity routes', () => {
       expect(refused.json().message).toMatch(/^body\.settings: /);
     }
     const read = ['listModules', 'crs_1', ALL];
+    const tooLong = 'm'.repeat(200_000);
+    for (const request of [
+      { method: 'POST' as const, url: '/api/courses/crs_1/modules', payload: { title: tooLong } },
+      { method: 'PATCH' as const, url: '/api/modules/mod_1', payload: { title: tooLong } },
+    ]) {
+      const refused = await app.inject(request);
+      expect(refused.statusCode, request.url).toBe(400);
+    }
     expect(calls).toEqual([
       ['createModule', 'crs_1', 'Week 1'],
       read,

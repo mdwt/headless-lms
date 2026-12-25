@@ -1,0 +1,87 @@
+---
+title: Usage and watch time
+metaTitle: Video usage and watch time events in Headless LMS
+description: The daily figures Headless LMS reports for each organization's videos, and the events that tell you how much of a video a student has watched.
+---
+
+Once videos are in use, you'll have two kinds of question about them. If one installation serves several schools, you'll want to know how much video each of them keeps and delivers. And for any school, you'll want to know how much of a video a given student has watched.
+
+Headless LMS answers both with events, which are small messages your own code can receive through [webhooks](/docs/webhooks). Once a day it reports each organization's video usage for the day before, which you can use to see, or bill, what each school consumes. And while students watch, it reports their watch time, which you can use in reports of your own.
+
+The two sets of figures come from different places and aren't meant to match. Usage comes from Headless LMS's own records and, where the [video host](/docs/video-hosting) offers it, from the host's count of what it delivered. Watch time is what each student's player reported. This page describes both kinds of event and every field in them.
+
+## Usage events
+
+Every host tags a video with its organization when the upload is created, which is what lets usage be counted per organization later.
+
+A background job called `assets.videos.reportUsage` runs daily at 14:00 UTC. It emits the event `asset.usage.reported` once per organization and host, for the UTC day before. A run that starts late, up to noon UTC the next day, still reports the day it was due for.
+
+### What the event carries
+
+The table lists the fields. The first group comes from Headless LMS and is filled for every host. The `provider` fields are the host's own figures, and a host fills only the ones it can count.
+
+| Field                       | Meaning                                                          | Filled by                                            |
+| --------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
+| `orgId`, `host`, `day`      | Whose usage, where, and the UTC day.                             | Every host                                           |
+| `videos`                    | The organization's `ready` videos on the host when the job runs. | Every host, from the LMS                             |
+| `storedSeconds`             | Their summed duration.                                           | Every host, from the LMS                             |
+| `storedBytes`               | Their summed size.                                               | Every host, from the LMS                             |
+| `provider.deliveredSeconds` | Seconds delivered to viewers in the day.                         | Cloudflare Stream, Mux, Bunny Stream; null otherwise |
+| `provider.storedSeconds`    | Seconds stored when the job runs, as the provider counts them.   | Cloudflare Stream; null otherwise                    |
+| `provider.storedBytes`      | Bytes stored when the job runs, as the provider counts them.     | Bunny Stream; null otherwise                         |
+| `providerRead`              | False when the host's usage could not be read for the day.       | Every host; true on a host without usage             |
+
+A provider figure is also null when the host couldn't finish reading it, because a partial sum is never reported.
+
+### Days that were missed
+
+Each run also looks back over the six days before the day it's due for, so a day isn't lost when the job didn't run. A day for which a host has no report at all, because no run reported it, is reported then, as long as the host reported an earlier day. A day before a host's first report is never filled in.
+
+Keep one thing in mind for a day reported late. Its LMS figures are the ones at that run, not the ones of the day itself, while the provider figures are read for the day itself.
+
+### When the provider can't be read
+
+When a host's usage can't be read, the day is still reported, with null provider figures and `providerRead` false. A later run within those seven days reads the provider again, saves its figures and emits a second `asset.usage.reported` for that organization, host and day, with `providerRead` true. A day gets at most these two events, so a consumer keeps the one with `providerRead` true when both arrive.
+
+### Organizations without videos
+
+An organization gets no event for a host on which it has no `ready` video at the run, whose reports for the two days before showed no video, and whose report for the day before showed no delivered seconds. So the last day of an organization that removed its videos is still reported.
+
+### Failures and long runs
+
+When an organization's figures can't be saved, the others are still saved and the run fails. A retry asks the provider only about the organizations still missing, and no organization gets two events for one day.
+
+How a failed or slow run is handled depends on your [workflow provider](/docs/self-hosting/workflows). On Hatchet and Cloudflare Workflows a job gets 15 minutes to run, and a failed run is retried. The default in-process engine runs recurring jobs one after another with no time limit and no retry, so a long usage run delays the other recurring jobs, the [status refresh](/docs/video-hosting/processing#the-refresh-job) among them, until it ends.
+
+## Playback events
+
+Watch time needs nothing from the video host. The progress part of Headless LMS raises these events from the reports the player already sends, whatever the host. There are three, and the last column says how many newly watched seconds each one adds.
+
+| Event                     | Emitted when                                                                                                                                                                                | `addedSeconds`                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `progress.video.started`  | A student's first video report for a video in an activity.                                                                                                                                  | 0                                                             |
+| `progress.video.watched`  | The flush job runs for a student and a video whose highest `watched` total holds seconds that no event has added yet. About once a minute per student, activity and video while they watch. | The rise in the highest total that no earlier event has added |
+| `progress.video.finished` | The first report whose `furthest` is within two seconds of a known `duration`. Once per student, activity and video.                                                                        | The rise in the highest total that no earlier event has added |
+
+Each event carries `orgId`, `orgUserId`, `activityId`, `courseId`, `assetId`, `seconds`, `furthest`, `watchedSeconds` (the total), `addedSeconds` and `duration`. `watchedSeconds` is the highest total accepted, time watched before these events existed included. `addedSeconds` is rounded to a thousandth of a second.
+
+These figures are what the student's player reported, not what a provider delivered or billed. A webhook needs the `progress:read` permission to receive them.
+
+### Adding up watch time
+
+If you want a running total, sum `addedSeconds`. The sum over a student's events for a video in an activity is how far that highest total has risen above the total stored before their first report, which is time watched before these events existed.
+
+A rise that no event has added yet goes out with the next `watched` or `finished` event. That includes the first report's rise: `started` carries an `addedSeconds` of 0, so don't add its `watchedSeconds` to the sum. A flush that runs late can be followed by the next within seconds, and no second is counted twice.
+
+Each player counts its own total. Totals from two devices or tabs are not added together. Only the highest counts, and a report with a lower total adds nothing.
+
+### Limits on reports
+
+A player's reports are bounded. The table says what happens at each bound.
+
+| Case                                                                                                                      | Result                                               |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| More than 100 items in one [progress report](/docs/api/progress/reportProgress), or an `asset` longer than 128 characters | The request answers 400                              |
+| An item whose `seconds`, `furthest`, `watched` or `duration` is above 31,536,000, a year                                  | Saved as the student's position; it raises no event  |
+| A report for a further video when 100 videos of the activity are already tracked for the student                          | Saved as the student's position; it raises no event  |
+| A `duration` of 0                                                                                                         | Counts as not known, so it does not finish the video |

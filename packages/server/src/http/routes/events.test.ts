@@ -8,9 +8,9 @@ import { eventsRoutes } from './events.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { actorWith } from '@headless-lms/core/organizations';
 import { eventDetailSchema } from '@headless-lms/core/schemas';
-import { NotFoundError } from '@headless-lms/core/shared/errors';
+import { ConflictError, NotFoundError } from '@headless-lms/core/shared/errors';
 import type { EventCalendarEntry, EventDetail } from '@headless-lms/core/types';
-import { resolvedCaller } from '../test-caller.js';
+import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const JAMES = actorWith({ id: 'ou_james', orgId: ORG.id });
@@ -97,8 +97,9 @@ const container = {
     getById: async () => ORG,
     getOrgUser: async () => ({ id: JAMES.id, orgId: ORG.id }),
     actorFor: async () => JAMES,
-    resolveCaller: async () =>
+    ...resolvesTo(() =>
       resolvedCaller(ORG, { id: 'usr_1' }, { id: JAMES.id, orgId: ORG.id }, JAMES),
+    ),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
@@ -296,6 +297,24 @@ describe('event routes', () => {
     });
 
     expect(res.statusCode).toBe(404);
+    expect(queries.getEvent).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when the file is a video that cannot be saved', async () => {
+    content.addEventAsset.mockRejectedValueOnce(
+      new ConflictError('An event cannot use a video that has no file to save.'),
+    );
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/events/evn_1/assets',
+      payload: { assetId: 'ast_1' },
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      message: 'An event cannot use a video that has no file to save.',
+    });
     expect(queries.getEvent).not.toHaveBeenCalled();
   });
 

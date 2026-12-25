@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { createFileUrls } from "@headless-lms/core/assets";
+import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   communityMemberListItemSchema,
@@ -11,6 +11,7 @@ import {
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { genId } from "@headless-lms/core/shared/id";
+import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
@@ -529,8 +530,9 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       new DrizzleContentQueries(drizzle(pool), {
         roles: orgRoleSet(),
         fileUrls,
-        links: { sign: async (key) => key },
+        links: fakeAssetLinks({ sign: async (key) => key }),
         categoryLists,
+        logger: noopLogger,
       });
     const communityScope = {
       orgId: org,
@@ -581,8 +583,9 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       const content = new DrizzleContentQueries(drizzle(pool), {
         roles: orgRoleSet(),
         fileUrls,
-        links: { sign: async (key) => key },
+        links: fakeAssetLinks({ sign: async (key) => key }),
         categoryLists,
+        logger: noopLogger,
       });
       const lounge = await content.getSpace(spaces.lounge, {
         orgId: org,

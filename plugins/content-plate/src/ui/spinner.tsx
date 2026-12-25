@@ -3,7 +3,7 @@ import { Loader2Icon, type LucideProps } from "lucide-react";
 
 import { cn } from "../lib/utils";
 
-const spinnerVariants = cva("animate-spin text-muted-foreground", {
+const spinnerVariants = cva("animate-spin text-muted-foreground motion-reduce:animate-pulse", {
   defaultVariants: {
     size: "default",
   },

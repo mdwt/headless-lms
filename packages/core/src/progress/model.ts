@@ -1,1 +1,1 @@
-export type { ProgressTargetType, ProgressRecord } from '../types/index.js';
+export type { ProgressTargetType, ProgressRecord, ProgressMedia } from '../types/index.js';

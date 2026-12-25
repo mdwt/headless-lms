@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -79,6 +80,7 @@ jobs:
           if [ -n "$(git status --porcelain -- packages/sdk/openapi.json packages/sdk/src/generated)" ]; then
             echo "packages/sdk/openapi.json or packages/sdk/src/generated is out of sync with the API."
             echo "Run: pnpm gen:sdk"
+            git diff -- packages/sdk/openapi.json packages/sdk/src/generated | head -n 400
             git status --porcelain -- packages/sdk/openapi.json packages/sdk/src/generated
             exit 1
           fi
