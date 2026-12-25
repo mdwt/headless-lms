@@ -4,7 +4,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { Container } from '../../app/container.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
-import { assetsRoutes } from './assets.js';
+import { assetsRoutes, CONFIRMS_PER_MINUTE, UPLOAD_REQUESTS_PER_MINUTE } from './assets.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { actorWith } from '@headless-lms/core/organizations';
 import { uploadTicketSchema } from '@headless-lms/core/schemas';
@@ -186,5 +186,57 @@ describe('POST /api/assets/:assetId/confirm', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: 'ast_1', status: 'processing' });
     expect(assets.confirm).toHaveBeenCalledWith('ast_1', JAMES);
+  });
+});
+
+describe('limits per member', () => {
+  async function limited() {
+    const limitedApp = Fastify();
+    limitedApp.setValidatorCompiler(validatorCompiler);
+    limitedApp.setSerializerCompiler(serializerCompiler);
+    limitedApp.setErrorHandler(errorHandler);
+    registerAuth(limitedApp, container);
+    limitedApp.addHook('onRequest', limitedApp.requireOrgSession);
+    await assetsRoutes(limitedApp, container);
+    await limitedApp.ready();
+    return limitedApp;
+  }
+
+  it(`answers 429 after ${UPLOAD_REQUESTS_PER_MINUTE} upload requests in a minute`, async () => {
+    const limitedApp = await limited();
+    assets.requestUpload.mockResolvedValue({
+      asset: ASSET,
+      protocol: 'put',
+      method: 'PUT',
+      uploadUrl: 'https://storage.test/put',
+      headers: {},
+      expiresInSeconds: 300,
+    });
+    for (let sent = 0; sent < UPLOAD_REQUESTS_PER_MINUTE; sent++) {
+      const res = await limitedApp.inject({ method: 'POST', url: '/api/assets', payload: UPLOAD });
+      expect(res.statusCode).toBe(201);
+    }
+
+    const refused = await limitedApp.inject({ method: 'POST', url: '/api/assets', payload: UPLOAD });
+
+    expect(refused.statusCode).toBe(429);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    expect(assets.requestUpload).toHaveBeenCalledTimes(UPLOAD_REQUESTS_PER_MINUTE);
+    await limitedApp.close();
+  });
+
+  it(`answers 429 after ${CONFIRMS_PER_MINUTE} confirms in a minute`, async () => {
+    const limitedApp = await limited();
+    assets.confirm.mockResolvedValue(ASSET);
+    for (let sent = 0; sent < CONFIRMS_PER_MINUTE; sent++) {
+      const res = await limitedApp.inject({ method: 'POST', url: '/api/assets/ast_1/confirm' });
+      expect(res.statusCode).toBe(200);
+    }
+
+    const refused = await limitedApp.inject({ method: 'POST', url: '/api/assets/ast_1/confirm' });
+
+    expect(refused.statusCode).toBe(429);
+    expect(assets.confirm).toHaveBeenCalledTimes(CONFIRMS_PER_MINUTE);
+    await limitedApp.close();
   });
 });

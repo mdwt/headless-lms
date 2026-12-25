@@ -58,11 +58,6 @@ export interface UploadMeta {
   asFile?: boolean;
 }
 
-/**
- * Step 1 of upload: register the asset and get the ticket that says how to send
- * its bytes. The client sends them straight to object storage or the video
- * host, then calls `confirmAssetAction`.
- */
 export async function requestUploadAction(meta: UploadMeta): Promise<UploadTicket | Refusal> {
   return refusableValue(async () => Assets.requestUpload(meta, await authHeaders()));
 }

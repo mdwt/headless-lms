@@ -1,7 +1,4 @@
 "use client";
-// Vidstack island for the video nodes. Emits media facts to the host's
-// MediaTracking context; plays a file or an HLS manifest. The resume
-// choreography lives in media-playback.ts, tested there.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { VideoOffIcon } from "lucide-react";
 import {

@@ -40,6 +40,7 @@ const waiting = (patch: Partial<Offer> = {}): Offer => ({
   ...patch,
 });
 const withdrawn = vi.fn();
+const dismissed = vi.fn();
 
 function Tray({ uploads, offers = [] }: { uploads: UploadItem[]; offers?: Offer[] }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -49,7 +50,7 @@ function Tray({ uploads, offers = [] }: { uploads: UploadItem[]; offers?: Offer[
       offers={offers}
       isCollapsed={isCollapsed}
       onCollapse={setIsCollapsed}
-      onDismiss={() => {}}
+      onDismiss={dismissed}
       onWithdraw={({ id }) => withdrawn(id)}
     />
   );
@@ -72,6 +73,7 @@ const line = () => document.querySelector('[role="status"]')!;
 
 beforeEach(() => {
   withdrawn.mockClear();
+  dismissed.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -128,6 +130,35 @@ describe("the state line of an upload", () => {
   it("can be dismissed by name once the bytes are sent", async () => {
     await show(upload(), upload({ id: "u1", name: "b.mp4", status: "confirming" }));
     expect(dismissals()).toEqual(["Dismiss b.mp4"]);
+  });
+});
+
+describe("stopping an upload", () => {
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].find(
+      (b) => (b.getAttribute("aria-label") ?? b.textContent) === label,
+    );
+  const click = (label: string) => act(async () => button(label)!.click());
+
+  it("is offered while the bytes are sent, and asks before it stops", async () => {
+    await show(upload());
+    expect(dismissals()).toEqual([]);
+
+    await click("Stop the upload of clip.mp4");
+    expect(dismissed).not.toHaveBeenCalled();
+
+    await click("Keep uploading");
+    expect(dismissed).not.toHaveBeenCalled();
+
+    await click("Stop the upload of clip.mp4");
+    await click("Stop upload");
+    expect(dismissed.mock.calls).toEqual([["u0"]]);
+  });
+
+  it("is not offered once the bytes are sent", async () => {
+    await show(upload({ status: "processing", percent: 40 }));
+    expect(button("Stop the upload of clip.mp4")).toBeUndefined();
+    expect(dismissals()).toEqual(["Dismiss clip.mp4"]);
   });
 });
 

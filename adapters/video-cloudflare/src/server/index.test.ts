@@ -464,6 +464,70 @@ describe("a request that cannot be used", () => {
   });
 });
 
+describe("check", () => {
+  const keys = (...ids: string[]) =>
+    envelope(ids.map((id) => ({ id, key_id: `${id}-uid`, created: "2026-01-01T00:00:00Z" })));
+
+  it("passes when the account lists the signing key", async () => {
+    const { host, requests } = hostAnswering(() => keys("key_0", "key_1"));
+
+    await expect(host.check()).resolves.toEqual({ unchecked: [] });
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `GET ${STREAM}/keys`,
+    ]);
+    expect(requests[0]!.headers.get("authorization")).toBe("Bearer token_1");
+  });
+
+  it("fails when the account has no signing key with the configured id", async () => {
+    const { host } = hostAnswering(() => keys("key_0"));
+
+    await expect(host.check()).rejects.toThrow(
+      "Cloudflare Stream has no signing key with the id key_1, so every playback link would be refused. Set CLOUDFLARE_STREAM_SIGNING_KEY_ID to the id of a key of the account.",
+    );
+  });
+
+  it.each([400, 401, 403])("fails when the key list answers %d", async (status) => {
+    const { host } = hostAnswering(() => refusal(status, "Authentication error"));
+
+    await expect(host.check()).rejects.toThrow(
+      `Cloudflare Stream answered ${status} to a list of the account's signing keys, so the account id or the API token is wrong: Authentication error`,
+    );
+  });
+
+  it("asks again after a server error and passes on the answer", async () => {
+    const answers = [refusal(502), keys("key_1")];
+    const { host, requests } = hostAnswering(() => answers.shift()!);
+
+    await expect(host.check()).resolves.toEqual({ unchecked: [] });
+
+    expect(requests).toHaveLength(2);
+  });
+
+  it("passes with what it could not check when Cloudflare does not answer", async () => {
+    const { host, requests } = hostAnswering(() => {
+      throw new TypeError("fetch failed");
+    });
+
+    await expect(host.check()).resolves.toEqual({
+      unchecked: [
+        "Cloudflare Stream could not be asked whether the account, API token and signing key work: fetch failed",
+      ],
+    });
+    expect(requests).toHaveLength(3);
+  });
+
+  it("passes with what it could not check when Cloudflare keeps answering 503", async () => {
+    const { host } = hostAnswering(() => refusal(503));
+
+    await expect(host.check()).resolves.toEqual({
+      unchecked: [
+        "Cloudflare Stream could not be asked whether the account, API token and signing key work: it answered 503",
+      ],
+    });
+  });
+});
+
 describe("the API token", () => {
   it.each([
     "secret\n_token",

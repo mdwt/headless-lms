@@ -3,6 +3,7 @@ import {
   InvalidVideoNotificationError,
   type HostedVideo,
   type VideoHost,
+  type VideoHostCheck,
   type VideoNotification,
   type VideoNotificationRequest,
   type VideoPlayback,
@@ -63,6 +64,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const USAGE_DEADLINE_MS = 10 * 60_000;
 const RETRY_WAIT_MS = 1000;
 const MAX_RETRY_WAIT_MS = 5000;
+const CHECK_TRIES = 3;
 
 const ASSET_EVENTS = new Set(["video.asset.ready", "video.asset.errored", "video.asset.deleted"]);
 
@@ -117,6 +119,62 @@ export class MuxVideoHost implements VideoHost {
     const secret = config.webhookSecret;
     if (secret) {
       this.notification = async (request) => this.readNotification(secret, request);
+    }
+  }
+
+  async check(): Promise<VideoHostCheck> {
+    const assets = await this.probe("list one asset", "/video/v1/assets?limit=1");
+    if (typeof assets === "string") {
+      return { unchecked: [`Mux could not be asked whether the access token works: ${assets}`] };
+    }
+    if (assets.status !== 200) {
+      throw new Error(
+        `Mux answered ${assets.status} to a list of the assets, so the access token is wrong: ${errorText(assets.text)}`,
+      );
+    }
+    const id = encodeURIComponent(this.signingKeyId);
+    const key = await this.probe("read the signing key", `/system/v1/signing-keys/${id}`);
+    if (typeof key === "string") {
+      return { unchecked: [`Mux could not be asked whether the signing key exists: ${key}`] };
+    }
+    if (key.status === 401 || key.status === 403) {
+      return {
+        unchecked: [
+          `Mux answered ${key.status} to a read of the signing key ${this.signingKeyId}: the access token has no System read permission, so whether the key exists was not checked`,
+        ],
+      };
+    }
+    if (key.status !== 200) {
+      throw new Error(
+        `Mux answered ${key.status} to a read of the signing key ${this.signingKeyId}, so every playback link would be refused. Set MUX_SIGNING_KEY_ID to the id of a signing key of the environment: ${errorText(key.text)}`,
+      );
+    }
+    return { unchecked: [] };
+  }
+
+  private async probe(
+    operation: string,
+    path: string,
+  ): Promise<{ status: number; text: string } | string> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const { response, text } = await this.send(operation, `${this.baseUrl}${path}`, {
+          method: "GET",
+          headers: { Authorization: this.authorization },
+        });
+        const { status } = response;
+        if (status !== 429 && status < 500) {
+          return { status, text };
+        }
+        if (attempt === CHECK_TRIES) {
+          return `it answered ${status}`;
+        }
+      } catch (error) {
+        if (attempt === CHECK_TRIES) {
+          return messageOf(error);
+        }
+      }
+      await this.sleep(RETRY_WAIT_MS);
     }
   }
 

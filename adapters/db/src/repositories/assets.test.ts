@@ -470,6 +470,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
           storedSeconds: 780.5,
           storedBytes: 1503238553,
           provider: { deliveredSeconds: 600, storedSeconds: 0, storedBytes: null },
+          providerRead: true,
           ...over,
         };
       }
@@ -536,6 +537,7 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
             host,
             day,
             provider: { deliveredSeconds, storedSeconds: 60, storedBytes: 9 },
+            providerRead: true,
           });
 
         await save("2026-12-21", 600);
@@ -687,6 +689,49 @@ describe.skipIf(!url)("DrizzleAssetsRepository on Postgres", () => {
         expect(await repo.insertUsageReport({ ...first, day: "2026-12-24" })).toBe(true);
         expect(await repo.insertUsageReport({ ...first, host: prefixId("mux") })).toBe(true);
         expect(await saved(first.host)).toEqual([row, { ...row, day: "2026-12-24" }]);
+      });
+
+      it("a report whose provider figures were not read is listed until they are filled in", async () => {
+        const unread = report({
+          provider: { deliveredSeconds: null, storedSeconds: null, storedBytes: null },
+          providerRead: false,
+        });
+        await repo.insertUsageReport(unread);
+        await repo.insertUsageReport(report({ host: unread.host, day: "2026-12-22" }));
+
+        expect(await repo.unreadUsage(unread.host, "2026-12-23")).toEqual([unread]);
+        expect(await repo.unreadUsage(unread.host, "2026-12-22")).toEqual([]);
+
+        const filled = {
+          ...unread,
+          provider: { deliveredSeconds: 600, storedSeconds: 0, storedBytes: null },
+          providerRead: true,
+        };
+        expect(await repo.markUsageRead(filled)).toBe(true);
+        expect(await repo.markUsageRead(filled)).toBe(false);
+
+        expect(await repo.unreadUsage(unread.host, "2026-12-23")).toEqual([]);
+        expect((await saved(unread.host)).at(-1)).toMatchObject({
+          day: "2026-12-23",
+          videos: 1,
+          provider_delivered_seconds: 600,
+          provider_stored_seconds: 0,
+        });
+      });
+
+      it("names the first day and the days reported on one host", async () => {
+        const host = prefixId("bunny");
+        expect(await repo.firstUsageDay(host)).toBeNull();
+
+        await repo.insertUsageReport(report({ host, day: "2026-12-20" }));
+        await repo.insertUsageReport(report({ host, day: "2026-12-22" }));
+
+        expect(await repo.firstUsageDay(host)).toBe("2026-12-20");
+        expect(await repo.reportedUsageDays(host, "2026-12-21")).toEqual(["2026-12-22"]);
+        expect(await repo.reportedUsageDays(host, "2026-12-20")).toEqual([
+          "2026-12-20",
+          "2026-12-22",
+        ]);
       });
 
       it("usage reports go when the organization is deleted", async () => {

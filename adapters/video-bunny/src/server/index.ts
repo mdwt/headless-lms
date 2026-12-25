@@ -1,8 +1,9 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   InvalidVideoNotificationError,
   type HostedVideo,
   type VideoHost,
+  type VideoHostCheck,
   type VideoNotification,
   type VideoNotificationRequest,
   type VideoPlayback,
@@ -22,6 +23,7 @@ export interface BunnyStreamConfig {
   uploadExpirySeconds?: number;
   webhookKey?: string;
   apiBaseUrl?: string;
+  cdnBaseUrl?: string;
 }
 
 export interface BunnyStreamDeps {
@@ -105,6 +107,7 @@ const RETRY_WAIT_MS = 1000;
 const REFUSAL_TEXT_WAIT_MS = 1000;
 const FAILED_READS_LIMIT = 10;
 const ERROR_LEVEL = 3;
+const CHECK_TRIES = 3;
 
 class ReadStopped extends Error {}
 
@@ -173,6 +176,7 @@ export class BunnyStreamVideoHost implements VideoHost {
 
   private readonly config: BunnyStreamConfig;
   private readonly apiBaseUrl: string;
+  private readonly cdnBaseUrl: string;
   private readonly uploadExpirySeconds: number;
   private readonly fetch: typeof fetch;
   private readonly now: () => Date;
@@ -195,6 +199,10 @@ export class BunnyStreamVideoHost implements VideoHost {
     }
     this.config = config;
     this.apiBaseUrl = (config.apiBaseUrl ?? "https://video.bunnycdn.com").replace(/\/+$/, "");
+    this.cdnBaseUrl = (config.cdnBaseUrl ?? `https://${config.cdnHostname}`).replace(/\/+$/, "");
+    if (!/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(this.cdnBaseUrl)) {
+      throw new Error("Bunny Stream cdnBaseUrl must be an http or https address with no query");
+    }
     this.uploadExpirySeconds = config.uploadExpirySeconds ?? 86400;
     if (!Number.isInteger(this.uploadExpirySeconds) || this.uploadExpirySeconds < 1) {
       throw new Error("Bunny Stream uploadExpirySeconds must be a positive integer");
@@ -208,6 +216,44 @@ export class BunnyStreamVideoHost implements VideoHost {
     if (webhookKey) {
       this.notification = async (request) => this.readNotification(request, webhookKey);
     }
+  }
+
+  async check(): Promise<VideoHostCheck> {
+    const unchecked: string[] = [];
+    const library = await this.libraryAnswer();
+    if (typeof library === "string") {
+      unchecked.push(library);
+    } else if (!library.ok) {
+      throw new Error(
+        `Bunny Stream answered ${library.status} to a list of the library's videos, so the library id or the API key is wrong${reasonIn(library.text) && `: ${reasonIn(library.text)}`}`,
+      );
+    }
+    const { cdnHostname } = this.config;
+    const guid = randomUUID();
+    const open = await this.cdnStatus(`${this.cdnBaseUrl}/${guid}/playlist.m3u8`);
+    if (open === null || open >= 500) {
+      unchecked.push(
+        `Bunny Stream's pull zone ${cdnHostname} could not be asked whether it requires token authentication${open === null ? "" : `: it answered ${open}`}`,
+      );
+      return { unchecked };
+    }
+    if (open !== 403) {
+      throw new Error(
+        `Bunny Stream's pull zone ${cdnHostname} answered ${open} to a link with no token, so anyone with a video's link can play it. Turn on token authentication for the library's pull zone.`,
+      );
+    }
+    const { url } = await this.playback(guid, { expiresInSeconds: 60 });
+    const signed = await this.cdnStatus(url);
+    if (signed === null || signed >= 500) {
+      unchecked.push(
+        `Bunny Stream's pull zone ${cdnHostname} could not be asked whether the token key signs links it accepts${signed === null ? "" : `: it answered ${signed}`}`,
+      );
+    } else if (signed === 403) {
+      unchecked.push(
+        `Bunny Stream's pull zone ${cdnHostname} refused a signed link to a file that does not exist with 403, which can mean that BUNNY_STREAM_TOKEN_KEY is not the pull zone's token authentication key`,
+      );
+    }
+    return { unchecked };
   }
 
   async createUpload(input: VideoUploadInput): Promise<VideoUploadPlan> {
@@ -258,7 +304,7 @@ export class BunnyStreamVideoHost implements VideoHost {
     const token = signPath(this.config.tokenKey, directory, expires);
     const query = `bcdn_token=${token}&expires=${expires}&token_path=${encodeURIComponent(directory)}`;
     return {
-      url: `https://${this.config.cdnHostname}/${query}${directory}playlist.m3u8`,
+      url: `${this.cdnBaseUrl}/${query}${directory}playlist.m3u8`,
       delivery: "hls",
     };
   }
@@ -679,6 +725,46 @@ export class BunnyStreamVideoHost implements VideoHost {
         RETRY_WAIT_MS,
         { cause },
       );
+    }
+  }
+
+  private async libraryAnswer(): Promise<Answer | string> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const answer = await this.request(
+          "list the library's videos",
+          "GET",
+          "/videos?page=1&itemsPerPage=1",
+        );
+        if ((answer.status !== 429 && answer.status < 500) || attempt === CHECK_TRIES) {
+          return answer.status === 429 || answer.status >= 500
+            ? `Bunny Stream could not be asked whether the library id and API key work: it answered ${answer.status}`
+            : answer;
+        }
+      } catch (error) {
+        if (attempt === CHECK_TRIES) {
+          return `Bunny Stream could not be asked whether the library id and API key work: ${messageOf(error)}`;
+        }
+      }
+      await this.sleep(RETRY_WAIT_MS);
+    }
+  }
+
+  private async cdnStatus(url: string): Promise<number | null> {
+    for (let attempt = 1; ; attempt += 1) {
+      const signal = AbortSignal.timeout(this.requestTimeoutMs);
+      try {
+        const response = await this.fetch(url, { method: "GET", signal });
+        await response.body?.cancel();
+        if (response.status < 500 || attempt === CHECK_TRIES) {
+          return response.status;
+        }
+      } catch {
+        if (attempt === CHECK_TRIES) {
+          return null;
+        }
+      }
+      await this.sleep(RETRY_WAIT_MS);
     }
   }
 
