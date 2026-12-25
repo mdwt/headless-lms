@@ -1,5 +1,13 @@
 # @headless-lms/adapter-auth
 
+## 0.6.14
+
+### Patch Changes
+
+- Updated dependencies [[`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1)]:
+  - @headless-lms/core@0.22.0
+  - @headless-lms/adapter-db@0.16.1
+
 ## 0.6.13
 
 ### Patch Changes
