@@ -12,7 +12,7 @@ A third-party workflow adapter must implement `Scheduler` as well as `Automation
 
 ## Constraints
 
-- The API (`apps/api`) does not start while `HATCHET_CLIENT_TOKEN` is empty, or when Hatchet refuses the worker's registration.
+- The API (`apps/api`) uses Hatchet unless `WORKFLOW_ADAPTER` is `cloudflare`. On Hatchet it does not start while `HATCHET_CLIENT_TOKEN` is empty, or when Hatchet refuses the worker's registration.
 - Give each deployment its own Hatchet tenant, and so its own token. A deployment deletes the schedules in its tenant that are not its own.
 - The Hatchet client connects with TLS unless `HATCHET_CLIENT_TLS_STRATEGY` is `none`, which the Hatchet of the repository's Docker Compose file needs.
 - The worker runs inside the API process. There is no other process to deploy.

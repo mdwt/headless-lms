@@ -1,9 +1,19 @@
 ---
 title: Cloudflare Workflows
-description: Run automations, webhook deliveries, notification deliveries and scheduled jobs on Cloudflare Workflows, with no Hatchet server.
+metaTitle: Run LMS automations on Cloudflare Workflows
+description: Run Headless LMS automations, webhook deliveries, notification deliveries and scheduled jobs on Cloudflare Workflows, with one Worker and no Hatchet server.
 ---
 
 `@headless-lms/adapter-workflow-cloudflare` implements the `AutomationEngine` and `Scheduler` ports with [Cloudflare Workflows](https://developers.cloudflare.com/workflows/). It does the same work as the [Hatchet adapter](/docs/adapters/workflows/hatchet) and needs no server of its own, only a Worker in your Cloudflare account.
+
+## Constraints
+
+- The Worker calls the API, so the API needs a public address. For local development, `wrangler dev` runs the Worker beside the API.
+- `WORKFLOW_ADAPTER` is `cloudflare`. The API then ignores `HATCHET_CLIENT_TOKEN`.
+- `CLOUDFLARE_WORKFLOWS_SECRET` on the API and `WORKFLOWS_SECRET` on the Worker hold the same value, at least 32 characters.
+- `API_URL` in the Worker's `wrangler.jsonc` is the address of the API.
+- The Worker needs the Cron Trigger `* * * * *`. Without it no schedule and no recurring job fires.
+- A run's event and actions fit in 1 MiB together.
 
 ## Differences from Hatchet
 
