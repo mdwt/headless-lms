@@ -1,0 +1,285 @@
+---
+title: AWS
+metaTitle: Self-host LMS files and videos on AWS
+description: "Run Headless LMS file storage and course videos on AWS: an S3 bucket, a MediaConvert role, a CloudFront token function and the variables that connect them."
+---
+
+This guide sets up AWS for the files and the course videos of an installation: [Amazon S3](https://aws.amazon.com/s3/) stores the files, [AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/) encodes the videos, and [CloudFront](https://aws.amazon.com/cloudfront/) serves the streams. The API itself runs anywhere Node and Postgres run.
+
+It is the setup in order, with the AWS CLI. How each adapter behaves, its limits and its errors are on [Amazon S3](/docs/adapters/storage/s3) and [AWS MediaConvert](/docs/video-hosting/mediaconvert). For files alone, follow steps 1 to 3 and leave out the MediaConvert statements and variables: videos then play from the bucket as they were uploaded.
+
+## Constraints
+
+- The bucket is an AWS S3 bucket. MediaConvert does not read another S3-compatible store.
+- The bucket, the MediaConvert jobs and `AWS_MEDIACONVERT_REGION` share one region.
+- `STORAGE_ADAPTER` is `s3`. With the MinIO adapter the server does not start when MediaConvert is configured.
+- Leave `STORAGE_ENDPOINT` unset.
+- The API and CloudFront hold the same token secret, at least 32 random bytes.
+- One upload is at most 5 GiB, in one PUT that cannot be resumed.
+
+## Create the resources
+
+Set these first. The commands below use them:
+
+```bash
+export AWS_REGION=eu-west-1
+export BUCKET=your-bucket
+export ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+```
+
+### 1. The bucket
+
+```bash
+aws s3api create-bucket --bucket "$BUCKET" --region "$AWS_REGION" \
+  --create-bucket-configuration LocationConstraint="$AWS_REGION"
+```
+
+In `us-east-1`, leave `--create-bucket-configuration` out.
+
+Everything in the bucket is private except `public/`, which holds profile photos, thumbnails and covers. Let anyone read that prefix and nothing else:
+
+```bash
+aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false
+
+cat > bucket-policy.json <<JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::$BUCKET/public/*"
+    }
+  ]
+}
+JSON
+aws s3api put-bucket-policy --bucket "$BUCKET" --policy file://bucket-policy.json
+```
+
+The Block Public Access settings of the account have to allow this too.
+
+### 2. Browser access to the bucket
+
+Browsers upload straight to the bucket. List the origin of each app that uploads or reads files:
+
+```bash
+cat > cors.json <<'JSON'
+{
+  "CORSRules": [
+    {
+      "AllowedOrigins": ["https://admin.example.com", "https://learn.example.com"],
+      "AllowedMethods": ["PUT", "GET"],
+      "AllowedHeaders": ["Content-Type"],
+      "MaxAgeSeconds": 3000
+    }
+  ]
+}
+JSON
+aws s3api put-bucket-cors --bucket "$BUCKET" --cors-configuration file://cors.json
+```
+
+### 3. The permissions of the API
+
+Attach this policy to the role or the user the API runs as. The first two statements are for storage, the last two for MediaConvert:
+
+```bash
+cat > api-policy.json <<JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::$BUCKET/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::$BUCKET"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "mediaconvert:CreateJob",
+        "mediaconvert:GetJob",
+        "mediaconvert:CancelJob",
+        "mediaconvert:ListJobs",
+        "mediaconvert:GetJobTemplate",
+        "mediaconvert:Probe"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::$ACCOUNT:role/headless-lms-mediaconvert",
+      "Condition": {
+        "StringEquals": { "iam:PassedToService": "mediaconvert.amazonaws.com" }
+      }
+    }
+  ]
+}
+JSON
+aws iam put-role-policy --role-name <api-role> \
+  --policy-name headless-lms --policy-document file://api-policy.json
+```
+
+For an IAM user, use `aws iam put-user-policy --user-name <api-user>` with the same policy, and set the user's keys as `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY`.
+
+### 4. The MediaConvert role
+
+MediaConvert assumes this role to read the originals and write the streams:
+
+```bash
+cat > trust.json <<'JSON'
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "Service": "mediaconvert.amazonaws.com" },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+JSON
+aws iam create-role --role-name headless-lms-mediaconvert \
+  --assume-role-policy-document file://trust.json
+
+cat > role-policy.json <<JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::$BUCKET/org/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::$BUCKET"
+    }
+  ]
+}
+JSON
+aws iam put-role-policy --role-name headless-lms-mediaconvert \
+  --policy-name headless-lms-video --policy-document file://role-policy.json
+```
+
+### 5. The token function
+
+A CloudFront function checks the token in every playback link. It reads the secret from a KeyValueStore:
+
+```bash
+export AWS_MEDIACONVERT_TOKEN_SECRET=$(openssl rand -base64 48)
+
+KVS_ARN=$(aws cloudfront create-key-value-store --name headless-lms-video \
+  --query KeyValueStore.ARN --output text)
+```
+
+Wait until the store's status is `READY`, which `aws cloudfront describe-key-value-store --name headless-lms-video` shows. Then add the secret:
+
+```bash
+aws cloudfront-keyvaluestore put-key --kvs-arn "$KVS_ARN" \
+  --key video-token-secret --value "$AWS_MEDIACONVERT_TOKEN_SECRET" \
+  --if-match "$(aws cloudfront-keyvaluestore describe-key-value-store \
+    --kvs-arn "$KVS_ARN" --query ETag --output text)"
+```
+
+Create the function from the file in the adapter package, and publish it. Run this in your installation's project. In the repository, skip the install and use `adapters/video-mediaconvert/cloudfront/viewer-request.js`:
+
+```bash
+pnpm add @headless-lms/adapter-video-mediaconvert
+
+ETAG=$(aws cloudfront create-function --name headless-lms-video-token \
+  --function-config "{\"Comment\":\"Headless LMS video token\",\"Runtime\":\"cloudfront-js-2.0\",\"KeyValueStoreAssociations\":{\"Quantity\":1,\"Items\":[{\"KeyValueStoreARN\":\"$KVS_ARN\"}]}}" \
+  --function-code fileb://node_modules/@headless-lms/adapter-video-mediaconvert/cloudfront/viewer-request.js \
+  --query ETag --output text)
+
+aws cloudfront publish-function --name headless-lms-video-token --if-match "$ETAG"
+```
+
+### 6. The distribution
+
+Create a CloudFront distribution with the bucket as its origin, as in [steps 6 and 7 of the MediaConvert setup](/docs/video-hosting/mediaconvert#set-up-the-provider). In short:
+
+1. Origin access control on the origin.
+2. The function `headless-lms-video-token` on the **viewer request** event of the default behavior and of a `/v/*` behavior. Without it on the default behavior, anyone can watch every video.
+3. On `/v/*`, the managed cache policy `CachingOptimized` and a response headers policy with CORS on for the origins of your apps.
+
+Then let the distribution read the bucket. Add this statement to `bucket-policy.json`, keep the one for `public/*`, and run `put-bucket-policy` again:
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": { "Service": "cloudfront.amazonaws.com" },
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::your-bucket/*",
+  "Condition": {
+    "StringEquals": {
+      "AWS:SourceArn": "arn:aws:cloudfront::<account>:distribution/<distribution-id>"
+    }
+  }
+}
+```
+
+To serve the other private files through CloudFront too, use one distribution for both and follow [Serving through CloudFront](/docs/adapters/storage/s3#serving-through-cloudfront). Its default behavior then has a key group in place of the function.
+
+## Environment variables
+
+```bash title=".env"
+STORAGE_ADAPTER=s3
+STORAGE_REGION=eu-west-1
+STORAGE_BUCKET=your-bucket
+STORAGE_PUBLIC_URL=https://your-bucket.s3.eu-west-1.amazonaws.com
+
+VIDEO_HOST=mediaconvert
+AWS_MEDIACONVERT_REGION=eu-west-1
+AWS_MEDIACONVERT_ROLE_ARN=arn:aws:iam::<account>:role/headless-lms-mediaconvert
+AWS_MEDIACONVERT_CDN_URL=https://<distribution-domain>/v
+AWS_MEDIACONVERT_TOKEN_SECRET=<the secret from step 5>
+```
+
+| Variable                        | Required | Value                                                                                        |
+| ------------------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `STORAGE_ADAPTER`               | yes      | `s3`.                                                                                        |
+| `STORAGE_REGION`                | yes      | The bucket's region.                                                                         |
+| `STORAGE_BUCKET`                | yes      | The bucket.                                                                                  |
+| `STORAGE_PUBLIC_URL`            | yes      | The origin that serves `public/*`. Not needed when the storage CloudFront variables are set. |
+| `STORAGE_ACCESS_KEY`            | no       | The key of an IAM user. Set both keys or neither. Neither means the AWS credential chain.    |
+| `STORAGE_SECRET_KEY`            | no       | The secret of that key.                                                                      |
+| `VIDEO_HOST`                    | no       | `mediaconvert`. Required when another video provider is configured too.                      |
+| `AWS_MEDIACONVERT_REGION`       | yes      | The bucket's region.                                                                         |
+| `AWS_MEDIACONVERT_ROLE_ARN`     | yes      | The role from step 4.                                                                        |
+| `AWS_MEDIACONVERT_CDN_URL`      | yes      | The distribution's domain, or your alias, followed by `/v`.                                  |
+| `AWS_MEDIACONVERT_TOKEN_SECRET` | yes      | The secret from step 5.                                                                      |
+
+The API calls S3 and MediaConvert with the same credentials. The optional variables are on [Amazon S3](/docs/adapters/storage/s3#environment-variables) and [AWS MediaConvert](/docs/video-hosting/mediaconvert#configure-the-server). An installation of your own wires both adapters in `main.ts`: see [Your own installation](/docs/video-hosting/mediaconvert#your-own-installation).
+
+## Verify
+
+1. Check the bucket's rules and the function:
+
+```bash
+aws s3api get-bucket-cors --bucket "$BUCKET"
+aws s3api get-bucket-policy --bucket "$BUCKET" --query Policy --output text
+aws cloudfront describe-function --name headless-lms-video-token --stage LIVE \
+  --query FunctionSummary.Status
+```
+
+2. Start the API. At startup it calls `mediaconvert:ListJobs` and looks in the bucket for an object that does not exist, and it stops with the missing permission when one of them is refused.
+
+3. Check that it answers:
+
+```bash
+curl -sS http://localhost:8000/health
+```
+
+The response is `{"status":"ok"}`.
+
+4. Upload a short video and play it, as in [Verify](/docs/video-hosting/mediaconvert#verify) on the MediaConvert page. That includes the check that a video does not play without its token.
+
+When a video stays waiting after its upload, see [When a video stays waiting](/docs/video-hosting/mediaconvert#when-a-video-stays-waiting).

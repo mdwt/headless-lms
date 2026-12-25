@@ -1,6 +1,7 @@
 ---
 title: Storage host
-description: The default video host, which keeps videos as files in object storage.
+metaTitle: Keep LMS course videos in S3 or MinIO
+description: The default video host of Headless LMS keeps each course video as a file in S3, MinIO or another S3-compatible store, with no encoding and signed links.
 ---
 
 `StorageVideoHost`, id `storage`, is the default [video host](/docs/video-hosting). It keeps each video as a file in the deployment's object storage, such as [MinIO](/docs/adapters/storage/minio) or [S3](/docs/adapters/storage/s3). The reference API (`apps/api`) chooses between the two with `STORAGE_ADAPTER`: `minio`, the default, or `s3`.

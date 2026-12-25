@@ -31,7 +31,18 @@
     "url": "git+https://github.com/mdwt/headless-lms.git",
     "directory": "adapters/video-mediaconvert"
   },
-  "homepage": "https://github.com/mdwt/headless-lms#readme",
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "video-hosting",
+    "aws",
+    "mediaconvert",
+    "cloudfront",
+    "s3",
+    "hls"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting/mediaconvert",
   "bugs": {
     "url": "https://github.com/mdwt/headless-lms/issues"
   },

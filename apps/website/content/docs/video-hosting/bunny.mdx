@@ -1,9 +1,19 @@
 ---
 title: Bunny Stream
-description: Upload, encode and play course videos on Bunny Stream.
+metaTitle: Host LMS course videos on Bunny Stream
+description: "Set up Bunny Stream as the video host of Headless LMS: library, pull zone token key, environment variables, webhook, browser uploads and signed HLS playback."
 ---
 
 [Bunny Stream](https://bunny.net/stream/), host id `bunny`, is a [video host](/docs/video-hosting) that takes each upload straight from the browser, encodes it and serves it from your library's pull zone. One package holds both sides: the server uses `@headless-lms/adapter-video-bunny/server`, and a frontend uploads with `@headless-lms/adapter-video-bunny/client`.
+
+## Constraints
+
+- Set all four required variables, or none. With only some of them the server does not start.
+- `BUNNY_STREAM_TOKEN_KEY` is the URL Token Authentication Key of the pull zone. The embed token key of the library does not sign these links.
+- `BUNNY_STREAM_CDN_HOSTNAME` is a bare host name, with no scheme and no slash.
+- Token authentication on the pull zone has to be on, and **Keep original files**, **MP4 Fallback** and **Early-Play** have to be off. Otherwise videos can be watched without a link or downloaded.
+- A frontend uploads with the `/client` entry of this package. The admin app in the repository uploads to Cloudflare Stream until you [change its package](#the-admin-app-in-the-repository).
+- Keep the variables for as long as a video remains on Bunny Stream.
 
 ## How it works
 
@@ -29,6 +39,16 @@ Each organization's videos sit in a collection named for the organization id, an
 | `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                          |
 | `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications.        |
 | `BUNNY_STREAM_API_URL`       | No       | The API address, which browsers also send uploads to. Default `https://video.bunnycdn.com`. |
+
+The variables of a deployment on Bunny Stream, without the optional ones:
+
+```bash title=".env"
+VIDEO_HOST=bunny
+BUNNY_STREAM_LIBRARY_ID=<library id>
+BUNNY_STREAM_API_KEY=<library api key>
+BUNNY_STREAM_CDN_HOSTNAME=vz-abc123.b-cdn.net
+BUNNY_STREAM_TOKEN_KEY=<pull zone token key>
+```
 
 Set `VIDEO_HOST=bunny` to send new videos here. You can leave it unset when this is the only provider configured. Setting some of the required variables and not others stops the server at startup. So does a CDN hostname with a scheme, a slash or a space in it, an upload expiry that is not a positive whole number, and an API key that holds whitespace, a control character or a character outside ASCII. The error names the variable.
 
@@ -159,6 +179,54 @@ One module imports the package. In these files under `apps/admin`, replace `@hea
 | `src/app/(dashboard)/media/upload-to-storage.test.ts` | The `/client` entry that `vi.mock` replaces.                                                                                                                |
 
 Then run `pnpm install` and build the app again.
+
+## Verify
+
+The commands use an [API key](/docs/api-keys) whose role has `media:read`, `media:write` and `media:delete`.
+
+1. Start the API. When a required variable is missing or malformed it does not start, and the error names the variable.
+
+2. Register a video, which creates an asset and sends no file:
+
+   ```bash
+   export LMS_API_URL=http://localhost:8000
+   export LMS_API_KEY=hlms_...
+
+   curl -sS -X POST "$LMS_API_URL/api/assets" \
+     -H "x-api-key: $LMS_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
+   ```
+
+   The answer holds `"protocol":"tus"` and `"create":true`, and its `asset` has `"host":"bunny"`. With `"host":"storage"`, `VIDEO_HOST` is `storage` or the provider's variables did not reach the API. A 503 means that Bunny refused the request or did not answer: the API's log has a `video upload not created` line with the reason in `error`.
+
+3. Delete that asset, with the `id` from the answer. The status is 204:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
+     -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+4. Upload a short video with your frontend. Read the asset until its `status` is `ready`:
+
+   ```bash
+   curl -sS -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+   ```
+
+   `delivery` is `hls` and `url` is the signed playback link. On `failed`, `failureReason` says why.
+
+5. Request the playlist at that `url`. The first line is `#EXTM3U`:
+
+   ```bash
+   curl -sS "<url>" | head -n 1
+   ```
+
+6. Request the same playlist without a token. It must print 403. With 200, token authentication is off and anyone with a video's guid can watch it:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' \
+     "https://$BUNNY_STREAM_CDN_HOSTNAME/<guid>/playlist.m3u8"
+   ```
 
 ## Limits
 

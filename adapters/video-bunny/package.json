@@ -31,7 +31,18 @@
     "url": "git+https://github.com/mdwt/headless-lms.git",
     "directory": "adapters/video-bunny"
   },
-  "homepage": "https://github.com/mdwt/headless-lms#readme",
+  "keywords": [
+    "headless-lms",
+    "lms",
+    "video",
+    "video-hosting",
+    "bunny",
+    "bunny-stream",
+    "hls",
+    "tus",
+    "upload"
+  ],
+  "homepage": "https://headless-lms.dev/docs/video-hosting/bunny",
   "bugs": {
     "url": "https://github.com/mdwt/headless-lms/issues"
   },
