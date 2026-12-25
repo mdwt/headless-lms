@@ -1,0 +1,145 @@
+---
+title: Cloudflare
+metaTitle: Self-host an LMS with Cloudflare services
+description: "Run Headless LMS on Cloudflare services: R2 for files, Stream for course videos and Workflows for automations, with every variable, command and check."
+---
+
+This guide sets up one Cloudflare account for an installation: [R2](https://developers.cloudflare.com/r2/) stores the files, [Stream](https://developers.cloudflare.com/stream/) hosts the course videos, and [Workflows](https://developers.cloudflare.com/workflows/) runs automations, webhook deliveries and scheduled jobs. The API is a Node server and needs Postgres. It runs wherever you host it.
+
+Each part works without the others, so follow the steps for the ones you want. How each adapter behaves, its limits and its errors are on [Amazon S3](/docs/adapters/storage/s3), [Cloudflare Stream](/docs/video-hosting/cloudflare) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare).
+
+## Constraints
+
+- R2 needs the S3 adapter, `STORAGE_ADAPTER=s3`. The MinIO adapter sets a bucket policy, which R2 does not support.
+- Public access to an R2 bucket covers the whole bucket. A WAF rule on its custom domain has to refuse everything outside `/public/`, and the `r2.dev` address has to stay off.
+- AWS MediaConvert does not work with files in R2.
+- Workflows calls the API, so the API needs a public `https` address.
+- `CLOUDFLARE_WORKFLOWS_SECRET` on the API and `WORKFLOWS_SECRET` on the Worker hold the same value, at least 32 characters.
+- Cloudflare allows one Stream webhook per account, so two deployments with notifications need two accounts.
+
+## Create the resources
+
+The commands use [Wrangler](https://developers.cloudflare.com/workers/wrangler/). Sign in with `npx wrangler login`, or set `CLOUDFLARE_API_TOKEN` where no browser is available.
+
+```bash
+export CLOUDFLARE_ACCOUNT_ID=<account id>
+export BUCKET=your-bucket
+```
+
+### 1. Files on R2
+
+Create the bucket, and let browsers upload to it from the origin of each app that uploads or reads files:
+
+```bash
+npx wrangler r2 bucket create "$BUCKET"
+
+cat > cors.json <<'JSON'
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://admin.example.com", "https://learn.example.com"],
+        "methods": ["PUT", "GET"],
+        "headers": ["Content-Type"]
+      },
+      "maxAgeSeconds": 3000
+    }
+  ]
+}
+JSON
+npx wrangler r2 bucket cors set "$BUCKET" --file cors.json
+```
+
+Everything in the bucket is private except `public/`, which holds profile photos, thumbnails and covers. Serve that prefix from a domain in your Cloudflare account:
+
+1. Before you connect the domain, create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) in its zone with the action **Block** and this expression:
+
+   ```txt
+   (http.host eq "files.example.com" and not starts_with(http.request.uri.path, "/public/"))
+   ```
+
+2. Connect the domain, and keep the `r2.dev` address off:
+
+   ```bash
+   npx wrangler r2 bucket domain add "$BUCKET" --domain files.example.com --zone-id <zone id>
+   npx wrangler r2 bucket dev-url disable "$BUCKET"
+   ```
+
+3. In the dashboard, under **R2**, **Manage API tokens**, create a token with **Object Read & Write** for this bucket. Its Access Key ID and Secret Access Key are `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY`.
+
+### 2. Course videos on Stream
+
+1. Turn on Stream for the account and buy storage minutes.
+2. Create an account API token with **Stream: Edit** and **Account Analytics: Read**.
+3. Create the signing key, once. Cloudflare never shows it again:
+
+   ```bash
+   curl -X POST -H "Authorization: Bearer $CLOUDFLARE_STREAM_API_TOKEN" \
+     "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/stream/keys"
+   ```
+
+   `result.id` is `CLOUDFLARE_STREAM_SIGNING_KEY_ID` and `result.pem` is `CLOUDFLARE_STREAM_SIGNING_KEY`, base64 exactly as returned.
+
+4. Take the customer code from the **Stream** page of the dashboard. It is the `<code>` of `customer-<code>.cloudflarestream.com`.
+
+[Notifications](/docs/video-hosting/cloudflare#notifications) are optional.
+
+### 3. Automations on Workflows
+
+In the repository, the Worker is in `apps/api/worker`. Set `API_URL` in its `wrangler.jsonc` to the public address of your API. Then run in `apps/api`:
+
+```bash
+openssl rand -hex 32
+pnpm workflows:deploy
+pnpm wrangler secret put WORKFLOWS_SECRET -c worker/wrangler.jsonc
+```
+
+The first command prints the secret. The last one asks for it. `workflows:deploy` prints the Worker's address, which is `CLOUDFLARE_WORKFLOWS_URL`.
+
+## Environment variables
+
+```bash title=".env"
+STORAGE_ADAPTER=s3
+STORAGE_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+STORAGE_REGION=auto
+STORAGE_BUCKET=your-bucket
+STORAGE_ACCESS_KEY=<access key id>
+STORAGE_SECRET_KEY=<secret access key>
+STORAGE_PUBLIC_URL=https://files.example.com
+
+VIDEO_HOST=cloudflare
+CLOUDFLARE_STREAM_ACCOUNT_ID=<account id>
+CLOUDFLARE_STREAM_API_TOKEN=<api token>
+CLOUDFLARE_STREAM_CUSTOMER_CODE=<code>
+CLOUDFLARE_STREAM_SIGNING_KEY_ID=<result.id>
+CLOUDFLARE_STREAM_SIGNING_KEY=<result.pem>
+
+WORKFLOW_ADAPTER=cloudflare
+CLOUDFLARE_WORKFLOWS_URL=<address of the Worker>
+CLOUDFLARE_WORKFLOWS_SECRET=<the secret from step 3>
+```
+
+Every variable in the block is required for its part, except `VIDEO_HOST` when Stream is the only video provider configured. The optional ones are on [Amazon S3](/docs/adapters/storage/s3#environment-variables), [Cloudflare Stream](/docs/video-hosting/cloudflare#configure-the-server) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare#environment-variables). `HATCHET_CLIENT_TOKEN` is not read with `WORKFLOW_ADAPTER=cloudflare`.
+
+An installation of your own wires the adapters in `main.ts`: see the setup of [S3](/docs/adapters/storage/s3#setup), [Stream](/docs/video-hosting/cloudflare#your-own-installation) and [Workflows](/docs/adapters/workflows/cloudflare#your-own-installation).
+
+## Verify
+
+1. Check that only `public/` is open on the domain. The first command prints `403`, the second `404`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://files.example.com/org/check
+curl -s -o /dev/null -w '%{http_code}\n' https://files.example.com/public/check
+```
+
+2. Start the API and check that it answers. It stops at startup when a variable is missing or malformed, and the error names the variable:
+
+```bash
+curl -sS http://localhost:8000/health
+```
+
+The response is `{"status":"ok"}`.
+
+3. Upload an image and a short video in the media library of the admin app. The image shows at once, and the video plays when its encoding is done. The same with `curl` is under [Verify](/docs/video-hosting/cloudflare#verify) on the Stream page.
+
+4. Check the Worker and the callback route of the API, as in [Check that it works](/docs/adapters/workflows/cloudflare#check-that-it-works) on the Workflows page. The API logs `cloudflare workflows worker answered` at startup.

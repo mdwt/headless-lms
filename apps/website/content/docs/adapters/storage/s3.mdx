@@ -233,3 +233,9 @@ These are the variables the reference installation (`apps/api`) maps to the adap
 ## S3-compatible stores
 
 A store that runs on one hostname with no per-bucket DNS needs path-style addresses: set `STORAGE_ENDPOINT` to its URL and `STORAGE_FORCE_PATH_STYLE=true`.
+
+### Cloudflare R2
+
+Set `STORAGE_ENDPOINT` to `https://<account id>.r2.cloudflarestorage.com` and `STORAGE_REGION` to `auto`, and leave `STORAGE_FORCE_PATH_STYLE` unset. `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` are the keys of an R2 API token with **Object Read & Write**.
+
+R2 has no bucket policy, and public access covers the whole bucket. Serve `public/*` from a custom domain with a WAF rule that blocks every other path, and set `STORAGE_PUBLIC_URL` to that domain. The steps are in the [Cloudflare guide](/docs/self-hosting/cloudflare#1-files-on-r2).

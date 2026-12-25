@@ -1,4 +1,4 @@
 {
   "title": "Self-hosting",
-  "pages": ["index", "neon", "aws"]
+  "pages": ["index", "neon", "cloudflare", "aws"]
 }

@@ -1,6 +1,7 @@
 ---
 title: Neon
-description: Run Headless LMS on Neon Postgres with pooled and direct connection strings.
+metaTitle: Host the LMS database on Neon Postgres
+description: "Set up Neon Postgres for Headless LMS: pooled and direct connection strings, migrations, TLS, scale to zero with live chat, and how to check the setup."
 ---
 
 [Neon](https://neon.com) is hosted Postgres. The API connects with the standard Postgres adapter (`pg`) in `@headless-lms/adapter-db` and [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres).
@@ -64,9 +65,9 @@ The hostname is the only difference: `-pooler` is present on the pooled endpoint
 
 ## Environment variables
 
-| Variable              | Required | Value                                                                                                                                                          |
-| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | yes      | Pooled Neon URL, with `-pooler` in the hostname and `sslmode=require`. Used by the API connection pool.                                                         |
+| Variable              | Required | Value                                                                                                                                                                 |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | yes      | Pooled Neon URL, with `-pooler` in the hostname and `sslmode=require`. Used by the API connection pool.                                                               |
 | `PUBSUB_DATABASE_URL` | yes      | Direct Neon URL, without `-pooler`, and `sslmode=require`. Used by `PostgresPubSub` for `LISTEN`. Required on Neon even though the API defaults it to `DATABASE_URL`. |
 
 Example for the running API:
