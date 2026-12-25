@@ -1,5 +1,12 @@
 # @headless-lms/plugin-slack
 
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [[`d0b6be2`](https://github.com/mdwt/headless-lms/commit/d0b6be2c33a148c8063c513619f74797ca484ff1)]:
+  - @headless-lms/core@0.22.0
+
 ## 0.2.10
 
 ### Patch Changes
