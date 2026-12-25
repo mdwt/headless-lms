@@ -101,18 +101,30 @@ describe("DrizzleAutomationsRepository deliveries", () => {
     expect(statements[0]?.params).toEqual(["org_1", "evt_1", "pending"]);
   });
 
-  it("changes only a pending delivery", async () => {
-    const { repo, statements } = capture();
+  it("claims a pending delivery and settles only a pending or sending one", async () => {
+    let claims = 0;
+    const { repo, statements } = capture((text) => {
+      if (!text.includes("returning")) {
+        return [];
+      }
+      claims += 1;
+      return claims === 1 ? [["ndl_1"]] : [];
+    });
+    await expect(repo.claimDelivery("org_1", "ndl_1")).resolves.toBe(true);
+    await expect(repo.claimDelivery("org_1", "ndl_1")).resolves.toBe(false);
     await repo.markDeliverySent("org_1", "ndl_1", at);
     await repo.recordDeliveryError("org_1", "ndl_1", "smtp 451");
     await repo.markDeliveryFailed("org_1", "ndl_1", "no address");
-    for (const statement of statements) {
-      expect(statement.text).toContain('"notification_deliveries"."status" = $');
-      expect(statement.params.at(-1)).toBe("pending");
-    }
-    expect(statements[0]?.params.slice(0, 2)).toEqual(["sent", at.toISOString()]);
-    expect(statements[1]?.params[0]).toBe("smtp 451");
-    expect(statements[2]?.params.slice(0, 2)).toEqual(["failed", "no address"]);
+    expect(statements[0]?.text).toContain('set "status" = $1');
+    expect(statements[0]?.params).toEqual(["sending", "org_1", "ndl_1", "pending"]);
+    expect(statements[1]?.params).toEqual(["sending", "org_1", "ndl_1", "pending"]);
+    expect(statements[2]?.params.slice(0, 2)).toEqual(["sent", at.toISOString()]);
+    expect(statements[2]?.params.slice(-2)).toEqual(["pending", "sending"]);
+    expect(statements[3]?.params[0]).toBe("pending");
+    expect(statements[3]?.params[1]).toBe("smtp 451");
+    expect(statements[3]?.params.slice(-2)).toEqual(["pending", "sending"]);
+    expect(statements[4]?.params.slice(0, 2)).toEqual(["failed", "no address"]);
+    expect(statements[4]?.params.slice(-2)).toEqual(["pending", "sending"]);
   });
 });
 

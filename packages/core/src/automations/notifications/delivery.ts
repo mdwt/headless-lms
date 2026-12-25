@@ -10,7 +10,7 @@ export const NO_ADDRESS = 'no address';
 export const NOT_ACCEPTED = 'not accepted';
 
 export type NotificationDeliveryParams = {
-  repo: Pick<AutomationsRepository, 'findDelivery'>;
+  repo: Pick<AutomationsRepository, 'findDelivery' | 'claimDelivery'>;
   uow: AutomationsUnitOfWork;
   channels: Pick<ChannelRegistry, 'get'>;
   devices: Pick<DevicesService, 'removeDead'>;
@@ -38,7 +38,7 @@ export class NotificationDelivery implements DeliveryExecutor {
 
   async runDelivery(d: DeliveryDispatch, lastAttempt: boolean): Promise<void> {
     const found = await this.repo.findDelivery(d.orgId, d.deliveryId);
-    if (!found || found.delivery.status !== 'pending') {
+    if (!found || found.delivery.status === 'sent' || found.delivery.status === 'failed') {
       this.logger.debug('notification delivery skipped', {
         orgId: d.orgId,
         deliveryId: d.deliveryId,
@@ -54,6 +54,11 @@ export class NotificationDelivery implements DeliveryExecutor {
       channel: delivery.channel,
       type: notification.type,
     };
+    if (delivery.status === 'sending') {
+      await this.sent(d.orgId, d.deliveryId);
+      this.logger.info('notification delivered', log);
+      return;
+    }
     const channel = this.channels.get(delivery.channel);
     if (!channel) {
       await this.failed(d.orgId, d.deliveryId, CHANNEL_NOT_CONFIGURED);
@@ -69,7 +74,12 @@ export class NotificationDelivery implements DeliveryExecutor {
         this.logger.info('notification delivery failed: no address', log);
         return;
       }
-      result = await channel.deliver(notification, to);
+      const claimed = await this.repo.claimDelivery(d.orgId, d.deliveryId);
+      if (!claimed) {
+        this.logger.debug('notification delivery skipped', { ...log, status: 'pending' });
+        return;
+      }
+      result = await channel.deliver(notification, to, { idempotencyKey: d.deliveryId });
     } catch (err) {
       const error = messageOf(err);
       if (lastAttempt) {
