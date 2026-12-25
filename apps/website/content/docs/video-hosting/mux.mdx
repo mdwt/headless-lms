@@ -113,6 +113,8 @@ The error names the option and never quotes a secret.
 
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
 
+At startup, `auditVideoHosts()` lists one asset and reads the signing key by `signingKeyId`. Startup stops when Mux refuses the access token, or answers that the signing key does not exist. Reading a signing key needs System read permission on the access token; without it, Mux's refusal is logged as a warning and startup goes on with the key unchecked. It cannot show that `signingKey` is the private key of that id. When Mux does not answer after three tries, that is logged as a warning and startup goes on.
+
 ## Set up the provider
 
 1. Create a signing key, once, in the Mux dashboard under Settings, Signing Keys. Set `MUX_SIGNING_KEY_ID` to its id and `MUX_SIGNING_KEY` to the base64 private key the dashboard shows. Copy that value and not the contents of the downloaded `.pem` file, which the server refuses.

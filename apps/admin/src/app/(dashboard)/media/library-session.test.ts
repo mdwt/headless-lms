@@ -170,6 +170,57 @@ describe("an upload in the tray", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it("stops the send and says nothing when its row is dismissed while it is sending", async () => {
+    let signal!: AbortSignal;
+    const { session, tray, wait } = open({
+      send: (_, options) => {
+        signal = options.signal;
+        options.onTicket(ticket());
+        return new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        );
+      },
+    });
+    const sending = session.send(file);
+
+    session.dismiss(tray()[0]!.id);
+
+    expect(tray()).toEqual([]);
+    expect(signal.aborted).toBe(true);
+    await sending;
+    expect(wait).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("ends the wait and says nothing when its row is dismissed while it is processing", async () => {
+    let signal!: AbortSignal;
+    const { session, tray } = open({
+      send: async (_, { onTicket, onSent }) => {
+        onTicket(ticket());
+        onSent();
+        return row();
+      },
+      wait: (_, options) => {
+        signal = options.signal;
+        options.onStage("processing", 40);
+        return new Promise((resolve) =>
+          signal.addEventListener("abort", () => resolve(row({ status: "ready" }))),
+        );
+      },
+    });
+    const sending = session.send(file);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tray()).toMatchObject([{ status: "processing" }]);
+
+    session.dismiss(tray()[0]!.id);
+    await sending;
+
+    expect(signal.aborted).toBe(true);
+    expect(tray()).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it("stops every upload and empties the tray when the session is closed", async () => {
     const signals: AbortSignal[] = [];
     const { session, tray } = open({

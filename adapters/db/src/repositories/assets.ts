@@ -5,10 +5,12 @@ import {
   count,
   eq,
   gt,
+  gte,
   inArray,
   isNull,
   lt,
   lte,
+  min,
   ne,
   notExists,
   or,
@@ -402,6 +404,73 @@ export class DrizzleAssetsRepository implements AssetsRepository {
         providerStoredBytes: provider.storedBytes,
       })
       .onConflictDoNothing()
+      .returning({ orgId: assetUsageReports.orgId });
+    return rows.length > 0;
+  }
+
+  async firstUsageDay(host: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ day: min(assetUsageReports.day) })
+      .from(assetUsageReports)
+      .where(eq(assetUsageReports.host, host));
+    return row?.day ?? null;
+  }
+
+  async reportedUsageDays(host: string, from: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ day: assetUsageReports.day })
+      .from(assetUsageReports)
+      .where(and(eq(assetUsageReports.host, host), gte(assetUsageReports.day, from)))
+      .orderBy(asc(assetUsageReports.day));
+    return rows.map(({ day }) => day);
+  }
+
+  async unreadUsage(host: string, day: string): Promise<AssetUsageReport[]> {
+    const rows = await this.db
+      .select()
+      .from(assetUsageReports)
+      .where(
+        and(
+          eq(assetUsageReports.host, host),
+          eq(assetUsageReports.day, day),
+          eq(assetUsageReports.providerRead, false),
+        ),
+      )
+      .orderBy(asc(assetUsageReports.orgId));
+    return rows.map((row) => ({
+      orgId: row.orgId,
+      host: row.host,
+      day: row.day,
+      videos: row.videos,
+      storedSeconds: row.storedSeconds,
+      storedBytes: row.storedBytes,
+      provider: {
+        deliveredSeconds: row.providerDeliveredSeconds,
+        storedSeconds: row.providerStoredSeconds,
+        storedBytes: row.providerStoredBytes,
+      },
+      providerRead: row.providerRead,
+    }));
+  }
+
+  async markUsageRead(report: AssetUsageReport): Promise<boolean> {
+    const { orgId, host, day, provider } = report;
+    const rows = await this.db
+      .update(assetUsageReports)
+      .set({
+        providerDeliveredSeconds: provider.deliveredSeconds,
+        providerStoredSeconds: provider.storedSeconds,
+        providerStoredBytes: provider.storedBytes,
+        providerRead: true,
+      })
+      .where(
+        and(
+          eq(assetUsageReports.orgId, orgId),
+          eq(assetUsageReports.host, host),
+          eq(assetUsageReports.day, day),
+          eq(assetUsageReports.providerRead, false),
+        ),
+      )
       .returning({ orgId: assetUsageReports.orgId });
     return rows.length > 0;
   }

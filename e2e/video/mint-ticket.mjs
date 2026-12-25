@@ -71,6 +71,7 @@ export function buildHost(provider, env) {
       tokenKey: env.BUNNY_STREAM_TOKEN_KEY,
       webhookKey: env.BUNNY_STREAM_WEBHOOK_KEY,
       apiBaseUrl: env.BUNNY_STREAM_API_URL,
+      cdnBaseUrl: env.BUNNY_STREAM_CDN_URL,
     });
   }
   if (provider === "mediaconvert") {

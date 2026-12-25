@@ -408,6 +408,7 @@ export function loadVideoConfig(
       ...optionalText({
         webhookKey: "BUNNY_STREAM_WEBHOOK_KEY",
         apiBaseUrl: "BUNNY_STREAM_API_URL",
+        cdnBaseUrl: "BUNNY_STREAM_CDN_URL",
       }),
     };
   }

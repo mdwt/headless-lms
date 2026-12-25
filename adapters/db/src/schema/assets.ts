@@ -3,6 +3,7 @@ import {
   pgTable,
   text,
   bigint,
+  boolean,
   integer,
   doublePrecision,
   date,
@@ -77,6 +78,7 @@ export const assetUsageReports = pgTable(
     providerDeliveredSeconds: doublePrecision("provider_delivered_seconds"),
     providerStoredSeconds: doublePrecision("provider_stored_seconds"),
     providerStoredBytes: bigint("provider_stored_bytes", { mode: "number" }),
+    providerRead: boolean("provider_read").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

@@ -114,6 +114,7 @@ export function createLibrarySession(calls: LibraryCalls) {
 
   function dismiss(id: string) {
     update({ uploads: state.uploads.filter((u) => u.id !== id) });
+    running.get(id)?.controller.abort();
   }
 
   function finish({ id, name }: Pick<UploadItem, "id" | "name">) {

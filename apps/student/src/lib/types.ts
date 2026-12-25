@@ -12,7 +12,6 @@ export interface Lesson {
   order: number;
   /** The activity's `settings.content` Plate value, or null when unset. */
   content: ActivityContent | null;
-  /** Links for the files the activity links, keyed by asset id. */
   assetUrls: AssetUrls;
 }
 

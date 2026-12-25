@@ -39,6 +39,7 @@ Each organization's videos sit in a collection named for the organization id, an
 | `BUNNY_STREAM_UPLOAD_EXPIRY` | No       | An upload has to finish within this many seconds. Default `86400`.                          |
 | `BUNNY_STREAM_WEBHOOK_KEY`   | No       | The library's read-only API key, which signs webhooks. Without it: no notifications.        |
 | `BUNNY_STREAM_API_URL`       | No       | The API address, which browsers also send uploads to. Default `https://video.bunnycdn.com`. |
+| `BUNNY_STREAM_CDN_URL`       | No       | The address playback links and the startup check use. Default `https://` and the pull zone hostname. |
 
 The variables of a deployment on Bunny Stream, without the optional ones:
 
@@ -120,6 +121,14 @@ The loader checks only that the values are set. The adapter's constructor checks
 The error names the option and never quotes a secret.
 
 `video` is the host that takes new uploads. After moving to another provider, pass this one in `videoHosts` instead. A scaffolded project already calls `container.assets.auditVideoHosts()` before it listens.
+
+At startup, `auditVideoHosts()` checks three things:
+
+- It lists one video of the library. Startup stops when Bunny refuses the library id or the API key.
+- It asks the pull zone for a playlist with no token. Startup stops unless the pull zone refuses it with 403, so an installation whose pull zone has token authentication off does not start. A 403 from hotlink protection passes this as well.
+- It asks the pull zone for a signed link to a file that does not exist. A 403 is logged as a warning that `BUNNY_STREAM_TOKEN_KEY` may not be the pull zone's key, and startup goes on, because Bunny does not document the answer to such a link.
+
+Each question is asked three times before it is given up; a question Bunny does not answer is logged as a warning and startup goes on. The check cannot read the library's encoding settings, so it does not catch **Keep original files**, **MP4 Fallback** or **Early-Play**.
 
 ## Set up the provider
 
