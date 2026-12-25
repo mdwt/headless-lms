@@ -7,6 +7,8 @@ fits together.
 
 The idea of Headless LMS is to provide the building blocks to compose an LMS using any prefered techbologies or stacks.
 
+How a command or a query is built is [the API design](api-design.md). That doc is the source of truth for reads and writes.
+
 ## Design, Architecture and Layout
 
 The project follows Domain-Driven Design principles (DDD) by organizing functionality, boundaries and responsibilities

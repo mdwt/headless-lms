@@ -35,6 +35,25 @@ describe("ResendEmailAdapter", () => {
       subject: "Welcome",
       text: "Hi there",
     });
+    expect(new Headers(call?.init.headers).get("idempotency-key")).toBeNull();
+  });
+
+  it("sends the delivery id as Resend's idempotency key when the message has one", async () => {
+    const { calls, fetchFn } = fakeFetch(200, { id: "email_123" });
+    const adapter = new ResendEmailAdapter(
+      { apiKey: "re_test_key", from: "LMS <noreply@example.com>" },
+      undefined,
+      fetchFn,
+    );
+
+    await adapter.send({
+      to: "student@example.com",
+      subject: "Welcome",
+      text: "Hi there",
+      idempotencyKey: "ndl_1",
+    });
+
+    expect(new Headers(calls[0]?.init.headers).get("idempotency-key")).toBe("ndl_1");
   });
 
   it("throws on a non-2xx response, surfacing the API error message", async () => {

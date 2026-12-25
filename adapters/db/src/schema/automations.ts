@@ -153,7 +153,7 @@ export const notificationDeliveries = pgTable(
       .$defaultFn(() => genId("notificationDelivery")),
     notificationId: text("notification_id").notNull(),
     channel: text("channel").notNull(),
-    status: text("status", { enum: ["pending", "sent", "failed"] })
+    status: text("status", { enum: ["pending", "sending", "sent", "failed"] })
       .notNull()
       .default("pending"),
     lastError: text("last_error"),

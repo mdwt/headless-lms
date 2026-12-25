@@ -90,7 +90,7 @@ export interface StoredNotification {
   createdAt: Date;
 }
 
-export type DeliveryStatus = 'pending' | 'sent' | 'failed';
+export type DeliveryStatus = 'pending' | 'sending' | 'sent' | 'failed';
 
 export interface Delivery {
   id: string;

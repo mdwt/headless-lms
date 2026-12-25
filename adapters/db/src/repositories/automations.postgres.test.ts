@@ -234,6 +234,23 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     await expect(repo.pendingDeliveriesForEvent(org, stored.sourceEventId!)).resolves.toEqual([]);
   });
 
+  it("claims a pending delivery once, then lets the status write finish from sending", async () => {
+    const stored = notification();
+    const delivery = {
+      id: genId("notificationDelivery"),
+      notificationId: stored.id,
+      channel: "email",
+    };
+    await repo.insertNotifications(org, [stored], [delivery]);
+    await expect(repo.claimDelivery(org, delivery.id)).resolves.toBe(true);
+    await expect(repo.claimDelivery(org, delivery.id)).resolves.toBe(false);
+    expect((await repo.findDelivery(org, delivery.id))?.delivery.status).toBe("sending");
+    await expect(repo.pendingDeliveriesForEvent(org, stored.sourceEventId!)).resolves.toEqual([]);
+    await repo.markDeliverySent(org, delivery.id, new Date());
+    expect((await repo.findDelivery(org, delivery.id))?.delivery.status).toBe("sent");
+    await expect(repo.claimDelivery(org, delivery.id)).resolves.toBe(false);
+  });
+
   it("marks only the person's in-app notifications read, keeping the first read time", async () => {
     const own = [
       notification({ userId: james.user, createdAt: new Date("2026-11-01T00:00:00Z") }),
