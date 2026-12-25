@@ -18,7 +18,7 @@ implements these ports.
 - An **inbound port** is what a context _offers_: its use cases, like "list courses" or "grant access".
 - An **outbound port** is what a context _needs_: capabilities like "store a file" or "send an email".
 
-Adapters implement the outbound ports: Postgres for persistence, Better Auth for identity, S3-compatible storage for files, a [video host](/docs/video-hosting) such as Cloudflare Stream for course videos, Resend for email, Hatchet for durable workflows, Postgres `LISTEN/NOTIFY` for delivery to every API instance.
+Adapters implement the outbound ports: Postgres for persistence, Better Auth for identity, S3-compatible storage for files, a [video host](/docs/video-hosting) such as Cloudflare Stream for course videos, Resend for email, Hatchet or Cloudflare Workflows for durable workflows, Postgres `LISTEN/NOTIFY` for delivery to every API instance.
 Because the core only knows the port interfaces, any adapter can be replaced without touching business logic.
 
 The inbound entry point is the HTTP layer. A change calls one context's service and a read calls one query; the HTTP layer owns no business logic and no permission checks of its own.

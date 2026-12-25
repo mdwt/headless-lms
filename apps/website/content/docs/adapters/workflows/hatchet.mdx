@@ -6,7 +6,7 @@ description: Set up Hatchet as the workflow engine of Headless LMS for durable a
 
 `@headless-lms/adapter-workflow-hatchet` implements the `AutomationEngine` and `Scheduler` ports with [Hatchet](https://hatchet.run), giving dispatched automations, notification deliveries and scheduled jobs durable execution. One object implements both ports.
 
-When an embedding injects no `workflows` adapter, `createContainer` uses the in-process `InlineAutomationEngine`: automations and deliveries run immediately in the process, with one attempt and no recovery if it dies mid-run, and scheduled jobs are in-process timers that a restart loses. The shipped API (`apps/api`) always injects this adapter and refuses to start without a working Hatchet.
+When an embedding injects no `workflows` adapter, `createContainer` uses the in-process `InlineAutomationEngine`: automations and deliveries run immediately in the process, with one attempt and no recovery if it dies mid-run, and scheduled jobs are in-process timers that a restart loses. The shipped API (`apps/api`) injects this adapter by default and refuses to start without `HATCHET_CLIENT_TOKEN`. With `WORKFLOW_ADAPTER=cloudflare` it uses [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) instead.
 
 A third-party workflow adapter must implement `Scheduler` as well as `AutomationEngine` — `registerJobs`, `at` and `cancel` beside `deliver` — to fill the `workflows` slot.
 
