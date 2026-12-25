@@ -17,4 +17,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh api "repos/$REPO/issues/$PR/comments" -f body="Test notice from GitHub Actions: checking that a comment by the workflow reaches a subscribed session."
+        run: |
+          gh api "repos/$REPO/issues/$PR/comments" -f body="Test notice from GitHub Actions, to check that a comment by a workflow reaches a subscribed session."
