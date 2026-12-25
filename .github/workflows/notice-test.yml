@@ -1,0 +1,20 @@
+name: Notice delivery test
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/notice-test.yml
+
+permissions: {}
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$REPO/issues/$PR/comments" -f body="Test notice from GitHub Actions: checking that a comment by the workflow reaches a subscribed session."
