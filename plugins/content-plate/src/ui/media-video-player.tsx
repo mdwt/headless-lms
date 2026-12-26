@@ -25,6 +25,7 @@ import type { AssetLinkStatus } from "@headless-lms/editor";
 import { cn } from "../lib/utils";
 import { useMediaTracking, type MediaTrackingEvent } from "../media";
 import {
+  bufferAhead,
   configureHls,
   consumeSeekSuppression,
   createResumeState,
@@ -202,7 +203,10 @@ function VideoPlayer({
           onFailure("failed");
         }
       }}
-      onPlay={() => emit("play", playerRef.current?.currentTime ?? 0)}
+      onPlay={() => {
+        if (library) bufferAhead(playerRef.current?.provider, library);
+        emit("play", playerRef.current?.currentTime ?? 0);
+      }}
       onPause={() => emit("pause", playerRef.current?.currentTime ?? 0)}
       onSeeked={() => {
         const { report, next } = consumeSeekSuppression(stateRef.current);
