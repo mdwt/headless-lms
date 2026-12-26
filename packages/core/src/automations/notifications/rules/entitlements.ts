@@ -334,7 +334,8 @@ async function grantEnded(
   if (ended) {
     return ended;
   }
-  if (!target || (await reads.contentLostBy(event.orgId, grant)).length === 0) {
+  const lost = await reads.contentLostBy(event.orgId, grant);
+  if (!target || (await reads.publishedAmong(event.orgId, lost)).length === 0) {
     return [];
   }
   return listOf(

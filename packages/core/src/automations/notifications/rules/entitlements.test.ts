@@ -406,7 +406,7 @@ describe('grant endings', () => {
       }),
     ]);
     const expired = ready(entitlementEvents.entitlementExpired.make({ orgId: ORG, data: GRANT }));
-    expect(await run(expired, { opened: ['cmy_1'], held: ['cmy_1'] })).toEqual([]);
+    expect(await run(expired, { opened: ['cmy_1'], held: ['cmy_1'], lost: [] })).toEqual([]);
   });
 
   it('says nothing when a deleted grant opened only communities still held through another grant', async () => {
@@ -433,6 +433,14 @@ describe('grant endings', () => {
       }),
     ]);
     expect(people(lists[0])).toEqual({ ou_sarah: ['subject'] });
+  });
+
+  it.each([
+    ['taken away', entitlementEvents.entitlementDeleted],
+    ['run out', entitlementEvents.entitlementExpired],
+  ])('says nothing when a grant to a draft course is %s', async (_, ended) => {
+    const event = ready(ended.make({ orgId: ORG, data: GRANT }));
+    expect(await run(event, { drafts: ['crs_1'], lost: ['crs_1'] })).toEqual([]);
   });
 
   it('says nothing when a deleted course grant leaves the course held through another grant', async () => {
