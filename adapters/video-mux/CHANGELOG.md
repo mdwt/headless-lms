@@ -1,5 +1,12 @@
 # @headless-lms/adapter-video-mux
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [[`b93ddbe`](https://github.com/mdwt/headless-lms/commit/b93ddbea003201872142774a911e22b878ca9777), [`0891d59`](https://github.com/mdwt/headless-lms/commit/0891d5963e733509f2fe51f8d28c5a8e3e982de1)]:
+  - @headless-lms/core@0.25.0
+
 ## 0.1.3
 
 ### Patch Changes
