@@ -1,5 +1,17 @@
 # @headless-lms/adapter-email-templates
 
+## 0.4.17
+
+### Patch Changes
+
+- [#307](https://github.com/mdwt/headless-lms/pull/307) [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37) Thanks [@mdwt](https://github.com/mdwt)! - The digest of a community leaves out the reader's own posts, and goes out at the first slot after it is turned on.
+
+  - A member no longer finds their own posts in the digest, and gets no digest when nothing else was published. The mail now opens with "The latest posts from other members."
+  - A digest that is turned on less than an hour before its time is sent at that time. A digest never covers more than one day, or one week for a weekly one, so turning it off and on again doesn't bring back old posts.
+
+- Updated dependencies [[`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37)]:
+  - @headless-lms/core@0.26.0
+
 ## 0.4.16
 
 ### Patch Changes

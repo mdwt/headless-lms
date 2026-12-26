@@ -1,5 +1,12 @@
 # @headless-lms/cli
 
+## 0.2.29
+
+### Patch Changes
+
+- Updated dependencies [[`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37)]:
+  - @headless-lms/server@0.23.1
+
 ## 0.2.28
 
 ### Patch Changes

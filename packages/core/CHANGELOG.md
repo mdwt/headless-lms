@@ -1,5 +1,26 @@
 # @headless-lms/core
 
+## 0.26.0
+
+### Minor Changes
+
+- [#307](https://github.com/mdwt/headless-lms/pull/307) [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37) Thanks [@mdwt](https://github.com/mdwt)! - A person is told that they have access when they can open the item, and also when their access runs out.
+
+  - **Drafts:** a grant to a draft course, download or community sends no notice. When the item goes from draft to published, everyone who holds an active grant that opens it is told: `access.granted` for a course or a download, `community.welcome` for a community. Nobody is told twice when an item is unpublished and published again. A bundle sends its notice only when it holds a published item that the community welcomes don't already cover.
+  - **Access that runs out:** a grant for a course, a download, an event or a bundle that reaches its `expiresAt` now sends the same notice as one that is ended by hand: `access.revoked`, or `event.revoked` for an event. The push text of `access.revoked` is now "Access ended" and "Your access to {{contentTitle}} has ended".
+  - **Core ports:** `ContentRepository` has `publishedAmong`, `markUnpublished` and `unpublishedAt`, and `AutomationsRepository` has `usersNotified`. An implementation of your own has to add them.
+
+- [#307](https://github.com/mdwt/headless-lms/pull/307) [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37) Thanks [@mdwt](https://github.com/mdwt)! - Changing the end date of a person's access changes only the end date. It used to set `grantedAt` to the time of the change and `source` to whoever made it, so a person who had had access for months read as granted today. `grantedAt` and `source` now change only when access is given, or given again after it ended.
+
+  **Core port:** `EntitlementsRepository` has `setExpiry`. An implementation of your own has to add it.
+
+### Patch Changes
+
+- [#307](https://github.com/mdwt/headless-lms/pull/307) [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37) Thanks [@mdwt](https://github.com/mdwt)! - The digest of a community leaves out the reader's own posts, and goes out at the first slot after it is turned on.
+
+  - A member no longer finds their own posts in the digest, and gets no digest when nothing else was published. The mail now opens with "The latest posts from other members."
+  - A digest that is turned on less than an hour before its time is sent at that time. A digest never covers more than one day, or one week for a weekly one, so turning it off and on again doesn't bring back old posts.
+
 ## 0.25.0
 
 ### Minor Changes
