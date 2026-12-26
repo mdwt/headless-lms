@@ -121,10 +121,10 @@ describe("scaffold", () => {
     expect(env).toContain("DATABASE_URL=postgres://postgres:postgres@localhost:8005/my_lms");
     const compose = await readFile(join(target, "docker-compose.yml"), "utf8");
     expect(compose).toContain("postgres:17");
-    expect(compose).toContain("minio/minio");
+    expect(compose).toMatch(/image: rustfs\/rustfs:\d+\.\d+\.\d+$/m);
   });
 
-  it("the MinIO bucket is named after the project, the same in .env and .env.example", async () => {
+  it("the RustFS bucket is named after the project, the same in .env and .env.example", async () => {
     const target = join(await scratch(), "my-lms");
     await scaffold(defaultAnswers("my-lms"), target);
     for (const file of [".env", ".env.example"]) {

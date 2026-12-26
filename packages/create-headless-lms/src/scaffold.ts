@@ -30,19 +30,19 @@ const POSTGRES_SERVICE = `  postgres:
     volumes:
       - pgdata:/var/lib/postgresql/data`;
 
-const MINIO_SERVICE = `  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
+const RUSTFS_SERVICE = `  rustfs:
+    image: rustfs/rustfs:1.1.0
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      RUSTFS_ACCESS_KEY: minioadmin
+      RUSTFS_SECRET_KEY: minioadmin
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
     ports:
       - "8006:9000"
       - "8007:9001"
     volumes:
-      - miniodata:/data`;
+      - rustfsdata:/data`;
 
-const MINIO_ENV = `
+const RUSTFS_ENV = `
 STORAGE_ENDPOINT=localhost
 STORAGE_PORT=8006
 STORAGE_USE_SSL=false
@@ -131,8 +131,8 @@ export async function scaffold(
         ? `postgres://postgres:postgres@localhost:8005/${name}`
         : answers.db.url;
     const storageEnv =
-      answers.storage.mode === "minio"
-        ? render(MINIO_ENV, { BUCKET: bucketName(answers.name) })
+      answers.storage.mode === "rustfs"
+        ? render(RUSTFS_ENV, { BUCKET: bucketName(answers.name) })
         : answers.storage.mode === "s3"
           ? s3Env(answers.storage)
           : "";
@@ -191,9 +191,9 @@ export async function scaffold(
       services.push(render(POSTGRES_SERVICE, { DB_NAME: name }));
       volumes.push("  pgdata:");
     }
-    if (answers.storage.mode === "minio") {
-      services.push(MINIO_SERVICE);
-      volumes.push("  miniodata:");
+    if (answers.storage.mode === "rustfs") {
+      services.push(RUSTFS_SERVICE);
+      volumes.push("  rustfsdata:");
     }
     if (services.length > 0) {
       const compose = `name: ${answers.name}\nservices:\n${services.join("\n")}\nvolumes:\n${volumes.join("\n")}\n`;
