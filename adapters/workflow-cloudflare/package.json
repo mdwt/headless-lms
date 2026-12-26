@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/adapter-workflow-cloudflare",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "exports": {
     "./server": {

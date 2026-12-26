@@ -1,5 +1,26 @@
 # @headless-lms/adapter-db
 
+## 0.21.0
+
+### Minor Changes
+
+- [#311](https://github.com/mdwt/headless-lms/pull/311) [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a) Thanks [@mdwt](https://github.com/mdwt)! - A file sent in a chat can be deleted by its uploader once the message is deleted. It used to count as in use for good. The files of a message that somebody flagged stay, so a moderator can still read them. The job that removes unused member uploads now removes such files too, an hour or more after the upload.
+
+  Migration `0038_files_of_deleted_messages` does the same for the messages that are already deleted. Run the migrations with this update.
+
+  **Core port:** `DiscussionRepository` has `detachUnlessFlagged`. An implementation of your own has to add it.
+
+- [#311](https://github.com/mdwt/headless-lms/pull/311) [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a) Thanks [@mdwt](https://github.com/mdwt)! - The course list, a course and a person's course progress find the lessons of a course through an index, where they used to read every lesson of the organization once for each course. The course list computes progress only for the courses on the page, unless the call filters or sorts by progress.
+
+  Migration `0037_lessons_of_a_course` adds two indexes on `activities`. Run the migrations with this update.
+
+### Patch Changes
+
+- [#311](https://github.com/mdwt/headless-lms/pull/311) [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a) Thanks [@mdwt](https://github.com/mdwt)! - The lists that show people send much smaller statements, which Postgres plans in less time. The organization's role set goes in as one value, a person's roles are looked up once, and a mention or a chat title reads only the name. The statement of the member notifications went from about 128,500 characters and 2,179 parameters to 33,200 and 79.
+
+- Updated dependencies [[`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a), [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd)]:
+  - @headless-lms/core@0.27.0
+
 ## 0.20.0
 
 ### Minor Changes
