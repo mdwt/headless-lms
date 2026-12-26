@@ -31,6 +31,7 @@ export function InviteAuthForm({
   const [mode, setMode] = useState<Mode>("create");
   // Set once a signup came back "already registered".
   const [fellBack, setFellBack] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
 
   /** Returns an error message, or null once the portal has been entered. */
   const accept = useCallback(async () => {
@@ -47,6 +48,7 @@ export function InviteAuthForm({
         setMode("signin");
         return null;
       }
+      setAccountCreated(true);
       return accept();
     },
     [accept],
@@ -90,7 +92,12 @@ export function InviteAuthForm({
         You&apos;ve been invited. Create your account to start learning.
       </AuthHeading>
 
-      <CreateAccountForm email={email} name={name} onOutcome={onCreateOutcome} />
+      <CreateAccountForm
+        email={email}
+        name={name}
+        accountCreated={accountCreated}
+        onOutcome={onCreateOutcome}
+      />
 
       <ModeSwitch
         prompt="Already have an account?"

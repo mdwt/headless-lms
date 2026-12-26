@@ -4,7 +4,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/data-table/states";
 import { requirePermission } from "@/lib/auth/server-permissions";
-import { ApiError } from "@/lib/api/http";
+import { isUnknownId } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 
 import { CommunityHeader } from "../_components/community-header";
@@ -23,7 +23,7 @@ export default async function CommunityLayout({
   );
 
   const community = await serverApi.getCommunity(communityId).catch((err: unknown) => {
-    if (err instanceof ApiError && err.status === 404) return null;
+    if (isUnknownId(err)) return null;
     throw err;
   });
   if (!community) {

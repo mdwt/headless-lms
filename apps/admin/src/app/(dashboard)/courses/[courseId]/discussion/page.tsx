@@ -4,13 +4,16 @@
 //
 // Everything here renders on the server except three leaves: row selection,
 // the per-row action strip, and the bulk bar.
+import { redirect } from "next/navigation";
+
 import { serverApi } from "@/lib/api/server";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
-import { basePath, nest, type RawSearchParams } from "./_lib/list-url";
+import { basePath, listHref, nest, type RawSearchParams } from "./_lib/list-url";
 import { CommentStats } from "./_components/comment-stats";
 import { CommentFilters } from "./_components/comment-filters";
+import { pastLastPage } from "@/components/data-table/page-bounds";
 import { UrlSearch } from "@/components/data-table/url-search";
 import { CommentEmpty, CommentPager } from "./_components/comment-pager";
 import { CommentBody } from "./_components/comment-body";
@@ -37,6 +40,8 @@ export default async function CourseCommentsTab({
   const page = await serverApi.listComments(courseId, listParams);
 
   const path = basePath(courseId);
+  const last = pastLastPage(page.total, listParams.page, listParams.pageSize);
+  if (last !== null) redirect(listHref(path, search, { page: String(last) }));
   const nodes = nest(page.rows);
   const selectableIds = nodes.map((n) => n.comment.id);
   const lastPage = Math.max(1, Math.ceil(page.total / listParams.pageSize));

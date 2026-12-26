@@ -43,7 +43,7 @@ import {
 
 import { assetsQuery, entitlementsQuery, knownValues, toQuery } from "./shared";
 import { authHeaders } from "./server-call";
-import { ApiError } from "./http";
+import { isUnknownId } from "./found";
 import type {
   ApiKeySummary,
   Asset,
@@ -339,7 +339,7 @@ const reads = {
       const activity = await Content.getActivity({ activityId }, await authHeaders());
       return activity.courseId === courseId ? activity : null;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return null;
+      if (isUnknownId(err)) return null;
       throw err;
     }
   },

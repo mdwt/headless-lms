@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { unstable_rethrow, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,6 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/app-shell/logo";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+const SETUP_UNFINISHED = "We couldn't finish setting up your account. Try again.";
 
 type Stage = "activating" | "create" | "signin" | "invalid";
 
@@ -56,25 +59,27 @@ export function InviteView() {
   const params = useSearchParams();
   const token = params.get("token") ?? "";
   const [email, setEmail] = useState("");
-  const [stage, setStage] = useState<Stage>(token ? "activating" : "invalid");
+  const [stage, setStage] = useState<Stage>("activating");
   const [error, setError] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
   const loadStarted = useRef(false);
 
   useEffect(() => {
-    if (!token) return;
     // Strict-mode double-mount fires this effect twice; the invite load must run once.
     // Results apply unconditionally — the ref keeps the call single-flight, and the strict-mode remount wants this exact result.
     if (loadStarted.current) return;
     loadStarted.current = true;
-    getInvite(token)
+    (token ? getInvite(token) : Promise.resolve(null))
       .then(async (invite) => {
+        const session = await authClient.getSession();
+        setSignedIn(Boolean(session.data));
         if (!invite) {
           setStage("invalid");
           return;
         }
-        const session = await authClient.getSession();
         if (session.data) {
-          if (await acceptInvite(token)) {
+          if (await acceptInvite(token).catch(() => false)) {
             window.location.assign("/");
             return;
           }
@@ -87,7 +92,6 @@ export function InviteView() {
       })
       .catch((e: unknown) => {
         unstable_rethrow(e);
-        setError("This invitation link is invalid or has expired.");
         setStage("invalid");
       });
   }, [token]);
@@ -113,11 +117,31 @@ export function InviteView() {
               </h1>
               <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2.5 text-sm text-danger">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                <p>{error ?? "This invitation link is invalid or has expired."}</p>
+                <p>
+                  {error ?? "This invitation link has already been used or is no longer valid."}
+                </p>
               </div>
-              <p className="mt-3 text-sm text-ink-3 text-pretty">
-                Ask whoever invited you for a new invite.
-              </p>
+              {!signedIn && (
+                <p className="mt-3 text-sm text-ink-3 text-pretty">
+                  Already set up your account?{" "}
+                  <Link
+                    href="/login"
+                    className="font-medium text-brand underline-offset-4 hover:underline"
+                  >
+                    Sign in
+                  </Link>
+                </p>
+              )}
+              {(!signedIn || error) && (
+                <p className="mt-3 text-sm text-ink-3 text-pretty">
+                  Ask whoever invited you for a new invite.
+                </p>
+              )}
+              {signedIn && (
+                <Button asChild variant="primary" className="mt-4 w-full">
+                  <Link href="/">Go to overview</Link>
+                </Button>
+              )}
             </div>
           )}
 
@@ -133,6 +157,8 @@ export function InviteView() {
               <CreateAccountForm
                 email={email}
                 token={token}
+                accountCreated={accountCreated}
+                onAccountCreated={() => setAccountCreated(true)}
                 onAccountExists={() => setStage("signin")}
               />
               <p className="mt-4 text-center text-sm text-ink-3">
@@ -179,10 +205,14 @@ export function InviteView() {
 function CreateAccountForm({
   email,
   token,
+  accountCreated,
+  onAccountCreated,
   onAccountExists,
 }: {
   email: string;
   token: string;
+  accountCreated: boolean;
+  onAccountCreated: () => void;
   onAccountExists: () => void;
 }) {
   const [formError, setFormError] = useState<string | null>(null);
@@ -197,17 +227,29 @@ function CreateAccountForm({
 
   async function onSubmit(values: SignUpValues) {
     setFormError(null);
-    const { error } = await signUp.email({ email, password: values.password, name: values.name });
-    if (error && (error.code?.startsWith("USER_ALREADY_EXISTS") || error.status === 422)) {
-      onAccountExists();
-      return;
+    if (!accountCreated) {
+      const { error } = await signUp.email({
+        email,
+        password: values.password,
+        name: values.name,
+      });
+      if (error && (error.code?.startsWith("USER_ALREADY_EXISTS") || error.status === 422)) {
+        onAccountExists();
+        return;
+      }
+      if (error) {
+        setFormError(error.message ?? "Couldn't create your account");
+        return;
+      }
+      onAccountCreated();
     }
-    if (error) {
-      setFormError(error.message ?? "Couldn't create your account");
-      return;
-    }
-    if (!(await acceptInvite(token))) {
-      setFormError("Your account was created, but the invitation could not be accepted.");
+    try {
+      if (!(await acceptInvite(token))) {
+        setFormError("Your account was created, but the invitation could not be accepted.");
+        return;
+      }
+    } catch {
+      setFormError(SETUP_UNFINISHED);
       return;
     }
     // The membership landed on the session server-side; a full reload lets the
@@ -270,8 +312,13 @@ function SignInForm({ email, token }: { email: string; token: string }) {
       setFormError(error.message ?? "Invalid email or password");
       return;
     }
-    if (!(await acceptInvite(token))) {
-      setFormError("Signed in, but the invitation could not be accepted.");
+    try {
+      if (!(await acceptInvite(token))) {
+        setFormError("Signed in, but the invitation could not be accepted.");
+        return;
+      }
+    } catch {
+      setFormError(SETUP_UNFINISHED);
       return;
     }
     // The membership landed on the session server-side; full reload so the

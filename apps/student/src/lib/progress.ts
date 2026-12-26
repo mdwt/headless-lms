@@ -61,7 +61,7 @@ export function isCourseCompleted(course: Course, completion: Completion): boole
 
 /**
  * Sequential locking: a lesson is locked if its index is past the first
- * not-completed lesson. The current lesson is never locked.
+ * not-completed lesson. The current lesson and a completed one are never locked.
  */
 export function isLessonLocked(
   course: Course,
@@ -72,6 +72,7 @@ export function isLessonLocked(
 ): boolean {
   if (!enabled) return false;
   if (lessonId === currentLessonId) return false;
+  if (lessonStatus(completion, lessonId) === "completed") return false;
   const flat = flattenLessons(course);
   const firstIncomplete = flat.findIndex((l) => lessonStatus(completion, l.id) !== "completed");
   if (firstIncomplete === -1) return false;

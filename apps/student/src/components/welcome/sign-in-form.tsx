@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { signIn } from "@/lib/auth/client";
 import { ReadOnlyEmail } from "./create-account-form";
+import { SETUP_UNFINISHED } from "./messages";
 
 const schema = z.object({ password: z.string().min(1, "Enter your password") });
 type Values = z.infer<typeof schema>;
@@ -44,8 +46,13 @@ export function SignInForm({
       setError(authError.message ?? "Invalid email or password.");
       return;
     }
-    const failure = await onSignedIn();
-    if (failure) setError(failure);
+    try {
+      const failure = await onSignedIn();
+      if (failure) setError(failure);
+    } catch (e) {
+      unstable_rethrow(e);
+      setError(SETUP_UNFINISHED);
+    }
   }
 
   return (

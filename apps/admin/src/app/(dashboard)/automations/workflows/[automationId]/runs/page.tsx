@@ -1,11 +1,10 @@
-import { notFound } from "next/navigation";
 import Link from "@/components/ui/link";
 import { ChevronLeft } from "lucide-react";
 
 import { EnabledBadge } from "@/components/status-badge";
 import { requirePermission } from "@/lib/auth/server-permissions";
+import { foundById } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { ApiError } from "@/lib/api/http";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { RunsTable } from "./_components/runs-table";
@@ -25,19 +24,13 @@ export default async function WorkflowRunsPage({
 
   const { permissions } = await requirePermission("automations:read");
 
-  const dataPromise = Promise.all([
-    serverApi.getAutomation(automationId),
+  const listPromise = Promise.all([
     serverApi.listAutomationRuns(automationId, listParams),
     serverApi.automationTriggers(),
   ]);
-  let data: Awaited<typeof dataPromise>;
-  try {
-    data = await dataPromise;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) notFound();
-    throw err;
-  }
-  const [automation, page, triggers] = data;
+  listPromise.catch(() => {});
+  const automation = await foundById(serverApi.getAutomation(automationId));
+  const [page, triggers] = await listPromise;
 
   return (
     <div className="flex flex-col gap-8">

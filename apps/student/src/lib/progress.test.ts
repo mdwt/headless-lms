@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { coursePercent, isNextLessonLocked, percentOf } from "./progress";
-import type { Course, Lesson } from "./types";
+import { coursePercent, isLessonLocked, isNextLessonLocked, percentOf } from "./progress";
+import type { Completion, Course, Lesson } from "./types";
 
 function lesson(id: string, order: number): Lesson {
   return { id, title: id, order, content: null, assetUrls: {} };
@@ -33,7 +33,34 @@ describe("coursePercent", () => {
   });
 });
 
+describe("isLessonLocked", () => {
+  const locked = (id: string, completion: Completion) =>
+    isLessonLocked(course, id, completion, "", true);
+
+  it("keeps a completed lesson open behind one that is not completed", () => {
+    const completion: Completion = { a: "completed", c: "completed" };
+    expect(locked("a", completion)).toBe(false);
+    expect(locked("b", completion)).toBe(false);
+    expect(locked("c", completion)).toBe(false);
+    expect(locked("d", completion)).toBe(true);
+  });
+
+  it("locks nothing once every lesson is completed", () => {
+    const completion: Completion = {
+      a: "completed",
+      b: "completed",
+      c: "completed",
+      d: "completed",
+    };
+    expect(["a", "b", "c", "d"].filter((id) => locked(id, completion))).toEqual([]);
+  });
+});
+
 describe("isNextLessonLocked", () => {
+  it("opens a completed next lesson before the current one is completed", () => {
+    expect(isNextLessonLocked(course, "b", { a: "completed", c: "completed" }, true)).toBe(false);
+  });
+
   it("locks the next lesson until the current one is completed", () => {
     expect(isNextLessonLocked(course, "a", { a: "in-progress" }, true)).toBe(true);
     expect(isNextLessonLocked(course, "a", { a: "completed" }, true)).toBe(false);

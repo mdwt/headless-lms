@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { found } from "@/lib/api/found";
+import { foundById } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { getPermissions } from "@/lib/auth/server-permissions";
 import { requireAuth } from "@/lib/auth/server-session";
@@ -25,7 +25,7 @@ export async function loadActivity(courseId: string, activityId: string) {
   await requireAuth();
   if (!(await getPermissions()).has("courses:write", courseId)) return null;
 
-  const [course, modules, activity] = await found(
+  const [course, modules, activity] = await foundById(
     Promise.all([
       serverApi.getCourse(courseId),
       serverApi.moduleTree(courseId),

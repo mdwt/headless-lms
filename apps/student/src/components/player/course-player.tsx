@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { initials } from "@/lib/format";
@@ -120,6 +120,10 @@ export function CoursePlayer({
   // render falls back to an empty state below.
   const curLessonId = curLesson?.id ?? "";
   const curIdx = flat.findIndex((l) => l.id === curLessonId);
+  const openLesson = useRef(curLessonId);
+  useEffect(() => {
+    openLesson.current = curLessonId;
+  }, [curLessonId]);
 
   const reporter = useMemo(() => {
     ensureClientSdk();
@@ -246,15 +250,28 @@ export function CoursePlayer({
 
   const markComplete = useCallback(() => {
     if (isCompleted || !reporter) return;
-    void reporter.completed().then((status) => {
-      if (status !== "completed") return;
-      setLessonStatus(curLessonId, "completed");
-      showToast("Lesson completed");
-      if (autoAdvance) {
-        window.setTimeout(() => goNext(true), AUTO_ADVANCE_MS);
+    setLessonStatus(curLessonId, "completed");
+    void reporter.completed().then((answer) => {
+      if (answer === "completed") {
+        showToast("Lesson completed");
+        if (autoAdvance) {
+          window.setTimeout(() => {
+            if (openLesson.current === curLessonId) goNext(true);
+          }, AUTO_ADVANCE_MS);
+        }
+        return;
+      }
+      setLessonStatus(curLessonId, "in-progress");
+      if (answer === "refused") {
+        showToast("This lesson is no longer open to you.");
+        router.refresh();
+      } else if (answer === "failed") {
+        showToast("Could not save. Try again.");
+      } else {
+        showToast("There is more to do before this lesson is complete.");
       }
     });
-  }, [isCompleted, reporter, curLessonId, setLessonStatus, showToast, autoAdvance, goNext]);
+  }, [isCompleted, reporter, curLessonId, setLessonStatus, showToast, autoAdvance, goNext, router]);
 
   const sidebarShownDesktop = !isNarrow && sidebarOpen;
   const sidebarShownMobile = isNarrow && mobileSidebar;

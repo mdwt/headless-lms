@@ -7,7 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth/client";
 import { acceptInvite } from "@/app/welcome/actions";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { SETUP_UNFINISHED } from "./messages";
 
 /**
  * The invitee already has a session. Accepting is a write, so it takes a
@@ -31,9 +32,15 @@ export function AcceptInviteCard({
   function onAccept() {
     setError(null);
     startTransition(async () => {
-      const failure = await acceptInvite(token);
-      if (failure) {
-        setError(failure.error);
+      try {
+        const failure = await acceptInvite(token);
+        if (failure) {
+          setError(failure.error);
+          return;
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        setError(SETUP_UNFINISHED);
         return;
       }
       router.replace("/");

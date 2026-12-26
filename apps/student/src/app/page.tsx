@@ -1,14 +1,14 @@
+import { redirect } from "next/navigation";
+
 import { requireAuth } from "@/lib/auth/server-session";
 import { memberApi } from "@/lib/api/server";
-import { adaptCourseSummary } from "@/lib/adapt";
 import {
   DASHBOARD_PAGE_SIZE,
-  courseQueryOf,
   dashboardHref,
   parseDashboardParams,
-  toCourseView,
   type SearchParams,
 } from "@/lib/dashboard";
+import { readLibrary } from "@/lib/library";
 import { Pager } from "@/components/primitives/pager";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { GreetingStats } from "@/components/dashboard/greeting-stats";
@@ -18,31 +18,16 @@ import { CourseCollection } from "@/components/dashboard/course-collection";
 
 export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const view = parseDashboardParams(await searchParams);
-  const coursesPromise = memberApi.listCourses(courseQueryOf(view));
-  const heroPromise = memberApi.listCourses({
-    progress: "in_progress",
-    sort: "-lastActivityAt",
-    page: 1,
-    pageSize: 1,
-  });
-  const countsPromise = Promise.all([
-    memberApi.countCourses(),
-    memberApi.countCourses("in_progress"),
-    memberApi.countCourses("completed"),
-  ]);
+  const libraryPromise = readLibrary(view, memberApi.listCourses);
   const orgPromise = memberApi.org();
-  const session = await requireAuth(coursesPromise, heroPromise, countsPromise, orgPromise);
-  const [courses, heroPage, [enrolled, inProgress, completed], org] = await Promise.all([
-    coursesPromise,
-    heroPromise,
-    countsPromise,
+  const session = await requireAuth(libraryPromise, orgPromise);
+  const [{ views, total, hero, enrolled, inProgress, completed }, org] = await Promise.all([
+    libraryPromise,
     orgPromise,
   ]);
 
-  const views = courses.rows.map((c) => toCourseView(adaptCourseSummary(c), c.progress));
-  const heroRow = heroPage.rows[0];
-  const hero = heroRow ? toCourseView(adaptCourseSummary(heroRow), heroRow.progress) : undefined;
-  const lastPage = Math.max(1, Math.ceil(courses.total / DASHBOARD_PAGE_SIZE));
+  const lastPage = Math.max(1, Math.ceil(total / DASHBOARD_PAGE_SIZE));
+  if (view.page > lastPage) redirect(dashboardHref({ ...view, page: lastPage }));
 
   return (
     <>
