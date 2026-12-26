@@ -102,7 +102,7 @@ type World = {
   participants?: Participant[];
   chatKind?: 'direct' | 'group';
   chatStatus?: 'pending' | 'open' | 'closed';
-  posts?: { postId: string; spaceId: string; title: string }[];
+  posts?: { postId: string; spaceId: string; title: string; authorId?: string | null }[];
   postText?: (body: string) => string;
 };
 
@@ -204,6 +204,7 @@ function fakeReads(world: World = {}) {
     postsPublished: async () =>
       (world.posts ?? []).map((post) => ({
         ...post,
+        authorId: post.authorId ?? null,
         authorName: 'Sarah',
         spaceName: SPACES[post.spaceId]!.name,
         commentCount: 2,
@@ -1112,6 +1113,35 @@ describe('discussion.digest.due', () => {
       ['ou_sarah', 'ou_james'],
       new Date(due.occurredAt),
     );
+  });
+
+  it('leaves out the posts a member wrote', async () => {
+    const { lists } = await run(due, {
+      members: ['ou_sarah', 'ou_james', 'ou_emma'],
+      openers: { spc_news: ['ou_sarah', 'ou_james', 'ou_emma'] },
+      posts: [
+        { postId: 'pst_1', spaceId: 'spc_news', title: 'Welcome', authorId: 'ou_sarah' },
+        { postId: 'pst_2', spaceId: 'spc_news', title: 'Agenda', authorId: 'ou_mia' },
+      ],
+    });
+    expect(lists).toHaveLength(2);
+    expect(people(lists[0])).toEqual({ ou_sarah: ['community_member'] });
+    expect(lists[0]?.display.posts).toEqual([expect.objectContaining({ postId: 'pst_2' })]);
+    expect(people(lists[1])).toEqual({
+      ou_james: ['community_member'],
+      ou_emma: ['community_member'],
+    });
+    expect(lists[1]?.display.posts).toHaveLength(2);
+  });
+
+  it('sends no digest to a member who wrote every post they can open', async () => {
+    const { lists } = await run(due, {
+      members: ['ou_sarah', 'ou_james'],
+      openers: { spc_news: ['ou_sarah', 'ou_james'] },
+      posts: [{ postId: 'pst_1', spaceId: 'spc_news', title: 'Welcome', authorId: 'ou_sarah' }],
+    });
+    expect(lists).toHaveLength(1);
+    expect(people(lists[0])).toEqual({ ou_james: ['community_member'] });
   });
 
   it('sends nothing for a window with no posts', async () => {

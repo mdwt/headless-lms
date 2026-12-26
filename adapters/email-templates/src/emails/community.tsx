@@ -329,7 +329,7 @@ function commentsLabel(count: number): string {
 function Digest({ ctx, params }: { ctx: TemplateContext; params: DigestParams }) {
   return (
     <Layout ctx={ctx} heading={`${params.communityTitle} digest`}>
-      <Paragraph>{"Here's what you haven't seen."}</Paragraph>
+      <Paragraph>The latest posts from other members.</Paragraph>
       {params.posts.map((item) => (
         <Section key={item.postId} className="my-[12px]">
           <Link

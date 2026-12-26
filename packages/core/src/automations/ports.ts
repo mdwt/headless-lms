@@ -80,6 +80,7 @@ export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessa
       postId: string;
       spaceId: string;
       title: string;
+      authorId: string | null;
       authorName: string;
       spaceName: string;
       commentCount: number;

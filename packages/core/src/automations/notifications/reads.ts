@@ -294,6 +294,7 @@ export function notificationReads(deps: NotificationReadsDeps): NotificationRead
         postId: post.postId,
         spaceId: post.spaceId,
         title: post.title,
+        authorId: post.orgUserId,
         authorName: post.orgUserId
           ? (authorNames[post.orgUserId] ?? UNNAMED_MEMBER)
           : UNNAMED_MEMBER,

@@ -914,20 +914,23 @@ const digestDue: RecipientRule = async (event, reads) => {
     );
     openers.set(spaceId, new Set(open.filter((orgUserId) => !muted.has(orgUserId))));
   }
-  const groups = new Map<string, { spaceIds: string[]; members: Reasons }>();
+  const authors = new Set(posts.map((post) => post.authorId));
+  const groups = new Map<string, { posts: typeof posts; members: Reasons }>();
   for (const orgUserId of await reads.communityMembers(orgId, communityId)) {
     const open = spaceIds.filter((spaceId) => openers.get(spaceId)?.has(orgUserId));
-    if (open.length === 0) {
-      continue;
-    }
-    const key = open.join(' ');
-    const group = groups.get(key) ?? { spaceIds: open, members: new Reasons() };
+    const key = [...open, ...(authors.has(orgUserId) ? [orgUserId] : [])].join(' ');
+    const group = groups.get(key) ?? {
+      posts: posts.filter((post) => open.includes(post.spaceId) && post.authorId !== orgUserId),
+      members: new Reasons(),
+    };
     group.members.add([orgUserId], 'community_member');
     groups.set(key, group);
   }
   const lists: RecipientList[] = [];
   for (const group of groups.values()) {
-    const shown = posts.filter((post) => group.spaceIds.includes(post.spaceId));
+    if (group.posts.length === 0) {
+      continue;
+    }
     lists.push(
       ...listOf(
         {
@@ -942,7 +945,7 @@ const digestDue: RecipientRule = async (event, reads) => {
             communityTitle: title,
             from: from.toISOString(),
             to: to.toISOString(),
-            posts: shown.map((post) => ({
+            posts: group.posts.map((post) => ({
               postId: post.postId,
               title: post.title,
               authorName: post.authorName,
