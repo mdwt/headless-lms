@@ -3,6 +3,7 @@ import {
   communityAnalyticsSchema,
   communityDetailSchema,
   communityListItemSchema,
+  communityMemberContactSchema,
   communityMemberListItemSchema,
   communityMemberSortSchema,
   communitySortSchema,
@@ -13,6 +14,7 @@ import {
   setSpaceTopicsInputSchema,
   spaceDetailSchema,
   spaceListItemSchema,
+  spaceMemberContactsPageSchema,
   spaceMemberDetailSchema,
   spaceMemberSortSchema,
   spaceMemberStatusSchema,
@@ -93,7 +95,7 @@ export const CommunityMembersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      'Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case.',
+      'Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email.',
     ),
   sort: communityMemberSortSchema
     .optional()
@@ -121,6 +123,7 @@ type _CommunityMembersQueryMatches = Matches<
   z.infer<typeof CommunityMembersQuery>
 >;
 export const CommunityMembersPage = paginated(CommunityMember);
+export const CommunityMemberContactsPage = paginated(communityMemberContactSchema);
 
 export const SpaceMember = spaceMemberDetailSchema;
 export const SpaceMembersQuery = PageQuery.extend({
@@ -130,7 +133,7 @@ export const SpaceMembersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      'Keeps placements whose person has a first name, last name, full name, display name or email that contains this text, ignoring case.',
+      'Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email.',
     ),
   sort: spaceMemberSortSchema
     .optional()
@@ -148,6 +151,7 @@ type _SpaceMembersQueryMatches = Matches<
   z.infer<typeof SpaceMembersQuery>
 >;
 export const SpaceMembersPage = spaceMembersPageSchema;
+export const SpaceMemberContactsPage = spaceMemberContactsPageSchema;
 
 export const CommunityAnalytics = communityAnalyticsSchema;
 export type CommunityAnalytics = z.infer<typeof CommunityAnalytics>;

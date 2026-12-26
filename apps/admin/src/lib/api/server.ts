@@ -81,6 +81,7 @@ import type {
   CommentsPage,
   Community,
   CommunityMember,
+  CommunityMemberContact,
   CommunityAnalytics,
   CommunityModeration,
   FlaggedItem,
@@ -493,11 +494,25 @@ const reads = {
       await authHeaders(),
     );
   },
+  async communityMemberContacts(
+    communityId: string,
+    params: ListParams,
+  ): Promise<Paginated<CommunityMemberContact>> {
+    return await Communities.listCommunityMemberContacts(
+      {
+        communityId,
+        page: params.page,
+        pageSize: params.pageSize,
+        search: params.search || undefined,
+      },
+      await authHeaders(),
+    );
+  },
   async spaceMembers(
     spaceId: string,
     query: { status: SpaceMemberStatus; page: number; pageSize: number; search?: string },
   ): Promise<SpaceMembersPage> {
-    return await Communities.listSpaceMembers(
+    return await Communities.listSpaceMemberContacts(
       {
         spaceId,
         status: query.status,

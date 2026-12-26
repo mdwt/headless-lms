@@ -264,6 +264,8 @@ import type {
   ListCommentsResponses,
   ListCommunitiesErrors,
   ListCommunitiesResponses,
+  ListCommunityMemberContactsErrors,
+  ListCommunityMemberContactsResponses,
   ListCommunityMembersErrors,
   ListCommunityMembersResponses,
   ListConnectedAppsErrors,
@@ -312,6 +314,8 @@ import type {
   ListRoleHoldersResponses,
   ListRolesErrors,
   ListRolesResponses,
+  ListSpaceMemberContactsErrors,
+  ListSpaceMemberContactsResponses,
   ListSpaceMembersErrors,
   ListSpaceMembersResponses,
   ListSpacesErrors,
@@ -4353,7 +4357,7 @@ export class Communities {
   /**
    * List the members of a community
    *
-   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the name and the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
+   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. It holds no email address; `listCommunityMemberContacts` returns the same rows with one, for those who manage the members. An invited person is listed without their profile, with the name of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4404,9 +4408,62 @@ export class Communities {
   }
 
   /**
+   * List the members of a community with their email addresses
+   *
+   * Requires `communities:moderate` on the community; 403 without it. 404 when the caller is not a member of the community, as for a community that does not exist. The rows, filters, order and paging of `listCommunityMembers`, with each person's `email`, and `search` matches the email too. The email of an invited person is the one on the organization's own invite.
+   */
+  public static listCommunityMemberContacts<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "name" | "-name" | "firstName" | "-firstName" | "lastName" | "-lastName";
+      team?: boolean;
+      notInSpace?: string;
+      excluding?: string | Array<string>;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListCommunityMemberContactsResponses,
+    ListCommunityMemberContactsErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "team" },
+            { in: "query", key: "notInSpace" },
+            { in: "query", key: "excluding" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListCommunityMemberContactsResponses,
+      ListCommunityMemberContactsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/members/contacts",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * List the members, requests and invitations of a space
    *
-   * For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, email, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. Every caller who may read the list gets the email of each person. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
+   * For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. It holds no email address; `listSpaceMemberContacts` returns the same rows with one, for those who manage the members. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
    */
   public static listSpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4485,6 +4542,55 @@ export class Communities {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+
+  /**
+   * List the members, requests and invitations of a space with their email addresses
+   *
+   * Requires `communities:moderate` on the organization or on a community; 403 without it. 404 when the caller does not hold it on the community of the space or is not a member of that community, as for a space that does not exist. The rows, filters, order, paging and `counts` of `listSpaceMembers`, with each person's `email`, and `search` matches the email too. The email of an invited person is the one on the organization's own invite.
+   */
+  public static listSpaceMemberContacts<ThrowOnError extends boolean = false>(
+    parameters: {
+      spaceId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt" | "name" | "-name";
+      status?: "requested" | "invited" | "active" | "revoked";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListSpaceMemberContactsResponses,
+    ListSpaceMemberContactsErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "spaceId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "status" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListSpaceMemberContactsResponses,
+      ListSpaceMemberContactsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/spaces/{spaceId}/members/contacts",
+      ...options,
+      ...params,
     });
   }
 

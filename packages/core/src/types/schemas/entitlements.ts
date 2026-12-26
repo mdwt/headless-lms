@@ -332,12 +332,6 @@ const communityPersonFields = {
     .describe(
       'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
     ),
-  email: z
-    .string()
-    .nullable()
-    .describe(
-      "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-    ),
   team: z
     .boolean()
     .describe(
@@ -360,6 +354,20 @@ export const communityMemberListItemSchema = z
   })
   .strict();
 export type CommunityMemberListItem = z.infer<typeof communityMemberListItemSchema>;
+
+const contactFields = {
+  email: z
+    .string()
+    .nullable()
+    .describe(
+      "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+    ),
+};
+
+export const communityMemberContactSchema = communityMemberListItemSchema
+  .extend(contactFields)
+  .strict();
+export type CommunityMemberContact = z.infer<typeof communityMemberContactSchema>;
 
 export const communityMemberSortSchema = z.enum([
   'name',
@@ -403,6 +411,9 @@ export const spaceMemberListItemSchema = z
   })
   .strict();
 export type SpaceMemberListItem = z.infer<typeof spaceMemberListItemSchema>;
+
+export const spaceMemberContactSchema = spaceMemberListItemSchema.extend(contactFields).strict();
+export type SpaceMemberContact = z.infer<typeof spaceMemberContactSchema>;
 
 export const spaceMemberDetailSchema = spaceMemberListItemSchema;
 export type SpaceMemberDetail = z.infer<typeof spaceMemberDetailSchema>;
@@ -450,3 +461,8 @@ export const spaceMembersPageSchema = z
   })
   .strict();
 export type SpaceMembersPage = z.infer<typeof spaceMembersPageSchema>;
+
+export const spaceMemberContactsPageSchema = spaceMembersPageSchema
+  .extend({ rows: z.array(spaceMemberContactSchema) })
+  .strict();
+export type SpaceMemberContactsPage = z.infer<typeof spaceMemberContactsPageSchema>;

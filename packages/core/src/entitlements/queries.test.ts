@@ -34,10 +34,21 @@ const communityEntries: [string, (actor: Actor) => unknown][] = [
   ['getSpaceMember', (actor) => entitlementsQueryAccess.getSpaceMember(actor, 'spc_1', 'ou_james')],
 ];
 
+const contactEntries: [string, (actor: Actor) => unknown][] = [
+  [
+    'listCommunityMemberContacts',
+    (actor) => entitlementsQueryAccess.listCommunityMemberContacts(actor, 'cmy_1', page),
+  ],
+  [
+    'listSpaceMemberContacts',
+    (actor) => entitlementsQueryAccess.listSpaceMemberContacts(actor, 'spc_1', page),
+  ],
+];
+
 describe('entitlementsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(entitlementsQueryAccess).sort()).toEqual(
-      [...entries, ...communityEntries, ['getEntitlement']].map(([name]) => name).sort(),
+      [...entries, ...communityEntries, ...contactEntries, ['getEntitlement']].map(([name]) => name).sort(),
     );
   });
 
@@ -69,6 +80,33 @@ describe('entitlementsQueryAccess', () => {
         communities: { reads: { org: true, content: [] }, moderates: { org: false, content: [] } },
       });
     });
+  });
+
+  describe.each(contactEntries)('%s', (_name, scopeOf) => {
+    it('refuses a caller who only reads the community', () => {
+      for (const org of [[], ['communities:read'], ['communities:read', 'people:read']] as const) {
+        expect(() => scopeOf(actorWith({ ...who, org: [...org] }))).toThrow(ForbiddenError);
+      }
+    });
+
+    it('passes where a moderator reads and moderates', () => {
+      expect(
+        scopeOf(actorWith({ ...who, content: { cmy_1: ['communities:moderate'] } })),
+      ).toEqual({
+        ...base,
+        communities: {
+          reads: { org: false, content: [] },
+          moderates: { org: false, content: ['cmy_1'] },
+        },
+      });
+    });
+  });
+
+  it('listCommunityMemberContacts refuses a moderator of another community', () => {
+    const elsewhere = actorWith({ ...who, content: { cmy_2: ['communities:moderate'] } });
+    expect(() =>
+      entitlementsQueryAccess.listCommunityMemberContacts(elsewhere, 'cmy_1', page),
+    ).toThrow(ForbiddenError);
   });
 
   it.each(entries)('%s refuses a caller who holds nothing', (_name, scopeOf) => {

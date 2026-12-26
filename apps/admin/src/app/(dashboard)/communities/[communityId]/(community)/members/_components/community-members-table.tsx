@@ -10,9 +10,11 @@ import { GrantAccessButton } from "@/components/grant-access-button";
 import { NameAvatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/status-badge";
 import { personLines } from "@/lib/format";
-import type { CommunityMember, ListParams } from "@/lib/api/types";
+import type { CommunityMember, CommunityMemberContact, ListParams } from "@/lib/api/types";
 
-const columns: ColumnDef<CommunityMember, unknown>[] = [
+type MemberRow = CommunityMember | CommunityMemberContact;
+
+const columns: ColumnDef<MemberRow, unknown>[] = [
   {
     id: "name",
     header: "Person",
@@ -55,12 +57,14 @@ function CommunityMembersTableInner({
   total,
   params,
   canGrant,
+  showsEmail,
 }: {
   communityId: string;
-  rows: CommunityMember[];
+  rows: MemberRow[];
   total: number;
   params: ListParams;
   canGrant: boolean;
+  showsEmail: boolean;
 }) {
   const router = useRouter();
   const table = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
@@ -77,7 +81,7 @@ function CommunityMembersTableInner({
           <GrantAccessButton contentId={communityId} contentNoun="community" variant="secondary" />
         )}
       </div>
-      <DataTable<CommunityMember>
+      <DataTable<MemberRow>
         columns={memoColumns}
         rows={rows}
         total={total}
@@ -87,7 +91,7 @@ function CommunityMembersTableInner({
         isError={false}
         refetch={() => router.refresh()}
         getRowId={(m) => m.orgUserId}
-        searchPlaceholder="Search by name or email…"
+        searchPlaceholder={showsEmail ? "Search by name or email…" : "Search by name…"}
         emptyTitle="No members yet"
         emptyDescription="People appear here once they're granted the community, on its own or in a bundle."
       />
@@ -97,10 +101,11 @@ function CommunityMembersTableInner({
 
 export function CommunityMembersTable(props: {
   communityId: string;
-  rows: CommunityMember[];
+  rows: MemberRow[];
   total: number;
   params: ListParams;
   canGrant: boolean;
+  showsEmail: boolean;
 }) {
   return (
     <Suspense fallback={null}>

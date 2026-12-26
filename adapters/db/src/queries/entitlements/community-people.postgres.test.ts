@@ -4,7 +4,9 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
+  communityMemberContactSchema,
   communityMemberListItemSchema,
+  spaceMemberContactsPageSchema,
   spaceMemberDetailSchema,
   spaceMembersPageSchema,
 } from "@headless-lms/core/schemas";
@@ -321,7 +323,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: "Founder",
         bio: "Teaches Spanish.",
         image: fileUrls.publicImage(org, people.sarah, photo),
-        email: emailOf("sarah"),
         team: true,
         roleName: "Owner",
         opensEverySpace: true,
@@ -334,7 +335,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
-        email: emailOf("james"),
         team: false,
         roleName: null,
         opensEverySpace: false,
@@ -352,7 +352,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(rows.get("zoe")).toMatchObject({ displayName: "Zed", team: false });
     });
 
-    it("keeps an invited person's profile back and gives the email of their invite", async () => {
+    it("keeps an invited person's profile back", async () => {
       const isla = (await members()).rows.find((row) => row.orgUserId === people.isla);
 
       expect(isla).toEqual({
@@ -363,7 +363,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
-        email: emailOf("isla").toUpperCase(),
         team: false,
         roleName: null,
         opensEverySpace: false,
@@ -421,14 +420,16 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       await expect(members({}, as("james"), draft)).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("searches names and emails", async () => {
+    it("searches names, and never the email", async () => {
       expect(await memberNames({ search: "PARK" })).toEqual(["james"]);
       expect(await memberNames({ search: "james pa" })).toEqual(["james"]);
       expect(await memberNames({ search: "  profe " })).toEqual(["sarah"]);
       expect(await memberNames({ search: "lee" })).toEqual(["sarah"]);
       expect(await memberNames({ search: "moore" })).toEqual([]);
-      expect(await memberNames({ search: `emma.${run}` })).toEqual(["emma"]);
-      expect(await memberNames({ search: `isla.${run}` })).toEqual(["isla"]);
+      for (const scope of [staff, as("james")]) {
+        expect(await memberNames({ search: `emma.${run}` }, scope)).toEqual([]);
+        expect(await memberNames({ search: "@example.com" }, scope)).toEqual([]);
+      }
       expect(await memberNames({ search: "100%" })).toEqual([]);
     });
 
@@ -522,6 +523,52 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(second).toMatchObject({ total: 9, page: 2, pageSize: 4 });
       expect(beyond).toEqual({ rows: [], total: 9, page: 4, pageSize: 4 });
       expect(await members({ search: "nobody" })).toEqual({ rows: [], total: 0, ...page });
+    });
+  });
+
+  describe("listCommunityMemberContacts", () => {
+    const contacts = (
+      query: Partial<CommunityMembersQuery> = {},
+      scope: CommunityScope = staff,
+      communityId = cohort,
+    ) => queries.listCommunityMemberContacts(communityId, { ...page, ...query }, scope);
+
+    it("returns the rows of the member list with the email of each person", async () => {
+      const query = { sort: "-lastName", team: false } as const;
+      const listed = await members(query);
+      const result = await contacts(query);
+
+      expect(result).toEqual({
+        ...listed,
+        rows: listed.rows.map((row) => {
+          const name = nameOf(row.orgUserId);
+          return { ...row, email: name === "isla" ? emailOf(name).toUpperCase() : emailOf(name) };
+        }),
+      });
+      for (const row of result.rows) {
+        expect(communityMemberContactSchema.parse(row)).toEqual(row);
+      }
+    });
+
+    it("searches names and emails", async () => {
+      const found = async (search: string) =>
+        (await contacts({ search })).rows.map((row) => nameOf(row.orgUserId));
+
+      expect(await found("PARK")).toEqual(["james"]);
+      expect(await found(`emma.${run}`)).toEqual(["emma"]);
+      expect(await found(`isla.${run}`)).toEqual(["isla"]);
+    });
+
+    it("opens to a moderator who is a member, and to nobody else", async () => {
+      expect((await contacts({}, as("oliver", { moderates: true }))).total).toBe(9);
+      for (const scope of [
+        as("james"),
+        as("liam", { reads: true }),
+        as("liam", { moderates: true }),
+      ]) {
+        await expect(contacts({}, scope)).rejects.toBeInstanceOf(NotFoundError);
+      }
+      await expect(contacts({}, staff, "cmy_missing")).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -648,7 +695,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
-        email: emailOf("james"),
         team: false,
         roleName: null,
         status: "active",
@@ -688,14 +734,19 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(revoked.total).toBe(1);
     });
 
-    it("searches names and emails and counts among the matches", async () => {
+    it("searches names, never the email, and counts among the matches", async () => {
       const lucy = await placed({ search: "dunn" });
 
       expect(lucy.rows.map((row) => nameOf(row.orgUserId))).toEqual(["lucy"]);
       expect(lucy.total).toBe(1);
       expect(lucy.counts).toEqual({ ...none, active: 1 });
       expect(await placedNames({ search: "stone" })).toEqual(["emma"]);
-      expect(await placedNames({ search: `emma.${run}` })).toEqual(["emma"]);
+      for (const scope of [staff, as("james")]) {
+        expect(await placed({ search: "@example.com" }, scope)).toMatchObject({
+          total: 0,
+          counts: none,
+        });
+      }
       expect(await placedNames({ search: "tom", status: "active" })).toEqual([]);
     });
 
@@ -785,6 +836,45 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       await expect(
         queries.listSpaceMembers(spaces.clinic, page, { ...staff, orgId: elsewhere }),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("listSpaceMemberContacts", () => {
+    const contacts = (
+      query: Partial<SpaceMembersQuery> = {},
+      scope: CommunityScope = staff,
+      spaceId = spaces.clinic,
+    ) => queries.listSpaceMemberContacts(spaceId, { ...page, ...query }, scope);
+
+    it("returns the placements of the member list with the email of each person", async () => {
+      const listed = await placed({ sort: "name" });
+      const result = await contacts({ sort: "name" });
+
+      expect(result).toEqual({
+        ...listed,
+        rows: listed.rows.map((row) => ({ ...row, email: emailOf(nameOf(row.orgUserId)) })),
+      });
+      expect(spaceMemberContactsPageSchema.parse(result)).toEqual(result);
+    });
+
+    it("searches names and emails and counts among the matches", async () => {
+      const emma = await contacts({ search: `emma.${run}` });
+
+      expect(emma.rows.map((row) => nameOf(row.orgUserId))).toEqual(["emma"]);
+      expect(emma.counts).toEqual({ requested: 1, invited: 0, active: 0, revoked: 0 });
+      expect((await contacts({ search: "dunn" })).total).toBe(1);
+    });
+
+    it("opens to a moderator who is a member, and to nobody else", async () => {
+      expect((await contacts({}, as("oliver", { moderates: true }))).total).toBe(5);
+      for (const scope of [
+        as("james"),
+        as("liam", { reads: true }),
+        as("liam", { moderates: true }),
+      ]) {
+        await expect(contacts({}, scope)).rejects.toBeInstanceOf(NotFoundError);
+      }
+      await expect(contacts({}, staff, "spc_missing")).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

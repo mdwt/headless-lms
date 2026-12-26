@@ -12,7 +12,13 @@ import type { Actor } from '@headless-lms/core/shared/actor';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { CommunityMemberListItem, SpaceMemberDetail } from '@headless-lms/core/types';
-import { CommunityMembersPage, SpaceMember, SpaceMembersPage } from '../schemas/index.js';
+import {
+  CommunityMemberContactsPage,
+  CommunityMembersPage,
+  SpaceMember,
+  SpaceMemberContactsPage,
+  SpaceMembersPage,
+} from '../schemas/index.js';
 import { resolvedCaller, resolvesTo } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -22,6 +28,7 @@ const EMMA = actorWith({
   orgId: ORG.id,
   content: { cmy_1: ['communities:moderate'] },
 });
+const MEMBER = actorWith({ id: 'ou_emma', orgId: ORG.id });
 const calls: { method: string; args: unknown[] }[] = [];
 const orgUser = { id: 'ou_emma', orgId: ORG.id };
 let actor: Actor | null = EMMA;
@@ -41,11 +48,11 @@ const SARAH: CommunityMemberListItem = {
   headline: 'Potter',
   bio: null,
   image: null,
-  email: 'sarah@example.com',
   team: false,
   roleName: null,
   opensEverySpace: false,
 };
+const EMAIL = { email: 'sarah@example.com' };
 const { opensEverySpace: _opens, ...person } = SARAH;
 const PLACEMENT: SpaceMemberDetail = {
   id: 'spm_1',
@@ -91,6 +98,20 @@ const port: EntitlementsQueries = {
       counts: { requested: 0, invited: 0, active: 1, revoked: 0 },
     };
   }) as EntitlementsQueries['listSpaceMembers'],
+  listCommunityMemberContacts: record('listCommunityMemberContacts', (_communityId, query) => {
+    const { page, pageSize } = query as { page: number; pageSize: number };
+    return { rows: [{ ...SARAH, ...EMAIL }], total: 1, page, pageSize };
+  }) as EntitlementsQueries['listCommunityMemberContacts'],
+  listSpaceMemberContacts: record('listSpaceMemberContacts', (_spaceId, query) => {
+    const { page, pageSize } = query as { page: number; pageSize: number };
+    return {
+      rows: [{ ...PLACEMENT, ...EMAIL }],
+      total: 1,
+      page,
+      pageSize,
+      counts: { requested: 0, invited: 0, active: 1, revoked: 0 },
+    };
+  }) as EntitlementsQueries['listSpaceMemberContacts'],
   getSpaceMember: record(
     'getSpaceMember',
     () => PLACEMENT,
@@ -222,6 +243,47 @@ describe('community moderation routes', () => {
       { page: 2, pageSize: 10, status: 'active', search: 'sa', sort: '-updatedAt' },
       SCOPE,
     ]);
+  });
+
+  it('gives a moderator the same lists with the email of each person', async () => {
+    const members = await app.inject({
+      method: 'GET',
+      url: '/api/communities/cmy_1/members/contacts?search=sarah@&team=false',
+    });
+    expect(members.statusCode).toBe(200);
+    expect(CommunityMemberContactsPage.parse(members.json()).rows).toEqual([
+      { ...SARAH, ...EMAIL },
+    ]);
+    expect(last('listCommunityMemberContacts')).toEqual([
+      'cmy_1',
+      { page: 1, pageSize: 20, search: 'sarah@', team: false },
+      SCOPE,
+    ]);
+
+    const placements = await app.inject({
+      method: 'GET',
+      url: '/api/spaces/spc_1/members/contacts?status=active',
+    });
+    expect(placements.statusCode).toBe(200);
+    expect(SpaceMemberContactsPage.parse(placements.json()).rows).toEqual([
+      { ...PLACEMENT, ...EMAIL },
+    ]);
+    expect(last('listSpaceMemberContacts')).toEqual([
+      'spc_1',
+      { page: 1, pageSize: 20, status: 'active' },
+      SCOPE,
+    ]);
+  });
+
+  it('refuses the email addresses to a caller who moderates nothing', async () => {
+    actor = MEMBER;
+    for (const url of [
+      '/api/communities/cmy_1/members/contacts',
+      '/api/spaces/spc_1/members/contacts',
+    ]) {
+      expect((await app.inject({ method: 'GET', url })).statusCode).toBe(403);
+    }
+    expect(calls).toEqual([]);
   });
 
   it('answers a moderator command with the placement as the query reads it afterwards', async () => {

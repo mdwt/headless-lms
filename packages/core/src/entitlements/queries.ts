@@ -9,6 +9,7 @@ import {
   type QueryScope,
 } from '../shared/queries.js';
 import type {
+  CommunityMemberContact,
   CommunityMemberListItem,
   ContentType,
   CommunityMembersQuery,
@@ -24,6 +25,7 @@ import type {
   EventAttendeesQuery,
   Page,
   Permission,
+  SpaceMemberContactsPage,
   SpaceMemberDetail,
   SpaceMembersPage,
   SpaceMembersQuery,
@@ -75,11 +77,21 @@ export interface EntitlementsQueries {
     query: CommunityMembersQuery,
     scope: CommunityScope,
   ): Promise<Page<CommunityMemberListItem>>;
+  listCommunityMemberContacts(
+    communityId: string,
+    query: CommunityMembersQuery,
+    scope: CommunityScope,
+  ): Promise<Page<CommunityMemberContact>>;
   listSpaceMembers(
     spaceId: string,
     query: SpaceMembersQuery,
     scope: CommunityScope,
   ): Promise<SpaceMembersPage>;
+  listSpaceMemberContacts(
+    spaceId: string,
+    query: SpaceMembersQuery,
+    scope: CommunityScope,
+  ): Promise<SpaceMemberContactsPage>;
   getSpaceMember(
     spaceId: string,
     orgUserId: string,
@@ -153,7 +165,17 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     return { ...scopeOf(actor), item };
   },
   listCommunityMembers: communityScope,
+  listCommunityMemberContacts: (actor, communityId) => {
+    actor.permissions.require('communities:moderate', communityId);
+    return communityScope(actor);
+  },
   listSpaceMembers: communityScope,
+  listSpaceMemberContacts: (actor) => {
+    if (!actor.permissions.anywhere('communities:moderate')) {
+      throw new ForbiddenError('You need communities:moderate');
+    }
+    return communityScope(actor);
+  },
   getSpaceMember: communityScope,
   getEventAnalytics: (actor, eventId) => {
     actor.permissions.require('events:read', eventId);

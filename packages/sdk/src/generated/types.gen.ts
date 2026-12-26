@@ -8152,7 +8152,7 @@ export type ListCommunityMembersData = {
      */
     pageSize?: number;
     /**
-     * Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case.
+     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email.
      */
     search?: string;
     /**
@@ -8263,10 +8263,6 @@ export type ListCommunityMembersResponses = {
        */
       image: string | null;
       /**
-       * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-       */
-      email: string | null;
-      /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
       team: boolean;
@@ -8288,6 +8284,160 @@ export type ListCommunityMembersResponses = {
 export type ListCommunityMembersResponse =
   ListCommunityMembersResponses[keyof ListCommunityMembersResponses];
 
+export type ListCommunityMemberContactsData = {
+  body?: never;
+  path: {
+    /**
+     * The community id.
+     */
+    communityId: string;
+  };
+  query?: {
+    /**
+     * The page to return, counted from 1.
+     */
+    page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
+    pageSize?: number;
+    /**
+     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions.
+     */
+    sort?: "name" | "-name" | "firstName" | "-firstName" | "lastName" | "-lastName";
+    /**
+     * `true` keeps the people shown as team in the community. `false` keeps everyone else.
+     */
+    team?: boolean;
+    /**
+     * The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count.
+     */
+    notInSpace?: string;
+    /**
+     * Org user ids to leave out. Repeat the parameter or separate the values with commas.
+     */
+    excluding?: string | Array<string>;
+  };
+  url: "/api/communities/{communityId}/members/contacts";
+};
+
+export type ListCommunityMemberContactsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListCommunityMemberContactsError =
+  ListCommunityMemberContactsErrors[keyof ListCommunityMemberContactsErrors];
+
+export type ListCommunityMemberContactsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The org user id: the person in this organization.
+       */
+      orgUserId: string;
+      /**
+       * For an invited person, the first name on the organization's own invite. Null when not set.
+       */
+      firstName: string | null;
+      /**
+       * For an invited person, the last name on the organization's own invite. Null when not set.
+       */
+      lastName: string | null;
+      /**
+       * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The bio on their profile. Null for an invited person and when not set.
+       */
+      bio: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      image: string | null;
+      /**
+       * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+       */
+      team: boolean;
+      /**
+       * The name of the role that makes them team in the community. Null when not team.
+       */
+      roleName: string | null;
+      /**
+       * Whether the person opens every space of the community, and so holds no place in its spaces: they hold `communities:read` on it, or hold `communities:moderate` on it and an active grant opens it to them.
+       */
+      opensEverySpace: boolean;
+      /**
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListCommunityMemberContactsResponse =
+  ListCommunityMemberContactsResponses[keyof ListCommunityMemberContactsResponses];
+
 export type ListSpaceMembersData = {
   body?: never;
   path: {
@@ -8306,7 +8456,7 @@ export type ListSpaceMembersData = {
      */
     pageSize?: number;
     /**
-     * Keeps placements whose person has a first name, last name, full name, display name or email that contains this text, ignoring case.
+     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email.
      */
     search?: string;
     /**
@@ -8411,10 +8561,6 @@ export type ListSpaceMembersResponses = {
        * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
-      /**
-       * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-       */
-      email: string | null;
       /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
@@ -8585,10 +8731,6 @@ export type AddSpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8616,6 +8758,177 @@ export type AddSpaceMemberResponses = {
 };
 
 export type AddSpaceMemberResponse = AddSpaceMemberResponses[keyof AddSpaceMemberResponses];
+
+export type ListSpaceMemberContactsData = {
+  body?: never;
+  path: {
+    /**
+     * The space id.
+     */
+    spaceId: string;
+  };
+  query?: {
+    /**
+     * The page to return, counted from 1.
+     */
+    page?: number;
+    /**
+     * Rows per page, 1 to 100; 20 unless given.
+     */
+    pageSize?: number;
+    /**
+     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last.
+     */
+    sort?: "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt" | "name" | "-name";
+    /**
+     * Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only.
+     */
+    status?: "requested" | "invited" | "active" | "revoked";
+  };
+  url: "/api/spaces/{spaceId}/members/contacts";
+};
+
+export type ListSpaceMemberContactsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListSpaceMemberContactsError =
+  ListSpaceMemberContactsErrors[keyof ListSpaceMemberContactsErrors];
+
+export type ListSpaceMemberContactsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The id of the placement: the person's place in the space.
+       */
+      id: string;
+      /**
+       * The org user id: the person in this organization.
+       */
+      orgUserId: string;
+      /**
+       * For an invited person, the first name on the organization's own invite. Null when not set.
+       */
+      firstName: string | null;
+      /**
+       * For an invited person, the last name on the organization's own invite. Null when not set.
+       */
+      lastName: string | null;
+      /**
+       * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The bio on their profile. Null for an invited person and when not set.
+       */
+      bio: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      image: string | null;
+      /**
+       * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+       */
+      team: boolean;
+      /**
+       * The name of the role that makes them team in the community. Null when not team.
+       */
+      roleName: string | null;
+      /**
+       * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+       */
+      status: "requested" | "invited" | "active" | "revoked";
+      /**
+       * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+       */
+      source: "request" | "invite" | "manual";
+      /**
+       * When the placement was made.
+       */
+      createdAt: string;
+      /**
+       * When the placement last changed, such as when a request was approved or a member was removed.
+       */
+      updatedAt: string;
+      /**
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+    /**
+     * Placements per status among those the caller may see and the search matches, whatever `status` is. A caller without `communities:moderate` on the community sees active placements only, so the other three are 0.
+     */
+    counts: {
+      requested: number;
+      invited: number;
+      active: number;
+      revoked: number;
+    };
+  };
+};
+
+export type ListSpaceMemberContactsResponse =
+  ListSpaceMemberContactsResponses[keyof ListSpaceMemberContactsResponses];
 
 export type InviteSpaceMemberData = {
   body: {
@@ -8744,10 +9057,6 @@ export type InviteSpaceMemberResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
-    /**
-     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -8907,10 +9216,6 @@ export type ApproveSpaceRequestResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
-    /**
-     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -9170,10 +9475,6 @@ export type RemoveSpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -9330,10 +9631,6 @@ export type RequestSpaceMembershipResponses = {
      */
     image: string | null;
     /**
-     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -9488,10 +9785,6 @@ export type AcceptSpaceInviteResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
-    /**
-     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
