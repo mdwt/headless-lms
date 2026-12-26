@@ -20,7 +20,7 @@ const editorContainerVariants = cva(
           "has-[[data-slate-editor]:focus]:border-brand/50 has-[[data-slate-editor]:focus]:ring-2 has-[[data-slate-editor]:focus]:ring-brand/30",
           "has-aria-disabled:border-input has-aria-disabled:bg-muted",
         ),
-        default: "h-full",
+        default: "-ml-8 h-full w-[calc(100%+2rem)] sm:-ml-14 sm:w-[calc(100%+3.5rem)]",
         demo: "h-[650px]",
         select: cn(
           "group rounded-md border border-input ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
@@ -86,9 +86,9 @@ const editorVariants = cva(
         aiChat:
           "max-h-[min(70vh,320px)] max-w-[700px] overflow-y-auto px-3 py-2 text-base md:text-sm",
         comment: cn("rounded-none border-none bg-transparent text-sm"),
-        default: "min-h-full  pb-72 text-base ",
+        default: "min-h-full pb-72 pl-8 text-base sm:pl-14",
         demo: "h-full  pt-4 pb-72 text-base ",
-        fullWidth: "min-h-full  pb-72 text-base",
+        fullWidth: "min-h-full pb-72 pl-8 text-base sm:pl-14",
         select: "px-3 py-2 text-base data-readonly:w-fit",
         update: "px-0 text-sm",
         versionHistory: "px-0 pb-[30vh] text-base",

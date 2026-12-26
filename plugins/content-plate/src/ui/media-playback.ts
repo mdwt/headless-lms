@@ -70,7 +70,14 @@ export function videoSource(
   return { src: url, type: delivery === "hls" ? "application/x-mpegurl" : videoMimeType(name) };
 }
 
-function isHlsProvider(provider: unknown): provider is { type: "hls"; library?: unknown } {
+interface HlsProvider {
+  type: "hls";
+  library?: unknown;
+  config?: { maxMaxBufferLength?: number };
+  instance?: { config: { maxMaxBufferLength: number } } | null;
+}
+
+function isHlsProvider(provider: unknown): provider is HlsProvider {
   return (
     typeof provider === "object" &&
     provider !== null &&
@@ -86,8 +93,22 @@ export async function loadHlsLibrary(): Promise<HlsLibrary> {
   return library;
 }
 
+export const SECONDS_BUFFERED_BEFORE_PLAY = 1;
+
 export function configureHls(provider: unknown, library: HlsLibrary): void {
   if (isHlsProvider(provider)) {
     provider.library = library;
+    provider.config = {
+      ...provider.config,
+      maxMaxBufferLength: SECONDS_BUFFERED_BEFORE_PLAY,
+    };
+  }
+}
+
+export function bufferAhead(provider: unknown, library: HlsLibrary): void {
+  if (!isHlsProvider(provider)) return;
+  const config = provider.instance?.config;
+  if (config?.maxMaxBufferLength === SECONDS_BUFFERED_BEFORE_PLAY) {
+    config.maxMaxBufferLength = library.DefaultConfig.maxMaxBufferLength;
   }
 }

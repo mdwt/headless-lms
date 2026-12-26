@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  SECONDS_BUFFERED_BEFORE_PLAY,
+  bufferAhead,
   configureHls,
   consumeSeekSuppression,
   createResumeState,
@@ -80,13 +82,35 @@ describe("configureHls", () => {
     expect(library.version).toMatch(/^1\./);
   });
 
+  it("buffers one second until the video plays, and as far as hls.js does from then on", async () => {
+    const library = await loadHlsLibrary();
+    const hls = {
+      type: "hls",
+      config: {} as { maxMaxBufferLength?: number },
+      instance: null as { config: { maxMaxBufferLength: number } } | null,
+    };
+    configureHls(hls, library);
+    expect(hls.config).toEqual({ maxMaxBufferLength: SECONDS_BUFFERED_BEFORE_PLAY });
+
+    bufferAhead(hls, library);
+    hls.instance = new library(hls.config);
+    expect(hls.instance.config.maxMaxBufferLength).toBe(SECONDS_BUFFERED_BEFORE_PLAY);
+    bufferAhead(hls, library);
+    expect(hls.instance.config.maxMaxBufferLength).toBe(library.DefaultConfig.maxMaxBufferLength);
+
+    hls.instance.config.maxMaxBufferLength = 60;
+    bufferAhead(hls, library);
+    expect(hls.instance.config.maxMaxBufferLength).toBe(60);
+  });
+
   it("leaves other providers alone", async () => {
     const library = await loadHlsLibrary();
     const video: { type: string; library?: unknown } = { type: "video" };
     configureHls(video, library);
     configureHls(null, library);
+    bufferAhead(video, library);
 
-    expect(video).not.toHaveProperty("library");
+    expect(video).toEqual({ type: "video" });
   });
 });
 

@@ -22,7 +22,7 @@ import { getErrorMessage } from "../lib/run-upload";
 import { BlockActionButton } from "./block-context-menu";
 import { Button } from "./button";
 import { Input } from "./input";
-import { mediaNodeProps } from "./media-node-props";
+import { embedNodeProps, mediaNodeProps } from "./media-node-props";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Spinner } from "./spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
@@ -302,10 +302,7 @@ function MediaPlaceholderPopover({
 
   const onEmbed = useCallback(
     (value: string) => {
-      setMediaNode(editor, {
-        type: mediaType,
-        url: value,
-      });
+      setMediaNode(editor, embedNodeProps(value, mediaType));
     },
     [editor, mediaType],
   );

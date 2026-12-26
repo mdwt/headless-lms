@@ -136,7 +136,7 @@ function Draggable(props: PlateElementProps) {
           >
             <div
               className={cn(
-                "slate-blockToolbar relative w-13",
+                "slate-blockToolbar relative w-6 sm:w-13",
                 "pointer-events-auto mr-1 flex items-center",
                 isInColumn && "mr-1.5",
               )}
@@ -168,7 +168,10 @@ function Draggable(props: PlateElementProps) {
               </Button>
 
               {!isInColumn && !isInTable && (
-                <div className="absolute left-0 h-6" style={{ top: `${dragButtonTop + 3}px` }}>
+                <div
+                  className="absolute left-0 h-6 max-sm:hidden"
+                  style={{ top: `${dragButtonTop + 3}px` }}
+                >
                   <DraggableInsertHandle />
                 </div>
               )}

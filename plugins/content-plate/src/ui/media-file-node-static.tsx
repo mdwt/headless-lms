@@ -3,7 +3,7 @@ import { FileUp } from "lucide-react";
 import type { TFileElement } from "platejs";
 import { SlateElement, type SlateElementProps } from "platejs/static";
 
-import { fileLink, type LinkedFileNode } from "./file-link";
+import { fileLabel, fileLink, type LinkedFileNode } from "./file-link";
 
 export function MediaFileElementStatic(props: SlateElementProps<TFileElement & LinkedFileNode>) {
   const { name } = props.element;
@@ -11,7 +11,7 @@ export function MediaFileElementStatic(props: SlateElementProps<TFileElement & L
   const label = (
     <div className="flex items-center gap-1 p-1">
       <FileUp className="size-5" />
-      <div>{name}</div>
+      <div>{fileLabel(props.element)}</div>
     </div>
   );
 

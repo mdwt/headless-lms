@@ -5,7 +5,6 @@ import {
   autoformatArrow,
   autoformatLegal,
   autoformatLegalHtml,
-  autoformatMath,
   autoformatPunctuation,
   autoformatSmartQuotes,
   type AutoformatRule,
@@ -195,7 +194,6 @@ export const AutoformatKit = [
         ...autoformatLegal,
         ...autoformatLegalHtml,
         ...autoformatArrow,
-        ...autoformatMath,
         ...autoformatLists,
       ].map((rule): AutoformatRule => ({
         ...rule,

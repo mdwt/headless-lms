@@ -11,9 +11,17 @@ const loaded: string[] = [];
 let arrivals: (() => Promise<void>)[] = [];
 let loaderCalls = 0;
 
+let engines: Hls[] = [];
+
 class Hls {
   static Events = {};
+  static DefaultConfig = { maxMaxBufferLength: 600 };
   static isSupported = () => true;
+  readonly config: { maxMaxBufferLength: number };
+  constructor(config: Partial<Hls["config"]>) {
+    this.config = { ...Hls.DefaultConfig, ...config };
+    engines.push(this);
+  }
   on() {}
   attachMedia(video: HTMLVideoElement) {
     video.setAttribute("src", "blob:media-source");
@@ -89,6 +97,7 @@ describe("an HLS video", () => {
   beforeEach(() => {
     vi.resetModules();
     loaded.length = 0;
+    engines = [];
     arrivals = [];
     loaderCalls = 0;
     isInView = true;
@@ -173,6 +182,22 @@ describe("an HLS video", () => {
     video?.dispatchEvent(new Event("loadstart"));
     video?.dispatchEvent(new Event("loadedmetadata"));
     await vi.waitFor(() => expect(player?.classList.contains("w-screen!")).toBe(false));
+  });
+
+  it("loads little of the video before Play, and buffers ahead from then on", async () => {
+    const { MediaVideoPlayer } = await import("./media-video-player");
+    root.render(<MediaVideoPlayer assetId="asset_1" delivery="hls" url={MANIFEST} />);
+    await vi.waitFor(() => expect(loaded).toEqual([MANIFEST]));
+    const [engine] = engines;
+    expect(engine?.config.maxMaxBufferLength).toBe(1);
+
+    const video = container.querySelector("video");
+    video?.dispatchEvent(new Event("loadstart"));
+    video?.dispatchEvent(new Event("canplay"));
+    await wait(0);
+    expect(engine?.config.maxMaxBufferLength).toBe(1);
+    video?.dispatchEvent(new Event("play"));
+    await vi.waitFor(() => expect(engine?.config.maxMaxBufferLength).toBe(600));
   });
 
   it("calls the loader of hls.js when it comes into view, not before", async () => {

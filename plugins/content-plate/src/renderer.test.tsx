@@ -51,6 +51,58 @@ describe("a rendered File block", () => {
   });
 });
 
+describe("a rendered File block without a name", () => {
+  it("is labelled with the file name in its address", () => {
+    const html = rendered({ name: undefined, url: "https://example.com/files/handout.pdf" });
+
+    expect(html).toContain("<div>handout.pdf</div>");
+    expect(html).toContain('href="https://example.com/files/handout.pdf"');
+  });
+});
+
+describe("a rendered toggle", () => {
+  const block = (type: string, text: string, indent?: number) => ({
+    type,
+    ...(indent !== undefined && { indent }),
+    children: [{ text }],
+  });
+  const html = renderToString(
+    <Renderer
+      assetUrls={{}}
+      config={[
+        block("toggle", "Answer"),
+        block("p", "Hidden line", 1),
+        block("toggle", "Inner", 1),
+        block("p", "Inner line", 2),
+        block("p", "Always shown"),
+      ]}
+    />,
+  );
+  const [before, outer = ""] = html.split("<details");
+  const inner = html.split("<details")[2] ?? "";
+
+  it("is a closed disclosure with its title as the summary", () => {
+    expect(before).not.toContain("Answer");
+    expect(outer).toMatch(/^[^>]*><summary[^>]*>.*Answer.*<\/summary>.*Hidden line/s);
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+  });
+
+  it("holds the toggle inside it, with the content of that one", () => {
+    expect(inner).toMatch(
+      /^[^>]*><summary[^>]*>.*Inner.*<\/summary>.*Inner line.*<\/details><\/details>/s,
+    );
+  });
+
+  it("leaves the block after it outside", () => {
+    expect(html.indexOf("Always shown")).toBeGreaterThan(html.lastIndexOf("</details>"));
+  });
+
+  it("keeps the indent of the blocks inside it", () => {
+    expect(outer).toContain("margin-left:24px");
+    expect(inner).toContain("margin-left:48px");
+  });
+});
+
 describe("a rendered video block", () => {
   const video = (link: AssetLink) => rendered({ type: "video", assetId: "ast_1", name: "" }, link);
 

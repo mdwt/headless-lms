@@ -1,7 +1,7 @@
 import { KEYS } from "platejs";
 import { describe, expect, it } from "vitest";
 
-import { mediaNodeProps } from "./media-node-props";
+import { embedNodeProps, mediaNodeProps } from "./media-node-props";
 
 const asset = {
   id: "asset_1",
@@ -66,5 +66,22 @@ describe("mediaNodeProps", () => {
   it("carries the delivery of the uploaded or picked file", () => {
     expect(mediaNodeProps({ ...asset, delivery: "hls" }, "video").delivery).toBe("hls");
     expect(mediaNodeProps(asset, "video").delivery).toBe("file");
+  });
+});
+
+describe("embedNodeProps", () => {
+  it("names a file after its address", () => {
+    expect(embedNodeProps("https://example.com/files/handout.pdf", KEYS.file)).toEqual({
+      type: KEYS.file,
+      url: "https://example.com/files/handout.pdf",
+      name: "handout.pdf",
+    });
+  });
+
+  it("gives other media no name", () => {
+    expect(embedNodeProps("https://example.com/a.png", KEYS.img)).toEqual({
+      type: KEYS.img,
+      url: "https://example.com/a.png",
+    });
   });
 });
