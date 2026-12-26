@@ -155,6 +155,7 @@ import { createMailerSources } from './mailer-sources.js';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
 import { guardQueries, type GuardedQueries } from '@headless-lms/core/shared/queries';
 import { createNotificationCategoryLists } from '@headless-lms/core/shared/notification-categories';
+import { splitName } from '@headless-lms/core/shared/person-name';
 import { platformKeyCheck, type PlatformConfig, type PlatformKeyCheck } from './platform.js';
 
 import type {
@@ -991,14 +992,9 @@ export async function buildContainer(
       },
       beforeUserCreate: authHook('beforeUserCreate', async (user) => {
         const { email, name } = user;
-        const [firstName, lastName] = name.split(' ');
         // Better Auth has not minted an id yet — the id returned below becomes
         // its account id. A person provisioned at invite time is linked instead of re-created.
-        const domainUser = await identity.linkOrCreateUser({
-          email,
-          ...(firstName !== undefined && { firstName }),
-          ...(lastName !== undefined && { lastName }),
-        });
+        const domainUser = await identity.linkOrCreateUser({ email, ...splitName(name) });
 
         return {
           data: {

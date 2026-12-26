@@ -76,8 +76,12 @@ describe.skipIf(!url)('disabling sign-up, end to end on Postgres', () => {
       payload: body,
     });
 
-  const signUp = (app: FastifyInstance, name: string, email = emailOf(name)) =>
-    post(app, '/api/auth/sign-up/email', { email, password: PASSWORD, name: `${name} Lee` });
+  const signUp = (
+    app: FastifyInstance,
+    name: string,
+    email = emailOf(name),
+    fullName = `${name} Lee`,
+  ) => post(app, '/api/auth/sign-up/email', { email, password: PASSWORD, name: fullName });
 
   const cookieOf = (res: Awaited<ReturnType<typeof post>>) =>
     [res.headers['set-cookie'] ?? []]
@@ -100,12 +104,17 @@ describe.skipIf(!url)('disabling sign-up, end to end on Postgres', () => {
     return PlatformOrganization.parse(res.json());
   }
 
-  async function invite(app: FastifyInstance, key: string, name: string): Promise<string> {
+  async function invite(
+    app: FastifyInstance,
+    key: string,
+    name: string,
+    person: { firstName?: string; lastName?: string } = {},
+  ): Promise<string> {
     const email = emailOf(name);
     const res = await post(
       app,
       '/api/organizations/invites',
-      { email, roleKey: 'member', sendEmail: false },
+      { email, roleKey: 'member', sendEmail: false, ...person },
       { 'x-api-key': key },
     );
     expect(res.statusCode).toBe(201);
@@ -204,6 +213,29 @@ describe.skipIf(!url)('disabling sign-up, end to end on Postgres', () => {
         headers: { origin: ADMIN, cookie },
       });
       expect(org.json()).toMatchObject({ slug: `yoga-${tag}` });
+    });
+
+    it('keeps every word of the name of an invited person', async () => {
+      const namesOf = async (name: string) =>
+        (
+          await pool.query('select first_name, last_name from users where email = $1', [
+            emailOf(name),
+          ])
+        ).rows;
+      const person = { firstName: 'Mary Jane', lastName: 'van der Merwe' };
+      const token = await invite(app, key, 'Mary', person);
+      const cookie = cookieOf(
+        await signUp(app, 'Mary', emailOf('Mary'), 'Mary Jane van der Merwe'),
+      );
+      const accepted = await post(app, '/api/organizations/invites/accept', { token }, { cookie });
+      expect(accepted.statusCode).toBe(200);
+      expect(await namesOf('Mary')).toEqual([
+        { first_name: 'Mary Jane', last_name: 'van der Merwe' },
+      ]);
+
+      await invite(app, key, 'Anna', person);
+      await signUp(app, 'Anna', emailOf('Anna'), 'Anna  Maria Smith');
+      expect(await namesOf('Anna')).toEqual([{ first_name: 'Anna', last_name: 'Maria Smith' }]);
     });
 
     it('refuses an invited person whose invite expired or was canceled', async () => {

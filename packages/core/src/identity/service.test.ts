@@ -205,6 +205,20 @@ describe('linkOrCreateUser', () => {
     expect(appended.map((e) => e.type)).toEqual(['identity.user.updated']);
   });
 
+  it('keeps the name of the invite when the person signs up with the same name', async () => {
+    const invited = { ...PROVISIONED, firstName: 'Mary Jane', lastName: 'van der Merwe' };
+    const repo = fakeRepo({ findUserByEmail: vi.fn().mockResolvedValue(invited) });
+    const { service } = build(repo);
+
+    await service.linkOrCreateUser({
+      email: 'invited@example.com',
+      firstName: 'Mary',
+      lastName: 'Jane van der Merwe',
+    });
+
+    expect(repo.updateUser).toHaveBeenCalledWith('usr_invited', { externalId: 'usr_invited' });
+  });
+
   it('rejects an email already linked to an account', async () => {
     const repo = fakeRepo({
       findUserByEmail: vi.fn().mockResolvedValue({ ...PROVISIONED, externalId: 'usr_invited' }),

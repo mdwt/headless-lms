@@ -6,6 +6,7 @@ import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import { genId } from '../shared/id.js';
 import { ConflictError, NotFoundError } from '../shared/errors.js';
+import { sameName } from '../shared/person-name.js';
 import type { Mailer } from '../shared/mailer.js';
 import type { AssetFiles, MemberImageReader } from '../assets/index.js';
 import { identityEvents } from './events.js';
@@ -61,11 +62,12 @@ export class IdentityServiceImpl implements IdentityService {
     }
     // Existing user without external link, so invited. update the user with the
     // id.
+    const renamed = !sameName(input, existing);
     const linked = await this.uow.run(async ({ identity, outbox }) => {
       const user = await identity.updateUser(existing.id, {
         externalId: existing.id,
-        ...(input.firstName !== undefined && { firstName: input.firstName }),
-        ...(input.lastName !== undefined && { lastName: input.lastName }),
+        ...(renamed && input.firstName !== undefined && { firstName: input.firstName }),
+        ...(renamed && input.lastName !== undefined && { lastName: input.lastName }),
       });
       await outbox.append([identityEvents.userUpdated.make({ orgId: '-', data: user! })]);
       return user!;
