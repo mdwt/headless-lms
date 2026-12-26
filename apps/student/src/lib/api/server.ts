@@ -7,9 +7,10 @@ import "server-only";
  *
  * The course and download lists ask for `granted=true`: what a grant opens to
  * the student. A 404 means the student can't see the course or download, and a
- * 400 that nothing can have the id in the address — the reads return `null` so the RSC page can `notFound()`. A 401 never reaches
- * here: the SDK's error mapping redirects to /session/reset, which revokes the
- * rejected session before handing over to /login.
+ * 400 that nothing can have the id in the address — the reads return `null` so
+ * the RSC page can `notFound()`. A 401 never reaches here: the SDK's error
+ * mapping redirects to /session/reset, which revokes the rejected session before
+ * handing over to /login.
  */
 import { unstable_rethrow } from "next/navigation";
 import { Access, Content, Organizations, Progress } from "@headless-lms/sdk";
