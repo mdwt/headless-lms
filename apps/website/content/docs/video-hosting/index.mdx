@@ -40,7 +40,7 @@ The four providers encode several renditions, and the player switches between th
 
 - **Large uploads.** Cloudflare Stream, Mux and Bunny Stream resume an interrupted upload. The storage host and AWS MediaConvert take one PUT of at most 5 GiB.
 - **Downloads.** Only the storage host and AWS MediaConvert keep a file that can be downloaded.
-- **Infrastructure.** AWS MediaConvert keeps everything in your AWS account and requires the [Amazon S3 storage adapter](/docs/adapters/storage/s3). It doesn't work with MinIO. The [AWS](/docs/self-hosting/aws) and [Cloudflare](/docs/self-hosting/cloudflare) guides set up file storage and video together.
+- **Infrastructure.** AWS MediaConvert keeps everything in your AWS account and requires the [Amazon S3 storage adapter](/docs/adapters/storage/s3). It doesn't work with RustFS or MinIO. The [AWS](/docs/self-hosting/aws) and [Cloudflare](/docs/self-hosting/cloudflare) guides set up file storage and video together.
 - **Cost.** The providers bill on different units. [Video hosting pricing](/docs/video-hosting/pricing) has a calculator and the published prices.
 
 The admin app in the repository uploads videos to Cloudflare Stream, and with a single PUT to the storage host and AWS MediaConvert. It does not upload to Mux or Bunny Stream.

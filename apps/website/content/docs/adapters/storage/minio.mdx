@@ -1,33 +1,33 @@
 ---
-title: MinIO
-metaTitle: MinIO file storage for Headless LMS
-description: Run MinIO as the file storage of Headless LMS in development or on your own servers, with its environment variables and bucket policy behavior.
+title: RustFS and MinIO
+metaTitle: RustFS and MinIO file storage for Headless LMS
+description: Run RustFS or MinIO as the file storage of Headless LMS in development or on your own servers, with its environment variables and bucket policy behavior.
 ---
 
-The MinIO adapter stores uploads on a MinIO server and creates the bucket and its policy itself. MinIO is the default file storage of the API in the repository and of a project made with `npm create headless-lms`, and the development setup runs it in Docker.
+The MinIO adapter, `@headless-lms/adapter-storage-minio`, stores uploads on a [RustFS](https://github.com/rustfs/rustfs) or MinIO server and creates the bucket and its policy itself. RustFS is the default file storage of the API in the repository and of a project made with `npm create headless-lms`, and the development setup runs it in Docker.
 
-The [MinIO repository](https://github.com/minio/minio) was archived in April 2026. The free version gets no more updates or security fixes. [Amazon S3](/docs/adapters/storage/s3) and [Cloudflare R2](/docs/adapters/storage/r2) are the maintained alternatives for production.
+The [MinIO repository](https://github.com/minio/minio) was archived in April 2026. The free version gets no more updates or security fixes, and its image was removed from Docker Hub in September 2026. To move an existing MinIO volume to RustFS, see [Move from MinIO to RustFS](#move-from-minio-to-rustfs).
 
 ## Requirements
 
-- Docker, to run MinIO locally.
-- For any other deployment, a MinIO server that both the API and the clients' browsers can reach. Browsers upload to and download from MinIO directly.
+- Docker, to run RustFS locally.
+- For any other deployment, a RustFS or MinIO server that both the API and the clients' browsers can reach. Browsers upload to and download from it directly. RustFS sends no CORS headers until `RUSTFS_CORS_ALLOWED_ORIGINS` is set on the server, to the origins of your apps or to `*`.
 
-## Run MinIO locally
+## Run RustFS locally
 
-In the repository, MinIO is part of the Docker Compose file that also starts Postgres and Hatchet. Run this in the repository root:
+In the repository, RustFS is part of the Docker Compose file that also starts Postgres and Hatchet. Run this in the repository root:
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-The S3 API listens on port `8006` and the MinIO console on `http://localhost:8007`. The username and the password are both `minioadmin`. [Local development](/docs/self-hosting/local) covers the rest of the local setup.
+The S3 API listens on port `8006` and the RustFS console is at `http://localhost:8007/rustfs/console/`. The username and the password are both `minioadmin`. [Local development](/docs/self-hosting/local) covers the rest of the local setup.
 
-`npm create headless-lms` offers **Bundled MinIO via docker-compose (recommended)** as a file storage option. It writes a `docker-compose.yml` with MinIO on the same two ports into the project, and `docker compose up -d` in the project directory starts it.
+`npm create headless-lms` offers **Bundled RustFS via docker-compose (recommended)** as a file storage option. It writes a `docker-compose.yml` with RustFS on the same two ports into the project, and `docker compose up -d` in the project directory starts it.
 
 ## Environment variables
 
-The API in the repository (`apps/api`) uses MinIO when `STORAGE_ADAPTER` is unset or `minio`. Every default matches the repository's Compose file, so local development needs none of these. For any other MinIO server, set all of them.
+The API in the repository (`apps/api`) uses this adapter when `STORAGE_ADAPTER` is unset or `minio`. Every default matches the repository's Compose file, so local development needs none of these. For any other server, set all of them.
 
 ```bash title=".env"
 STORAGE_ENDPOINT=localhost
@@ -42,7 +42,7 @@ STORAGE_REGION=us-east-1
 | Variable                | Description                                                | Default        |
 | ----------------------- | ---------------------------------------------------------- | -------------- |
 | `STORAGE_ADAPTER`       | `minio` or `s3`. Any other value stops the API at startup. | `minio`        |
-| `STORAGE_ENDPOINT`      | Hostname of the MinIO server, without a scheme.            | `localhost`    |
+| `STORAGE_ENDPOINT`      | Hostname of the server, without a scheme.                  | `localhost`    |
 | `STORAGE_PORT`          | Port of the S3 API.                                        | `8006`         |
 | `STORAGE_USE_SSL`       | `true` to connect over HTTPS.                              | `false`        |
 | `STORAGE_ACCESS_KEY`    | Access key.                                                | `minioadmin`   |
@@ -52,7 +52,7 @@ STORAGE_REGION=us-east-1
 | `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.            | `300`          |
 | `STORAGE_PUBLIC_URL`    | Origin that serves `public/*`.                             | The bucket URL |
 
-The default of `STORAGE_PUBLIC_URL` is `http://<endpoint>:<port>/<bucket>`, or `https` when `STORAGE_USE_SSL` is `true`. Set it when the public files are served from another origin, such as a CDN in front of MinIO.
+The default of `STORAGE_PUBLIC_URL` is `http://<endpoint>:<port>/<bucket>`, or `https` when `STORAGE_USE_SSL` is `true`. Set it when the public files are served from another origin, such as a CDN in front of the bucket.
 
 Presigned URLs are signed for `STORAGE_ENDPOINT` and `STORAGE_PORT`, so that address has to be reachable from browsers.
 
@@ -60,7 +60,7 @@ A project made with `npm create headless-lms` reads the same variables, except `
 
 ## Verify the setup
 
-Start the API and upload a file, for example an image in the media library of the admin app. Then open the MinIO console at `http://localhost:8007`. The bucket exists and contains the uploaded object.
+Start the API and upload a file, for example an image in the media library of the admin app. Then open the RustFS console at `http://localhost:8007/rustfs/console/`. The bucket exists and contains the uploaded object.
 
 ## Use it in your own project
 
@@ -88,6 +88,38 @@ At the same point it sets a bucket policy that allows anonymous `s3:GetObject` o
 
 The credentials also need permission to list the bucket. An hourly job lists each organization's uploads and public copies to remove the ones that are no longer referenced.
 
+## Move from MinIO to RustFS
+
+RustFS reads the files MinIO stored. It runs as user `10001`, so it needs its own copy of the volume with that owner. The MinIO volume stays as it was.
+
+In a project made with `npm create headless-lms` before version 0.5.1, stop the services with `docker compose down`. In `docker-compose.yml`, replace the `minio` service with this one, and `miniodata:` under `volumes` with `rustfsdata:`.
+
+```yaml title="docker-compose.yml"
+rustfs:
+  image: rustfs/rustfs:1.1.0
+  environment:
+    RUSTFS_ACCESS_KEY: minioadmin
+    RUSTFS_SECRET_KEY: minioadmin
+    RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+  ports:
+    - "8006:9000"
+    - "8007:9001"
+  volumes:
+    - rustfsdata:/data
+```
+
+Copy the volume and start the services. The volumes are named after the project, here `my-lms`.
+
+```bash
+docker run --rm -v my-lms_miniodata:/from -v my-lms_rustfsdata:/to postgres:17 \
+  sh -c 'cp -a /from/. /to/ && chown -R 10001:10001 /to'
+docker compose up -d
+```
+
+In the repository, the Compose file already has the RustFS service. The volumes are `headless-lms_minio-data` and `headless-lms_rustfs-data`. Stop the services with `docker compose -f docker/docker-compose.yml down --remove-orphans`, copy the volume and start them again.
+
+`.env` stays the same.
+
 ## Other S3-compatible stores
 
 The adapter works with another S3-compatible store when that store supports bucket policies, because the adapter sets one before its first call. Set the endpoint, the credentials and the region to that store's values.
@@ -98,8 +130,8 @@ For a store that doesn't implement the S3 API, implement the `ObjectStorage` por
 
 ## Troubleshooting
 
-| Symptom                                        | Cause                                                                               |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A browser can't upload or open a file          | `STORAGE_ENDPOINT` and `STORAGE_PORT` aren't reachable from the browser.            |
-| Every file operation fails in your own project | `STORAGE_ENDPOINT` is unset, so the project has no storage adapter.                 |
-| A bucket policy you set is gone                | The adapter replaced it. See [Bucket and bucket policy](#bucket-and-bucket-policy). |
+| Symptom                                        | Cause                                                                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| A browser can't upload or open a file          | `STORAGE_ENDPOINT` and `STORAGE_PORT` aren't reachable from the browser, or RustFS runs without `RUSTFS_CORS_ALLOWED_ORIGINS`. |
+| Every file operation fails in your own project | `STORAGE_ENDPOINT` is unset, so the project has no storage adapter.                                                            |
+| A bucket policy you set is gone                | The adapter replaced it. See [Bucket and bucket policy](#bucket-and-bucket-policy).                                            |

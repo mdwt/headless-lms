@@ -123,7 +123,7 @@ STORAGE_ACCESS_KEY=<access key ID>
 STORAGE_SECRET_KEY=<secret access key>
 ```
 
-Remove `STORAGE_ENDPOINT` when it is set. The repository's `.env.example` sets it to `localhost` for MinIO, and with `STORAGE_ADAPTER=s3` that value stops the API at startup.
+Remove `STORAGE_ENDPOINT` when it is set. The repository's `.env.example` sets it to `localhost` for RustFS, and with `STORAGE_ADAPTER=s3` that value stops the API at startup.
 
 With CloudFront:
 
@@ -177,7 +177,7 @@ Then upload a file, for example an image in the media library of the admin app. 
 
 ## Use it in your own project
 
-A project made with `npm create headless-lms` selects its storage adapter in code and is wired to MinIO. The S3 adapter doesn't read environment variables. Your project builds an `S3StorageConfig` and passes it to the adapter.
+A project made with `npm create headless-lms` selects its storage adapter in code and is wired to the MinIO adapter. The S3 adapter doesn't read environment variables. Your project builds an `S3StorageConfig` and passes it to the adapter.
 
 Run the commands in the project directory.
 
@@ -299,7 +299,7 @@ Without `accessKeyId` and `secretAccessKey` in the configuration, the adapter us
 
 The `STORAGE_*` values in the project's `.env` depend on the file storage option chosen when the project was created:
 
-- **Bundled MinIO via docker-compose (recommended)**: the values of the MinIO container. Change them to those of your bucket and remove `STORAGE_ENDPOINT`. Remove both keys as well to use the default AWS credential chain.
+- **Bundled RustFS via docker-compose (recommended)**: the values of the RustFS container. Change them to those of your bucket and remove `STORAGE_ENDPOINT`. Remove both keys as well to use the default AWS credential chain.
 - **Existing S3-compatible storage**: the values entered, with only a hostname in `STORAGE_ENDPOINT`. Remove that line for AWS. For another store, change it to a full URL. See [S3-compatible stores](#s3-compatible-stores).
 - **Skip for now**: none. Add the ones you need.
 

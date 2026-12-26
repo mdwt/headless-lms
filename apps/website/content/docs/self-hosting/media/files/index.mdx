@@ -1,26 +1,26 @@
 ---
 title: File storage
-metaTitle: "Headless LMS file storage: Amazon S3, R2 or MinIO"
-description: How Headless LMS uses object storage (uploads, the public prefix, signed URLs, CORS, limits) and how Amazon S3, Cloudflare R2 and MinIO compare.
+metaTitle: "Headless LMS file storage: Amazon S3, R2 or RustFS"
+description: How Headless LMS uses object storage (uploads, the public prefix, signed URLs, CORS, limits) and how Amazon S3, Cloudflare R2 and RustFS compare.
 ---
 
-Headless LMS keeps every uploaded file in one bucket of an S3-compatible object store. It has adapters for Amazon S3, Cloudflare R2 and MinIO. File storage is required, and it also holds [videos](#videos) unless a video host is configured.
+Headless LMS keeps every uploaded file in one bucket of an S3-compatible object store. It has adapters for Amazon S3 and Cloudflare R2, and for RustFS and MinIO. File storage is required, and it also holds [videos](#videos) unless a video host is configured.
 
 ## Providers
 
-| Property            | [Amazon S3](/docs/adapters/storage/s3) | [Cloudflare R2](/docs/adapters/storage/r2) | [MinIO](/docs/adapters/storage/minio) |
-| ------------------- | -------------------------------------- | ------------------------------------------ | ------------------------------------- |
-| Operated by         | AWS                                    | Cloudflare                                 | You                                   |
-| `STORAGE_ADAPTER`   | `s3`                                   | `s3`                                       | `minio`                               |
-| Bucket created by   | You                                    | You                                        | The adapter, on first use             |
-| `public/` opened by | Bucket policy or CloudFront            | Custom domain and a WAF rule               | The adapter, with a bucket policy     |
-| Largest upload      | 5 GiB                                  | 5 GiB                                      | MinIO's own limit                     |
+| Property            | [Amazon S3](/docs/adapters/storage/s3) | [Cloudflare R2](/docs/adapters/storage/r2) | [RustFS](/docs/adapters/storage/minio) |
+| ------------------- | -------------------------------------- | ------------------------------------------ | -------------------------------------- |
+| Operated by         | AWS                                    | Cloudflare                                 | You                                    |
+| `STORAGE_ADAPTER`   | `s3`                                   | `s3`                                       | `minio`                                |
+| Bucket created by   | You                                    | You                                        | The adapter, on first use              |
+| `public/` opened by | Bucket policy or CloudFront            | Custom domain and a WAF rule               | The adapter, with a bucket policy      |
+| Largest upload      | 5 GiB                                  | 5 GiB                                      | RustFS's own limit                     |
 
 Amazon S3 is the only file storage that works with AWS MediaConvert. It can also sign private file URLs for a CloudFront distribution in place of S3.
 
 Cloudflare R2 is reached through the S3 adapter. R2 can't make a single prefix public, so the public files are served from a custom domain with a WAF rule that blocks every path outside `public/`. That requires a domain in the same Cloudflare account.
 
-MinIO is the default of the API in the repository and of a project made with `npm create headless-lms`, and the development setup runs it in Docker. The MinIO repository was archived in April 2026 and the free version gets no more updates or security fixes.
+RustFS is the default of the API in the repository and of a project made with `npm create headless-lms`, and the development setup runs it in Docker. It is reached through the MinIO adapter, which also works with an existing MinIO server.
 
 ## Bucket layout
 
