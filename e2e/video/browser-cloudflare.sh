@@ -210,6 +210,19 @@ ab wait "[data-slate-editor=true]"
 shot video-02-builder
 pass
 
+step "admin: the handles of a block show beside it"
+ab hover "[data-slate-editor=true] .slate-blockWrapper"
+ab wait --fn "(() => {
+  const strip = document.querySelector('[data-slate-editor=true] .slate-gutterLeft');
+  return getComputedStyle(strip).opacity === '1' && ['Drag', 'Add'].every((label) => {
+    const button = strip.querySelector('[aria-label^=' + label + ']');
+    const { left, top, width, height } = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  });
+})()"
+shot video-02-block-handles
+pass
+
 step "admin: drop the video in and see it processing"
 ab eval "(() => {
   const input = document.createElement('input');
