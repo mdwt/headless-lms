@@ -1,5 +1,18 @@
 # @headless-lms/adapter-email-resend
 
+## 0.1.23
+
+### Patch Changes
+
+- [#219](https://github.com/mdwt/headless-lms/pull/219) [`ac8a1ef`](https://github.com/mdwt/headless-lms/commit/ac8a1ef8abe9bd48ac9a52a69a061acf121488f8) Thanks [@mdwt](https://github.com/mdwt)! - A notification delivery is claimed before the provider is called, so a retry after the provider accepted no longer sends the same notification again.
+
+  - `AutomationsRepository` has a new method, `claimDelivery`, which moves a delivery from `pending` to the new status `sending` and answers `false` when another attempt holds it. A repository of your own has to add it.
+  - `NotificationChannel.deliver` gets `{ idempotencyKey }`, the delivery's id, as a third argument, and `EmailMessage` carries it. The Resend adapter sends it as `Idempotency-Key`.
+  - An attempt that finds a delivery in `sending` marks it sent without calling the provider.
+
+- Updated dependencies [[`4944482`](https://github.com/mdwt/headless-lms/commit/494448211606ed555b57bfceb5c3e5446e070286), [`ac8a1ef`](https://github.com/mdwt/headless-lms/commit/ac8a1ef8abe9bd48ac9a52a69a061acf121488f8), [`79cda5c`](https://github.com/mdwt/headless-lms/commit/79cda5c5898257d2e2ca33c68bcd697152f84fab), [`ac8acb5`](https://github.com/mdwt/headless-lms/commit/ac8acb510faa916eee0617da9a801bf7e00c7702)]:
+  - @headless-lms/core@0.24.0
+
 ## 0.1.22
 
 ### Patch Changes
