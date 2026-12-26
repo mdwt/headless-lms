@@ -100,6 +100,8 @@ pnpm --filter student start
 
 The admin app listens on port `8001` and the student app on port `8002`. Neither reads the `.env` file in the root of the repository. They take their settings from the environment your host provides, or from a file called `.env.local` in the app's own folder.
 
+Every page of both apps tells the browser not to show it inside another site's frame. The apps don't send `Strict-Transport-Security`, the header that makes browsers insist on https for your domain. Set that one on whatever handles https in front of them, such as your host, load balancer or CDN.
+
 ## Tell each program where the others are
 
 The programs find each other through a few settings. Headless LMS reads its settings from environment variables. [Settings](/docs/self-hosting/settings) lists all of them, and these are the ones that connect the three programs.

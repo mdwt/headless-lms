@@ -66,6 +66,19 @@ cleanup() {
 trap on_error ERR
 trap cleanup EXIT
 
+step "the pages of both apps carry the security headers"
+for url in "$ADMIN_URL/login" "$ADMIN_URL/" "$STUDENT_URL/login" "$STUDENT_URL/"; do
+  headers="$(curl -sS -o /dev/null -D - "$url" | tr -d '\r')"
+  grep -qix "x-frame-options: DENY" <<<"$headers"
+  grep -qix "content-security-policy: frame-ancestors 'none'" <<<"$headers"
+  grep -qix "x-content-type-options: nosniff" <<<"$headers"
+  if grep -qi "^x-powered-by:" <<<"$headers"; then
+    echo "$url names the framework"
+    false
+  fi
+done
+pass
+
 step "admin: sign in as the seeded owner"
 CURRENT_SESSION="$ADMIN_SESSION"
 ab set viewport 1440 900
@@ -145,6 +158,21 @@ ab find role link click --name "$COURSE_TITLE"
 ab wait --url "**/courses/**"
 ab wait --text "$LESSON_TITLE"
 shot 09-student-course
+pass
+
+step "student: an id that cannot exist is not found"
+long_id="$(printf 'a%.0s' {1..101})"
+for path in courses downloads; do
+  ab open "$STUDENT_URL/$path/$long_id"
+  ab wait --text "Page not found"
+done
+shot 10-student-not-found
+pass
+
+step "student: a link to /session/reset leaves a working session alone"
+ab open "$STUDENT_URL/session/reset"
+ab wait --fn "location.pathname === '/'"
+ab wait --text "$COURSE_TITLE"
 pass
 
 echo "browser checks passed" | tee -a "$LOG"

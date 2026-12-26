@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { SECURITY_HEADERS } from "../../tools/next/security-headers";
+
 const nextConfig: NextConfig = {
   // Admin dashboard for the headless LMS — back-office surface.
   // The SDK and the installed editor ship TypeScript source from the
@@ -17,6 +19,10 @@ const nextConfig: NextConfig = {
   // Dev-only: each server-side fetch is logged, so an API call and the line it
   // produced sit together.
   logging: { fetches: { fullUrl: true } },
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   async redirects() {
     return [
       {
