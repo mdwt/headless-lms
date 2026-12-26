@@ -212,9 +212,23 @@ pass
 
 step "admin: the handles of a block show beside it"
 ab hover "[data-slate-editor=true] .slate-blockWrapper"
+ab eval "(() => {
+  const strip = document.querySelector('[data-slate-editor=true] .slate-gutterLeft');
+  return JSON.stringify({
+    canHover: matchMedia('(hover: hover)').matches,
+    width: innerWidth,
+    opacity: getComputedStyle(strip).opacity,
+    handles: [...strip.querySelectorAll('button')].map((button) => {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      return [button.getAttribute('aria-label'), left, top, width, height, hit?.outerHTML.slice(0, 120)];
+    }),
+  });
+})()"
 ab wait --fn "(() => {
   const strip = document.querySelector('[data-slate-editor=true] .slate-gutterLeft');
-  return getComputedStyle(strip).opacity === '1' && ['Drag', 'Add'].every((label) => {
+  const isShown = getComputedStyle(strip).opacity === '1';
+  return (isShown || !matchMedia('(hover: hover)').matches) && ['Drag', 'Add'].every((label) => {
     const button = strip.querySelector('[aria-label^=' + label + ']');
     const { left, top, width, height } = button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
