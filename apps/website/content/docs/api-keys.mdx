@@ -24,6 +24,8 @@ In the admin app, open **Settings → API keys** and create a key. You give it o
 
 The key is shown once, so copy it then. Afterwards only its first characters are shown, because the API stores it hashed and can't show it again. Every key starts with `hlms_`.
 
+The list of keys shows when each one was last used. The API records that at most once a minute for each key, so the time can be up to a minute behind.
+
 You can also create a key through the API with [`POST /api/access/api-keys`](/docs/api/access/createApiKey), while signed in. A key can't create another key.
 
 ## Send the key with a request

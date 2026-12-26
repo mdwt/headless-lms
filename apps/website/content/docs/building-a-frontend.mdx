@@ -90,6 +90,8 @@ For both of these, the API emails the person a link. You name a page on your own
 
 After a reset link, set the new password with `POST /api/auth/reset-password`, sending `newPassword` and the `token`. A sign-in link that fails lands on `errorCallbackURL` with `error` in the query.
 
+A person can ask for several reset links, and each one works for an hour. As soon as the password is changed, with one of the links or by the signed-in person, all the other reset links of that account stop working. Setting a password with one of them answers `400` with the code `INVALID_TOKEN`. Sign-in links aren't affected.
+
 A link that returns to an app's domain is sent only to a person who is active in that app's organization. The call answers the same either way, so the response doesn't reveal whether an address belongs to a member.
 
 ### People who were invited
