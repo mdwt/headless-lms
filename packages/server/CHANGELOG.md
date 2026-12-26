@@ -1,5 +1,28 @@
 # @headless-lms/server
 
+## 0.22.0
+
+### Minor Changes
+
+- [#259](https://github.com/mdwt/headless-lms/pull/259) [`79cda5c`](https://github.com/mdwt/headless-lms/commit/79cda5c5898257d2e2ca33c68bcd697152f84fab) Thanks [@mdwt](https://github.com/mdwt)! - A lesson can be saved while its video is still processing, and it plays the video once it is ready, with no second save.
+
+  - **API:** `assetIds` on an activity takes a library video whose `status` is `processing`. A `pending` or `failed` video is still refused with `409`, and so is any other file that is not `ready`. Thumbnails, downloads, events and space images still take only `ready` files.
+  - **Reads and SDK:** each of an activity's `files` has a `status`: `processing`, `ready` or `failed`. `url` and `delivery` are now nullable, and null unless the file is `ready`. A processing or failed video used to be left out of `files`, so a frontend of your own has to handle a file without a `url`.
+  - **Editor contract:** `AssetLink` and `UploadedEditorFile` have an optional `status`, `percent` and `reason`, and a nullable `url` and `delivery`. A host can resolve `uploadFile` and `pickAsset` with a video that is still processing, and passes the editor a new `assetUrls` when the video moves on. An editor of your own has to show an asset without a `url`.
+  - **Core ports:** `libraryAssetsFor` answers for every library file of the organization and gives each one's `status`, where it used to leave out files that are not `ready`.
+
+- [#224](https://github.com/mdwt/headless-lms/pull/224) [`a691fb3`](https://github.com/mdwt/headless-lms/commit/a691fb33bad7e31ce81a2813e01e142a1ab7652d) Thanks [@mdwt](https://github.com/mdwt)! - A write answers `400` when its body has a field the route does not declare, where it used to drop the field and store the rest. The message names the field, such as `body: has an unknown field "hosts"`. The OpenAPI document marks every request body with `additionalProperties: false`.
+
+### Patch Changes
+
+- [#222](https://github.com/mdwt/headless-lms/pull/222) [`4944482`](https://github.com/mdwt/headless-lms/commit/494448211606ed555b57bfceb5c3e5446e070286) Thanks [@mdwt](https://github.com/mdwt)! - Editing a comment that is removed, restored or approved between the load and the write answers `409` and leaves the comment as the other write saved it, where the edit used to be stored and announced. The edit route declares the `409`.
+
+- Updated dependencies [[`4944482`](https://github.com/mdwt/headless-lms/commit/494448211606ed555b57bfceb5c3e5446e070286), [`ac8a1ef`](https://github.com/mdwt/headless-lms/commit/ac8a1ef8abe9bd48ac9a52a69a061acf121488f8), [`ac1babf`](https://github.com/mdwt/headless-lms/commit/ac1babfde1ec48519df24600face0ba00af82f2f), [`79cda5c`](https://github.com/mdwt/headless-lms/commit/79cda5c5898257d2e2ca33c68bcd697152f84fab), [`ac8acb5`](https://github.com/mdwt/headless-lms/commit/ac8acb510faa916eee0617da9a801bf7e00c7702)]:
+  - @headless-lms/core@0.24.0
+  - @headless-lms/adapter-db@0.18.0
+  - @headless-lms/adapter-auth@0.7.1
+  - @headless-lms/adapter-defaults@0.6.3
+
 ## 0.21.1
 
 ### Patch Changes
