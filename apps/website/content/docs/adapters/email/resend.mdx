@@ -4,7 +4,7 @@ metaTitle: Send Headless LMS email through Resend
 description: Configure the Resend email adapter for Headless LMS, with its environment variables, the setup in your own project and how Resend's errors are handled.
 ---
 
-`@headless-lms/adapter-email-resend` sends email through the [Resend](https://resend.com) API. The API in the repository uses it. To compare it with Amazon SES, see [Email providers](/docs/self-hosting/email).
+The Resend adapter sends email through the [Resend](https://resend.com) API. The API in the repository uses it. To compare it with Amazon SES, see [Email providers](/docs/self-hosting/email).
 
 ## Requirements
 
@@ -26,12 +26,12 @@ RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxx
 EMAIL_FROM=Acme LMS <noreply@acme.com>
 ```
 
-| Variable         | Description                                 | Default                 |
-| ---------------- | ------------------------------------------- | ----------------------- |
-| `RESEND_API_KEY` | The Resend API key.                         | required                |
-| `EMAIL_FROM`     | The sender, on a domain verified in Resend. | `onboarding@resend.dev` |
+| Variable         | Description                                                                   | Default                 |
+| ---------------- | ----------------------------------------------------------------------------- | ----------------------- |
+| `RESEND_API_KEY` | Resend API key. Without it the API has no email adapter and every send fails. | none                    |
+| `EMAIL_FROM`     | The sender. Its domain or address has to be verified with the provider.       | `onboarding@resend.dev` |
 
-Without `RESEND_API_KEY` the API has no email adapter and every send fails.
+The API starts without `RESEND_API_KEY`, but invites and sign-in links can't be sent.
 
 When `EMAIL_SINK_DIR` is set, the API writes every email to that directory and sends nothing, whether or not `RESEND_API_KEY` is set. See [Development file sink](/docs/self-hosting/email#development-file-sink).
 
@@ -39,16 +39,11 @@ When `EMAIL_SINK_DIR` is set, the API writes every email to that directory and s
 
 Restart the API, then request an email: a password reset from the admin app's sign-in page, or a sign-in link from the student app. It arrives from the address in `EMAIL_FROM`.
 
-If nothing arrives, check the API's log.
-
-| Log message                                  | Cause                                                     |
-| -------------------------------------------- | --------------------------------------------------------- |
-| `email send failed: no transport configured` | The API started without `RESEND_API_KEY`.                 |
-| `resend responded <status>: <message>`       | Resend answered with an error. The message is its reason. |
+If nothing arrives, check the API's log and see [Troubleshooting](#troubleshooting).
 
 ## Use it in your own project
 
-A project made with `npm create headless-lms` starts without an email adapter. Install the package:
+A project made with `npm create headless-lms` starts without an email adapter. Install the package `@headless-lms/adapter-email-resend`:
 
 ```bash
 pnpm add @headless-lms/adapter-email-resend
@@ -77,4 +72,13 @@ The project also needs a template renderer in the `templates` slot, or no email 
 
 The adapter posts each email to `https://api.resend.com/emails`. When the message has an idempotency key, which notification deliveries do, the adapter sends it as the `Idempotency-Key` header, so Resend can deduplicate a retried delivery.
 
-A response with a status from 400 to 499, except 408 and 429, is a rejection: a notification email is marked as failed at once. Any other failure, such as a 429 rate limit or a 5xx, is retried by the [workflow provider](/docs/self-hosting/workflows).
+A response with a status from `400` to `499`, except `408` and `429`, is a rejection: a notification email is marked as failed at once. Any other failure, such as a `429` rate limit or a `5xx`, is retried by the [workflow provider](/docs/self-hosting/workflows).
+
+## Troubleshooting
+
+| Symptom                                          | Cause                                                                      |
+| ------------------------------------------------ | -------------------------------------------------------------------------- |
+| `email send failed: no transport configured`     | The API started without `RESEND_API_KEY`.                                  |
+| `resend responded <status>: <message>`           | Resend returned an error. The message is Resend's reason.                  |
+| Email reaches only the Resend account owner      | `EMAIL_FROM` is `onboarding@resend.dev`. Verify a domain and send from it. |
+| No email is sent and files appear in a directory | `EMAIL_SINK_DIR` is set.                                                   |

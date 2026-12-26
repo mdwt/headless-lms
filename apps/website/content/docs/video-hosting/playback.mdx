@@ -28,13 +28,13 @@ The signature is part of the URL and reaches every rendition and segment through
 
 ## URL expiry
 
-`DELIVERY_URL_EXPIRY` sets the lifetime of every signed URL in seconds, playback URLs of hosted videos included.
+The installation's `DELIVERY_URL_EXPIRY` sets the lifetime of every signed URL, playback URLs of hosted videos included.
 
-| Variable              | Description                              | Default |
-| --------------------- | ---------------------------------------- | ------- |
-| `DELIVERY_URL_EXPIRY` | An integer from 1 to 604800 (seven days) | `21600` |
+| Variable              | Description                                            | Default |
+| --------------------- | ------------------------------------------------------ | ------- |
+| `DELIVERY_URL_EXPIRY` | Lifetime of signed file and playback URLs, in seconds. | `21600` |
 
-The API exits at startup with `invalid DELIVERY_URL_EXPIRY` for any other value.
+The value is an integer from 1 to 604800, which is seven days. The API exits at startup with `invalid DELIVERY_URL_EXPIRY` for any other value.
 
 Set it longer than your longest video. A video stops part-way when its URL expires during playback. Cloudflare Stream caps a URL at 24 hours whatever the setting.
 
@@ -61,7 +61,7 @@ A hosted video can be downloaded only when its host keeps a file.
 For a video that isn't downloadable:
 
 - `downloadUrl` on the asset is null.
-- Adding it to a download or attaching it to an event returns 409. Upload the video for that download or event instead. That upload goes to the storage host.
+- Adding it to a download or attaching it to an event returns `409`. Upload the video for that download or event instead. That upload goes to the storage host.
 
 To keep a video as a downloadable file whatever the active host is, register it with `asFile: true`. See [Where uploads are stored](/docs/video-hosting/uploads#where-uploads-are-stored).
 

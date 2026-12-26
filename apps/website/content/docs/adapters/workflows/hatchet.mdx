@@ -8,14 +8,19 @@ The Hatchet adapter runs automation runs, webhook deliveries, notification deliv
 
 ## Requirements
 
-- A Hatchet to connect to: [Hatchet Cloud](https://cloud.onhatchet.run), a [self-hosted Hatchet](https://docs.hatchet.run/self-hosting), or the one in the repository's Docker Compose file for [local development](#run-hatchet-locally).
+- A Hatchet instance: [Hatchet Cloud](https://cloud.onhatchet.run), a [self-hosted Hatchet](https://docs.hatchet.run/self-hosting), or the one in the repository's Docker Compose file for [local development](#run-hatchet-locally).
 - A Hatchet tenant used by this installation only.
 
 ## Create a tenant and a token
 
 Create a tenant in Hatchet for this installation, then create an API token for that tenant.
 
-Don't share a tenant between installations, including staging and production. At startup and every 5 minutes the API deletes the `hlms-schedule:` and `hlms-job:` crons in its tenant that don't match its own schedules and jobs, so two installations in one tenant delete each other's schedules.
+<Callout type="warn">
+  Don't share a tenant between installations, including staging and production. At startup and every
+  5 minutes the API deletes the `hlms-schedule:` and `hlms-job:` crons in its tenant that don't
+  match its own schedules and jobs, so two installations in one tenant delete each other's
+  schedules.
+</Callout>
 
 ## Environment variables
 
@@ -23,31 +28,15 @@ Don't share a tenant between installations, including staging and production. At
 HATCHET_CLIENT_TOKEN=<token>
 ```
 
-| Variable                      | Description                                   | Default   |
-| ----------------------------- | --------------------------------------------- | --------- |
-| `HATCHET_CLIENT_TOKEN`        | API token of the tenant.                      | required  |
-| `HATCHET_CLIENT_TLS_STRATEGY` | `tls`, `mtls` or `none`.                      | `tls`     |
-| `WORKFLOW_ADAPTER`            | Selects the provider in the repository's API. | `hatchet` |
-
-The adapter reads no environment variables. The Hatchet SDK reads `HATCHET_CLIENT_TOKEN` and the other `HATCHET_CLIENT_*` variables, such as `HATCHET_CLIENT_HOST_PORT` and `HATCHET_CLIENT_NAMESPACE`. Hatchet's [worker configuration options](https://docs.hatchet.run/self-hosting/worker-configuration-options) list them. Set `HATCHET_CLIENT_TLS_STRATEGY=none` for a Hatchet without TLS.
+| Variable                      | Description                                                                  | Default   |
+| ----------------------------- | ---------------------------------------------------------------------------- | --------- |
+| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`. Any other value stops the API at startup.         | `hatchet` |
+| `HATCHET_CLIENT_TOKEN`        | API token of the Hatchet tenant. With `WORKFLOW_ADAPTER=hatchet`.            | required  |
+| `HATCHET_CLIENT_TLS_STRATEGY` | `tls`, `mtls` or `none`. The Hatchet SDK reads it and uses `tls` without it. | none      |
 
 The API in the repository checks the token before it starts and exits with `HATCHET_CLIENT_TOKEN is not set` when it is empty.
 
-## Run Hatchet locally
-
-The repository's `docker/docker-compose.yml` starts Hatchet Lite with its gRPC endpoint on `localhost:8008` and its dashboard on `http://localhost:8009`. The dashboard login is `admin@example.com` with the password `Admin123!!`. [Local development](/docs/self-hosting/local) covers starting the services. With the container running, create a token for its default tenant:
-
-```bash
-docker exec headless-lms-hatchet /hatchet-admin token create --config /config \
-  --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52
-```
-
-This Hatchet has no TLS, so set both variables:
-
-```bash title=".env"
-HATCHET_CLIENT_TOKEN=<token>
-HATCHET_CLIENT_TLS_STRATEGY=none
-```
+The adapter reads no environment variables. The Hatchet SDK reads `HATCHET_CLIENT_TOKEN` and the other `HATCHET_CLIENT_*` variables, such as `HATCHET_CLIENT_HOST_PORT` and `HATCHET_CLIENT_NAMESPACE`. Hatchet's [worker configuration options](https://docs.hatchet.run/self-hosting/worker-configuration-options) list them. Set `HATCHET_CLIENT_TLS_STRATEGY=none` for a Hatchet instance without TLS.
 
 ## Verify the setup
 
@@ -59,6 +48,22 @@ HATCHET_CLIENT_TLS_STRATEGY=none
    ```bash
    curl -sS http://localhost:8000/health
    ```
+
+## Run Hatchet locally
+
+The repository's `docker/docker-compose.yml` starts Hatchet Lite with its gRPC endpoint on `localhost:8008` and its dashboard on `http://localhost:8009`. The dashboard login is `admin@example.com` with the password `Admin123!!`. [Local development](/docs/self-hosting/local) covers starting the services. With the container running, create a token for its default tenant:
+
+```bash
+docker exec headless-lms-hatchet /hatchet-admin token create --config /config \
+  --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52
+```
+
+This instance has no TLS, so set both variables:
+
+```bash title=".env"
+HATCHET_CLIENT_TOKEN=<token>
+HATCHET_CLIENT_TLS_STRATEGY=none
+```
 
 ## Use it in your own project
 
@@ -109,13 +114,13 @@ Each automation run is one run of the durable task `automation-run`. It executes
 
 Each email or push delivery of a notification is one `notification-delivery` task, with up to 3 retries after 5, 25 and 125 seconds. A failed channel is retried without sending the other channels or the in-app notification again.
 
-The task's concurrency key is the delivery id, so two runs for the same delivery never overlap. When the last attempt fails, the delivery is marked as failed.
+The task's concurrency key is the delivery ID, so two runs for the same delivery never overlap. When the last attempt fails, the delivery is marked as failed.
 
 ## Scheduled jobs
 
 All jobs run through the task `scheduled-job`, with up to 3 retries after 5, 25 and 125 seconds and an execution timeout of 15 minutes. Its concurrency key is the job and its key, so two firings of the same key never overlap. A firing for a job that has no handler in the API is logged as `scheduled job has no handler` and dropped.
 
-A one-off job is a Hatchet scheduled run with the job and its key as metadata. Scheduling the same key again moves the run to the new time, and cancelling deletes it. The one-off jobs are:
+A one-off job is a Hatchet scheduled run with the job and its key as metadata. Scheduling the same key again moves the run to the new time, and canceling deletes it. The one-off jobs are:
 
 - publishing a scheduled post
 - sending an event's starting-soon notice

@@ -4,9 +4,7 @@ metaTitle: "Headless LMS quick start: create a project and call the API"
 description: Create a Headless LMS project with npm create headless-lms, start the API locally and make the first API requests with curl.
 ---
 
-`npm create headless-lms` creates a project that runs the API from the `@headless-lms/server` package, with Postgres and file storage. This page creates the project, starts the API and makes the first requests.
-
-The project doesn't include the admin app or the student app. They are in the repository. See [Local development](/docs/self-hosting/local).
+`npm create headless-lms` creates a project that runs the API from the `@headless-lms/server` package, with Postgres and file storage. The project doesn't include the admin app or the student app, which are in the repository. See [Local development](/docs/self-hosting/local).
 
 ## Requirements
 
@@ -22,19 +20,21 @@ npm create headless-lms
 
 The command prompts for the configuration and creates the project in a new directory named after the project.
 
-| Prompt         | Description                                           | Default                 |
-| -------------- | ----------------------------------------------------- | ----------------------- |
-| Project name   | Name of the project and its directory.                | none                    |
-| Database       | Postgres in Docker, or your own connection string.    | Postgres in Docker      |
-| File storage   | MinIO in Docker, S3-compatible storage, or none.      | MinIO in Docker         |
-| API port       | Port the API listens on.                              | `8000`                  |
-| Client origins | Origins allowed by CORS and sign-in, comma-separated. | `http://localhost:8001` |
+| Prompt                                            | Description                            | Default                          |
+| ------------------------------------------------- | -------------------------------------- | -------------------------------- |
+| Project name                                      | Name of the project and its directory. | none                             |
+| Database                                          | Where Postgres runs.                   | Postgres via docker-compose      |
+| File storage                                      | Where uploaded files are stored.       | Bundled MinIO via docker-compose |
+| API port                                          | Port the API listens on.               | `8000`                           |
+| Client origins (comma-separated, for CORS + auth) | Origins allowed by CORS and sign-in.   | `http://localhost:8001`          |
 
 The project name takes lowercase letters, digits, `.`, `_` and `-`, and starts with a letter or digit. The target directory must be empty or not exist.
 
-For existing S3-compatible storage, the command also asks for the endpoint host, the port (default `443`), whether to use SSL, the access key, the secret key, the region (default `us-east-1`) and the bucket.
+"Database" offers "Postgres via docker-compose (recommended)" and "I have a connection string", which then asks for "DATABASE_URL".
 
-After writing the files, the command offers to run `pnpm install` and then `pnpm migrate`. Decline the migration when you chose Postgres in Docker, because the database isn't running yet.
+"File storage" offers "Bundled MinIO via docker-compose (recommended)", "Existing S3-compatible storage" and "Skip for now". For existing storage, the command asks for "Endpoint host", "Port" (default `443`), "Use SSL?" (default yes), "Access key", "Secret key", "Region" (default `us-east-1`) and "Bucket" (default: the project name).
+
+After writing the files, the command asks "Run pnpm install now?" and, after an install, "Run migrations now? (database must be reachable)". Decline the migration when you chose Postgres in Docker, because the database isn't running yet.
 
 To skip the prompts and use the defaults, pass the project name and `--yes`. This doesn't run `pnpm install`.
 
@@ -56,23 +56,25 @@ Leave out `docker compose up -d` when you chose neither Docker service, and `pnp
 
 `docker compose up -d` starts Postgres on port `8005`, with a database named after the project, and MinIO on port `8006`, with its console on `8007`. The API creates the storage bucket the first time it is used.
 
+The create command writes the project name to `STORAGE_BUCKET` in `.env` with `_` for every `-` and `.`, and MinIO refuses a bucket name with `_`. When the name in `STORAGE_BUCKET` has one, change it before the first upload, for example from `my_lms` to `my-lms`.
+
 `pnpm migrate` applies the database migrations. Run it again after you update the `@headless-lms` packages. `pnpm dev` starts the API on port `8000` and restarts it when a file changes.
 
 ## Make the first requests
 
-Check that the API is up. The request returns `{"status":"ok"}`.
+The requests below sign up a user, create an organization and a course, and then grant a person access to the course with an API key. The session is a cookie, which curl keeps in `cookies.txt`.
+
+A `POST`, `PUT`, `PATCH` or `DELETE` request that carries a session cookie gets `403` unless its `Origin` header is listed in `CLIENT_ORIGIN` or is the domain of an organization's app. The requests send `http://localhost:8001`, the default client origin. Replace it if you entered other client origins.
+
+### Check the API
 
 ```bash
 curl -sS http://localhost:8000/health
 ```
 
-The API serves its OpenAPI reference at `http://localhost:8000/docs`, where you can also send requests.
+The request returns `{"status":"ok"}`. The API serves its OpenAPI reference at `http://localhost:8000/docs`, where you can also send requests.
 
-The next requests sign up a user, create an organization and create a course. An organization is the tenant that owns courses, members and settings. The session is a cookie, which curl keeps in `cookies.txt`.
-
-A `POST`, `PUT`, `PATCH` or `DELETE` request that carries a session cookie gets `403` unless its `Origin` header is listed in `CLIENT_ORIGIN` or is the domain of an organization's app. The requests below send `http://localhost:8001`, the default client origin. Replace it if you entered other client origins.
-
-Sign up. The password takes 8 to 128 characters. The response has the user, and the session cookie is set.
+### Sign up
 
 ```bash
 curl -sS -c cookies.txt http://localhost:8000/api/auth/sign-up/email \
@@ -81,7 +83,9 @@ curl -sS -c cookies.txt http://localhost:8000/api/auth/sign-up/email \
   -d '{"name":"Ada Admin","email":"ada@example.com","password":"correct-horse-battery"}'
 ```
 
-Create an organization. The user becomes its owner, and it becomes the active organization of the session. The response is `201` with the organization's `id`, `name`, `slug` and `createdAt`.
+The password takes 8 to 128 characters. The response has the user, and the session cookie is set.
+
+### Create an organization
 
 ```bash
 curl -sS -b cookies.txt -c cookies.txt http://localhost:8000/api/organizations \
@@ -90,18 +94,76 @@ curl -sS -b cookies.txt -c cookies.txt http://localhost:8000/api/organizations \
   -d '{"name":"Acme Academy"}'
 ```
 
-Create a course, then list the organization's courses. A new course is a draft, and the response is `201` with the course.
+The endpoint returns `201` with the organization's `id`, `name`, `slug` and `createdAt`. The user becomes the owner of the [organization](/docs#organizations-and-entitlements), and it becomes the active organization of the session.
+
+### Create a course
 
 ```bash
 curl -sS -b cookies.txt http://localhost:8000/api/courses \
   -H "Origin: http://localhost:8001" \
   -H "Content-Type: application/json" \
   -d '{"title":"Getting started"}'
+```
 
+The endpoint returns `201` with the course. Keep its `id` for the grant below. A new course is a draft. List the organization's courses:
+
+```bash
 curl -sS -b cookies.txt http://localhost:8000/api/courses
 ```
 
-Server-side code authenticates with an API key instead of a session. See [API keys](/docs/api-keys). The [API reference](/docs/api) lists every endpoint, and [API and SDK](/docs/api-reference) covers the TypeScript SDK and the error format.
+### Create an API key
+
+Server-side code authenticates with an [API key](/docs/api-keys) instead of a session. A key is created with a session and holds the permissions of one role.
+
+```bash
+curl -sS -b cookies.txt http://localhost:8000/api/access/api-keys \
+  -H "Origin: http://localhost:8001" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Quick start","role":"admin"}'
+```
+
+The endpoint returns `201` with the key in `key`. It starts with `hlms_` and is returned only once. The remaining requests send it in the `x-api-key` header and need no cookie and no `Origin`.
+
+```bash
+export LMS_API_KEY=hlms_...
+```
+
+### Add a person
+
+An invite creates the person in the organization before they have signed up. With `sendEmail` set to `false` no email is sent, so the request works without an email provider.
+
+```bash
+curl -sS http://localhost:8000/api/organizations/invites \
+  -H "x-api-key: $LMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"lee@example.com","firstName":"Lee","lastName":"Learner","sendEmail":false}'
+```
+
+The endpoint returns `201` with the person. Their `id` is the ID that grants are made to, and their role is `member`, which holds no permissions.
+
+### Grant the course
+
+An entitlement gives a person access to a content item. Replace `<person-id>` and `<course-id>` with the `id` of the person and of the course. `expiresAt` is required, and `null` means the access doesn't expire.
+
+```bash
+curl -sS http://localhost:8000/api/entitlements \
+  -H "x-api-key: $LMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"orgUserId":"<person-id>","contentId":"<course-id>","expiresAt":null}'
+```
+
+The endpoint returns `201` with the grant. The API also emits `entitlement.created`, which a [webhook](/docs/webhooks) can subscribe to.
+
+### Check access
+
+```bash
+curl -sS "http://localhost:8000/api/entitlements?orgUserId=<person-id>&contentId=<course-id>" \
+  -H "x-api-key: $LMS_API_KEY"
+```
+
+The response has one grant in `rows`, with `status` set to `active`. A grant opens a published course only, so the person can open the course after it is published.
+
+The [API reference](/docs/api) lists every endpoint, and [API conventions](/docs/api-reference) covers authentication, pagination, the error format and the TypeScript SDK.
 
 ## Project structure
 
@@ -121,20 +183,7 @@ The generated secrets are `BETTER_AUTH_SECRET`, which signs sessions, and `CREDE
 
 ## Defaults
 
-The project configures the database and, unless you chose none, file storage. Every other adapter slot is empty and uses the server's built-in default. An adapter slot is a named option of `createContainer` in `src/main.ts` that takes the adapter for one service, such as `email` or `workflows`.
-
-| Component          | Default in a new project                             |
-| ------------------ | ---------------------------------------------------- |
-| File storage       | MinIO, or the S3-compatible storage you entered.     |
-| Video hosting      | Videos are stored in and played from file storage.   |
-| Email              | Not connected. Every send fails.                     |
-| Workflows          | In-process, one attempt per action, lost on restart. |
-| Live chat          | Not connected. The event stream returns `503`.       |
-| Push notifications | Not connected. Devices can't register.               |
-
-Without file storage, every request that uploads or reads a file fails.
-
-[Adapters](/docs/adapters#available-adapters) shows how to pass an adapter in `src/main.ts`, and [Self-hosting Headless LMS](/docs/self-hosting) lists the providers for each component.
+The project configures the database and, unless you chose "Skip for now", file storage. Every other adapter slot of `createContainer` in `src/main.ts` is empty, so email, live chat and push notifications aren't connected, and automations and scheduled jobs run in the API process without retries. [Adapters](/docs/adapters#empty-slots) lists what each empty slot does and how to fill it.
 
 ## Build for production
 

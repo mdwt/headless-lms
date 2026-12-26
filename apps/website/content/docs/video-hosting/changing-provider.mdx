@@ -4,7 +4,7 @@ metaTitle: Change the video host in Headless LMS
 description: Switch new uploads to another video host while existing videos keep playing, how the active host is resolved, and the VideoHost port for a custom host.
 ---
 
-Each asset records the id of the [video host](/docs/video-hosting) that holds it. Changing the active host sends new uploads to the new host, and existing videos keep playing from the old one while it stays configured. No video is moved or re-encoded.
+Each asset records the ID of the [video host](/docs/video-hosting) that holds it. Changing the active host sends new uploads to the new host, and existing videos keep playing from the old one while it stays configured. No video is moved or re-encoded.
 
 ## Requirements
 
@@ -13,73 +13,27 @@ Each asset records the id of the [video host](/docs/video-hosting) that holds it
 
 ## Switch the active host
 
-These steps are for the API in the repository. For a project made with `npm create headless-lms`, see [Use it in your own project](#use-it-in-your-own-project).
+The API in the repository reads the active host from environment variables. A project made with `npm create headless-lms` sets it in code.
+
+### API in the repository
 
 1. Add the new provider's environment variables. Leave the old provider's variables in place.
-2. Set `VIDEO_HOST` to the new host's id: `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`.
+2. Set `VIDEO_HOST` to the new host's ID: `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`.
 3. Restart the API.
 
 ```bash title=".env"
 VIDEO_HOST=mux
 ```
 
-Every provider whose variables are set stays configured, so its videos keep playing.
+Every provider whose variables are set stays configured, so its videos keep playing. [Active host](#active-host) has the rules for `VIDEO_HOST` and the cases in which the API exits at startup.
 
-A frontend has to upload with the new provider's client package. See [Upload from a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend). The admin app in the repository works unchanged with the storage host, Cloudflare Stream and AWS MediaConvert, and doesn't upload to Mux or Bunny Stream. See [Admin app](/docs/video-hosting/uploads#admin-app).
-
-## Keep the old host configured
-
-Keep a provider's variables for as long as any of its videos remain. The API needs them to sign playback URLs for those videos.
-
-Without them the API still starts. At startup it logs the error `assets on a video host that is not wired` with the host id and the number of assets. That host's videos are then returned with a null `url`, and a download or an event omits such a file when it is read.
-
-The admin app shows no row to detach an omitted file from. Detach it with the API:
-
-```text
-DELETE /api/downloads/{downloadId}/assets/{assetId}
-DELETE /api/events/{eventId}/assets/{assetId}
-```
-
-## Active host
-
-The active host is the host that new library videos go to. An installation has one, set in configuration, and an organization can't choose its own.
-
-| Host                                                 | Id             | Package                                           |
-| ---------------------------------------------------- | -------------- | ------------------------------------------------- |
-| [Storage host](/docs/video-hosting/storage)          | `storage`      | `@headless-lms/adapter-defaults/video`            |
-| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | `cloudflare`   | `@headless-lms/adapter-video-cloudflare/server`   |
-| [Mux](/docs/video-hosting/mux)                       | `mux`          | `@headless-lms/adapter-video-mux/server`          |
-| [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | `@headless-lms/adapter-video-bunny/server`        |
-| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | `@headless-lms/adapter-video-mediaconvert/server` |
-
-The id is the value of `VIDEO_HOST` and of each asset's `host` field. The storage host is the default and is always configured.
-
-The API in the repository resolves the active host from `VIDEO_HOST` and from the providers that are configured. A provider is configured when all of its required variables are set, and not configured when none are.
-
-| `VIDEO_HOST`                     | Configured providers | Active host   |
-| -------------------------------- | -------------------- | ------------- |
-| unset                            | none                 | `storage`     |
-| unset                            | one                  | That provider |
-| unset                            | two or more          | Startup fails |
-| `storage`                        | any                  | `storage`     |
-| A configured provider's id       | any                  | That provider |
-| A provider that isn't configured | any                  | Startup fails |
-| Any other value                  | any                  | Startup fails |
-
-The API also exits at startup in these cases:
-
-- A provider has some of its required variables set. The error is `incomplete <provider> configuration: set ...` and lists the missing variables.
-- AWS MediaConvert is configured and `STORAGE_ADAPTER` isn't `s3`. The error is `AWS MediaConvert needs the S3 storage adapter: set STORAGE_ADAPTER=s3`. MediaConvert encodes from and into the storage bucket, so it needs the [Amazon S3](/docs/adapters/storage/s3) adapter. `STORAGE_ADAPTER` defaults to `minio`.
-
-The storage host works with any storage adapter.
-
-## Use it in your own project
+### Use it in your own project
 
 A project made with `npm create headless-lms` starts with no video provider and runs on the storage host. Hosts are passed to `createContainer`: the active host in `adapters.video`, and the other hosts that still hold videos in `adapters.videoHosts`. Each provider's page has the constructor's configuration.
 
-This example makes Mux the active host and keeps Cloudflare Stream configured for its existing videos. `config` is the constant of the project's `main.ts`, `storage` is its storage adapter, and `muxConfig` and `cloudflareConfig` come from the loaders on the [Mux](/docs/video-hosting/mux#use-it-in-your-own-project) and [Cloudflare Stream](/docs/video-hosting/cloudflare#use-it-in-your-own-project) pages.
+This example makes Mux the active host and keeps Cloudflare Stream configured for its existing videos. `config` is the constant of the project's `src/main.ts`, `storage` is its storage adapter, and `muxConfig` and `cloudflareConfig` come from the loaders on the [Mux](/docs/video-hosting/mux#use-it-in-your-own-project) and [Cloudflare Stream](/docs/video-hosting/cloudflare#use-it-in-your-own-project) pages.
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 import { createContainer } from "@headless-lms/server";
 import { MuxVideoHost } from "@headless-lms/adapter-video-mux/server";
 import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
@@ -94,9 +48,59 @@ const container = await createContainer(config, {
 await container.assets.auditVideoHosts();
 ```
 
-The storage host is always added, so don't list it. Two hosts with the same id make `createContainer` throw `two video hosts share the id`.
+The storage host is always added, so don't list it. Two hosts with the same ID make `createContainer` throw `two video hosts share the id`.
 
-Await `auditVideoHosts()` before the server listens. It runs each host's `check` against its provider and throws `the video host "<id>" failed its check` when a setting doesn't work, such as a wrong API token. When a check couldn't complete, because the provider didn't respond, rate limited the request, returned a server error or refused a permission the check needs, it logs the warning `video host not fully checked` and startup continues.
+Await `auditVideoHosts()` before the server listens. It runs each host's `check` against its provider and throws `the video host "<id>" failed its check` when a setting doesn't work, such as a wrong API token. When a check couldn't complete, because the provider didn't respond, rate limited the request, returned a `5xx` or refused a permission the check needs, it logs the warning `video host not fully checked` and startup continues.
+
+## Update the frontend
+
+A frontend has to upload with the new provider's client package. See [Upload from a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend). The admin app in the repository works unchanged with the storage host, Cloudflare Stream and AWS MediaConvert, and doesn't upload to Mux or Bunny Stream. See [Admin app](/docs/video-hosting/uploads#admin-app).
+
+## Keep the old host configured
+
+Keep a provider's variables for as long as any of its videos remain. The API needs them to sign playback URLs for those videos.
+
+Without them the API still starts. At startup it logs the error `assets on a video host that is not wired` with the host ID and the number of assets. That host's videos are then returned with a null `url`, and a download or an event omits such a file when it is read.
+
+The admin app shows no row to detach an omitted file from. Detach it with the API:
+
+```text
+DELETE /api/downloads/{downloadId}/assets/{assetId}
+DELETE /api/events/{eventId}/assets/{assetId}
+```
+
+## Active host
+
+The active host is the host that new library videos go to. An installation has one, set in configuration, and an organization can't choose its own.
+
+| Host                                                 | ID             | Package                                           |
+| ---------------------------------------------------- | -------------- | ------------------------------------------------- |
+| [Storage host](/docs/video-hosting/storage)          | `storage`      | `@headless-lms/adapter-defaults/video`            |
+| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | `cloudflare`   | `@headless-lms/adapter-video-cloudflare/server`   |
+| [Mux](/docs/video-hosting/mux)                       | `mux`          | `@headless-lms/adapter-video-mux/server`          |
+| [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | `@headless-lms/adapter-video-bunny/server`        |
+| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | `@headless-lms/adapter-video-mediaconvert/server` |
+
+The ID is the value of `VIDEO_HOST` and of each asset's `host` field. The storage host is the default and is always configured.
+
+The API in the repository resolves the active host from `VIDEO_HOST` and from the providers that are configured. A provider is configured when all of its required variables are set, and not configured when none are.
+
+| `VIDEO_HOST`                     | Configured providers | Active host   |
+| -------------------------------- | -------------------- | ------------- |
+| unset                            | none                 | `storage`     |
+| unset                            | one                  | That provider |
+| unset                            | two or more          | Startup fails |
+| `storage`                        | any                  | `storage`     |
+| A configured provider's ID       | any                  | That provider |
+| A provider that isn't configured | any                  | Startup fails |
+| Any other value                  | any                  | Startup fails |
+
+The API also exits at startup in these cases:
+
+- A provider has some of its required variables set. The error is `incomplete <provider> configuration: set ...` and lists the missing variables.
+- AWS MediaConvert is configured and `STORAGE_ADAPTER` isn't `s3`. The error is `AWS MediaConvert needs the S3 storage adapter: set STORAGE_ADAPTER=s3`. MediaConvert encodes from and into the storage bucket, so it needs the [Amazon S3](/docs/adapters/storage/s3) adapter. `STORAGE_ADAPTER` defaults to `minio`.
+
+The storage host works with any storage adapter.
 
 ## Custom video hosts
 
@@ -114,6 +118,6 @@ A video host implements the `VideoHost` port from `@headless-lms/core/types`. Me
 | `check?`        | Verifies the host's configuration at startup.                       |
 | `usage?`        | Reports the provider's figures per organization for a period.       |
 
-Each asset stores the host's `id`, so give the host a unique id and never change it. Pass the host to the container as shown in [Use it in your own project](#use-it-in-your-own-project).
+Each asset stores the host's `id`, so give the host a unique ID and never change it. Pass the host to the container as shown in [Use it in your own project](#use-it-in-your-own-project).
 
 [Video uploads](/docs/video-hosting/uploads), [Video processing](/docs/video-hosting/processing), [Video playback and downloads](/docs/video-hosting/playback) and [Video usage and watch time](/docs/video-hosting/usage) describe when the API calls each method and what it does with the result. [Adapters](/docs/adapters) covers adapters in general.

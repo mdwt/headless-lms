@@ -4,7 +4,7 @@ metaTitle: "Headless LMS file storage: Amazon S3, R2 or MinIO"
 description: How Headless LMS uses object storage (uploads, the public prefix, signed URLs, CORS, limits) and how Amazon S3, Cloudflare R2 and MinIO compare.
 ---
 
-Headless LMS keeps every uploaded file in one bucket of an S3-compatible object store. It has adapters for Amazon S3, Cloudflare R2 and MinIO. Course videos are stored in the same bucket unless a [video host](/docs/video-hosting) is configured.
+Headless LMS keeps every uploaded file in one bucket of an S3-compatible object store. It has adapters for Amazon S3, Cloudflare R2 and MinIO. File storage is required, and it also holds [videos](#videos) unless a video host is configured.
 
 ## Providers
 
@@ -24,7 +24,7 @@ MinIO is the default of the API in the repository and of a project made with `np
 
 ## Bucket layout
 
-One bucket holds everything. Private objects are stored under `org/<organization id>/`. Public copies are stored under `public/<organization id>/`.
+One bucket holds everything. Private objects are stored under `org/<orgId>/`. Public copies are stored under `public/<orgId>/`.
 
 The `public/` prefix holds profile photos and the thumbnails and covers of published items. These are read anonymously, at a URL that doesn't expire, from the origin in `STORAGE_PUBLIC_URL`. They are written with `Cache-Control: public, max-age=31536000, immutable`. A changed image gets a new key, so a cached copy is never stale.
 
@@ -35,6 +35,19 @@ Nothing outside `public/` may be publicly readable. The S3 adapter never changes
 File content doesn't pass through the API. The API returns a presigned `PUT` URL and the client sends the file to the bucket in one request, with the headers the API returned. The URL is valid for `STORAGE_UPLOAD_EXPIRY` seconds, 300 by default.
 
 The upload is a single request. It isn't multipart and can't be resumed.
+
+## Videos
+
+Without a video host, every video is a file in the bucket and plays as the uploaded file. See [Storage host](/docs/video-hosting/storage).
+
+With a [video host](/docs/video-hosting) configured, new videos uploaded for courses and communities go to that host. File storage still holds:
+
+- a video registered with `asFile`, such as an mp4 offered as a file in a lesson
+- a video uploaded for a download or an event
+- every video a member uploads in a post or a message
+- the videos uploaded before the host was configured
+
+`VIDEO_HOST` selects the host that new videos go to. See [Active host](/docs/video-hosting#active-host).
 
 ## Signed URLs
 
@@ -51,7 +64,7 @@ Each provider's page has the policy in that provider's format.
 
 ## Permissions
 
-The API's credentials need to put, get, delete and list objects in the bucket. Listing is used by an hourly job that removes two kinds of leftovers: objects under `org/<organization id>/uploads/` that are older than `STORAGE_UPLOAD_EXPIRY` and belong to no file, and public copies whose file no longer exists.
+The API's credentials need to put, get, delete and list objects in the bucket. Listing is used by an hourly job that removes two kinds of leftovers: objects under `org/<orgId>/uploads/` that are older than `STORAGE_UPLOAD_EXPIRY` and belong to no file, and public copies whose file no longer exists.
 
 ## Limits
 

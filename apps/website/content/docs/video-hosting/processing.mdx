@@ -2,10 +2,10 @@
 title: Video processing
 navTitle: Processing
 metaTitle: Video processing, statuses and events in Headless LMS
-description: Video statuses, the refresh job, provider notifications, the asset events a webhook can subscribe to, and video removal when an organization is deleted.
+description: Video statuses, the refresh job, provider webhooks, the asset events a webhook can subscribe to, and video removal when an organization is deleted.
 ---
 
-After an upload is confirmed, the API tracks the video until its [video host](/docs/video-hosting) reports it as ready or failed. It polls the host with a recurring job and accepts the provider's webhooks, and it emits an event on every status change.
+After an upload is confirmed, the API tracks the video until its [video host](/docs/video-hosting) reports it as ready or failed. It polls the host with a recurring job and accepts the provider's webhooks, and it emits an event on every status change. A client reads the status from the asset or subscribes to the events.
 
 ## Statuses
 
@@ -24,15 +24,15 @@ Only a library video is ever `processing` or `failed`. A video in file storage i
 
 An activity can be saved with a video that is `processing`. Reading the lesson returns the video in the activity's `files` with its current `status`, so the first read after the video becomes `ready` has the URL and no second save is needed.
 
-| `status`     | `url` and `delivery`                     |
-| ------------ | ---------------------------------------- |
-| `processing` | null. The host isn't asked to sign a URL |
-| `ready`      | The signed URL and its delivery type     |
-| `failed`     | null                                     |
+| `status`     | `url` and `delivery`                      |
+| ------------ | ----------------------------------------- |
+| `processing` | null. The host isn't asked to sign a URL. |
+| `ready`      | The signed URL and its delivery type.     |
+| `failed`     | null.                                     |
 
-Adding a `pending` or `failed` video to a lesson returns 409, and the message lists the asset ids.
+Adding a `pending` or `failed` video to a lesson returns `409`, and the message lists the asset IDs.
 
-A video that fails after it was added stays in the lesson's `files` as `failed`, and the lesson can still be saved with it. Deleting the failed asset returns 409 until it is removed from the lesson.
+A video that fails after it was added stays in the lesson's `files` as `failed`, and the lesson can still be saved with it. Deleting the failed asset returns `409` until it is removed from the lesson.
 
 ## Refresh job
 
@@ -52,36 +52,36 @@ The job doesn't query the [storage host](/docs/video-hosting/storage). Its video
 
 Each request from a video host to its provider times out after 10 seconds.
 
-## Notifications
+## Provider webhooks
 
-A provider can announce a change with a webhook to `POST /api/video-hosts/:hostId/notifications`. The API then refreshes that video immediately and doesn't wait for the refresh job.
+A provider can announce a change with a webhook to `POST /api/video-hosts/{hostId}/notifications`. The API then refreshes that video immediately and doesn't wait for the refresh job.
 
-Notifications are off until the provider's secret is set. Each provider page has the setup.
+The route returns `404` for a host until the provider's secret is set. Each provider page has the setup.
 
-| Provider                                                           | Variable                           |
-| ------------------------------------------------------------------ | ---------------------------------- |
-| [Cloudflare Stream](/docs/video-hosting/cloudflare#notifications)  | `CLOUDFLARE_STREAM_WEBHOOK_SECRET` |
-| [Mux](/docs/video-hosting/mux#notifications)                       | `MUX_WEBHOOK_SECRET`               |
-| [Bunny Stream](/docs/video-hosting/bunny#notifications)            | `BUNNY_STREAM_WEBHOOK_KEY`         |
-| [AWS MediaConvert](/docs/video-hosting/mediaconvert#notifications) | `AWS_MEDIACONVERT_EVENTS_KEY`      |
+| Provider                                                               | Variable                           |
+| ---------------------------------------------------------------------- | ---------------------------------- |
+| [Cloudflare Stream](/docs/video-hosting/cloudflare#provider-webhooks)  | `CLOUDFLARE_STREAM_WEBHOOK_SECRET` |
+| [Mux](/docs/video-hosting/mux#provider-webhooks)                       | `MUX_WEBHOOK_SECRET`               |
+| [Bunny Stream](/docs/video-hosting/bunny#provider-webhooks)            | `BUNNY_STREAM_WEBHOOK_KEY`         |
+| [AWS MediaConvert](/docs/video-hosting/mediaconvert#provider-webhooks) | `AWS_MEDIACONVERT_EVENTS_KEY`      |
 
-A notification only identifies the video. The API reads the state from the host, and nothing in the request body sets it.
+A provider webhook only identifies the video. The API reads the state from the host, and nothing in the request body sets it.
 
 The route accepts a body of up to 256 KiB and 300 requests a minute per client IP. It is not in the OpenAPI document or the SDK.
 
-| Response | Condition                                                          |
-| -------- | ------------------------------------------------------------------ |
-| 204      | Accepted, including a notification that concerns no video          |
-| 400      | The host can't parse the body                                      |
-| 401      | Missing or invalid signature, or a timestamp outside the tolerance |
-| 404      | The host isn't configured or doesn't accept notifications          |
-| 502      | The refresh failed, so the provider retries the delivery           |
+| Status | Condition                                                           |
+| ------ | ------------------------------------------------------------------- |
+| `204`  | Accepted, including a webhook that concerns no video.               |
+| `400`  | The host can't parse the body.                                      |
+| `401`  | Missing or invalid signature, or a timestamp outside the tolerance. |
+| `404`  | The host isn't configured or accepts no webhooks.                   |
+| `502`  | The refresh failed, so the provider retries the delivery.           |
 
-Cloudflare Stream and Mux sign a timestamp with each notification, and the API rejects one whose timestamp is more than five minutes from its own clock. Bunny Stream's signature and the AWS MediaConvert events key carry no timestamp, so those notifications have no age check.
+Cloudflare Stream and Mux sign a timestamp with each webhook, and the API rejects one whose timestamp is more than five minutes from its own clock. Bunny Stream's signature and the AWS MediaConvert events key carry no timestamp, so those requests have no age check.
 
 ## Events
 
-Each status change emits an event in the same transaction as the change. [Webhooks](/docs/webhooks) can subscribe to these events with the `media:read` permission. The [playback events](/docs/video-hosting/usage#playback-events) need `progress:read`.
+Each status change emits an event in the same transaction as the change. [Webhooks](/docs/webhooks) of the API can subscribe to these events with the `media:read` permission. The [playback events](/docs/video-hosting/usage#playback-events) need `progress:read`.
 
 | Event                         | Emitted when                                     |
 | ----------------------------- | ------------------------------------------------ |
@@ -98,7 +98,7 @@ Every host emits `asset.created`, `asset.ready` and `asset.deleted`. Cloudflare 
 
 Every event carries the asset, including `host`, `size`, `durationSeconds`, `failureReason` and `processingPercent`. The webhook payload omits `contentId`, the content item the video was uploaded for. Read the asset to get it.
 
-`asset.processing.progressed` adds `percent`. The status read that triggers it can come from the refresh job, a confirm or a notification. The percent only rises.
+`asset.processing.progressed` adds `percent`. The status read that triggers it can come from the refresh job, a confirm or a provider webhook. The percent only rises.
 
 `asset.failed` adds `stage` and `code`, the provider's error code or null.
 
@@ -108,7 +108,7 @@ Every event carries the asset, including `host`, `size`, `durationSeconds`, `fai
 | `processing` | The provider couldn't encode the file.                                        |
 | `missing`    | The provider no longer holds a video it had.                                  |
 
-A `processing` video can be found `missing` on every provider. A `ready` video can be found `missing` only on Mux and Bunny Stream with notifications enabled, because the refresh job never queries `ready` videos.
+A `processing` video can be found `missing` on every provider. A `ready` video can be found `missing` only on Mux and Bunny Stream with their webhook set up, because the refresh job never queries `ready` videos.
 
 ## Organization deletion
 
@@ -124,7 +124,7 @@ Before it schedules the job, the API logs `videos of a deleted organization to r
 | `video left at a host that is not wired`                            | warn  | The video's host isn't configured. |
 | `videos left at their hosts — their removal could not be scheduled` | error | The job couldn't be scheduled.     |
 
-Each entry has the organization id, the host and the video's key.
+Each entry has the organization ID, the host and the video's key.
 
 When a delete fails, the job continues with the other videos and then fails. Hatchet and Cloudflare Workflows retry a failed job. The in-process engine doesn't, and it loses the job if the API stops within the 10 seconds before the job runs. See [Workflow providers](/docs/self-hosting/workflows).
 

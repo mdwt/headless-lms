@@ -41,14 +41,42 @@ await generateFiles({
 // renders as its own sidebar tree, and build the landing page off the tag metas.
 const out = "./content/docs/api";
 const metaPath = path.join(out, "meta.json");
-const meta = JSON.parse(await readFile(metaPath, "utf8"));
+const generated = JSON.parse(await readFile(metaPath, "utf8"));
+const groupOrder = [
+  "content",
+  "entitlements",
+  "people",
+  "roles",
+  "access",
+  "organizations",
+  "apps",
+  "progress",
+  "communities",
+  "posts",
+  "discussion",
+  "events",
+  "chats",
+  "notifications",
+  "assets",
+  "automations",
+  "integrations",
+  "profile",
+  "reporting",
+  "platform",
+  "installation",
+];
+const meta = {
+  ...generated,
+  pages: [
+    ...groupOrder.filter((dir) => generated.pages.includes(dir)),
+    ...generated.pages.filter((dir) => !groupOrder.includes(dir)),
+  ],
+};
 await writeFile(
   metaPath,
   JSON.stringify({ title: "API reference", root: true, pages: ["index", ...meta.pages] }, null, 2),
 );
 
-// The spec carries summaries but no operation descriptions, so every endpoint page
-// would ship without a meta description. Derive one from the method, path and tag.
 for (const dir of meta.pages) {
   const tag = JSON.parse(await readFile(path.join(out, dir, "meta.json"), "utf8")).title;
   const files = (await readdir(path.join(out, dir))).filter(
@@ -58,7 +86,7 @@ for (const dir of meta.pages) {
   for (const name of files) {
     const file = path.join(out, dir, name);
     const raw = await readFile(file, "utf8");
-    if (/^description:/m.test(raw)) {
+    if (/^metaDescription:/m.test(raw)) {
       continue;
     }
 
@@ -81,7 +109,7 @@ for (const dir of meta.pages) {
     const description = `${endpoint}. ${summary}. Headless LMS ${tag} API reference.`;
     await writeFile(
       file,
-      raw.replace("---\n", `---\ndescription: ${JSON.stringify(description)}\n`),
+      raw.replace("---\n", `---\nmetaDescription: ${JSON.stringify(description)}\n`),
     );
   }
 }
@@ -140,7 +168,7 @@ description: ${JSON.stringify(intros.index.description)}
 
 ${intros.index.intro}
 
-## Areas
+## Resources
 
 <Cards>
 ${cards.join("\n")}

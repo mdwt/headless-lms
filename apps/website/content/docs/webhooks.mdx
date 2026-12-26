@@ -6,7 +6,7 @@ description: Subscribe an HTTP endpoint to Headless LMS events, verify the Stand
 
 A webhook delivers the events of one organization to a URL as signed `POST` requests. Deliveries follow the [Standard Webhooks](https://www.standardwebhooks.com) spec.
 
-To react to an event inside Headless LMS, such as sending an email or granting an entitlement, use a workflow under **Automations** in the admin app instead.
+To react to an event inside Headless LMS, such as sending an email or granting an entitlement, use an automation (**Automations → Workflows** in the admin app) instead.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ curl https://api.example.com/api/automations/webhooks \
   }'
 ```
 
-The same call with the [SDK](/docs/api-reference#install-the-sdk), configured with an [API key](/docs/api-reference#authenticate-with-an-api-key):
+The same call with the [SDK](/docs/api-reference#typescript-sdk), configured with an [API key](/docs/api-reference#authenticate-with-an-api-key):
 
 ```ts
 import { Automations } from "@headless-lms/sdk";
@@ -47,15 +47,125 @@ The `201` response is the webhook with its signing secret in `secret`, which sta
 
 | Field         | Required | Description                                   |
 | ------------- | -------- | --------------------------------------------- |
-| `url`         | yes      | A public `http` or `https` address.           |
-| `events`      | yes      | 1 to 100 event types. Duplicates are dropped. |
-| `description` | no       | Up to 1,000 characters.                       |
+| `url`         | Yes      | A public `http` or `https` address.           |
+| `events`      | Yes      | 1 to 100 event types. Duplicates are dropped. |
+| `description` | No       | Up to 1,000 characters.                       |
 
-`events` takes the event types that [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists. The `automation.*` events can't be subscribed to. An unknown or reserved event gets `400`.
+`events` takes [event types](#event-types). The `automation.*` events can't be subscribed to. An unknown or reserved event gets `400`.
 
-A URL that names `localhost` or a private IP address gets `400` when the webhook is saved. When a delivery is sent, the host name is resolved, and the delivery fails when it resolves to a loopback, private network or cloud metadata address.
+A URL that names `localhost` or a private IP address gets `400` when the webhook is saved. When a delivery is sent, the hostname is resolved, and the delivery fails when it resolves to a loopback, private network or cloud metadata address.
 
-For local development, `WEBHOOK_ALLOW_PRIVATE_NETWORK=true` turns off the check at delivery. The check at save stays, so use a host name that resolves to your receiver, such as `host.docker.internal`. See [Webhooks](/docs/self-hosting/settings#webhooks) in the environment variables.
+For local development, `WEBHOOK_ALLOW_PRIVATE_NETWORK=true` turns off the check at delivery. The check at save stays, so use a hostname that resolves to your receiver, such as `host.docker.internal`. See [Webhooks](/docs/self-hosting/settings#webhooks) in the environment variables.
+
+## Event types
+
+An event type names a record and what happened to it, such as `entitlement.created` or `content.course.activity.published`.
+
+[`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) returns every event type of the running API, with a label, a category and a description. It needs `automations:read`.
+
+```bash
+curl https://api.example.com/api/automations/triggers \
+  -H "x-api-key: $LMS_API_KEY"
+```
+
+```json
+{
+  "triggers": [
+    {
+      "type": "content.course.created",
+      "label": "Course created",
+      "category": "Courses",
+      "description": "a course was created",
+      "emailTemplates": []
+    }
+  ]
+}
+```
+
+`emailTemplates` is used by automations and doesn't apply to webhooks.
+
+### Event list
+
+The event types of the current release, under the `category` the triggers endpoint returns for each.
+
+**Users**
+
+- `identity.user.created`, `identity.user.updated`
+- `identity.profile.updated`
+
+**Organization**
+
+- `organization.created`, `organization.updated`, `organization.deleted`
+- `organization.ownership.transferred`
+- `organization.user.linked`, `organization.user.updated`, `organization.user.deleted`
+- `organization.invite.created`, `organization.invite.updated`, `organization.invite.accepted`
+- `organization.role.created`, `organization.role.updated`, `organization.role.deleted`
+- `organization.role.assigned`, `organization.role.unassigned`
+- `organization.app.created`, `organization.app.updated`, `organization.app.deleted`
+
+**Students**
+
+- `organization.student.created`, `organization.student.linked`, `organization.student.deleted`
+
+**Courses**
+
+- `content.course.created`, `content.course.updated`, `content.course.deleted`
+- `content.course.module.created`, `content.course.module.updated`, `content.course.module.deleted`
+- `content.course.modules.reordered`
+- `content.course.activity.created`, `content.course.activity.updated`, `content.course.activity.published`, `content.course.activity.deleted`
+- `content.course.activities.reordered`
+
+**Downloads**
+
+- `content.download.created`, `content.download.updated`, `content.download.deleted`
+- `content.download.asset.added`, `content.download.asset.renamed`, `content.download.asset.removed`
+- `content.download.assets.reordered`
+
+**Events**
+
+- `content.event.created`, `content.event.updated`, `content.event.deleted`
+- `content.event.starting_soon`
+- `content.event.asset.added`, `content.event.asset.renamed`, `content.event.asset.removed`
+- `content.event.assets.reordered`
+
+**Communities**
+
+- `content.community.created`, `content.community.updated`, `content.community.deleted`
+- `content.community.space.created`, `content.community.space.updated`, `content.community.space.deleted`
+- `content.community.spaces.reordered`
+
+**Access**
+
+- `entitlement.created`, `entitlement.updated`, `entitlement.deleted`
+- `entitlement.ending_soon`, `entitlement.expired`
+- `entitlement.space_member.created`, `entitlement.space_member.updated`, `entitlement.space_member.deleted`
+
+**Progress**
+
+- `progress.record.started`, `progress.record.completed`
+- `progress.video.started`, `progress.video.watched`, `progress.video.finished`
+
+**Discussion**
+
+- `discussion.comment.created`, `discussion.comment.published`, `discussion.comment.updated`
+- `discussion.comment.removed`, `discussion.comment.restored`
+- `discussion.comment.reaction.added`, `discussion.comment.reported`, `discussion.comment.flags.resolved`
+- `discussion.post.created`, `discussion.post.published`, `discussion.post.updated`, `discussion.post.removed`
+- `discussion.post.reaction.added`, `discussion.post.reported`, `discussion.post.flags.resolved`
+- `discussion.chat.created`, `discussion.chat.updated`, `discussion.chat.participant.added`
+- `discussion.message.sent`, `discussion.message.updated`, `discussion.message.deleted`
+- `discussion.message.reaction.added`, `discussion.message.reported`, `discussion.message.flags.resolved`
+- `discussion.digest.due`
+
+**Assets**
+
+- `asset.created`, `asset.ready`, `asset.deleted`
+- `asset.processing`, `asset.processing.progressed`, `asset.failed`
+- `asset.usage.reported`
+
+**Integrations**
+
+- `integration.connection.created`, `integration.connection.updated`, `integration.connection.removed`
 
 ### Event permissions
 
@@ -71,7 +181,6 @@ Creating a webhook, or changing its `events`, gets `403` unless the caller holds
 | `progress.*`                                   | `progress:read`                            |
 | `content.course.*`                             | `courses:read`                             |
 | `content.download.*`                           | `downloads:read`                           |
-| `content.bundle.*`                             | `bundles:read`                             |
 | `content.community.*`                          | `communities:read`                         |
 | `content.event.*`                              | `events:read`                              |
 | `discussion.comment.*`                         | `courses:moderate`, `communities:moderate` |
@@ -83,18 +192,40 @@ Creating a webhook, or changing its `events`, gets `403` unless the caller holds
 
 Each subscribed event is sent as one `POST` request with the event as its JSON body.
 
-```json
+```json title="entitlement.created"
 {
-  "id": "evt_2QZ4mK…",
+  "id": "evt_2QZ4mKx9",
   "type": "entitlement.created",
   "version": 1,
-  "orgId": "org_2QZ4mK…",
+  "orgId": "org_2QZ4mKx9",
   "occurredAt": "2026-09-29T10:15:00.000Z",
-  "data": {}
+  "data": {
+    "orgId": "org_2QZ4mKx9",
+    "id": "ent_2QZ4mKx9",
+    "orgUserId": "orm_2QZ4mKx9",
+    "bundleId": null,
+    "contentId": "crs_2QZ4mKx9",
+    "status": "active",
+    "source": "manual",
+    "grantedAt": "2026-09-29T10:15:00.000Z",
+    "expiresAt": null,
+    "revokedAt": null,
+    "createdAt": "2026-09-29T10:15:00.000Z",
+    "updatedAt": "2026-09-29T10:15:00.000Z"
+  }
 }
 ```
 
-`data` is the record the event is about, with the field names and types the API uses. For `entitlement.created` it is the entitlement.
+| Field        | Description                                          |
+| ------------ | ---------------------------------------------------- |
+| `id`         | The event ID. Also sent in the `webhook-id` header.  |
+| `type`       | The [event type](#event-types).                      |
+| `version`    | The version of the `data` schema of this event type. |
+| `orgId`      | The organization the event occurred in.              |
+| `occurredAt` | When the event occurred.                             |
+| `data`       | The record the event is about.                       |
+
+`data` has the field names and types the API uses for that record. For `entitlement.created` it is the entitlement.
 
 | Header              | Value                                               |
 | ------------------- | --------------------------------------------------- |
@@ -128,9 +259,39 @@ These fields are never sent in `data`.
 
 ## Verify the signature
 
-The signed content is `{webhook-id}.{webhook-timestamp}.{body}`. The key is the base64-decoded part of the secret after `whsec_`, and the signature is the HMAC-SHA256 of the content in base64. Any Standard Webhooks library verifies it.
+Verify every delivery before acting on it. Verify against the raw request body, before parsing it. A body that was parsed and serialized again can differ from the bytes that were signed.
 
-Without a library, in Node.js:
+### With a library
+
+Any Standard Webhooks library verifies a delivery from the secret, the raw body and the three `webhook-*` headers. In Node.js, install [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks).
+
+```bash
+npm install standardwebhooks
+```
+
+The handler takes a Fetch API `Request` and reads the secret from an environment variable of your own. `verify` throws when the signature doesn't match or the timestamp is more than five minutes from the current time.
+
+```ts title="handler.ts"
+import { Webhook } from "standardwebhooks";
+
+const webhook = new Webhook(process.env.LMS_WEBHOOK_SECRET!);
+
+export async function POST(request: Request): Promise<Response> {
+  const rawBody = await request.text();
+  try {
+    webhook.verify(rawBody, Object.fromEntries(request.headers));
+  } catch {
+    return new Response(null, { status: 401 });
+  }
+  const event = JSON.parse(rawBody) as { id: string; type: string; data: unknown };
+  console.log(event.type, event.id);
+  return new Response(null, { status: 204 });
+}
+```
+
+### Without a library
+
+The signed content is `{webhook-id}.{webhook-timestamp}.{body}`. The key is the base64-decoded part of the secret after `whsec_`, and the signature is the HMAC-SHA256 of the content in base64. Headless LMS sends one signature. The spec allows several, separated by spaces, and the function accepts a match on any of them.
 
 ```ts title="verify.ts"
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -158,25 +319,7 @@ export function verifyWebhook(secret: string, headers: Headers, rawBody: string)
 }
 ```
 
-Verify against the raw request body, before parsing it. A body that was parsed and serialized again can differ from the bytes that were signed.
-
-The timestamp check rejects replayed deliveries. The sample accepts a timestamp within five minutes of the current time.
-
-A handler that takes a Fetch API `Request`, with the secret in an environment variable of your own:
-
-```ts title="handler.ts"
-import { verifyWebhook } from "./verify";
-
-export async function POST(request: Request): Promise<Response> {
-  const rawBody = await request.text();
-  if (!verifyWebhook(process.env.LMS_WEBHOOK_SECRET ?? "", request.headers, rawBody)) {
-    return new Response(null, { status: 401 });
-  }
-  const event = JSON.parse(rawBody) as { id: string; type: string; data: unknown };
-  console.log(event.type, event.id);
-  return new Response(null, { status: 204 });
-}
-```
+The timestamp check rejects replayed deliveries. The function accepts a timestamp within five minutes of the current time. In the handler above, call `verifyWebhook(secret, request.headers, rawBody)` in place of `webhook.verify` and respond with `401` when it returns `false`.
 
 ## Retries
 
@@ -193,6 +336,8 @@ The number of attempts depends on the [workflow provider](/docs/self-hosting/wor
 A delivery whose attempts all fail is recorded as failed.
 
 An endpoint can receive the same event more than once. Deduplicate on the `webhook-id` header.
+
+Each delivery is sent on its own, and a failed one is retried later, so events can arrive in another order than they occurred in. Order them by `occurredAt` where the order matters.
 
 ## Delivery history
 
@@ -222,7 +367,7 @@ The delivery is sent again to the webhook's current URL, signed with its current
 
 A webhook is stored as an automation of kind `webhook`, and its deliveries are that automation's runs. That is why the delivery endpoints are under `/api/automations` and take the webhook's ID as `automationId`.
 
-The automation endpoints don't read or change a webhook. [`GET /api/automations`](/docs/api/automations/listAutomations) lists workflows only, `GET /api/automations/{automationId}` answers `404` for a webhook, and `PATCH` and `DELETE /api/automations/{automationId}` answer `409`.
+The automation endpoints don't read or change a webhook. [`GET /api/automations`](/docs/api/automations/listAutomations) lists automations of kind `workflow` only, `GET /api/automations/{automationId}` returns `404` for a webhook, and `PATCH` and `DELETE /api/automations/{automationId}` return `409`.
 
 ## Endpoints
 

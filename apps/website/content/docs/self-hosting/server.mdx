@@ -11,7 +11,7 @@ The API is a long-running Node.js process. It runs on a virtual machine, a conta
 - Node.js 22 or later.
 - pnpm. The repository pins `pnpm@10.28.2` in `packageManager`.
 - A Postgres database the host can reach. See [Database providers](/docs/self-hosting/database).
-- A public HTTPS URL for the API. Browser clients call it directly, and Cloudflare Workflows and video provider webhooks call it from outside.
+- A public HTTPS URL for the API. Browser clients call it directly, and Cloudflare Workflows and the webhooks of video providers call it from outside.
 - For the API in the repository, a [workflow provider](/docs/self-hosting/workflows) and [file storage](/docs/self-hosting/media/files). Your own project starts without a workflow provider.
 
 ## Install
@@ -104,70 +104,63 @@ The API listens on port `8000` unless `PORT` is set. [Health check](#health-chec
 
 ## Environment variables
 
-Set these on every deployment. [Environment variables](/docs/self-hosting/settings) lists all of them.
+Set these on every deployment. [Environment variables](/docs/self-hosting/settings) is the reference for all of them.
 
-| Variable               | Description                                | Default                      |
-| ---------------------- | ------------------------------------------ | ---------------------------- |
-| `DATABASE_URL`         | Postgres connection string.                | required                     |
-| `BETTER_AUTH_SECRET`   | Signs sessions.                            | required                     |
-| `CREDENTIAL_STORE_KEY` | Encrypts integration credentials.          | required                     |
-| `BETTER_AUTH_URL`      | The API's public URL.                      | `http://localhost:8000`      |
-| `CLIENT_ORIGIN`        | Origins allowed by CORS and sign-in.       | `http://localhost:8001`      |
-| `ADMIN_APP_URL`        | The admin app's URL, used in invite links. | First `CLIENT_ORIGIN` origin |
-| `NODE_ENV`             | Set to `production`.                       | none                         |
-| `PORT`                 | Port the API listens on.                   | `8000`                       |
-| `HOST`                 | Address the API binds to.                  | `0.0.0.0`                    |
+| Variable               | Description                                                          | Default                 |
+| ---------------------- | -------------------------------------------------------------------- | ----------------------- |
+| `DATABASE_URL`         | Postgres connection string for the API's queries and the migrations. | required                |
+| `BETTER_AUTH_SECRET`   | The secret that signs sessions.                                      | required                |
+| `CREDENTIAL_STORE_KEY` | The key that encrypts the credentials of integrations.               | required                |
+| `BETTER_AUTH_URL`      | The API's public URL, such as `https://api.example.com`.             | `http://localhost:8000` |
+| `CLIENT_ORIGIN`        | Origins allowed by CORS and trusted for sign-in, comma-separated.    | `http://localhost:8001` |
+| `ADMIN_APP_URL`        | The admin app's URL.                                                 | First `CLIENT_ORIGIN`   |
+| `NODE_ENV`             | Set it to `production` on a deployment.                              | none                    |
+| `PORT`                 | The port the API listens on.                                         | `8000`                  |
+| `HOST`                 | The address the API binds to.                                        | `0.0.0.0`               |
 
-Generate `BETTER_AUTH_SECRET` and `CREDENTIAL_STORE_KEY` with `openssl rand -base64 32`, once for each. `CREDENTIAL_STORE_KEY` has to be 32 bytes in base64. It is validated the first time an integration's credentials are read or written, not at startup.
+Generate `BETTER_AUTH_SECRET` and `CREDENTIAL_STORE_KEY` with `openssl rand -base64 32`, once for each.
 
-With `NODE_ENV=production`, the API exits at startup when `BETTER_AUTH_SECRET` is empty. Without it, the API starts and signs sessions with the default secret of its auth library, which is public.
-
-`CLIENT_ORIGIN` is a comma-separated list. Set it to the admin app's URL. The domains of each organization's apps are allowed without being listed.
+<Callout type="warn">
+  Set `NODE_ENV=production`. Without it, the API starts with an empty `BETTER_AUTH_SECRET` and signs
+  sessions with the default secret of its auth library, which is public.
+</Callout>
 
 `NODE_ENV=production` also gives session cookies the `Secure` attribute and turns on the rate limits on the auth routes.
 
-In your own project, `ADMIN_APP_URL` defaults to `http://localhost:8001`.
+Set `CLIENT_ORIGIN` to the admin app's URL. The domains of each organization's apps are allowed without being listed.
+
+The API writes `ADMIN_APP_URL` into the admin app links of its emails, such as invites. In your own project it defaults to `http://localhost:8001`.
 
 When the admin app and the API are on subdomains of one domain, such as `admin.example.com` and `api.example.com`, set `AUTH_COOKIE_DOMAIN` to `.example.com` so both share the session cookie. See [Session cookie domain](/docs/self-hosting/domains#session-cookie-domain).
 
 ### The API in the repository
 
-The API in the repository also needs a workflow provider, file storage and email.
+The API in the repository exits at startup without a configured workflow provider, and its default file storage is a MinIO server on `localhost:8006`. Set these as well.
 
-| Variable                      | Description                                | Default        |
-| ----------------------------- | ------------------------------------------ | -------------- |
-| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`.                 | `hatchet`      |
-| `HATCHET_CLIENT_TOKEN`        | With `hatchet`.                            | required       |
-| `CLOUDFLARE_WORKFLOWS_URL`    | With `cloudflare`. The Worker's HTTPS URL. | required       |
-| `CLOUDFLARE_WORKFLOWS_SECRET` | With `cloudflare`. At least 32 characters. | required       |
-| `STORAGE_ADAPTER`             | `minio` or `s3`.                           | `minio`        |
-| `RESEND_API_KEY`              | The Resend API key.                        | none           |
-| `PUBSUB_DATABASE_URL`         | Postgres connection for live chat.         | `DATABASE_URL` |
+| Variable                      | Description                                                                   | Default        |
+| ----------------------------- | ----------------------------------------------------------------------------- | -------------- |
+| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`. Any other value stops the API at startup.          | `hatchet`      |
+| `HATCHET_CLIENT_TOKEN`        | API token of the Hatchet tenant. With `WORKFLOW_ADAPTER=hatchet`.             | required       |
+| `CLOUDFLARE_WORKFLOWS_URL`    | The Worker's URL. With `WORKFLOW_ADAPTER=cloudflare`.                         | required       |
+| `CLOUDFLARE_WORKFLOWS_SECRET` | Secret shared with the Worker. With `WORKFLOW_ADAPTER=cloudflare`.            | required       |
+| `STORAGE_ADAPTER`             | `minio` or `s3`. Any other value stops the API at startup.                    | `minio`        |
+| `RESEND_API_KEY`              | Resend API key. Without it the API has no email adapter and every send fails. | none           |
+| `PUBSUB_DATABASE_URL`         | Direct Postgres connection string for the live chat `LISTEN` connection.      | `DATABASE_URL` |
 
-Any other value of `WORKFLOW_ADAPTER` stops the API at startup.
+`STORAGE_ADAPTER` decides which `STORAGE_` variables are read. See [File storage](/docs/self-hosting/settings#file-storage).
 
-The default storage configuration points at a MinIO server on `localhost:8006`, so a deployment has to set `STORAGE_ADAPTER` and the `STORAGE_*` variables. See [File storage](/docs/self-hosting/settings#file-storage).
+Email is needed for invites and sign-in links, and the API starts without it. See [Email providers](/docs/self-hosting/email).
 
-Without `RESEND_API_KEY` the API has no email transport and every send fails. See [Email](/docs/self-hosting/settings#email).
-
-Live chat uses Postgres `LISTEN`, which needs a session connection. When `DATABASE_URL` goes through a transaction-mode connection pooler, set `PUBSUB_DATABASE_URL` to a direct Postgres connection.
+Set `PUBSUB_DATABASE_URL` when `DATABASE_URL` goes through a connection pooler in transaction mode. See [Database providers](/docs/self-hosting/database#environment-variables).
 
 ## Reverse proxy
 
-Terminate TLS at the reverse proxy or load balancer and forward plain HTTP to the API's port. The proxy has to meet these requirements:
+Terminate TLS at the reverse proxy or load balancer and forward plain HTTP to the API's port. The proxy has to:
 
-- Set `X-Forwarded-For`. The API reads the client IP address from it for the auth rate limits.
-- Pass `Origin` and `Cookie` through unchanged. The API resolves an organization's app from the request's `Origin`.
-- Don't buffer the live chat stream, `GET /api/communities/:communityId/chats/events`. It is a server-sent event stream.
-- Keep the idle timeout above 25 seconds. The API writes a heartbeat to every open stream every 25 seconds.
-- Serve clients over HTTP/2. Over HTTP/1.1 a browser opens at most six connections to one origin, and each tab's stream holds one.
-- Send `Strict-Transport-Security`. Neither the API nor the apps send it.
+- Set `X-Forwarded-For`, which the API reads the client IP address from.
+- Leave the live chat stream, `GET /api/communities/{communityId}/chats/events`, unbuffered.
 
-With two or more proxies in front of the API, such as a CDN and a load balancer, set `AUTH_TRUSTED_PROXIES` to their addresses. Otherwise the auth rate limits count every request that arrives through the chain as one client.
-
-A proxy in front of the student app has to forward `Host` unchanged or set `X-Forwarded-Host`, and set `X-Forwarded-Proto`, because the student app resolves the organization from the request's host.
-
-[Reverse proxy](/docs/self-hosting/proxies) has the details for client IP addresses and the live chat stream, and an [nginx example](/docs/self-hosting/proxies#nginx-example).
+[Reverse proxy](/docs/self-hosting/proxies) has the full requirements, the configuration for two or more proxies in a row and an [nginx example](/docs/self-hosting/proxies#nginx-example).
 
 ## Health check
 
@@ -183,7 +176,7 @@ On `SIGTERM` or `SIGINT` the API logs `shutting down` and closes in this order:
 
 1. Open live chat streams get a `closed` event, so clients reconnect.
 2. The HTTP server closes.
-3. The outbox relay, the workflow engine and the PubSub connection stop.
+3. The outbox relay, the workflow provider's connection and the PubSub connection stop.
 
 The API then logs `shut down` and exits with code `0`.
 
@@ -195,7 +188,7 @@ The API can run as several instances behind a load balancer.
 
 Give every instance the same environment variables, including `BETTER_AUTH_SECRET`, `CREDENTIAL_STORE_KEY` and the push notification keys. Consecutive requests from one client can reach different instances.
 
-Each instance opens up to 10 database connections, or `DATABASE_POOL_MAX` when set. With the Postgres PubSub adapter, which the API in the repository uses for live chat, it opens up to 3 more: one `LISTEN` connection and a publish pool of 2. Keep the number of instances multiplied by 13 below the connection limit of your Postgres. The pool variables are under [Database](/docs/self-hosting/settings#database).
+Each instance opens its own database connections. Keep `DATABASE_POOL_MAX` plus 3 with live chat, times the number of instances, below the connection limit of your Postgres. See [Connection pool](/docs/self-hosting/database#connection-pool).
 
 Live chat events reach every instance through Postgres `LISTEN`/`NOTIFY`, so a message handled by one instance is delivered to clients connected to another.
 
@@ -221,18 +214,12 @@ Neither app reads the `.env` file in the repository root. They read the process 
 
 ### Admin app
 
-| Variable              | Description                                  | Default                 |
-| --------------------- | -------------------------------------------- | ----------------------- |
-| `NEXT_PUBLIC_API_URL` | The API's public URL, called by the browser. | `http://localhost:8000` |
-| `API_URL`             | The API's URL for server-side requests.      | `NEXT_PUBLIC_API_URL`   |
-| `ADMIN_APP_URL`       | The admin app's public URL.                  | none                    |
-| `LOG_LEVEL`           | Log level of the admin app's server.         | `debug`                 |
+| Variable              | Description                                    | Default                 |
+| --------------------- | ---------------------------------------------- | ----------------------- |
+| `NEXT_PUBLIC_API_URL` | The API's public URL, called from the browser. | `http://localhost:8000` |
+| `API_URL`             | The API's URL for server-side requests.        | `NEXT_PUBLIC_API_URL`   |
 
-Next.js inlines `NEXT_PUBLIC_API_URL` at build time, so set it before `build`. `API_URL` can be a private address.
-
-The admin app's server sends `ADMIN_APP_URL` to the API as the request origin when it can't derive the origin from the incoming request.
-
-`LOG_LEVEL` defaults to `info` when `NODE_ENV` is `production`.
+Next.js inlines `NEXT_PUBLIC_API_URL` at build time, so set it before `build`. `API_URL` can be a private address. The admin app's other variables are under [Admin app](/docs/self-hosting/settings#admin-app).
 
 ### Student app
 
@@ -242,48 +229,48 @@ The admin app's server sends `ADMIN_APP_URL` to the API as the request origin wh
 
 The browser calls the student app under `/api`, and the student app forwards those requests to `API_URL`.
 
-One student app deployment serves every organization. It resolves the organization from the request's host. See [Serving a domain](/docs/self-hosting/domains#serving-a-domain).
+One student app deployment serves every organization. It resolves the organization from the request's host, so a proxy in front of it has to forward the host and the scheme. See [Reverse proxy headers](/docs/self-hosting/domains#reverse-proxy-headers).
 
 Both apps send `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every route.
 
 ## Troubleshooting
 
-The API validates most of its configuration at startup and exits with an error that names the variable.
+The API validates most of its configuration at startup and exits with an error that names the variable. The headings below are the messages as they appear in the output or the log.
 
-**`node: .env: not found`**
+### `node: .env: not found`
 
 A `start` or `db:migrate` script ran without its `.env` file. Use the commands under [Run migrations](#run-migrations) and [Start](#start) that read the process environment.
 
-**`DATABASE_URL is not set`**
+### `DATABASE_URL is not set`
 
 The migration didn't get `DATABASE_URL` from `.env` or the environment.
 
-**`You are using the default secret`, then exit code `1`**
+### `You are using the default secret`
 
-`BETTER_AUTH_SECRET` is empty and `NODE_ENV` is `production`.
+`BETTER_AUTH_SECRET` is empty and `NODE_ENV` is `production`. The API exits with code `1`.
 
-**`HATCHET_CLIENT_TOKEN is not set`**
+### `HATCHET_CLIENT_TOKEN is not set`
 
 The API in the repository defaults to Hatchet. Set the token, or set `WORKFLOW_ADAPTER=cloudflare` and its two variables.
 
-**`automation engine failed to start`, then exit code `1`**
+### `automation engine failed to start`
 
-The API in the repository couldn't start its workflow provider. Check the token or the Worker URL, and that the provider is reachable from the host.
+The workflow provider didn't start. Check the token or the Worker URL, and that the provider is reachable from the host. The API in the repository exits with code `1`. Your own project logs the error and keeps running.
 
-**`video host audit failed`, then exit code `1`**
+### `video host audit failed`
 
-The API reads the database and checks the configured video hosts before it listens. The log entry carries the error.
+The API reads the database and checks the configured video hosts before it listens, and exits with code `1` when that fails. The log entry carries the error.
 
 A connection error, such as `ECONNREFUSED`, means the database isn't reachable. With `DATABASE_URL` unset, the `pg` driver uses the `PG*` variables or `localhost:5432`. An error such as `relation "assets" does not exist` means the migrations haven't run.
 
-**Sign-in succeeds but the session cookie isn't stored**
+### `CREDENTIAL_STORE_KEY must be a base64-encoded 32-byte key`
+
+The key is missing or malformed. It is checked the first time an integration's credentials are read or written, so the error appears at runtime and not at startup.
+
+### The session cookie isn't stored after sign-in
 
 `NODE_ENV` is `production` and the API is served over plain HTTP. Browsers drop `Secure` cookies on HTTP.
 
-**The live chat stream returns `503`**
+### The live chat stream returns `503`
 
-The API has no PubSub adapter. Your own project doesn't configure one. See [Live chat](/docs/self-hosting/proxies#live-chat).
-
-**`CREDENTIAL_STORE_KEY must be a base64-encoded 32-byte key` at runtime**
-
-The key is missing or malformed. It is checked the first time an integration's credentials are read or written.
+The API has no PubSub adapter. Your own project doesn't configure one. See [Live chat with Postgres](/docs/adapters/pubsub/postgres#use-it-in-your-own-project).

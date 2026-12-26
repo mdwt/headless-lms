@@ -1,11 +1,10 @@
 ---
 title: MCP tools
-navTitle: Tools
-metaTitle: Headless LMS MCP tools, the full catalogue
+metaTitle: Headless LMS MCP tools, the full catalog
 description: Every tool of the Headless LMS MCP server with its input, grouped by area, and how tool calls are authorized and refused.
 ---
 
-The [MCP server](/docs/mcp) exposes one tool per operation. Each tool is one call to the same query or service method the REST API uses, so validation, events, workflows and webhooks behave as they do for a REST call.
+The [MCP server](/docs/mcp) exposes one tool per operation. Each tool is one call to the same query or service method the REST API uses, so validation, events, automations and webhooks behave as they do for a REST call.
 
 ## Tool kinds
 
@@ -21,7 +20,7 @@ The server sets the MCP annotations to match: `readOnlyHint` on tools that read 
 
 Every connection lists every tool. Each call is checked against the connection's [permissions](/docs/mcp/permissions) on the item it acts on, and a call the connection can't make is refused with the reason.
 
-## Catalogue
+## Catalog [#catalogue]
 
 Lists that take `page` and `pageSize` are paginated. IDs come from the matching list tool, such as `list_courses` or `list_spaces`.
 

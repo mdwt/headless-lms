@@ -56,7 +56,7 @@ A role can't be deleted while a key has it.
 
 [`GET /api/access/api-keys`](/docs/api/access/listApiKeys) returns the caller's own keys in the organization, with `lastUsedAt` and `expiresAt`. It needs `api_keys:read`. `lastUsedAt` is written at most once a minute per key, so it can be up to a minute behind.
 
-[`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey) revokes a key. It needs `api_keys:delete` and answers `404` for a key that isn't the caller's.
+[`DELETE /api/access/api-keys/{apiKeyId}`](/docs/api/access/deleteApiKey) revokes a key. It needs `api_keys:delete` and returns `404` for a key that isn't the caller's.
 
 Removing a person from the organization revokes their keys in it.
 
@@ -74,7 +74,7 @@ These calls need a session and refuse an API key.
 
 Ownership is transferred with the owner's own session. A key never counts as the owner, including a key the owner created.
 
-The `/api/platform` routes take the [platform key](#platform-key) and answer `401` to an API key. The sign-in and session routes under `/api/auth` work with the session cookie, not with an API key.
+The `/api/platform` routes take the [platform key](#platform-key) and return `401` for an API key. The sign-in and session routes under `/api/auth` work with the session cookie, not with an API key.
 
 ## Platform key
 
@@ -95,15 +95,15 @@ The platform account has no password and can't sign in by any method. It acts on
 
 ### Environment variables
 
-| Variable                 | Description                               | Default    |
-| ------------------------ | ----------------------------------------- | ---------- |
-| `PLATFORM_KEY`           | The platform key, at least 32 characters. | none       |
-| `PLATFORM_ACCOUNT_EMAIL` | The platform account's email address.     | none       |
-| `PLATFORM_ACCOUNT_NAME`  | The platform account's name.              | `Platform` |
+| Variable                 | Description                                                                       | Default    |
+| ------------------------ | --------------------------------------------------------------------------------- | ---------- |
+| `PLATFORM_KEY`           | The key, at least 32 characters.                                                  | none       |
+| `PLATFORM_ACCOUNT_EMAIL` | With `PLATFORM_KEY`. Email of the account that owns the organizations it creates. | required   |
+| `PLATFORM_ACCOUNT_NAME`  | Display name of that account.                                                     | `Platform` |
 
-While `PLATFORM_KEY` is unset, the `/api/platform` routes don't exist. `PLATFORM_ACCOUNT_EMAIL` is required when `PLATFORM_KEY` is set. Without it the API exits at startup with `PLATFORM_KEY is set: set PLATFORM_ACCOUNT_EMAIL too`.
+While `PLATFORM_KEY` is unset, the `/api/platform` routes don't exist. `PLATFORM_ACCOUNT_EMAIL` is required when `PLATFORM_KEY` is set. Without it the API exits at startup with `PLATFORM_KEY is set: set PLATFORM_ACCOUNT_EMAIL too`. It also exits when the key is shorter than 32 characters.
 
-Generate a key with `openssl rand -base64 32`.
+Generate a key with `openssl rand -base64 48`.
 
 The platform key doesn't disable sign-up. Anyone can still sign up and create an organization until you set `DISABLE_SIGN_UP=true`. See [Sign-up](/docs/self-hosting/settings#sign-up).
 
@@ -133,10 +133,10 @@ curl https://api.example.com/api/platform/organizations \
 
 | Field             | Required | Description                                                      |
 | ----------------- | -------- | ---------------------------------------------------------------- |
-| `name`            | yes      | The organization's name, up to 100 characters.                   |
-| `slug`            | no       | Unique. Lowercase letters, digits and hyphens, up to 50.         |
-| `metadata`        | no       | String key-value pairs of your own, values up to 500 characters. |
-| `platformAccount` | yes      | `firstName`, optional `lastName`, and `email`.                   |
+| `name`            | Yes      | The organization's name, up to 100 characters.                   |
+| `slug`            | No       | Unique. Lowercase letters, digits and hyphens, up to 50.         |
+| `metadata`        | No       | String key-value pairs of your own, values up to 500 characters. |
+| `platformAccount` | Yes      | `firstName`, optional `lastName`, and `email`.                   |
 
 The `201` response carries `organization`, with the `metadata` you sent, and `apiKey`. The key is named `Platform` and its `key` field is returned once. Store the organization ID and the key against your customer.
 
@@ -144,7 +144,7 @@ A slug that is in use gets `409`. Without `slug`, one is generated from the name
 
 ### Create the organization's app
 
-The organization starts with no [app](/docs/self-hosting/domains). An app is the record that ties a domain to an organization. See [Organizations without an app](/docs/self-hosting/domains#organizations-without-an-app).
+The organization starts with no [app](/docs/self-hosting/domains). See [Organizations without an app](/docs/self-hosting/domains#organizations-without-an-app).
 
 Create it with [`POST /api/apps`](/docs/api/apps/createApp) and the organization's API key, at the domain the customer's frontend is served on. When a customer connects their own domain, send it to [`PATCH /api/apps/{appId}`](/docs/api/apps/updateApp) with the same key.
 
@@ -168,6 +168,6 @@ Every email about the organization reaches your [email templates](/docs/adapters
 
 ### Find an organization
 
-[`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) returns an organization the platform created, by its slug. It answers `404` for an unknown slug and for an organization that wasn't created with the platform key.
+[`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) returns an organization the platform created, by its slug. It returns `404` for an unknown slug and for an organization that wasn't created with the platform key.
 
 When the response to creating an organization never arrived, look the organization up by the slug you sent and create a key for it.

@@ -1,7 +1,7 @@
 ---
-title: API and SDK
-metaTitle: Headless LMS API and SDK, authentication and errors
-description: Base URL, authentication, request format, pagination, errors and rate limits of the Headless LMS REST API, and the generated TypeScript SDK.
+title: API conventions
+metaTitle: Headless LMS API conventions and TypeScript SDK
+description: Base URL, authentication, pagination, errors and rate limits of the Headless LMS REST API, and how to install and configure the TypeScript SDK.
 ---
 
 Headless LMS is a JSON REST API. Every endpoint is described by an OpenAPI spec, and the TypeScript SDK and the [API reference](/docs/api) are generated from that spec.
@@ -54,9 +54,9 @@ Three endpoints take no credential: [`GET /api/app`](/docs/api/apps/getApp), [`G
 
 Every request is checked against the permissions of the caller: the signed-in person, or the API key's role limited to what its creator holds. A request without the permission gets `403`.
 
-Reads return only what the caller can see. A course, download, community or event the caller can't see is left out of lists and answers `404` when read by ID, so a response never confirms that it exists.
+Reads return only what the caller can see. A course, download, community or event the caller can't see is left out of lists and returns `404` when read by ID, so a response never confirms that it exists.
 
-[`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the caller's permissions. [MCP permissions](/docs/mcp/permissions) lists every permission and the default roles that hold it.
+[`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the caller's permissions. [Permissions](/docs/mcp/permissions) lists every permission and the default roles that hold it.
 
 ## Requests
 
@@ -64,7 +64,9 @@ Send request bodies as JSON with `Content-Type: application/json`. Any other con
 
 Timestamps are RFC 3339 strings with an offset, such as `2026-10-29T12:00:00Z`.
 
-Query parameters are validated strictly. A list answers `400` to a parameter it doesn't declare, such as a misspelt `pageSize`. A path parameter longer than 100 characters also gets `400`.
+IDs are strings: a short prefix for the kind of record, an underscore and a 27-character [KSUID](https://github.com/segmentio/ksuid). A course ID starts with `crs_` and an org user ID with `orm_`. IDs of one kind sort by creation time. The examples in this documentation shorten them.
+
+Query parameters are validated strictly. A list returns `400` for a parameter it doesn't declare, such as a misspelled `pageSize`. A path parameter longer than 100 characters also gets `400`.
 
 ## Pagination
 
@@ -97,7 +99,7 @@ A filter that takes several values is sent by repeating the parameter, such as `
 
 ## Errors
 
-Every response outside `2xx` has the same JSON body: an `error` code to branch on and a `message` for display.
+Every response outside `2xx` has the same JSON body.
 
 ```json title="400 validation"
 {
@@ -107,39 +109,47 @@ Every response outside `2xx` has the same JSON body: an `error` code to branch o
 }
 ```
 
-`validation` and `unprocessable` responses carry `issues`, one entry per problem with the `path` of the field. `message` is the first of them.
+| Field       | Description                                                              |
+| ----------- | ------------------------------------------------------------------------ |
+| `error`     | A stable code to branch on.                                              |
+| `message`   | A description of the error, for display.                                 |
+| `issues`    | With `validation` and `unprocessable`: a `path` and `message` per field. |
+| `details`   | With some `unavailable` responses: IDs of what the request left behind.  |
+| `requestId` | With `internal_error`: the [request ID](#request-ids).                   |
+
+On a `validation` response, `message` repeats the first issue.
 
 | Status | `error`                  | Cause                                                             |
 | ------ | ------------------------ | ----------------------------------------------------------------- |
-| 400    | `validation`             | The body, query or path failed its schema.                        |
-| 400    | `invalid_body`           | The body is empty or not valid JSON.                              |
-| 400    | `invalid_input`          | The input breaks a rule that doesn't depend on current state.     |
-| 400    | `bad_request`            | The path is not a valid URL or a path parameter is too long.      |
-| 400    | `invalid_invite`         | The invite token is unknown or expired.                           |
-| 401    | `unauthorized`           | The credential is missing, not valid or for another organization. |
-| 403    | `forbidden`              | The caller isn't allowed to do this.                              |
-| 404    | `not_found`              | The route or the record doesn't exist in this organization.       |
-| 409    | `conflict` or a reason   | The request conflicts with the current state.                     |
-| 413    | `payload_too_large`      | The body is over 1 MiB.                                           |
-| 415    | `unsupported_media_type` | The body is not `application/json`.                               |
-| 422    | `unprocessable`          | The body passed its schema but its values were rejected.          |
-| 429    | `too_many_requests`      | The request is over a rate limit.                                 |
-| 500    | `internal_error`         | The API failed. The body carries `requestId`.                     |
-| 503    | `unavailable`            | A service the request needs isn't running, such as live chat.     |
+| `400`  | `validation`             | The body, query or path failed its schema.                        |
+| `400`  | `invalid_body`           | The body is empty or not valid JSON.                              |
+| `400`  | `invalid_input`          | The input breaks a rule that doesn't depend on current state.     |
+| `400`  | `bad_request`            | The path is not a valid URL or a path parameter is too long.      |
+| `400`  | `invalid_invite`         | The invite token is unknown or expired.                           |
+| `401`  | `unauthorized`           | The credential is missing, not valid or for another organization. |
+| `403`  | `forbidden`              | The caller isn't allowed to do this.                              |
+| `404`  | `not_found`              | The route or the record doesn't exist in this organization.       |
+| `409`  | `conflict` or a reason   | The request conflicts with the current state.                     |
+| `413`  | `payload_too_large`      | The body is over 1 MiB.                                           |
+| `415`  | `unsupported_media_type` | The body is not `application/json`.                               |
+| `422`  | `unprocessable`          | The body passed its schema but its values were rejected.          |
+| `429`  | `too_many_requests`      | The request is over a rate limit.                                 |
+| `500`  | `internal_error`         | The API failed. The body carries `requestId`.                     |
+| `503`  | `unavailable`            | A service the request needs isn't running, such as live chat.     |
 
-An `invalid_input` example is an event that ends before it starts. An `unprocessable` example is a change to a locked notification channel.
+For example, an event that ends before it starts gets `invalid_input`, and a change to a locked notification channel gets `unprocessable`.
 
 `401` also covers a session with no active organization.
 
-Some operations answer `409` with a specific code instead of `conflict`, such as `domain_taken` for a duplicate app domain or `already_registered` for an event. Each operation lists its codes in the [API reference](/docs/api).
+Some operations return `409` with a specific code instead of `conflict`, such as `domain_taken` for a duplicate app domain or `already_registered` for an event. Each operation lists its codes in the [API reference](/docs/api).
 
 The integration and automation endpoints add these codes.
 
 | Status | `error`                                                                       |
 | ------ | ----------------------------------------------------------------------------- |
-| 400    | `unknown_integration`, `invalid_config`, `invalid_trigger`, `reserved_action` |
-| 409    | `already_connected`, `kind_mismatch`                                          |
-| 502    | `action_failed`, when an integration didn't respond as expected               |
+| `400`  | `unknown_integration`, `invalid_config`, `invalid_trigger`, `reserved_action` |
+| `409`  | `already_connected`, `kind_mismatch`                                          |
+| `502`  | `action_failed`, when an integration didn't respond as expected               |
 
 ## Request IDs
 
@@ -151,17 +161,20 @@ The API logs each request with its ID, status and duration, and each refused req
 
 A rate-limited request gets `429` with a `Retry-After` header in seconds. These `/api` routes are limited.
 
-| Route                                | Limit                           |
-| ------------------------------------ | ------------------------------- |
-| `GET /api/app`                       | 100 in 10 seconds per client IP |
-| `POST /api/assets`                   | 120 a minute per person         |
-| `POST /api/assets/{assetId}/confirm` | 300 a minute per person         |
+| Route                                          | Limit                           |
+| ---------------------------------------------- | ------------------------------- |
+| `GET /api/app`                                 | 100 in 10 seconds per client IP |
+| `POST /api/assets`                             | 120 per minute per person       |
+| `POST /api/assets/{assetId}/confirm`           | 300 per minute per person       |
+| `POST /api/video-hosts/{hostId}/notifications` | 300 per minute per client IP    |
 
 The sign-in routes under `/api/auth` have Better Auth's rate limits when `NODE_ENV` is `production`. The limits by IP read the client address from `X-Forwarded-For`. See [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses).
 
-## Install the SDK
+## TypeScript SDK
 
-The SDK is published to npm as `@headless-lms/sdk`. It has one typed function for each operation of the API.
+`@headless-lms/sdk` has one typed function for each operation of the API. It is generated from the OpenAPI spec and published to npm.
+
+### Install
 
 ```bash
 npm install @headless-lms/sdk
@@ -182,7 +195,7 @@ Path, query and body parameters are passed flat in the first argument. The optio
 
 The services have the names of the sections of the [API reference](/docs/api): `Organizations`, `Roles`, `People`, `Access`, `Apps`, `Installation`, `Content`, `Communities`, `Events`, `Posts`, `Chats`, `Discussion`, `Entitlements`, `Progress`, `Profile`, `Notifications`, `Reporting`, `Assets`, `Automations`, `Integrations` and `Platform`.
 
-### SDK options
+### Options [#sdk-options]
 
 | Option        | Description                                                         | Default     |
 | ------------- | ------------------------------------------------------------------- | ----------- |
@@ -209,7 +222,7 @@ await Entitlements.grantEntitlement({
 
 A server that calls the API for different users passes each user's credentials in the per-request `headers` option. Don't put per-user state in `client.setConfig`, because the client is shared by every request in the process.
 
-### SDK errors
+### Errors [#sdk-errors]
 
 A failed request throws, and a successful call resolves to the response body. Without `onError` the thrown value is the parsed error body, which is not an `Error` instance.
 
@@ -242,6 +255,6 @@ configureSdk({
 
 ## OpenAPI spec
 
-Every route validates its request and its response against Zod schemas. The OpenAPI spec is generated from those schemas, and the SDK and the [API reference](/docs/api) are generated from the spec.
+Every route validates its request and its response against Zod schemas, and the OpenAPI spec is generated from those schemas.
 
 The spec of the current release is at [headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json). A running API serves its own at `/docs/json`, with Swagger UI at `/docs`.

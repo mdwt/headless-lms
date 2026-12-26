@@ -4,7 +4,7 @@ metaTitle: Plate editor, the default activity editor of Headless LMS
 description: The blocks, upload handling and video states of the Plate editor in the admin and student apps, and how it implements the editor contract.
 ---
 
-`@headless-lms/content-plate` is the activity editor installed in the admin app and the student app of the repository. It is built on [Plate](https://platejs.org) and implements the editor contract of `@headless-lms/editor`. The package is in `plugins/content-plate` and is not published on npm. To replace it, see [Custom editor](/docs/editor).
+The Plate editor is the activity editor installed in the admin app and the student app of the repository. It is built on [Plate](https://platejs.org) and implements the editor contract of `@headless-lms/editor`. Its package, `@headless-lms/content-plate`, is in `plugins/content-plate` and is not published to npm. To replace it, see [Custom editor](/docs/editor).
 
 ## Blocks
 
@@ -21,7 +21,7 @@ Typing `/` opens the block menu. Each block has a drag handle, and several block
 
 ## Uploads
 
-A file added to an activity is stored in the organization's media library, and the content references it by asset id. Images, audio and other files are uploaded to object storage with a presigned URL. Videos go to the active [video host](/docs/video-hosting). A video placed in a file block is stored as a file to download and isn't encoded.
+A file added to an activity is stored in the organization's media library, and the content references it by asset ID. Images, audio and other files are uploaded to object storage with a presigned URL. Videos go to the active [video host](/docs/video-hosting). A video placed in a file block is stored as a file to download and isn't encoded.
 
 ## Processing videos
 
@@ -37,17 +37,17 @@ The package default-exports an `EditorModule` with `meta: { type: "plate", versi
 
 The module provides the client-side `Editor`, a `Renderer` that runs in a React Server Component, `validate`, `assetIds` and `slots: ["toolbar", "blocks"]`. The `MediaProvider` for playback tracking is a separate entry, `@headless-lms/content-plate/media`.
 
-### Asset ids
+### Asset IDs
 
-`assetIds(config)` returns the `assetId` of every node in the content that has one, each id once. Image, video, audio and file nodes that reference a media library file carry it.
+`assetIds(config)` returns the `assetId` of every node in the content that has one, each ID once. Image, video, audio and file nodes that reference a media library file carry it.
 
-The admin app sends these ids as the activity's `assetIds` on every save. The API accepts files from the organization's media library that are ready and videos there that are still `processing`. It refuses any other id with `409` and names the ids. See [Save content](/docs/editor#save-content) for the full rules.
+The admin app sends these IDs as the activity's `assetIds` on every save. The API accepts files from the organization's media library that are ready and videos there that are still `processing`. It refuses any other ID with `409` and names the IDs. See [Save content](/docs/editor#save-content) for the full rules.
 
 ### Asset URLs
 
 The API returns each activity with `files`: the `assetId`, `status`, signed `url` and `delivery` of every file the activity links. A video that is `processing` or `failed` has no `url`. The admin and student apps build a map from `assetId` to `{ status, url, delivery }` and pass it to the `Editor` and the `Renderer` as `assetUrls`.
 
-A media node stores its asset id and never a URL. The editor strips URLs and statuses from every config it passes to `onSave` and `onChange`, and a media node renders the URL from the map. When the app passes a new map, a video block without a URL takes its new one and `onChange` isn't called.
+A media node stores its asset ID and never a URL. The editor strips URLs and statuses from every config it passes to `onSave` and `onChange`, and a media node renders the URL from the map. When the app passes a new map, a video block without a URL takes its new one and `onChange` isn't called.
 
 Only the files listed in `assetIds` get a URL, so a file the editor shows but `assetIds` omits never reaches the student app.
 

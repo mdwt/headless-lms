@@ -4,15 +4,13 @@ metaTitle: Headless LMS environment variables reference
 description: Every environment variable read by the Headless LMS API, the admin app, the student app and a project made with npm create headless-lms.
 ---
 
-The API in the repository reads its configuration from environment variables once, at startup. The admin app and the student app read their own, and a project made with `npm create headless-lms` reads a subset of the API's. A variable marked "required" has no usable default.
+In the Default column, `required` means that the API, or the provider the variable belongs to, can't work without the variable, and `none` means that it is optional and has no default. The sections up to [Logging](#logging) cover the API in the repository.
 
 ## Loading and validation
 
-`apps/api/src/config.ts` is the only file of the API that reads the environment. The `dev`, `start` and `db:migrate` scripts of `apps/api` load the `.env` file in the repository root. [Deploy the API](/docs/self-hosting/server) has the commands that use the host's environment instead.
+`apps/api/src/config.ts` is the only file of the API that reads the environment, and it reads it once, at startup. A change takes effect at the next start. The API validates most variables at startup and exits with an error that names the variable.
 
-The API validates most variables at startup and exits with an error that names the variable. A change takes effect at the next start.
-
-`.env.example` in the repository root has working values for local development. It also contains `STRIPE_SECRET_KEY`, `MCP_LOGIN_PAGE`, `STORAGE_DOWNLOAD_EXPIRY` and `VITE_API_URL`, which no code reads.
+The `dev`, `start` and `db:migrate` scripts of `apps/api` load the `.env` file in the repository root. [Deploy the API](/docs/self-hosting/server) has the commands that use the host's environment instead. `.env.example` in the repository root has working values for local development.
 
 ## Server and URLs
 
@@ -33,22 +31,26 @@ With `NODE_ENV=production`, session cookies get the `Secure` attribute and the r
 
 ## Authentication
 
-| Variable                  | Description                                                  | Default           |
-| ------------------------- | ------------------------------------------------------------ | ----------------- |
-| `BETTER_AUTH_SECRET`      | The secret that signs sessions.                              | required          |
-| `CREDENTIAL_STORE_KEY`    | The key that encrypts the credentials of integrations.       | required          |
-| `AUTH_COOKIE_DOMAIN`      | Parent domain of the session cookie, such as `.example.com`. | none              |
-| `AUTH_TRUSTED_PROXIES`    | IPs or CIDR ranges of the proxies in front of the API.       | none              |
-| `AUTH_IP_ADDRESS_HEADERS` | Headers the client IP is read from, in order.                | `x-forwarded-for` |
-| `DISABLE_SIGN_UP`         | `true` restricts sign-up to people with an open invite.      | `false`           |
+| Variable                  | Description                                                             | Default           |
+| ------------------------- | ----------------------------------------------------------------------- | ----------------- |
+| `BETTER_AUTH_SECRET`      | The secret that signs sessions.                                         | required          |
+| `CREDENTIAL_STORE_KEY`    | The key that encrypts the credentials of integrations.                  | required          |
+| `AUTH_COOKIE_DOMAIN`      | Parent domain of the session cookie, such as `.example.com`.            | none              |
+| `AUTH_TRUSTED_PROXIES`    | IPs or CIDR ranges of the proxies in front of the API, comma-separated. | none              |
+| `AUTH_IP_ADDRESS_HEADERS` | Headers the client IP is read from, in order, comma-separated.          | `x-forwarded-for` |
+| `DISABLE_SIGN_UP`         | `true` restricts sign-up to people with an open invite.                 | `false`           |
 
 Generate `BETTER_AUTH_SECRET` and `CREDENTIAL_STORE_KEY` with `openssl rand -base64 32`, once for each. `CREDENTIAL_STORE_KEY` has to be 32 bytes in base64. It is validated the first time an integration's credentials are read or written, not at startup.
 
-With `NODE_ENV=production`, the API exits at startup when `BETTER_AUTH_SECRET` is empty. Without it, the API starts and signs sessions with the default secret of its auth library, which is public.
+<Callout type="warn">
+  The API exits at startup with an empty `BETTER_AUTH_SECRET` only when `NODE_ENV` is `production`.
+  Otherwise it starts and signs sessions with the default secret of its auth library, which is
+  public.
+</Callout>
 
 `AUTH_COOKIE_DOMAIN` is for an admin app and an API on separate hosts under one parent domain. Without it the cookie is host-only. See [Session cookie domain](/docs/self-hosting/domains#session-cookie-domain).
 
-`AUTH_TRUSTED_PROXIES` and `AUTH_IP_ADDRESS_HEADERS` take comma-separated lists. Set `AUTH_TRUSTED_PROXIES` when two or more proxies are in front of the API. See [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses).
+Set `AUTH_TRUSTED_PROXIES` when two or more proxies are in front of the API. See [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses).
 
 ### Sign-up
 
@@ -67,36 +69,30 @@ In code, the option is `disableSignUp` on the container config.
 
 ## Platform key
 
-The platform key lets your own backend create organizations, and the first API key of each, through the routes under `/api/platform`. Without `PLATFORM_KEY` those routes don't exist. See [The platform key](/docs/api-keys#platform-key).
+The platform key lets your own backend create organizations, and the first API key of each, through the routes under `/api/platform`. Without `PLATFORM_KEY` those routes don't exist. See [Platform key](/docs/api-keys#platform-key).
 
-| Variable                 | Description                                                  | Default    |
-| ------------------------ | ------------------------------------------------------------ | ---------- |
-| `PLATFORM_KEY`           | The key, at least 32 characters.                             | none       |
-| `PLATFORM_ACCOUNT_EMAIL` | Email of the account that owns the organizations it creates. | none       |
-| `PLATFORM_ACCOUNT_NAME`  | Display name of that account.                                | `Platform` |
+| Variable                 | Description                                                                       | Default    |
+| ------------------------ | --------------------------------------------------------------------------------- | ---------- |
+| `PLATFORM_KEY`           | The key, at least 32 characters.                                                  | none       |
+| `PLATFORM_ACCOUNT_EMAIL` | With `PLATFORM_KEY`. Email of the account that owns the organizations it creates. | required   |
+| `PLATFORM_ACCOUNT_NAME`  | Display name of that account.                                                     | `Platform` |
 
 Generate the key with `openssl rand -base64 48`. `PLATFORM_ACCOUNT_EMAIL` is required when `PLATFORM_KEY` is set, and the API exits at startup without it or with a shorter key. The platform account can't sign in.
 
 ## Database
 
-| Variable                              | Description                                          | Default        |
-| ------------------------------------- | ---------------------------------------------------- | -------------- |
-| `DATABASE_URL`                        | The Postgres connection string.                      | required       |
-| `DATABASE_POOL_MAX`                   | Maximum connections per API process. At least 1.     | `10`           |
-| `DATABASE_POOL_IDLE_TIMEOUT_MS`       | Milliseconds before an idle connection is closed.    | `10000`        |
-| `DATABASE_POOL_CONNECTION_TIMEOUT_MS` | Milliseconds a request waits for a free connection.  | no limit       |
-| `DATABASE_JIT`                        | `on` leaves Postgres JIT compilation on.             | `off`          |
-| `PUBSUB_DATABASE_URL`                 | The Postgres connection live chat uses for `LISTEN`. | `DATABASE_URL` |
+| Variable                              | Description                                                                                       | Default        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
+| `DATABASE_URL`                        | Postgres connection string for the API's queries and the migrations.                              | required       |
+| `DATABASE_POOL_MAX`                   | Maximum connections per API instance. Without it, the `pg` driver's default of 10.                | none           |
+| `DATABASE_POOL_IDLE_TIMEOUT_MS`       | Milliseconds before an idle connection is closed. Without it, the `pg` driver's default of 10000. | none           |
+| `DATABASE_POOL_CONNECTION_TIMEOUT_MS` | Milliseconds a query waits for a free connection. Without it, no limit.                           | none           |
+| `DATABASE_JIT`                        | `on` leaves Postgres JIT compilation on for the API's connections.                                | `off`          |
+| `PUBSUB_DATABASE_URL`                 | Direct Postgres connection string for the live chat `LISTEN` connection.                          | `DATABASE_URL` |
 
 The API reads the database before it listens. When the database can't be reached or the migrations haven't run, it logs `video host audit failed` and exits with code `1`. With `DATABASE_URL` unset, the `pg` driver uses the `PG*` variables or `localhost:5432`.
 
-The pool defaults are those of the `pg` driver. Keep `DATABASE_POOL_MAX` multiplied by the number of API processes below the connection limit of your Postgres. Both timeouts are integers of at least 0.
-
-The API runs `set jit = off` on every connection it opens unless `DATABASE_JIT` is `on`. The variable accepts `on`, `off`, `true` and `false`.
-
-Per-connection settings, such as `statement_timeout` or `application_name`, go in the query string of `DATABASE_URL`.
-
-Set `PUBSUB_DATABASE_URL` to a direct connection when `DATABASE_URL` goes through a transaction-mode connection pooler, because `LISTEN` needs a session connection. See [Live chat](/docs/self-hosting/proxies#live-chat).
+`DATABASE_POOL_MAX` is an integer of at least 1, and the two timeouts are integers of at least 0. `DATABASE_JIT` accepts `on`, `off`, `true` and `false`. [Database providers](/docs/self-hosting/database) covers the connection budget, the JIT setting, per-connection settings and when to set `PUBSUB_DATABASE_URL`.
 
 ## File storage
 
@@ -108,19 +104,19 @@ Set `PUBSUB_DATABASE_URL` to a direct connection when `DATABASE_URL` goes throug
 
 ### MinIO
 
-The defaults match the MinIO service in the repository's `docker-compose.yml`. See [MinIO](/docs/adapters/storage/minio).
+The defaults match the MinIO service in the repository's `docker/docker-compose.yml`. See [MinIO](/docs/adapters/storage/minio).
 
-| Variable                | Description                                      | Default        |
-| ----------------------- | ------------------------------------------------ | -------------- |
-| `STORAGE_ENDPOINT`      | Host name of the server, without a scheme.       | `localhost`    |
-| `STORAGE_PORT`          | Port of the server.                              | `8006`         |
-| `STORAGE_USE_SSL`       | `true` connects over TLS.                        | `false`        |
-| `STORAGE_ACCESS_KEY`    | Access key.                                      | `minioadmin`   |
-| `STORAGE_SECRET_KEY`    | Secret key.                                      | `minioadmin`   |
-| `STORAGE_REGION`        | Region.                                          | `us-east-1`    |
-| `STORAGE_BUCKET`        | Bucket name. Created private when it is missing. | `headless-lms` |
-| `STORAGE_PUBLIC_URL`    | URL that serves the bucket's `public/` prefix.   | The bucket URL |
-| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.  | `300`          |
+| Variable                | Description                                     | Default        |
+| ----------------------- | ----------------------------------------------- | -------------- |
+| `STORAGE_ENDPOINT`      | Hostname of the MinIO server, without a scheme. | `localhost`    |
+| `STORAGE_PORT`          | Port of the S3 API.                             | `8006`         |
+| `STORAGE_USE_SSL`       | `true` to connect over HTTPS.                   | `false`        |
+| `STORAGE_ACCESS_KEY`    | Access key.                                     | `minioadmin`   |
+| `STORAGE_SECRET_KEY`    | Secret key.                                     | `minioadmin`   |
+| `STORAGE_REGION`        | Region.                                         | `us-east-1`    |
+| `STORAGE_BUCKET`        | Bucket name. Created when it doesn't exist.     | `headless-lms` |
+| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds. | `300`          |
+| `STORAGE_PUBLIC_URL`    | Origin that serves `public/*`.                  | The bucket URL |
 
 The default of `STORAGE_PUBLIC_URL` is `http://<endpoint>:<port>/<bucket>`, or `https` with `STORAGE_USE_SSL=true`.
 
@@ -128,23 +124,21 @@ The default of `STORAGE_PUBLIC_URL` is `http://<endpoint>:<port>/<bucket>`, or `
 
 `STORAGE_ADAPTER=s3` is for Amazon S3 and S3-compatible stores such as Cloudflare R2. `STORAGE_PORT` and `STORAGE_USE_SSL` aren't read. See [Amazon S3](/docs/adapters/storage/s3) and [Cloudflare R2](/docs/adapters/storage/r2).
 
-| Variable                         | Description                                     | Default                  |
-| -------------------------------- | ----------------------------------------------- | ------------------------ |
-| `STORAGE_REGION`                 | The bucket's region.                            | required                 |
-| `STORAGE_BUCKET`                 | The bucket's name. The bucket has to exist.     | required                 |
-| `STORAGE_ACCESS_KEY`             | Access key id.                                  | AWS credential chain     |
-| `STORAGE_SECRET_KEY`             | Secret access key.                              | AWS credential chain     |
-| `STORAGE_ENDPOINT`               | Full URL of an S3-compatible store.             | The AWS endpoint         |
-| `STORAGE_FORCE_PATH_STYLE`       | `true` or `false`.                              | none                     |
-| `STORAGE_PUBLIC_URL`             | Full URL that serves the `public/` prefix.      | `STORAGE_CLOUDFRONT_URL` |
-| `STORAGE_CLOUDFRONT_URL`         | Full URL of the CloudFront distribution.        | none                     |
-| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | Id of the public key in the trusted key group.  | none                     |
-| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | RSA 2048 or ECDSA P-256 private key, as a PEM.  | none                     |
-| `STORAGE_UPLOAD_EXPIRY`          | Lifetime of a presigned upload URL, in seconds. | `300`                    |
+| Variable                         | Description                                                                             | Default  |
+| -------------------------------- | --------------------------------------------------------------------------------------- | -------- |
+| `STORAGE_REGION`                 | The bucket's region.                                                                    | required |
+| `STORAGE_BUCKET`                 | The bucket's name. The bucket has to exist.                                             | required |
+| `STORAGE_PUBLIC_URL`             | Full URL that serves `public/*`. Defaults to `STORAGE_CLOUDFRONT_URL` when that is set. | required |
+| `STORAGE_ACCESS_KEY`             | Access key ID. Set both keys, or neither for the AWS credential chain.                  | none     |
+| `STORAGE_SECRET_KEY`             | Secret access key.                                                                      | none     |
+| `STORAGE_UPLOAD_EXPIRY`          | Lifetime of a presigned upload URL, in seconds.                                         | `300`    |
+| `STORAGE_ENDPOINT`               | Full URL of an S3-compatible store. Unset for AWS.                                      | none     |
+| `STORAGE_FORCE_PATH_STYLE`       | `true` or `false`. For stores that take the bucket in the path.                         | none     |
+| `STORAGE_CLOUDFRONT_URL`         | The distribution's domain or alias, as a full URL.                                      | none     |
+| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | ID of the public key in the distribution's trusted key group.                           | none     |
+| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | The private key as PEM, with line breaks or `\n`.                                       | none     |
 
-Set both `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY`, or neither to use the default AWS credential chain.
-
-Set all three `STORAGE_CLOUDFRONT_` variables or none. With them, private file links are signed by CloudFront. `STORAGE_PUBLIC_URL` is required when they aren't set. The private key takes real line breaks or `\n` in their place.
+Set all three `STORAGE_CLOUDFRONT_` variables or none. With them, private file links are signed by CloudFront.
 
 ### Uploads and signed URLs
 
@@ -162,89 +156,86 @@ The two size limits are positive integers, 10 MiB and 100 MiB by default, checke
 
 ## Video hosting
 
-New course videos go to file storage unless a video provider is configured. A provider is configured when all of its required variables are set. Setting only some of them stops the API at startup with an error that names the missing ones.
+| Variable     | Description                                                                                                                                                                                                                    | Default |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `VIDEO_HOST` | Host that new videos go to: `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`. Unset, the one configured provider is active, or `storage` when none is configured. Required when more than one provider is configured. | none    |
 
-| Variable     | Description                                                | Default                 |
-| ------------ | ---------------------------------------------------------- | ----------------------- |
-| `VIDEO_HOST` | `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`. | The configured provider |
-
-Without `VIDEO_HOST`, the active host is the one configured provider, or `storage` when none is configured. With two or more providers configured, `VIDEO_HOST` is required. A provider has to stay configured while videos remain on it. See [Change the video host](/docs/video-hosting/changing-provider).
+A provider is configured when all of its `required` variables are set. Setting only some of them stops the API at startup with an error that names the missing ones. A provider has to stay configured while videos remain on it. See [Change the video host](/docs/video-hosting/changing-provider).
 
 ### Cloudflare Stream
 
-The first five are required. See [Cloudflare Stream](/docs/video-hosting/cloudflare).
+See [Cloudflare Stream](/docs/video-hosting/cloudflare).
 
-| Variable                                 | Description                                         | Default          |
-| ---------------------------------------- | --------------------------------------------------- | ---------------- |
-| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | The Cloudflare account id.                          | required         |
-| `CLOUDFLARE_STREAM_API_TOKEN`            | An API token for Stream.                            | required         |
-| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | `<code>` in `customer-<code>.cloudflarestream.com`. | required         |
-| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | Id of the signing key.                              | required         |
-| `CLOUDFLARE_STREAM_SIGNING_KEY`          | The signing key's `pem`, as Cloudflare returns it.  | required         |
-| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | Longest video accepted, in seconds.                 | `14400`          |
-| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | Lifetime of an upload URL, in seconds.              | `21600`          |
-| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | Secret of the Stream webhook.                       | none             |
-| `CLOUDFLARE_STREAM_API_URL`              | Base URL of the Cloudflare API.                     | Cloudflare's API |
+| Variable                                 | Description                                                                              | Default                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | Cloudflare account ID.                                                                   | required                               |
+| `CLOUDFLARE_STREAM_API_TOKEN`            | Account API token with the **Stream: Edit** and **Account Analytics: Read** permissions. | required                               |
+| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | `<code>` of `customer-<code>.cloudflarestream.com`.                                      | required                               |
+| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | `result.id` of the Stream signing key.                                                   | required                               |
+| `CLOUDFLARE_STREAM_SIGNING_KEY`          | `result.pem` of the Stream signing key, as one base64 string.                            | required                               |
+| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | Longest video accepted, in seconds.                                                      | `14400`                                |
+| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | Lifetime of an upload URL, in seconds.                                                   | `21600`                                |
+| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | Secret of the Stream webhook. Unset, the API accepts no webhooks from Cloudflare.        | none                                   |
+| `CLOUDFLARE_STREAM_API_URL`              | Base URL of Cloudflare's API.                                                            | `https://api.cloudflare.com/client/v4` |
 
 ### Mux
 
-The first four are required. See [Mux](/docs/video-hosting/mux).
+See [Mux](/docs/video-hosting/mux).
 
-| Variable             | Description                                           | Default               |
-| -------------------- | ----------------------------------------------------- | --------------------- |
-| `MUX_TOKEN_ID`       | Id of a Mux access token.                             | required              |
-| `MUX_TOKEN_SECRET`   | Secret of that token.                                 | required              |
-| `MUX_SIGNING_KEY_ID` | Id of the signing key.                                | required              |
-| `MUX_SIGNING_KEY`    | The signing key's `private_key`, as Mux returns it.   | required              |
-| `MUX_CORS_ORIGIN`    | Origin browsers upload from: `*` or one origin.       | `*`                   |
-| `MUX_UPLOAD_EXPIRY`  | Lifetime of an upload URL, from 60 to 604800 seconds. | `86400`               |
-| `MUX_WEBHOOK_SECRET` | Signing secret of the Mux webhook.                    | none                  |
-| `MUX_API_URL`        | Base URL of the Mux API.                              | `https://api.mux.com` |
+| Variable             | Description                                                                     | Default               |
+| -------------------- | ------------------------------------------------------------------------------- | --------------------- |
+| `MUX_TOKEN_ID`       | ID of the Mux access token.                                                     | required              |
+| `MUX_TOKEN_SECRET`   | Secret of the Mux access token.                                                 | required              |
+| `MUX_SIGNING_KEY_ID` | ID of the Mux signing key.                                                      | required              |
+| `MUX_SIGNING_KEY`    | Private key of the Mux signing key, base64-encoded as Mux returns it.           | required              |
+| `MUX_CORS_ORIGIN`    | Origin that browsers upload from: `*` or one origin.                            | `*`                   |
+| `MUX_UPLOAD_EXPIRY`  | Lifetime of an upload URL, in seconds, from 60 to 604800.                       | `86400`               |
+| `MUX_WEBHOOK_SECRET` | Signing secret of the Mux webhook. Unset, the API accepts no webhooks from Mux. | none                  |
+| `MUX_API_URL`        | Base URL of Mux's API.                                                          | `https://api.mux.com` |
 
 ### Bunny Stream
 
-The first four are required. See [Bunny Stream](/docs/video-hosting/bunny).
+See [Bunny Stream](/docs/video-hosting/bunny).
 
-| Variable                     | Description                                            | Default                      |
-| ---------------------------- | ------------------------------------------------------ | ---------------------------- |
-| `BUNNY_STREAM_LIBRARY_ID`    | Id of the video library.                               | required                     |
-| `BUNNY_STREAM_API_KEY`       | The library's API key.                                 | required                     |
-| `BUNNY_STREAM_CDN_HOSTNAME`  | Pull zone host name, such as `vz-abc123.b-cdn.net`.    | required                     |
-| `BUNNY_STREAM_TOKEN_KEY`     | The pull zone's URL token authentication key.          | required                     |
-| `BUNNY_STREAM_UPLOAD_EXPIRY` | Seconds an upload has to finish in.                    | `86400`                      |
-| `BUNNY_STREAM_WEBHOOK_KEY`   | The library's read-only API key, which signs webhooks. | none                         |
-| `BUNNY_STREAM_API_URL`       | Base URL of the Bunny API and of uploads.              | `https://video.bunnycdn.com` |
-| `BUNNY_STREAM_CDN_URL`       | Base URL of playback links.                            | `https://<CDN hostname>`     |
+| Variable                     | Description                                                                                                          | Default                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `BUNNY_STREAM_LIBRARY_ID`    | ID of the video library.                                                                                             | required                              |
+| `BUNNY_STREAM_API_KEY`       | API key of the video library.                                                                                        | required                              |
+| `BUNNY_STREAM_CDN_HOSTNAME`  | Pull zone hostname of the video library, such as `vz-abc123.b-cdn.net`.                                              | required                              |
+| `BUNNY_STREAM_TOKEN_KEY`     | URL Token Authentication Key of the pull zone.                                                                       | required                              |
+| `BUNNY_STREAM_UPLOAD_EXPIRY` | Time within which an upload has to finish, in seconds.                                                               | `86400`                               |
+| `BUNNY_STREAM_WEBHOOK_KEY`   | Read-only API key of the video library, which signs Bunny's webhooks. Unset, the API accepts no webhooks from Bunny. | none                                  |
+| `BUNNY_STREAM_API_URL`       | Base URL of Bunny's API and of browser uploads.                                                                      | `https://video.bunnycdn.com`          |
+| `BUNNY_STREAM_CDN_URL`       | Base URL of playback URLs and of the startup check.                                                                  | `https://<BUNNY_STREAM_CDN_HOSTNAME>` |
 
 ### AWS MediaConvert
 
-The first four are required, and MediaConvert needs `STORAGE_ADAPTER=s3`. It is called with `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` when both are set, and with the default AWS credential chain otherwise. See [AWS MediaConvert](/docs/video-hosting/mediaconvert).
+MediaConvert needs `STORAGE_ADAPTER=s3`. It is called with `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` when both are set, and with the default AWS credential chain otherwise. See [AWS MediaConvert](/docs/video-hosting/mediaconvert).
 
-| Variable                        | Description                                             | Default          |
-| ------------------------------- | ------------------------------------------------------- | ---------------- |
-| `AWS_MEDIACONVERT_REGION`       | Region the jobs run in.                                 | required         |
-| `AWS_MEDIACONVERT_ROLE_ARN`     | Role MediaConvert assumes to read and write the bucket. | required         |
-| `AWS_MEDIACONVERT_CDN_URL`      | CloudFront URL that serves playback.                    | required         |
-| `AWS_MEDIACONVERT_TOKEN_SECRET` | Secret that signs playback tokens. At least 32 bytes.   | required         |
-| `AWS_MEDIACONVERT_JOB_TEMPLATE` | Name of a job template.                                 | none             |
-| `AWS_MEDIACONVERT_QUEUE`        | Name or ARN of a queue.                                 | none             |
-| `AWS_MEDIACONVERT_EVENTS_KEY`   | Key that EventBridge sends with job events.             | none             |
-| `AWS_MEDIACONVERT_ENDPOINT`     | MediaConvert endpoint URL.                              | The AWS endpoint |
+| Variable                        | Description                                                                                                       | Default  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------- |
+| `AWS_MEDIACONVERT_REGION`       | Region the jobs run in. Use the bucket's region.                                                                  | required |
+| `AWS_MEDIACONVERT_ROLE_ARN`     | ARN of the IAM role that MediaConvert assumes to read and write the bucket.                                       | required |
+| `AWS_MEDIACONVERT_CDN_URL`      | CloudFront URL of the `/v/*` behavior. Ends in `/v`.                                                              | required |
+| `AWS_MEDIACONVERT_TOKEN_SECRET` | Secret that signs playback tokens, at least 32 bytes.                                                             | required |
+| `AWS_MEDIACONVERT_JOB_TEMPLATE` | Name of a job template with exactly one HLS output group. Unset, the adapter builds its own rendition ladder.     | none     |
+| `AWS_MEDIACONVERT_QUEUE`        | Name or ARN of a MediaConvert queue. Unset, jobs go to the template's queue, then to the account's default queue. | none     |
+| `AWS_MEDIACONVERT_EVENTS_KEY`   | Key that EventBridge sends with job events. Unset, the API accepts no events from EventBridge.                    | none     |
+| `AWS_MEDIACONVERT_ENDPOINT`     | MediaConvert endpoint URL. Unset, the AWS SDK uses the endpoint of the region.                                    | none     |
 
-For every provider, the webhook secret or key is optional. Without it the API accepts no notifications from that provider.
-
-## Workflows
+## Workflow provider
 
 The API in the repository needs a [workflow provider](/docs/self-hosting/workflows) for automations, notification deliveries and scheduled jobs, and exits at startup when the selected one isn't configured.
 
-| Variable                      | Description                                                          | Default   |
-| ----------------------------- | -------------------------------------------------------------------- | --------- |
-| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`. Any other value stops the API at startup. | `hatchet` |
-| `HATCHET_CLIENT_TOKEN`        | Hatchet API token of the tenant. Required with `hatchet`.            | none      |
-| `CLOUDFLARE_WORKFLOWS_URL`    | The Worker's URL. Required with `cloudflare`.                        | none      |
-| `CLOUDFLARE_WORKFLOWS_SECRET` | Secret shared with the Worker. Required with `cloudflare`.           | none      |
+| Variable                      | Description                                                                  | Default   |
+| ----------------------------- | ---------------------------------------------------------------------------- | --------- |
+| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`. Any other value stops the API at startup.         | `hatchet` |
+| `HATCHET_CLIENT_TOKEN`        | API token of the Hatchet tenant. With `WORKFLOW_ADAPTER=hatchet`.            | required  |
+| `HATCHET_CLIENT_TLS_STRATEGY` | `tls`, `mtls` or `none`. The Hatchet SDK reads it and uses `tls` without it. | none      |
+| `CLOUDFLARE_WORKFLOWS_URL`    | The Worker's URL. With `WORKFLOW_ADAPTER=cloudflare`.                        | required  |
+| `CLOUDFLARE_WORKFLOWS_SECRET` | Secret shared with the Worker. With `WORKFLOW_ADAPTER=cloudflare`.           | required  |
 
-The Hatchet SDK reads `HATCHET_CLIENT_TOKEN` and its other `HATCHET_CLIENT_` variables from the environment itself. `HATCHET_CLIENT_TLS_STRATEGY=none` connects without TLS, which the Hatchet service in the repository's `docker-compose.yml` needs. See [Hatchet](/docs/adapters/workflows/hatchet).
+The Hatchet SDK reads `HATCHET_CLIENT_TOKEN` and its other `HATCHET_CLIENT_` variables from the environment itself. See [Hatchet](/docs/adapters/workflows/hatchet).
 
 `CLOUDFLARE_WORKFLOWS_URL` is an `https` URL, or `http` on a loopback host. `CLOUDFLARE_WORKFLOWS_SECRET` is at least 32 characters without whitespace. The Worker has its own variables, which [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) covers.
 
@@ -261,33 +252,31 @@ With `OUTBOX_ENABLED=false`, events stay in the table until a process that runs 
 
 ## Email
 
-The API in the repository sends email through [Resend](/docs/adapters/email/resend).
+The API in the repository sends email through [Resend](/docs/adapters/email/resend). It starts without `RESEND_API_KEY`, and invites and sign-in links then aren't delivered.
 
-| Variable         | Description                                      | Default                 |
-| ---------------- | ------------------------------------------------ | ----------------------- |
-| `RESEND_API_KEY` | Resend API key. Without it every send fails.     | none                    |
-| `EMAIL_FROM`     | Sender, such as `Acme LMS <noreply@acme.com>`.   | `onboarding@resend.dev` |
-| `EMAIL_SINK_DIR` | Directory emails are written to instead of sent. | none                    |
-| `BRAND_NAME`     | Brand name shown in every email.                 | `Headless LMS`          |
-
-`EMAIL_FROM` has to be on a domain verified in Resend. The default delivers only to the Resend account owner's own address.
+| Variable         | Description                                                                   | Default                 |
+| ---------------- | ----------------------------------------------------------------------------- | ----------------------- |
+| `RESEND_API_KEY` | Resend API key. Without it the API has no email adapter and every send fails. | none                    |
+| `EMAIL_FROM`     | The sender. Its domain or address has to be verified with the provider.       | `onboarding@resend.dev` |
+| `EMAIL_SINK_DIR` | Directory emails are written to instead of sent.                              | none                    |
+| `BRAND_NAME`     | Brand name shown in every email.                                              | `Headless LMS`          |
 
 `EMAIL_SINK_DIR` takes precedence over `RESEND_API_KEY` and is for development. See [Development file sink](/docs/self-hosting/email#development-file-sink).
 
 ## Push notifications
 
-A provider is configured when all of its variables are set. Setting only some of a provider's variables stops the API at startup. See [Push notifications](/docs/adapters/push/platforms).
+A platform is configured when all of its variables are set. Setting only some of a platform's variables stops the API at startup. See [Push notifications](/docs/adapters/push/platforms).
 
-| Variable              | Description                                 | Default |
-| --------------------- | ------------------------------------------- | ------- |
-| `APNS_TEAM_ID`        | Apple developer team id.                    | none    |
-| `APNS_KEY_ID`         | Id of the `.p8` key.                        | none    |
-| `APNS_KEY`            | The `.p8` key, with `\n` for line breaks.   | none    |
-| `APNS_BUNDLE_IDS`     | Bundle ids the key serves, comma-separated. | none    |
-| `FCM_SERVICE_ACCOUNT` | The Firebase service account JSON.          | none    |
-| `VAPID_PUBLIC_KEY`    | VAPID public key for Web Push.              | none    |
-| `VAPID_PRIVATE_KEY`   | Private key of the same pair.               | none    |
-| `VAPID_SUBJECT`       | A `mailto:` or `https:` contact URL.        | none    |
+| Variable              | Description                                                | Default |
+| --------------------- | ---------------------------------------------------------- | ------- |
+| `APNS_TEAM_ID`        | Apple developer team ID.                                   | none    |
+| `APNS_KEY_ID`         | Key ID of the `.p8` key.                                   | none    |
+| `APNS_KEY`            | Contents of the `.p8` key file, with `\n` for line breaks. | none    |
+| `APNS_BUNDLE_IDS`     | Bundle IDs the key serves, comma-separated.                | none    |
+| `FCM_SERVICE_ACCOUNT` | The Firebase project's service account JSON.               | none    |
+| `VAPID_PUBLIC_KEY`    | Public key of the VAPID pair.                              | none    |
+| `VAPID_PRIVATE_KEY`   | Private key of the same pair.                              | none    |
+| `VAPID_SUBJECT`       | A `mailto:` or `https:` contact URL.                       | none    |
 
 ## Webhooks
 
@@ -295,7 +284,7 @@ A provider is configured when all of its variables are set. Setting only some of
 | ------------------------------- | -------------------------------------------------- | ------- |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORK` | `true` delivers webhooks to private addresses too. | `false` |
 
-By default the API delivers [webhooks](/docs/webhooks) only to public addresses and refuses loopback, private network and cloud metadata addresses. Set the variable to `true` for local development and testing only. A webhook URL that names `localhost` or a private IP is still rejected when it is saved, so point a host name such as `host.docker.internal` at your receiver.
+By default the API delivers [webhooks](/docs/webhooks) only to public addresses and refuses loopback, private network and cloud metadata addresses. Set the variable to `true` for local development and testing only. A webhook URL that names `localhost` or a private IP is still rejected when it is saved, so point a hostname such as `host.docker.internal` at your receiver.
 
 ## Logging
 
@@ -304,7 +293,7 @@ By default the API delivers [webhooks](/docs/webhooks) only to public addresses 
 | `LOG_LEVEL`       | `debug`, `info`, `warn` or `error`.          | `info`  |
 | `REQUEST_LOGGING` | `false` turns off the per-request log lines. | `true`  |
 
-Any other `LOG_LEVEL` stops the API at startup. `REQUEST_LOGGING` controls Fastify's request log, which has each request's id, status and duration. Application logs are written either way.
+Any other `LOG_LEVEL` stops the API at startup. `REQUEST_LOGGING` controls Fastify's request log, which has each request's ID, status and duration. Application logs are written either way.
 
 ## Admin app
 
@@ -313,21 +302,20 @@ The admin app and the student app don't read the `.env` file in the repository r
 | Variable              | Description                                    | Default                 |
 | --------------------- | ---------------------------------------------- | ----------------------- |
 | `NEXT_PUBLIC_API_URL` | The API's public URL, called from the browser. | `http://localhost:8000` |
-| `API_URL`             | URL the admin app's server calls the API at.   | `NEXT_PUBLIC_API_URL`   |
-| `ADMIN_APP_URL`       | The admin app's public URL.                    | none                    |
-| `LOG_LEVEL`           | Log level of the admin app's server.           | `debug`                 |
+| `API_URL`             | The API's URL for server-side requests.        | `NEXT_PUBLIC_API_URL`   |
+| `ADMIN_APP_URL`       | The admin app's URL.                           | none                    |
 
 Next.js inlines `NEXT_PUBLIC_API_URL` at build time, so set it before `build`. `API_URL` can be a private address.
 
 The admin app's server sends the origin of the incoming request to the API as `Origin`. It uses `ADMIN_APP_URL` when the request has no `Origin` and no `Host` or `X-Forwarded-Host` header to derive one from.
 
-`LOG_LEVEL` defaults to `info` when `NODE_ENV` is `production`.
+The admin app's server also reads `LOG_LEVEL`. Its default is `debug`, and `info` when `NODE_ENV` is `production`.
 
 ## Student app
 
-| Variable  | Description                                    | Default                 |
-| --------- | ---------------------------------------------- | ----------------------- |
-| `API_URL` | URL the student app's server calls the API at. | `http://localhost:8000` |
+| Variable  | Description                             | Default                 |
+| --------- | --------------------------------------- | ----------------------- |
+| `API_URL` | The API's URL for server-side requests. | `http://localhost:8000` |
 
 The browser calls the student app under `/api`, and the student app forwards those requests to `API_URL`. See [Student app](/docs/self-hosting/domains#student-app).
 
@@ -339,17 +327,12 @@ A project made with `npm create headless-lms` has its own `src/config.ts`, which
 
 These differ:
 
-| Variable              | Description                                      | Default                 |
-| --------------------- | ------------------------------------------------ | ----------------------- |
-| `ADMIN_APP_URL`       | Doesn't fall back to `CLIENT_ORIGIN`.            | `http://localhost:8001` |
-| `STORAGE_ENDPOINT`    | MinIO host name. Unset means no file storage.    | none                    |
-| `STORAGE_PORT`        | Port of the MinIO server.                        | `9000`                  |
-| `STORAGE_ACCESS_KEY`  | Access key.                                      | empty                   |
-| `STORAGE_SECRET_KEY`  | Secret key.                                      | empty                   |
-| `PUBSUB_DATABASE_URL` | Read, but unused until you add a PubSub adapter. | `DATABASE_URL`          |
+- `ADMIN_APP_URL` defaults to `http://localhost:8001` and doesn't fall back to `CLIENT_ORIGIN`.
+- `STORAGE_ENDPOINT` has no default. Without it the project has no file storage.
+- `STORAGE_PORT` defaults to `9000`.
+- `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` default to empty strings.
+- `PUBSUB_DATABASE_URL` is read, but unused until you add a PubSub adapter.
 
 `STORAGE_USE_SSL`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_PUBLIC_URL` and `STORAGE_UPLOAD_EXPIRY` are read as for [MinIO](#minio). The project has no `STORAGE_ADAPTER` and always uses the MinIO adapter.
 
-The generated `.env` contains `REQUEST_LOGGING=true`, but `src/config.ts` doesn't read it. Request logging is on.
-
-The project doesn't read the variables for the database pool, video hosting, workflows, the outbox relay, email, push notifications, webhooks or the log level. The database pool, the outbox relay, logging and webhook delivery run with their defaults, and no video, workflow, email or push adapter is connected. When you add an adapter in `src/main.ts`, read its variables in `src/config.ts`. [Adapters](/docs/adapters#available-adapters) lists them.
+The project doesn't read the variables for the database pool, video hosting, the workflow provider, the outbox relay, email, push notifications, webhooks or logging. The database pool, the outbox relay, logging and webhook delivery run with their defaults, and no video, workflow, email or push adapter is connected. When you add an adapter in `src/main.ts`, read its variables in `src/config.ts`. [Adapters](/docs/adapters#available-adapters) lists them.

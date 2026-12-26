@@ -1,4 +1,4 @@
 {
-  "title": "Video lifecycle",
-  "pages": ["../uploads", "../processing", "../playback", "../usage", "../changing-provider"]
+  "title": "Video",
+  "pages": ["../uploads", "../processing", "../playback", "../usage"]
 }

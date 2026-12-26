@@ -15,9 +15,9 @@ The API works behind a single reverse proxy that sets `X-Forwarded-For`, with no
 | `Host` or `X-Forwarded-Host` | Student app, admin app | The domain the visitor is on.                   |
 | `X-Forwarded-Proto`          | Student app, admin app | The scheme the visitor used, `http` or `https`. |
 
-The API doesn't read `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto`. It builds its own URLs from `BETTER_AUTH_URL`. A proxy in front of it has to pass `Origin` and `Referer` unchanged, because the API resolves the organization's [app](/docs/self-hosting/domains) and checks state-changing requests against them.
+The API doesn't read `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto`. It builds its own URLs from `BETTER_AUTH_URL`. A proxy in front of it has to pass `Origin`, `Referer` and `Cookie` unchanged, because the API resolves the organization's [app](/docs/self-hosting/domains) and checks state-changing requests against them.
 
-The student app resolves the organization from the visitor's domain and answers `404` when the proxy doesn't forward it. See [Reverse proxy headers](/docs/self-hosting/domains#reverse-proxy-headers). The admin app's server uses the same headers to derive the origin it sends to the API when a request carries no `Origin`.
+The student app resolves the organization from the visitor's domain and returns `404` when the proxy doesn't forward it. See [Reverse proxy headers](/docs/self-hosting/domains#reverse-proxy-headers). The admin app's server uses the same headers to derive the origin it sends to the API when a request carries no `Origin`.
 
 Session cookies have the `Secure` attribute when `NODE_ENV` is `production`, so terminate TLS at the proxy. Neither the API nor the apps send `Strict-Transport-Security`.
 
@@ -27,16 +27,16 @@ The API counts these rate limits per client IP address:
 
 - The auth routes, such as sign-in, when `NODE_ENV` is `production`. Session reads that carry a valid session cookie aren't counted, so people behind one address don't use up each other's limit.
 - [`GET /api/app`](/docs/api/apps/getApp): 100 requests in 10 seconds, then `429` with `Retry-After`.
-- The video provider notification route, `POST /api/video-hosts/:hostId/notifications`: 300 requests in 60 seconds.
+- The provider webhook route, `POST /api/video-hosts/{hostId}/notifications`: 300 requests per minute.
 
 The client IP is read from `X-Forwarded-For`. With one address in the header, that address is the client. With two or more addresses and no trusted proxies configured, the API can't tell the client from the proxies, and every request that arrives through the chain counts as one client. All members then share a single sign-in limit.
 
 ### Trusted proxies
 
-| Variable                  | Description                                                | Default           |
-| ------------------------- | ---------------------------------------------------------- | ----------------- |
-| `AUTH_TRUSTED_PROXIES`    | IPs or CIDR ranges of the proxies, comma-separated.        | none              |
-| `AUTH_IP_ADDRESS_HEADERS` | Headers read for the client IP, in order, comma-separated. | `x-forwarded-for` |
+| Variable                  | Description                                                             | Default           |
+| ------------------------- | ----------------------------------------------------------------------- | ----------------- |
+| `AUTH_TRUSTED_PROXIES`    | IPs or CIDR ranges of the proxies in front of the API, comma-separated. | none              |
+| `AUTH_IP_ADDRESS_HEADERS` | Headers the client IP is read from, in order, comma-separated.          | `x-forwarded-for` |
 
 ```bash title=".env"
 AUTH_TRUSTED_PROXIES=10.0.0.0/16,192.0.2.10
@@ -60,7 +60,7 @@ Run the student app behind a proxy that sets `X-Forwarded-For` itself, or a clie
 
 ## Live chat
 
-Live chat is a server-sent event stream, `GET /api/communities/:communityId/chats/events`. Each browser tab holds one stream open and receives new messages, edits, reactions, read marks and typing indicators on it.
+Live chat is a server-sent event stream, `GET /api/communities/{communityId}/chats/events`. Each browser tab holds one stream open and receives new messages, edits, reactions, read marks and typing indicators on it.
 
 ### PubSub adapter
 
@@ -70,13 +70,11 @@ The API in the repository uses [`@headless-lms/adapter-pubsub-postgres`](/docs/a
 
 ### Database connection
 
-`LISTEN` needs a session connection. A connection pooler in transaction mode breaks it.
+| Variable              | Description                                                              | Default        |
+| --------------------- | ------------------------------------------------------------------------ | -------------- |
+| `PUBSUB_DATABASE_URL` | Direct Postgres connection string for the live chat `LISTEN` connection. | `DATABASE_URL` |
 
-| Variable              | Description                                     | Default        |
-| --------------------- | ----------------------------------------------- | -------------- |
-| `PUBSUB_DATABASE_URL` | The Postgres connection the adapter listens on. | `DATABASE_URL` |
-
-When `DATABASE_URL` goes through a transaction-mode pooler, set `PUBSUB_DATABASE_URL` to a direct connection. For Neon's two connection strings, see [Neon](/docs/self-hosting/neon).
+Set it when `DATABASE_URL` goes through a connection pooler in transaction mode. See [Database providers](/docs/self-hosting/database#environment-variables).
 
 ### Proxy requirements
 

@@ -416,10 +416,10 @@
 
   .prose :where(td) code {
     font-size: 0.75rem;
+    white-space: normal;
   }
 
   .prose :where(td:not(:first-child)) code {
     overflow-wrap: anywhere;
-    white-space: normal;
   }
 }

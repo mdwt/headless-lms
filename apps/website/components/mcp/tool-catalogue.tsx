@@ -113,7 +113,7 @@ function ToolRow({ tool }: { tool: Tool }) {
                 <span className="hidden group-open/inputs:inline">Hide inputs</span>
               </summary>
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[520px] table-fixed text-left text-[12.5px]">
+                <table className="w-full sm:min-w-[520px] table-fixed text-left text-[12.5px]">
                   <colgroup>
                     <col className="w-[30%]" />
                     <col className="w-[34%]" />

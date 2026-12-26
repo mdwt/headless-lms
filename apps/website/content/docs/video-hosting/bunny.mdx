@@ -33,7 +33,7 @@ The library's own security settings have a similar key for embed view token auth
 In the library's security settings:
 
 - Leave MediaCage DRM off. Players load the signed playlist from the pull zone, not through the Bunny embed.
-- If **Block direct URL file access** is on, add the domains of your apps to the allowed domains.
+- If **Block direct URL file access** is on, add the domains of your [apps](/docs/self-hosting/domains) to the allowed domains.
 
 In the library's encoding settings, turn **Keep original files**, **MP4 Fallback** and **Early-Play** off.
 
@@ -53,42 +53,24 @@ BUNNY_STREAM_CDN_HOSTNAME=vz-abc123.b-cdn.net
 BUNNY_STREAM_TOKEN_KEY=<pull zone token key>
 ```
 
-| Variable                     | Description                                              | Default                      |
-| ---------------------------- | -------------------------------------------------------- | ---------------------------- |
-| `BUNNY_STREAM_LIBRARY_ID`    | ID of the video library.                                 | required                     |
-| `BUNNY_STREAM_API_KEY`       | API key of the library.                                  | required                     |
-| `BUNNY_STREAM_CDN_HOSTNAME`  | Pull zone hostname of the library.                       | required                     |
-| `BUNNY_STREAM_TOKEN_KEY`     | URL Token Authentication Key of the pull zone.           | required                     |
-| `BUNNY_STREAM_UPLOAD_EXPIRY` | Seconds within which an upload has to finish.            | `86400`                      |
-| `BUNNY_STREAM_WEBHOOK_KEY`   | Read-only API key of the library. Enables notifications. | none                         |
-| `BUNNY_STREAM_API_URL`       | Base URL of Bunny's API and of browser uploads.          | `https://video.bunnycdn.com` |
-| `BUNNY_STREAM_CDN_URL`       | Base URL of playback URLs and the startup check.         | see below                    |
+| Variable                     | Description                                                                                                          | Default                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `BUNNY_STREAM_LIBRARY_ID`    | ID of the video library.                                                                                             | required                              |
+| `BUNNY_STREAM_API_KEY`       | API key of the video library.                                                                                        | required                              |
+| `BUNNY_STREAM_CDN_HOSTNAME`  | Pull zone hostname of the video library, such as `vz-abc123.b-cdn.net`.                                              | required                              |
+| `BUNNY_STREAM_TOKEN_KEY`     | URL Token Authentication Key of the pull zone.                                                                       | required                              |
+| `BUNNY_STREAM_UPLOAD_EXPIRY` | Time within which an upload has to finish, in seconds.                                                               | `86400`                               |
+| `BUNNY_STREAM_WEBHOOK_KEY`   | Read-only API key of the video library, which signs Bunny's webhooks. Unset, the API accepts no webhooks from Bunny. | none                                  |
+| `BUNNY_STREAM_API_URL`       | Base URL of Bunny's API and of browser uploads.                                                                      | `https://video.bunnycdn.com`          |
+| `BUNNY_STREAM_CDN_URL`       | Base URL of playback URLs and of the startup check.                                                                  | `https://<BUNNY_STREAM_CDN_HOSTNAME>` |
 
 `VIDEO_HOST=bunny` makes this host the active one. It can be omitted when Bunny Stream is the only video provider configured.
 
-`BUNNY_STREAM_CDN_URL` defaults to `https://` followed by the pull zone hostname.
+The API validates the variables at startup and exits on an invalid value. See [Validation at startup](#validation-at-startup).
 
-The API in the repository reads these variables. A project made with `npm create headless-lms` reads only the ones its own `config.ts` loads, and doesn't read `VIDEO_HOST`. See [Use it in your own project](#use-it-in-your-own-project).
+The API in the repository reads these variables. A project made with `npm create headless-lms` reads only the ones its own `src/config.ts` loads, and doesn't read `VIDEO_HOST`. See [Use it in your own project](#use-it-in-your-own-project).
 
 Keep the variables set for as long as any video remains on Bunny Stream, including after you [change the video host](/docs/video-hosting/changing-provider). The API needs them to sign playback URLs for those videos.
-
-### Validation at startup
-
-The API exits with an error that names the variable when:
-
-- some of the four required variables are set and others are not
-- the API key contains whitespace, a control character or a non-ASCII character
-- the CDN hostname contains anything other than letters, digits, dots and hyphens, such as a scheme or a slash
-- the upload expiry is not a positive integer
-- the CDN URL is not an http or https URL without a query
-
-It then makes three checks against Bunny:
-
-1. It lists one video of the library. The API exits when Bunny rejects the library ID or the API key.
-2. It requests a playlist from the pull zone without a token. The API exits unless the pull zone answers 403, so an installation whose pull zone has token authentication off doesn't start. A 403 from hotlink protection also passes.
-3. It requests a signed URL to a file that doesn't exist. A 403 is logged as a warning that `BUNNY_STREAM_TOKEN_KEY` may not be the pull zone's key, and the API starts, because Bunny doesn't document the response to such a URL.
-
-A request is tried up to three times. One that Bunny doesn't answer or answers with a 5xx, or a list that it rate limits, is logged as the warning `video host not fully checked`, and the API starts. When the pull zone can't be reached in step 2, step 3 is skipped. The check can't read the library's encoding settings.
 
 ## Verify the setup
 
@@ -100,7 +82,7 @@ A request is tried up to three times. One that Bunny doesn't answer or answers w
    export LMS_API_URL=http://localhost:8000
    export LMS_API_KEY=hlms_...
 
-   curl -sS -X POST "$LMS_API_URL/api/assets" \
+   curl -sS "$LMS_API_URL/api/assets" \
      -H "x-api-key: $LMS_API_KEY" \
      -H "Content-Type: application/json" \
      -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
@@ -108,7 +90,7 @@ A request is tried up to three times. One that Bunny doesn't answer or answers w
 
    The response has `"protocol":"tus"` and `"create":true`, and its `asset` has `"host":"bunny"`.
 
-3. Delete that asset, with the `id` from the response. The status is 204:
+3. Delete that asset, with the `id` from the response. The status is `204`:
 
    ```bash
    curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
@@ -129,7 +111,7 @@ A request is tried up to three times. One that Bunny doesn't answer or answers w
    curl -sS "<url>" | head -n 1
    ```
 
-6. Request the same playlist without a token. The status has to be 403. With 200, token authentication is off and anyone with a video's guid can play it:
+6. Request the same playlist without a token. The status has to be `403`. With `200`, token authentication is off and anyone with a video's GUID can play it:
 
    ```bash
    curl -sS -o /dev/null -w '%{http_code}\n' \
@@ -142,13 +124,13 @@ A project made with `npm create headless-lms` wires its adapters in code. The AP
 
 Install the adapter:
 
-```sh
+```bash
 pnpm add @headless-lms/adapter-video-bunny
 ```
 
-Add a loader to `config.ts`. It returns `undefined` when none of the required variables is set and throws when only some are:
+Add a loader to `src/config.ts`. It returns `undefined` when none of the required variables is set and throws when only some are:
 
-```ts title="config.ts"
+```ts title="src/config.ts"
 import type { BunnyStreamConfig } from "@headless-lms/adapter-video-bunny/server";
 
 export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
@@ -179,9 +161,9 @@ export function loadBunnyStreamConfig(): BunnyStreamConfig | undefined {
 }
 ```
 
-In `main.ts`, load the config above the call to `createContainer`:
+In `src/main.ts`, load the config above the call to `createContainer`:
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 import { BunnyStreamVideoHost } from "@headless-lms/adapter-video-bunny/server";
 import { loadBunnyStreamConfig } from "./config.js";
 
@@ -190,7 +172,7 @@ const bunny = loadBunnyStreamConfig();
 
 Add the host to the `adapters` of that call, next to `storage`:
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 video: bunny && new BunnyStreamVideoHost(bunny),
 ```
 
@@ -198,13 +180,13 @@ The host passed as `video` is the active one. After a move to another provider, 
 
 The constructor validates its options and throws on an invalid `apiKey`, `cdnHostname` or `uploadExpirySeconds`, under the rules in [Validation at startup](#validation-at-startup), on an empty `tokenKey`, and on a `cdnBaseUrl` that is not an http or https URL without a query. A non-numeric variable reaches it as `NaN`, as in `Number("1d")`. The error names the option and never contains a secret.
 
-The generated `main.ts` already calls `container.assets.auditVideoHosts()` before it listens, which runs the three checks described above.
+The generated `src/main.ts` already calls `container.assets.auditVideoHosts()` before it listens, which runs the three checks described in [Validation at startup](#validation-at-startup).
 
 ## Upload from a frontend
 
 In your own frontend, upload with `upload` from the adapter's `/client` entry:
 
-```sh
+```bash
 pnpm add @headless-lms/adapter-video-bunny
 ```
 
@@ -216,21 +198,21 @@ import { upload } from "@headless-lms/adapter-video-bunny/client";
 
 The admin app in the repository uploads to Cloudflare Stream and with a single PUT, so it doesn't upload to Bunny Stream. See [Admin app](/docs/video-hosting/uploads#admin-app).
 
-## Notifications
+## Provider webhooks
 
 A webhook is optional. With it, a video becomes `ready` as soon as Bunny has encoded it. Without it, the [refresh job](/docs/video-hosting/processing#refresh-job) polls Bunny.
 
-In the Bunny dashboard, set the library's webhook URL to the notification route of your API, such as `https://api.example.com/api/video-hosts/bunny/notifications`. Bunny signs each notification with the library's read-only API key. Set that key as `BUNNY_STREAM_WEBHOOK_KEY` and restart the API.
+In the Bunny dashboard, set the library's webhook URL to the webhook route of your API, such as `https://api.example.com/api/video-hosts/bunny/notifications`. Bunny signs each webhook with the library's read-only API key. Set that key as `BUNNY_STREAM_WEBHOOK_KEY` and restart the API.
 
-The API rejects a notification with a 401 when its signature doesn't match. Bunny's signature carries no timestamp, so the API doesn't check a notification's age. [Video processing](/docs/video-hosting/processing#notifications) lists the other responses.
+The route returns `401` when the signature doesn't match. Bunny's signature carries no timestamp, so the API doesn't check a webhook's age. [Provider webhooks](/docs/video-hosting/processing#provider-webhooks) lists the other responses.
 
-## Reference
+## Host properties
 
 | Property               | Value                                                    |
 | ---------------------- | -------------------------------------------------------- |
 | Host ID                | `bunny`, the value of `VIDEO_HOST` and an asset's `host` |
 | Upload protocol        | `tus`, `create: true`                                    |
-| Video key              | Bunny's video guid                                       |
+| Video key              | Bunny's video GUID                                       |
 | Encoding progress      | Reported as a percentage                                 |
 | `delivery`             | `hls`                                                    |
 | Provider usage figures | `provider.deliveredSeconds`, `provider.storedBytes`      |
@@ -241,15 +223,33 @@ Each organization's videos are in a collection named after the organization ID, 
 
 Delivery is priced by region on Bunny's Standard network and at one rate on Volume. [Video hosting pricing](/docs/video-hosting/pricing) has Bunny's prices and a calculator.
 
+### Validation at startup
+
+The API exits with an error that names the variable when:
+
+- some of the four required variables are set and others are not
+- the API key contains whitespace, a control character or a non-ASCII character
+- the CDN hostname contains anything other than letters, digits, dots and hyphens, such as a scheme or a slash
+- the upload expiry is not a positive integer
+- the CDN URL is not an http or https URL without a query
+
+It then makes three checks against Bunny:
+
+1. It lists one video of the library. The API exits when Bunny rejects the library ID or the API key.
+2. It requests a playlist from the pull zone without a token. The API exits unless the pull zone returns `403`, so an installation whose pull zone has token authentication off doesn't start. A `403` from hotlink protection also passes.
+3. It requests a signed URL to a file that doesn't exist. `403` is logged as a warning that `BUNNY_STREAM_TOKEN_KEY` may not be the pull zone's key, and the API starts, because Bunny doesn't document the response to such a URL.
+
+A request is tried up to three times. One that gets no response or `5xx`, or a list that Bunny rate limits, is logged as the warning `video host not fully checked`, and the API starts. When the pull zone can't be reached in step 2, step 3 is skipped. The check can't read the library's encoding settings.
+
 ## Usage figures
 
 The daily usage run reads the delivered seconds and the stored bytes for each organization. `provider.storedSeconds` is null. [Video usage and watch time](/docs/video-hosting/usage) describes the event that carries them.
 
 ### Delivered seconds
 
-`provider.deliveredSeconds` can be null for an organization whose videos were watched. Bunny documents its video statistics for its own player only. It doesn't state that HLS playback in another player is counted, and it answers zero both when nobody watched and when nothing was measured. An organization that has videos and a sum of zero for the day is therefore reported as null, which means unknown.
+`provider.deliveredSeconds` can be null for an organization whose videos were watched. Bunny documents its video statistics for its own player only. It doesn't state that HLS playback in another player is counted, and it returns zero both when nobody watched and when nothing was measured. An organization that has videos and a sum of zero for the day is therefore reported as null, which means unknown.
 
-Bunny's API reference gives no unit for its watch time figures. The adapter reads them as seconds, which is not confirmed against a Bunny library.
+Bunny's API reference gives no unit for its watch time figures. The adapter reads them as seconds.
 
 ### Daily read
 
@@ -257,12 +257,12 @@ The run never reports a partial sum. An organization has a `provider.deliveredSe
 
 - **Requests.** One statistics request per video, apart from retries, five requests at a time across organizations. The order of the organizations changes daily.
 - **Time.** The run returns within 10 minutes. After ten failed reads or ten minutes it starts no further request, and every figure it has not finished is null.
-- **Unusable responses.** A response is unusable when the read fails, when Bunny answers a 4xx other than 401, 403 and 429, or when the body is not JSON or has an unexpected shape, such as statistics without a watch time chart, an unknown date key or a list item without an ID.
-- **Retries.** An unusable request is retried once, or up to five times on a 429. If it still fails, that organization's figure is null for the day and the other organizations keep theirs. A failed statistics request nulls `provider.deliveredSeconds`. A failed list nulls both figures. No further statistics are read for an organization whose `provider.deliveredSeconds` is already null.
+- **Unusable responses.** A response is unusable when the read fails, when Bunny returns a `4xx` other than `401`, `403` and `429`, or when the body is not JSON or has an unexpected shape, such as statistics without a watch time chart, an unknown date key or a list item without an ID.
+- **Retries.** An unusable request is retried once, or up to five times on `429`. If it still fails, that organization's figure is null for the day and the other organizations keep theirs. A failed statistics request nulls `provider.deliveredSeconds`. A failed list nulls both figures. No further statistics are read for an organization whose `provider.deliveredSeconds` is already null.
 - **Lists.** A list counts as read only when every page gives the same count and the number of distinct entries equals it. Otherwise it is read once more from the start. If it is still incomplete, both figures of that organization are null, and if it is the list of collections, the run fails.
 - **Deleted videos.** A video deleted between the list and its statistics request leaves its organization's `provider.deliveredSeconds` null for the day, unless the list is read again without it.
 - **Collection size.** A collection for which Bunny gives no size leaves its organization's `provider.storedBytes` null.
-- **Failed runs.** The run fails as a whole, with no Bunny figures, only when the collections can't be listed or Bunny answers 401 or 403.
+- **Failed runs.** The run fails as a whole, with no Bunny figures, only when the collections can't be listed or Bunny returns `401` or `403`.
 
 An organization with more videos than one run can read never gets a `provider.deliveredSeconds` figure. On a day when that organization comes first, the organizations after it that have a collection get none either, apart from the few read while its videos were being listed.
 
@@ -279,9 +279,9 @@ An organization with more videos than one run can read never gets a `provider.de
 | `Bunny Stream refused its configuration: ...`           | An option failed the adapter's validation.                                |
 | `video host audit failed` in the log, and the API exits | Bunny rejected the library ID or API key, or token authentication is off. |
 | The registered asset has `"host":"storage"`             | `VIDEO_HOST` is `storage`, or the variables did not reach the API.        |
-| `POST /api/assets` answers 503                          | Bunny refused the request or did not answer.                              |
+| `POST /api/assets` returns `503`                        | Bunny refused the request or did not respond.                             |
 | `upload` rejects with `upload_unsupported`              | The frontend uses another provider's `/client` entry.                     |
-| A playlist without a token answers 200                  | Token authentication is off on the pull zone.                             |
-| A signed playback URL answers 403                       | `BUNNY_STREAM_TOKEN_KEY` may be the library's key, not the pull zone's.   |
+| A playlist request without a token gets `200`           | Token authentication is off on the pull zone.                             |
+| A signed playback URL gets `403`                        | `BUNNY_STREAM_TOKEN_KEY` may be the library's key, not the pull zone's.   |
 
-On a 503, the API log has a `video upload not created` entry with the cause in `error`.
+On `503`, the API log has a `video upload not created` entry with the cause in `error`.

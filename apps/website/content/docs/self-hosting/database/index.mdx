@@ -4,7 +4,7 @@ metaTitle: Postgres database providers for Headless LMS
 description: Postgres requirements, connection variables, migrations and connection pool settings for Headless LMS, with links to the provider guides.
 ---
 
-Headless LMS stores everything except files and video in one Postgres database. Postgres is the only supported database, and any Postgres works, managed or self-hosted. Files and video are stored by the [media providers](/docs/self-hosting/media).
+Headless LMS stores everything except files and video in one Postgres database. Postgres is the only supported database, and any Postgres works, managed or self-hosted. Files are kept in [file storage](/docs/self-hosting/media/files), and videos there or on a [video host](/docs/video-hosting).
 
 ## Requirements
 
@@ -28,12 +28,12 @@ For any other Postgres, create a database, set `DATABASE_URL` to its connection 
 DATABASE_URL=postgres://postgres:postgres@localhost:8005/headless_lms
 ```
 
-| Variable              | Description                                                | Default        |
-| --------------------- | ---------------------------------------------------------- | -------------- |
-| `DATABASE_URL`        | Connection string for the API's queries and the migrations | required       |
-| `PUBSUB_DATABASE_URL` | Connection string for the live chat `LISTEN` connection    | `DATABASE_URL` |
+| Variable              | Description                                                              | Default        |
+| --------------------- | ------------------------------------------------------------------------ | -------------- |
+| `DATABASE_URL`        | Postgres connection string for the API's queries and the migrations.     | required       |
+| `PUBSUB_DATABASE_URL` | Direct Postgres connection string for the live chat `LISTEN` connection. | `DATABASE_URL` |
 
-When `DATABASE_URL` goes through a connection pooler in transaction mode, set `PUBSUB_DATABASE_URL` to the direct connection string of the same database. When `DATABASE_URL` is a direct connection, leave it unset. [Live chat with Postgres](/docs/adapters/pubsub/postgres) describes the connection.
+`LISTEN` needs a session connection and receives nothing through a connection pooler in transaction mode. When `DATABASE_URL` goes through one, set `PUBSUB_DATABASE_URL` to the direct connection string of the same database. When `DATABASE_URL` is a direct connection, leave it unset. [Live chat with Postgres](/docs/adapters/pubsub/postgres) describes the connection.
 
 Per-connection settings such as `statement_timeout`, `application_name` or `options=-c lock_timeout=...` go in the query string of `DATABASE_URL`.
 
@@ -69,21 +69,21 @@ The repository's `docker/docker-compose.yml` starts Postgres 17 on port `8005` w
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-`npm create headless-lms` asks for the database. With "Postgres via docker-compose" it writes a `docker-compose.yml` with Postgres 17 on port `8005` and a database named after the project, and puts the matching `DATABASE_URL` in `.env`. With "I have a connection string" it writes the connection string you enter.
+`npm create headless-lms` asks for the database. With "Postgres via docker-compose (recommended)" it writes a `docker-compose.yml` with Postgres 17 on port `8005` and a database named after the project, and puts the matching `DATABASE_URL` in `.env`. With "I have a connection string" it writes the connection string you enter.
 
 ## Connection pool
 
-Each API process opens its own connection pool. The API in the repository configures it with these variables.
+Each API instance opens its own connection pool. The API in the repository configures it with these variables.
 
-| Variable                              | Description                                       | Default  |
-| ------------------------------------- | ------------------------------------------------- | -------- |
-| `DATABASE_POOL_MAX`                   | Maximum connections per API process               | `10`     |
-| `DATABASE_POOL_IDLE_TIMEOUT_MS`       | Time before an idle connection is closed, in ms   | `10000`  |
-| `DATABASE_POOL_CONNECTION_TIMEOUT_MS` | Time a query waits for a free connection, in ms   | no limit |
-| `DATABASE_JIT`                        | Postgres JIT compilation on the API's connections | `off`    |
+| Variable                              | Description                                                                                       | Default |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- |
+| `DATABASE_POOL_MAX`                   | Maximum connections per API instance. Without it, the `pg` driver's default of 10.                | none    |
+| `DATABASE_POOL_IDLE_TIMEOUT_MS`       | Milliseconds before an idle connection is closed. Without it, the `pg` driver's default of 10000. | none    |
+| `DATABASE_POOL_CONNECTION_TIMEOUT_MS` | Milliseconds a query waits for a free connection. Without it, no limit.                           | none    |
+| `DATABASE_JIT`                        | `on` leaves Postgres JIT compilation on for the API's connections.                                | `off`   |
 
 `DATABASE_POOL_MAX` is an integer of at least 1, and the two timeouts are integers of at least 0. `DATABASE_JIT` takes `on`, `off`, `true` or `false`. While it is off, the API runs `set jit = off` on each new connection. An invalid value stops the API at startup with an error that names the variable.
 
-With live chat, each process opens up to 3 more connections: one `LISTEN` connection and a publish pool of 2. With the defaults that is 13 connections per process. Keep `DATABASE_POOL_MAX` plus 3, multiplied by the number of API processes, below `max_connections` of your Postgres.
+With live chat, each instance opens up to 3 more connections: one `LISTEN` connection and a publish pool of 2. The connection budget is `DATABASE_POOL_MAX` plus 3 with live chat, times the number of instances. Keep it below `max_connections` of your Postgres. With the `pg` default of 10, that is 13 connections per instance.
 
 A project made with `npm create headless-lms` doesn't read these variables. Set `databasePool` in the container configuration that `src/config.ts` builds, with the fields `max`, `idleTimeoutMillis`, `connectionTimeoutMillis` and `jit`.

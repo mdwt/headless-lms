@@ -4,7 +4,7 @@ metaTitle: Host the Headless LMS database on Neon Postgres
 description: Create a Neon Postgres project for Headless LMS, set the pooled and direct connection strings, run the migrations and verify live chat.
 ---
 
-[Neon](https://neon.com) is a managed Postgres provider. Headless LMS uses Neon's pooled connection string for the API's queries and its direct connection string for migrations and live chat. Neon suspends an idle database by default, which affects live chat. See [Scale to zero](#scale-to-zero) before you choose a plan.
+On [Neon](https://neon.com), Headless LMS uses the pooled connection string for the API's queries and the direct connection string for migrations and live chat. Neon suspends an idle database by default, which affects live chat. See [Scale to zero](#scale-to-zero) before you choose a plan.
 
 ## Requirements
 
@@ -24,11 +24,11 @@ export NEON_API_KEY=napi_...
 npx neon@latest projects create --name headless-lms --region-id aws-us-east-1 --no-secrets
 ```
 
-`--no-secrets` keeps the connection string and its password out of the output. The output includes the project id, which the next step needs.
+`--no-secrets` keeps the connection string and its password out of the output. The output includes the project ID, which the next step needs.
 
 ## Get the connection strings
 
-Neon has two connection strings for the same database. The pooled one goes through Neon's connection pooler, which runs in transaction mode, and has `-pooler` in its host name. The direct one connects to Postgres itself.
+Neon has two connection strings for the same database. The pooled one goes through Neon's connection pooler, which runs in transaction mode, and has `-pooler` in its hostname. The direct one connects to Postgres itself.
 
 In the console:
 
@@ -36,7 +36,7 @@ In the console:
 2. Leave **Connection pooling** on and copy the pooled connection string.
 3. Turn **Connection pooling** off and copy the direct connection string.
 
-The switch only changes which host name the console shows. The pooled host keeps working either way.
+The switch only changes which hostname the console shows. The pooled host keeps working either way.
 
 With the CLI, the first command prints the pooled connection string and the second the direct one. Both print the password.
 
@@ -45,7 +45,7 @@ npx neon@latest connection-string --project-id <project-id> --pooled
 npx neon@latest connection-string --project-id <project-id>
 ```
 
-The host name is the only difference between the two. Pooled:
+The hostname is the only difference between the two. Pooled:
 
 ```txt
 postgresql://<user>:<password>@<endpoint-id>-pooler.<region>.aws.neon.tech/<database>?sslmode=require&channel_binding=require
@@ -84,12 +84,7 @@ DATABASE_URL=postgresql://<user>:<password>@ep-example-123456-pooler.us-east-1.a
 PUBSUB_DATABASE_URL=postgresql://<user>:<password>@ep-example-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
 ```
 
-| Variable              | Description                                              | Default  |
-| --------------------- | -------------------------------------------------------- | -------- |
-| `DATABASE_URL`        | The pooled connection string, with `-pooler` in the host | required |
-| `PUBSUB_DATABASE_URL` | The direct connection string, without `-pooler`          | required |
-
-`PUBSUB_DATABASE_URL` normally defaults to `DATABASE_URL`. On Neon that default would put the live chat `LISTEN` connection on the pooler, where it receives nothing, so set it.
+`DATABASE_URL` is the pooled connection string, with `-pooler` in the hostname. `PUBSUB_DATABASE_URL` is the direct one. It defaults to `DATABASE_URL`, which on Neon would put the live chat `LISTEN` connection on the pooler, where it receives nothing, so set it. [Database providers](/docs/self-hosting/database#environment-variables) describes both variables.
 
 A project made with `npm create headless-lms` starts without live chat and uses `PUBSUB_DATABASE_URL` only after you add the adapter. See [Live chat with Postgres](/docs/adapters/pubsub/postgres#use-it-in-your-own-project).
 

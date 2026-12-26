@@ -16,7 +16,7 @@ headless-lms/
 │  ├─ student/               # student app (Next.js)
 │  └─ website/               # public docs and marketing site
 ├─ packages/
-│  ├─ core/                  # @headless-lms/core: the domain: contexts, reporting, types, schemas
+│  ├─ core/                  # @headless-lms/core: domain contexts, reporting, types, schemas
 │  ├─ server/                # @headless-lms/server: composition root + Fastify HTTP layer
 │  ├─ sdk/                   # @headless-lms/sdk: generated typed client
 │  ├─ editor/                # @headless-lms/editor: editor contract, types only
@@ -32,12 +32,12 @@ headless-lms/
 │  ├─ body-markdown/         # @headless-lms/adapter-body-markdown: Markdown post bodies
 │  ├─ defaults/              # @headless-lms/adapter-defaults: in-process email, storage, video on object storage, events, logging, workflows, webhooks
 │  ├─ email-resend/          # @headless-lms/adapter-email-resend
-│  ├─ email-ses/             # @headless-lms/adapter-email-ses: AWS SES
+│  ├─ email-ses/             # @headless-lms/adapter-email-ses: Amazon SES
 │  ├─ email-templates/       # @headless-lms/adapter-email-templates
 │  ├─ push/                  # @headless-lms/adapter-push: APNs, FCM, Web Push
 │  ├─ pubsub-postgres/       # @headless-lms/adapter-pubsub-postgres: Postgres LISTEN/NOTIFY
 │  ├─ storage-minio/         # @headless-lms/adapter-storage-minio
-│  ├─ storage-s3/            # @headless-lms/adapter-storage-s3: AWS S3
+│  ├─ storage-s3/            # @headless-lms/adapter-storage-s3: Amazon S3
 │  ├─ video-cloudflare/      # @headless-lms/adapter-video-cloudflare: Cloudflare Stream
 │  ├─ video-mux/             # @headless-lms/adapter-video-mux
 │  ├─ video-bunny/           # @headless-lms/adapter-video-bunny: Bunny Stream
@@ -50,7 +50,7 @@ headless-lms/
 │  └─ next/                  # security headers shared by the Next.js apps
 ├─ e2e/                      # end-to-end checks against a running API
 ├─ docs/                     # architecture and domain notes for contributors
-└─ docker/                   # Postgres, MinIO and Hatchet for local dev
+└─ docker/                   # Postgres, MinIO and Hatchet for local development
 ```
 
 `apps`, `packages`, `plugins` and `adapters` hold the workspace packages. `docker` has the Compose file that starts Postgres, MinIO and Hatchet for [local development](/docs/self-hosting/local). `docs` is separate from the public documentation, which is in `apps/website`.
@@ -73,7 +73,7 @@ Everything under `packages` and `adapters`, and the Slack plugin, is published t
 - `@headless-lms/core` is the domain, with no HTTP framework: the bounded contexts and their ports. `@headless-lms/core/types` exports the types and `@headless-lms/core/schemas` the Zod schemas of the HTTP API. See [Architecture](/docs/architecture).
 - `@headless-lms/server` is the Fastify HTTP layer and the composition root, `createContainer`, that wires the core to its adapters.
 - `@headless-lms/adapter-db` is the persistence adapter: the Drizzle schema, the repositories, the queries and the migrations for Postgres.
-- `@headless-lms/sdk` is the typed client, generated from the OpenAPI spec that the server produces. See [API and SDK](/docs/api-reference).
+- `@headless-lms/sdk` is the typed client, generated from the OpenAPI spec that the server produces. See [TypeScript SDK](/docs/api-reference#typescript-sdk).
 - `@headless-lms/cli` provides the `headless-lms` command, which runs the migrations.
 - `@headless-lms/adapter-video-*` is one package per [video host](/docs/video-hosting), each with two entries. `/server` is the `VideoHost` adapter for the API, and `/client` is the browser upload for a frontend.
 - `@headless-lms/video-upload` holds the types that every `/client` entry implements.

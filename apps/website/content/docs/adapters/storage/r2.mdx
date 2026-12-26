@@ -4,12 +4,14 @@ metaTitle: Cloudflare R2 file storage for Headless LMS
 description: Configure a Cloudflare R2 bucket as the file storage of Headless LMS, with CORS, a custom domain restricted to public/ and an R2 API token.
 ---
 
-Headless LMS reaches Cloudflare R2 through its S3 storage adapter. The public files are served from a custom domain, so the setup needs a domain in the same Cloudflare account. [Cloudflare: R2, Stream and Workflows](/docs/self-hosting/cloudflare) combines this setup with video and workflows.
+The S3 storage adapter stores uploads in a Cloudflare R2 bucket through R2's S3 API. The public files are served from a custom domain, so the setup needs a domain in the same Cloudflare account.
+
+[Cloudflare: R2, Stream and Workflows](/docs/self-hosting/cloudflare) combines this setup with Cloudflare Stream and Cloudflare Workflows.
 
 ## Requirements
 
 - A Cloudflare account with R2 enabled.
-- A domain in that account, and a host name under it for the public files, such as `files.example.com`.
+- A domain in that account, and a hostname under it for the public files, such as `files.example.com`.
 - The origins of the apps that upload or display files, such as `https://admin.example.com` and `https://learn.example.com`.
 - Node.js. The commands run [Wrangler](https://developers.cloudflare.com/workers/wrangler/) through `npx`.
 
@@ -17,10 +19,10 @@ Headless LMS reaches Cloudflare R2 through its S3 storage adapter. The public fi
 
 Authenticate Wrangler with `npx wrangler login`. On a machine without a browser, set `CLOUDFLARE_API_TOKEN` to a Cloudflare API token instead.
 
-Set the account id, shown in the Cloudflare dashboard, and the bucket name. The commands on this page use both.
+Set the account ID, shown in the Cloudflare dashboard, and the bucket name. The commands on this page use both.
 
 ```bash
-export CLOUDFLARE_ACCOUNT_ID=<account id>
+export CLOUDFLARE_ACCOUNT_ID=<account ID>
 export BUCKET=your-bucket
 
 npx wrangler r2 bucket create "$BUCKET"
@@ -52,9 +54,14 @@ npx wrangler r2 bucket cors set "$BUCKET" --file cors.json
 
 Profile photos and the thumbnails and covers of published items are stored under `public/` and read anonymously. Everything else in the bucket has to stay private.
 
-R2 can't make a single prefix public. A custom domain connected to a bucket serves the whole bucket. Create the rule that blocks every path outside `public/` before you connect the domain.
+R2 can't make a single prefix public. A custom domain connected to a bucket serves the whole bucket, so a WAF rule has to block every path outside `public/`.
 
-In the dashboard, open the domain and create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) with the action **Block** and this expression, with your host name:
+<Callout type="warn">
+  Create the rule before you connect the domain, and keep the bucket's `r2.dev` URL disabled.
+  Without the rule, or with the `r2.dev` URL enabled, every private file in the bucket is public.
+</Callout>
+
+In the dashboard, open the domain and create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) with the action **Block** and this expression, with your hostname:
 
 ```txt
 (http.host eq "files.example.com" and not starts_with(http.request.uri.path, "/public/"))
@@ -62,10 +69,10 @@ In the dashboard, open the domain and create a [WAF custom rule](https://develop
 
 ## Connect the domain
 
-Connect the host name to the bucket, then disable the bucket's `r2.dev` URL. The WAF rule doesn't apply to the `r2.dev` URL, so with it enabled the whole bucket is public. The zone id is on the domain's overview page in the dashboard.
+Connect the hostname to the bucket, then disable the bucket's `r2.dev` URL, because the WAF rule doesn't apply to it. The zone ID is on the domain's overview page in the dashboard.
 
 ```bash
-npx wrangler r2 bucket domain add "$BUCKET" --domain files.example.com --zone-id <zone id>
+npx wrangler r2 bucket domain add "$BUCKET" --domain files.example.com --zone-id <zone ID>
 npx wrangler r2 bucket dev-url disable "$BUCKET"
 ```
 
@@ -81,26 +88,28 @@ The API in the repository (`apps/api`) reads these. A project made with `npm cre
 
 ```bash title=".env"
 STORAGE_ADAPTER=s3
-STORAGE_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+STORAGE_ENDPOINT=https://<account ID>.r2.cloudflarestorage.com
 STORAGE_REGION=auto
 STORAGE_BUCKET=your-bucket
-STORAGE_ACCESS_KEY=<access key id>
+STORAGE_ACCESS_KEY=<access key ID>
 STORAGE_SECRET_KEY=<secret access key>
 STORAGE_PUBLIC_URL=https://files.example.com
 ```
 
-R2 implements the S3 API, so `STORAGE_ADAPTER` is `s3` and `STORAGE_ENDPOINT` points the S3 adapter at your account.
+R2 implements the S3 API, so `STORAGE_ADAPTER` is `s3` and `STORAGE_ENDPOINT` points the S3 adapter at your account. `STORAGE_REGION` is `auto`.
 
-| Variable                | Description                                      | Default  |
-| ----------------------- | ------------------------------------------------ | -------- |
-| `STORAGE_ADAPTER`       | Set to `s3`.                                     | `minio`  |
-| `STORAGE_ENDPOINT`      | `https://<account id>.r2.cloudflarestorage.com`. | required |
-| `STORAGE_REGION`        | `auto`.                                          | required |
-| `STORAGE_BUCKET`        | The bucket's name. The bucket has to exist.      | required |
-| `STORAGE_ACCESS_KEY`    | The Access Key ID of the API token.              | required |
-| `STORAGE_SECRET_KEY`    | The Secret Access Key of the API token.          | required |
-| `STORAGE_PUBLIC_URL`    | The connected domain, as a full `https` URL.     | required |
-| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.  | `300`    |
+| Variable                | Description                                                                             | Default  |
+| ----------------------- | --------------------------------------------------------------------------------------- | -------- |
+| `STORAGE_ADAPTER`       | `minio` or `s3`. Any other value stops the API at startup.                              | `minio`  |
+| `STORAGE_ENDPOINT`      | Full URL of an S3-compatible store. Unset for AWS.                                      | none     |
+| `STORAGE_REGION`        | The bucket's region.                                                                    | required |
+| `STORAGE_BUCKET`        | The bucket's name. The bucket has to exist.                                             | required |
+| `STORAGE_ACCESS_KEY`    | Access key ID. Set both keys, or neither for the AWS credential chain.                  | none     |
+| `STORAGE_SECRET_KEY`    | Secret access key.                                                                      | none     |
+| `STORAGE_PUBLIC_URL`    | Full URL that serves `public/*`. Defaults to `STORAGE_CLOUDFRONT_URL` when that is set. | required |
+| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.                                         | `300`    |
+
+With R2, `STORAGE_ENDPOINT`, both keys and `STORAGE_PUBLIC_URL` are required as well. The keys are the Access Key ID and the Secret Access Key of the API token, and `STORAGE_PUBLIC_URL` is the connected domain as a full `https` URL.
 
 Leave `STORAGE_FORCE_PATH_STYLE` unset. `STORAGE_PORT` and `STORAGE_USE_SSL`, which the repository's `.env.example` sets for MinIO, are not read with `STORAGE_ADAPTER=s3`.
 
@@ -132,3 +141,14 @@ A project made with `npm create headless-lms` selects its storage adapter in cod
 A single upload can be at most 5 GiB. Each file is sent in one `PUT` request, and that is the most R2 [accepts in one](https://developers.cloudflare.com/r2/platform/limits/). The API doesn't check the size beforehand, so R2 rejects a larger upload.
 
 The adapter aborts object metadata, list and delete calls after 10 seconds, including the SDK's retries. Each page of a listing has its own 10 seconds. The error is `S3 did not answer in 10 s: <operation>`, where the operation is `stat`, `list` or `remove`. Copying an object has no such timeout.
+
+## Troubleshooting
+
+| Symptom                                                        | Cause                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `invalid STORAGE_ENDPOINT (the S3 adapter takes a full URL...` | `STORAGE_ENDPOINT` is a hostname. It has to start with `https://`. |
+| `incomplete S3 storage configuration: set ...`                 | A required variable is missing. The error lists each one.          |
+| `200` or `404` for a path outside `public/` on the domain      | The WAF rule is missing, or its hostname doesn't match the domain. |
+| A private file opens on the `r2.dev` URL                       | The bucket's `r2.dev` URL is enabled. Disable it.                  |
+| A browser upload fails with a CORS error                       | The app's origin isn't in the bucket's CORS policy.                |
+| `S3 did not answer in 10 s: <operation>`                       | The API can't reach R2, or R2 was slow. See [Limits](#limits).     |

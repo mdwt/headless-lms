@@ -15,12 +15,19 @@ const nextConfig = {
     ];
   },
   async redirects() {
-    return redirectHosts.map((host) => ({
-      source: "/:path*",
-      has: [{ type: "host", value: host }],
-      destination: `https://${canonicalHost}/:path*`,
-      permanent: true,
-    }));
+    return [
+      ...redirectHosts.map((host) => ({
+        source: "/:path*",
+        has: [{ type: "host", value: host }],
+        destination: `https://${canonicalHost}/:path*`,
+        permanent: true,
+      })),
+      ...["", ".md"].map((suffix) => ({
+        source: `/docs/self-hosting/media${suffix}`,
+        destination: `/docs/self-hosting/media/files${suffix}`,
+        permanent: true,
+      })),
+    ];
   },
 };
 

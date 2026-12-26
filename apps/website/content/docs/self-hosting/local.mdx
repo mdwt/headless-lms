@@ -4,7 +4,7 @@ metaTitle: Run Headless LMS locally from the repository
 description: Run the Headless LMS repository locally. Start Postgres, MinIO and Hatchet in Docker, then the API, the admin app and the student app.
 ---
 
-The repository contains the API with every adapter configured (`apps/api`), the admin app and the student app. This page runs all three locally, with Postgres, MinIO and Hatchet in Docker. To run only the API in a project of your own, use the [Quick start](/docs/quick-start).
+The repository contains the API with every adapter configured (`apps/api`), the admin app and the student app. All three run locally against Postgres, MinIO and Hatchet in Docker. To run only the API in a project of your own, use the [Quick start](/docs/quick-start).
 
 ## Requirements
 
@@ -55,10 +55,9 @@ docker exec headless-lms-hatchet /hatchet-admin token create --config /config \
 
 ```bash title=".env"
 HATCHET_CLIENT_TOKEN=<token>
-HATCHET_CLIENT_TLS_STRATEGY=none
 ```
 
-`HATCHET_CLIENT_TLS_STRATEGY=none` is already in `.env.example`. The local Hatchet doesn't use TLS. The API exits at startup when the token is empty or Hatchet refuses the connection.
+`.env.example` already sets `HATCHET_CLIENT_TLS_STRATEGY=none`, because the local Hatchet doesn't use TLS. The API exits at startup when the token is empty or Hatchet refuses the connection.
 
 The admin app and the student app don't read `.env`. Without configuration they call the API at `http://localhost:8000`.
 
@@ -89,7 +88,7 @@ It returns `{"status":"ok"}`. The OpenAPI reference is at `http://localhost:8000
 Then create an organization and open the student app:
 
 1. Open the admin app at `http://localhost:8001`, sign up and create an organization.
-2. Go to **Settings → Apps** and create an app with the domain `http://localhost:8002`. An app is a frontend that an organization serves on a domain. See [Apps and domains](/docs/self-hosting/domains).
+2. Go to **Settings → Apps** and create an [app](/docs/self-hosting/domains) with the domain `http://localhost:8002`.
 3. Open `http://localhost:8002`. The student app shows the organization's sign-in page.
 
 The student app resolves the organization from the request's domain. Until an app with that domain exists, it responds with a not found page.

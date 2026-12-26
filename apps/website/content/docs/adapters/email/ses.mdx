@@ -4,7 +4,7 @@ metaTitle: Send Headless LMS email with Amazon SES
 description: Add the Amazon SES email adapter to a Headless LMS project, with its options, AWS credentials, verified identities and how SES errors are handled.
 ---
 
-`@headless-lms/adapter-email-ses` sends email with the Amazon SES API v2. The API in the repository doesn't include it, so you add the adapter in a project made with `npm create headless-lms`. To compare it with Resend, see [Email providers](/docs/self-hosting/email).
+The Amazon SES adapter sends email with the Amazon SES API v2. The API in the repository doesn't include it, so you add the adapter in a project made with `npm create headless-lms`. To compare it with Resend, see [Email providers](/docs/self-hosting/email).
 
 ## Requirements
 
@@ -24,11 +24,11 @@ The IAM role or user the API runs as needs the `ses:SendEmail` permission.
 
 Without `accessKeyId` and `secretAccessKey`, the adapter uses the default AWS credential chain: the IAM role of the host, the standard AWS environment variables or a shared profile. Use this on AWS.
 
-Elsewhere, pass an access key id and a secret access key. The adapter uses them only when both are set.
+Elsewhere, pass an access key ID and a secret access key. The adapter uses them only when both are set.
 
 ## Use it in your own project
 
-Install the package in the project directory:
+Install the package `@headless-lms/adapter-email-ses` in the project directory:
 
 ```bash
 pnpm add @headless-lms/adapter-email-ses
@@ -63,24 +63,33 @@ SES_REGION=eu-west-1
 EMAIL_FROM=Acme LMS <noreply@acme.com>
 ```
 
-| Variable                | Description                            | Default  |
-| ----------------------- | -------------------------------------- | -------- |
-| `SES_REGION`            | The AWS region you send from.          | required |
-| `EMAIL_FROM`            | The sender, a verified SES identity.   | required |
-| `SES_ACCESS_KEY`        | Access key id.                         | none     |
-| `SES_SECRET_KEY`        | Secret access key.                     | none     |
-| `SES_CONFIGURATION_SET` | SES configuration set to send through. | none     |
+| Variable                | Description                                                             | Default  |
+| ----------------------- | ----------------------------------------------------------------------- | -------- |
+| `SES_REGION`            | The AWS region you send from.                                           | required |
+| `EMAIL_FROM`            | The sender. Its domain or address has to be verified with the provider. | required |
+| `SES_ACCESS_KEY`        | Access key ID. Set both keys, or neither for the AWS credential chain.  | none     |
+| `SES_SECRET_KEY`        | Secret access key.                                                      | none     |
+| `SES_CONFIGURATION_SET` | SES configuration set to send through.                                  | none     |
 
-Leave out both keys to use the default AWS credential chain.
+`EMAIL_FROM` has to be the verified identity or an address on the verified domain.
 
 ## Verify the setup
 
 Start the API and request an email, such as a sign-in link for your own account. It arrives from the address in `EMAIL_FROM`.
 
-If nothing arrives, check the API's log. When SES rejects an email, the error starts with `ses`, followed by the name of the SES error, the status and SES's message, for example for a sender or recipient that isn't verified.
+If nothing arrives, check the API's log and see [Troubleshooting](#troubleshooting).
 
 ## Errors and retries
 
 The adapter sends each email with `SendEmail` as one message to one recipient, with the subject and both bodies in UTF-8.
 
-A client error from SES that isn't throttling is a rejection: a notification email is marked as failed at once. Throttling (`TooManyRequestsException`, `LimitExceededException`, `ThrottlingException` or a `429`) and server errors are retried by the [workflow provider](/docs/self-hosting/workflows).
+A client error from SES that isn't throttling is a rejection: a notification email is marked as failed at once. Throttling (`TooManyRequestsException`, `LimitExceededException`, `ThrottlingException` or a `429` status) and server errors are retried by the [workflow provider](/docs/self-hosting/workflows).
+
+## Troubleshooting
+
+| Symptom                                          | Cause                                                   |
+| ------------------------------------------------ | ------------------------------------------------------- |
+| `ses <error name> <status>: <message>`           | SES rejected the email. The message is SES's reason.    |
+| SES rejects the sender                           | `EMAIL_FROM` isn't a verified identity in `SES_REGION`. |
+| SES rejects a recipient that isn't verified      | The account is in the sandbox in that region.           |
+| `template render failed: no renderer configured` | The project has no adapter in the `templates` slot.     |

@@ -31,7 +31,7 @@ Every API process runs an outbox relay. It polls the outbox, every second by def
 
 A member's chat stream can be open on one API instance while a message arrives through another, so every instance has to receive every chat change. The `PubSub` port does this: a message published on one instance reaches the subscribers on all of them.
 
-A forwarder on the event bus publishes each chat change with ids only, never a message body. The chat hub on each instance reads the current state from the database and pushes it to the streams connected there. Delivery is best effort. After a reconnect, the hub tells its streams to load state again. Without a `PubSub` adapter the chat stream answers `503`. See [Live chat with Postgres](/docs/adapters/pubsub/postgres).
+A forwarder on the event bus publishes each chat change with IDs only, never a message body. The chat hub on each instance reads the current state from the database and pushes it to the streams connected there. Delivery is best effort. After a reconnect, the hub tells its streams to load state again. Without a `PubSub` adapter the chat stream returns `503`. See [Live chat with Postgres](/docs/adapters/pubsub/postgres).
 
 ## Bounded contexts
 
@@ -84,7 +84,7 @@ The default roles are Owner, Admin, Instructor, Moderator and Member. An organiz
 
 Every check happens in the core: at the top of the service method that owns a write, and in the access rule of each query. Routes and MCP tools check nothing themselves, so the REST API, an MCP tool and a background job that reach the same method get the same result.
 
-An [API key](/docs/api-keys) carries a role, and a connected app carries permissions as scopes. Each call is limited to what the creator of the key or app holds at that moment. [MCP permissions](/docs/mcp/permissions) lists the permissions.
+An [API key](/docs/api-keys) carries a role, and an OAuth client carries permissions as scopes. Each call is limited to what the member who created the key or connected the client holds at that moment. [Permissions](/docs/mcp/permissions) lists the permissions.
 
 ## Multi-tenancy
 
@@ -102,7 +102,7 @@ An automation reacts to a domain event. Its steps can send an email and grant ac
 
 ## API contract
 
-The HTTP API is schema-first. Request and response shapes are Zod schemas in `@headless-lms/core/schemas`, and every route validates against them. The same schemas produce the OpenAPI spec, and `@headless-lms/sdk` is generated from that spec. See [API and SDK](/docs/api-reference).
+The HTTP API is schema-first. Request and response shapes are Zod schemas in `@headless-lms/core/schemas`, and every route validates against them. The same schemas produce the OpenAPI spec, and `@headless-lms/sdk` is generated from that spec. See [API conventions](/docs/api-reference).
 
 The admin app and the student app use the SDK like any other client. The [MCP server](/docs/mcp) is an endpoint of the same API. It accepts OAuth sign-in or an API key.
 

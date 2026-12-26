@@ -1,86 +1,86 @@
 {
   "index": {
     "description": "Reference for every endpoint of the Headless LMS REST API, grouped by resource, with parameters, request bodies, responses and error codes.",
-    "intro": "Every endpoint of the Headless LMS API, grouped by resource. Each operation lists its parameters, request body, responses and the permission it requires.\n\n[API and SDK](/docs/api-reference) covers the base URL, authentication, pagination, errors and the TypeScript SDK. The OpenAPI spec this reference is generated from is at [headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json)."
+    "intro": "Every endpoint of the Headless LMS API, grouped by resource. Each operation lists its parameters, request body, responses and the permission it requires.\n\n[API conventions](/docs/api-reference) covers the base URL, authentication, pagination, errors and the TypeScript SDK. The OpenAPI spec this reference is generated from is at [headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json)."
   },
   "organizations": {
-    "description": "Endpoints to create an organization, read and update the organization of the request, and transfer its ownership.",
+    "description": "Create an organization, read and update the organization of the request, and transfer its ownership.",
     "intro": "An organization is the tenant: every person, role, content item and setting belongs to one, and every request acts in the organization of its session or API key. These endpoints create an organization, read and update the current one, and transfer its ownership."
   },
   "roles": {
-    "description": "Endpoints to list an organization's roles, create and delete roles, change the permissions each holds, and reset a default role.",
-    "intro": "A role is a named set of permissions, held by a person on the whole organization or on one content item. These endpoints list, create, update and delete roles and reset a default role to the installation's version. [MCP permissions](/docs/mcp/permissions) lists every permission."
+    "description": "List an organization's roles, create and delete roles, change the permissions each holds, and reset a default role.",
+    "intro": "A role is a named set of permissions, held by a person on the whole organization or on one content item. These endpoints list, create, update and delete roles and reset a default role to the installation's version. [Permissions](/docs/mcp/permissions) lists every permission."
   },
   "people": {
-    "description": "Endpoints to list and remove the people of an organization, manage invites, and assign roles on the organization or on a content item.",
+    "description": "List and remove the people of an organization, manage invites, and assign roles on the organization or on a content item.",
     "intro": "A person in an organization is an org user, identified by `orgUserId`, with the status `invited` or `active`. These endpoints list, read and remove people, create, resend, cancel and accept invites, and assign roles on the organization or on a single content item."
   },
   "notifications": {
-    "description": "Endpoints for a member's notifications, notification settings and push devices, and the notification categories of an organization or community.",
+    "description": "A member's notifications, notification settings and push devices, and the notification categories of an organization or community.",
     "intro": "A notification tells a member about an event that concerns them, in the app, by email or by push. These endpoints read and mark the caller's notifications, read and change their settings per category, register push devices, and set the categories an organization or a community sends."
   },
   "apps": {
-    "description": "Endpoints to manage an organization's apps and their domains, and to look up the organization and app of the domain a request comes from.",
+    "description": "Manage an organization's apps and their domains, and look up the organization and app of the domain a request comes from.",
     "intro": "An app ties a domain to an organization, and the API resolves the organization of a browser request from that domain. These endpoints list, create, update and delete apps, and `GET /api/app` returns the organization and app of the request's domain without a credential. See [Apps and domains](/docs/self-hosting/domains)."
   },
   "content": {
-    "description": "Endpoints for courses with their modules and activities, downloads with their files, and bundles, including listing, ordering and deleting.",
+    "description": "Courses with their modules and activities, downloads with their files, and bundles, including listing, ordering and deleting.",
     "intro": "Content is courses, downloads and bundles. A course holds modules, a module holds activities, a download holds files, and a bundle groups content items so that one entitlement opens all of them. These endpoints create, read, update, reorder and delete them, and each read returns only what the caller can see."
   },
   "communities": {
-    "description": "Endpoints for communities and their spaces, topics, links, members, invites and join requests, plus flags and community analytics.",
+    "description": "Communities and their spaces, topics, links, members, invites and join requests, plus flags and community analytics.",
     "intro": "A community is divided into spaces, each with its own topics, links and members. These endpoints manage communities and spaces, space membership with its invites and join requests, the flags list for moderators and a community's analytics. Posts and chats have their own sections."
   },
   "events": {
-    "description": "Endpoints to create, update, cancel and delete events, manage their files, list attendees, read analytics and export a calendar file.",
+    "description": "Create, update, cancel and delete events, manage their files, list attendees, read analytics and export a calendar file.",
     "intro": "An event is a content item for a live session at a set time, with a location, files and a recording. These endpoints create, update, cancel and delete events, manage their files, list attendees, return attendance analytics and return an event as an iCalendar file."
   },
   "profile": {
-    "description": "Endpoints to read and update the caller's own member profile, with display name, headline, bio and photo.",
+    "description": "Read and update the caller's own member profile, with display name, headline, bio and photo.",
     "intro": "A profile is the caller's own display name, headline, bio and photo. The two endpoints read and update it. The photo is set per organization, and the other fields are shared by every organization the person belongs to."
   },
   "progress": {
-    "description": "Endpoints to report a member's progress in a course and to read progress per member, per person and per course, with course analytics.",
+    "description": "Report a member's progress in a course and read progress per member, per person and per course, with course analytics.",
     "intro": "Progress records what a member has opened and completed in a course. A client reports usage per activity, and the API derives the completion of the activity, its module and the course. These endpoints accept the reports and return the caller's progress in a course, one person's progress across courses, and a course's analytics."
   },
   "discussion": {
-    "description": "Endpoints for comments on course activities, comment reactions and flags, and the moderation of comments on activities and posts.",
+    "description": "Comments on course activities, comment reactions and flags, and the moderation of comments on activities and posts.",
     "intro": "Discussion covers comments. These endpoints list and create comments on a course activity, and edit, react to, flag, approve, remove and restore any comment, including comments on community posts. Comments on a post are created and listed under Posts."
   },
   "posts": {
-    "description": "Endpoints to create, schedule, publish, pin and moderate posts in a community's spaces, with comments, reactions, bookmarks and flags.",
+    "description": "Create, schedule, publish, pin and moderate posts in a community's spaces, with comments, reactions, bookmarks and flags.",
     "intro": "A post is written in a space of a community and has the status `draft`, `scheduled`, `pending`, `published` or `removed`. These endpoints create and update posts, submit, schedule, approve, remove, restore and pin them, open and close their comments, and set reactions, subscriptions, bookmarks and flags."
   },
   "entitlements": {
-    "description": "Endpoints to grant and revoke entitlements to courses, downloads, communities, events and bundles, and to list who holds them.",
+    "description": "Grant and revoke entitlements to courses, downloads, communities, events and bundles, and list who holds them.",
     "intro": "An entitlement, also called a grant, gives one person access to one content item or bundle, optionally until an expiry time. These endpoints grant and revoke entitlements, list them, list a course's learners with their progress, and return grants per day. A server calls them with an [API key](/docs/api-keys), for example after a purchase."
   },
   "automations": {
-    "description": "Endpoints for workflows and webhooks that run on events, the triggers and actions they can use, and their run and delivery history.",
-    "intro": "An automation runs when a subscribed event occurs. A workflow runs a list of actions, and a webhook sends the event to a URL as a signed request. These endpoints manage both kinds, list the available triggers and actions, and list, read and rerun runs. See [Webhooks](/docs/webhooks) for delivery and signature verification."
+    "description": "Automations and webhooks that run on events, the triggers and actions they can use, and their run and delivery history.",
+    "intro": "An automation runs when an event it subscribes to occurs. An automation of kind `workflow` runs a list of actions, and a webhook sends the event to a URL as a signed request. These endpoints manage both kinds, list the available triggers and actions, and list, read and rerun runs. See [Webhooks](/docs/webhooks) for delivery and signature verification."
   },
   "reporting": {
     "description": "The overview endpoint, with organization-wide counts of courses, people with access, expiring entitlements and upcoming events.",
     "intro": "`GET /api/overview` returns counts for the whole organization: published and draft courses, people with access to at least one item, entitlements that expire in the next 14 days, and published events that have not ended. Course analytics are under Progress and community analytics under Communities."
   },
   "assets": {
-    "description": "Endpoints to upload files to an organization's media library, list and read assets, list where an asset is used, and delete it.",
+    "description": "Upload files to an organization's media library, list and read assets, list where an asset is used, and delete it.",
     "intro": "An asset is a file in the organization's media library that activities, downloads and events refer to by ID. An upload is two calls: `POST /api/assets` returns where to send the file, and the confirm call marks it uploaded. The other endpoints list and read assets, list an asset's uses and delete an unused asset. See [Video uploads](/docs/video-hosting/uploads)."
   },
   "integrations": {
-    "description": "Endpoints to list the integrations an installation has, connect and configure them for an organization, and invoke their actions.",
+    "description": "List the integrations an installation has, connect and configure them for an organization, and invoke their actions.",
     "intro": "An integration is an external service the installation supports, such as Slack, and a connection is one organization's configuration and credentials for it. These endpoints list available integrations, connect, configure, reconnect and disconnect them, and invoke a connection's actions. Credentials are stored encrypted and never returned. See [Plugins](/docs/plugins)."
   },
   "access": {
-    "description": "Endpoints for the caller's own permissions, the list of all permissions, API keys, and the apps connected through OAuth.",
-    "intro": "Access covers the caller's own credentials and permissions. These endpoints return the caller's effective permissions, list every permission, create, list and revoke [API keys](/docs/api-keys), and list and revoke the OAuth apps connected to the [MCP server](/docs/mcp)."
+    "description": "The caller's own permissions, the list of all permissions, API keys, and the OAuth clients connected to the MCP server.",
+    "intro": "Access covers the caller's own credentials and permissions. These endpoints return the caller's effective permissions, list every permission, create, list and revoke [API keys](/docs/api-keys), and list and revoke the OAuth clients connected to the [MCP server](/docs/mcp)."
   },
   "chats": {
-    "description": "Endpoints for direct and group chats in a community, covering messages, reactions, read state, blocks, moderation and the event stream.",
+    "description": "Direct and group chats in a community, covering messages, reactions, read state, blocks, moderation and the event stream.",
     "intro": "A chat is a direct or group conversation between members of one community. These endpoints start chats, send, edit and delete messages, set reactions, read state and mutes, accept or decline message requests, block members, and lock chats or resolve flags as a moderator. `GET /api/communities/{communityId}/chats/events` is a server-sent event stream of chat changes, described in [Building a frontend](/docs/building-a-frontend#live-chat)."
   },
   "platform": {
-    "description": "Endpoints that create organizations and their API keys with the platform key, for a product that gives each customer an organization.",
+    "description": "Create organizations and their API keys with the platform key, for a product that gives each customer an organization.",
     "intro": "The platform endpoints authenticate with the platform key, set in `PLATFORM_KEY`, and never with an API key. They create an organization with its first API key, find an organization by slug, update how the platform account appears in it, and create another API key. See [Platform key](/docs/api-keys#platform-key)."
   },
   "installation": {

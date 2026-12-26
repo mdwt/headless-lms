@@ -11,8 +11,8 @@ The student app in `apps/student` is one such frontend. It uses the same endpoin
 ## Requirements
 
 - A running API with at least one organization. See [Quick start](/docs/quick-start).
-- An app for the frontend's domain. An app is the record that ties a domain to an organization. See [Apps and domains](/docs/self-hosting/domains).
-- For TypeScript, the [SDK](/docs/api-reference#install-the-sdk). Every call on this page has a typed function in it.
+- An [app](/docs/self-hosting/domains) for the frontend's domain.
+- For TypeScript, the [SDK](/docs/api-reference#typescript-sdk). Every call on this page has a typed function in it.
 
 ## Requests from your domain
 
@@ -34,7 +34,7 @@ Send the visitor's IP address as `X-Forwarded-For`, on requests the proxy forwar
 
 ## App lookup
 
-[`GET /api/app`](/docs/api/apps/getApp) returns the organization and app of the domain the request comes from. It needs no session and no API key, and takes no parameters. Use it to render the sign-in page and to answer unknown domains.
+[`GET /api/app`](/docs/api/apps/getApp) returns the organization and app of the domain the request comes from. It needs no session and no API key, and takes no parameters. Use it to render the sign-in page and to handle unknown domains.
 
 A server sends it for a visitor on `learn.example.com` like this:
 
@@ -53,7 +53,7 @@ curl https://api.example.com/api/app \
 
 `app.courses` says whether the app serves courses and downloads, and `app.community` whether it serves communities and events.
 
-The endpoint answers `404` when the request carries no domain or the domain belongs to no app. Answer those with your own `404`. It is limited to 100 requests in 10 seconds per client IP and answers `429` with a `Retry-After` header beyond that.
+The endpoint returns `404` when the request carries no domain or the domain belongs to no app. Respond to those with your own `404`. It is limited to 100 requests in 10 seconds per client IP and returns `429` with a `Retry-After` header beyond that.
 
 [`GET /api/installation`](/docs/api/installation/getInstallation) is public as well. Its `signUpDisabled` field says whether the installation restricts sign-up to people with an open invite.
 
@@ -108,7 +108,7 @@ A password reset link opens `redirectTo` with `token` in the query. Set the new 
 
 A sign-in link opens `callbackURL` with the person signed in. When it fails, it opens `errorCallbackURL` with `error` in the query. A sign-in link is valid for 5 minutes and never creates an account.
 
-Each reset link is valid for an hour, and a person can request several. When the password changes, through one of the links or by the signed-in person, all other reset links of that account stop working. Using one of them answers `400` with the code `INVALID_TOKEN`. Sign-in links aren't affected.
+Each reset link is valid for an hour, and a person can request several. When the password changes, through one of the links or by the signed-in person, all other reset links of that account stop working. Using one of them returns `400` with the code `INVALID_TOKEN`. Sign-in links aren't affected.
 
 A link that returns to an app's domain is sent only to a person who is active in that app's organization. The response is the same either way, so it doesn't reveal whether an address belongs to a member.
 
@@ -119,7 +119,7 @@ Both links open under `/api/auth` on the app's domain, which is why the [reverse
 On an app's domain, `POST /api/auth/sign-up/email` gives a session only to a person with an open invite to that app's organization. A member frontend therefore offers sign-up on its invite page and nowhere else.
 
 - A person with an open invite to the organization gets `200` and a session without an organization. See [Invited people](#invited-people).
-- Anyone else gets `400` with the code `FAILED_TO_CREATE_SESSION` and no session. The account is created, but it can't sign in on that domain.
+- Anyone else gets `400` with the code `FAILED_TO_CREATE_SESSION` and no session. The account is created, but it can't sign in on that domain: a sign-in there gets `401` with the same code.
 - An address that already has an account gets `422`. Have the person sign in.
 
 With `DISABLE_SIGN_UP=true` on the API, a sign-up from an address without an open invite gets `403` with the code `SIGN_UP_BY_INVITATION`, and no account is created. See [Sign-up](/docs/self-hosting/settings#sign-up).
@@ -130,31 +130,32 @@ Passwords are 8 to 128 characters.
 
 An invite for a role without permissions, such as the default Member role, is emailed with a link to `/welcome?token=<token>` on the domain of the organization's app. Your frontend serves that page.
 
-1. Read the invite with [`GET /api/organizations/invites/{token}`](/docs/api/people/getInvite), which needs no session. It returns the invited `email`, `firstName` and `lastName`, and answers `404` for an unknown, expired or accepted token.
+1. Read the invite with [`GET /api/organizations/invites/{token}`](/docs/api/people/getInvite), which needs no session. It returns the invited `email`, `firstName` and `lastName`, and returns `404` for an unknown, expired or accepted token.
 2. Have the person sign up with that email address, or sign in when they have an account. The session has no organization yet.
 3. Call [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite) with the `token`. It sets the session's organization, from the next request on.
 
-Until the invite is accepted, the endpoints of the organization answer `401` to that session. Accepting answers `400` with the code `invalid_invite` when the token is expired or the session's email address isn't the invited one.
+Until the invite is accepted, the endpoints of the organization return `401` for that session. Accepting returns `400` with the code `invalid_invite` when the token is expired or the session's email address isn't the invited one.
 
 Invites for roles that hold permissions open the admin app instead.
 
 ### Sign-in errors
 
-The `/api/auth` routes answer with Better Auth's error body, `{ "code": "...", "message": "..." }`.
+The `/api/auth` routes return Better Auth's error body, `{ "code": "...", "message": "..." }`.
 
-| Status | Code                        | Cause                                                |
-| ------ | --------------------------- | ---------------------------------------------------- |
-| 401    | `INVALID_EMAIL_OR_PASSWORD` | The address or the password is wrong.                |
-| 401    | `FAILED_TO_CREATE_SESSION`  | The person isn't in the organization of the domain.  |
-| 403    | `INVALID_ORIGIN`            | The domain is no app's and not in `CLIENT_ORIGIN`.   |
-| 403    | `forbidden`                 | The same, when the request carries a session cookie. |
-| 429    | none                        | Too many requests from the client IP, in production. |
+| Status | Code                        | Cause                                                        |
+| ------ | --------------------------- | ------------------------------------------------------------ |
+| `400`  | `FAILED_TO_CREATE_SESSION`  | Sign-up without an open invite to the domain's organization. |
+| `401`  | `INVALID_EMAIL_OR_PASSWORD` | The address or the password is wrong.                        |
+| `401`  | `FAILED_TO_CREATE_SESSION`  | Sign-in by a person who isn't in the domain's organization.  |
+| `403`  | `INVALID_ORIGIN`            | The domain is no app's and not in `CLIENT_ORIGIN`.           |
+| `403`  | `forbidden`                 | The same, when the request carries a session cookie.         |
+| `429`  | none                        | Too many requests from the client IP, in production.         |
 
 The `forbidden` response is the API's own, with `forbidden` in the `error` field and the message `The request origin is not allowed`.
 
 ### Session errors
 
-Every endpoint of the organization, such as `/api/courses`, `/api/communities` and everything under `/api/member`, answers `401` without a session, with a session that has no organization, and with a session for another organization. Sign the person out and send them to sign in, unless they are on the invite page and haven't accepted yet.
+Every endpoint of the organization, such as `/api/courses`, `/api/communities` and everything under `/api/member`, returns `401` without a session, with a session that has no organization, and with a session for another organization. Sign the person out and send them to sign in, unless they are on the invite page and haven't accepted yet.
 
 Other failures, such as `429` or `503`, say nothing about the session. Keep the person signed in and let them retry.
 
@@ -170,7 +171,7 @@ A member can open a course, a download or a community when they hold an active e
 
 For a "My courses" page, list what the member's entitlements open with [`GET /api/courses?granted=true`](/docs/api/content/listCourses) and [`GET /api/downloads?granted=true`](/docs/api/content/listDownloads).
 
-A read returns only what the caller can see. A course, download, community or event the member can't see is left out of lists and answers `404` when read by ID, never `403`. Treat that `404` as "not available to this member".
+A read returns only what the caller can see. A course, download, community or event the member can't see is left out of lists and returns `404` when read by ID, never `403`. Treat that `404` as "not available to this member".
 
 ## Permissions
 
@@ -221,7 +222,7 @@ Signed URLs are in these fields, and only the listed callers receive one:
 
 ### Render files
 
-A video file in a lesson has a `delivery` field. `file` is a URL of the file itself, and `hls` is an HLS manifest for an HLS player. The sample takes the HLS player as a prop, such as a component built on hls.js. See [Playback and `delivery`](/docs/video-hosting/playback#delivery).
+A video file in a lesson has a `delivery` field. `file` is a URL of the file itself, and `hls` is an HLS manifest for an HLS player. The sample takes the HLS player as a prop, such as a component built on hls.js. See [Delivery](/docs/video-hosting/playback#delivery).
 
 A lesson can be saved while its video is still being encoded. The file's `status` is then `processing`, and its `url` and `delivery` are null. The next read of the lesson after the video is ready carries the URL. A video that couldn't be encoded has the status `failed` and never gets a URL.
 
@@ -261,7 +262,7 @@ export function LessonVideo(props: {
 </a>
 ```
 
-To upload a video from a frontend, see [Uploading from a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend).
+To upload a video from a frontend, see [Upload from a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend).
 
 ## Lesson content
 
@@ -290,7 +291,7 @@ for await (const event of stream) {
 
 Call `abort.abort()` to close the stream. The API writes a `: ping` comment line every 25 seconds, which `ready` reports as `heartbeatMs`. The SDK doesn't yield it.
 
-The stream needs a PubSub adapter on the API and answers `503` without one. See [Live chat](/docs/self-hosting/proxies#live-chat) in the reverse proxy page.
+The stream needs a PubSub adapter on the API and returns `503` without one. See [Live chat](/docs/self-hosting/proxies#live-chat) in the reverse proxy page.
 
 The stream never replays missed events. It reports changes from the moment it opens, so a client loads the current state when the stream says to and applies events on top.
 
@@ -356,13 +357,13 @@ The API closes its streams with `closed` when it restarts, and a new stream star
 - After repeated failures, or on `503`, poll instead. Every 15 seconds while the tab is visible, request the inbox's first page, which carries the unread totals, and the open chat's latest page, one request at a time. Stop when a stream reaches `ready`.
 - Close the stream when the tab has been hidden for a while, and reopen it when the tab is visible again.
 
-A refused connect answers by status.
+A refused connect returns one of these statuses.
 
 | Status | Cause                                        | Action                      |
 | ------ | -------------------------------------------- | --------------------------- |
-| 401    | The session ended.                           | Send the member to sign in. |
-| 403    | The member can no longer open the community. | Stop reconnecting.          |
-| 404    | The community doesn't exist.                 | Stop reconnecting.          |
-| 503    | The API has no PubSub adapter.               | Poll.                       |
+| `401`  | The session ended.                           | Send the member to sign in. |
+| `403`  | The member can no longer open the community. | Stop reconnecting.          |
+| `404`  | The community doesn't exist.                 | Stop reconnecting.          |
+| `503`  | The API has no PubSub adapter.               | Poll.                       |
 
 With the SDK's own retries off, as in the sample above, a refused connect ends the stream without its status. To read the status, pass the client a `fetch` that records the status of each response, and check it when a stream ends before `ready`.
