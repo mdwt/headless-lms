@@ -1,5 +1,17 @@
 # @headless-lms/adapter-auth
 
+## 0.8.2
+
+### Patch Changes
+
+- [#308](https://github.com/mdwt/headless-lms/pull/308) [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd) Thanks [@mdwt](https://github.com/mdwt)! - A request with an API key no longer writes to the key's row twice. The key is looked up with one read, and its last use is recorded at most once a minute, without holding up the request. `lastUsedAt` can therefore be up to a minute behind. A revoked, disabled or expired key is still refused on its next request.
+
+- [#308](https://github.com/mdwt/headless-lms/pull/308) [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd) Thanks [@mdwt](https://github.com/mdwt)! - Changing a password now ends every outstanding password reset link of that account, both when the password is reset with one of the links and when a signed-in person changes it. Before, an older link kept working until its hour was over. Sign-in links aren't affected.
+
+- Updated dependencies [[`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a), [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a), [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd), [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a)]:
+  - @headless-lms/core@0.27.0
+  - @headless-lms/adapter-db@0.21.0
+
 ## 0.8.1
 
 ### Patch Changes

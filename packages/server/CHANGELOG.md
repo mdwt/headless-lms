@@ -1,5 +1,17 @@
 # @headless-lms/server
 
+## 0.23.2
+
+### Patch Changes
+
+- [#308](https://github.com/mdwt/headless-lms/pull/308) [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd) Thanks [@mdwt](https://github.com/mdwt)! - Signing up no longer drops words from a person's name. A person who was invited and signs up with the name of the invite keeps the first and last name the invite gave them. Any other name is split after its first word, and everything that follows is the last name. Names that were cut before stay as they are.
+
+- Updated dependencies [[`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd), [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a), [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a), [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd), [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd), [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a)]:
+  - @headless-lms/adapter-auth@0.8.2
+  - @headless-lms/core@0.27.0
+  - @headless-lms/adapter-db@0.21.0
+  - @headless-lms/adapter-defaults@0.6.6
+
 ## 0.23.1
 
 ### Patch Changes

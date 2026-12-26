@@ -1,5 +1,12 @@
 # @headless-lms/adapter-pubsub-postgres
 
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies [[`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a), [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd)]:
+  - @headless-lms/core@0.27.0
+
 ## 0.2.13
 
 ### Patch Changes

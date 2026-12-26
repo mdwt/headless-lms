@@ -1,5 +1,19 @@
 # @headless-lms/core
 
+## 0.27.0
+
+### Minor Changes
+
+- [#311](https://github.com/mdwt/headless-lms/pull/311) [`25cd4a6`](https://github.com/mdwt/headless-lms/commit/25cd4a6b8dc896a2b44448854ddd6e5b1474506a) Thanks [@mdwt](https://github.com/mdwt)! - A file sent in a chat can be deleted by its uploader once the message is deleted. It used to count as in use for good. The files of a message that somebody flagged stay, so a moderator can still read them. The job that removes unused member uploads now removes such files too, an hour or more after the upload.
+
+  Migration `0038_files_of_deleted_messages` does the same for the messages that are already deleted. Run the migrations with this update.
+
+  **Core port:** `DiscussionRepository` has `detachUnlessFlagged`. An implementation of your own has to add it.
+
+### Patch Changes
+
+- [#308](https://github.com/mdwt/headless-lms/pull/308) [`4b7aefc`](https://github.com/mdwt/headless-lms/commit/4b7aefc55efc2c2d59b12ae40da2313fde1001cd) Thanks [@mdwt](https://github.com/mdwt)! - Signing up no longer drops words from a person's name. A person who was invited and signs up with the name of the invite keeps the first and last name the invite gave them. Any other name is split after its first word, and everything that follows is the last name. Names that were cut before stay as they are.
+
 ## 0.26.0
 
 ### Minor Changes
