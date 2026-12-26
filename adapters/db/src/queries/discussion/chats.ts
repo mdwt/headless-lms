@@ -30,7 +30,7 @@ import {
 } from "../../sql/discussion.js";
 import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, personName, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
@@ -386,7 +386,7 @@ async function readMessages(
               order by mention.created_at, mention.org_user_id
             ) as mentions
           from mentions mention
-          join lateral ${personBadge(defaults, org, sql`mention.org_user_id`, sql`null`)} person on true
+          join lateral ${personName(org, sql`mention.org_user_id`)} person on true
           where mention.org_id = ${orgId}
             and mention.item_type = 'message'
             and mention.item_id = paged.id

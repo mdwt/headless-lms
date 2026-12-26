@@ -1,0 +1,2 @@
+CREATE INDEX "activities_course_idx" ON "activities" USING btree ("org_id","course_id");--> statement-breakpoint
+CREATE INDEX "activities_published_course_idx" ON "activities" USING btree ("org_id","course_id","id") WHERE ("activities"."settings" -> 'published') is distinct from 'false'::jsonb;

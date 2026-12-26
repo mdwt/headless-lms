@@ -23,7 +23,7 @@ import { notificationFilter } from "../../sql/notification-filter.js";
 import type { AutomationsQueryPorts } from "../automations.js";
 import type { QueryDb } from "../db.js";
 import { postStatusShown } from "../discussion/post-visible.js";
-import { personBadge } from "../organizations/sql.js";
+import { personBadge, personName } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, type Counted, type PageRequest } from "../page.js";
 
@@ -96,7 +96,7 @@ function activityTitle(activity: SQL): SQL<string> {
 }
 
 function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
-  const name = personBadge(v.ports.roles.defaults, v.org, sql`ct_part.org_user_id`, sql`null`);
+  const name = personName(v.org, sql`ct_part.org_user_id`);
   return sql<string | null>`(
     select case
       when bool_or(ct_part.org_user_id <> ${v.viewer}) then string_agg(
@@ -116,7 +116,7 @@ function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
 }
 
 function mentionNames(v: Viewer, body: SQL): SQL<Record<string, string>> {
-  const named = personBadge(v.ports.roles.defaults, v.org, sql`mn_token.id`, sql`null`);
+  const named = personName(v.org, sql`mn_token.id`);
   return sql<Record<string, string>>`(
     select coalesce(jsonb_object_agg(mn_person.id, mn_person.display_name), '{}'::jsonb)
     from (
@@ -269,7 +269,7 @@ async function readPage(
       counted: { unread: sql`(count(*) filter (where read_at is null))::int` },
       columns: sql`m.id, m.type, m.scope, m.reasons, m.matched_reason, m.category, m.display,
         m.community_id, community.title as community_title,
-        m.space_id, space.title as space_name,
+        m.space_id, space.name as space_name,
         m.actor_id, actor.display_name as actor_name, actor.image_asset_id as actor_image_asset_id,
         actor.team as actor_team, actor.role_name as actor_role_name,
         m.subject_type, m.subject_id, subject.title as subject_title,
@@ -279,8 +279,9 @@ async function readPage(
         m.created_at, m.read_at`,
       joins: sql`left join notifications m on m.org_id = paged.org_id and m.id = paged.id
         left join lateral ${badge} actor on true
-        left join lateral ${itemOf(v, sql`'community'`, sql`m.community_id`)} community on true
-        left join lateral ${itemOf(v, sql`'space'`, sql`m.space_id`)} space on true
+        left join communities community
+          on community.org_id = m.org_id and community.id = m.community_id
+        left join spaces space on space.org_id = m.org_id and space.id = m.space_id
         ${itemColumns(v, "subject", sql`m.subject_type`, sql`m.subject_id`)}
         ${itemColumns(v, "parent", sql`m.parent_type`, sql`m.parent_id`)}`,
     })}

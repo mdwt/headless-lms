@@ -21,7 +21,7 @@ import { contains } from "../../sql/contains.js";
 import { covers, holdsActiveGrant, openItemsOf } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
-import { personBadge } from "../organizations/sql.js";
+import { personName } from "../organizations/sql.js";
 import { textArray, toDate } from "../../sql/values.js";
 import { savedFileUrl, type StoredFile } from "../file-links.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
@@ -216,7 +216,7 @@ async function readEvents(
             order by 2, 1
             limit ${EVENT_FACES}
           ) top
-          join lateral ${personBadge(ports.roles.defaults, org, sql`top.org_user_id`, sql`null`)} badge
+          join lateral ${personName(org, sql`top.org_user_id`)} badge
             on true
         ) faces on true
         ${withFiles ? filesOf : sql``}

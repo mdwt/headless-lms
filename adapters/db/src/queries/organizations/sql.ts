@@ -117,11 +117,17 @@ export function personCtes(orgId: string): SQL {
 }
 
 function defaultRoles(defaults: readonly RoleDefinition[], alias: SQL): SQL {
-  const rows = defaults.map(
-    (role) =>
-      sql`(${role.key}::text, ${role.name}::text, ${role.team}::boolean, ${textArray(role.levels)}, ${textArray(role.permissions)})`,
+  const roles = JSON.stringify(
+    defaults.map(({ key, name, team, levels, permissions }) => ({
+      key,
+      name,
+      team,
+      levels,
+      permissions,
+    })),
   );
-  return sql`(values ${sql.join(rows, sql`, `)}) as ${alias}(key, name, team, levels, permissions)`;
+  return sql`jsonb_to_recordset(${roles}::jsonb)
+    as ${alias}(key text, name text, team boolean, levels text[], permissions text[])`;
 }
 
 function resolvedRole(defaults: readonly RoleDefinition[], orgId: SQL, roleKey: SQL): SQL {
@@ -274,20 +280,16 @@ export function personBadge(
   )`;
 }
 
-export function personBadges(
-  defaults: readonly RoleDefinition[],
-  orgId: SQL,
-  orgUserId: SQL,
-  contentId: SQL,
-): SQL {
-  const roleOf = (key: SQL) => resolvedRole(defaults, sql`pb_person.org_id`, key);
-  const team = sql`(coalesce(pb_item.team, false) or coalesce(pb_org.team, pb_member.team, false))`;
+interface PersonParts {
+  columns?: SQL;
+  joins?: SQL;
+}
+
+function personOf(orgId: SQL, orgUserId: SQL, { columns, joins }: PersonParts = {}): SQL {
   return sql`(
     select pb_person.id, pb_person.status,
-      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`, sql`pb_shown`, sql`pb_invite`)},
-      (${contentId}::text is not null and ${team}) as team,
-      case when ${contentId}::text is not null and ${team}
-        then coalesce(pb_item.name, pb_org.name, pb_member.name, 'Member') end as role_name
+      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`, sql`pb_shown`, sql`pb_invite`)}
+      ${columns ? sql`, ${columns}` : sql``}
     from org_users pb_person
     join users pb_user on pb_user.id = pb_person.user_id
     left join user_profiles pb_profile on pb_profile.user_id = pb_user.id
@@ -300,25 +302,49 @@ export function personBadges(
       order by (pb_invited.status = 'pending') desc, pb_invited.created_at desc, pb_invited.id desc
       limit 1
     ) pb_invite on true
-    left join lateral (
-      select pb_role.name, pb_role.team
-      from role_assignments pb_held
-      cross join lateral ${roleOf(sql`pb_held.role_key`)} pb_role
-      where pb_held.org_id = pb_person.org_id
-        and pb_held.org_user_id = pb_person.id
-        and pb_held.content_id = ${contentId}
-        and pb_held.content_type = any(pb_role.levels)
-    ) pb_item on true
-    left join lateral (
-      select pb_role.name, pb_role.team
-      from role_assignments pb_held
-      cross join lateral ${roleOf(sql`pb_held.role_key`)} pb_role
-      where pb_held.org_id = pb_person.org_id
-        and pb_held.org_user_id = pb_person.id
-        and pb_held.content_id is null
-        and 'org' = any(pb_role.levels)
-    ) pb_org on true
-    left join lateral ${roleOf(sql`${MEMBER_ROLE_KEY}`)} pb_member on true
+    ${joins ?? sql``}
     where pb_person.org_id = ${orgId} and pb_person.id = ${orgUserId}
   )`;
+}
+
+export function personName(orgId: SQL, orgUserId: SQL): SQL {
+  return sql`(
+    select pb_one.id, pb_one.display_name, pb_one.image_asset_id
+    from ${personOf(orgId, orgUserId)} pb_one
+    limit 1
+  )`;
+}
+
+export function personBadges(
+  defaults: readonly RoleDefinition[],
+  orgId: SQL,
+  orgUserId: SQL,
+  contentId: SQL,
+): SQL {
+  const onItem = sql`pb_held.place = 'item' and pb_held.content_type = any(pb_role.levels)`;
+  const onOrg = sql`pb_held.place = 'org' and 'org' = any(pb_role.levels)`;
+  const asMember = sql`pb_held.place = 'member'`;
+  const teamWhere = (held: SQL) => sql`bool_or(pb_role.team) filter (where ${held})`;
+  const nameWhere = (held: SQL) => sql`max(pb_role.name) filter (where ${held})`;
+  return personOf(orgId, orgUserId, {
+    columns: sql`(${contentId}::text is not null and pb_roles.team) as team,
+      case when ${contentId}::text is not null and pb_roles.team then pb_roles.name end as role_name`,
+    joins: sql`cross join lateral (
+      select
+        coalesce(${teamWhere(onItem)}, false)
+          or coalesce(${teamWhere(onOrg)}, ${teamWhere(asMember)}, false) as team,
+        coalesce(${nameWhere(onItem)}, ${nameWhere(onOrg)}, ${nameWhere(asMember)}, 'Member') as name
+      from (
+        select case when pb_given.content_id is null then 'org' else 'item' end as place,
+          pb_given.role_key, pb_given.content_type
+        from role_assignments pb_given
+        where pb_given.org_id = pb_person.org_id
+          and pb_given.org_user_id = pb_person.id
+          and (pb_given.content_id is null or pb_given.content_id = ${contentId})
+        union all
+        select 'member', ${MEMBER_ROLE_KEY}, null
+      ) pb_held
+      cross join lateral ${resolvedRole(defaults, sql`pb_person.org_id`, sql`pb_held.role_key`)} pb_role
+    ) pb_roles`,
+  });
 }

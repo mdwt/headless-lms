@@ -366,6 +366,15 @@ function harness(options?: {
     async messageHasAttachments(_orgId, messageId) {
       return attachments.some((row) => row.messageId === messageId && row.assetIds.length > 0);
     },
+    async detachUnlessFlagged(_orgId, messageId) {
+      if (!flags.some((flag) => flag.messageId === messageId)) {
+        attachments.splice(
+          0,
+          attachments.length,
+          ...attachments.filter((row) => row.messageId !== messageId),
+        );
+      }
+    },
     async attachToMessage(_orgId, _communityId, messageId, assetIds) {
       attachments.push({ messageId, assetIds: [...assetIds] });
     },
@@ -1291,6 +1300,28 @@ describe('chats', () => {
     expect(removed.deletedAt).toBeInstanceOf(Date);
     expect(flags[0]).toMatchObject({ resolution: 'deleted', resolvedBy: staff.id });
     await expect(svc.deleteMessage(sent.id, staff)).rejects.toThrow('This message was deleted');
+  });
+
+  it('lets go of the files of a deleted message, and keeps those of a flagged one', async () => {
+    const { svc, attachments } = harness({ settings: { firstMessageIsRequest: false } });
+    const chat = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: null, assetIds: [] },
+      member,
+    );
+    const plain = await svc.send(
+      chat.id,
+      { ...messageInput('Photo'), assetIds: ['ast_1'] },
+      member,
+    );
+    const flagged = await svc.send(
+      chat.id,
+      { ...messageInput('Spam'), assetIds: ['ast_2'] },
+      member,
+    );
+    await svc.flagMessage(flagged.id, 'spam', other);
+    await svc.deleteMessage(plain.id, member);
+    await svc.deleteMessage(flagged.id, member);
+    expect(attachments).toEqual([{ messageId: flagged.id, assetIds: ['ast_2'] }]);
   });
 
   it('rejoins a direct chat the member left and delivers the new body', async () => {

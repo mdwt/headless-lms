@@ -1,10 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
-import {
-  UNNAMED,
-  type PostFileUrls,
-  type PostsQueries,
-} from "@headless-lms/core/discussion";
+import { UNNAMED, type PostFileUrls, type PostsQueries } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
@@ -25,7 +21,7 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personName, type PersonBadgeRecord } from "../organizations/sql.js";
 import { textArray, toDate } from "../../sql/values.js";
 import { pagedSelect, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
@@ -309,7 +305,7 @@ async function readPosts(
               'name', coalesce(mentioned.display_name, ${UNNAMED}::text))
             order by mn.created_at, mn.org_user_id)
           from mentions mn
-          join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} mentioned on true
+          join lateral ${personName(orgId, sql`mn.org_user_id`)} mentioned on true
           where mn.org_id = p.org_id and mn.item_type = 'post' and mn.item_id = p.id
         ), '[]'::json) as mentions,
         p.created_at, p.updated_at`,

@@ -260,6 +260,20 @@
       "when": 1798218570911,
       "tag": "0036_ordered_sequence",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798282593136,
+      "tag": "0037_lessons_of_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798282855124,
+      "tag": "0038_files_of_deleted_messages",
+      "breakpoints": true
     }
   ]
 }

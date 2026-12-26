@@ -245,6 +245,34 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
     expect(await discussion.assetsInUse(otherOrg, all())).toEqual([]);
   });
 
+  it("discussion lets go of a message's files, unless the message was ever flagged", async () => {
+    const held = genId("message");
+    const spare = genId("asset");
+    const inUse = () => discussion.assetsInUse(org, [spare]);
+    await insertAsset(org, spare, "member", recent);
+    await pool.query(
+      "insert into messages (org_id, id, community_id, chat_id, org_user_id, body) values ($1, $2, $3, $4, $5, '')",
+      [org, held, community, chat, sarah],
+    );
+    await discussion.attachToMessage(org, community, held, [spare]);
+    const flag = genId("messageFlag");
+    await pool.query(
+      `insert into message_flags
+         (org_id, id, community_id, message_id, org_user_id, reason, resolved_at, resolved_by, resolution)
+       values ($1, $2, $3, $4, $5, 'spam', now(), $5, 'dismissed')`,
+      [org, flag, community, held, sarah],
+    );
+    await discussion.detachUnlessFlagged(org, held);
+    expect(await inUse()).toEqual([spare]);
+    await expect(assets.delete(org, spare)).rejects.toThrow("This file is still in use");
+
+    await pool.query("delete from message_flags where org_id = $1 and id = $2", [org, flag]);
+    await discussion.detachUnlessFlagged(org, held);
+    expect(await inUse()).toEqual([]);
+    expect(await discussion.assetsInUse(org, [file.attachment])).toEqual([file.attachment]);
+    expect(await assets.delete(org, spare)).toMatchObject({ id: spare });
+  });
+
   it("identity names profile photos of the org only", async () => {
     expect(await identity.assetsInUse(org, [...all(), otherOrgPhoto])).toEqual([file.photo]);
     expect(await identity.assetsInUse(otherOrg, [...all(), otherOrgPhoto])).toEqual([
