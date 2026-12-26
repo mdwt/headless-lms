@@ -14,6 +14,6 @@ plugins — the backend itself is the server library.
 ```bash
 pnpm --filter create-headless-lms build
 pnpm --filter create-headless-lms test
-bash scripts/e2e.sh   # scaffold → install packed workspace tarballs → migrate → boot
-                      # (needs docker Postgres from docker/docker-compose.yml)
+bash scripts/e2e.sh   # scaffold → install packed workspace tarballs → typecheck → migrate → boot → upload
+                      # (needs docker, with ports 8000, 8005 and 8006 free)
 ```

@@ -35,3 +35,12 @@ export function defaultAnswers(name: string): Answers {
 export function dbName(name: string): string {
   return name.replace(/[^a-zA-Z0-9]+/g, "_").toLowerCase();
 }
+
+export function bucketName(name: string): string {
+  const bucket = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 63)
+    .replace(/^-|-$/g, "");
+  return bucket.length < 3 ? `${bucket}-lms` : bucket;
+}

@@ -266,3 +266,21 @@ jobs:
           path: e2e/results
           if-no-files-found: warn
           retention-days: 14
+
+  new-project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Create a project, typecheck it and upload a file
+        run: bash packages/create-headless-lms/scripts/e2e.sh

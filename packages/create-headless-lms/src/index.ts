@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import * as p from "@clack/prompts";
 import { parseArgs, validateName } from "./args.js";
-import { defaultAnswers, type Answers, type StorageAnswer } from "./answers.js";
+import { bucketName, defaultAnswers, type Answers, type StorageAnswer } from "./answers.js";
 import { resolveDepRanges, scaffold } from "./scaffold.js";
 
 const args = parseArgs(process.argv.slice(2));
@@ -107,7 +107,7 @@ if (!args.yes) {
       accessKey: got(await p.text({ message: "Access key" })),
       secretKey: got(await p.text({ message: "Secret key" })),
       region: got(await p.text({ message: "Region", initialValue: "us-east-1" })),
-      bucket: got(await p.text({ message: "Bucket", initialValue: name })),
+      bucket: got(await p.text({ message: "Bucket", initialValue: bucketName(name) })),
     };
   }
 

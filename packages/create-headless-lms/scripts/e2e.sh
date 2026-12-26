@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# E2E: prove a scaffolded installation runs against a packed @headless-lms/server.
-# Prereq: docker compose -f <repo>/docker/docker-compose.yml up -d  (Postgres on 8005)
+# E2E: prove a scaffolded installation typechecks, runs and takes an upload
+# against a packed @headless-lms/server.
+# Prereq: docker, with ports 8000, 8005 and 8006 free.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 WORK="$(mktemp -d)"
 SERVER_PID=""
+STORAGE="e2e-lms-s3"
+STORAGE_IMAGE="chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168"
 
 cleanup() {
   if [ -n "$SERVER_PID" ]; then
     kill "$SERVER_PID" 2>/dev/null || true
+  fi
+  docker rm -f "$STORAGE" >/dev/null 2>&1 || true
+  if [ -f "$WORK/e2e-lms/docker-compose.yml" ]; then
+    (cd "$WORK/e2e-lms" && docker compose down -v) || true
   fi
   rm -rf "$WORK"
 }
@@ -73,17 +80,30 @@ echo "==> installing with the packed server (workspace closure pinned to local t
   npm pkg set "pnpm.overrides[@headless-lms/cli]=file:$CLI_TARBALL" && \
   pnpm install)
 
-echo "==> migrate (docker Postgres on 8005 must be up; scaffold already set db name e2e_lms)"
-docker compose -f "$ROOT/docker/docker-compose.yml" exec -T postgres \
-  psql -U postgres -c 'DROP DATABASE IF EXISTS e2e_lms'
-docker compose -f "$ROOT/docker/docker-compose.yml" exec -T postgres \
-  psql -U postgres -c 'CREATE DATABASE e2e_lms'
+echo "==> typecheck"
+(cd "$WORK/e2e-lms" && pnpm typecheck)
+
+echo "==> start the project's Postgres, and S3 storage on the project's port"
+(cd "$WORK/e2e-lms" && docker compose up -d postgres)
+docker run -d --name "$STORAGE" -p 8006:8333 "$STORAGE_IMAGE" server -s3 -dir=/data
+for _ in $(seq 1 60); do
+  if (cd "$WORK/e2e-lms" && docker compose exec -T postgres pg_isready -h localhost -U postgres -d e2e_lms) &&
+    curl -fsS -o /dev/null http://localhost:8006/; then
+    break
+  fi
+  sleep 1
+done
+
+echo "==> migrate"
 (cd "$WORK/e2e-lms" && pnpm migrate)
 
 echo "==> boot + probe"
 (cd "$WORK/e2e-lms" && pnpm build)
 (cd "$WORK/e2e-lms" && pnpm start > "$WORK/server.log" 2>&1 &)
-sleep 3
+for _ in $(seq 1 30); do
+  curl -sf http://localhost:8000/health > /dev/null && break
+  sleep 1
+done
 # Find the real listener PID (not pnpm's wrapper process) so cleanup kills
 # the right thing regardless of how pnpm shapes its child process tree.
 SERVER_PID="$(lsof -i :8000 -sTCP:LISTEN -t 2>/dev/null | head -1)"
@@ -93,6 +113,12 @@ if ! curl -sf http://localhost:8000/docs/json > /dev/null; then
   exit 1
 fi
 echo "API is up"
+
+echo "==> upload a file"
+if ! node "$ROOT/packages/create-headless-lms/scripts/upload.mjs"; then
+  cat "$WORK/server.log" >&2
+  exit 1
+fi
 
 kill "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""

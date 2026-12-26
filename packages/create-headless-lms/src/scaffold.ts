@@ -4,7 +4,7 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { type Answers, dbName } from "./answers.js";
+import { type Answers, bucketName, dbName } from "./answers.js";
 
 /** templates/ sits at the package root: ../templates from src/ AND dist/. */
 const TEMPLATES = fileURLToPath(new URL("../templates/", import.meta.url));
@@ -49,7 +49,7 @@ STORAGE_USE_SSL=false
 STORAGE_ACCESS_KEY=minioadmin
 STORAGE_SECRET_KEY=minioadmin
 STORAGE_REGION=us-east-1
-STORAGE_BUCKET={{DB_NAME}}
+STORAGE_BUCKET={{BUCKET}}
 `;
 
 function s3Env(s: Extract<Answers["storage"], { mode: "s3" }>): string {
@@ -132,7 +132,7 @@ export async function scaffold(
         : answers.db.url;
     const storageEnv =
       answers.storage.mode === "minio"
-        ? render(MINIO_ENV, { DB_NAME: name })
+        ? render(MINIO_ENV, { BUCKET: bucketName(answers.name) })
         : answers.storage.mode === "s3"
           ? s3Env(answers.storage)
           : "";
