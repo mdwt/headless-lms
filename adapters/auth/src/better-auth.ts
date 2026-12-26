@@ -16,6 +16,7 @@ import {
   betterAuth,
   type BetterAuthOptions,
   type BetterAuthPlugin,
+  type DBAdapter,
   type GenericEndpointContext,
 } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
@@ -40,7 +41,8 @@ import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
-import { apiKey } from "@better-auth/api-key";
+import { apiKey, defaultKeyHasher } from "@better-auth/api-key";
+import { getCurrentAuthEndpointContext } from "@better-auth/core/context";
 import { getIP } from "@better-auth/core/utils/ip";
 import { and, count, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -79,6 +81,8 @@ const JWT_ALG = "EdDSA";
 
 export const API_KEY_PREFIX = "hlms_";
 const API_KEY_NAME_MAX = 80;
+const API_KEY_CONFIG = "default";
+const API_KEY_USE_INTERVAL_MS = 60 * 1000;
 const DAY_SECONDS = 24 * 60 * 60;
 const CREATION_NOT_ALLOWED = "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION";
 
@@ -188,13 +192,26 @@ async function carriesSession(request: Request, secret: string): Promise<boolean
   if (!cookie || end < 1) {
     return false;
   }
-  return constantTimeEqual(cookie.slice(end + 1), await makeSignature(cookie.slice(0, end), secret));
+  return constantTimeEqual(
+    cookie.slice(end + 1),
+    await makeSignature(cookie.slice(0, end), secret),
+  );
 }
 
 function signedInReadRules(secret: string) {
   const rule = async (request: Request, current: { window: number; max: number }) =>
     (await carriesSession(request, secret)) ? (false as const) : current;
   return Object.fromEntries(SIGNED_IN_READS.map((path) => [path, rule]));
+}
+
+async function endResetLinks(adapter: DBAdapter, userId: string): Promise<void> {
+  await adapter.deleteMany({
+    model: "verification",
+    where: [
+      { field: "identifier", operator: "starts_with", value: "reset-password:" },
+      { field: "value", value: userId },
+    ],
+  });
 }
 
 function driverError(err: unknown): unknown {
@@ -276,6 +293,13 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       );
     };
 
+  const announcePasswordReset = detached(
+    "onPasswordReset",
+    async (data: Parameters<typeof onPasswordReset>[0], request?: Request) => {
+      const page = request ? pageOrigin(request.headers) : null;
+      await onPasswordReset(data, { domains: page ? [page] : [] });
+    },
+  );
   const appDomains = opts.appDomains;
   const appDomainsOf = async (request: Request | undefined): Promise<string[]> => {
     if (!appDomains || !request) {
@@ -366,10 +390,11 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
           await sendResetPassword({ ...data, url: link.url }, { domains: link.domains });
         }
       }),
-      onPasswordReset: detached("onPasswordReset", async (data, request?: Request) => {
-        const page = request ? pageOrigin(request.headers) : null;
-        await onPasswordReset(data, { domains: page ? [page] : [] });
-      }),
+      onPasswordReset: async (data, request) => {
+        const { adapter } = getCurrentAuthEndpointContext().context;
+        await endResetLinks(adapter, data.user.id);
+        await announcePasswordReset(data, request);
+      },
       revokeSessionsOnPasswordReset: true,
     },
     plugins: [
@@ -433,6 +458,15 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
         const body = withLoopbackNativeDefault(ctx.body);
         return body ? { context: { body } } : undefined;
       }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password") {
+          return;
+        }
+        const changed = ctx.context.returned as { user?: { id?: string } } | undefined;
+        if (changed?.user?.id) {
+          await endResetLinks(ctx.context.adapter, changed.user.id);
+        }
+      }),
     },
     databaseHooks: {
       user: {
@@ -479,6 +513,12 @@ type ApiKeyRow = {
   createdAt: Date | string;
   lastRequest: Date | string | null;
   expiresAt: Date | string | null;
+};
+
+type VerifiableKeyRow = ApiKeyRow & {
+  enabled: boolean | null;
+  configId: string | null;
+  remaining: number | null;
 };
 
 type PluginApi = {
@@ -672,21 +712,67 @@ export class BetterAuth
   }
 
   protected async grantForKey(key: string): Promise<AccessGrant | null> {
-    const result = await this.pluginApi.verifyApiKey({ body: { key } });
-    if (!result.valid || !result.key) {
+    const verified = await this.verifiedKey(key);
+    if (!verified) {
       return null;
     }
-    const orgId = orgIdFromMetadata(result.key.metadata);
-    const roleKey = roleFromMetadata(result.key.metadata);
+    const orgId = orgIdFromMetadata(verified.metadata);
+    const roleKey = roleFromMetadata(verified.metadata);
     if (!orgId || !roleKey) {
       return null;
     }
     return {
-      userId: result.key.referenceId,
+      userId: verified.referenceId,
       orgId,
-      clientId: `api-key:${result.key.id}`,
+      clientId: `api-key:${verified.id}`,
       limit: { roleKey },
     };
+  }
+
+  protected async verifiedKey(key: string): Promise<ApiKeyRow | null> {
+    const ctx = await this.auth.$context;
+    const found = await ctx.adapter.findOne<VerifiableKeyRow>({
+      model: "apikey",
+      where: [{ field: "key", value: await defaultKeyHasher(key) }],
+    });
+    if (
+      !found ||
+      found.enabled === false ||
+      (found.configId || API_KEY_CONFIG) !== API_KEY_CONFIG
+    ) {
+      return null;
+    }
+    const expired = found.expiresAt !== null && Date.now() > new Date(found.expiresAt).getTime();
+    if (expired || found.remaining !== null) {
+      const result = await this.pluginApi.verifyApiKey({ body: { key } });
+      return result.valid ? result.key : null;
+    }
+    this.recordUse(found);
+    return found;
+  }
+
+  protected recordUse(key: ApiKeyRow): void {
+    const now = new Date();
+    const due = new Date(now.getTime() - API_KEY_USE_INTERVAL_MS);
+    if (key.lastRequest && new Date(key.lastRequest) > due) {
+      return;
+    }
+    void this.auth.$context
+      .then((ctx) =>
+        ctx.adapter.updateMany({
+          model: "apikey",
+          where: [
+            { field: "id", value: key.id },
+            key.lastRequest
+              ? { field: "lastRequest", operator: "lte", value: due }
+              : { field: "lastRequest", value: null },
+          ],
+          update: { lastRequest: now },
+        }),
+      )
+      .catch((err: unknown) =>
+        this.logger.error("the last use of an API key was not recorded", { err, keyId: key.id }),
+      );
   }
 
   protected async ownKeys(orgId: string, userExternalId: string): Promise<ApiKeyRow[]> {

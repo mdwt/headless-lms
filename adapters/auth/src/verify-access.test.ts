@@ -452,6 +452,79 @@ describe("api keys", () => {
     expect(await verifyKey(created.key)).toBeNull();
   });
 
+  it("records the last use at most once a minute", async () => {
+    const { auth, verifier, verifyKey } = await setup();
+    const created = await verifier.create("org_1", "usr_1", { name: "CI", roleKey: "member" });
+    const ctx = await auth.$context;
+    const used = async () => {
+      expect(await verifyKey(created.key)).not.toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return (await verifier.list("org_1", "usr_1"))[0]?.lastUsedAt ?? null;
+    };
+    const usedAt = (lastRequest: Date) =>
+      ctx.adapter.update({
+        model: "apikey",
+        where: [{ field: "id", value: created.id }],
+        update: { lastRequest },
+      });
+
+    const first = await used();
+    expect(first).toBeInstanceOf(Date);
+    expect(await used()).toEqual(first);
+
+    const recent = new Date(Date.now() - 30_000);
+    await usedAt(recent);
+    expect(await used()).toEqual(recent);
+
+    const old = new Date(Date.now() - 61_000);
+    await usedAt(old);
+    expect((await used())!.getTime()).toBeGreaterThan(old.getTime());
+  });
+
+  it("answers a request when the last use cannot be recorded", async () => {
+    const { auth, verifier, verifyKey } = await setup();
+    const created = await verifier.create("org_1", "usr_1", { name: "CI", roleKey: "member" });
+    const ctx = await auth.$context;
+    ctx.adapter.updateMany = async () => {
+      throw new Error("the database is read-only");
+    };
+    expect(await verifyKey(created.key)).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+
+  it("refuses a disabled key, a key of another configuration and a revoked key", async () => {
+    const { auth, verifier, verifyKey } = await setup();
+    const created = await verifier.create("org_1", "usr_1", { name: "CI", roleKey: "member" });
+    const ctx = await auth.$context;
+    const change = (update: Record<string, unknown>) =>
+      ctx.adapter.update({
+        model: "apikey",
+        where: [{ field: "id", value: created.id }],
+        update,
+      });
+    await change({ enabled: false });
+    expect(await verifyKey(created.key)).toBeNull();
+    await change({ enabled: true, configId: "other" });
+    expect(await verifyKey(created.key)).toBeNull();
+    await change({ configId: "default" });
+    expect(await verifyKey(created.key)).not.toBeNull();
+    await verifier.revoke("org_1", "usr_1", created.id);
+    expect(await verifyKey(created.key)).toBeNull();
+  });
+
+  it("counts down a key that has a number of uses left", async () => {
+    const { auth, verifier, verifyKey } = await setup();
+    const created = await verifier.create("org_1", "usr_1", { name: "CI", roleKey: "member" });
+    const ctx = await auth.$context;
+    await ctx.adapter.update({
+      model: "apikey",
+      where: [{ field: "id", value: created.id }],
+      update: { remaining: 1 },
+    });
+    expect(await verifyKey(created.key)).not.toBeNull();
+    expect(await verifyKey(created.key)).toBeNull();
+  });
+
   it("verifies a key sent as a bearer token, on its own and on the API key check", async () => {
     const { verifier, verify } = await setup();
     const created = await verifier.create("org_1", "usr_1", { name: "CI", roleKey: "admin" });
@@ -489,9 +562,9 @@ describe("api keys", () => {
     );
     await verifier.revokeConnectedApp("org_1", "usr_1", "client_1");
     expect(await verifier.listConnectedApps("org_1", "usr_1")).toEqual([]);
-    await expect(
-      verifier.revokeConnectedApp("org_1", "usr_1", "client_1"),
-    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(verifier.revokeConnectedApp("org_1", "usr_1", "client_1")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it("still verifies a bearer api key when mcp oauth is off", async () => {
