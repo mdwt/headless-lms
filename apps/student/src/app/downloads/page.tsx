@@ -4,12 +4,8 @@ import { Download as DownloadIcon, Inbox } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/server-session";
 import { DOWNLOADS_PAGE_SIZE, memberApi } from "@/lib/api/server";
+import { pageOf } from "@/lib/pagination";
 import { Pager } from "@/components/primitives/pager";
-
-function pageOf(raw: string | string[] | undefined): number {
-  const value = Number(Array.isArray(raw) ? raw[0] : raw);
-  return Number.isInteger(value) && value > 1 ? value : 1;
-}
 
 const pageHref = (page: number) => (page === 1 ? "/downloads" : `/downloads?page=${page}`);
 
