@@ -513,8 +513,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (here?.status === 'active') {
       return { refused: false, orgId };
     }
-    const invite = here ? await this.repo.findPendingInvite(orgId, person.email) : null;
-    if (invite && (!invite.expiresAt || invite.expiresAt >= new Date())) {
+    if (here && (await this.isInvitedTo(orgId, person.email))) {
       return { refused: false, orgId: null };
     }
     this.logger.warn('sign-in refused: the person is not in the organization of this domain', {
@@ -523,6 +522,22 @@ export class OrganizationServiceImpl implements OrganizationService {
       userId: person.id,
     });
     return { refused: true };
+  }
+
+  async hasOpenInvite(email: string): Promise<boolean> {
+    const person = await this.people.getUserByEmail(email);
+    const orgUsers = person ? await this.repo.findOrgUsersByUser(person.id) : [];
+    for (const { orgId } of orgUsers) {
+      if (await this.isInvitedTo(orgId, email)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private async isInvitedTo(orgId: string, email: string): Promise<boolean> {
+    const invite = await this.repo.findPendingInvite(orgId, email);
+    return invite !== null && (!invite.expiresAt || invite.expiresAt >= new Date());
   }
 
   async actorFor(orgId: string, orgUserId: string, limit?: CallerLimit): Promise<Actor | null> {

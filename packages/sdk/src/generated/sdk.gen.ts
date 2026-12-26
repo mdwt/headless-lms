@@ -554,7 +554,7 @@ export class Organizations {
   /**
    * Create an organization and make it active
    *
-   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
+   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use. 403 for everyone when the installation turned this off; organizations are then created with the platform key, by `createPlatformOrganization`.
    */
   public static createOrganization<ThrowOnError extends boolean = false>(
     parameters: {

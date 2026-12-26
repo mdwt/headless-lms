@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, verify } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   loadHatchetClientToken,
@@ -227,6 +227,42 @@ describe("loadPlatformConfig", () => {
     process.env.PLATFORM_KEY = "k".repeat(40);
     delete process.env.PLATFORM_ACCOUNT_EMAIL;
     expect(() => loadPlatformConfig()).toThrow(/PLATFORM_ACCOUNT_EMAIL/);
+  });
+});
+
+describe("open sign-up and organization creation", () => {
+  const NAMES = ["OPEN_SIGN_UP", "OPEN_ORGANIZATION_CREATION"] as const;
+
+  beforeEach(() => {
+    for (const name of NAMES) {
+      vi.stubEnv(name, "");
+    }
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("are left to the server's default when unset", () => {
+    const { container } = loadServerConfig();
+    expect(container.openSignUp).toBeUndefined();
+    expect(container.openOrganizationCreation).toBeUndefined();
+  });
+
+  it("are read each on their own", () => {
+    vi.stubEnv("OPEN_SIGN_UP", "off");
+    vi.stubEnv("OPEN_ORGANIZATION_CREATION", "on");
+    const { container } = loadServerConfig();
+    expect(container.openSignUp).toBe(false);
+    expect(container.openOrganizationCreation).toBe(true);
+  });
+
+  it("refuse a value that is neither on nor off", () => {
+    for (const name of NAMES) {
+      vi.stubEnv(name, "no");
+      expect(() => loadServerConfig()).toThrow(`invalid ${name}`);
+      vi.stubEnv(name, "");
+    }
   });
 });
 

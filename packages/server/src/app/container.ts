@@ -243,6 +243,8 @@ export interface Config {
   /** Let the default webhook sender reach loopback and private network addresses. Local development only. */
   webhookAllowPrivateNetwork?: boolean;
   platform?: PlatformConfig;
+  openSignUp?: boolean;
+  openOrganizationCreation?: boolean;
 }
 
 /** Tuning for the transactional-outbox relay. Every field is optional; the
@@ -1005,6 +1007,9 @@ export async function buildContainer(
           },
         };
       }),
+      ...(config.openSignUp === false && {
+        maySignUp: authHook('maySignUp', (email: string) => organizations.hasOpenInvite(email)),
+      }),
       beforeCreateSession: authHook('beforeCreateSession', async (session, { domains }) => {
         const person = await identity.getUserByExternalId(session.userId);
         if (!person) {
@@ -1050,6 +1055,7 @@ export async function buildContainer(
         await organizations.removeOrgUser(member.organizationId, member.userId);
       }),
     },
+    openOrganizationCreation: config.openOrganizationCreation,
     logger: authLogger,
     cookieDomain: config.cookieDomain,
     secureCookies: config.secureCookies,

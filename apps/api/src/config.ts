@@ -645,6 +645,8 @@ function loadContainerConfig(): ContainerConfig {
     },
     webhookAllowPrivateNetwork: process.env.WEBHOOK_ALLOW_PRIVATE_NETWORK === "true",
     platform: loadPlatformConfig(),
+    openSignUp: parseSwitch("OPEN_SIGN_UP"),
+    openOrganizationCreation: parseSwitch("OPEN_ORGANIZATION_CREATION"),
   };
 }
 

@@ -57,6 +57,21 @@ Two more settings matter when two or more proxies, such as a CDN and a load bala
 
 [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses) explains when you need them and how to choose the values.
 
+## Who can sign up and create organizations
+
+A new installation is open: anyone who can reach the API can sign up, and anyone who is signed in can create an organization and own it. That suits a service where schools sign themselves up. If you run one school, or create the organizations for your customers yourself, turn one or both off.
+
+| Variable                     | Default | What it does                                                                                                                                                                                                                                           |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OPEN_SIGN_UP`               | `on`    | Set to `off`, only a person with an open invite can sign up, with the address the invite is for. Anyone else gets the status `403`. An invite is open until it's accepted, canceled or expired. It accepts `on`, `off`, `true` and `false`.            |
+| `OPEN_ORGANIZATION_CREATION` | `on`    | Set to `off`, nobody can create an organization by signing in, and [`POST /api/organizations`](/docs/api/organizations/createOrganization) answers `403`. [The platform key](#the-platform-key) still can. It accepts `on`, `off`, `true` and `false`. |
+
+Neither setting touches the accounts and organizations that already exist. People who have an account sign in as before, and an invite to a second organization works for them too. The API refuses to start on any other value.
+
+Without a platform key, create your organization before you turn both off, because the first person of an installation has nobody to invite them.
+
+If you build the configuration in your own code, the same two settings are `openSignUp` and `openOrganizationCreation` on the `container` part, and both are `true` when left out.
+
 ## Database
 
 The API keeps a pool of connections to Postgres open, which means a small set that requests take turns using. These settings size the pool. Without them you get the defaults of the Postgres driver.
@@ -207,7 +222,7 @@ The student app has one.
 
 A project made with `npm create headless-lms` has its own `src/config.ts`, which reads fewer settings than the API in the repository, because the project connects fewer services to begin with. The file is yours, so you can add to it.
 
-It reads these, with the same meaning and defaults as above: `PORT`, `HOST`, `BETTER_AUTH_URL`, `CLIENT_ORIGIN`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CREDENTIAL_STORE_KEY`, `NODE_ENV`, `AUTH_COOKIE_DOMAIN`, `AUTH_TRUSTED_PROXIES`, `AUTH_IP_ADDRESS_HEADERS`, `DELIVERY_URL_EXPIRY`, `MEMBER_IMAGE_MAX_BYTES`, `MEMBER_FILE_MAX_BYTES` and the three that start with `PLATFORM_`.
+It reads these, with the same meaning and defaults as above: `PORT`, `HOST`, `BETTER_AUTH_URL`, `CLIENT_ORIGIN`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CREDENTIAL_STORE_KEY`, `NODE_ENV`, `AUTH_COOKIE_DOMAIN`, `AUTH_TRUSTED_PROXIES`, `AUTH_IP_ADDRESS_HEADERS`, `DELIVERY_URL_EXPIRY`, `MEMBER_IMAGE_MAX_BYTES`, `MEMBER_FILE_MAX_BYTES`, `OPEN_SIGN_UP`, `OPEN_ORGANIZATION_CREATION` and the three that start with `PLATFORM_`.
 
 Four behave a little differently:
 
