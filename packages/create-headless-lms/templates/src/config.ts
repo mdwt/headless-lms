@@ -121,6 +121,9 @@ function loadContainerConfig(): ContainerConfig {
     trustedProxies: parseList("AUTH_TRUSTED_PROXIES"),
     ipAddressHeaders: parseList("AUTH_IP_ADDRESS_HEADERS"),
     adminAppUrl: process.env.ADMIN_APP_URL ?? "http://localhost:8001",
+    deliveryExpirySeconds: parseDeliveryExpiry(),
+    memberImageMaxBytes: parseMemberImageMaxBytes(),
+    memberFileMaxBytes: parseMemberFileMaxBytes(),
     platform: loadPlatformConfig(),
     disableSignUp: parseFlag("DISABLE_SIGN_UP"),
   };
@@ -135,9 +138,9 @@ export function loadServerConfig(): ServerConfig {
     // can never drift from what better-auth is configured with.
     publicUrl: container.authBaseURL,
     clientOrigins: parseClientOrigins(),
-    deliveryExpirySeconds: parseDeliveryExpiry(),
-    memberImageMaxBytes: parseMemberImageMaxBytes(),
-    memberFileMaxBytes: parseMemberFileMaxBytes(),
+    deliveryExpirySeconds: container.deliveryExpirySeconds,
+    memberImageMaxBytes: container.memberImageMaxBytes,
+    memberFileMaxBytes: container.memberFileMaxBytes,
     // LISTEN needs a session connection; behind a transaction-mode pooler
     // point PUBSUB_DATABASE_URL at Postgres directly.
     pubsubDatabaseUrl: process.env.PUBSUB_DATABASE_URL || container.databaseUrl,

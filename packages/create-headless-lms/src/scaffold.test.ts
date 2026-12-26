@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scaffold } from "./scaffold.js";
-import { defaultAnswers } from "./answers.js";
+import { validateName } from "./args.js";
+import { bucketName, defaultAnswers } from "./answers.js";
 
 let dirs: string[] = [];
 async function scratch(): Promise<string> {
@@ -56,6 +57,27 @@ describe("the scaffolded configuration", () => {
   );
 });
 
+describe("bucketName", () => {
+  it.each([
+    ["my-lms", "my-lms"],
+    ["lms", "lms"],
+    ["my_lms", "my-lms"],
+    ["my.lms", "my-lms"],
+    ["my.-_lms", "my-lms"],
+    ["192.168.1.1", "192-168-1-1"],
+    ["my-lms-", "my-lms"],
+    ["a", "a-lms"],
+    ["1", "1-lms"],
+    ["a--", "a-lms"],
+    ["a".repeat(214), "a".repeat(63)],
+    [`${"a".repeat(62)}-b`, "a".repeat(62)],
+  ])("turns the project name %s into a valid bucket name", (name, bucket) => {
+    expect(validateName(name)).toBeUndefined();
+    expect(bucketName(name)).toBe(bucket);
+    expect(bucket).toMatch(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
+  });
+});
+
 describe("scaffold", () => {
   it("writes the full installation with defaults", async () => {
     const target = join(await scratch(), "my-lms");
@@ -100,6 +122,14 @@ describe("scaffold", () => {
     const compose = await readFile(join(target, "docker-compose.yml"), "utf8");
     expect(compose).toContain("postgres:17");
     expect(compose).toContain("minio/minio");
+  });
+
+  it("the MinIO bucket is named after the project, the same in .env and .env.example", async () => {
+    const target = join(await scratch(), "my-lms");
+    await scaffold(defaultAnswers("my-lms"), target);
+    for (const file of [".env", ".env.example"]) {
+      expect(await readFile(join(target, file), "utf8"), file).toMatch(/^STORAGE_BUCKET=my-lms$/m);
+    }
   });
 
   it("url db + skip storage: no compose file, no STORAGE_ vars", async () => {
