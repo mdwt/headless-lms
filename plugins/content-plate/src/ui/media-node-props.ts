@@ -3,6 +3,8 @@ import { KEYS, nanoid } from "platejs";
 import { linkProps } from "../asset-urls";
 import type { UploadedFile } from "../hooks/use-upload-file";
 
+import { fileLabel } from "./file-link";
+
 export interface MediaNodeSize {
   height?: number;
   width?: number;
@@ -23,5 +25,13 @@ export function mediaNodeProps(
     type: mediaType,
     ...linkProps(file),
     ...(file.id ? { assetId: file.id } : {}),
+  };
+}
+
+export function embedNodeProps(url: string, mediaType: string) {
+  return {
+    type: mediaType,
+    url,
+    ...(mediaType === KEYS.file && { name: fileLabel({ url }) }),
   };
 }
