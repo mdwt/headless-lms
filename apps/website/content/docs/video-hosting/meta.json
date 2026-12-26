@@ -1,4 +1,4 @@
 {
   "title": "Video hosting",
-  "pages": ["storage", "cloudflare", "mux", "bunny", "mediaconvert", "pricing", "how-it-works"]
+  "pages": ["storage", "cloudflare", "mux", "bunny", "mediaconvert", "pricing", "changing-provider"]
 }

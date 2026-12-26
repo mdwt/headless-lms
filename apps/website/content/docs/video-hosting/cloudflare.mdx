@@ -22,14 +22,14 @@ The [customer code](https://developers.cloudflare.com/stream/faq/) is on the **S
 
 Create an account API token with two permissions. It becomes `CLOUDFLARE_STREAM_API_TOKEN`.
 
-- **Stream: Edit**, for uploads, status reads, deletions, the webhook and the stored minutes.
+- **Stream: Edit**, for uploads, status reads, deletions, the webhook registration and the stored minutes.
 - **Account Analytics: Read**, for the delivered minutes in the daily usage figures.
 
 ## Create a signing key
 
 The API signs every playback URL with a Stream signing key. Every video is uploaded with signed URLs required, so a video ID alone plays nothing. Create the key with the account ID and the API token from the previous steps:
 
-```sh
+```bash
 export CLOUDFLARE_STREAM_ACCOUNT_ID=<account id>
 export CLOUDFLARE_STREAM_API_TOKEN=<api token>
 
@@ -39,11 +39,7 @@ curl -X POST -H "Authorization: Bearer $CLOUDFLARE_STREAM_API_TOKEN" \
 
 In the response, `result.id` becomes `CLOUDFLARE_STREAM_SIGNING_KEY_ID` and `result.pem` becomes `CLOUDFLARE_STREAM_SIGNING_KEY`. Copy `result.pem` exactly as returned, as one base64 string. The `result.jwk` value and a PEM decoded to its `-----BEGIN` form are both rejected.
 
-<Callout type="warn">
-
 Cloudflare returns the key once. Deleting the key at Cloudflare invalidates every URL signed with it.
-
-</Callout>
 
 ## Environment variables
 
@@ -56,35 +52,25 @@ CLOUDFLARE_STREAM_SIGNING_KEY_ID=<result.id>
 CLOUDFLARE_STREAM_SIGNING_KEY=<result.pem>
 ```
 
-| Variable                                 | Description                                         | Default                                |
-| ---------------------------------------- | --------------------------------------------------- | -------------------------------------- |
-| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | Account ID.                                         | required                               |
-| `CLOUDFLARE_STREAM_API_TOKEN`            | Account API token.                                  | required                               |
-| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | `<code>` of `customer-<code>.cloudflarestream.com`. | required                               |
-| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | `result.id` of the signing key.                     | required                               |
-| `CLOUDFLARE_STREAM_SIGNING_KEY`          | `result.pem` of the signing key, base64.            | required                               |
-| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | Longest video accepted, in seconds.                 | `14400`                                |
-| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | Lifetime of an upload URL, in seconds.              | `21600`                                |
-| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | Webhook secret. Enables notifications.              | none                                   |
-| `CLOUDFLARE_STREAM_API_URL`              | Base URL of Cloudflare's API.                       | `https://api.cloudflare.com/client/v4` |
+| Variable                                 | Description                                                                              | Default                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `CLOUDFLARE_STREAM_ACCOUNT_ID`           | Cloudflare account ID.                                                                   | required                               |
+| `CLOUDFLARE_STREAM_API_TOKEN`            | Account API token with the **Stream: Edit** and **Account Analytics: Read** permissions. | required                               |
+| `CLOUDFLARE_STREAM_CUSTOMER_CODE`        | `<code>` of `customer-<code>.cloudflarestream.com`.                                      | required                               |
+| `CLOUDFLARE_STREAM_SIGNING_KEY_ID`       | `result.id` of the Stream signing key.                                                   | required                               |
+| `CLOUDFLARE_STREAM_SIGNING_KEY`          | `result.pem` of the Stream signing key, as one base64 string.                            | required                               |
+| `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS` | Longest video accepted, in seconds.                                                      | `14400`                                |
+| `CLOUDFLARE_STREAM_UPLOAD_EXPIRY`        | Lifetime of an upload URL, in seconds.                                                   | `21600`                                |
+| `CLOUDFLARE_STREAM_WEBHOOK_SECRET`       | Secret of the Stream webhook. Unset, the API accepts no webhooks from Cloudflare.        | none                                   |
+| `CLOUDFLARE_STREAM_API_URL`              | Base URL of Cloudflare's API.                                                            | `https://api.cloudflare.com/client/v4` |
 
 `VIDEO_HOST=cloudflare` makes this host the active one. It can be omitted when Cloudflare Stream is the only video provider configured.
 
-The API in the repository reads these variables. A project made with `npm create headless-lms` reads only the ones its own `config.ts` loads, and doesn't read `VIDEO_HOST`. See [Use it in your own project](#use-it-in-your-own-project).
+The API validates the variables at startup and exits on an invalid value. See [Validation at startup](#validation-at-startup).
+
+The API in the repository reads these variables. A project made with `npm create headless-lms` reads only the ones its own `src/config.ts` loads, and doesn't read `VIDEO_HOST`. See [Use it in your own project](#use-it-in-your-own-project).
 
 Keep the variables set for as long as any video remains on Cloudflare Stream, including after you [change the video host](/docs/video-hosting/changing-provider). The API needs them to sign playback URLs for those videos.
-
-### Validation at startup
-
-The API exits with an error that names the variable when:
-
-- some of the five required variables are set and others are not
-- the API token contains whitespace, a control character or a non-ASCII character
-- the customer code contains anything other than lowercase letters and digits
-- the signing key is not the base64 `pem` value
-- the maximum duration or the upload expiry is not a positive integer
-
-It then lists the account's Stream signing keys, which the token's **Stream: Edit** permission allows. It exits when Cloudflare rejects the account ID or the API token, or when no key has the ID in `CLOUDFLARE_STREAM_SIGNING_KEY_ID`. If Cloudflare doesn't answer, rate limits the token or returns a 5xx on three attempts, the API logs the warning `video host not fully checked` and starts. The check can't tell whether `CLOUDFLARE_STREAM_SIGNING_KEY` is the private key of that ID.
 
 ## Verify the setup
 
@@ -96,7 +82,7 @@ It then lists the account's Stream signing keys, which the token's **Stream: Edi
    export LMS_API_URL=http://localhost:8000
    export LMS_API_KEY=hlms_...
 
-   curl -sS -X POST "$LMS_API_URL/api/assets" \
+   curl -sS "$LMS_API_URL/api/assets" \
      -H "x-api-key: $LMS_API_KEY" \
      -H "Content-Type: application/json" \
      -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
@@ -104,7 +90,7 @@ It then lists the account's Stream signing keys, which the token's **Stream: Edi
 
    The response has `"protocol":"tus"` and `"create":false`, and its `asset` has `"host":"cloudflare"`.
 
-3. Delete that asset, with the `id` from the response. The status is 204:
+3. Delete that asset, with the `id` from the response. The status is `204`:
 
    ```bash
    curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
@@ -131,13 +117,13 @@ A project made with `npm create headless-lms` wires its adapters in code. The AP
 
 Install the adapter:
 
-```sh
+```bash
 pnpm add @headless-lms/adapter-video-cloudflare
 ```
 
-Add a loader to `config.ts`. It returns `undefined` when none of the required variables is set and throws when only some are:
+Add a loader to `src/config.ts`. It returns `undefined` when none of the required variables is set and throws when only some are:
 
-```ts title="config.ts"
+```ts title="src/config.ts"
 import type { CloudflareStreamConfig } from "@headless-lms/adapter-video-cloudflare/server";
 
 const REQUIRED = [
@@ -176,9 +162,9 @@ export function loadCloudflareStreamConfig(): CloudflareStreamConfig | undefined
 }
 ```
 
-In `main.ts`, load the config above the call to `createContainer`:
+In `src/main.ts`, load the config above the call to `createContainer`:
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 import { CloudflareStreamVideoHost } from "@headless-lms/adapter-video-cloudflare/server";
 import { loadCloudflareStreamConfig } from "./config.js";
 
@@ -187,7 +173,7 @@ const cloudflare = loadCloudflareStreamConfig();
 
 Add the host to the `adapters` of that call, next to `storage`:
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 video: cloudflare && new CloudflareStreamVideoHost(cloudflare),
 ```
 
@@ -195,13 +181,13 @@ The host passed as `video` is the active one. After a move to another provider, 
 
 The constructor validates its options and throws on an invalid `apiToken`, `customerCode`, `signingKey`, `maxDurationSeconds` or `uploadExpirySeconds`, under the rules in [Validation at startup](#validation-at-startup). A non-numeric variable reaches it as `NaN`, as in `Number("6h")`. The error names the option and never contains a secret.
 
-The generated `main.ts` already calls `container.assets.auditVideoHosts()` before it listens, which runs the signing key check described above.
+The generated `src/main.ts` already calls `container.assets.auditVideoHosts()` before it listens, which runs the signing key check described in [Validation at startup](#validation-at-startup).
 
 ## Upload from a frontend
 
 In your own frontend, upload with `upload` from the adapter's `/client` entry:
 
-```sh
+```bash
 pnpm add @headless-lms/adapter-video-cloudflare
 ```
 
@@ -213,13 +199,13 @@ import { upload } from "@headless-lms/adapter-video-cloudflare/client";
 
 The admin app in the repository uploads to Cloudflare Stream without changes.
 
-## Notifications
+## Provider webhooks
 
 A webhook is optional. With it, a video becomes `ready` as soon as Cloudflare has encoded it. Without it, the [refresh job](/docs/video-hosting/processing#refresh-job) polls Cloudflare.
 
-Register the notification route of your API with Cloudflare, with the account ID and API token exported as for the [signing key](#create-a-signing-key). Replace `api.example.com` with your API's hostname:
+Register the webhook route of your API with Cloudflare, with the account ID and API token exported as for the [signing key](#create-a-signing-key). Replace `api.example.com` with your API's hostname:
 
-```sh
+```bash
 curl -X PUT -H "Authorization: Bearer $CLOUDFLARE_STREAM_API_TOKEN" \
   "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_STREAM_ACCOUNT_ID/stream/webhook" \
   --data '{"notificationUrl":"https://api.example.com/api/video-hosts/cloudflare/notifications"}'
@@ -227,11 +213,11 @@ curl -X PUT -H "Authorization: Bearer $CLOUDFLARE_STREAM_API_TOKEN" \
 
 Set `result.secret` from the response as `CLOUDFLARE_STREAM_WEBHOOK_SECRET` and restart the API.
 
-Cloudflare allows one webhook per account, so this request replaces the existing one. Two installations that both need notifications, such as staging and production, each need their own Cloudflare account. Cloudflare notifies only when a video is ready or has failed.
+Cloudflare allows one webhook per account, so this request replaces the existing one. Two installations that both need the webhook, such as staging and production, each need their own Cloudflare account. Cloudflare sends it only when a video is ready or has failed.
 
-The API rejects a notification with a 401 when its signature doesn't match or its timestamp is more than five minutes from the API's clock. [Video processing](/docs/video-hosting/processing#notifications) lists the other responses.
+The route returns `401` when the signature doesn't match or the timestamp is more than five minutes from the API's clock. [Provider webhooks](/docs/video-hosting/processing#provider-webhooks) lists the other responses.
 
-## Reference
+## Host properties
 
 | Property               | Value                                                         |
 | ---------------------- | ------------------------------------------------------------- |
@@ -246,6 +232,18 @@ Each video carries its organization ID as Cloudflare's `creator` and `<orgId>/<a
 
 [Video hosting pricing](/docs/video-hosting/pricing) has Cloudflare's prices and a calculator.
 
+### Validation at startup
+
+The API exits with an error that names the variable when:
+
+- some of the five required variables are set and others are not
+- the API token contains whitespace, a control character or a non-ASCII character
+- the customer code contains anything other than lowercase letters and digits
+- the signing key is not the base64 `pem` value
+- the maximum duration or the upload expiry is not a positive integer
+
+It then lists the account's Stream signing keys, which the token's **Stream: Edit** permission allows. It exits when Cloudflare rejects the account ID or the API token, or when no key has the ID in `CLOUDFLARE_STREAM_SIGNING_KEY_ID`. If Cloudflare doesn't respond, rate limits the token or returns `5xx` on three attempts, the API logs the warning `video host not fully checked` and starts. The check can't tell whether `CLOUDFLARE_STREAM_SIGNING_KEY` is the private key of that ID.
+
 ## Usage figures
 
 The daily usage run reads the delivered and the stored minutes for each organization. `provider.storedBytes` is null. A figure that could not be read is null. [Video usage and watch time](/docs/video-hosting/usage) describes the event that carries them.
@@ -257,7 +255,7 @@ The stored minutes take one request per organization, five at a time. The run st
 - after 600 requests, retries included
 - 120 seconds after the run started
 - when three organizations have failed
-- immediately when Cloudflare answers 401 or 403, or rate limits the token. A `Retry-After` of two seconds or less is waited out once.
+- immediately when Cloudflare returns `401` or `403`, or rate limits the token. A `Retry-After` of two seconds or less is waited out once.
 
 Every organization that was not read gets a null `provider.storedSeconds` for the day. The order of the organizations changes daily, so the same ones aren't skipped each time.
 
@@ -266,9 +264,9 @@ Every organization that was not read gets a null `provider.storedSeconds` for th
 - **Largest file.** [30 GB by default](https://developers.cloudflare.com/stream/faq/), according to Cloudflare's documentation.
 - **Longest video.** `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS`, four hours by default. A longer video fails with `ERR_DURATION_EXCEED_CONSTRAINT`.
 - **Reserved storage minutes.** Cloudflare reserves the maximum duration from the account's storage minutes for every upload in progress, until the upload finishes or its URL expires. With the defaults, ten abandoned uploads hold 40 hours of quota for six hours.
-- **Playback URL lifetime.** `DELIVERY_URL_EXPIRY`, six hours by default, and at most 24 hours on Cloudflare Stream. See [how long a link lasts](/docs/video-hosting/playback#url-expiry).
+- **Playback URL lifetime.** `DELIVERY_URL_EXPIRY`, six hours by default, and at most 24 hours on Cloudflare Stream. See [URL expiry](/docs/video-hosting/playback#url-expiry).
 - **API rate limit.** Cloudflare allows 1,200 API requests in five minutes per user, across all of that user's tokens, and then blocks every request for five minutes. Uploads, refreshes, deletions and the daily stored-minutes requests share this limit. Signing a playback URL makes no request, so playback is not affected.
-- **Deletions at Cloudflare.** Cloudflare sends no notification when a video is deleted in its dashboard. The asset stays `ready` and its URL stops playing. Delete videos through the Headless LMS API.
+- **Deletions at Cloudflare.** Cloudflare sends no webhook when a video is deleted in its dashboard. The asset stays `ready` and its URL stops playing. Delete videos through the Headless LMS API.
 
 ## Troubleshooting
 
@@ -278,8 +276,8 @@ Every organization that was not read gets a null `provider.storedSeconds` for th
 | `Cloudflare Stream refused its configuration: ...`      | An option failed the adapter's validation, such as the signing key.  |
 | `video host audit failed` in the log, and the API exits | Cloudflare rejected the account ID, the token or the signing key ID. |
 | The registered asset has `"host":"storage"`             | `VIDEO_HOST` is `storage`, or the variables did not reach the API.   |
-| `POST /api/assets` answers 400                          | Cloudflare refused the upload. The response carries its reason.      |
-| `POST /api/assets` answers 503                          | Cloudflare failed, timed out or is rate limiting. Retry later.       |
+| `POST /api/assets` returns `400`                        | Cloudflare refused the upload. The response carries its reason.      |
+| `POST /api/assets` returns `503`                        | Cloudflare failed, timed out or is rate limiting. Retry later.       |
 | `upload` rejects with `upload_unsupported`              | The frontend uses another provider's `/client` entry.                |
 
-Registration answers 400 when Cloudflare answers 413, or 429 without a `Retry-After` header. An account with no storage minutes left is one such case. On a 503, the API log has a `video upload not created` entry with the cause in `error`.
+`POST /api/assets` returns `400` when Cloudflare returns `413`, or `429` without a `Retry-After` header. An account with no storage minutes left is one such case. On `503`, the API log has a `video upload not created` entry with the cause in `error`.

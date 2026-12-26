@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import { createRelativeLink } from "fumadocs-ui/mdx";
 import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
-import { findNeighbour } from "fumadocs-core/page-tree";
+import { findNeighbour, type Root } from "fumadocs-core/page-tree";
 import { source } from "@/lib/source";
 import { openapi } from "@/lib/openapi";
 import { OpenAPIPage } from "@/components/api-page";
@@ -41,8 +41,17 @@ function trailFor(slug: string[] = []) {
   return trail;
 }
 
+function sectionTree(pageUrl: string): Root {
+  const tree = source.getPageTree();
+  const api = tree.children.find((node) => node.type === "folder" && node.root);
+  if (api?.type === "folder" && `${pageUrl}/`.startsWith("/docs/api/")) {
+    return { name: api.name, children: [...(api.index ? [api.index] : []), ...api.children] };
+  }
+  return { ...tree, children: tree.children.filter((node) => node !== api) };
+}
+
 function footerItems(pageUrl: string) {
-  const { previous, next } = findNeighbour(source.getPageTree(), pageUrl);
+  const { previous, next } = findNeighbour(sectionTree(pageUrl), pageUrl);
   const titled = (item: typeof next) =>
     item && {
       url: item.url,
@@ -67,7 +76,7 @@ export default async function Page(props: Props) {
         {...jsonLdProps(
           techArticle({
             title: page.data.metaTitle ?? page.data.title,
-            description: page.data.description,
+            description: page.data.metaDescription ?? page.data.description,
             url: page.url,
           }),
         )}
@@ -101,7 +110,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   return pageMetadata({
     title: page.data.metaTitle ?? page.data.title,
-    description: page.data.description ?? `${page.data.title}. ${siteConfig.name} documentation.`,
+    description:
+      page.data.metaDescription ??
+      page.data.description ??
+      `${page.data.title}. ${siteConfig.name} documentation.`,
     path: page.url,
     type: "article",
     markdown: `${page.url}.md`,

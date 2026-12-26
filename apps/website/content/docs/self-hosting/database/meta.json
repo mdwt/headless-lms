@@ -1,4 +1,4 @@
 {
   "title": "Database providers",
-  "pages": ["../neon", "../../adapters/pubsub/postgres"]
+  "pages": ["../neon"]
 }

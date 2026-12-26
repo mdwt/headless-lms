@@ -1,26 +1,12 @@
 ---
-title: MCP permissions
-navTitle: Permissions
-metaTitle: Headless LMS permissions for MCP connections and roles
-description: Every Headless LMS permission, the default roles that hold it, what the consent page selects by default and how each MCP call is authorized.
+title: Permissions
+metaTitle: Headless LMS permissions and default roles
+description: Every Headless LMS permission and the default roles that hold it, what the course and community permissions cover, and how each request is authorized.
 ---
 
-A permission is a resource and an action joined by a colon, such as `courses:read` or `communities:moderate`. Roles are sets of permissions, an API key has a role, and an OAuth connection to the [MCP server](/docs/mcp) carries permissions as its scopes. All three use the same list.
+A permission is a resource and an action joined by a colon, such as `courses:read` or `communities:moderate`. A role is a named set of permissions. A session has the permissions of the person's roles, an [API key](/docs/api-keys) has one role, and an OAuth client connected to the [MCP server](/docs/mcp) carries permissions as its scopes. All three use the same list.
 
-## Consent defaults
-
-The consent page lists the permissions that the client requested and the member holds. Every permission that ends in `:read` is selected, and every other permission is not. The `:delete` permissions are in a separate group under a warning.
-
-Some `:write` and `:moderate` permissions also remove things, and the consent page says so next to each of them:
-
-- Deleting a course's modules and activities.
-- Taking down a lesson comment.
-- Taking a file out of a download or an item out of a bundle.
-- Revoking an entitlement.
-- Deleting a space or a space link.
-- Taking down a post or a comment in a community.
-- Removing someone from a space.
-- Locking a chat.
+[`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the permissions of the caller, and [`GET /api/access/permissions/list`](/docs/api/access/listPermissions) returns every permission.
 
 ## Permissions and default roles
 
@@ -30,9 +16,9 @@ The table lists every permission and the default roles that hold it.
 
 An organization can rename its roles and change the permissions they hold, so its roles may differ from the table.
 
-The Member role holds no permissions. A member's connection is refused every tool call except the ones any member can make, such as removing their own post.
+The Member role holds no permissions. A member's request is refused wherever a permission is required and allowed for what any member can do, such as removing their own post.
 
-A permission applies to the organization or to one content type. A role given on the whole organization covers every item, and a role given on one course or community covers that item only. An Instructor of one course can call `update_course`, and the call succeeds only for that course.
+A permission applies to the organization or to one content type. A role given on the whole organization covers every item, and a role given on one course or community covers that item only. An Instructor of one course can update that course and no other.
 
 ## Course permissions
 
@@ -61,8 +47,23 @@ A community's member list is readable only by its members: the people an entitle
 
 ## Authorization
 
-An OAuth access token carries permissions as scopes. The member selects them on the consent page from the permissions they hold. An API key carries a role, chosen from the roles whose permissions its creator holds.
+A session holds the permissions of the person's roles. An API key carries a role, chosen from the roles whose permissions its creator holds. An OAuth access token carries permissions as scopes, which the member selects on the consent page from the permissions they hold.
 
-On every call, the connection holds its scopes, or its role's current permissions, limited to what the member holds at that moment. A change to the member's roles applies from the next call. No connection can transfer ownership, the owner's included.
+On every request, an API key holds its role's current permissions and an OAuth client its scopes, both limited to what the member holds at that moment. A change to the member's roles applies from the next request. No API key or OAuth client can transfer ownership, the owner's included.
 
-Each tool calls one query or one service method. The query's access rule, or the method, checks the connection's permissions on the item it acts on and refuses the call otherwise.
+Each REST route and each MCP tool calls one query or one service method. The query's access rule, or the method, checks the caller's permissions on the item it acts on. A REST request without the permission gets `403`, and an MCP tool call is refused with the reason.
+
+## MCP consent defaults
+
+When an OAuth client connects to the [MCP server](/docs/mcp#connect-a-client), the consent page lists the permissions that the client requested and the member holds. Every permission that ends in `:read` is selected, and every other permission is not. The `:delete` permissions are in a separate group under a warning.
+
+Some `:write` and `:moderate` permissions also remove things, and the consent page says so next to each of them:
+
+- Deleting a course's modules and activities.
+- Taking down a lesson comment.
+- Taking a file out of a download or an item out of a bundle.
+- Revoking an entitlement.
+- Deleting a space or a space link.
+- Taking down a post or a comment in a community.
+- Removing someone from a space.
+- Locking a chat.

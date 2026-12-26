@@ -4,13 +4,15 @@ metaTitle: Headless LMS adapters and how to write your own
 description: The adapter slots of createContainer, the packages for each, what an empty slot does, and how to implement a port yourself.
 ---
 
-An adapter implements one of the core's outbound ports for a specific provider: object storage, email, video, workflows, push or pub/sub. Your entry file passes adapters to `createContainer`, each in a named slot. To choose providers for a deployment of the repository's API through environment variables, see [Self-hosting Headless LMS](/docs/self-hosting).
+An adapter implements one of the core's outbound ports for one provider: object storage, email, video, workflows, push or pub/sub. A project's entry file wires the adapters it uses, each in a named slot. To select providers for the repository's API with environment variables, see [Self-hosting Headless LMS](/docs/self-hosting).
 
 ## Wire adapters
 
-`createContainer(config, { adapters })` builds the container once at startup. Every slot is optional, and an empty slot uses the default listed under [Defaults](#defaults).
+`createContainer(config, { adapters })` builds the container once at startup. Every slot is optional, and an empty slot behaves as listed under [Empty slots](#empty-slots).
 
-The example is a `src/main.ts` for a project made with `npm create headless-lms`, with eight slots filled and reduced to the wiring. The generated file also sets `pluginsDir` and exits when a startup step fails. `loadServerConfig` and `loadStorageConfig` are in the `src/config.ts` the scaffolder generates. The Resend key and the Web Push keys are read from environment variables whose names are your choice, because the adapters read none themselves. `apps/api/src/main.ts` in the repository is the same file with every adapter selected by environment variables.
+The example is the `src/main.ts` of a project made with `npm create headless-lms`, with eight slots filled. It shows the wiring only: the generated file also sets `pluginsDir` and exits when a startup step fails.
+
+`loadServerConfig` and `loadStorageConfig` are in the generated `src/config.ts`. The adapters read no environment variables themselves, so the names of the Resend and Web Push variables are your choice. `apps/api/src/main.ts` in the repository is the same file with every adapter selected by environment variables.
 
 ```bash
 pnpm add @headless-lms/adapter-email-resend @headless-lms/adapter-email-templates \
@@ -94,7 +96,7 @@ The `workflows`, `pubsub` and `eventBus` slots also accept a function that recei
 
 [Cloudflare R2](/docs/adapters/storage/r2) uses the Amazon S3 package.
 
-## Defaults
+## Empty slots
 
 | Slot                   | With the slot empty                                             |
 | ---------------------- | --------------------------------------------------------------- |
@@ -104,15 +106,15 @@ The `workflows`, `pubsub` and `eventBus` slots also accept a function that recei
 | `video`                | New videos go to object storage, through `StorageVideoHost`.    |
 | `videoHosts`           | No other host holds videos.                                     |
 | `workflows`            | In-process engine and timers, one attempt, lost on restart.     |
-| `push`                 | No provider is configured. Device registration answers `422`.   |
+| `push`                 | No provider is configured. Device registration returns `422`.   |
 | `pushSender`           | No push channel. Nothing is sent to registered devices.         |
-| `pubsub`               | No live chat. The chat stream answers `503`.                    |
+| `pubsub`               | No live chat. The chat stream returns `503`.                    |
 | `bodyParser`           | A post body is plain text. Mentions are read, images are not.   |
 | `notificationChannels` | In-app, plus email and push when those slots are filled.        |
 | `webhooks`             | HTTP POST, 10-second timeout, redirects not followed.           |
 | `eventBus`             | In-process bus fed by the outbox relay.                         |
 
-The `email`, `templates` and `storage` defaults log an error and throw `not implemented` or `no template renderer configured` when they are used. The API starts without them, and the first request that needs the missing adapter fails.
+The `email`, `templates` and `storage` defaults log an error and throw `not implemented` or `no template renderer configured` when they are used. The API starts without them, and the first request that needs the missing adapter fails. Invites and sign-in links need both email slots.
 
 The default webhook sender refuses URLs that resolve to a private address. See [Webhooks](/docs/webhooks).
 
@@ -130,7 +132,7 @@ Await `container.assets.auditVideoHosts()` before the server listens. It checks 
 
 Push takes two slots. `push` is a `PushConfig`, the credentials per provider under the keys `apns`, `fcm` and `webpush`. It is configuration and not a port. `pushSender` is the `PushSender` adapter that delivers to devices.
 
-The device endpoints read only `push`. A device registers when its provider has an entry in `push`, whether or not `pushSender` is set, and registration answers `422` for a provider without an entry. The `push` notification channel exists only when `push` has at least one provider and `pushSender` is set. With `push` alone, devices register and receive nothing. With `pushSender` alone, there is no channel and no device can register.
+The device endpoints read only `push`. A device registers when its provider has an entry in `push`, whether or not `pushSender` is set, and registration returns `422` for a provider without an entry. The `push` notification channel exists only when `push` has at least one provider and `pushSender` is set. With `push` alone, devices register and receive nothing. With `pushSender` alone, there is no channel and no device can register.
 
 Pass the same `PushConfig` to both, as the example does. See [Push notifications](/docs/adapters/push/platforms).
 
@@ -187,4 +189,4 @@ Pass the adapter in its slot, here `email: new ExampleEmailSender(process.env.EX
 
 A project made with `npm create headless-lms` wires one adapter: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot is empty, so the project runs with Postgres alone until you add adapters.
 
-The API in the repository, `apps/api`, fills these slots: Resend for email when `RESEND_API_KEY` is set, or a file sink when `EMAIL_SINK_DIR` is set, MinIO or S3 storage, the four video hosts, the React Email templates, Hatchet or Cloudflare Workflows, push, Postgres pub/sub and Markdown bodies.
+The API in the repository, `apps/api`, fills these slots: Resend for email when `RESEND_API_KEY` is set, or a file sink when `EMAIL_SINK_DIR` is set, MinIO or S3 storage, the four video host adapters, the React Email templates, Hatchet or Cloudflare Workflows, push, Postgres pub/sub and Markdown bodies.

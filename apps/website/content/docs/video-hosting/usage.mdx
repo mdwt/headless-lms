@@ -13,13 +13,13 @@ The two sets have different sources and don't reconcile. Usage comes from the AP
 
 The recurring job `assets.videos.reportUsage` runs daily at 14:00 UTC. It emits `asset.usage.reported` once per organization and host for the previous UTC day. A run that starts late, up to 12:00 UTC the next day, still reports the day it was due for.
 
-Every host tags a video with its organization id when the upload is created, which is how a provider's figures are attributed to an organization.
+Every host tags a video with its organization ID when the upload is created, which is how a provider's figures are attributed to an organization.
 
 ### Usage event payload
 
 | Field                       | Description                                         |
 | --------------------------- | --------------------------------------------------- |
-| `orgId`, `host`, `day`      | The organization, the host id and the UTC day.      |
+| `orgId`, `host`, `day`      | The organization, the host ID and the UTC day.      |
 | `videos`                    | The organization's `ready` videos on the host.      |
 | `storedSeconds`             | The summed duration of those videos.                |
 | `storedBytes`               | The summed size of those videos.                    |
@@ -99,7 +99,7 @@ The API derives these events from the [progress reports](/docs/api/progress/repo
 
 Sum `addedSeconds` for a running total. Don't add the `watchedSeconds` of `progress.video.started` to it. The rise from a member's first report goes out with the next `watched` or `finished` event.
 
-The sum over a member's events for a video in an activity equals the rise of the highest total above the total stored before their first report. No second is counted twice, also when a late flush is followed by the next one within seconds.
+The sum over a member's events for a video in an activity equals the rise of the highest total above the total stored before their first report. No second is counted twice, even when a late flush is followed by the next one within seconds.
 
 Each player counts its own total. Totals from two devices or tabs aren't added together. Only the highest counts, and a report with a lower total adds nothing.
 
@@ -107,8 +107,8 @@ Each player counts its own total. Totals from two devices or tabs aren't added t
 
 | Condition                                                            | Result                   |
 | -------------------------------------------------------------------- | ------------------------ |
-| More than 100 items in one progress report                           | 400                      |
-| An `asset` longer than 128 characters                                | 400                      |
+| More than 100 items in one progress report                           | `400`                    |
+| An `asset` longer than 128 characters                                | `400`                    |
 | `seconds`, `furthest`, `watched` or `duration` above 31,536,000      | Position saved, no event |
 | A report for a new video when the activity already tracks 100 videos | Position saved, no event |
 

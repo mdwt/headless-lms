@@ -10,7 +10,7 @@ export function PermissionMatrix() {
   const span = 2 + PARTIAL_ROLES.length;
 
   return (
-    <div className="not-prose my-6 overflow-x-auto rounded-[12px] ring-1 ring-line">
+    <div className="not-prose relative my-6 overflow-x-auto rounded-[12px] ring-1 ring-line">
       <table className="w-full min-w-[680px] table-fixed border-collapse text-left text-[13.5px] leading-[1.4]">
         <colgroup>
           <col className="w-[30%]" />

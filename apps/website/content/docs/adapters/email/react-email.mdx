@@ -4,7 +4,7 @@ metaTitle: Email templates in Headless LMS, built on React Email
 description: The email templates Headless LMS renders with React Email, their branding variables, the template context, and how to preview or replace them.
 ---
 
-`@headless-lms/adapter-email-templates` renders every email the API sends, with [React Email](https://react.email). A template produces the subject, the HTML body and the text body. Delivery is the job of the [email provider](/docs/self-hosting/email), and the two are independent.
+The email templates adapter renders every email the API sends with [React Email](https://react.email). A template produces the subject, the HTML body and the text body. Delivery is the job of the [email provider](/docs/self-hosting/email), and the two are independent.
 
 ## Environment variables
 
@@ -15,10 +15,12 @@ BRAND_NAME=Acme LMS
 ADMIN_APP_URL=https://admin.acme.com
 ```
 
-| Variable        | Description                                      | Default               |
-| --------------- | ------------------------------------------------ | --------------------- |
-| `BRAND_NAME`    | Brand name shown in every email.                 | `Headless LMS`        |
-| `ADMIN_APP_URL` | Origin that links to the admin app are built on. | First `CLIENT_ORIGIN` |
+| Variable        | Description                      | Default               |
+| --------------- | -------------------------------- | --------------------- |
+| `BRAND_NAME`    | Brand name shown in every email. | `Headless LMS`        |
+| `ADMIN_APP_URL` | The admin app's URL.             | First `CLIENT_ORIGIN` |
+
+Links to the admin app in an email are built on `ADMIN_APP_URL`.
 
 ## Templates
 
@@ -65,7 +67,7 @@ pnpm --filter @headless-lms/adapter-email-templates dev
 
 ## Use it in your own project
 
-A project made with `npm create headless-lms` starts without a template renderer, and every email fails to render until it has one. Install the package:
+A project made with `npm create headless-lms` starts without a template renderer, and every email fails to render until it has one. Install the package `@headless-lms/adapter-email-templates`:
 
 ```bash
 pnpm add @headless-lms/adapter-email-templates
@@ -126,4 +128,4 @@ A bundled template that links to an app the organization doesn't have fails to r
 
 The `templates` slot takes any implementation of the `TemplateRenderer` port from `@headless-lms/core/types`. It has one method, `render(id, ctx, params)`, which returns `{ subject, html, text }`.
 
-The set of templates is closed and typed. `EmailTemplateParams`, also from `@headless-lms/core/types`, maps every template id to its params, and a renderer has to handle each id. The bundled adapter fails to typecheck when one is missing.
+The set of templates is closed and typed. `EmailTemplateParams`, also from `@headless-lms/core/types`, maps every template ID to its params, and a renderer has to handle each ID. The bundled adapter fails to typecheck when one is missing.

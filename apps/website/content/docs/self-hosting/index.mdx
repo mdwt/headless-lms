@@ -9,29 +9,19 @@ A Headless LMS installation is the API and the services it uses: Postgres, file 
 
 ## Components
 
-| Component                                           | Required                      |
-| --------------------------------------------------- | ----------------------------- |
-| [API](/docs/self-hosting/server)                    | Yes                           |
-| [Database](/docs/self-hosting/database)             | Yes                           |
-| [File storage](/docs/self-hosting/media/files)      | Yes                           |
-| [Workflows](/docs/self-hosting/workflows)           | For the API in the repository |
-| [Email](/docs/self-hosting/email)                   | For invites and sign-in links |
-| [Video hosting](/docs/video-hosting)                | No                            |
-| [Push notifications](/docs/adapters/push/platforms) | No                            |
-| [Live chat](/docs/adapters/pubsub/postgres)         | No                            |
-| Admin and student apps                              | No                            |
+| Component                                           | Required                      | Providers                                                                                                                                                                                                                                |
+| --------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [API](/docs/self-hosting/server)                    | Yes                           | Any host that runs a long-running process on Node.js 22 or later.                                                                                                                                                                        |
+| [Database](/docs/self-hosting/database)             | Yes                           | Any Postgres, such as [Neon](/docs/self-hosting/neon). Postgres is the only supported database.                                                                                                                                          |
+| [File storage](/docs/self-hosting/media/files)      | Yes                           | [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) or [MinIO](/docs/adapters/storage/minio).                                                                                                             |
+| [Video hosting](/docs/video-hosting)                | No                            | The [storage host](/docs/video-hosting/storage), [Cloudflare Stream](/docs/video-hosting/cloudflare), [Mux](/docs/video-hosting/mux), [Bunny Stream](/docs/video-hosting/bunny) or [AWS MediaConvert](/docs/video-hosting/mediaconvert). |
+| [Workflow provider](/docs/self-hosting/workflows)   | In production                 | [Hatchet](/docs/adapters/workflows/hatchet) or [Cloudflare Workflows](/docs/adapters/workflows/cloudflare).                                                                                                                              |
+| [Email](/docs/self-hosting/email)                   | For invites and sign-in links | [Resend](/docs/adapters/email/resend) or [Amazon SES](/docs/adapters/email/ses).                                                                                                                                                         |
+| [Live chat](/docs/adapters/pubsub/postgres)         | No                            | Postgres `LISTEN`/`NOTIFY` on the installation's database, with no separate service.                                                                                                                                                     |
+| [Push notifications](/docs/adapters/push/platforms) | No                            | APNs, FCM and Web Push.                                                                                                                                                                                                                  |
+| Admin and student apps                              | No                            | The [Next.js apps in the repository](/docs/self-hosting/server#deploy-the-admin-and-student-apps), or [your own frontend](/docs/building-a-frontend).                                                                                    |
 
-The providers for each component:
-
-- **API:** any host that runs a long-running process on Node.js 22 or later.
-- **Database:** any Postgres, such as [Neon](/docs/self-hosting/neon). Postgres is the only supported database.
-- **File storage:** [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) or [MinIO](/docs/adapters/storage/minio).
-- **Workflows:** [Hatchet](/docs/adapters/workflows/hatchet) or [Cloudflare Workflows](/docs/adapters/workflows/cloudflare).
-- **Email:** [Resend](/docs/adapters/email/resend) or [Amazon SES](/docs/adapters/email/ses).
-- **Video hosting:** [file storage](/docs/video-hosting/storage), [Cloudflare Stream](/docs/video-hosting/cloudflare), [Mux](/docs/video-hosting/mux), [Bunny Stream](/docs/video-hosting/bunny) or [AWS MediaConvert](/docs/video-hosting/mediaconvert).
-- **Push notifications:** APNs, FCM and Web Push.
-- **Live chat:** Postgres `LISTEN`/`NOTIFY` on the installation's database, with no separate service.
-- **Admin and student apps:** the [Next.js apps in the repository](/docs/self-hosting/server#deploy-the-admin-and-student-apps), or [your own frontend](/docs/building-a-frontend).
+Without a workflow provider, your own project runs automations, deliveries and scheduled jobs in the API process, with no retries and no persistence across restarts. The API in the repository doesn't start without one. See [Without a provider](/docs/self-hosting/workflows#without-a-provider).
 
 ## Combining providers
 
@@ -39,46 +29,34 @@ Providers are independent of each other, with these exceptions:
 
 - AWS MediaConvert needs Amazon S3 as file storage.
 - Cloudflare Workflows calls the API from a Worker, so the API needs a public URL. Hatchet doesn't, because the API connects out to it.
-- Live chat needs a session connection to Postgres. When `DATABASE_URL` goes through a transaction-mode connection pooler, set `PUBSUB_DATABASE_URL` to a direct connection.
+- Live chat needs a session connection to Postgres, so a pooled `DATABASE_URL` needs `PUBSUB_DATABASE_URL` beside it. See [Database providers](/docs/self-hosting/database#environment-variables).
 - The API in the repository sends email through Resend. Amazon SES is connected in your own project's code.
 
-## Defaults
+## Your own project and the repository
 
-What runs without configuration depends on which API you deploy: your own project, made with `npm create headless-lms`, or the API in the repository (`apps/api`).
-
-| Component          | Your own project                         | The repository                           |
-| ------------------ | ---------------------------------------- | ---------------------------------------- |
-| File storage       | MinIO or S3-compatible, if chosen        | MinIO or Amazon S3                       |
-| Workflows          | In-process, one attempt, lost on restart | Hatchet or Cloudflare Workflows          |
-| Email              | Not connected, sends fail                | Resend, when `RESEND_API_KEY` is set     |
-| Video hosting      | File storage                             | File storage, or the configured host     |
-| Push notifications | Not connected                            | Per platform, when its variables are set |
-| Live chat          | Not connected, the stream returns `503`  | Postgres                                 |
-
-The API in the repository exits at startup without a configured workflow provider. In your own project you connect a provider by passing its adapter to `createContainer` in `src/main.ts`. [Adapters](/docs/adapters) shows how.
+You deploy one of two APIs: your own project, made with `npm create headless-lms`, or the API in the repository (`apps/api`). Your own project connects only the database and file storage, and you connect each further provider by passing its adapter to `createContainer` in `src/main.ts`. The API in the repository has every adapter built in and selects providers with environment variables. [Adapters](/docs/adapters#default-wiring) lists what each one runs without configuration.
 
 ## Example combinations
 
-| Setup          | Providers                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| Single machine | Postgres, MinIO and Hatchet in Docker. See [Local development](/docs/self-hosting/local).   |
-| Cloudflare     | R2, Stream and Workflows. See [Cloudflare](/docs/self-hosting/cloudflare).                  |
-| AWS            | S3, MediaConvert with CloudFront, and SES. See [AWS](/docs/self-hosting/aws).               |
-| Mixed          | Neon for Postgres, S3 for files, Mux for video, Hatchet for workflows and Resend for email. |
+| Setup          | Providers                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Single machine | Postgres, MinIO and Hatchet in Docker. See [Local development](/docs/self-hosting/local).              |
+| Cloudflare     | R2, Stream and Workflows. See [Cloudflare](/docs/self-hosting/cloudflare).                             |
+| AWS            | S3, MediaConvert with CloudFront, and SES. See [AWS](/docs/self-hosting/aws).                          |
+| Mixed          | Neon for Postgres, S3 for files, Mux for video, Hatchet as the workflow provider and Resend for email. |
 
 In the Cloudflare and AWS setups the API and Postgres run on a host of your choice.
 
 ## Setup order
 
-The database and the API come first. The other components can be added in any order.
+[Deploy the API](/docs/self-hosting/server) is the procedure for the API itself. The services in steps 1 to 4 come before it, because each produces environment variables the API needs. Create the database first. Steps 2 to 4 can be done in any order.
 
 1. Create a Postgres database. See [Database providers](/docs/self-hosting/database).
 2. Set up [file storage](/docs/self-hosting/media/files).
 3. Set up a [workflow provider](/docs/self-hosting/workflows).
 4. Set up an [email provider](/docs/self-hosting/email).
-5. [Deploy the API](/docs/self-hosting/server) with the environment variables from the steps above.
+5. [Deploy the API](/docs/self-hosting/server) with the environment variables from the steps above, behind a [reverse proxy](/docs/self-hosting/proxies).
 6. Give each organization a domain. See [Apps and domains](/docs/self-hosting/domains).
-7. Configure the [reverse proxy](/docs/self-hosting/proxies) in front of the API.
-8. Add a [video host](/docs/video-hosting) and [push notifications](/docs/adapters/push/platforms) when you need them.
+7. Add a [video host](/docs/video-hosting), [live chat](/docs/adapters/pubsub/postgres) and [push notifications](/docs/adapters/push/platforms) when you need them.
 
 [Environment variables](/docs/self-hosting/settings) is the reference for every variable. To run everything on one machine first, see [Local development](/docs/self-hosting/local).

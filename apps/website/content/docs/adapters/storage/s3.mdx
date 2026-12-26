@@ -6,7 +6,7 @@ description: Configure an Amazon S3 bucket as the file storage of Headless LMS, 
 
 The S3 storage adapter stores uploads in an Amazon S3 bucket that you create and control. It never creates the bucket or changes its access settings. S3 is also the file storage that [AWS MediaConvert](/docs/video-hosting/mediaconvert) requires.
 
-This page describes each setting. [AWS: S3, MediaConvert and CloudFront](/docs/self-hosting/aws) has the same setup as AWS CLI commands.
+[AWS: S3, MediaConvert and CloudFront](/docs/self-hosting/aws) has the same setup as AWS CLI commands.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ Attach this bucket policy, with your bucket's name:
 A new bucket has all four [Block Public Access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html) settings on. Turn off two of them for this bucket and leave the two ACL settings on:
 
 - `BlockPublicPolicy`. With it on, S3 rejects the policy.
-- `RestrictPublicBuckets`. With it on, S3 accepts the policy and still answers `403` to anonymous reads of `public/*`.
+- `RestrictPublicBuckets`. With it on, S3 accepts the policy and still returns `403` for anonymous reads of `public/*`.
 
 Block Public Access at the account level, and at the organization level when the account belongs to one, has to allow the same.
 
@@ -119,7 +119,7 @@ STORAGE_PUBLIC_URL=https://your-bucket.s3.eu-west-1.amazonaws.com
 With an IAM role attached to the instance or container, no credentials are needed. The adapter uses the default AWS credential chain. Otherwise create an access key for the IAM user and set both parts:
 
 ```bash title=".env"
-STORAGE_ACCESS_KEY=<access key id>
+STORAGE_ACCESS_KEY=<access key ID>
 STORAGE_SECRET_KEY=<secret access key>
 ```
 
@@ -129,30 +129,30 @@ With CloudFront:
 
 ```bash title=".env"
 STORAGE_CLOUDFRONT_URL=https://media.example.com
-STORAGE_CLOUDFRONT_KEY_PAIR_ID=<id of the public key>
+STORAGE_CLOUDFRONT_KEY_PAIR_ID=<ID of the public key>
 STORAGE_CLOUDFRONT_PRIVATE_KEY=<the private key>
 ```
 
-| Variable                         | Description                                                     | Default  |
-| -------------------------------- | --------------------------------------------------------------- | -------- |
-| `STORAGE_ADAPTER`                | Set to `s3`.                                                    | `minio`  |
-| `STORAGE_REGION`                 | The bucket's region.                                            | required |
-| `STORAGE_BUCKET`                 | The bucket's name. The bucket has to exist.                     | required |
-| `STORAGE_PUBLIC_URL`             | Origin that serves `public/*`, as a full URL.                   | none     |
-| `STORAGE_ACCESS_KEY`             | Access key id. Set both keys or neither.                        | none     |
-| `STORAGE_SECRET_KEY`             | Secret access key.                                              | none     |
-| `STORAGE_UPLOAD_EXPIRY`          | Lifetime of a presigned upload URL, in seconds. At least 1.     | `300`    |
-| `STORAGE_ENDPOINT`               | Full URL of an S3-compatible store. Unset for AWS.              | none     |
-| `STORAGE_FORCE_PATH_STYLE`       | `true` or `false`. For stores that take the bucket in the path. | none     |
-| `STORAGE_CLOUDFRONT_URL`         | The distribution's domain or alias, as a full URL.              | none     |
-| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | Id of the public key in the distribution's trusted key group.   | none     |
-| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | The private key as PEM, with line breaks or `\n`.               | none     |
+| Variable                         | Description                                                                             | Default  |
+| -------------------------------- | --------------------------------------------------------------------------------------- | -------- |
+| `STORAGE_ADAPTER`                | `minio` or `s3`. Any other value stops the API at startup.                              | `minio`  |
+| `STORAGE_REGION`                 | The bucket's region.                                                                    | required |
+| `STORAGE_BUCKET`                 | The bucket's name. The bucket has to exist.                                             | required |
+| `STORAGE_PUBLIC_URL`             | Full URL that serves `public/*`. Defaults to `STORAGE_CLOUDFRONT_URL` when that is set. | required |
+| `STORAGE_ACCESS_KEY`             | Access key ID. Set both keys, or neither for the AWS credential chain.                  | none     |
+| `STORAGE_SECRET_KEY`             | Secret access key.                                                                      | none     |
+| `STORAGE_UPLOAD_EXPIRY`          | Lifetime of a presigned upload URL, in seconds.                                         | `300`    |
+| `STORAGE_ENDPOINT`               | Full URL of an S3-compatible store. Unset for AWS.                                      | none     |
+| `STORAGE_FORCE_PATH_STYLE`       | `true` or `false`. For stores that take the bucket in the path.                         | none     |
+| `STORAGE_CLOUDFRONT_URL`         | The distribution's domain or alias, as a full URL.                                      | none     |
+| `STORAGE_CLOUDFRONT_KEY_PAIR_ID` | ID of the public key in the distribution's trusted key group.                           | none     |
+| `STORAGE_CLOUDFRONT_PRIVATE_KEY` | The private key as PEM, with line breaks or `\n`.                                       | none     |
 
-`STORAGE_PUBLIC_URL` is required unless the CloudFront variables are set. It then defaults to `STORAGE_CLOUDFRONT_URL`. For a bucket with the public policy above, it is the bucket's own URL.
+For a bucket with the public policy above, `STORAGE_PUBLIC_URL` is the bucket's own URL.
 
 Set all three CloudFront variables or none.
 
-`STORAGE_PUBLIC_URL`, `STORAGE_ENDPOINT` and `STORAGE_CLOUDFRONT_URL` have to be full `http` or `https` URLs.
+`STORAGE_PUBLIC_URL`, `STORAGE_ENDPOINT` and `STORAGE_CLOUDFRONT_URL` have to be full `http` or `https` URLs. `STORAGE_UPLOAD_EXPIRY` has to be an integer of at least 1.
 
 Values are trimmed, and an empty value counts as unset. `STORAGE_PORT` and `STORAGE_USE_SSL` are not read with `STORAGE_ADAPTER=s3`.
 
@@ -299,8 +299,8 @@ Without `accessKeyId` and `secretAccessKey` in the configuration, the adapter us
 
 The `STORAGE_*` values in the project's `.env` depend on the file storage option chosen when the project was created:
 
-- **Bundled MinIO**: the values of the MinIO container. Change them to those of your bucket and remove `STORAGE_ENDPOINT`. Remove both keys as well to use the default AWS credential chain.
-- **Existing S3-compatible storage**: the values entered, with only a host name in `STORAGE_ENDPOINT`. Remove that line for AWS. For another store, change it to a full URL. See [S3-compatible stores](#s3-compatible-stores).
+- **Bundled MinIO via docker-compose (recommended)**: the values of the MinIO container. Change them to those of your bucket and remove `STORAGE_ENDPOINT`. Remove both keys as well to use the default AWS credential chain.
+- **Existing S3-compatible storage**: the values entered, with only a hostname in `STORAGE_ENDPOINT`. Remove that line for AWS. For another store, change it to a full URL. See [S3-compatible stores](#s3-compatible-stores).
 - **Skip for now**: none. Add the ones you need.
 
 None of the three options writes `STORAGE_PUBLIC_URL`. The loader requires it unless the CloudFront variables are set.
@@ -309,25 +309,25 @@ None of the three options writes `STORAGE_PUBLIC_URL`. The loader requires it un
 
 The adapter works with other stores that implement the S3 API. Set `STORAGE_ENDPOINT` to the store's full URL, with the port when it isn't the default, and set the other variables as described above.
 
-For a store that takes the bucket name in the path and not in the host name, also set `STORAGE_FORCE_PATH_STYLE=true`. Without it the API starts and uploads fail.
+For a store that takes the bucket name in the path and not in the hostname, also set `STORAGE_FORCE_PATH_STYLE=true`. Without it the API starts and uploads fail.
 
 Cloudflare R2 doesn't need `STORAGE_FORCE_PATH_STYLE`. See [Cloudflare R2](/docs/adapters/storage/r2).
 
 ## Limits
 
-A single upload can be at most 5 GiB. Each file is sent in one `PUT` request, and that is the most S3 accepts in one. The API doesn't check the size beforehand, so S3 rejects a larger upload.
+A single upload can be at most 5 GiB. Each file is sent in one `PUT` request, and that is the most S3 accepts in one. The API doesn't check the size beforehand, so S3 rejects a larger upload. An upload can't be resumed: after a dropped connection it starts again from the beginning.
 
 The adapter aborts `HeadObject`, `ListObjectsV2` and `DeleteObject` calls after 10 seconds, including the AWS SDK's retries. Each page of a listing has its own 10 seconds. The error is `S3 did not answer in 10 s: <operation>`, where the operation is `stat`, `list` or `remove`. Copying an object has no such timeout.
 
 ## Troubleshooting
 
-| Symptom                                                        | Cause                                                                         |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `incomplete S3 storage configuration: set STORAGE_REGION, ...` | A required variable is missing. The error lists each one.                     |
-| `incomplete S3 storage credentials: ...`                       | Only one of `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` is set.             |
-| `invalid STORAGE_ENDPOINT (the S3 adapter takes a full URL...` | `STORAGE_ENDPOINT` is a host name, such as the `localhost` of `.env.example`. |
-| `incomplete CloudFront configuration: set ...`                 | Only some of the three CloudFront variables are set.                          |
-| `invalid STORAGE_CLOUDFRONT_PRIVATE_KEY ...`                   | The key isn't RSA 2048 or ECDSA P-256, or isn't a PEM.                        |
-| `403` on a `public/*` URL                                      | `RestrictPublicBuckets` is on, or account-level Block Public Access.          |
-| A browser upload fails with a CORS error                       | The app's origin isn't in the bucket's CORS configuration.                    |
-| `S3 did not answer in 10 s: <operation>`                       | The API can't reach S3, or S3 was slow. See [Limits](#limits).                |
+| Symptom                                                        | Cause                                                                        |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `incomplete S3 storage configuration: set STORAGE_REGION, ...` | A required variable is missing. The error lists each one.                    |
+| `incomplete S3 storage credentials: ...`                       | Only one of `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` is set.            |
+| `invalid STORAGE_ENDPOINT (the S3 adapter takes a full URL...` | `STORAGE_ENDPOINT` is a hostname, such as the `localhost` of `.env.example`. |
+| `incomplete CloudFront configuration: set ...`                 | Only some of the three CloudFront variables are set.                         |
+| `invalid STORAGE_CLOUDFRONT_PRIVATE_KEY ...`                   | The key isn't RSA 2048 or ECDSA P-256, or isn't a PEM.                       |
+| `403` on a `public/*` URL                                      | `RestrictPublicBuckets` is on, or account-level Block Public Access.         |
+| A browser upload fails with a CORS error                       | The app's origin isn't in the bucket's CORS configuration.                   |
+| `S3 did not answer in 10 s: <operation>`                       | The API can't reach S3, or S3 was slow. See [Limits](#limits).               |

@@ -11,6 +11,7 @@ export const docs = defineDocs({
   docs: {
     schema: frontmatterSchema.extend({
       metaTitle: z.string().optional(),
+      metaDescription: z.string().optional(),
       navTitle: z.string().optional(),
     }),
   },

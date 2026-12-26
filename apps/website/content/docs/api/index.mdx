@@ -9,30 +9,30 @@ description: "Reference for every endpoint of the Headless LMS REST API, grouped
 
 Every endpoint of the Headless LMS API, grouped by resource. Each operation lists its parameters, request body, responses and the permission it requires.
 
-[API and SDK](/docs/api-reference) covers the base URL, authentication, pagination, errors and the TypeScript SDK. The OpenAPI spec this reference is generated from is at [headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json).
+[API conventions](/docs/api-reference) covers the base URL, authentication, pagination, errors and the TypeScript SDK. The OpenAPI spec this reference is generated from is at [headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json).
 
-## Areas
+## Resources
 
 <Cards>
-  <Card href="/docs/api/organizations" title="Organizations" description="Endpoints to create an organization, read and update the organization of the request, and transfer its ownership." />
-  <Card href="/docs/api/roles" title="Roles" description="Endpoints to list an organization's roles, create and delete roles, change the permissions each holds, and reset a default role." />
-  <Card href="/docs/api/people" title="People" description="Endpoints to list and remove the people of an organization, manage invites, and assign roles on the organization or on a content item." />
-  <Card href="/docs/api/notifications" title="Notifications" description="Endpoints for a member's notifications, notification settings and push devices, and the notification categories of an organization or community." />
-  <Card href="/docs/api/apps" title="Apps" description="Endpoints to manage an organization's apps and their domains, and to look up the organization and app of the domain a request comes from." />
-  <Card href="/docs/api/installation" title="Installation" description="The public endpoint that returns how an installation is configured, such as whether sign-up is disabled, before anyone signs in." />
-  <Card href="/docs/api/content" title="Content" description="Endpoints for courses with their modules and activities, downloads with their files, and bundles, including listing, ordering and deleting." />
-  <Card href="/docs/api/communities" title="Communities" description="Endpoints for communities and their spaces, topics, links, members, invites and join requests, plus flags and community analytics." />
-  <Card href="/docs/api/events" title="Events" description="Endpoints to create, update, cancel and delete events, manage their files, list attendees, read analytics and export a calendar file." />
-  <Card href="/docs/api/profile" title="Profile" description="Endpoints to read and update the caller's own member profile, with display name, headline, bio and photo." />
-  <Card href="/docs/api/progress" title="Progress" description="Endpoints to report a member's progress in a course and to read progress per member, per person and per course, with course analytics." />
-  <Card href="/docs/api/discussion" title="Discussion" description="Endpoints for comments on course activities, comment reactions and flags, and the moderation of comments on activities and posts." />
-  <Card href="/docs/api/posts" title="Posts" description="Endpoints to create, schedule, publish, pin and moderate posts in a community's spaces, with comments, reactions, bookmarks and flags." />
-  <Card href="/docs/api/entitlements" title="Entitlements" description="Endpoints to grant and revoke entitlements to courses, downloads, communities, events and bundles, and to list who holds them." />
-  <Card href="/docs/api/automations" title="Automations" description="Endpoints for workflows and webhooks that run on events, the triggers and actions they can use, and their run and delivery history." />
+  <Card href="/docs/api/content" title="Content" description="Courses with their modules and activities, downloads with their files, and bundles, including listing, ordering and deleting." />
+  <Card href="/docs/api/entitlements" title="Entitlements" description="Grant and revoke entitlements to courses, downloads, communities, events and bundles, and list who holds them." />
+  <Card href="/docs/api/people" title="People" description="List and remove the people of an organization, manage invites, and assign roles on the organization or on a content item." />
+  <Card href="/docs/api/roles" title="Roles" description="List an organization's roles, create and delete roles, change the permissions each holds, and reset a default role." />
+  <Card href="/docs/api/access" title="Access" description="The caller's own permissions, the list of all permissions, API keys, and the OAuth clients connected to the MCP server." />
+  <Card href="/docs/api/organizations" title="Organizations" description="Create an organization, read and update the organization of the request, and transfer its ownership." />
+  <Card href="/docs/api/apps" title="Apps" description="Manage an organization's apps and their domains, and look up the organization and app of the domain a request comes from." />
+  <Card href="/docs/api/progress" title="Progress" description="Report a member's progress in a course and read progress per member, per person and per course, with course analytics." />
+  <Card href="/docs/api/communities" title="Communities" description="Communities and their spaces, topics, links, members, invites and join requests, plus flags and community analytics." />
+  <Card href="/docs/api/posts" title="Posts" description="Create, schedule, publish, pin and moderate posts in a community's spaces, with comments, reactions, bookmarks and flags." />
+  <Card href="/docs/api/discussion" title="Discussion" description="Comments on course activities, comment reactions and flags, and the moderation of comments on activities and posts." />
+  <Card href="/docs/api/events" title="Events" description="Create, update, cancel and delete events, manage their files, list attendees, read analytics and export a calendar file." />
+  <Card href="/docs/api/chats" title="Chats" description="Direct and group chats in a community, covering messages, reactions, read state, blocks, moderation and the event stream." />
+  <Card href="/docs/api/notifications" title="Notifications" description="A member's notifications, notification settings and push devices, and the notification categories of an organization or community." />
+  <Card href="/docs/api/assets" title="Assets" description="Upload files to an organization's media library, list and read assets, list where an asset is used, and delete it." />
+  <Card href="/docs/api/automations" title="Automations" description="Automations and webhooks that run on events, the triggers and actions they can use, and their run and delivery history." />
+  <Card href="/docs/api/integrations" title="Integrations" description="List the integrations an installation has, connect and configure them for an organization, and invoke their actions." />
+  <Card href="/docs/api/profile" title="Profile" description="Read and update the caller's own member profile, with display name, headline, bio and photo." />
   <Card href="/docs/api/reporting" title="Reporting" description="The overview endpoint, with organization-wide counts of courses, people with access, expiring entitlements and upcoming events." />
-  <Card href="/docs/api/assets" title="Assets" description="Endpoints to upload files to an organization's media library, list and read assets, list where an asset is used, and delete it." />
-  <Card href="/docs/api/integrations" title="Integrations" description="Endpoints to list the integrations an installation has, connect and configure them for an organization, and invoke their actions." />
-  <Card href="/docs/api/access" title="Access" description="Endpoints for the caller's own permissions, the list of all permissions, API keys, and the apps connected through OAuth." />
-  <Card href="/docs/api/chats" title="Chats" description="Endpoints for direct and group chats in a community, covering messages, reactions, read state, blocks, moderation and the event stream." />
-  <Card href="/docs/api/platform" title="Platform" description="Endpoints that create organizations and their API keys with the platform key, for a product that gives each customer an organization." />
+  <Card href="/docs/api/platform" title="Platform" description="Create organizations and their API keys with the platform key, for a product that gives each customer an organization." />
+  <Card href="/docs/api/installation" title="Installation" description="The public endpoint that returns how an installation is configured, such as whether sign-up is disabled, before anyone signs in." />
 </Cards>

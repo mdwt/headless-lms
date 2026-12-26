@@ -1,10 +1,10 @@
 ---
 title: MinIO
 metaTitle: MinIO file storage for Headless LMS
-description: Run MinIO as the file storage of Headless LMS in development or on your own servers, with its environment variables and bucket policy behaviour.
+description: Run MinIO as the file storage of Headless LMS in development or on your own servers, with its environment variables and bucket policy behavior.
 ---
 
-MinIO is the default file storage of the API in the repository and of a project made with `npm create headless-lms`. The development setup runs it in Docker, and the adapter creates the bucket and its policy.
+The MinIO adapter stores uploads on a MinIO server and creates the bucket and its policy itself. MinIO is the default file storage of the API in the repository and of a project made with `npm create headless-lms`, and the development setup runs it in Docker.
 
 The [MinIO repository](https://github.com/minio/minio) was archived in April 2026. The free version gets no more updates or security fixes. [Amazon S3](/docs/adapters/storage/s3) and [Cloudflare R2](/docs/adapters/storage/r2) are the maintained alternatives for production.
 
@@ -21,9 +21,9 @@ In the repository, MinIO is part of the Docker Compose file that also starts Pos
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-The S3 API listens on port `8006` and the MinIO console on `http://localhost:8007`. The user name and the password are both `minioadmin`. [Local development](/docs/self-hosting/local) covers the rest of the local setup.
+The S3 API listens on port `8006` and the MinIO console on `http://localhost:8007`. The username and the password are both `minioadmin`. [Local development](/docs/self-hosting/local) covers the rest of the local setup.
 
-`npm create headless-lms` offers **Bundled MinIO** as a file storage option. It writes a `docker-compose.yml` with MinIO on the same two ports into the project, and `docker compose up -d` in the project directory starts it.
+`npm create headless-lms` offers **Bundled MinIO via docker-compose (recommended)** as a file storage option. It writes a `docker-compose.yml` with MinIO on the same two ports into the project, and `docker compose up -d` in the project directory starts it.
 
 ## Environment variables
 
@@ -39,17 +39,18 @@ STORAGE_BUCKET=headless-lms
 STORAGE_REGION=us-east-1
 ```
 
-| Variable                | Description                                     | Default        |
-| ----------------------- | ----------------------------------------------- | -------------- |
-| `STORAGE_ENDPOINT`      | Host name only, without a scheme.               | `localhost`    |
-| `STORAGE_PORT`          | Port of the S3 API.                             | `8006`         |
-| `STORAGE_USE_SSL`       | `true` to connect over HTTPS.                   | `false`        |
-| `STORAGE_ACCESS_KEY`    | Access key.                                     | `minioadmin`   |
-| `STORAGE_SECRET_KEY`    | Secret key.                                     | `minioadmin`   |
-| `STORAGE_REGION`        | Region.                                         | `us-east-1`    |
-| `STORAGE_BUCKET`        | Bucket name. Created when it doesn't exist.     | `headless-lms` |
-| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds. | `300`          |
-| `STORAGE_PUBLIC_URL`    | Origin that serves `public/*`.                  | The bucket URL |
+| Variable                | Description                                                | Default        |
+| ----------------------- | ---------------------------------------------------------- | -------------- |
+| `STORAGE_ADAPTER`       | `minio` or `s3`. Any other value stops the API at startup. | `minio`        |
+| `STORAGE_ENDPOINT`      | Hostname of the MinIO server, without a scheme.            | `localhost`    |
+| `STORAGE_PORT`          | Port of the S3 API.                                        | `8006`         |
+| `STORAGE_USE_SSL`       | `true` to connect over HTTPS.                              | `false`        |
+| `STORAGE_ACCESS_KEY`    | Access key.                                                | `minioadmin`   |
+| `STORAGE_SECRET_KEY`    | Secret key.                                                | `minioadmin`   |
+| `STORAGE_REGION`        | Region.                                                    | `us-east-1`    |
+| `STORAGE_BUCKET`        | Bucket name. Created when it doesn't exist.                | `headless-lms` |
+| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.            | `300`          |
+| `STORAGE_PUBLIC_URL`    | Origin that serves `public/*`.                             | The bucket URL |
 
 The default of `STORAGE_PUBLIC_URL` is `http://<endpoint>:<port>/<bucket>`, or `https` when `STORAGE_USE_SSL` is `true`. Set it when the public files are served from another origin, such as a CDN in front of MinIO.
 
@@ -94,3 +95,11 @@ The adapter works with another S3-compatible store when that store supports buck
 For Amazon S3, use the [Amazon S3](/docs/adapters/storage/s3) adapter, which leaves the bucket policy unchanged. A store without bucket policies, such as Cloudflare R2, needs that adapter too. See [Cloudflare R2](/docs/adapters/storage/r2).
 
 For a store that doesn't implement the S3 API, implement the `ObjectStorage` port from `@headless-lms/core/types` (`presignUpload`, `presignDownload`, `stat`, `list`, `copy`, `publish`, `publicUrl`, `remove` and `uploadExpirySeconds`) and pass it in the `storage` slot. See [Adapters](/docs/adapters).
+
+## Troubleshooting
+
+| Symptom                                        | Cause                                                                               |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A browser can't upload or open a file          | `STORAGE_ENDPOINT` and `STORAGE_PORT` aren't reachable from the browser.            |
+| Every file operation fails in your own project | `STORAGE_ENDPOINT` is unset, so the project has no storage adapter.                 |
+| A bucket policy you set is gone                | The adapter replaced it. See [Bucket and bucket policy](#bucket-and-bucket-policy). |

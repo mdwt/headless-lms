@@ -2,7 +2,7 @@
 title: Video uploads
 navTitle: Uploads
 metaTitle: Video uploads in Headless LMS
-description: The upload flow for course videos, the upload ticket and its three protocols, the client packages, upload errors, and retry behaviour.
+description: The upload flow for library videos, the upload ticket and its three protocols, the client packages, upload errors, and retry behavior.
 ---
 
 A client uploads a video straight to the active [video host](/docs/video-hosting) or to file storage. The bytes never pass through the API. The API registers the upload, returns an upload ticket that says where and how to send the file, and tracks the video until it can be played.
@@ -10,34 +10,34 @@ A client uploads a video straight to the active [video host](/docs/video-hosting
 ## Requirements
 
 - A client that calls the API. See [Building a frontend](/docs/building-a-frontend).
-- The id of the installation's active video host, because the upload code comes from that provider's package. See [Active host](/docs/video-hosting/changing-provider#active-host).
+- The ID of the installation's active video host, because the upload code comes from that provider's package. See [Active host](/docs/video-hosting/changing-provider#active-host).
 
 ## Upload flow
 
-1. Register the file with [`POST /api/assets`](/docs/api/assets/requestUpload). Send `filename`, `contentType` and `size` in bytes. `size` is required for a library video, and the request returns 400 when it is missing or 0.
-2. The API asks the video host for an upload, inserts the asset as `pending`, emits `asset.created` and returns the upload ticket. When the host refuses the file, the request returns 400 with the host's reason. When the host can't be reached, it returns 503. Neither case registers an asset.
+1. Register the file with [`POST /api/assets`](/docs/api/assets/requestUpload). Send `filename`, `contentType` and `size` in bytes. `size` is required for a library video, and the request returns `400` when it is missing or 0.
+2. The API asks the video host for an upload, inserts the asset as `pending`, emits `asset.created` and returns the upload ticket. When the host refuses the file, the request returns `400` with the host's reason. When the host can't be reached, it returns `503`. Neither case registers an asset.
 3. Send the bytes to the ticket's `uploadUrl` with the ticket's `protocol`.
-4. Call [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). The API asks the host what it holds and returns the asset.
-5. The asset is `processing` while the provider encodes. The [refresh job](/docs/video-hosting/processing#refresh-job) and the provider's [notifications](/docs/video-hosting/processing#notifications) advance it from here, so the client can disconnect.
+4. Call [`POST /api/assets/{assetId}/confirm`](/docs/api/assets/confirmAsset). The API asks the host what it holds and returns the asset.
+5. The asset is `processing` while the provider encodes. The [refresh job](/docs/video-hosting/processing#refresh-job) and the [provider's webhooks](/docs/video-hosting/processing#provider-webhooks) advance it from here, so the client can disconnect.
 6. The asset becomes `ready` and the API emits `asset.ready`.
 
 The storage host doesn't encode, so its videos go from `pending` to `ready` on confirm.
 
-An activity accepts the id of a `processing` video in `assetIds`, and the lesson plays it once it is `ready` without a second save. See [Videos in lessons](/docs/video-hosting/processing#videos-in-lessons). Downloads, events and thumbnails accept only `ready` files.
+An activity accepts the ID of a `processing` video in `assetIds`, and the lesson plays it once it is `ready` without a second save. See [Videos in lessons](/docs/video-hosting/processing#videos-in-lessons). Downloads, events and thumbnails accept only `ready` files.
 
 ### Status polling
 
 After confirm, poll until `status` is `ready` or `failed`.
 
-| Status       | Request                                                 |
-| ------------ | ------------------------------------------------------- |
-| `pending`    | `POST /api/assets/:assetId/confirm` again               |
-| `processing` | [`GET /api/assets/:assetId`](/docs/api/assets/getAsset) |
-| `failed`     | Stop, and show the asset's `failureReason`              |
+| Status       | Request                                                  |
+| ------------ | -------------------------------------------------------- |
+| `pending`    | `POST /api/assets/{assetId}/confirm` again               |
+| `processing` | [`GET /api/assets/{assetId}`](/docs/api/assets/getAsset) |
+| `failed`     | Stop, and show the asset's `failureReason`               |
 
-Confirm queries the provider on every call while the asset is `pending` or `processing`. `GET /api/assets/:assetId` never does, and the refresh job checks a `pending` video only every 15 minutes, so a `pending` video needs confirm to advance promptly. The admin app polls after 5 seconds, then 10, then every 15.
+Confirm queries the provider on every call while the asset is `pending` or `processing`. `GET /api/assets/{assetId}` never does, and the refresh job checks a `pending` video only every 15 minutes, so a `pending` video needs confirm to advance promptly. The admin app polls after 5 seconds, then 10, then every 15.
 
-If the provider can't be reached during confirm, the API logs `video not refreshed` and returns the asset unchanged, because the refresh job asks again. The storage host is the exception. The refresh job never queries it, so its error is the response to the confirm request.
+If the provider can't be reached during confirm, the API logs `video not refreshed` and returns the asset unchanged, because the refresh job asks again. The storage host is the exception. The refresh job never queries it, so the confirm request returns its error.
 
 ## Where uploads are stored
 
@@ -87,10 +87,10 @@ The request has to start before the presigned URL expires. That is 300 seconds a
 
 Send the file in order as PUT requests of `chunkSize` bytes, each with `Content-Range: bytes <first>-<last>/<total>`. The last chunk is the remainder.
 
-- A 200 or 201 completes the upload.
-- A 308 means the upload is incomplete. Continue from the byte after the `Range` header of the response. When the response has no readable `Range`, continue from the end of the chunk you sent. A browser may not expose that header, and Mux's own client treats the chunk as stored in that case.
-- A 308 that doesn't advance the upload counts as a failed attempt.
-- After a failed chunk, send an empty PUT with `Content-Range: bytes */<total>`. Continue from the byte after the `Range` of the 308 response, or from the first byte when it has none.
+- `200` or `201` completes the upload.
+- `308` means the upload is incomplete. Continue from the byte after the `Range` header of the response. When the response has no readable `Range`, continue from the end of the chunk you sent. A browser may not expose that header, and Mux's own client treats the chunk as stored in that case.
+- `308` that doesn't advance the upload counts as a failed attempt.
+- After a failed chunk, send an empty PUT with `Content-Range: bytes */<total>`. Continue from the byte after the `Range` of the `308` response, or from the first byte when it has none.
 
 ### tus
 
@@ -113,9 +113,9 @@ Each provider package has two entry points: `/server` is the video host for the 
 
 `upload(file, ticket, options)` takes the response of `POST /api/assets` as the SDK returns it. Images, documents, `asFile` videos and videos for a download or an event get a `put` ticket whatever the provider, so send a `put` ticket with your own PUT request and pass every other ticket to `upload`.
 
-This example is for Cloudflare Stream and a browser in which [`configureSdk`](/docs/api-reference#install-the-sdk) has been called. It registers the file, uploads it, confirms it and polls until the video is `ready` or `failed`.
+This example is for Cloudflare Stream and a browser in which [`configureSdk`](/docs/api-reference#typescript-sdk) has been called. It registers the file, uploads it, confirms it and polls until the video is `ready` or `failed`.
 
-```sh
+```bash
 pnpm add @headless-lms/sdk @headless-lms/adapter-video-cloudflare
 ```
 
@@ -172,13 +172,13 @@ A frontend is built against one provider's package. No code selects a provider a
 
 `upload` rejects with an `UploadError`: an `Error` with a `code` and, when the provider refused the upload, a `status`. Every package uses the same codes.
 
-| `code`               | Cause                                               | Recovery                       |
-| -------------------- | --------------------------------------------------- | ------------------------------ |
-| `upload_refused`     | The provider responded with a status of 400 or more | Upload again with a new ticket |
-| `upload_interrupted` | No usable response from the provider                | Upload again with a new ticket |
-| `upload_unsupported` | The ticket is for another provider's package        | None. Nothing was sent         |
+| `code`               | Cause                                                 | Recovery                       |
+| -------------------- | ----------------------------------------------------- | ------------------------------ |
+| `upload_refused`     | The provider responded with a status of `400` or more | Upload again with a new ticket |
+| `upload_interrupted` | No usable response from the provider                  | Upload again with a new ticket |
+| `upload_unsupported` | The ticket is for another provider's package          | None. Nothing was sent         |
 
-`upload_refused` carries the provider's status in `status`. A 413 means the file is too large.
+`upload_refused` carries the provider's status in `status`. `413` means the file is too large.
 
 `upload_interrupted` covers a request that failed after its retries, responses that stopped advancing the upload, and a response the client couldn't read.
 
@@ -202,11 +202,7 @@ try {
 
 `signal.throwIfAborted()` rethrows a cancel as a cancel and not as a failure. Branch on `code`, not on `message`. The `message` never contains the upload URL and is safe to show or log.
 
-<Callout type="warn">
-  The error's `cause` is the browser's or the library's own error or the provider's response, and it
-  can contain the signed upload URL. Don't send it to an error tracker, and don't log the whole
-  error object, because a browser console prints `cause` too.
-</Callout>
+The error's `cause` is the browser's or the library's own error or the provider's response, and it can contain the signed upload URL. Don't send it to an error tracker, and don't log the whole error object, because a browser console prints `cause` too.
 
 ## Retries and resuming
 
@@ -222,18 +218,18 @@ The page has to stay open, because no upload state is persisted. The ticket's `e
 
 A request that fails without a response while the browser is online is retried. So is a response with one of these statuses:
 
-| Provider                        | Retried statuses | Delays between attempts |
-| ------------------------------- | ---------------- | ----------------------- |
-| Cloudflare Stream, Bunny Stream | 409, 423, 5xx    | 0, 1, 3, 5, 10 seconds  |
-| Mux                             | 408, 429, 5xx    | 0, 1, 3, 5 seconds      |
+| Provider                        | Retried statuses    | Delays between attempts |
+| ------------------------------- | ------------------- | ----------------------- |
+| Cloudflare Stream, Bunny Stream | `409`, `423`, `5xx` | 0, 1, 3, 5, 10 seconds  |
+| Mux                             | `408`, `429`, `5xx` | 0, 1, 3, 5 seconds      |
 
-Any other status of 400 or more rejects immediately. When the retries are used up, `upload` rejects with `upload_refused` if the provider's last response had a status of 400 or more, and with `upload_interrupted` otherwise.
+Any other status of `400` or more rejects immediately. When the retries are used up, `upload` rejects with `upload_refused` if the provider's last response had a status of `400` or more, and with `upload_interrupted` otherwise.
 
 `upload` sets no request timeout. A stalled request stays open until the browser completes or fails it, and the upload then continues from the byte the provider holds.
 
 ### Mux
 
-A browser isn't always shown the `Range` header that reports how much Mux holds. In that case a chunk that got a 308 counts as stored and the upload continues from the end of that chunk, and an upload that resumes after a failed request starts again from the first byte. See [Mux limits](/docs/video-hosting/mux#limits).
+A browser isn't always shown the `Range` header that reports how much Mux holds. In that case a chunk that got `308` counts as stored and the upload continues from the end of that chunk, and an upload that resumes after a failed request starts again from the first byte. See [Mux limits](/docs/video-hosting/mux#limits).
 
 ## Admin app
 
@@ -241,7 +237,7 @@ The admin app in the repository is built for Cloudflare Stream. It sends a `put`
 
 It doesn't upload to Mux or Bunny Stream. Its `upload` rejects their tickets with `upload_unsupported` before it sends a byte, and the app then deletes the asset it registered. A fork that uploads to one of them replaces `@headless-lms/adapter-video-cloudflare` with that provider's package in `apps/admin`: in `package.json`, in `transpilePackages` in `next.config.ts`, and in `src/app/(dashboard)/media/upload-to-storage.ts` and its test.
 
-Its upload behaviour, as a reference for your own frontend:
+Its upload behavior is a reference for your own frontend:
 
 - An upload started in the media library continues while the user navigates within the admin app, and its row stays visible. The browser asks for confirmation before the tab closes or reloads during an upload.
 - The row of a resumable upload shows that it continues when the connection returns.

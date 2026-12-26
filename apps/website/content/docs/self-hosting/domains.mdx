@@ -22,7 +22,7 @@ The domain is the origin the frontend is served at, with its scheme: `https://le
 
 ### Domain format
 
-A domain is an origin: scheme, host name and optional port. A value with a path, a query, a username or password, a wildcard or a trailing dot is refused with `400`.
+A domain is an origin: scheme, hostname and optional port. A value with a path, a query, a username or password, a wildcard or a trailing dot is refused with `400`.
 
 The installation's own origins can't be an app's domain. That covers the admin app's URL, the API's URL and every origin in `CLIENT_ORIGIN`, with either `http` or `https`. The API refuses them with `409`. It also returns `409` when another app, in any organization, has the domain.
 
@@ -46,17 +46,17 @@ The frontend has to forward every request under `/api` to the API. Browser code 
 
 The student app forwards `/api` itself. One deployment serves the course domain of every organization, without configuration per organization. Point each domain at the same deployment.
 
-| Variable  | Description                                    | Default                 |
-| --------- | ---------------------------------------------- | ----------------------- |
-| `API_URL` | URL the student app's server calls the API at. | `http://localhost:8000` |
+| Variable  | Description                             | Default                 |
+| --------- | --------------------------------------- | ----------------------- |
+| `API_URL` | The API's URL for server-side requests. | `http://localhost:8000` |
 
-For each request the student app looks up the app of the visitor's domain with [`GET /api/app`](/docs/api/apps/getApp) and serves that organization. Its sign-in, password reset and sign-in link pages show the organization's name. It answers `404` when the domain isn't an app's domain or the app doesn't serve courses.
+For each request the student app looks up the app of the visitor's domain with [`GET /api/app`](/docs/api/apps/getApp) and serves that organization. Its sign-in, password reset and sign-in link pages show the organization's name. It returns `404` when the domain isn't an app's domain or the app doesn't serve courses.
 
 The student app caches the lookup for one minute per domain, so a change to an organization's apps shows there within a minute. Sign-in and the API follow the change at once.
 
 ### Reverse proxy headers
 
-The student app derives the visitor's domain from the request. A reverse proxy in front of it has to pass `Host` unchanged or set `X-Forwarded-Host`, and set `X-Forwarded-Proto` to the scheme the visitor used. Without them the derived origin matches no app and the student app answers `404`.
+The student app derives the visitor's domain from the request. A reverse proxy in front of it has to pass `Host` unchanged or set `X-Forwarded-Host`, and set `X-Forwarded-Proto` to the scheme the visitor used. Without them the derived origin matches no app and the student app returns `404`.
 
 [Reverse proxy](/docs/self-hosting/proxies) covers client IP addresses and the live chat stream.
 
@@ -66,7 +66,7 @@ An app with the domain `http://localhost:8002` puts its organization on the stud
 
 ### Unknown domains
 
-Nothing is inferred from a domain's name and there is no default organization. On a domain that isn't an app's, [`GET /api/app`](/docs/api/apps/getApp) and the student app answer `404`, and a sign-in answers `403` unless the origin is in `CLIENT_ORIGIN`.
+Nothing is inferred from a domain's name and there is no default organization. On a domain that isn't an app's, [`GET /api/app`](/docs/api/apps/getApp) and the student app return `404`, and a sign-in gets `403` unless the origin is in `CLIENT_ORIGIN`.
 
 ## Signing in on a domain
 
@@ -78,15 +78,15 @@ The origin a person signs in on decides which organization the session is for.
 
 - On an app's domain, the session is for that app's organization. A person who isn't in the organization but has an open invite to it gets a session without an organization, and accepting the invite sets it. Anyone else is refused, whatever other organizations they belong to.
 - On an origin in `CLIENT_ORIGIN`, such as the admin app, or without an origin, a person who is in exactly one organization gets a session for it.
-- A sign-in from any other origin answers `403`.
+- A sign-in from any other origin gets `403`.
 
-A session for one organization answers `401` on another organization's domain.
+A request with a session for one organization gets `401` on another organization's domain.
 
 Every request reads the session from the database, so a sign-out or a change of organization applies from the next request.
 
 ### Origin checks
 
-A `POST`, `PUT`, `PATCH` or `DELETE` that carries the session cookie answers `403` unless its `Origin` header, or without one its `Referer`, is an app's domain or an origin in `CLIENT_ORIGIN`. A request with `Origin: null` or with neither header is refused. Requests authenticated with an API key aren't checked.
+A `POST`, `PUT`, `PATCH` or `DELETE` that carries the session cookie gets `403` unless its `Origin` header, or without one its `Referer`, is an app's domain or an origin in `CLIENT_ORIGIN`. A request with `Origin: null` or with neither header is refused. Requests authenticated with an API key aren't checked.
 
 A frontend whose server calls the API with the visitor's cookie has to send the visitor's domain as `Origin`. The admin app's server actions do this.
 

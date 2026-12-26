@@ -2,14 +2,17 @@
   "title": "Self-hosting",
   "pages": [
     "index",
-    "local",
     "server",
     "database",
-    "media",
+    "media/files",
+    "../video-hosting",
     "workflows",
     "email",
+    "../adapters/pubsub/postgres",
     "../adapters/push/platforms",
-    "cloud-guides",
-    "configuration"
+    "domains",
+    "proxies",
+    "settings",
+    "cloud-guides"
   ]
 }

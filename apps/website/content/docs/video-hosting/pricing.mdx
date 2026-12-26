@@ -5,7 +5,7 @@ metaTitle: LMS video hosting pricing compared
 description: Monthly cost of Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, S3 and R2 for course videos, with a calculator and the published prices.
 ---
 
-Monthly cost of each [video host](/docs/video-hosting) for a given library and audience: Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, and plain files in Amazon S3 or Cloudflare R2.
+The cost of a [video host](/docs/video-hosting) depends on the length of the library, on the minutes members watch and, with some providers, on where the viewers are. The scenarios and the calculator compare Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, and plain files in Amazon S3 or Cloudflare R2.
 
 All prices are the ones each provider published on 2026-12-23, in US dollars, before tax. AWS prices are for US East (N. Virginia). The totals compare the options and are not a quote. Check the pages linked in the [price sheet](#price-sheet) before you budget.
 
@@ -19,7 +19,7 @@ Start from a scenario, then set the number of videos, their average length, the 
 
 In the tables on this page a backend is one way to store and deliver videos, either a single service or several used together. Minutes stored is the total length of the library, and minutes delivered is the total time watched in a month. GB stored and GB delivered are the same two quantities as data.
 
-| Backend                        | What drives the bill                                                  |
+| Backend                        | Cost driver                                                           |
 | ------------------------------ | --------------------------------------------------------------------- |
 | S3 + CloudFront                | GB delivered, by viewer region. Files go out at their upload bitrate. |
 | Cloudflare R2                  | GB stored                                                             |
@@ -42,39 +42,34 @@ What the [scenarios](#scenarios) show:
 
 The four scenarios are also the presets of the calculator. The sizes are illustrative, not measurements. NA is North America.
 
-| Scenario              | Library                | Minutes stored | New minutes a month | Active students | Minutes each | Minutes delivered | Viewers                                                  |
-| --------------------- | ---------------------- | -------------: | ------------------: | --------------: | -----------: | ----------------: | -------------------------------------------------------- |
-| Solo creator          | 50 videos × 8 min      |            400 |                  40 |             100 |           60 |             6,000 | NA and Europe                                            |
-| Growing school        | 500 videos × 10 min    |          5,000 |                 250 |           2,500 |           90 |           225,000 | NA and Europe                                            |
-| Large academy         | 3,000 videos × 12 min  |         36,000 |               1,200 |          30,000 |          120 |         3,600,000 | 40% NA and Europe, 40% Southeast Asia, 20% South America |
-| Multi-tenant platform | 30,000 videos × 10 min |        300,000 |              10,000 |         200,000 |           60 |        12,000,000 | NA and Europe                                            |
+| Scenario              | Library                | Minutes stored | New minutes a month | Active members | Minutes each | Minutes delivered | Viewers                                                  |
+| --------------------- | ---------------------- | -------------: | ------------------: | -------------: | -----------: | ----------------: | -------------------------------------------------------- |
+| Solo creator          | 50 videos × 8 min      |            400 |                  40 |            100 |           60 |             6,000 | NA and Europe                                            |
+| Growing school        | 500 videos × 10 min    |          5,000 |                 250 |          2,500 |           90 |           225,000 | NA and Europe                                            |
+| Large academy         | 3,000 videos × 12 min  |         36,000 |               1,200 |         30,000 |          120 |         3,600,000 | 40% NA and Europe, 40% Southeast Asia, 20% South America |
+| Multi-tenant platform | 30,000 videos × 10 min |        300,000 |              10,000 |        200,000 |           60 |        12,000,000 | NA and Europe                                            |
 
-- **Solo creator:** two courses of about 25 short lessons. A student watches seven or eight lessons a month.
-- **Growing school:** around 20 courses, with one more added each month. Students watch about 20 minutes a week.
-- **Large academy:** around 100 courses. Students follow a programme and watch about 30 minutes a week. This scenario shows regional pricing.
-- **Multi-tenant platform:** 300 organizations with about 100 videos each on one installation. Many students are occasional, so the average is lower.
+- **Solo creator:** two courses of about 25 short lessons. A member watches seven or eight lessons a month.
+- **Growing school:** around 20 courses, with one more added each month. Members watch about 20 minutes a week.
+- **Large academy:** around 100 courses. Members follow a program and watch about 30 minutes a week. This scenario shows regional pricing.
+- **Multi-tenant platform:** 300 organizations with about 100 videos each on one installation. Many members are occasional, so the average is lower.
 
 ### Monthly totals
 
 USD at published rates, with CloudFront on pay as you go. Mux is listed with its basic and plus tiers, which price new uploads differently. Bunny is listed with its Standard and Volume delivery networks.
 
-| Scenario              | S3 + CloudFront |      R2 | Cloudflare Stream | Mux basic |   Mux plus | Bunny Standard | Bunny Volume | MediaConvert + S3 + CloudFront |
-| --------------------- | --------------: | ------: | ----------------: | --------: | ---------: | -------------: | -----------: | -----------------------------: |
-| Solo creator          |           $0.55 |   $0.26 |            $11.00 |     $0.00 |      $0.00 |          $2.36 |        $1.45 |                          $2.75 |
-| Growing school        |       $1,067.38 |   $5.37 |           $250.00 |    $47.50 |     $55.31 |         $75.09 |       $40.92 |                        $518.95 |
-| Large academy         |      $20,213.77 |  $39.78 |         $3,780.00 | $2,578.00 |  $2,615.50 |      $2,782.35 |      $595.35 |                     $10,619.68 |
-| Multi-tenant platform |      $37,424.42 | $333.54 |        $13,500.00 | $9,696.60 | $10,001.29 |      $4,050.00 |    $2,227.50 |                     $24,236.88 |
+Each cell has the monthly total and, in parentheses, the cost per 1,000 minutes delivered: the monthly total divided by the minutes delivered, with storage and encoding included.
 
-### Cost per 1,000 minutes delivered
-
-The monthly total divided by the minutes delivered, with storage and encoding included.
-
-| Scenario              | S3 + CloudFront |     R2 | Cloudflare Stream | Mux basic | Mux plus | Bunny Standard | Bunny Volume | MediaConvert + S3 + CloudFront |
-| --------------------- | --------------: | -----: | ----------------: | --------: | -------: | -------------: | -----------: | -----------------------------: |
-| Solo creator          |          $0.092 | $0.043 |            $1.833 |    $0.000 |   $0.000 |         $0.394 |       $0.242 |                         $0.459 |
-| Growing school        |          $4.744 | $0.024 |            $1.111 |    $0.211 |   $0.246 |         $0.334 |       $0.182 |                         $2.306 |
-| Large academy         |          $5.615 | $0.011 |            $1.050 |    $0.716 |   $0.727 |         $0.773 |       $0.165 |                         $2.950 |
-| Multi-tenant platform |          $3.119 | $0.028 |            $1.125 |    $0.808 |   $0.833 |         $0.338 |       $0.186 |                         $2.020 |
+| Backend                        |    Solo creator |     Growing school |       Large academy | Multi-tenant platform |
+| ------------------------------ | --------------: | -----------------: | ------------------: | --------------------: |
+| S3 + CloudFront                |  $0.55 ($0.092) | $1,067.38 ($4.744) | $20,213.77 ($5.615) |   $37,424.42 ($3.119) |
+| R2                             |  $0.26 ($0.043) |     $5.37 ($0.024) |     $39.78 ($0.011) |      $333.54 ($0.028) |
+| Cloudflare Stream              | $11.00 ($1.833) |   $250.00 ($1.111) |  $3,780.00 ($1.050) |   $13,500.00 ($1.125) |
+| Mux basic                      |  $0.00 ($0.000) |    $47.50 ($0.211) |  $2,578.00 ($0.716) |    $9,696.60 ($0.808) |
+| Mux plus                       |  $0.00 ($0.000) |    $55.31 ($0.246) |  $2,615.50 ($0.727) |   $10,001.29 ($0.833) |
+| Bunny Standard                 |  $2.36 ($0.394) |    $75.09 ($0.334) |  $2,782.35 ($0.773) |    $4,050.00 ($0.338) |
+| Bunny Volume                   |  $1.45 ($0.242) |    $40.92 ($0.182) |    $595.35 ($0.165) |    $2,227.50 ($0.186) |
+| MediaConvert + S3 + CloudFront |  $2.75 ($0.459) |   $518.95 ($2.306) | $10,619.68 ($2.950) |   $24,236.88 ($2.020) |
 
 ### Cost breakdown
 
@@ -156,7 +151,7 @@ CloudFront is sold pay as you go, per GB delivered, or as a flat-rate plan with 
 
 A flat-rate plan has the same price wherever viewers are. For the solo creator, pay as you go is cheaper, because the free 1 TB covers all the traffic.
 
-The Pro plan takes no custom cache, origin request or response headers policy, and both setups in these docs use one: a cache policy for [signed file links](/docs/adapters/storage/s3#serve-files-through-cloudfront), and a response headers policy that names your apps' origins for [MediaConvert](/docs/video-hosting/mediaconvert#create-the-bucket). Set up that way, the two smaller scenarios need Business at $200 instead of Pro at $15:
+The Pro plan takes no custom cache, origin request or response headers policy, and both setups in these docs use one: a cache policy for [signed file links](/docs/adapters/storage/s3#serve-files-through-cloudfront), and a response headers policy that names your apps' origins for [MediaConvert](/docs/video-hosting/mediaconvert#add-the-v-behavior). Set up that way, the two smaller scenarios need Business at $200 instead of Pro at $15:
 
 | Scenario       | S3 + CloudFront on Business | MediaConvert setup on Business |
 | -------------- | --------------------------: | -----------------------------: |
@@ -185,7 +180,7 @@ The monthly tables cover new uploads only. Importing an existing library encodes
 | Large academy         |          36,000 |    $1,174.00 | $1,051.57 |
 | Multi-tenant platform |         300,000 |    $7,420.00 | $8,476.57 |
 
-### Other variations
+### Variations
 
 These are not part of the tables above.
 
@@ -371,7 +366,7 @@ Sources: [Stream pricing](https://bunny.net/pricing/stream/), [Stream pricing do
 | Delivery, Standard network                           | Europe and North America $0.010 per GB, Asia and Oceania $0.030, South America $0.045, Middle East and Africa $0.060 |
 | Delivery, Volume network (10 locations, against 119) | $0.005 per GB for the first 500 TB, $0.004 to 1,000 TB, $0.002 to 2,000 TB, one rate worldwide                       |
 | Requests                                             | No request fees                                                                                                      |
-| Security features and player                         | Included. Enterprise DRM is $99 a month per library plus licences.                                                   |
+| Security features and player                         | Included. Enterprise DRM is $99 a month per library plus licenses.                                                   |
 | Webhooks, direct uploads, analytics, API calls       | Not listed as charges                                                                                                |
 | Minimum                                              | $1 a month per account, prepaid balance                                                                              |
 | Free allowance                                       | 14-day trial                                                                                                         |
@@ -416,12 +411,12 @@ A rendition is one encoded version of a video at a given quality.
 
 To convert: Mbps × 60 ÷ 8 = MB per minute, and MB per minute × 60 ÷ 1,000 = GB per hour.
 
-- **Upload:** YouTube recommends [8 Mbps for a 1080p upload](https://support.google.com/youtube/answer/1722171?hl=en) at up to 30 fps. We use 8 Mbps as the total, audio included.
+- **Upload:** YouTube recommends [8 Mbps for a 1080p upload](https://support.google.com/youtube/answer/1722171?hl=en) at up to 30 fps. The model uses 8 Mbps as the total, audio included.
 - **Renditions:** Bunny's [default H.264 bitrates](https://bunny.net/docs/stream/video-specification) are 5,000, 2,800 and 1,400 kbps for video, plus 256, 256 and 192 kbps for audio. That gives 5.26, 3.06 and 1.59 Mbps, rounded here to 5.3, 3.1 and 1.6. Apple's [HLS authoring specification](https://developer.apple.com/streaming/hls-authoring-specification-for-apple-devices.html) lists similar H.264 variants: 6,000 kbps at 1080p and 3,000 kbps at 720p.
 
 ### Delivery mix
 
-We assume 50% of watched minutes play at 1080p, 40% at 720p and 10% at 480p:
+The model assumes that 50% of watched minutes play at 1080p, 40% at 720p and 10% at 480p:
 
 `0.5 × 5.3 + 0.4 × 3.1 + 0.1 × 1.6 = 4.05 Mbps = 30.375 MB per minute = 1.8225 GB per hour`
 
@@ -432,14 +427,14 @@ Mux's own calculator splits 1080p video evenly between its 720p and 1080p rates,
 - Minutes watched equal minutes delivered. Players also buffer ahead, and all backends bill for that, so real bills run somewhat higher.
 - The library size is the month-end total and is held all month. It includes that month's uploads.
 - 1 GB is 1,000 MB. AWS and Bunny volume tiers are read as 1 TB = 1,024 GB, and 1 PB = 1,024 TB.
-- The MediaConvert setup keeps the original, as does Bunny (its "Keep original files" option). The setup on the [Bunny Stream page](/docs/video-hosting/bunny#create-a-video-library) turns that option off, which makes Bunny's storage line 44% lower than the one shown here. Bunny uses one storage region.
+- The MediaConvert setup keeps the original, as does Bunny (its "Keep original files" option). The setup on the [Bunny Stream page](/docs/video-hosting/bunny#configure-the-library) turns that option off, which makes Bunny's storage line 44% lower than the one shown here. Bunny uses one storage region.
 - HLS segments are 6 seconds, the target duration Apple recommends, so one minute watched is 10 requests. Audio is muxed into the video segments. Playlist requests are ignored.
 - Each HLS request through CloudFront runs one function and one KeyValueStore read.
 - Object storage makes one read request per minute watched.
 - 10% of CloudFront requests go back to S3.
 - Uploads to S3 and R2 use 8 MB parts.
 - North American and European viewers are split evenly. CloudFront's free 1 TB is shared across regions in proportion to traffic, and volume tiers are counted per region.
-- Mux videos are stored at 1080p and never get the cold-storage discount. The free 100,000 minutes come off both resolutions evenly, before the volume tiers start. We use whichever published plan is cheapest.
+- Mux videos are stored at 1080p and never get the cold-storage discount. The free 100,000 minutes come off both resolutions evenly, before the volume tiers start. The totals use whichever published plan is cheapest.
 - New AWS customer credits are not counted.
 
 ## Exclusions
@@ -452,10 +447,10 @@ The totals don't include:
 - Captions, DRM, custom domains, premium encoding, live video and downloads.
 - Quality. The backends encode differently, so equal minutes do not mean equal picture quality. Object storage has no adaptive quality at all.
 
-### Open points in the published prices
+### Ambiguities in the published prices
 
 Where a provider's pages allow more than one reading, this is the reading the page uses.
 
-- How CloudFront's free 1 TB is divided when traffic spans several regions. The pay-as-you-go page also contradicts itself on free requests: the free tier and the price table say 10 million a month, while its examples say 20 million. We use 10 million.
+- How CloudFront's free 1 TB is divided when traffic spans several regions. The pay-as-you-go page also contradicts itself on free requests: the free tier and the price table say 10 million a month, while its examples say 20 million. The totals use 10 million.
 - Whether Mux's free 100,000 minutes count towards the first volume tier, and how they divide between resolutions.
 - Whether Bunny keeps original files by default. Without them, the storage line falls by 44%.

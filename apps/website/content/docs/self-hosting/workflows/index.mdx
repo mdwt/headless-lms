@@ -36,14 +36,14 @@ The API in the repository selects the provider with `WORKFLOW_ADAPTER`.
 WORKFLOW_ADAPTER=hatchet
 ```
 
-| Variable                      | Description                 | Default   |
-| ----------------------------- | --------------------------- | --------- |
-| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`.  | `hatchet` |
-| `HATCHET_CLIENT_TOKEN`        | Required with `hatchet`.    | none      |
-| `CLOUDFLARE_WORKFLOWS_URL`    | Required with `cloudflare`. | none      |
-| `CLOUDFLARE_WORKFLOWS_SECRET` | Required with `cloudflare`. | none      |
+| Variable                      | Description                                                          | Default   |
+| ----------------------------- | -------------------------------------------------------------------- | --------- |
+| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`. Any other value stops the API at startup. | `hatchet` |
+| `HATCHET_CLIENT_TOKEN`        | API token of the Hatchet tenant. With `WORKFLOW_ADAPTER=hatchet`.    | required  |
+| `CLOUDFLARE_WORKFLOWS_URL`    | The Worker's URL. With `WORKFLOW_ADAPTER=cloudflare`.                | required  |
+| `CLOUDFLARE_WORKFLOWS_SECRET` | Secret shared with the Worker. With `WORKFLOW_ADAPTER=cloudflare`.   | required  |
 
-Any other value of `WORKFLOW_ADAPTER` stops the API at startup with `invalid WORKFLOW_ADAPTER "<value>" (expected one of hatchet, cloudflare)`. The provider pages describe the other variables.
+The error for any other value of `WORKFLOW_ADAPTER` is `invalid WORKFLOW_ADAPTER "<value>" (expected one of hatchet, cloudflare)`. The [Hatchet](/docs/adapters/workflows/hatchet) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) pages cover each provider's variables in full.
 
 A project made with `npm create headless-lms` doesn't read `WORKFLOW_ADAPTER`. There the provider is the adapter passed to `createContainer` in the `workflows` slot. See "Use it in your own project" on the [Hatchet](/docs/adapters/workflows/hatchet#use-it-in-your-own-project) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare#use-it-in-your-own-project) pages.
 

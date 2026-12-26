@@ -4,7 +4,7 @@ metaTitle: Headless LMS push notifications for iOS, Android and web
 description: Configure APNs, FCM and Web Push for Headless LMS, register devices from your client, and see the push payload and how deliveries are retried.
 ---
 
-The API sends push notifications directly to Apple's APNs, Google's FCM and Web Push endpoints, without a third-party push service. Configure the providers you have clients for. With at least one configured, the API registers the `push` notification channel beside email and in-app, and each member can turn it on or off. With none, there is no push channel.
+The push adapter sends notifications directly to Apple's APNs, Google's FCM and Web Push endpoints, without a third-party push service. Configure the providers you have clients for. With at least one configured, the API registers the `push` notification channel beside email and in-app, and each member can turn it on or off. With none, there is no push channel.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ On iPhone and iPad, Web Push reaches only people who added the site to their Hom
 
 ## Environment variables
 
-These are the variables of the API in the repository. A provider is configured when all of its variables are set and off when none are. Setting only some of a provider's variables stops the API at startup with an error that names the missing ones.
+These are the variables of the API in the repository. A provider is configured when all of its variables are set and off when none are. Setting only some of a provider's variables stops the API at startup with `incomplete <provider> configuration: set ...`, which names the missing ones.
 
 ### APNs
 
@@ -26,14 +26,12 @@ APNS_KEY=-----BEGIN PRIVATE KEY-----\nMIGT...\n-----END PRIVATE KEY-----
 APNS_BUNDLE_IDS=com.acme.learn,com.acme.learn.beta
 ```
 
-| Variable          | Description                                 | Default |
-| ----------------- | ------------------------------------------- | ------- |
-| `APNS_TEAM_ID`    | Apple developer team id.                    | none    |
-| `APNS_KEY_ID`     | Key id of the `.p8` key.                    | none    |
-| `APNS_KEY`        | Contents of the `.p8` key file.             | none    |
-| `APNS_BUNDLE_IDS` | Bundle ids the key serves, comma-separated. | none    |
-
-Write `APNS_KEY` on one line, with `\n` in place of each line break.
+| Variable          | Description                                                | Default |
+| ----------------- | ---------------------------------------------------------- | ------- |
+| `APNS_TEAM_ID`    | Apple developer team ID.                                   | none    |
+| `APNS_KEY_ID`     | Key ID of the `.p8` key.                                   | none    |
+| `APNS_KEY`        | Contents of the `.p8` key file, with `\n` for line breaks. | none    |
+| `APNS_BUNDLE_IDS` | Bundle IDs the key serves, comma-separated.                | none    |
 
 ### FCM
 
@@ -71,7 +69,7 @@ Keep the pair. A browser's subscription is bound to the public key it subscribed
 
 ## Register devices
 
-A client registers its push token with [`POST /api/member/devices`](/docs/api/notifications/registerMemberDevice) after sign-in and again on every launch, which refreshes the device's `lastSeenAt`. Before it signs the member out, it removes the device with [`DELETE /api/member/devices/:deviceId`](/docs/api/notifications/removeMemberDevice), so the device stops receiving that member's notifications.
+A client registers its push token with [`POST /api/member/devices`](/docs/api/notifications/registerMemberDevice) after sign-in and again on every launch, which refreshes the device's `lastSeenAt`. Before it signs the member out, it removes the device with [`DELETE /api/member/devices/{deviceId}`](/docs/api/notifications/removeMemberDevice), so the device stops receiving that member's notifications.
 
 The body names the `provider`: `apns`, `fcm` or `webpush`. Registration returns `422` when that provider isn't configured.
 
@@ -79,7 +77,7 @@ A push goes to every device the member registered and that was seen in the last 
 
 ### iOS
 
-Send the APNs device token as `token`, the app's bundle id as `appId` and the APNs `environment`, `production` or `sandbox`. The bundle id has to be one of `APNS_BUNDLE_IDS`, or registration returns `422`. Development builds use Apple's sandbox, and the API sends to the environment the device registered with.
+Send the APNs device token as `token`, the app's bundle ID as `appId` and the APNs `environment`, `production` or `sandbox`. The bundle ID has to be one of `APNS_BUNDLE_IDS`, or registration returns `422`. Development builds use Apple's sandbox, and the API sends to the environment the device registered with.
 
 An Expo app has to register the native token from `getDevicePushTokenAsync`. An Expo push token belongs to Expo's push service and doesn't work.
 
@@ -103,7 +101,7 @@ Sign in on a real device or browser and let the client register. Turn push on in
 
 ## Use it in your own project
 
-A project made with `npm create headless-lms` starts without push. Install the package:
+A project made with `npm create headless-lms` starts without push. Install the package `@headless-lms/adapter-push`:
 
 ```bash
 pnpm add @headless-lms/adapter-push
@@ -143,7 +141,7 @@ Each entry is optional. A device can register for a platform that has an entry. 
 | `fcm`     | FCM HTTP v1, authenticated with the service account.            |
 | `webpush` | The subscription's endpoint, signed with the VAPID key pair.    |
 
-APNs requests use token authentication with the `.p8` key, and the `apns-topic` is the device's bundle id. Web Push payloads are encrypted with the subscription's `p256dh` and `auth` keys.
+APNs requests use token authentication with the `.p8` key, and the `apns-topic` is the device's bundle ID. Web Push payloads are encrypted with the subscription's `p256dh` and `auth` keys.
 
 ## Payload
 
@@ -170,3 +168,13 @@ A delivery counts as sent when at least one of the member's devices accepts it.
 When no device accepts it and at least one failed with a network error, a `429` or a `5xx`, the delivery is retried by the [workflow provider](/docs/self-hosting/workflows). When every failure is permanent, the delivery fails without a retry.
 
 When a provider reports that a device is gone, for example because the app was uninstalled, the API removes the device.
+
+## Troubleshooting
+
+| Symptom                                        | Cause                                                                         |
+| ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| `incomplete <provider> configuration: set ...` | Only some of a provider's variables are set.                                  |
+| `invalid FCM_SERVICE_ACCOUNT`                  | The value isn't the service account's JSON object.                            |
+| Registration returns `422`                     | The provider isn't configured, the bundle ID is unknown or `keys` is missing. |
+| `vapidPublicKey` is `null`                     | The three `VAPID_*` variables aren't set.                                     |
+| An Expo app receives nothing                   | The app registered an Expo push token. Register the native device token.      |

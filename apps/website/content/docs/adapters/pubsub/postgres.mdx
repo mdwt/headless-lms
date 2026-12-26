@@ -1,10 +1,11 @@
 ---
 title: Live chat with Postgres
+navTitle: Live chat
 metaTitle: Live chat over Postgres LISTEN/NOTIFY in Headless LMS
 description: Configure the Postgres PubSub adapter that delivers Headless LMS live chat events to every API instance over LISTEN/NOTIFY.
 ---
 
-The API pushes chat changes to clients over a server-sent event stream. `PubSub` is the port that carries those changes between API instances, so a message handled by one instance reaches clients connected to another. `@headless-lms/adapter-pubsub-postgres` implements it with Postgres `LISTEN`/`NOTIFY` on the database the installation already uses.
+The Postgres PubSub adapter, `@headless-lms/adapter-pubsub-postgres`, carries live chat changes between API instances over Postgres `LISTEN`/`NOTIFY`, on the database the installation already uses. The API pushes those changes to clients over a server-sent event stream, so a message handled by one instance reaches clients connected to another.
 
 ## Requirements
 
@@ -19,9 +20,9 @@ The adapter is needed with a single API instance too, because the chat streams a
 PUBSUB_DATABASE_URL=postgres://lms:secret@db.example.com:5432/headless_lms
 ```
 
-| Variable              | Description                                        | Default        |
-| --------------------- | -------------------------------------------------- | -------------- |
-| `PUBSUB_DATABASE_URL` | A connection string that reaches Postgres directly | `DATABASE_URL` |
+| Variable              | Description                                                              | Default        |
+| --------------------- | ------------------------------------------------------------------------ | -------------- |
+| `PUBSUB_DATABASE_URL` | Direct Postgres connection string for the live chat `LISTEN` connection. | `DATABASE_URL` |
 
 Set it when `DATABASE_URL` goes through a connection pooler in transaction mode. The API's queries can stay on the pooler. When `DATABASE_URL` is a direct connection, leave it unset. [Neon](/docs/self-hosting/neon#environment-variables) shows both connection strings for a provider with a pooler.
 
@@ -33,7 +34,7 @@ Open the same chat in two browser windows, signed in as two different members, a
 
 ## Use it in your own project
 
-The API in the repository already uses the adapter. A project made with `npm create headless-lms` starts without a `PubSub` adapter. It then has no chat hub, and the chat stream endpoint returns `503`.
+The API in the repository already uses the adapter. A project made with `npm create headless-lms` starts without a `PubSub` adapter. It then has no chat hub, and the chat stream returns `503`.
 
 Install the package:
 
@@ -59,16 +60,16 @@ Nothing else changes. The generated `src/main.ts` already starts `container.pubs
 
 The adapter reads no environment variables. `config.pubsubDatabaseUrl` is `PUBSUB_DATABASE_URL`, or `DATABASE_URL` when that is unset, and the generated `src/config.ts` already sets it.
 
-`buildServer` handles shutdown. It closes the chat hub before the HTTP server closes, so every open stream receives `closed { reason: 'shutdown' }`. It stops the adapter after the outbox relay and the workflow engine, so events in flight are still forwarded.
+`buildServer` handles shutdown. It closes the chat hub before the HTTP server closes, so every open stream receives `closed { reason: 'shutdown' }`. It stops the adapter after the outbox relay and the workflow provider's connection, so events in flight are still forwarded.
 
 ### Options
 
-| Option             | Description                                        | Default   |
-| ------------------ | -------------------------------------------------- | --------- |
-| `connectionString` | A connection string that reaches Postgres directly | required  |
-| `logger`           | The container passes its logger to the factory     | no output |
-| `pingIntervalMs`   | Interval between pings on the `LISTEN` connection  | `30000`   |
-| `pingTimeoutMs`    | Time a ping may take before the adapter reconnects | `10000`   |
+| Option             | Description                                                                                 | Default  |
+| ------------------ | ------------------------------------------------------------------------------------------- | -------- |
+| `connectionString` | Direct Postgres connection string.                                                          | required |
+| `logger`           | Logger. The container passes its own to the factory. Without one, the adapter logs nothing. | none     |
+| `pingIntervalMs`   | Milliseconds between pings on the `LISTEN` connection.                                      | `30000`  |
+| `pingTimeoutMs`    | Milliseconds a ping may take before the adapter reconnects.                                 | `10000`  |
 
 ## Delivery
 
@@ -78,7 +79,7 @@ Delivery is best effort and unordered. An instance misses what is published whil
 
 ## Connections
 
-Each API process opens up to 3 connections for live chat, on top of its query pool.
+Each API instance opens up to 3 connections for live chat, on top of its query pool. [Connection pool](/docs/self-hosting/database#connection-pool) has the connection budget.
 
 `start()` opens one dedicated client outside any pool, with TCP keep-alive, and runs `LISTEN hlms_pubsub`. Every channel shares that one Postgres channel. A notification carries the channel name, and the adapter passes it to that channel's handlers.
 
@@ -88,7 +89,7 @@ Each API process opens up to 3 connections for live chat, on top of its query po
 
 A message is serialized to JSON and encoded as base64. A payload of up to 7,800 characters is sent as one notification. A longer one is split into 7,800-character parts sent in one transaction, which Postgres delivers in order. The listener joins the parts and passes the message on when all have arrived. Parts not completed within 10 s are dropped, and so are all pending parts on a reconnect.
 
-Chat changes carry ids only, never a message body, so they fit in one notification.
+Chat changes carry IDs only, never a message body, so they fit in one notification.
 
 ## Reconnects
 
@@ -98,11 +99,11 @@ Every 30 s the adapter publishes a ping and expects it back on its `LISTEN` conn
 
 ## Troubleshooting
 
-| Symptom                            | Cause                                                          |
-| ---------------------------------- | -------------------------------------------------------------- |
-| The chat stream returns `503`      | The API has no `PubSub` adapter                                |
-| Chat updates only after a reload   | The `LISTEN` connection goes through a transaction-mode pooler |
-| `pubsub connect failed` in the log | The connection string is wrong or Postgres is unreachable      |
-| `pubsub listener lost` in the log  | The `LISTEN` connection dropped or a ping timed out            |
+| Symptom                             | Cause                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| The chat stream returns `503`.      | The API has no `PubSub` adapter.                                              |
+| Chat updates only after a reload.   | The `LISTEN` connection goes through a connection pooler in transaction mode. |
+| `pubsub connect failed` in the log. | The connection string is wrong or Postgres is unreachable.                    |
+| `pubsub listener lost` in the log.  | The `LISTEN` connection dropped or a ping timed out.                          |
 
 After `pubsub connect failed` or `pubsub listener lost` the adapter keeps reconnecting and logs `pubsub listening` when it succeeds. If chat still updates only after a reload with a direct connection, check the proxy in front of the API. [Reverse proxy](/docs/self-hosting/proxies#live-chat) lists what the stream needs.

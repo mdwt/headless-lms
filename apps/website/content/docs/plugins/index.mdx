@@ -4,7 +4,7 @@ metaTitle: Headless LMS plugins and how to write an integration
 description: The two kinds of plugin in Headless LMS, how the API loads an integration from the plugins directory, and how to write one.
 ---
 
-Headless LMS has two kinds of plugin. An integration runs in the API and gives each organization that connects it actions against a third-party service, such as posting to a Slack channel. An editor runs in the admin and student apps and replaces the activity editor. To receive events in your own system, use a [webhook](/docs/webhooks), which needs no plugin.
+An integration plugin runs in the API and gives each organization that connects it actions against a third-party service, such as posting to a Slack channel. An editor plugin runs in the admin and student apps and replaces the activity editor. To receive events in your own system, use a [webhook](/docs/webhooks), which needs no plugin.
 
 ## Available plugins
 
@@ -35,13 +35,13 @@ Each subdirectory is one integration, under these rules.
 - The directory has an `index.ts`, or an `index.js` after the build.
 - The module's default export satisfies the `Integration` contract from `@headless-lms/core/types`.
 - The integration's `id` equals the directory name.
-- The action ids are unique within the integration.
+- The action IDs are unique within the integration.
 
-An integration that breaks a rule stops the API at startup with an error that names the directory. Without `pluginsDir`, or when the directory doesn't exist, the API starts with no integrations. On a successful load it logs `integrations loaded` with the ids.
+An integration that breaks a rule stops the API at startup with an error that names the directory. Without `pluginsDir`, or when the directory doesn't exist, the API starts with no integrations. On a successful load it logs `integrations loaded` with the IDs.
 
 ## Install a published integration
 
-Add the package and re-export its default export from a directory named after the integration's id.
+Add the package and re-export its default export from a directory named after the integration's ID.
 
 ```bash
 pnpm add @headless-lms/plugin-slack
@@ -59,13 +59,13 @@ Loading an integration makes it available to every organization on the installat
 
 The API stores the secrets encrypted with `CREDENTIAL_STORE_KEY` and never returns them. `connectIntegration` returns the connection with its `id`.
 
-A connected organization runs an action with [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction), `POST /api/integrations/{id}/actions/{actionId}`. The `id` in the path is the connection's id, not the integration's. The call requires `integrations:write`.
+A connected organization runs an action with [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction), `POST /api/integrations/{id}/actions/{actionId}`. The `id` in the path is the connection's ID, not the integration's. The call requires `integrations:write`.
 
 Automation steps can't run integration actions. They send email and grant access. To run an action when an event happens, subscribe a [webhook](/docs/webhooks) and call `invokeConnectionAction` from the service that receives it.
 
 ## Write an integration
 
-An integration is an object with an id, a config schema, a secrets schema and a list of actions. The helpers `zodConfig`, `zodSecrets` and `zodAction` from `@headless-lms/core/integrations` derive the JSON Schemas and the input validation from Zod schemas.
+An integration is an object with an ID, a config schema, a secrets schema and a list of actions. The helpers `zodConfig`, `zodSecrets` and `zodAction` from `@headless-lms/core/integrations` derive the JSON Schemas and the input validation from Zod schemas.
 
 ```ts title="src/plugins/example/index.ts"
 import type { Integration } from "@headless-lms/core/types";
@@ -113,7 +113,7 @@ The example imports `zod`, so add it to the project with `pnpm add zod@4`. `@hea
 
 | Member                   | Required | Description                                                       |
 | ------------------------ | -------- | ----------------------------------------------------------------- |
-| `id`                     | Yes      | The integration id. Equals the directory name.                    |
+| `id`                     | Yes      | The integration ID. Equals the directory name.                    |
 | `configSchema()`         | Yes      | JSON Schema of the connection's config. The admin app renders it. |
 | `secretsSchema()`        | Yes      | JSON Schema of the secrets. The admin app renders it.             |
 | `validateConfig(config)` | Yes      | Validates a config when an organization connects or changes it.   |

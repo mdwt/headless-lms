@@ -36,7 +36,7 @@ export default editor;
 | ------------------ | -------- | --------------------------------------------------------------------- |
 | `Editor`           | Yes      | Client component that edits the content.                              |
 | `Renderer`         | Yes      | Server-safe component. Props: `{ config, assetUrls }`.                |
-| `assetIds(config)` | Yes      | The ids of the assets the content uses, each once, in document order. |
+| `assetIds(config)` | Yes      | The IDs of the assets the content uses, each once, in document order. |
 | `meta`             | Yes      | `{ type, version }` of the content format. `version` is optional.     |
 | `validate(config)` | No       | Structural check, run before a save.                                  |
 | `slots`            | No       | The host slots the editor fills: `toolbar`, `blocks`.                 |
@@ -47,7 +47,7 @@ The host stores `meta.type` and `meta.version` with every config. The admin app 
 
 ### Asset links
 
-An asset is a file in the organization's media library. A config stores the asset id of each media node and never a URL, because the URLs of private files are signed and expire.
+An asset is a file in the organization's media library. A config stores the asset ID of each media node and never a URL, because the URLs of private files are signed and expire.
 
 The host builds the URLs at edit and render time, from the `files` the API returns on each activity, and passes them to the editor as `assetUrls`. `@headless-lms/editor` exports both types.
 
@@ -87,7 +87,7 @@ The host renders the `Editor` component with these props.
 | --------------------------- | -------- | ----------------------------------------------------------------- |
 | `initialConfig`             | Yes      | The stored content. `null` or an invalid value starts empty.      |
 | `assetUrls`                 | Yes      | `AssetUrls` for the content. Passed again when a video changes.   |
-| `onSave(config)`            | Yes      | Persists the content. The config has asset ids, not URLs.         |
+| `onSave(config)`            | Yes      | Persists the content. The config has asset IDs, not URLs.         |
 | `onChange(config)`          | No       | Called on every edit, for the host's save button and dirty state. |
 | `uploadFile(file, options)` | No       | Uploads through the host. Resolves an `UploadedEditorFile`.       |
 | `pickAsset({ kind })`       | No       | Opens the host's media library. Resolves a file, or `null`.       |
@@ -179,7 +179,7 @@ Activities saved with the previous editor are refused by the new one unless its 
 
 ## Host responsibilities
 
-The admin app and the student app already do both of the following. A frontend of your own that edits or renders activities has to do the same. The samples use `@headless-lms/sdk`, configured as [API and SDK](/docs/api-reference) describes, and the `editor.config` file from [Register the editor](#register-the-editor).
+The admin app and the student app already do both of the following. A frontend of your own that edits or renders activities has to do the same. The samples use `@headless-lms/sdk`, configured as described under [TypeScript SDK](/docs/api-reference#typescript-sdk), and the `editor.config` file from [Register the editor](#register-the-editor).
 
 ### Save content
 
@@ -202,12 +202,12 @@ export async function saveActivity(activityId: string, config: unknown): Promise
 
 The API replaces only the settings keys sent, so the save leaves the activity's other settings as they are. `assetIds` replaces the activity's list of files. A save without `assetIds` keeps the current list, so send it whenever the content changes.
 
-The API checks each id that the course doesn't already use, on any of its activities or as its thumbnail.
+The API checks each ID that the course doesn't already use, on any of its activities or as its thumbnail.
 
-- The id must be a `ready` file in the organization's media library, or a video there that is still `processing`. The API refuses any other id with `409`.
+- The ID must be a `ready` file in the organization's media library, or a video there that is still `processing`. The API refuses any other ID with `409`.
 - The file must have been uploaded for this course, or the caller needs `media:read`. Otherwise the API refuses the save with `403`.
 
-Both responses name the refused ids. A file the course already uses is not checked again, so an activity with a video that has since failed can still be saved.
+Both responses name the refused IDs. A file the course already uses is not checked again, so an activity with a video that has since failed can still be saved.
 
 ### Render content
 

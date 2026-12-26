@@ -4,7 +4,7 @@ metaTitle: Headless LMS MCP server for Claude, ChatGPT and Cursor
 description: Connect Claude, ChatGPT, Claude Code, Cursor or another MCP client to the Headless LMS MCP endpoint with OAuth or an API key.
 ---
 
-The API serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. An MCP client connected to it manages one organization through [tools](/docs/mcp/tools): courses, downloads, events, communities, entitlements, workflows, webhooks, moderation and analytics.
+The API serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. An MCP client connected to it manages one organization through [tools](/docs/mcp/tools): courses, downloads, events, communities, entitlements, automations, webhooks, moderation and analytics.
 
 A connection acts as the member who made it, limited to the [permissions](/docs/mcp/permissions) that member granted it.
 
@@ -67,7 +67,7 @@ The sign-in has three steps, in the admin app.
 
 1. Sign in with your account.
 2. If you belong to more than one organization, choose the one to connect. A connection belongs to one organization.
-3. On the consent page, select the [permissions](/docs/mcp/permissions) the connection gets. The page lists the permissions you hold. The `:read` permissions are selected, and all others are not. See [Consent defaults](/docs/mcp/permissions#consent-defaults).
+3. On the consent page, select the [permissions](/docs/mcp/permissions) the connection gets. The page lists the permissions you hold. The `:read` permissions are selected, and all others are not. See [MCP consent defaults](/docs/mcp/permissions#mcp-consent-defaults).
 
 The client then lists every [tool](/docs/mcp/tools). Each call is checked against the permissions you granted.
 
@@ -125,7 +125,7 @@ To remove a connection, disconnect it in the admin app under **Settings → Conn
 
 - A connection never exceeds the member's permissions. The consent page offers only permissions the member holds, and every call is limited to what the member holds at that moment. A change to the member's roles applies from the next call. See [Authorization](/docs/mcp/permissions#authorization).
 - Ownership can't be transferred. That takes the owner's own session, and no token or key can do it, the owner's included.
-- An OAuth connection deletes only with a delete permission, and those are never selected by default on the consent page.
+- An OAuth client deletes only with a delete permission, and those are never selected by default on the consent page.
 - Access tokens last 15 minutes, and every call reads the member's membership from the database. Removing the member from the organization, or disconnecting the client, ends access with the next call.
 - There are no tools for file uploads, integration credentials or webhook secrets, and lesson content can't be written.
 
@@ -139,12 +139,12 @@ A request without a valid token or API key gets `401` with a `WWW-Authenticate: 
 
 The MCP server is part of the API. It uses two variables the API already has.
 
-| Variable          | Description                                   | Default                          |
-| ----------------- | --------------------------------------------- | -------------------------------- |
-| `BETTER_AUTH_URL` | The API's public URL.                         | `http://localhost:8000`          |
-| `ADMIN_APP_URL`   | The admin app's URL, for sign-in and consent. | The first `CLIENT_ORIGIN` origin |
+| Variable          | Description                                              | Default                 |
+| ----------------- | -------------------------------------------------------- | ----------------------- |
+| `BETTER_AUTH_URL` | The API's public URL, such as `https://api.example.com`. | `http://localhost:8000` |
+| `ADMIN_APP_URL`   | The admin app's URL.                                     | First `CLIENT_ORIGIN`   |
 
-The server URL is `BETTER_AUTH_URL` followed by `/mcp`, and the token issuer is `BETTER_AUTH_URL` followed by `/api/auth`.
+The sign-in and consent pages are served by the admin app at `ADMIN_APP_URL`. The server URL is `BETTER_AUTH_URL` followed by `/mcp`, and the token issuer is `BETTER_AUTH_URL` followed by `/api/auth`.
 
 OAuth is enabled only when `BETTER_AUTH_URL` is `https`, or `http` on `localhost` or a loopback address for local development. Otherwise the API logs this warning at startup, and `/mcp` accepts API keys only:
 
@@ -166,7 +166,7 @@ With OAuth enabled, the API serves the discovery documents at the root of its do
 | `401` on every call                     | The token expired and didn't refresh, or the client was disconnected. |
 | `403` on every call                     | The member is no longer active in the organization.                   |
 | The sign-in link has expired            | The sign-in took too long. Start again from the client.               |
-| A tool answers `Not found.`             | The ID isn't in this organization, or the connection can't see it.    |
+| A tool returns `Not found.`             | The ID isn't in this organization, or the connection can't see it.    |
 | `Internal error (request <id>)`         | The API failed. The request ID is in the API's logs.                  |
 
 To add a missing permission, connect again and select it.

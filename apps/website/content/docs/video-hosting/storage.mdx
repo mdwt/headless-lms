@@ -1,25 +1,25 @@
 ---
 title: Storage host
 metaTitle: Storage host for Headless LMS videos
-description: The built-in video host that keeps videos as files in your file storage, with its upload behaviour, limits and the videos that always use it.
+description: Configuration, upload behavior and limits of the built-in storage host, and the videos that always use it.
 ---
 
 The storage host keeps each video as an object in the installation's [file storage](/docs/self-hosting/media/files) and serves the uploaded file through a presigned URL. Nothing is encoded, so every viewer receives the file at its original bitrate. It is the active host when no video provider is configured. To compare it with the other hosts, see [Video hosting](/docs/video-hosting).
 
 ## Requirements
 
-- A configured storage adapter: [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) or [MinIO](/docs/adapters/storage/minio). The storage host uses that adapter and is always available, so there is nothing to install.
+- A configured storage adapter: [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) or [MinIO](/docs/adapters/storage/minio). The storage host uses that adapter and is always configured, so there is nothing to install.
 - An [API key](/docs/api-keys) whose role has `media:write` and `media:delete`, to verify the setup.
 
 ## Environment variables
 
-| Variable                | Description                                                    | Default   |
-| ----------------------- | -------------------------------------------------------------- | --------- |
-| `VIDEO_HOST`            | Set to `storage` to make this host active.                     | see below |
-| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.                | `300`     |
-| `STORAGE_ADAPTER`       | Storage adapter of the API in the repository: `minio` or `s3`. | `minio`   |
+| Variable                | Description                                                                                                                                                                                                                    | Default |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `VIDEO_HOST`            | Host that new videos go to: `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`. Unset, the one configured provider is active, or `storage` when none is configured. Required when more than one provider is configured. | none    |
+| `STORAGE_ADAPTER`       | `minio` or `s3`. Any other value stops the API at startup.                                                                                                                                                                     | `minio` |
+| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.                                                                                                                                                                                | `300`   |
 
-With `VIDEO_HOST` unset, the storage host is active when no video provider is configured. Set it when a provider is configured and new videos should go to file storage anyway. `VIDEO_HOST` and `STORAGE_ADAPTER` are read by the API in the repository. A project made with `npm create headless-lms` runs on the storage host until it passes another host to `createContainer`.
+Set `VIDEO_HOST=storage` when a provider is configured and new videos should go to file storage anyway. `VIDEO_HOST` and `STORAGE_ADAPTER` are read by the API in the repository. A project made with `npm create headless-lms` runs on the storage host until it passes another host to `createContainer`.
 
 ```bash title=".env"
 VIDEO_HOST=storage
@@ -33,20 +33,20 @@ Register a video. This creates an asset and uploads nothing:
 export LMS_API_URL=http://localhost:8000
 export LMS_API_KEY=hlms_...
 
-curl -sS -X POST "$LMS_API_URL/api/assets" \
+curl -sS "$LMS_API_URL/api/assets" \
   -H "x-api-key: $LMS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
 ```
 
-The response has `"protocol":"put"`, and its `asset` has `"host":"storage"`. Delete that asset, with the `id` from the response. The status is 204:
+The response has `"protocol":"put"`, and its `asset` has `"host":"storage"`. Delete that asset, with the `id` from the response. The status is `204`:
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
   -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
 ```
 
-## Reference
+## Host properties
 
 | Property               | Value                                                        |
 | ---------------------- | ------------------------------------------------------------ |
@@ -77,7 +77,7 @@ The daily [`asset.usage.reported`](/docs/video-hosting/usage#usage-events) event
 
 The host implements the [`VideoHost` port](/docs/video-hosting/changing-provider#custom-video-hosts) as follows. It has no `notification`, `check` or `usage`.
 
-| Method         | Behaviour                                                         |
+| Method         | Description                                                       |
 | -------------- | ----------------------------------------------------------------- |
 | `createUpload` | Presigns a PUT to the storage key.                                |
 | `uploaded`     | Object missing: awaiting upload. Present: `ready`, with its size. |
@@ -95,6 +95,7 @@ With another host active, these videos are still stored here:
 - videos uploaded before the change, which keep playing from file storage
 - a video registered with `asFile`, such as an mp4 in a lesson's File block
 - a video uploaded for a download or an event
+- every video a member uploads in a post or a message, which is a file in file storage and not a library video
 
 ## Limits
 

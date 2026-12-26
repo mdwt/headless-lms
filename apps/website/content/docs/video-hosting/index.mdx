@@ -1,10 +1,10 @@
 ---
 title: Video hosting
 metaTitle: Video hosting for Headless LMS
-description: The five video hosts Headless LMS supports, compared on encoding, uploads, limits and downloads, and the behaviour that all of them share.
+description: The built-in storage host and the four video host adapters of Headless LMS, compared on playback, uploads, limits, downloads and usage figures.
 ---
 
-A video host stores an installation's library videos and serves them for playback. Headless LMS has five. The storage host keeps each video as a file in your [file storage](/docs/self-hosting/media/files) and is active until you configure another one. Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert encode each video into adaptive HLS.
+A video host stores an installation's library videos and serves them for playback. The built-in storage host keeps each video as a file in your [file storage](/docs/self-hosting/media/files) and is active until you configure another host. The four video host adapters, for Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert, encode each video into adaptive HLS.
 
 ## Hosts
 
@@ -16,6 +16,8 @@ A video host stores an installation's library videos and serves them for playbac
 | [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | Adaptive HLS               | tus, resumable               |
 | [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | Adaptive HLS on CloudFront | One PUT to S3, not resumable |
 
+A resumable upload continues from the bytes the provider already holds, while the page that started it stays open. A Mux upload restarts from the first byte in [one case](/docs/video-hosting/mux#limits). An upload that is not resumable restarts from the first byte after a dropped connection. [Video uploads](/docs/video-hosting/uploads#retries-and-resuming) describes retries and offline behavior.
+
 | Host              | Upload limits    | Download | Provider usage figures          |
 | ----------------- | ---------------- | -------- | ------------------------------- |
 | Storage host      | 5 GiB on S3      | Yes      | None                            |
@@ -23,8 +25,6 @@ A video host stores an installation's library videos and serves them for playbac
 | Mux               | 12 hours         | No       | Delivered seconds               |
 | Bunny Stream      | 230 GB, 72 hours | No       | Delivered seconds, stored bytes |
 | AWS MediaConvert  | 5 GiB            | Yes      | None                            |
-
-A resumable upload continues from the bytes the provider already holds, while the page that started it stays open. A Mux upload restarts from the first byte in [one case](/docs/video-hosting/mux#limits). An upload that is not resumable restarts from the first byte after a dropped connection. [Video uploads](/docs/video-hosting/uploads) describes retries and offline behaviour.
 
 The limits of [Cloudflare Stream](https://developers.cloudflare.com/stream/faq/), [Mux](https://www.mux.com/docs/guides/minimize-processing-time) and [Bunny Stream](https://bunny.net/docs/stream/video-specification) are the ones in each provider's documentation. Cloudflare's 30 GB is its default, and the 4 hours is the default of `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS`. Mux documents no maximum file size. On the storage host, a store other than S3 has its own limit.
 
@@ -47,22 +47,36 @@ The admin app in the repository uploads videos to Cloudflare Stream, and with a 
 
 ## Active host
 
-The active host is the one that new videos go to. The API in the repository sets it per installation with the `VIDEO_HOST` environment variable, and an organization can't choose its own.
+The active host is the one that new library videos go to. The API in the repository sets it per installation with the `VIDEO_HOST` environment variable, and an organization can't choose its own.
+
+| Variable     | Description                                                                                                                                                                                                                    | Default |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `VIDEO_HOST` | Host that new videos go to: `storage`, `cloudflare`, `mux`, `bunny` or `mediaconvert`. Unset, the one configured provider is active, or `storage` when none is configured. Required when more than one provider is configured. | none    |
 
 ```bash title=".env"
 VIDEO_HOST=cloudflare
 ```
 
-Each provider also needs its own variables, listed on its page. With `VIDEO_HOST` unset, the API uses the one provider that is configured, or the storage host when none is. [Change the video host](/docs/video-hosting/changing-provider#active-host) has the full rules and the cases in which the API exits at startup.
+A provider is configured when all of its required variables are set, and each provider's page lists them. The API exits at startup when `VIDEO_HOST` names a provider that isn't configured, and when it is unset with more than one provider configured. [Change the video host](/docs/video-hosting/changing-provider#active-host) has the full rules.
 
 A project made with `npm create headless-lms` doesn't read `VIDEO_HOST`. It passes the active host to `createContainer` in code, as each provider's page shows.
 
-## Behaviour on every host
+## Videos in file storage
+
+With a provider as the active host, these videos are still files in file storage:
+
+- a video registered with `asFile`, such as an mp4 in a lesson's File block, which is offered as a file to save
+- a video uploaded for a download or an event
+- every video a member uploads in a post or a message
+- videos uploaded while the storage host was active, which keep playing from there
+
+The first two are on the [storage host](/docs/video-hosting/storage), whatever the active host is. A member's upload is not a library video and never goes to a video host. On a host without downloads, upload a video for the download or event it belongs to. See [downloads](/docs/video-hosting/playback#downloads).
+
+## Behavior on every host
 
 - **Uploads bypass the API.** The browser sends the file to the provider or to file storage. The API issues the upload ticket and records the result. See [Video uploads](/docs/video-hosting/uploads).
-- **Processing is tracked by the API.** A refresh job polls the provider, and a provider webhook shortens the wait. See [Video processing](/docs/video-hosting/processing).
+- **Processing is tracked by the API.** A refresh job polls the provider, and a [provider webhook](/docs/video-hosting/processing#provider-webhooks) shortens the wait. See [Video processing](/docs/video-hosting/processing).
 - **Status changes emit events.** [Webhooks](/docs/webhooks) can subscribe to the [asset events](/docs/video-hosting/processing#events), to a daily usage report per organization and to each member's watch time. See [Video usage and watch time](/docs/video-hosting/usage).
 - **Playback URLs are signed.** The API returns a playback URL only to a member with access to the content, and the URL expires after `DELIVERY_URL_EXPIRY`. Until then, anyone who has the URL can play the video. See [Video playback and downloads](/docs/video-hosting/playback).
-- **Some videos always go to the storage host.** A video registered with `asFile`, and a video uploaded for a download or an event, is stored as a file whatever the active host is. On a host without downloads, upload the video for the download or event it belongs to. See [downloads](/docs/video-hosting/playback#downloads).
 - **Changing host moves nothing.** New uploads go to the new host, and existing videos keep playing from the old one while its variables stay set. See [Change the video host](/docs/video-hosting/changing-provider).
 - **Other providers need an adapter.** A host is an implementation of the `VideoHost` port. See [Custom video hosts](/docs/video-hosting/changing-provider#custom-video-hosts).

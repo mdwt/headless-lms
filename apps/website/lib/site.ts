@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "Headless LMS",
   tagline: "The API-first platform for building learning systems",
   description:
-    "An open-source, API-first headless LMS built in modern TypeScript. Composable adapters and extendable with plugins.",
+    "Headless LMS is an open source, self-hosted LMS API for courses, access, progress and communities.",
   url: "https://headless-lms.dev",
   githubUrl: "https://github.com/mdwt/headless-lms",
   installCommand: "npm create headless-lms",

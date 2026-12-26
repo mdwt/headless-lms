@@ -1,10 +1,10 @@
 ---
 title: Slack
 metaTitle: Slack plugin for Headless LMS
-description: Connect a Slack workspace to an organization and post domain events to a channel through the invokeConnectionAction endpoint.
+description: Create a Slack app, connect it to an organization, and post messages with the postToChannel and listChannels actions of the Slack plugin.
 ---
 
-`@headless-lms/plugin-slack` is an integration with two actions: `postToChannel` posts a domain event to a Slack channel, and `listChannels` lists the workspace's public channels. The API doesn't post anything on its own. Your code calls [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction) when it wants a message posted.
+The Slack plugin posts domain events to a Slack channel and lists the workspace's public channels. It is an [integration](/docs/plugins), and the API never runs its actions on its own: your code calls [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction) to post a message.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ In the admin app, open **Settings → Integrations** and select **Connect** next
 Through the API, send the same values to [`connectIntegration`](/docs/api/integrations/connectIntegration).
 
 ```bash
-curl -X POST https://api.example.com/api/integrations \
+curl https://api.example.com/api/integrations \
   -H "x-api-key: $LMS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -43,14 +43,14 @@ curl -X POST https://api.example.com/api/integrations \
 
 The response is `201` with the connection. Keep its `id`, which starts with `con_`: the action endpoint takes it in the path. [`listConnections`](/docs/api/integrations/listConnections) returns it again later.
 
-The API calls Slack's `auth.test` with the token before it stores the connection and answers `400` when Slack rejects it. It answers `409` when the organization already has a Slack connection.
+The API calls Slack's `auth.test` with the token before it stores the connection and returns `400` when Slack rejects it. It returns `409` when the organization already has a Slack connection.
 
 ## Post a message
 
 Call `invokeConnectionAction` for the `postToChannel` action with an [API key](/docs/api-keys) whose role has `integrations:write`. The path takes the connection's `id`, not `slack`. The input has a `body`, which is the event to post, and an optional `channel`. Without `channel` the post goes to the connection's `defaultChannel`.
 
 ```bash
-curl -X POST "https://api.example.com/api/integrations/$CONNECTION_ID/actions/postToChannel" \
+curl "https://api.example.com/api/integrations/$CONNECTION_ID/actions/postToChannel" \
   -H "x-api-key: $LMS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -81,7 +81,7 @@ Install the package in a project made with `npm create headless-lms`.
 pnpm add @headless-lms/plugin-slack
 ```
 
-Create `src/plugins/slack/index.ts`. The directory name has to be `slack`, the integration's id.
+Create `src/plugins/slack/index.ts`. The directory name has to be `slack`, the integration's ID.
 
 ```ts title="src/plugins/slack/index.ts"
 export { default } from "@headless-lms/plugin-slack";
@@ -96,7 +96,7 @@ Restart the API. [Plugins](/docs/plugins#plugins-directory) describes how the di
 | Input     | Required | Description                                          |
 | --------- | -------- | ---------------------------------------------------- |
 | `body`    | Yes      | An object with a `type` string and any other fields. |
-| `channel` | No       | A channel name or id. Defaults to `defaultChannel`.  |
+| `channel` | No       | A channel name or ID. Defaults to `defaultChannel`.  |
 
 The message format depends on `body.type`.
 
@@ -120,7 +120,7 @@ An `entitlement.*` body needs an `entitlement` object with these fields.
 | `content`      | Yes      | An object with `id`, `type` and `title`.            |
 | `grantedAt`    | Yes      | ISO 8601 timestamp.                                 |
 | `expiresAt`    | No       | ISO 8601 timestamp. Adds an "Expires" field.        |
-| `id`           | No       | The entitlement id.                                 |
+| `id`           | No       | The entitlement ID.                                 |
 
 ### listChannels
 
@@ -135,11 +135,11 @@ The output is `channels`, an array of `{ id, name }`, and `nextCursor` when ther
 
 ## Troubleshooting
 
-| Response              | Cause                                                                     |
+| Symptom               | Cause                                                                     |
 | --------------------- | ------------------------------------------------------------------------- |
 | `400`                 | The input doesn't fit the action's schema, such as a missing `body.type`. |
 | `403`                 | The caller lacks `integrations:write`.                                    |
-| `404`                 | The path has no connection id of the organization, or a wrong action id.  |
+| `404`                 | The path has no connection ID of the organization, or a wrong action ID.  |
 | `409`                 | The connection is inactive.                                               |
 | `502` `action_failed` | Slack refused the call, or an `entitlement.*` body lacks a field.         |
 

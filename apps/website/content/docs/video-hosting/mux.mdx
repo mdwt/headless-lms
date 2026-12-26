@@ -20,7 +20,7 @@ In the Mux dashboard, go to **Settings**, then **Signing Keys**, and create a ke
 
 The key can also be created through Mux's API, with a temporary access token that has the System write permission. Delete that token afterwards:
 
-```sh
+```bash
 export TEMPORARY_TOKEN_ID=<token id>
 export TEMPORARY_TOKEN_SECRET=<token secret>
 
@@ -44,16 +44,16 @@ MUX_SIGNING_KEY_ID=<signing key id>
 MUX_SIGNING_KEY=<base64 private key>
 ```
 
-| Variable             | Description                                    | Default               |
-| -------------------- | ---------------------------------------------- | --------------------- |
-| `MUX_TOKEN_ID`       | ID of the access token.                        | required              |
-| `MUX_TOKEN_SECRET`   | Secret of the access token.                    | required              |
-| `MUX_SIGNING_KEY_ID` | ID of the signing key.                         | required              |
-| `MUX_SIGNING_KEY`    | Private key of the signing key, base64.        | required              |
-| `MUX_CORS_ORIGIN`    | Origin that browsers upload from.              | `*`                   |
-| `MUX_UPLOAD_EXPIRY`  | Lifetime of an upload URL, in seconds.         | `86400`               |
-| `MUX_WEBHOOK_SECRET` | Webhook signing secret. Enables notifications. | none                  |
-| `MUX_API_URL`        | Base URL of Mux's API.                         | `https://api.mux.com` |
+| Variable             | Description                                                                     | Default               |
+| -------------------- | ------------------------------------------------------------------------------- | --------------------- |
+| `MUX_TOKEN_ID`       | ID of the Mux access token.                                                     | required              |
+| `MUX_TOKEN_SECRET`   | Secret of the Mux access token.                                                 | required              |
+| `MUX_SIGNING_KEY_ID` | ID of the Mux signing key.                                                      | required              |
+| `MUX_SIGNING_KEY`    | Private key of the Mux signing key, base64-encoded as Mux returns it.           | required              |
+| `MUX_CORS_ORIGIN`    | Origin that browsers upload from: `*` or one origin.                            | `*`                   |
+| `MUX_UPLOAD_EXPIRY`  | Lifetime of an upload URL, in seconds, from 60 to 604800.                       | `86400`               |
+| `MUX_WEBHOOK_SECRET` | Signing secret of the Mux webhook. Unset, the API accepts no webhooks from Mux. | none                  |
+| `MUX_API_URL`        | Base URL of Mux's API.                                                          | `https://api.mux.com` |
 
 `VIDEO_HOST=mux` makes this host the active one. It can be omitted when Mux is the only video provider configured.
 
@@ -61,21 +61,11 @@ MUX_SIGNING_KEY=<base64 private key>
 
 Set `DELIVERY_URL_EXPIRY` longer than your longest video. Mux requires a playback token to expire later than the current time plus the video's duration, so a shorter value breaks playback of that video. The default is six hours.
 
-The API in the repository reads these variables. A project made with `npm create headless-lms` reads only the ones its own `config.ts` loads, and doesn't read `VIDEO_HOST`. See [Use it in your own project](#use-it-in-your-own-project).
+The API validates the variables at startup and exits on an invalid value. See [Validation at startup](#validation-at-startup).
+
+The API in the repository reads these variables. A project made with `npm create headless-lms` reads only the ones its own `src/config.ts` loads, and doesn't read `VIDEO_HOST`. See [Use it in your own project](#use-it-in-your-own-project).
 
 Keep the variables set for as long as any video remains on Mux, including after you [change the video host](/docs/video-hosting/changing-provider). The API needs them to sign playback URLs for those videos.
-
-### Validation at startup
-
-The API exits with an error when:
-
-- some of the four required variables are set and others are not
-- the upload expiry is not an integer from 60 to 604800
-- the signing key is not the base64-encoded PEM private key
-
-It then lists one Mux asset and reads the signing key by its ID. It exits when Mux rejects the access token, or answers that the signing key doesn't exist.
-
-Reading a signing key needs the System read permission, which the access token above doesn't have. Mux's 401 or 403 is then logged as the warning `video host not fully checked`, and the API starts without having checked the key. The same warning is logged when Mux doesn't answer, rate limits the token or returns a 5xx on three attempts. The check can't tell whether `MUX_SIGNING_KEY` is the private key of that ID.
 
 ## Verify the setup
 
@@ -87,7 +77,7 @@ Reading a signing key needs the System read permission, which the access token a
    export LMS_API_URL=http://localhost:8000
    export LMS_API_KEY=hlms_...
 
-   curl -sS -X POST "$LMS_API_URL/api/assets" \
+   curl -sS "$LMS_API_URL/api/assets" \
      -H "x-api-key: $LMS_API_KEY" \
      -H "Content-Type: application/json" \
      -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
@@ -95,7 +85,7 @@ Reading a signing key needs the System read permission, which the access token a
 
    The response has `"protocol":"chunked-put"`, and its `asset` has `"host":"mux"`.
 
-3. Delete that asset, with the `id` from the response. The status is 204:
+3. Delete that asset, with the `id` from the response. The status is `204`:
 
    ```bash
    curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
@@ -122,13 +112,13 @@ A project made with `npm create headless-lms` wires its adapters in code. The AP
 
 Install the adapter:
 
-```sh
+```bash
 pnpm add @headless-lms/adapter-video-mux
 ```
 
-Add a loader to `config.ts`. It returns `undefined` when none of the required variables is set and throws when only some are:
+Add a loader to `src/config.ts`. It returns `undefined` when none of the required variables is set and throws when only some are:
 
-```ts title="config.ts"
+```ts title="src/config.ts"
 import type { MuxConfig } from "@headless-lms/adapter-video-mux/server";
 
 export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig | undefined {
@@ -152,9 +142,9 @@ export function loadMuxConfig(env: NodeJS.ProcessEnv = process.env): MuxConfig |
 }
 ```
 
-In `main.ts`, load the config above the call to `createContainer`:
+In `src/main.ts`, load the config above the call to `createContainer`:
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 import { MuxVideoHost } from "@headless-lms/adapter-video-mux/server";
 import { loadMuxConfig } from "./config.js";
 
@@ -163,7 +153,7 @@ const mux = loadMuxConfig();
 
 Add the host to the `adapters` of that call, next to `storage`:
 
-```ts title="main.ts"
+```ts title="src/main.ts"
 video: mux && new MuxVideoHost(mux),
 ```
 
@@ -171,13 +161,13 @@ The host passed as `video` is the active one. After a move to another provider, 
 
 The constructor validates its options and throws on a `signingKey` that is not a base64-encoded PEM, and on an `uploadExpirySeconds` that is not an integer from 60 to 604800. A non-numeric variable reaches it as `NaN`, as in `Number("1d")`. The error names the option and never contains a secret.
 
-The generated `main.ts` already calls `container.assets.auditVideoHosts()` before it listens, which runs the access token and signing key check described above.
+The generated `src/main.ts` already calls `container.assets.auditVideoHosts()` before it listens, which runs the access token and signing key check described in [Validation at startup](#validation-at-startup).
 
 ## Upload from a frontend
 
 In your own frontend, upload with `upload` from the adapter's `/client` entry:
 
-```sh
+```bash
 pnpm add @headless-lms/adapter-video-mux
 ```
 
@@ -189,21 +179,21 @@ import { upload } from "@headless-lms/adapter-video-mux/client";
 
 The admin app in the repository uploads to Cloudflare Stream and with a single PUT, so it doesn't upload to Mux. See [Admin app](/docs/video-hosting/uploads#admin-app).
 
-## Notifications
+## Provider webhooks
 
 A webhook is optional. With it, a video becomes `ready` as soon as Mux has encoded it. Without it, the [refresh job](/docs/video-hosting/processing#refresh-job) polls Mux.
 
-In the Mux dashboard, add a webhook that points at the notification route of your API, such as `https://api.example.com/api/video-hosts/mux/notifications`. Set the signing secret that Mux shows for the webhook as `MUX_WEBHOOK_SECRET` and restart the API.
+In the Mux dashboard, add a webhook that points at the webhook route of your API, such as `https://api.example.com/api/video-hosts/mux/notifications`. Set the signing secret that Mux shows for the webhook as `MUX_WEBHOOK_SECRET` and restart the API.
 
-The API rejects a notification with a 401 when its signature doesn't match or its timestamp is more than five minutes from the API's clock. [Video processing](/docs/video-hosting/processing#notifications) lists the other responses.
+The route returns `401` when the signature doesn't match or the timestamp is more than five minutes from the API's clock. [Provider webhooks](/docs/video-hosting/processing#provider-webhooks) lists the other responses.
 
-## Reference
+## Host properties
 
 | Property               | Value                                                       |
 | ---------------------- | ----------------------------------------------------------- |
 | Host ID                | `mux`, the value of `VIDEO_HOST` and an asset's `host`      |
 | Upload protocol        | `chunked-put`, 16 MiB chunks                                |
-| Video key              | `upload:<upload id>`, then `asset:<asset id>:<playback id>` |
+| Video key              | `upload:<upload ID>`, then `asset:<asset ID>:<playback ID>` |
 | Encoding progress      | Not reported                                                |
 | `delivery`             | `hls`                                                       |
 | Provider usage figures | `provider.deliveredSeconds`                                 |
@@ -214,13 +204,25 @@ Each Mux asset carries its organization ID as `meta.creator_id`, its asset ID as
 
 Mux charges delivery above a free monthly allowance. [Video hosting pricing](/docs/video-hosting/pricing) has Mux's prices and a calculator.
 
+### Validation at startup
+
+The API exits with an error when:
+
+- some of the four required variables are set and others are not
+- the upload expiry is not an integer from 60 to 604800
+- the signing key is not the base64-encoded PEM private key
+
+It then lists one Mux asset and reads the signing key by its ID. It exits when Mux rejects the access token, or reports that the signing key doesn't exist.
+
+Reading a signing key needs the System read permission, which the access token above doesn't have. Mux's `401` or `403` is then logged as the warning `video host not fully checked`, and the API starts without having checked the key. The same warning is logged when Mux doesn't respond, rate limits the token or returns `5xx` on three attempts. The check can't tell whether `MUX_SIGNING_KEY` is the private key of that ID.
+
 ## Usage figures
 
 The daily usage run reads the delivered seconds for each organization from Mux's delivery usage. `provider.storedSeconds` and `provider.storedBytes` are null. [Video usage and watch time](/docs/video-hosting/usage) describes the event that carries them.
 
 - Mux serves delivery usage up to twelve hours before the request and no later. The run at 14:00 UTC reports the previous day.
 - The run reads the account's delivery usage page by page and has 10 minutes. If the last page is not read in that time, no organization gets a Mux figure for the day, because every sum would be partial.
-- Reading delivery usage with a token limited to Mux Video read and write is not confirmed against a Mux account. If Mux refuses it, the refusal is in the API log and `provider.deliveredSeconds` is null.
+- When Mux refuses the delivery usage request, the refusal is in the API log and `provider.deliveredSeconds` is null.
 
 ## Limits
 
@@ -228,7 +230,7 @@ The daily usage run reads the delivered seconds for each organization from Mux's
 - **Playback URL lifetime.** `DELIVERY_URL_EXPIRY` has to exceed the duration of the longest video. See [Environment variables](#environment-variables).
 - **Encoding progress.** Mux reports no percentage, so a video on this host emits no `asset.processing.progressed` event.
 - **Size.** Mux reports no stored size, so the asset keeps the size declared when the upload was registered.
-- **Resuming an upload.** After a failed chunk, `upload` reads how many bytes Mux holds from the `Range` header of Mux's response and continues from there. A browser exposes that header to the page only when Mux's response allows it, which no setting controls and which is not confirmed. Without the header, `upload` restarts from the first byte after a failed chunk.
+- **Resuming an upload.** After a failed chunk, `upload` reads how many bytes Mux holds from the `Range` header of Mux's response and continues from there. A browser exposes that header to the page only when Mux's response allows it, and no setting controls that. Without the header, `upload` restarts from the first byte after a failed chunk.
 
 ## Troubleshooting
 
@@ -238,8 +240,8 @@ The daily usage run reads the delivered seconds for each organization from Mux's
 | `Mux refused its configuration: ...`                    | An option failed the adapter's validation, such as the signing key. |
 | `video host audit failed` in the log, and the API exits | Mux rejected the access token, or the signing key ID doesn't exist. |
 | The registered asset has `"host":"storage"`             | `VIDEO_HOST` is `storage`, or the variables did not reach the API.  |
-| `POST /api/assets` answers 503                          | Mux refused the request or did not answer.                          |
+| `POST /api/assets` returns `503`                        | Mux refused the request or did not respond.                         |
 | `upload` rejects with `upload_unsupported`              | The frontend uses another provider's `/client` entry.               |
 | Playback stops before the end of a long video           | `DELIVERY_URL_EXPIRY` is shorter than the video.                    |
 
-On a 503, the API log has a `video upload not created` entry with the cause in `error`.
+On `503`, the API log has a `video upload not created` entry with the cause in `error`.

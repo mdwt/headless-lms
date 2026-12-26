@@ -43,11 +43,11 @@ CLOUDFLARE_WORKFLOWS_URL=https://headless-lms-workflows.example.workers.dev
 CLOUDFLARE_WORKFLOWS_SECRET=<secret>
 ```
 
-| Variable                      | Description                                      | Default   |
-| ----------------------------- | ------------------------------------------------ | --------- |
-| `WORKFLOW_ADAPTER`            | Set to `cloudflare`.                             | `hatchet` |
-| `CLOUDFLARE_WORKFLOWS_URL`    | The Worker's URL, printed by `workflows:deploy`. | required  |
-| `CLOUDFLARE_WORKFLOWS_SECRET` | The shared secret, same value as on the Worker.  | required  |
+| Variable                      | Description                                                          | Default   |
+| ----------------------------- | -------------------------------------------------------------------- | --------- |
+| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`. Any other value stops the API at startup. | `hatchet` |
+| `CLOUDFLARE_WORKFLOWS_URL`    | The Worker's URL. With `WORKFLOW_ADAPTER=cloudflare`.                | required  |
+| `CLOUDFLARE_WORKFLOWS_SECRET` | Secret shared with the Worker. With `WORKFLOW_ADAPTER=cloudflare`.   | required  |
 
 `CLOUDFLARE_WORKFLOWS_URL` must be an `https` URL. `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`.
 
@@ -170,7 +170,7 @@ The adapter package has one entry point for each side.
 | `/server`   | The API    | Sends runs, deliveries and jobs to the Worker and executes each step  |
 | `/worker`   | Cloudflare | Holds order, retries, waits and schedules, and calls the API per step |
 
-The Worker calls `POST /api/automation-engine/callbacks` on the API. Both sides send the shared secret as a bearer token and answer `401` without it. The Worker has no database access and holds none of your other credentials. Email, storage and webhook secrets stay in the API.
+The Worker calls `POST /api/automation-engine/callbacks` on the API. Both sides send the shared secret as a bearer token and return `401` without it. The Worker has no database access and holds none of your other credentials. Email, storage and webhook secrets stay in the API.
 
 While the API is down or restarting, the Worker retries a call after 5 seconds at first, doubling up to 5 minutes between attempts, for about a day. These retries don't count as attempts of the step, so a deploy of the API doesn't use up a step's retries.
 
@@ -184,11 +184,11 @@ Each automation run is an instance of the `automation-run` workflow. Its actions
 
 ## Notification deliveries
 
-Each email or push delivery is an instance of the `notification-delivery` workflow with the delivery id as its instance id, so one delivery never runs twice at the same time. It has the same 3 retries. When the last attempt fails, the delivery is marked as failed.
+Each email or push delivery is an instance of the `notification-delivery` workflow with the delivery ID as its instance ID, so one delivery never runs twice at the same time. It has the same 3 retries. When the last attempt fails, the delivery is marked as failed.
 
 ## Scheduled jobs
 
-A one-off job, such as publishing a scheduled post, waits in a `JobTimer` Durable Object named after the job and its key. Scheduling the same key again moves it, and cancelling removes it. At its time it starts an instance of the `scheduled-job` workflow, with up to 3 retries after 5, 25 and 125 seconds. A second firing of a key waits until the first has ended.
+A one-off job, such as publishing a scheduled post, waits in a `JobTimer` Durable Object named after the job and its key. Scheduling the same key again moves it, and canceling removes it. At its time it starts an instance of the `scheduled-job` workflow, with up to 3 retries after 5, 25 and 125 seconds. A second firing of a key waits until the first has ended.
 
 Recurring jobs fire from the [schedule tick](#automation-schedules) and run through the same `scheduled-job` workflow. The one-off and recurring jobs are the same with both providers and are listed under [Scheduled jobs](/docs/adapters/workflows/hatchet#scheduled-jobs) on the Hatchet page.
 
@@ -211,18 +211,18 @@ With `WORKFLOW_ADAPTER=cloudflare` the API no longer reads `HATCHET_CLIENT_TOKEN
 Cloudflare's own [Workflows limits](https://developers.cloudflare.com/workflows/reference/limits/) apply to the Worker and its instances.
 
 - An automation run's event and actions have to fit in 1 MiB together. A larger run is recorded as failed.
-- Each call from the Worker to the API, for an action, a delivery or a job, has 15 minutes to answer. A call that takes longer counts as a failed attempt.
+- Each call from the Worker to the API, for an action, a delivery or a job, has 15 minutes to complete. A call that takes longer counts as a failed attempt.
 - The `schedule-tick` workflow alone creates 1,440 instances a day.
 
 ## Troubleshooting
 
-| Symptom                                         | Cause                                                  |
-| ----------------------------------------------- | ------------------------------------------------------ |
-| `WORKFLOW_ADAPTER is cloudflare: set ...`       | Neither `CLOUDFLARE_WORKFLOWS_*` variable is set.      |
-| `incomplete Cloudflare Workflows configuration` | One of the two variables is missing.                   |
-| `invalid CLOUDFLARE_WORKFLOWS_URL`              | Not an `https` URL, or `http` on a non-loopback host.  |
-| `invalid CLOUDFLARE_WORKFLOWS_SECRET`           | Shorter than 32 characters, or contains whitespace.    |
-| `automation engine failed to start`, exit `1`   | The Worker refused the secret.                         |
-| `cloudflare workflows worker not reached`       | The API got no answer from `CLOUDFLARE_WORKFLOWS_URL`. |
-| The Worker returns `503`                        | `WORKFLOWS_SECRET` isn't set on the Worker.            |
-| `schedule-tick` instances don't complete        | The Worker can't reach the API, or the secrets differ. |
+| Symptom                                         | Cause                                                    |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| `WORKFLOW_ADAPTER is cloudflare: set ...`       | Neither `CLOUDFLARE_WORKFLOWS_*` variable is set.        |
+| `incomplete Cloudflare Workflows configuration` | One of the two variables is missing.                     |
+| `invalid CLOUDFLARE_WORKFLOWS_URL`              | Not an `https` URL, or `http` on a non-loopback host.    |
+| `invalid CLOUDFLARE_WORKFLOWS_SECRET`           | Shorter than 32 characters, or contains whitespace.      |
+| `automation engine failed to start`, exit `1`   | The Worker refused the secret.                           |
+| `cloudflare workflows worker not reached`       | The API got no response from `CLOUDFLARE_WORKFLOWS_URL`. |
+| The Worker returns `503`                        | `WORKFLOWS_SECRET` isn't set on the Worker.              |
+| `schedule-tick` instances don't complete        | The Worker can't reach the API, or the secrets differ.   |

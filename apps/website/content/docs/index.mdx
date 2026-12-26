@@ -1,45 +1,54 @@
 ---
 title: Introduction
 metaTitle: "Headless LMS: an open source headless LMS API"
-description: Headless LMS is an open source, self-hosted LMS API for courses, access, progress and communities. What it covers and how you use it.
+description: What Headless LMS covers, with its API areas, tenancy and access model, interfaces and hosting, and where to go next in the documentation.
 ---
 
 Headless LMS is an open source learning management system built as an API. It provides courses, access control, progress tracking, communities, events and notifications over REST, and you build the frontend or integrate it into an existing product. You host it yourself on Node.js and Postgres, under the MIT license.
 
 ## API areas
 
-| Area                                                                                           | Covers                                               |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| [Content](/docs/api/content)                                                                   | Courses, modules, activities, downloads and bundles. |
-| [Entitlements](/docs/api/entitlements)                                                         | Access grants to content, communities and events.    |
-| [Progress](/docs/api/progress)                                                                 | Progress per member and per course.                  |
-| [Communities](/docs/api/communities), [Posts](/docs/api/posts), [Chats](/docs/api/chats)       | Spaces, posts, comments, reactions and live chat.    |
-| [Events](/docs/api/events)                                                                     | Scheduled live sessions and attendance.              |
-| [Organizations](/docs/api/organizations), [People](/docs/api/people), [Roles](/docs/api/roles) | Tenants, members, invites, roles and permissions.    |
-| [Assets](/docs/api/assets)                                                                     | File and video uploads.                              |
-| [Notifications](/docs/api/notifications)                                                       | In-app, email and push notifications.                |
-| [Automations](/docs/api/automations)                                                           | Event-triggered automations and webhooks.            |
-| [Reporting](/docs/api/reporting)                                                               | Analytics for an organization.                       |
-| [Platform](/docs/api/platform)                                                                 | Organizations created by your own backend.           |
+| Area                                                                                     | Covers                                                                             |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [Content](/docs/api/content), [Discussion](/docs/api/discussion)                         | Courses, modules, activities, downloads and bundles, and comments on activities.   |
+| [Entitlements](/docs/api/entitlements)                                                   | Access grants to content, communities and events.                                  |
+| [Progress](/docs/api/progress)                                                           | Progress per member and per course.                                                |
+| [Communities](/docs/api/communities), [Posts](/docs/api/posts), [Chats](/docs/api/chats) | Spaces, posts, comments, reactions and live chat.                                  |
+| [Events](/docs/api/events)                                                               | Scheduled live sessions and attendance.                                            |
+| [Organizations](/docs/api/organizations), [Apps](/docs/api/apps)                         | Tenants, and the frontends and domains of each.                                    |
+| [People](/docs/api/people), [Roles](/docs/api/roles), [Profile](/docs/api/profile)       | Members, invites, roles, permissions and member profiles.                          |
+| [Access](/docs/api/access)                                                               | The caller's permissions, API keys and connected OAuth apps.                       |
+| [Assets](/docs/api/assets)                                                               | File and video uploads.                                                            |
+| [Notifications](/docs/api/notifications)                                                 | In-app, email and push notifications.                                              |
+| [Automations](/docs/api/automations)                                                     | Event-triggered automations and webhooks.                                          |
+| [Integrations](/docs/api/integrations)                                                   | Plugin integrations connected per organization.                                    |
+| [Reporting](/docs/api/reporting)                                                         | Analytics for an organization.                                                     |
+| [Platform](/docs/api/platform), [Installation](/docs/api/installation)                   | Organizations created by your own backend, and the installation's public settings. |
 
 The [API reference](/docs/api) documents every endpoint. It is generated from the API's OpenAPI specification.
 
-## Organizations
+## Organizations and entitlements
 
-One installation hosts any number of organizations. An organization is a tenant with its own members, roles, content and domains. Access to content is an entitlement: a grant that gives a member access to a course, download, community, event or bundle. The API records the grant and doesn't handle payment, so a grant can come from your checkout, an invite or another system.
+One installation hosts any number of organizations, and every request is made in one of them.
+
+- **Organization.** A tenant with its own members, roles, content and domains. See [Organizations](/docs/api/organizations).
+- **App.** A frontend that one organization serves on one domain. The domain decides which organization a sign-in belongs to. See [Apps and domains](/docs/self-hosting/domains).
+- **Member.** A person in an organization. One account can be a member of several organizations. See [People](/docs/api/people).
+- **Role.** A named set of permissions, given to a member on the organization or on one content item, such as a course. See [Permissions](/docs/mcp/permissions).
+- **Entitlement.** A grant that gives a member access to a course, download, community, event or bundle. See [Entitlements](/docs/api/entitlements).
+
+The API records entitlements and doesn't handle payment, so a grant can come from your checkout, an invite or another system.
 
 ## Interfaces
 
-- **REST API.** Frontends authenticate with a session, and server-side code with an [API key](/docs/api-keys). See [API and SDK](/docs/api-reference).
+- **REST API.** Frontends authenticate with a session, and server-side code with an [API key](/docs/api-keys). See [API conventions](/docs/api-reference).
 - **TypeScript SDK.** `@headless-lms/sdk` is generated from the OpenAPI specification and has a typed function for every endpoint.
 - **Webhooks.** The API delivers events, such as `entitlement.created` or `progress.record.completed`, to your URL as signed requests. See [Webhooks](/docs/webhooks).
 - **MCP server.** The API serves an MCP endpoint at `/mcp` for AI assistants and agents, limited to the permissions of the connecting member or API key. See [MCP server](/docs/mcp).
 
 ## Hosting
 
-The API is the `@headless-lms/server` npm package and runs as a Node.js process with Postgres. File storage, video hosting, email and workflows connect through adapters, and you choose the provider for each. See [Self-hosting Headless LMS](/docs/self-hosting).
-
-A [plugin](/docs/plugins) adds an integration, such as Slack, to an installation.
+The API is the `@headless-lms/server` npm package and runs as a Node.js process with Postgres. File storage, video hosting, email and the workflow provider connect through adapters, and you choose the provider for each. See [Self-hosting Headless LMS](/docs/self-hosting).
 
 ## Admin and student apps
 
@@ -53,4 +62,6 @@ The [repository](https://github.com/mdwt/headless-lms) also contains two optiona
 | Run the admin and student apps locally | [Local development](/docs/self-hosting/local)    |
 | Deploy an installation                 | [Self-hosting Headless LMS](/docs/self-hosting)  |
 | Build a frontend on the API            | [Building a frontend](/docs/building-a-frontend) |
+| Connect a provider through an adapter  | [Adapters](/docs/adapters)                       |
+| Add an integration, such as Slack      | [Plugins](/docs/plugins)                         |
 | Understand the design                  | [Architecture](/docs/architecture)               |
