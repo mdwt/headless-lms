@@ -10,7 +10,7 @@ description: Create a Headless LMS project with npm create headless-lms, start t
 
 - Node.js 22 or later.
 - pnpm.
-- Docker, for the bundled Postgres and MinIO. Without Docker you need the connection string of a Postgres database.
+- Docker, for the bundled Postgres and RustFS. Without Docker you need the connection string of a Postgres database.
 
 ## Create the project
 
@@ -20,19 +20,19 @@ npm create headless-lms
 
 The command prompts for the configuration and creates the project in a new directory named after the project.
 
-| Prompt                                            | Description                            | Default                          |
-| ------------------------------------------------- | -------------------------------------- | -------------------------------- |
-| Project name                                      | Name of the project and its directory. | none                             |
-| Database                                          | Where Postgres runs.                   | Postgres via docker-compose      |
-| File storage                                      | Where uploaded files are stored.       | Bundled MinIO via docker-compose |
-| API port                                          | Port the API listens on.               | `8000`                           |
-| Client origins (comma-separated, for CORS + auth) | Origins allowed by CORS and sign-in.   | `http://localhost:8001`          |
+| Prompt                                            | Description                            | Default                           |
+| ------------------------------------------------- | -------------------------------------- | --------------------------------- |
+| Project name                                      | Name of the project and its directory. | none                              |
+| Database                                          | Where Postgres runs.                   | Postgres via docker-compose       |
+| File storage                                      | Where uploaded files are stored.       | Bundled RustFS via docker-compose |
+| API port                                          | Port the API listens on.               | `8000`                            |
+| Client origins (comma-separated, for CORS + auth) | Origins allowed by CORS and sign-in.   | `http://localhost:8001`           |
 
 The project name takes lowercase letters, digits, `.`, `_` and `-`, and starts with a letter or digit. The target directory must be empty or not exist.
 
 "Database" offers "Postgres via docker-compose (recommended)" and "I have a connection string", which then asks for "DATABASE_URL".
 
-"File storage" offers "Bundled MinIO via docker-compose (recommended)", "Existing S3-compatible storage" and "Skip for now". For existing storage, the command asks for "Endpoint host", "Port" (default `443`), "Use SSL?" (default yes), "Access key", "Secret key", "Region" (default `us-east-1`) and "Bucket" (default: the project name).
+"File storage" offers "Bundled RustFS via docker-compose (recommended)", "Existing S3-compatible storage" and "Skip for now". For existing storage, the command asks for "Endpoint host", "Port" (default `443`), "Use SSL?" (default yes), "Access key", "Secret key", "Region" (default `us-east-1`) and "Bucket" (default: the project name as a valid bucket name).
 
 After writing the files, the command asks "Run pnpm install now?" and, after an install, "Run migrations now? (database must be reachable)". Decline the migration when you chose Postgres in Docker, because the database isn't running yet.
 
@@ -54,9 +54,7 @@ pnpm dev
 
 Leave out `docker compose up -d` when you chose neither Docker service, and `pnpm install` when the create command already ran it.
 
-`docker compose up -d` starts Postgres on port `8005`, with a database named after the project, and MinIO on port `8006`, with its console on `8007`. The API creates the storage bucket the first time it is used.
-
-The create command writes the project name to `STORAGE_BUCKET` in `.env` with `_` for every `-` and `.`, and MinIO refuses a bucket name with `_`. When the name in `STORAGE_BUCKET` has one, change it before the first upload, for example from `my_lms` to `my-lms`.
+`docker compose up -d` starts Postgres on port `8005`, with a database named after the project, and [RustFS](/docs/adapters/storage/minio) on port `8006`, with its console at `http://localhost:8007/rustfs/console/`. The API creates the storage bucket the first time it is used.
 
 `pnpm migrate` applies the database migrations. Run it again after you update the `@headless-lms` packages. `pnpm dev` starts the API on port `8000` and restarts it when a file changes.
 
@@ -174,7 +172,7 @@ The [API reference](/docs/api) lists every endpoint, and [API conventions](/docs
 | `src/plugins/`       | [Plugins](/docs/plugins), one directory each.             |
 | `.env`               | Environment variables, with two generated secrets.        |
 | `.env.example`       | The same variables with the secrets left empty.           |
-| `docker-compose.yml` | Postgres and MinIO, when you chose them.                  |
+| `docker-compose.yml` | Postgres and RustFS, when you chose them.                 |
 | `package.json`       | Scripts: `dev`, `build`, `start`, `migrate`, `typecheck`. |
 
 The generated secrets are `BETTER_AUTH_SECRET`, which signs sessions, and `CREDENTIAL_STORE_KEY`, which encrypts the credentials of integrations. Credentials encrypted with one `CREDENTIAL_STORE_KEY` can't be read with another, so keep the key when you move the project to a host.

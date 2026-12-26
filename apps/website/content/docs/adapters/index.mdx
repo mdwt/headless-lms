@@ -82,7 +82,7 @@ The `workflows`, `pubsub` and `eventBus` slots also accept a function that recei
 | ---------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `email`                | `EmailSender`                  | [Resend](/docs/adapters/email/resend), [Amazon SES](/docs/adapters/email/ses)                            |
 | `templates`            | `TemplateRenderer`             | [Email templates](/docs/adapters/email/react-email)                                                      |
-| `storage`              | `ObjectStorage`                | [Amazon S3](/docs/adapters/storage/s3), [MinIO](/docs/adapters/storage/minio)                            |
+| `storage`              | `ObjectStorage`                | [Amazon S3](/docs/adapters/storage/s3), [RustFS and MinIO](/docs/adapters/storage/minio)                 |
 | `video`                | `VideoHost`                    | [Video hosting](/docs/video-hosting)                                                                     |
 | `videoHosts`           | `VideoHost[]`                  | [Video hosting](/docs/video-hosting)                                                                     |
 | `workflows`            | `AutomationEngine & Scheduler` | [Hatchet](/docs/adapters/workflows/hatchet), [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) |
@@ -187,6 +187,6 @@ Pass the adapter in its slot, here `email: new ExampleEmailSender(process.env.EX
 
 ## Default wiring
 
-A project made with `npm create headless-lms` wires one adapter: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot is empty, so the project runs with Postgres alone until you add adapters.
+A project made with `npm create headless-lms` wires one adapter: the MinIO storage adapter, which connects to RustFS, and only when `STORAGE_ENDPOINT` is set. Every other slot is empty, so the project runs with Postgres alone until you add adapters.
 
 The API in the repository, `apps/api`, fills these slots: Resend for email when `RESEND_API_KEY` is set, or a file sink when `EMAIL_SINK_DIR` is set, MinIO or S3 storage, the four video host adapters, the React Email templates, Hatchet or Cloudflare Workflows, push, Postgres pub/sub and Markdown bodies.

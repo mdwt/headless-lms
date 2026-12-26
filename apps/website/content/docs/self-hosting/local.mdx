@@ -1,10 +1,10 @@
 ---
 title: Local development
 metaTitle: Run Headless LMS locally from the repository
-description: Run the Headless LMS repository locally. Start Postgres, MinIO and Hatchet in Docker, then the API, the admin app and the student app.
+description: Run the Headless LMS repository locally. Start Postgres, RustFS and Hatchet in Docker, then the API, the admin app and the student app.
 ---
 
-The repository contains the API with every adapter configured (`apps/api`), the admin app and the student app. All three run locally against Postgres, MinIO and Hatchet in Docker. To run only the API in a project of your own, use the [Quick start](/docs/quick-start).
+The repository contains the API with every adapter configured (`apps/api`), the admin app and the student app. All three run locally against Postgres, RustFS and Hatchet in Docker. To run only the API in a project of your own, use the [Quick start](/docs/quick-start).
 
 ## Requirements
 
@@ -29,7 +29,7 @@ All commands on this page run in the repository root.
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-This starts Postgres, MinIO for file storage and Hatchet as the workflow provider. Each keeps its data in a Docker volume.
+This starts Postgres, RustFS for file storage and Hatchet as the workflow provider. Each keeps its data in a Docker volume.
 
 ## Environment variables
 
@@ -101,12 +101,12 @@ The student app resolves the organization from the request's domain. Until an ap
 | `8001` | Admin app                                 |
 | `8002` | Student app                               |
 | `8005` | Postgres                                  |
-| `8006` | MinIO                                     |
-| `8007` | MinIO console                             |
+| `8006` | RustFS                                    |
+| `8007` | RustFS console, at `/rustfs/console/`     |
 | `8008` | Hatchet (gRPC)                            |
 | `8009` | Hatchet dashboard                         |
 
-The Postgres connection string is `postgres://postgres:postgres@localhost:8005/headless_lms`. The MinIO console login is `minioadmin` / `minioadmin`, and the Hatchet dashboard login is `admin@example.com` / `Admin123!!`.
+The Postgres connection string is `postgres://postgres:postgres@localhost:8005/headless_lms`. The RustFS console login is `minioadmin` / `minioadmin`, and the Hatchet dashboard login is `admin@example.com` / `Admin123!!`.
 
 ## Email
 

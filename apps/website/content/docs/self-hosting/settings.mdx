@@ -102,13 +102,13 @@ The API reads the database before it listens. When the database can't be reached
 | ----------------- | ---------------------------------------------------------- | ------- |
 | `STORAGE_ADAPTER` | `minio` or `s3`. Any other value stops the API at startup. | `minio` |
 
-### MinIO
+### RustFS and MinIO
 
-The defaults match the MinIO service in the repository's `docker/docker-compose.yml`. See [MinIO](/docs/adapters/storage/minio).
+The defaults match the RustFS service in the repository's `docker/docker-compose.yml`. See [RustFS and MinIO](/docs/adapters/storage/minio).
 
 | Variable                | Description                                     | Default        |
 | ----------------------- | ----------------------------------------------- | -------------- |
-| `STORAGE_ENDPOINT`      | Hostname of the MinIO server, without a scheme. | `localhost`    |
+| `STORAGE_ENDPOINT`      | Hostname of the server, without a scheme.       | `localhost`    |
 | `STORAGE_PORT`          | Port of the S3 API.                             | `8006`         |
 | `STORAGE_USE_SSL`       | `true` to connect over HTTPS.                   | `false`        |
 | `STORAGE_ACCESS_KEY`    | Access key.                                     | `minioadmin`   |
@@ -333,6 +333,6 @@ These differ:
 - `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` default to empty strings.
 - `PUBSUB_DATABASE_URL` is read, but unused until you add a PubSub adapter.
 
-`STORAGE_USE_SSL`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_PUBLIC_URL` and `STORAGE_UPLOAD_EXPIRY` are read as for [MinIO](#minio). The project has no `STORAGE_ADAPTER` and always uses the MinIO adapter.
+`STORAGE_USE_SSL`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_PUBLIC_URL` and `STORAGE_UPLOAD_EXPIRY` are read as for [RustFS and MinIO](#rustfs-and-minio). The project has no `STORAGE_ADAPTER` and always uses the MinIO adapter.
 
 The project doesn't read the variables for the database pool, video hosting, the workflow provider, the outbox relay, email, push notifications, webhooks or logging. The database pool, the outbox relay, logging and webhook delivery run with their defaults, and no video, workflow, email or push adapter is connected. When you add an adapter in `src/main.ts`, read its variables in `src/config.ts`. [Adapters](/docs/adapters#available-adapters) lists them.
