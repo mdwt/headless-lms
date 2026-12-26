@@ -139,6 +139,7 @@ export interface EntitlementsRepository {
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
   /** Locks the person's grant to the target, whatever its state, and returns it when it is active now. */
   lockActiveGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
+  setExpiry(orgId: string, id: string, expiresAt: Date | null): Promise<Entitlement | null>;
   revoke(orgId: string, id: string): Promise<Entitlement | null>;
   listGrantTargets(orgId: string, orgUserId: string): Promise<GrantTarget[]>;
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;

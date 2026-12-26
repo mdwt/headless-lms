@@ -207,6 +207,15 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return row?.active ? toEntitlement(row) : null;
   }
 
+  async setExpiry(orgId: string, id: string, expiresAt: Date | null): Promise<Entitlement | null> {
+    const [row] = await this.db
+      .update(entitlements)
+      .set({ expiresAt })
+      .where(and(eq(entitlements.orgId, orgId), eq(entitlements.id, id)))
+      .returning(selection);
+    return row ? toEntitlement(row) : null;
+  }
+
   async revoke(orgId: string, id: string): Promise<Entitlement | null> {
     const [row] = await this.db
       .update(entitlements)

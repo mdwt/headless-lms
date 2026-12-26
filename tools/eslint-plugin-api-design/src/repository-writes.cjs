@@ -116,6 +116,7 @@ const READS = [
   "recentRecipients",
   "reportedUsageDays",
   "roleKeyUsage",
+  "setExpiry",
   "spacesLinkingContent",
   "storedRoles",
   "subscriptionsForViewer",

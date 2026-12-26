@@ -85,10 +85,15 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       if (held && sameInstant(held.expiresAt, grant.expiresAt)) {
         return { entitlement: held, change: 'none' as const };
       }
-      const written = await entitlements.insert(orgId, {
-        ...grant,
-        source: this.sourceOf(actor, grant.orgUserId),
-      });
+      const written = held
+        ? await entitlements.setExpiry(orgId, held.id, grant.expiresAt)
+        : await entitlements.insert(orgId, {
+            ...grant,
+            source: this.sourceOf(actor, grant.orgUserId),
+          });
+      if (!written) {
+        throw new NotFoundError('Entitlement', held?.id ?? grant.orgUserId);
+      }
       const event = held
         ? entitlementEvents.entitlementUpdated
         : entitlementEvents.entitlementCreated;
