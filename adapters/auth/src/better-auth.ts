@@ -19,6 +19,8 @@ import {
   type GenericEndpointContext,
 } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
+import { getSessionCookie } from "better-auth/cookies";
+import { constantTimeEqual, makeSignature } from "better-auth/crypto";
 import { webOrigin } from "@headless-lms/core/shared/network";
 import type { AppDomains, CreateAuthOptions, SessionUse } from "./types.js";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -99,6 +101,13 @@ const OAUTH_CLIENT_WRITES = new Set([
   "/oauth2/delete-client",
 ]);
 
+const SIGNED_IN_READS = [
+  "/get-session",
+  "/list-sessions",
+  "/organization/list",
+  "/organization/get-active-member",
+];
+
 const CALLBACK_PARAMS = ["callbackURL", "errorCallbackURL", "newUserCallbackURL"];
 
 const SESSION_READS = [
@@ -171,6 +180,21 @@ async function memberOrgIds(db: CreateAuthOptions["db"], userId: string): Promis
     .from(authSchema.member)
     .where(eq(authSchema.member.userId, userId));
   return rows.map((row) => row.organizationId);
+}
+
+async function carriesSession(request: Request, secret: string): Promise<boolean> {
+  const cookie = getSessionCookie(request);
+  const end = cookie?.lastIndexOf(".") ?? -1;
+  if (!cookie || end < 1) {
+    return false;
+  }
+  return constantTimeEqual(cookie.slice(end + 1), await makeSignature(cookie.slice(0, end), secret));
+}
+
+function signedInReadRules(secret: string) {
+  const rule = async (request: Request, current: { window: number; max: number }) =>
+    (await carriesSession(request, secret)) ? (false as const) : current;
+  return Object.fromEntries(SIGNED_IN_READS.map((path) => [path, rule]));
 }
 
 function driverError(err: unknown): unknown {
@@ -293,6 +317,9 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       : opts.trustedOrigins,
     logger: {
       log: authLog(opts.logger),
+    },
+    rateLimit: {
+      customRules: signedInReadRules(opts.secret),
     },
     session: {
       cookieCache: {

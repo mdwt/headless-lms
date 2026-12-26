@@ -16,6 +16,8 @@ This page covers both. You need the first part once you have two or more proxies
 
 The sign-in rate limits and the limit on [`GET /api/app`](/docs/api/apps/getApp) count requests per client IP address, which is the network address of the visitor's device. The API reads it from a header called `X-Forwarded-For`, which proxies add to say who they're forwarding for.
 
+Reading the session of someone who is signed in isn't counted, so people who share an address, such as everyone in one office, don't use up each other's requests.
+
 With more than one proxy in front of the API, such as a CDN and a load balancer, that header holds a chain of addresses: the visitor's and each proxy's. The API can't tell which one is the visitor until it knows which are the proxies. Until you tell it, every request that arrives through such a chain counts as one client, and all your members share a single sign-in limit.
 
 ### Tell the API which addresses are proxies

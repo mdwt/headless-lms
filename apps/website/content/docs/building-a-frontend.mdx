@@ -106,6 +106,8 @@ A sign-in from a domain that is no app's and not in `CLIENT_ORIGIN` answers `403
 
 The routes a member reads, such as `/api/courses`, `/api/communities` and everything under `/api/member`, answer `401` without a session, and also with a session for another organization. In both cases, sign the person out and ask them to sign in again.
 
+Any other failure, such as a `429` or a `503`, says nothing about the session. Keep the person signed in, show an error and let them try again.
+
 ## Read what a member can see
 
 The API decides what a member can open. A member can open a course, a download or a community when they hold an active grant to it, or to a bundle that contains it. A grant is the record that gives a person access. Grants to bundles are resolved on the server, so a frontend never sees the difference.

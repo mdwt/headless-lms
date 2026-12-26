@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 
 export default function RootError({
   error,
-  reset,
+  unstable_retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  unstable_retry: () => void;
 }) {
   useEffect(() => {
     // Surface the real error to the console/monitoring; the UI stays generic.
@@ -30,7 +30,7 @@ export default function RootError({
         This page couldn&apos;t be loaded. Try again, or head back to your courses.
       </p>
       <div className="flex items-center gap-2.5">
-        <Button variant="brand" size="pillSm" onClick={reset}>
+        <Button variant="brand" size="pillSm" onClick={() => unstable_retry()}>
           Try again
         </Button>
         <Button variant="ghostOutline" size="pillSm" asChild>
