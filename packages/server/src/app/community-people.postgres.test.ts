@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
+  CommunityMemberContactsPage,
   CommunityMembersPage,
   Organization,
   RoleList,
   SpaceMember,
+  SpaceMemberContactsPage,
   SpaceMembersPage,
   ViewerPermissions,
 } from '../http/schemas/index.js';
@@ -150,6 +152,22 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
     expect((detail.json() as { memberCount: number }).memberCount).toBe(page.total);
   });
 
+  it('returns no email address with the members, and one per person with their contacts', async () => {
+    const listed = await call('GET', `/api/communities/${community}/members`);
+    const contacts = await call('GET', `/api/communities/${community}/members/contacts`);
+
+    expect(listed.body).not.toContain('@example.com');
+    expect(
+      CommunityMemberContactsPage.parse(contacts.json()).rows.map((row) => [
+        row.orgUserId,
+        row.email,
+      ]),
+    ).toEqual([
+      [sarah, emails.sarah],
+      [james, emails.james],
+    ]);
+  });
+
   it('keeps who can still be placed in a space with notInSpace', async () => {
     const res = await call('GET', `/api/communities/${community}/members?notInSpace=${space}`);
 
@@ -170,6 +188,14 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
     const page = SpaceMembersPage.parse(listed.json());
     expect(page.rows).toEqual([placement]);
     expect(page.counts).toEqual({ requested: 0, invited: 0, active: 1, revoked: 0 });
+    for (const response of [added, listed]) {
+      expect(response.body).not.toContain('@example.com');
+    }
+    const contacts = await call('GET', `/api/spaces/${space}/members/contacts`);
+    expect(SpaceMemberContactsPage.parse(contacts.json())).toEqual({
+      ...page,
+      rows: [{ ...placement, email: emails.james }],
+    });
 
     const removed = await call('POST', `/api/spaces/${space}/members/${james}/remove`);
     expect(removed.statusCode).toBe(200);

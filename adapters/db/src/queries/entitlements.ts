@@ -8,6 +8,7 @@ import type { FileUrls } from "@headless-lms/core/assets";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
+  CommunityMemberContact,
   CommunityMemberListItem,
   CommunityMembersQuery,
   CourseLearnersPage,
@@ -21,6 +22,7 @@ import type {
   EventAttendee,
   EventAttendeesQuery,
   Page,
+  SpaceMemberContactsPage,
   SpaceMemberDetail,
   SpaceMembersPage,
   SpaceMembersQuery,
@@ -28,12 +30,16 @@ import type {
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type { QueryDb } from "./db.js";
 import { listEventAttendees } from "./entitlements/attendees.js";
-import { listCommunityMembers } from "./entitlements/community-members.js";
+import { listCommunityMemberContacts, listCommunityMembers } from "./entitlements/community-members.js";
 import { getEventAnalytics } from "./entitlements/event-analytics.js";
 import { getEntitlement, listEntitlements } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
 import { listEnrollmentSeries } from "./entitlements/series.js";
-import { getSpaceMember, listSpaceMembers } from "./entitlements/space-members.js";
+import {
+  getSpaceMember,
+  listSpaceMemberContacts,
+  listSpaceMembers,
+} from "./entitlements/space-members.js";
 import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface EntitlementsQueryPorts {
@@ -84,6 +90,22 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
     scope: CommunityScope,
   ): Promise<Page<CommunityMemberListItem>> {
     return listCommunityMembers(this.db, this.ports, communityId, query, scope);
+  }
+
+  listCommunityMemberContacts(
+    communityId: string,
+    query: CommunityMembersQuery,
+    scope: CommunityScope,
+  ): Promise<Page<CommunityMemberContact>> {
+    return listCommunityMemberContacts(this.db, this.ports, communityId, query, scope);
+  }
+
+  listSpaceMemberContacts(
+    spaceId: string,
+    query: SpaceMembersQuery,
+    scope: CommunityScope,
+  ): Promise<SpaceMemberContactsPage> {
+    return listSpaceMemberContacts(this.db, this.ports, spaceId, query, scope);
   }
 
   listSpaceMembers(

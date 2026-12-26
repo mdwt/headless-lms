@@ -20121,7 +20121,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the name and the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
+        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. It holds no email address; `listCommunityMemberContacts` returns the same rows with one, for those who manage the members. An invited person is listed without their profile, with the name of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -20155,7 +20155,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case."
+            "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email."
           },
           {
             "schema": {
@@ -20273,11 +20273,6 @@
                             "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
-                          "email": {
-                            "nullable": true,
-                            "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                            "type": "string"
-                          },
                           "team": {
                             "type": "boolean",
                             "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -20300,10 +20295,378 @@
                           "headline",
                           "bio",
                           "image",
-                          "email",
                           "team",
                           "roleName",
                           "opensEverySpace"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/members/contacts": {
+      "get": {
+        "operationId": "listCommunityMemberContacts",
+        "summary": "List the members of a community with their email addresses",
+        "tags": [
+          "Communities"
+        ],
+        "description": "Requires `communities:moderate` on the community; 403 without it. 404 when the caller is not a member of the community, as for a community that does not exist. The rows, filters, order and paging of `listCommunityMembers`, with each person's `email`, and `search` matches the email too. The email of an invited person is the one on the organization's own invite.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "description": "The page to return, counted from 1."
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "firstName",
+                "-firstName",
+                "lastName",
+                "-lastName"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions."
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "`true` keeps the people shown as team in the community. `false` keeps everyone else."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "notInSpace",
+            "required": false,
+            "description": "The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "excluding",
+            "required": false,
+            "description": "Org user ids to leave out. Repeat the parameter or separate the values with commas."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true,
+            "description": "The community id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The org user id: the person in this organization."
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "nullable": true,
+                            "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
+                            "type": "string"
+                          },
+                          "headline": {
+                            "nullable": true,
+                            "description": "The headline on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "bio": {
+                            "nullable": true,
+                            "description": "The bio on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                            "type": "string"
+                          },
+                          "team": {
+                            "type": "boolean",
+                            "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                          },
+                          "roleName": {
+                            "nullable": true,
+                            "description": "The name of the role that makes them team in the community. Null when not team.",
+                            "type": "string"
+                          },
+                          "opensEverySpace": {
+                            "type": "boolean",
+                            "description": "Whether the person opens every space of the community, and so holds no place in its spaces: they hold `communities:read` on it, or hold `communities:moderate` on it and an active grant opens it to them."
+                          },
+                          "email": {
+                            "nullable": true,
+                            "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "firstName",
+                          "lastName",
+                          "displayName",
+                          "headline",
+                          "bio",
+                          "image",
+                          "team",
+                          "roleName",
+                          "opensEverySpace",
+                          "email"
                         ],
                         "additionalProperties": false
                       }
@@ -20490,7 +20853,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, email, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. Every caller who may read the list gets the email of each person. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
+        "description": "For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. It holds no email address; `listSpaceMemberContacts` returns the same rows with one, for those who manage the members. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -20524,7 +20887,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps placements whose person has a first name, last name, full name, display name or email that contains this text, ignoring case."
+            "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email."
           },
           {
             "schema": {
@@ -20621,11 +20984,6 @@
                             "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
-                          "email": {
-                            "nullable": true,
-                            "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                            "type": "string"
-                          },
                           "team": {
                             "type": "boolean",
                             "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -20674,7 +21032,6 @@
                           "headline",
                           "bio",
                           "image",
-                          "email",
                           "team",
                           "roleName",
                           "status",
@@ -20979,11 +21336,6 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
-                    "email": {
-                      "nullable": true,
-                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                      "type": "string"
-                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -21032,7 +21384,6 @@
                     "headline",
                     "bio",
                     "image",
-                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -21270,6 +21621,417 @@
         }
       }
     },
+    "/api/spaces/{spaceId}/members/contacts": {
+      "get": {
+        "operationId": "listSpaceMemberContacts",
+        "summary": "List the members, requests and invitations of a space with their email addresses",
+        "tags": [
+          "Communities"
+        ],
+        "description": "Requires `communities:moderate` on the organization or on a community; 403 without it. 404 when the caller does not hold it on the community of the space or is not a member of that community, as for a space that does not exist. The rows, filters, order, paging and `counts` of `listSpaceMembers`, with each person's `email`, and `search` matches the email too. The email of an invited person is the one on the organization's own invite.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "description": "The page to return, counted from 1."
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "description": "Rows per page, 1 to 100; 20 unless given."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt",
+                "name",
+                "-name"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "invited",
+                "active",
+                "revoked"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "description": "Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "description": "The space id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The id of the placement: the person's place in the space."
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The org user id: the person in this organization."
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "description": "For an invited person, the first name on the organization's own invite. Null when not set.",
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "description": "For an invited person, the last name on the organization's own invite. Null when not set.",
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "nullable": true,
+                            "description": "The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.",
+                            "type": "string"
+                          },
+                          "headline": {
+                            "nullable": true,
+                            "description": "The headline on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "bio": {
+                            "nullable": true,
+                            "description": "The bio on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                            "type": "string"
+                          },
+                          "team": {
+                            "type": "boolean",
+                            "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                          },
+                          "roleName": {
+                            "nullable": true,
+                            "description": "The name of the role that makes them team in the community. Null when not team.",
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "requested",
+                              "invited",
+                              "active",
+                              "revoked"
+                            ],
+                            "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "request",
+                              "invite",
+                              "manual"
+                            ],
+                            "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
+                          },
+                          "createdAt": {
+                            "description": "When the placement was made.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "description": "When the placement last changed, such as when a request was approved or a member was removed.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "email": {
+                            "nullable": true,
+                            "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "orgUserId",
+                          "firstName",
+                          "lastName",
+                          "displayName",
+                          "headline",
+                          "bio",
+                          "image",
+                          "team",
+                          "roleName",
+                          "status",
+                          "source",
+                          "createdAt",
+                          "updatedAt",
+                          "email"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "requested": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "invited": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "active": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "revoked": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "requested",
+                        "invited",
+                        "active",
+                        "revoked"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Placements per status among those the caller may see and the search matches, whatever `status` is. A caller without `communities:moderate` on the community sees active placements only, so the other three are 0."
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize",
+                    "counts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/spaces/{spaceId}/invites": {
       "post": {
         "operationId": "inviteSpaceMember",
@@ -21357,11 +22119,6 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
-                    "email": {
-                      "nullable": true,
-                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                      "type": "string"
-                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -21410,7 +22167,6 @@
                     "headline",
                     "bio",
                     "image",
-                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -21724,11 +22480,6 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
-                    "email": {
-                      "nullable": true,
-                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                      "type": "string"
-                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -21777,7 +22528,6 @@
                     "headline",
                     "bio",
                     "image",
-                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -22353,11 +23103,6 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
-                    "email": {
-                      "nullable": true,
-                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                      "type": "string"
-                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -22406,7 +23151,6 @@
                     "headline",
                     "bio",
                     "image",
-                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -22711,11 +23455,6 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
-                    "email": {
-                      "nullable": true,
-                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                      "type": "string"
-                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -22764,7 +23503,6 @@
                     "headline",
                     "bio",
                     "image",
-                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -23069,11 +23807,6 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
-                    "email": {
-                      "nullable": true,
-                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
-                      "type": "string"
-                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -23122,7 +23855,6 @@
                     "headline",
                     "bio",
                     "image",
-                    "email",
                     "team",
                     "roleName",
                     "status",

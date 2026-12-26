@@ -1,10 +1,12 @@
 import {
   CommunityIdParam,
+  CommunityMemberContactsPage,
   CommunityMembersPage,
   CommunityMembersQuery,
   OrgUserBody,
   SpaceIdParam,
   SpaceMember,
+  SpaceMemberContactsPage,
   SpaceMemberParam,
   SpaceMembersPage,
   SpaceMembersQuery,
@@ -16,7 +18,7 @@ export const communityMemberTools: Tool[] = [
     name: 'list_community_members',
     title: 'List community members',
     description:
-      'Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, email, whether they are team there and under which role name, and whether they open every space. Search by name or email, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a member of the community only; anyone else, a holder of communities:moderate who is not a member included, gets not found, as for a community that does not exist.',
+      'Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space. No email address: list_community_member_contacts has it. Search by name, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a member of the community only; anyone else, a holder of communities:moderate who is not a member included, gets not found, as for a community that does not exist.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -26,10 +28,23 @@ export const communityMemberTools: Tool[] = [
       container.queries.entitlements.listCommunityMembers(communityId, query, caller.actor),
   }),
   defineTool({
+    name: 'list_community_member_contacts',
+    title: 'List community member contacts',
+    description:
+      'Page through the members of a community as list_community_members does, with the email address of each person. Search also matches the email. Needs communities:moderate on the community, held by a member of it.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: CommunityMembersQuery.extend(CommunityIdParam.shape),
+    output: CommunityMemberContactsPage,
+    call: ({ communityId, ...query }, { container, caller }) =>
+      container.queries.entitlements.listCommunityMemberContacts(communityId, query, caller.actor),
+  }),
+  defineTool({
     name: 'list_space_members',
     title: 'List space members',
     description:
-      'Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. Each person comes with their email. Filter by status, search by name or email, sort by createdAt, updatedAt or name, with - in front for descending.',
+      'Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. No email address: list_space_member_contacts has it. Filter by status, search by name, sort by createdAt, updatedAt or name, with - in front for descending.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -37,6 +52,19 @@ export const communityMemberTools: Tool[] = [
     output: SpaceMembersPage,
     call: ({ spaceId, ...query }, { container, caller }) =>
       container.queries.entitlements.listSpaceMembers(spaceId, query, caller.actor),
+  }),
+  defineTool({
+    name: 'list_space_member_contacts',
+    title: 'List space member contacts',
+    description:
+      'Page through the placements of a space as list_space_members does, with the email address of each person. Search also matches the email. Needs communities:moderate on the community, held by a member of it.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: SpaceMembersQuery.extend(SpaceIdParam.shape),
+    output: SpaceMemberContactsPage,
+    call: ({ spaceId, ...query }, { container, caller }) =>
+      container.queries.entitlements.listSpaceMemberContacts(spaceId, query, caller.actor),
   }),
   defineTool({
     name: 'add_space_member',

@@ -273,7 +273,7 @@ export async function searchSpaceCandidatesAction(
   search: string,
 ): Promise<{ id: string; name: string; email: string | null }[] | Refusal> {
   return refusableValue(async () => {
-    const page = await Communities.listCommunityMembers(
+    const page = await Communities.listCommunityMemberContacts(
       { communityId, page: 1, pageSize: 20, search: search || undefined, notInSpace: spaceId },
       await authHeaders(),
     );

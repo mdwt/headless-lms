@@ -3709,7 +3709,7 @@
     {
       "name": "list_community_members",
       "title": "List community members",
-      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, email, whether they are team there and under which role name, and whether they open every space. Search by name or email, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a member of the community only; anyone else, a holder of communities:moderate who is not a member included, gets not found, as for a community that does not exist.",
+      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space. No email address: list_community_member_contacts has it. Search by name, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a member of the community only; anyone else, a holder of communities:moderate who is not a member included, gets not found, as for a community that does not exist.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3737,7 +3737,66 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case."
+          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email."
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions."
+        },
+        {
+          "name": "team",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps the people shown as team in the community. `false` keeps everyone else."
+        },
+        {
+          "name": "notInSpace",
+          "type": "string",
+          "required": false,
+          "description": "The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count."
+        },
+        {
+          "name": "excluding",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Org user ids to leave out. Repeat the parameter or separate the values with commas."
+        }
+      ]
+    },
+    {
+      "name": "list_community_member_contacts",
+      "title": "List community member contacts",
+      "description": "Page through the members of a community as list_community_members does, with the email address of each person. Search also matches the email. Needs communities:moderate on the community, held by a member of it.",
+      "group": "Community members",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "communityId",
+          "type": "string",
+          "required": true,
+          "description": "The community id."
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": "The page to return, counted from 1."
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": "Rows per page, 1 to 100; 20 unless given."
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. `listCommunityMemberContacts` also matches the email."
         },
         {
           "name": "sort",
@@ -3768,7 +3827,7 @@
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. Each person comes with their email. Filter by status, search by name or email, sort by createdAt, updatedAt or name, with - in front for descending.",
+      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. No email address: list_space_member_contacts has it. Filter by status, search by name, sort by createdAt, updatedAt or name, with - in front for descending.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3796,7 +3855,54 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps placements whose person has a first name, last name, full name, display name or email that contains this text, ignoring case."
+          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email."
+        },
+        {
+          "name": "sort",
+          "type": "\"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\" | \"name\" | \"-name\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last."
+        },
+        {
+          "name": "status",
+          "type": "\"requested\" | \"invited\" | \"active\" | \"revoked\"",
+          "required": false,
+          "description": "Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only."
+        }
+      ]
+    },
+    {
+      "name": "list_space_member_contacts",
+      "title": "List space member contacts",
+      "description": "Page through the placements of a space as list_space_members does, with the email address of each person. Search also matches the email. Needs communities:moderate on the community, held by a member of it.",
+      "group": "Community members",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "spaceId",
+          "type": "string",
+          "required": true,
+          "description": "The space id."
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": "The page to return, counted from 1."
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": "Rows per page, 1 to 100; 20 unless given."
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. `listSpaceMemberContacts` also matches the email."
         },
         {
           "name": "sort",

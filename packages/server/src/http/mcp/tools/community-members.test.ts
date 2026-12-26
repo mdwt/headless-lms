@@ -11,7 +11,6 @@ const PERSON = {
   headline: null,
   bio: null,
   image: null,
-  email: 'james@example.com',
   team: false,
   roleName: null,
 };
@@ -23,6 +22,7 @@ const PLACEMENT = {
   createdAt: AT,
   updatedAt: AT,
 };
+const EMAIL = { email: 'james@example.com' };
 const placement = { spaceId: 'spc_1', orgUserId: 'ou_9' };
 const readBack = {
   service: 'queries.entitlements.getSpaceMember',
@@ -39,6 +39,18 @@ const cases: ToolCase[] = [
     returns: { rows: [{ ...PERSON, opensEverySpace: false }], total: 1, page: 1, pageSize: 20 },
   },
   {
+    tool: 'list_community_member_contacts',
+    args: { communityId: 'cmy_1', search: 'james@' },
+    service: 'queries.entitlements.listCommunityMemberContacts',
+    expected: ['cmy_1', { page: 1, pageSize: 20, search: 'james@' }, OWNER],
+    returns: {
+      rows: [{ ...PERSON, ...EMAIL, opensEverySpace: false }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    },
+  },
+  {
     tool: 'list_space_members',
     args: { spaceId: 'spc_1', page: 2, status: 'active' },
     service: 'queries.entitlements.listSpaceMembers',
@@ -49,6 +61,19 @@ const cases: ToolCase[] = [
       page: 2,
       pageSize: 20,
       counts: { requested: 0, invited: 0, active: 21, revoked: 0 },
+    },
+  },
+  {
+    tool: 'list_space_member_contacts',
+    args: { spaceId: 'spc_1', status: 'requested' },
+    service: 'queries.entitlements.listSpaceMemberContacts',
+    expected: ['spc_1', { page: 1, pageSize: 20, status: 'requested' }, OWNER],
+    returns: {
+      rows: [{ ...PLACEMENT, ...EMAIL }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      counts: { requested: 1, invited: 0, active: 0, revoked: 0 },
     },
   },
   {
@@ -92,7 +117,9 @@ describe('community member tools', () => {
   it('name the core method they call and their hints', () => {
     expect(toolSpecs(communityMemberTools)).toEqual([
       ['list_community_members', 'read', true, false],
+      ['list_community_member_contacts', 'read', true, false],
       ['list_space_members', 'read', true, false],
+      ['list_space_member_contacts', 'read', true, false],
       ['add_space_member', 'write', false, false],
       ['invite_space_member', 'write', false, true],
       ['approve_space_request', 'write', true, false],

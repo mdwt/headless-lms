@@ -18,7 +18,10 @@ export default async function CommunityMembersTab({
     communityId,
   );
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
-  const page = await serverApi.communityMembers(communityId, listParams);
+  const showsEmail = permissions.has("communities:moderate", communityId);
+  const page = showsEmail
+    ? await serverApi.communityMemberContacts(communityId, listParams)
+    : await serverApi.communityMembers(communityId, listParams);
 
   return (
     <CommunityMembersTable
@@ -27,6 +30,7 @@ export default async function CommunityMembersTab({
       total={page.total}
       params={listParams}
       canGrant={canGrant}
+      showsEmail={showsEmail}
     />
   );
 }

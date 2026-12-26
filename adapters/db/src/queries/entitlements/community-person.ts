@@ -12,9 +12,9 @@ export type CommunityPersonRecord = {
   headline: string | null;
   bio: string | null;
   image_asset_id: string | null;
-  email: string | null;
   team: boolean;
   role_name: string | null;
+  email?: string | null;
 };
 
 export function communityPerson(
@@ -47,13 +47,12 @@ export function toCommunityPerson(
     image: row.image_asset_id
       ? ports.fileUrls.publicImage(orgId, row.org_user_id, row.image_asset_id)
       : null,
-    email: row.email,
     team: row.team,
     roleName: row.role_name,
   };
 }
 
-export function personMatches(person: SQL, search: string): SQL {
+export function contactMatches(person: SQL, search: string): SQL {
   return sql`(
     ${personNameMatches(person, search)}
     or ${contains(sql`${person}.email`, search)}

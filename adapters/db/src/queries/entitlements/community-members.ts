@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
+  CommunityMemberContact,
   CommunityMemberListItem,
   CommunityMemberSort,
   CommunityMembersQuery,
@@ -10,10 +11,10 @@ import type {
 import { communityMember, opensEverySpace, peopleStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
-import { personBadge, personBadges, personCtes } from "../organizations/sql.js";
+import { personBadge, personBadges, personCtes, personNameMatches } from "../organizations/sql.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
-  personMatches,
+  contactMatches,
   toCommunityPerson,
   type CommunityPersonRecord,
 } from "./community-person.js";
@@ -37,11 +38,11 @@ function orderOf(sort: CommunityMemberSort | undefined): SQL {
   }
 }
 
-function conditionsOf(orgId: string, query: CommunityMembersQuery): SQL[] {
+function conditionsOf(orgId: string, query: CommunityMembersQuery, contacts: boolean): SQL[] {
   const conditions: SQL[] = [];
   const search = query.search?.trim();
   if (search) {
-    conditions.push(personMatches(sql`m`, search));
+    conditions.push(contacts ? contactMatches(sql`m`, search) : personNameMatches(sql`m`, search));
   }
   if (query.team !== undefined) {
     conditions.push(query.team ? sql`m.team` : sql`not m.team`);
@@ -64,19 +65,21 @@ function conditionsOf(orgId: string, query: CommunityMembersQuery): SQL[] {
   return conditions;
 }
 
-export async function listCommunityMembers(
+async function memberRows(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
   communityId: string,
   query: CommunityMembersQuery,
   scope: CommunityScope,
-): Promise<Page<CommunityMemberListItem>> {
+  contacts: boolean,
+): Promise<CommunityMemberRecord[]> {
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const community = sql`${communityId}`;
-  const sees = communityMember(viewerStanding(scope), sql`c.id`);
-  const conditions = conditionsOf(orgId, query);
+  const viewer = viewerStanding(scope);
+  const sees = contacts ? viewer.at(sql`c.id`).moderates : communityMember(viewer, sql`c.id`);
+  const conditions = conditionsOf(orgId, query, contacts);
   const result = await db.execute<CommunityMemberRecord>(sql`
     with ${personCtes(orgId)},
     viewer as (
@@ -87,7 +90,7 @@ export async function listCommunityMembers(
     ),
     member as (
       select p.id as org_user_id, p.first_name, p.last_name, p.display_name, p.headline, p.bio,
-        p.image_asset_id, p.email,
+        p.image_asset_id, ${contacts ? sql`p.email,` : sql``}
         ${query.team !== undefined ? sql`badge.team,` : sql``}
         ${opensEverySpace(peopleStanding(defaults, org, sql`ou.id`), community)} as opens_every_space
       from org_users ou
@@ -113,7 +116,7 @@ export async function listCommunityMembers(
       request: query,
       counted: { found: sql`(select v.found from viewer v)` },
       columns: sql`m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-        m.image_asset_id, m.email, shown.team, shown.role_name, m.opens_every_space`,
+        m.image_asset_id, ${contacts ? sql`m.email,` : sql``} shown.team, shown.role_name, m.opens_every_space`,
       joins: sql`left join matched m on m.org_user_id = paged.org_user_id
         left join lateral ${personBadge(defaults, org, sql`paged.org_user_id`, community)} shown on true`,
     })}
@@ -121,8 +124,41 @@ export async function listCommunityMembers(
   if (!result.rows[0]?.found) {
     throw new NotFoundError("Community", communityId);
   }
-  return toPage(result.rows, query, (row) => ({
+  return result.rows;
+}
+
+function toCommunityMember(
+  ports: EntitlementsQueryPorts,
+  orgId: string,
+  row: CommunityMemberRecord,
+): CommunityMemberListItem {
+  return {
     ...toCommunityPerson(ports, orgId, row),
     opensEverySpace: row.opens_every_space,
+  };
+}
+
+export async function listCommunityMembers(
+  db: QueryDb,
+  ports: EntitlementsQueryPorts,
+  communityId: string,
+  query: CommunityMembersQuery,
+  scope: CommunityScope,
+): Promise<Page<CommunityMemberListItem>> {
+  const rows = await memberRows(db, ports, communityId, query, scope, false);
+  return toPage(rows, query, (row) => toCommunityMember(ports, scope.orgId, row));
+}
+
+export async function listCommunityMemberContacts(
+  db: QueryDb,
+  ports: EntitlementsQueryPorts,
+  communityId: string,
+  query: CommunityMembersQuery,
+  scope: CommunityScope,
+): Promise<Page<CommunityMemberContact>> {
+  const rows = await memberRows(db, ports, communityId, query, scope, true);
+  return toPage(rows, query, (row) => ({
+    ...toCommunityMember(ports, scope.orgId, row),
+    email: row.email ?? null,
   }));
 }

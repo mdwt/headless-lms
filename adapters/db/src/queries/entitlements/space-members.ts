@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
+  SpaceMemberContactsPage,
   SpaceMemberCounts,
   SpaceMemberDetail,
   SpaceMemberListItem,
@@ -21,11 +22,11 @@ import {
 } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
-import { personCtes } from "../organizations/sql.js";
+import { personCtes, personNameMatches } from "../organizations/sql.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
-  personMatches,
+  contactMatches,
   toCommunityPerson,
   type CommunityPersonRecord,
 } from "./community-person.js";
@@ -76,21 +77,23 @@ function toSpaceMember(
   };
 }
 
-export async function listSpaceMembers(
+async function placementRows(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
   spaceId: string,
   query: SpaceMembersQuery,
   scope: CommunityScope,
-): Promise<SpaceMembersPage> {
+  contacts: boolean,
+): Promise<SpaceMemberRecord[]> {
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
-  const sees = sql`(
-    ${viewerStanding(scope).at(sql`s.community_id`).moderates}
-    or ${opensSpace(viewerStanding(scope), sql`s.id`)}
-  )`;
+  const moderates = viewerStanding(scope).at(sql`s.community_id`).moderates;
+  const sees = contacts
+    ? moderates
+    : sql`(${moderates} or ${opensSpace(viewerStanding(scope), sql`s.id`)})`;
   const search = query.search?.trim();
+  const matches = contacts ? contactMatches : personNameMatches;
   const community = sql`(select sc.community_id from spaces sc where sc.org_id = ${orgId} and sc.id = ${spaceId})`;
   const result = await db.execute<SpaceMemberRecord>(sql`
     with ${personCtes(orgId)},
@@ -116,7 +119,7 @@ export async function listSpaceMembers(
     ),
     searched as (
       select p.* from placement p
-      ${search ? sql`where ${personMatches(sql`p`, search)}` : sql``}
+      ${search ? sql`where ${matches(sql`p`, search)}` : sql``}
     ),
     matched as (
       select s.* from searched s
@@ -135,22 +138,53 @@ export async function listSpaceMembers(
       },
       columns: sql`m.id, m.status, m.source, m.created_at, m.updated_at,
         m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-        m.image_asset_id, m.email, m.team, m.role_name`,
+        m.image_asset_id, ${contacts ? sql`m.email,` : sql``} m.team, m.role_name`,
       joins: sql`left join matched m on m.id = paged.id`,
     })}
   `);
-  const [first] = result.rows;
-  if (!first?.found) {
+  if (!result.rows[0]?.found) {
     throw new NotFoundError("Space", spaceId);
   }
+  return result.rows;
+}
+
+function countsOf([first]: SpaceMemberRecord[]): SpaceMemberCounts {
   return {
-    ...toPage(result.rows, query, (row) => toSpaceMember(ports, orgId, row)),
-    counts: {
-      requested: first.requested,
-      invited: first.invited,
-      active: first.active,
-      revoked: first.revoked,
-    },
+    requested: first?.requested ?? 0,
+    invited: first?.invited ?? 0,
+    active: first?.active ?? 0,
+    revoked: first?.revoked ?? 0,
+  };
+}
+
+export async function listSpaceMembers(
+  db: QueryDb,
+  ports: EntitlementsQueryPorts,
+  spaceId: string,
+  query: SpaceMembersQuery,
+  scope: CommunityScope,
+): Promise<SpaceMembersPage> {
+  const rows = await placementRows(db, ports, spaceId, query, scope, false);
+  return {
+    ...toPage(rows, query, (row) => toSpaceMember(ports, scope.orgId, row)),
+    counts: countsOf(rows),
+  };
+}
+
+export async function listSpaceMemberContacts(
+  db: QueryDb,
+  ports: EntitlementsQueryPorts,
+  spaceId: string,
+  query: SpaceMembersQuery,
+  scope: CommunityScope,
+): Promise<SpaceMemberContactsPage> {
+  const rows = await placementRows(db, ports, spaceId, query, scope, true);
+  return {
+    ...toPage(rows, query, (row) => ({
+      ...toSpaceMember(ports, scope.orgId, row),
+      email: row.email ?? null,
+    })),
+    counts: countsOf(rows),
   };
 }
 
@@ -176,7 +210,7 @@ export async function getSpaceMember(
     with ${personCtes(orgId)}
     select sm.id, sm.status, sm.source, sm.created_at, sm.updated_at,
       cp.org_user_id, cp.first_name, cp.last_name, cp.display_name, cp.headline, cp.bio,
-      cp.image_asset_id, cp.email, cp.team, cp.role_name
+      cp.image_asset_id, cp.team, cp.role_name
     from space_members sm
     join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`)} cp on true
     where sm.org_id = ${orgId}

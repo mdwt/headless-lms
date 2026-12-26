@@ -36,10 +36,11 @@ import type {
   ListConnectedAppsResponse,
   ListBundlesResponse,
   ListConnectionsResponse,
+  ListCommunityMemberContactsResponse,
   ListCommunityMembersResponse,
   ListCourseLearnersData,
   ListCourseLearnersResponse,
-  ListSpaceMembersResponse,
+  ListSpaceMemberContactsResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
   ListDownloadsResponse,
@@ -213,6 +214,7 @@ export type CommunityStatus = Community["status"];
 export type DmSettings = Community["settings"]["dm"];
 export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
 export type CommunityMember = ListCommunityMembersResponse["rows"][number];
+export type CommunityMemberContact = ListCommunityMemberContactsResponse["rows"][number];
 
 export type Space = ListSpacesResponse[number];
 export type SpaceAccessRule = Space["accessRule"];
@@ -220,7 +222,7 @@ export type SpaceSettings = NonNullable<Space["settings"]>;
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 
-export type SpaceMembersPage = ListSpaceMembersResponse;
+export type SpaceMembersPage = ListSpaceMemberContactsResponse;
 export type SpaceMember = SpaceMembersPage["rows"][number];
 export type SpaceMemberStatus = SpaceMember["status"];
 
