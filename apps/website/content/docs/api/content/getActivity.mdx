@@ -14,10 +14,12 @@ _openapi:
       - content: For a caller who holds `courses:read` on the activity's course, or
           holds an active grant that opens the course while it is published.
           Returns the activity with its course and module ids, its whole
-          settings and the files it uses, in order, each with a signed link and
-          `delivery`, which says whether the link is the file itself (`file`) or
-          the HLS manifest of a video (`hls`). A file that is not ready and a
-          video whose link could not be signed are left out. 404 when the
+          settings and the files it uses, in order, each ready one with a signed
+          link and `delivery`, which says whether the link is the file itself
+          (`file`) or the HLS manifest of a video (`hls`). A video that is still
+          `processing` or has `failed` is listed with that `status` and no link;
+          once it is `ready` it is listed with its link, without another save. A
+          `ready` video whose link could not be signed is left out. 404 when the
           activity does not exist, the caller cannot see its course, or it is a
           draft and the caller does not hold `courses:read` on the course. 403
           for a person who has not accepted their invite to the organization.

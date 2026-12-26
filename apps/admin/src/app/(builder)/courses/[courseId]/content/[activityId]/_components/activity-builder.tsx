@@ -38,7 +38,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { activityAssetUrls, activityPublished } from "@/lib/api/compose";
+import { activityPublished } from "@/lib/api/compose";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
 import { publishHeight } from "@/lib/publish-height";
@@ -51,6 +51,7 @@ import { ActivitySettingsPanel } from "./activity-settings-panel";
 import { CurriculumPanel } from "./curriculum-panel";
 import { useAssetPicker } from "./editor-pick-asset";
 import { uploadEditorFile } from "./editor-upload";
+import { useAssetLinks } from "./use-asset-links";
 
 const { validate, meta } = editorModule;
 const Editor = dynamic(() => import("@/editor.config").then((m) => m.default.Editor), {
@@ -155,6 +156,7 @@ export function ActivityBuilder({
   const { pickAsset, picker } = useAssetPicker(course.id);
   const leaveSignal = useLeaveSignal();
   const { uploadToLibrary } = useUploads();
+  const { assetUrls, followFile } = useAssetLinks(activity);
 
   const [panel, setPanel] = useState<BuilderPanel | null>(() => {
     if (initialPanel === "none") return null;
@@ -188,7 +190,6 @@ export function ActivityBuilder({
   const position = (currentModule?.activities.findIndex((a) => a.id === activity.id) ?? 0) + 1;
 
   const ordered = useMemo(() => modules.flatMap((m) => m.activities), [modules]);
-  const assetUrls = useMemo(() => activityAssetUrls(activity), [activity]);
   const index = ordered.findIndex((a) => a.id === activity.id);
   const previous = index > 0 ? ordered[index - 1] : undefined;
   const next = index >= 0 ? ordered[index + 1] : undefined;
@@ -462,14 +463,14 @@ export function ActivityBuilder({
                 initialConfig={initialConfig}
                 onChange={onEditorChange}
                 onSave={onEditorSave}
-                pickAsset={pickAsset}
+                pickAsset={(opts) => pickAsset(opts).then(followFile)}
                 assetUrls={assetUrls}
                 uploadFile={(file, opts) =>
                   uploadEditorFile(course.id, file, {
                     ...opts,
                     send: uploadToLibrary,
                     leaveSignal: leaveSignal(),
-                  })
+                  }).then(followFile)
                 }
                 slots={slots}
               />

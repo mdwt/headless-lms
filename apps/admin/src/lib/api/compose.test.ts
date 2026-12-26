@@ -44,13 +44,25 @@ describe("grantTargetValue and grantTargetOf", () => {
 describe("activityAssetUrls", () => {
   it("maps each file to its url and delivery", () => {
     const files = [
-      { assetId: "ast_video", url: "https://files.test/video.m3u8", delivery: "hls" },
-      { assetId: "ast_slides", url: "https://files.test/slides", delivery: "file" },
+      {
+        assetId: "ast_video",
+        status: "ready",
+        url: "https://files.test/video.m3u8",
+        delivery: "hls",
+      },
+      {
+        assetId: "ast_slides",
+        status: "ready",
+        url: "https://files.test/slides",
+        delivery: "file",
+      },
+      { assetId: "ast_new", status: "processing", url: null, delivery: null },
     ] as Activity["files"];
 
     expect(activityAssetUrls({ files })).toEqual({
-      ast_video: { url: "https://files.test/video.m3u8", delivery: "hls" },
-      ast_slides: { url: "https://files.test/slides", delivery: "file" },
+      ast_video: { status: "ready", url: "https://files.test/video.m3u8", delivery: "hls" },
+      ast_slides: { status: "ready", url: "https://files.test/slides", delivery: "file" },
+      ast_new: { status: "processing", url: null, delivery: null },
     });
     expect(activityAssetUrls({ files: [] })).toEqual({});
   });

@@ -3260,7 +3260,7 @@ export class Content {
   /**
    * List a course's activities
    *
-   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each file with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`), ordered by module and then by position in the module. A file that is not ready and a video whose link could not be signed are left out. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
+   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each ready file with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`), ordered by module and then by position in the module. A video that is still `processing` or has `failed` is listed with that `status` and no link; once it is `ready` it is listed with its link, without another save. A `ready` video whose link could not be signed is left out. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static listActivities<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3310,7 +3310,7 @@ export class Content {
   /**
    * Get one activity
    *
-   * For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`). A file that is not ready and a video whose link could not be signed are left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
+   * For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each ready one with a signed link and `delivery`, which says whether the link is the file itself (`file`) or the HLS manifest of a video (`hls`). A video that is still `processing` or has `failed` is listed with that `status` and no link; once it is `ready` it is listed with its link, without another save. A `ready` video whose link could not be signed is left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
    */
   public static getActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3335,7 +3335,7 @@ export class Content {
   /**
    * Update an activity
    *
-   * Requires `courses:write` on the activity's course (403 otherwise). Sets each settings key sent and keeps the others, so publishing (`settings: { published: true }`) or saving the content does not touch the rest; when `assetIds` is sent, it replaces the library files the activity uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the activity does not exist.
+   * Requires `courses:write` on the activity's course (403 otherwise). Sets each settings key sent and keeps the others, so publishing (`settings: { published: true }`) or saving the content does not touch the rest; when `assetIds` is sent, it replaces the library files the activity uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file, or a library video that is still `processing` (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the activity does not exist.
    */
   public static updateActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3571,7 +3571,7 @@ export class Content {
   /**
    * Add an activity
    *
-   * Requires `courses:write` on the module's course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module does not exist.
+   * Requires `courses:write` on the module's course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file, or a library video that is still `processing` (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module does not exist.
    */
   public static createActivity<ThrowOnError extends boolean = false>(
     parameters: {

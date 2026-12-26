@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { isSelectable, isVideo, showsFrame, statusText } from "../asset-state";
+import { isPickable, isVideo, showsFrame, statusText } from "../asset-state";
 
 function isImage(a: Asset) {
   return a.contentType.startsWith("image/");
@@ -36,6 +36,7 @@ export function AssetCard({
   onCopyLink,
   onDelete,
   onSelect,
+  takesProcessing,
 }: {
   asset: Asset;
   wasSent?: boolean;
@@ -43,12 +44,13 @@ export function AssetCard({
   onCopyLink?: (asset: Asset) => void;
   onDelete?: (asset: Asset) => void;
   onSelect?: (asset: Asset) => void;
+  takesProcessing?: boolean;
 }) {
   const selecting = !!onSelect;
   const url = asset.url;
 
   const meta = kindMeta(asset);
-  const selectable = isSelectable(asset);
+  const selectable = isPickable(asset, takesProcessing);
   const status = statusText(asset, wasSent);
   const failed = asset.status === "failed";
 

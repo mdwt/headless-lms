@@ -177,6 +177,18 @@ wait_for_upload() {
   return 1
 }
 
+step "student: sign in"
+CURRENT_SESSION="$STUDENT_SESSION"
+ab set viewport 1440 900
+ab open "$STUDENT_URL/login"
+ab wait --text "Enter your credentials to continue your courses"
+ab find label "Email" fill "$LEARNER_EMAIL"
+ab find label "Password" fill "$LEARNER_PASSWORD"
+ab find role button click --name "Sign in" --exact
+ab wait --fn "location.pathname === '/'"
+CURRENT_SESSION="$ADMIN_SESSION"
+pass
+
 step "admin: sign in as the seeded owner"
 ab set viewport 1440 900
 ab open "$ADMIN_URL/login"
@@ -231,43 +243,49 @@ jq -e --arg host "$EXPECTED_HOST" '.host == $host' <<<"$video" >/dev/null || {
 }
 pass
 
-step "admin: the block plays once the video is ready"
+step "admin: save the lesson while the video is processing"
+ab find role button click --name "Save" --exact
+ab wait --text "Saved"
+api GET "/api/activities/$lesson_id" |
+  jq -e --arg id "$(jq -r .id <<<"$video")" '.files | map([.assetId, .status, .url]) == [[$id, "processing", null]]' >/dev/null || {
+  echo "the saved lesson does not list the video as processing"
+  false
+}
+shot video-04-saved
+pass
+
+step "student: the lesson says that the video is still processing"
+CURRENT_SESSION="$STUDENT_SESSION"
+ab open "$STUDENT_URL/courses/$COURSE_ID?activity=$lesson_id"
+ab wait --text "$LESSON_TITLE"
+ab wait --text "This video is still processing."
+shot video-05-student-processing
+CURRENT_SESSION="$ADMIN_SESSION"
+pass
+
+step "admin: the block plays once the video is ready, and there is nothing to save"
 wait_for_upload ready
 play
 ab wait --fn "document.querySelector('video').currentTime > 2"
 played_hls
 pause
-shot video-04-admin-plays
+ab wait --fn "[...document.querySelectorAll('button')].find(({ textContent }) => textContent === 'Save')?.disabled === true"
+shot video-06-admin-plays
 pass
 
-step "admin: save the lesson"
-ab find role button click --name "Save" --exact
-ab wait --text "Saved"
-api GET "/api/activities/$lesson_id" |
-  jq -e --arg id "$(jq -r .id <<<"$video")" '.files | map([.assetId, .delivery]) == [[$id, "hls"]]' >/dev/null
-shot video-05-saved
-pass
-
-step "student: open the lesson"
+step "student: the lesson has the video after a reload"
 CURRENT_SESSION="$STUDENT_SESSION"
-ab set viewport 1440 900
-ab open "$STUDENT_URL/login"
-ab wait --text "Enter your credentials to continue your courses"
-ab find label "Email" fill "$LEARNER_EMAIL"
-ab find label "Password" fill "$LEARNER_PASSWORD"
-ab find role button click --name "Sign in" --exact
-ab wait --fn "location.pathname === '/'"
-ab open "$STUDENT_URL/courses/$COURSE_ID?activity=$lesson_id"
+ab reload
 ab wait --text "$LESSON_TITLE"
 ab wait "[data-media-player]"
-shot video-06-student-lesson
+shot video-07-student-lesson
 pass
 
 step "student: the video plays"
 play
 ab wait --fn "document.querySelector('video').currentTime > 4"
 played_hls
-shot video-07-student-plays
+shot video-08-student-plays
 pass
 
 step "student: playback resumes after a reload"
@@ -278,10 +296,10 @@ ab wait --fn "performance.getEntriesByType('resource').filter(({ name }) => name
 ab reload
 ab wait "video"
 ab wait --fn "Math.abs(document.querySelector('video').currentTime - $stopped_at) < 1"
-shot video-08-student-reloaded
+shot video-09-student-reloaded
 play
 ab wait --fn "document.querySelector('video').currentTime > $stopped_at + 1"
-shot video-09-student-resumed
+shot video-10-student-resumed
 pass
 
 echo "ok $LESSON_TITLE" | tee -a "$LOG"

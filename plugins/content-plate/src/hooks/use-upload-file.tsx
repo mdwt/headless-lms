@@ -2,19 +2,11 @@
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
-import type { EditorMediaKind } from "@headless-lms/editor";
+import type { EditorMediaKind, UploadedEditorFile } from "@headless-lms/editor";
 
 import { IDLE_UPLOAD, runUpload, type UploadCallbacks, type UploadRun } from "../lib/run-upload";
 
-export interface UploadedFile {
-  /** Host-side asset id (empty for local object-URL fallbacks). */
-  id: string;
-  name: string;
-  size: number;
-  type: string;
-  url: string;
-  delivery: "file" | "hls";
-}
+export type UploadedFile = UploadedEditorFile;
 
 export type UploadStage = "uploading" | "processing";
 

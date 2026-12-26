@@ -32,6 +32,7 @@ import type {
   AssetsService,
   AssetsUnitOfWork,
   ContentTypeReader,
+  LibraryAsset,
   LibraryVideo,
   MemberUpload,
   OrgVideoUsage,
@@ -490,20 +491,23 @@ export class AssetsServiceImpl implements AssetsService {
     );
   }
 
-  async libraryAssetsFor(
-    orgId: string,
-    assetIds: string[],
-  ): Promise<{ id: string; contentId: string | null; kind: AssetKind; downloadable: boolean }[]> {
+  async libraryAssetsFor(orgId: string, assetIds: string[]): Promise<LibraryAsset[]> {
     if (assetIds.length === 0) {
       return [];
     }
     const rows = await this.repo.findByIds(orgId, [...new Set(assetIds)]);
     const library = new Map(
       rows
-        .filter((a) => a.source === 'library' && a.status === 'ready')
+        .filter((a) => a.source === 'library')
         .map((a) => [
           a.id,
-          { id: a.id, contentId: a.contentId, kind: a.kind, downloadable: this.downloadable(a) },
+          {
+            id: a.id,
+            contentId: a.contentId,
+            kind: a.kind,
+            status: a.status,
+            downloadable: this.downloadable(a),
+          },
         ]),
     );
     return assetIds.flatMap((id) => library.get(id) ?? []);

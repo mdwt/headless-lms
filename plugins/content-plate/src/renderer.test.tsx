@@ -50,3 +50,29 @@ describe("a rendered File block", () => {
     );
   });
 });
+
+describe("a rendered video block", () => {
+  const video = (link: AssetLink) => rendered({ type: "video", assetId: "ast_1", name: "" }, link);
+
+  it("tells the learner that the video is still processing", () => {
+    const html = video({ status: "processing", url: null, delivery: null });
+
+    expect(html).toContain("This video is still processing.");
+    expect(html).toContain('role="status"');
+    expect(html).not.toContain("vds-video-layout");
+  });
+
+  it("tells the learner that a failed video is not available, and not why", () => {
+    const html = video({ status: "failed", url: null, delivery: null, reason: "bad input" });
+
+    expect(html).toContain("This video is not available.");
+    expect(html).not.toContain("bad input");
+  });
+
+  it("plays once the host serves its link, from the same stored content", () => {
+    const html = video({ status: "ready", url: "https://play.test/m.m3u8", delivery: "hls" });
+
+    expect(html).toContain("vds-video-layout");
+    expect(html).not.toContain("still processing");
+  });
+});

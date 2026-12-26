@@ -11,27 +11,33 @@ import type { ComponentType, ReactNode } from "react";
  *  onto its own asset taxonomy. */
 export type EditorMediaKind = "image" | "video" | "audio" | "file";
 
+export type AssetLinkStatus = "processing" | "ready" | "failed";
+
+export interface AssetLink {
+  /** Absent means `ready`. */
+  status?: AssetLinkStatus;
+  /** Null while the asset is `processing`, and when it `failed`. */
+  url: string | null;
+  delivery: "file" | "hls" | null;
+  /** How far a `processing` video is, 0 to 100, when the host knows. */
+  percent?: number | null;
+  /** Why it `failed`, for the author, when the host knows. */
+  reason?: string | null;
+}
+
 /** Result of a host-side media upload, referenced from editor content. */
-export interface UploadedEditorFile {
+export interface UploadedEditorFile extends AssetLink {
   /** Host-side asset id ("" if the host doesn't track assets). */
   id: string;
   name: string;
   size: number;
   type: string;
-  /** URL the editor embeds to display the media. */
-  url: string;
-  delivery: "file" | "hls";
 }
 
 export type UploadNotReadyCode = "upload_processing" | "upload_unconfirmed";
 
 export interface UploadNotReadyError extends Error {
   code: UploadNotReadyCode;
-}
-
-export interface AssetLink {
-  url: string;
-  delivery: "file" | "hls";
 }
 
 export type AssetUrls = Readonly<Record<string, AssetLink>>;
@@ -41,6 +47,11 @@ export type EditorSlot = "toolbar" | "blocks";
 export interface PageEditorProps {
   /** The stored editor config blob, verbatim. `null`/invalid → start empty. */
   initialConfig: unknown;
+  /**
+   * The links of the assets the content uses. The host passes a new map when a
+   * `processing` asset moves on; the editor shows the change without reporting
+   * an edit.
+   */
   assetUrls: AssetUrls;
   onSave: (config: unknown) => Promise<void>;
   /**
@@ -49,6 +60,10 @@ export interface PageEditorProps {
    * rendering its own chrome.
    */
   onChange?: (config: unknown) => void;
+  /**
+   * Resolves once the host can link the file: a video as soon as it is
+   * `processing`, everything else when it is `ready`.
+   */
   uploadFile?: (
     file: File,
     opts: {

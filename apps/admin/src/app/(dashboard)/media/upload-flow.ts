@@ -174,12 +174,13 @@ export const ENDED_BY = new Map([
 export async function waitForVideo(
   asset: Asset,
   options: {
+    until?: "processing" | "ready";
     onStage?: (stage: "processing", percent: number | null) => void;
     signal?: AbortSignal;
   },
   deps: UploadFlowDeps,
 ): Promise<Asset | Refusal> {
-  const { onStage, signal } = options;
+  const { until = "ready", onStage, signal } = options;
   let current = asset;
   let reported: number | null | undefined;
   let lost = 0;
@@ -187,7 +188,7 @@ export async function waitForVideo(
   let waited = 0;
 
   for (let askNow = asset.status === "pending"; ; askNow = false) {
-    if (current.status === "ready") return current;
+    if (current.status === "ready" || current.status === until) return current;
     if (current.status === "failed") {
       return { refused: current.failureReason ?? "The video could not be processed." };
     }

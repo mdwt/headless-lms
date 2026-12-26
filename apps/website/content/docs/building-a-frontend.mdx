@@ -138,18 +138,21 @@ The example renders a course thumbnail, the first file of a lesson as a video, a
 
 A video in a lesson says in `delivery` how to play its URL: `file` is the file itself, and `hls` is an HLS manifest, a playlist of video segments that needs an HLS player. `HlsPlayer` below stands for one, such as a component built on hls.js. See [Playback and `delivery`](/docs/video-hosting/playback#playback-and-delivery).
 
+An author can save a lesson while its video is still being encoded. The file's `status` is `processing` then, and its `url` and `delivery` are null. Once the video is ready, the next read of the lesson has the link, and nobody saves the lesson again. A video that could not be encoded has the status `failed` and never gets a link. Tell the learner that the video isn't available.
+
 ```tsx
+const [video] = activity.files;
+
 <>
   {course.thumbnailUrl && <img src={course.thumbnailUrl} alt="" />}
-  {activity.files[0].delivery === "hls" ? (
-    <HlsPlayer src={activity.files[0].url} />
-  ) : (
-    <video src={activity.files[0].url} controls />
-  )}
+  {video.status === "processing" && <p>This video is still processing. Come back later.</p>}
+  {video.status === "failed" && <p>This video is not available.</p>}
+  {video.url && video.delivery === "hls" && <HlsPlayer src={video.url} />}
+  {video.url && video.delivery === "file" && <video src={video.url} controls />}
   <a href={file.url} download>
     {file.displayName ?? file.filename}
   </a>
-</>
+</>;
 ```
 
 To upload a video from a frontend, see [Uploading from a frontend](/docs/video-hosting/uploads#uploading-from-a-frontend).
@@ -177,7 +180,7 @@ A public image URL never expires. A signed URL is signed when the read is made a
 
 A lesson is an activity in a course, and what the author wrote is in the activity's `settings.content`, as `{ type, version, config }`. `config` is in the lesson editor's own format, so your frontend doesn't parse it. It hands it to the editor's `Renderer` component, which knows how to display it.
 
-The `Renderer` also needs the links to the lesson's files. Pass them as `assetUrls`, a map from the `assetId` of each of the activity's `files` to its `{ url, delivery }`. See [Custom editor](/docs/editor) for the code.
+The `Renderer` also needs the links to the lesson's files. Pass them as `assetUrls`, a map from the `assetId` of each of the activity's `files` to its `{ status, url, delivery }`. See [Custom editor](/docs/editor) for the code.
 
 ## Live chat
 

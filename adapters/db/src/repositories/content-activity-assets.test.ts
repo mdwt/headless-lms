@@ -39,7 +39,7 @@ describe("DrizzleContentRepository activity asset links", () => {
     await expect(
       repo.saveActivity("org1", "crs_1", "mod_1", { assetIds: ["ast_gone"] }, "act_1"),
     ).rejects.toThrow(
-      "An activity can only use ready files from the media library. Not available: ast_gone",
+      "An activity can only use ready files and processing videos from the media library. Not available: ast_gone",
     );
   });
 
@@ -47,6 +47,8 @@ describe("DrizzleContentRepository activity asset links", () => {
     const repo = repoRefusingLinks();
     await expect(
       repo.saveActivity("org1", "crs_1", "mod_1", { assetIds: ["ast_gone"] }, "act_1"),
-    ).rejects.toThrow("An activity can only use ready files from the media library");
+    ).rejects.toThrow(
+      "An activity can only use ready files and processing videos from the media library",
+    );
   });
 });

@@ -21,7 +21,7 @@ Which one you get follows from the host that holds the video:
 | storage                                                | `file`     | The file        |
 | Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert | `hls`      | An HLS manifest |
 
-`delivery` is `file` for every file that isn't a video, and null on an asset whose `url` is null. Download files, event files and attachments carry a `url` and no `delivery`, because each of them is a file to save or show as it is.
+`delivery` is `file` for every file that isn't a video, and null on an asset or a lesson file whose `url` is null, which is the case while a video is [processing and when it has failed](/docs/video-hosting/processing#a-lesson-with-a-video-that-is-still-processing). Download files, event files and attachments carry a `url` and no `delivery`, because each of them is a file to save or show as it is.
 
 ### What a player needs
 
@@ -37,7 +37,7 @@ Keep it longer than your longest video, because a shorter value stops that video
 
 ### When a link can't be signed
 
-A read never fails as a whole because one video's link couldn't be signed. An asset comes back with `url`, `delivery` and `downloadUrl` null, and a lesson, a download or an event leaves that file out. A frontend has to allow for a null `url` on an asset for that reason.
+A read never fails as a whole because one video's link couldn't be signed. An asset comes back with `url`, `delivery` and `downloadUrl` null, and a lesson, a download or an event leaves that file out. A frontend has to allow for a null `url` on an asset for that reason, and on a lesson's video because it may still be processing.
 
 ## Downloads
 

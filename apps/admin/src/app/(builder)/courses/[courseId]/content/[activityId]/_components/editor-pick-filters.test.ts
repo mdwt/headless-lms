@@ -7,10 +7,11 @@ describe("the library picker's filters", () => {
     expect(pickFilters("file")).toStrictEqual({ downloadable: true, delivery: "file" });
   });
 
-  it.each(["video", "image", "audio"] as const)(
-    "a block of kind %s lists its kind alone",
-    (kind) => {
-      expect(pickFilters(kind)).toStrictEqual({ kind });
-    },
-  );
+  it("a video block also takes a video that is still processing", () => {
+    expect(pickFilters("video")).toStrictEqual({ kind: "video", takesProcessing: true });
+  });
+
+  it.each(["image", "audio"] as const)("a block of kind %s lists its kind alone", (kind) => {
+    expect(pickFilters(kind)).toStrictEqual({ kind });
+  });
 });

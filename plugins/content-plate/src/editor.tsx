@@ -15,6 +15,7 @@ import { withAssetUrls, withoutAssetUrls } from "./asset-urls";
 import { withoutComboboxInputs } from "./combobox-inputs";
 
 import { EditorKit } from "./editor/editor-kit";
+import { AssetLinksProvider } from "./hooks/use-asset-links";
 import { HostSlotsProvider } from "./hooks/use-host-slots";
 import { PickAssetProvider } from "./hooks/use-pick-asset";
 import { UploadProvider } from "./hooks/use-upload-file";
@@ -54,18 +55,20 @@ export function Editor({
   return (
     <UploadProvider uploadFile={uploadFile ?? null}>
       <PickAssetProvider pickAsset={pickAsset ?? null}>
-        <HostSlotsProvider slots={slots ?? NO_SLOTS}>
-          <Plate
-            editor={editor}
-            onValueChange={({ value }) =>
-              onChange?.(withoutAssetUrls(withoutComboboxInputs(value)))
-            }
-          >
-            <EditorContainer className="h-auto overflow-visible" variant="default">
-              <EditorArea placeholder="Type '/' for commands…" variant="default" />
-            </EditorContainer>
-          </Plate>
-        </HostSlotsProvider>
+        <AssetLinksProvider assetUrls={assetUrls}>
+          <HostSlotsProvider slots={slots ?? NO_SLOTS}>
+            <Plate
+              editor={editor}
+              onValueChange={({ value }) =>
+                onChange?.(withoutAssetUrls(withoutComboboxInputs(value)))
+              }
+            >
+              <EditorContainer className="h-auto overflow-visible" variant="default">
+                <EditorArea placeholder="Type '/' for commands…" variant="default" />
+              </EditorContainer>
+            </Plate>
+          </HostSlotsProvider>
+        </AssetLinksProvider>
       </PickAssetProvider>
     </UploadProvider>
   );

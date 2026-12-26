@@ -27,9 +27,11 @@ A video's `status` moves through `pending`, `processing` and `ready` as these st
 3. The frontend sends the bytes the way the ticket says. They go straight to the provider. With the storage host and AWS MediaConvert they go to your file storage.
 4. The frontend calls [`POST /api/assets/:assetId/confirm`](/docs/api/assets/confirmAsset). The server asks the host what it holds and returns the asset. You may call it again while the asset is `pending` or `processing`, and each call asks the provider.
 5. While the provider encodes, the asset is `processing`. A background job and the provider's notifications move it on from here, so the author can close the browser. [Processing and status](/docs/video-hosting/processing) describes both.
-6. The asset becomes `ready` and the server emits `asset.ready`. Only a `ready` asset is served or attached to anything.
+6. The asset becomes `ready` and the server emits `asset.ready`. Only a `ready` asset is served.
 
 The storage host has nothing to encode, so a video there goes from `pending` to `ready` on confirm.
+
+A lesson doesn't have to wait for the last step. Once a video is `processing`, its id can go in the `assetIds` of an activity, and [the lesson plays it when it's ready](/docs/video-hosting/processing#a-lesson-with-a-video-that-is-still-processing) with no second save. Everything else that uses a library file, such as a download, an event or a thumbnail, takes only a `ready` one.
 
 ### Wait for the video to be ready
 
@@ -192,4 +194,5 @@ If you're building your own frontend, the admin app is also a reference for what
 - **Offline.** The row of an upload that can resume says that it goes on when the connection is back.
 - **Not confirmed yet.** A file that was sent but could not be confirmed does not have to be sent again. Its preview in the library has **Check again**, which confirms it. For an event's cover, a download's thumbnail and a file added to either, the notice itself has **Check again**, and it sets the cover or adds the file once the file is ready.
 - **Preview.** It reads the asset when it opens, so its link is fresh however long the library has been open. For a video that plays as a stream and has no file, **Download** is off and says why.
-- **Choosing from the library.** The picker follows a video that is processing, and the video can be chosen once it is ready.
+- **Videos in a lesson.** The video's block is in the lesson as soon as the video host has the file, and shows the encoding percent. The author can save and leave. The block plays the video once it's ready, or says why it failed.
+- **Choosing from the library.** A video that is processing can be chosen for a lesson. Everywhere else the picker follows it, and it can be chosen once it is ready.

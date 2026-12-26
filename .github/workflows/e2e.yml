@@ -231,7 +231,7 @@ jobs:
         env:
           STORAGE_PORT: "8333"
           FAKE_HLS_DIR: /tmp/e2e/hls
-          FAKE_AUTO_FINISH_SECONDS: "8"
+          FAKE_AUTO_FINISH_SECONDS: "40"
           E2E_VIDEO_FILE: /tmp/e2e/clip.mp4
         run: bash e2e/video/run-fake.sh mediaconvert bash e2e/video/browser-cloudflare.sh
 

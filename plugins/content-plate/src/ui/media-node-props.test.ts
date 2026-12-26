@@ -52,6 +52,17 @@ describe("mediaNodeProps", () => {
     expect(props.initialWidth).toBe(640);
   });
 
+  it("carries the id and the status of a video that is still processing, and no url", () => {
+    const props = mediaNodeProps(
+      { ...asset, status: "processing", url: null, delivery: null },
+      KEYS.video,
+    );
+
+    expect(props).toMatchObject({ assetId: "asset_1", status: "processing", type: KEYS.video });
+    expect(props).not.toHaveProperty("url");
+    expect(props).not.toHaveProperty("delivery");
+  });
+
   it("carries the delivery of the uploaded or picked file", () => {
     expect(mediaNodeProps({ ...asset, delivery: "hls" }, "video").delivery).toBe("hls");
     expect(mediaNodeProps(asset, "video").delivery).toBe("file");

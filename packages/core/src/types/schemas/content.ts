@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assetKindSchema, videoDeliverySchema } from './assets.js';
+import { assetKindSchema, assetStatusSchema, videoDeliverySchema } from './assets.js';
 import { activityCommentsRuleSchema, commentSettingsSchema } from './discussion.js';
 import { idSchema, jsonRecordSchema, jsonValueSchema } from './shared.js';
 
@@ -227,14 +227,22 @@ export const activityFileSchema = z
       .number()
       .int()
       .describe('The position of the file among the files of the activity, from 0.'),
+    status: assetStatusSchema
+      .exclude(['pending'])
+      .describe(
+        '`ready` when the file can be shown or played. `processing` while the video host encodes a video. `failed` when a video could not be encoded, or its video host no longer has it. Always `ready` for a file that is not a video.',
+      ),
     url: z
       .string()
+      .nullable()
       .describe(
-        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.',
+        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again. Null unless `ready`.',
       ),
-    delivery: videoDeliverySchema.describe(
-      'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.',
-    ),
+    delivery: videoDeliverySchema
+      .nullable()
+      .describe(
+        'How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.',
+      ),
     filename: z.string().describe('The name the file was uploaded with.'),
     contentType: z.string().describe('The media type stored with the file, such as `video/mp4`.'),
     size: z.number().int().min(0).describe('In bytes.'),
@@ -248,7 +256,7 @@ export const activityListItemSchema = activitySchema
     files: z
       .array(activityFileSchema)
       .describe(
-        'The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.',
+        'The library files the activity uses, in the order recorded when it was saved. A video that is `processing` or `failed` is listed without a link. Leaves out a `ready` video whose link could not be signed. Empty when it uses none.',
       ),
   })
   .strict();

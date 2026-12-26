@@ -29,6 +29,7 @@ import type {
   ContentUnitOfWork,
   DownloadablesService,
   EventsService,
+  LibraryAssetRef,
   PostTopicReader,
 } from './ports.js';
 import type {
@@ -137,6 +138,10 @@ function spaceImageIds(space: Space): string[] {
   );
 }
 
+function isProcessingVideo(asset: LibraryAssetRef): boolean {
+  return asset.kind === 'video' && asset.status === 'processing';
+}
+
 function sameIdSet(current: string[], requested: string[]): boolean {
   if (current.length !== requested.length) {
     return false;
@@ -217,9 +222,10 @@ export class ContentService
     requested: (string | null | undefined)[],
     attached: () => Promise<(string | null)[]>,
     user: string,
-    rule?: 'image' | { savedFor: 'download' | 'event' },
+    rule: 'image' | 'lesson' | { savedFor: 'download' | 'event' },
   ): Promise<void> {
     const images = rule === 'image';
+    const isLesson = rule === 'lesson';
     const ids = [...new Set(requested.filter((id): id is string => typeof id === 'string'))];
     if (ids.length === 0) {
       return;
@@ -232,13 +238,15 @@ export class ContentService
     }
     const orgId = actor.orgId;
     const found = new Map(
-      (await this.libraryAssets.libraryAssetsFor(orgId, checked)).map((asset) => [asset.id, asset]),
+      (await this.libraryAssets.libraryAssetsFor(orgId, checked))
+        .filter((asset) => asset.status === 'ready' || (isLesson && isProcessingVideo(asset)))
+        .map((asset) => [asset.id, asset]),
     );
     const missing = checked.filter((id) => !found.has(id));
     if (missing.length > 0) {
       this.logger.warn('library assets refused', { orgId, contentId: itemId, assetIds: missing });
       throw new ConflictError(
-        `${user} can only use ready files from the media library. Not available: ${missing.join(', ')}`,
+        `${user} can only use ready files${isLesson ? ' and processing videos' : ''} from the media library. Not available: ${missing.join(', ')}`,
       );
     }
     const notImages = images ? ids.filter((id) => found.get(id)?.kind !== 'image') : [];
@@ -682,6 +690,7 @@ export class ContentService
       input.assetIds ?? [],
       () => this.courseAssetIds(orgId, courseId),
       'An activity',
+      'lesson',
     );
     const wasPublished = existing ? isPublishedActivity(existing.settings) : false;
     const activity = await this.uow.run(async ({ content, outbox }) => {

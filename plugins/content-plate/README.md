@@ -53,8 +53,15 @@ object URLs.
 
 Every upload passes the kind of the block it is for: `video` from the video
 block, `file` from the File block. The upload placeholder shows the upload
-percent, then "Processing" once the host reports `onStage("processing")`, with
-the encoding percent (0 to 100) when the host sends one. When `uploadFile`
+percent, then "Processing" if the host reports `onStage("processing")`, with
+the encoding percent (0 to 100) when the host sends one.
+
+A host can resolve `uploadFile` with a video that is still `processing`: `url` and
+`delivery` are null. The block is in the content from then on, by its `assetId`, and
+shows "Processing" and the percent from the host's `assetUrls`. When the host passes a
+new `assetUrls`, the block plays the video or says why it failed, and `onChange` is not
+called. The rendered content tells learners that the video is still processing, or that
+it is not available when it failed. When `uploadFile`
 rejects, the block shows the error's message until another upload starts from
 it and asks for the file again. When it rejects with the contract's
 `UploadNotReadyError`, the host has the file or was sent it: the block shows the
@@ -77,17 +84,18 @@ kind (`editor/plugins/media-kit.tsx`).
 The contract's required `assetIds(config)` returns every `assetId` on a node of
 the config, in document order, without duplicates. When an activity's content
 is saved, the admin sends exactly these ids as the activity's asset links; the
-server accepts only ready media library files of the org. A media node without
+server accepts only ready media library files of the org, and videos there that are
+still processing. A media node without
 an `assetId` (a non-persistent local preview) is not linked.
 
 ## Asset URLs
 
 The host passes `assetUrls` to `Editor` and `Renderer`: a link per linked file,
-`{ url, delivery }`, keyed by asset id. `delivery` is `file` when the URL is the
+`{ status, url, delivery }`, keyed by asset id. `delivery` is `file` when the URL is the
 file and `hls` when it is an HLS manifest. A stored config holds a media node's
 `assetId` and never its URL or delivery. Both entries give every asset node the
 link from the map before rendering, and an asset node the host did not serve
-has none. The editor drops the URL and the delivery of every asset node from
+has none. The editor drops the URL, the delivery and the status of every asset node from
 the configs it hands to `onSave` and `onChange`. External media keeps its own
 `url`.
 

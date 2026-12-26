@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UploadNotReadyError } from "@headless-lms/editor";
 
-import { waitUntilReady, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
+import { waitUntilTaken, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
 
 import { uploadEditorFile } from "./editor-upload";
 
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined }));
 vi.mock("@/app/(dashboard)/media/upload-to-storage", () => ({
-  waitUntilReady: vi.fn(),
+  waitUntilTaken: vi.fn(),
 }));
 
 const file = new File([new Uint8Array(4)], "clip.mp4", { type: "video/mp4" });
@@ -18,10 +18,19 @@ const ready = {
   status: "ready",
   url: "https://play.test/m.m3u8",
   delivery: "hls",
+  processingPercent: null,
+  failureReason: null,
+};
+const processing = {
+  ...ready,
+  status: "processing",
+  url: null,
+  delivery: null,
+  processingPercent: 12,
 };
 
 const send = vi.fn<SendFile>();
-const wait = vi.mocked(waitUntilReady);
+const wait = vi.mocked(waitUntilTaken);
 
 beforeEach(() => {
   send.mockReset().mockResolvedValue(pending as never);
@@ -45,26 +54,35 @@ describe("uploadEditorFile", () => {
       name: "clip.mp4",
       size: 4,
       type: "video/mp4",
+      status: "ready",
       url: "https://play.test/m.m3u8",
       delivery: "hls",
+      percent: null,
+      reason: null,
     });
   });
 
-  it("reports uploading first and hands the later stages to the wait", async () => {
+  it("gives the editor the id of a video that is still processing, without a link", async () => {
+    wait.mockResolvedValue(processing as never);
+    expect(await uploadEditorFile("crs_1", file, { send, kind: "video" })).toMatchObject({
+      id: "ast_1",
+      status: "processing",
+      url: null,
+      delivery: null,
+      percent: 12,
+    });
+  });
+
+  it("reports uploading before it sends", async () => {
     const onStage = vi.fn();
     send.mockImplementation(async () => {
       expect(onStage.mock.calls).toEqual([["uploading"]]);
       return pending as never;
     });
-    wait.mockImplementation(async (asset, options) => {
-      expect(asset).toBe(pending);
-      options?.onStage?.("processing", 37);
-      return ready as never;
-    });
 
     await uploadEditorFile("crs_1", file, { send, kind: "video", onStage });
 
-    expect(onStage.mock.calls).toEqual([["uploading"], ["processing", 37]]);
+    expect(wait.mock.calls[0]![0]).toBe(pending);
   });
 
   it("stops the send on the editor's signal, and rejects with its reason", async () => {

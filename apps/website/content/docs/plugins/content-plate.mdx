@@ -25,6 +25,14 @@ The editing experience follows Notion's. Typing `/` opens a menu of blocks. Each
 
 A file you add to a lesson is uploaded to your school's media library and not kept inside the lesson. Images, audio and other files go to file storage through the [storage adapter](/docs/adapters/storage/minio)'s presigned URLs, which are short-lived links that let the browser send a file straight to storage. Videos go to the active [video host](/docs/video-hosting). The exception is a video placed in a File block, which is stored as it is, as a file to download.
 
+## Videos that are still processing
+
+You don't have to wait for a video. Once it's uploaded, its block shows that it's processing and how far it is, and you can save the lesson and leave. Learners who open the lesson before then read that the video is still processing, and it plays for them once it's ready.
+
+Save after the upload itself has finished. A lesson saved while the file is still being sent doesn't have the video in it yet.
+
+If the video can't be processed, its block says why. Learners read that the video isn't available. Delete the block and add the video again.
+
 ## How it fits the editor contract
 
 The rest of this page is for developers. `@headless-lms/content-plate` is the Plate-based implementation of the swappable lesson editor. It default-exports an `EditorModule` that satisfies `@headless-lms/editor`. The content it stores is the Plate node array, and the backend stores it opaquely: the server never interprets it. The package lives in the repository under `plugins/content-plate` and is not published to npm.
@@ -39,13 +47,13 @@ To replace Plate entirely, implement the contract and register your module in th
 
 `assetIds(config)` is a pure function that returns the ids of the media library files a config shows: every image, video, audio or file node that names a host asset. The Plate editor collects every node's `assetId`. An editor that embeds no host assets returns `[]`.
 
-When an activity's content is saved, the admin app sends exactly these ids as the activity's `assetIds`. The server accepts only ready files from the organization's media library, and otherwise refuses the save with `409`, naming the ids.
+When an activity's content is saved, the admin app sends exactly these ids as the activity's `assetIds`. The server accepts ready files from the organization's media library and videos there that are still `processing`, and otherwise refuses the save with `409`, naming the ids.
 
 ### How a file gets its link
 
-The API returns each activity with `files`: the `assetId`, a signed `url` and its `delivery` for every file the activity links. The host builds a map from each `assetId` to `{ url, delivery }` and passes it to the `Editor` and to the `Renderer` as `assetUrls`.
+The API returns each activity with `files`: the `assetId`, the `status`, a signed `url` and its `delivery` for every file the activity links. A video that is `processing` or has `failed` has no `url`. The host builds a map from each `assetId` to `{ status, url, delivery }` and passes it to the `Editor` and to the `Renderer` as `assetUrls`.
 
-A config stores the asset id of a media node and never its URL. The editor removes URLs from every config it hands to `onSave` and `onChange`, and a media node shows the URL from the map. Only linked files get a URL, so a file the editor shows but `assetIds` leaves out never reaches students.
+A config stores the asset id of a media node and never its URL. The editor removes URLs and statuses from every config it hands to `onSave` and `onChange`, and a media node shows the URL from the map. When the host passes a new map, a video block without a link takes its new one, and `onChange` isn't called. Only linked files get a URL, so a file the editor shows but `assetIds` leaves out never reaches students.
 
 ### Toolbar and block library slots
 

@@ -15,6 +15,8 @@ vi.mock("./media-video-node", () => ({
   ),
 }));
 
+import { assetIds } from "../asset-ids";
+import { withoutAssetUrls } from "../asset-urls";
 import { MediaKit } from "../editor/plugins/media-kit";
 import { type UploadedFile, type UploadHandler, UploadProvider } from "../hooks/use-upload-file";
 
@@ -101,6 +103,17 @@ describe("a placeholder that is uploading", () => {
     expect(sends).toHaveLength(1);
     expect(sends[0]?.signal.aborted).toBe(false);
     expect(container.textContent).toContain("clip.mp4");
+  });
+
+  it("puts a video in the content by its id while the host is still processing it", async () => {
+    const editor = await open();
+    await change(() =>
+      sends[0]?.resolve({ ...uploaded, status: "processing", url: null, delivery: null }),
+    );
+
+    expect(types(editor)).toEqual(["p", "video", "p"]);
+    expect(assetIds(editor.children)).toEqual(["ast_1"]);
+    expect(withoutAssetUrls(editor.children)[1]).not.toHaveProperty("status");
   });
 
   it("stops the send when its block is deleted, without a message", async () => {

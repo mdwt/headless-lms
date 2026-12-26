@@ -208,7 +208,26 @@ async function deleteAsset(asset) {
   await ok(404, "GET", `/api/assets/${asset.id}`);
 }
 
-async function failedVideo() {
+async function lessonWith(module, asset, title) {
+  const added = await ok(200, "POST", `/api/modules/${module.id}/activities`, {
+    settings: { title, published: true },
+    assetIds: [asset.id],
+  });
+  const lessons = added.find((each) => each.id === module.id).activities;
+  return lessons.find((each) => each.title === title).id;
+}
+
+async function lessonVideo(lesson, asset) {
+  const { files } = await ok(200, "GET", `/api/activities/${lesson}`);
+  assert.deepEqual(
+    files.map(({ assetId }) => assetId),
+    [asset.id],
+  );
+  const { status, url, delivery } = files[0];
+  return { status, url, delivery };
+}
+
+async function failedVideo(module) {
   const reason = "The file could not be decoded as a video";
   const { asset, key } = await step("a second video starts processing", async () => {
     const { asset } = await newVideo();
@@ -218,6 +237,7 @@ async function failedVideo() {
     return { asset, key: await providerKey(asset) };
   });
   const read = () => ok(200, "GET", `/api/assets/${asset.id}`);
+  const lesson = await lessonWith(module, asset, `A video that fails on ${HOST}`);
 
   await step("a forged notification gets 401 and changes nothing", async () => {
     await fake("fail", { provider: HOST, key, reason });
@@ -241,6 +261,16 @@ async function failedVideo() {
       { status, failureReason, url, downloadUrl },
       { status: "failed", failureReason: reason, url: null, downloadUrl: null },
     );
+  });
+
+  await step("its lesson lists it as failed, without a link", async () => {
+    assert.deepEqual(await lessonVideo(lesson, asset), {
+      status: "failed",
+      url: null,
+      delivery: null,
+    });
+    await ok(409, "DELETE", `/api/assets/${asset.id}`);
+    await ok(200, "PATCH", `/api/activities/${lesson}`, { assetIds: [] });
   });
 
   await step("deleting the failed asset deletes it at the provider", () => deleteAsset(asset));
@@ -287,6 +317,23 @@ async function main() {
     return providerKey(asset);
   });
 
+  const run = Date.now().toString(36);
+  const moduleTitle = `Video hosting ${HOST} ${run}`;
+  const modules = await ok(200, "POST", `/api/courses/${course.id}/modules`, {
+    title: moduleTitle,
+  });
+  const module = modules.find(({ title }) => title === moduleTitle);
+  leftovers.push(`/api/modules/${module.id}`);
+  const lesson = await step("a lesson takes the video while it is processing", async () => {
+    const id = await lessonWith(module, asset, `Pronunciation on ${HOST}`);
+    assert.deepEqual(await lessonVideo(id, asset), {
+      status: "processing",
+      url: null,
+      delivery: null,
+    });
+    return id;
+  });
+
   if (FINISH_VIA === "notify") {
     await step("the provider's notification makes it ready", async () => {
       await fake("finish", { provider: HOST, key, durationSeconds: DURATION });
@@ -329,26 +376,10 @@ async function main() {
     assert.equal(createHash("sha256").update(bytes).digest("hex"), sha256, "the download differs");
   });
 
-  const run = Date.now().toString(36);
-  const moduleTitle = `Video hosting ${HOST} ${run}`;
-  const modules = await ok(200, "POST", `/api/courses/${course.id}/modules`, {
-    title: moduleTitle,
-  });
-  const module = modules.find(({ title }) => title === moduleTitle);
-  leftovers.push(`/api/modules/${module.id}`);
-  const lesson = await step("a lesson with the video hands out its stream", async () => {
-    const added = await ok(200, "POST", `/api/modules/${module.id}/activities`, {
-      settings: { title: `Pronunciation on ${HOST}`, published: true },
-      assetIds: [asset.id],
-    });
-    const [{ id }] = added.find((each) => each.id === module.id).activities;
-    const { files } = await ok(200, "GET", `/api/activities/${id}`);
-    assert.deepEqual(
-      files.map(({ assetId, delivery }) => ({ assetId, delivery })),
-      [{ assetId: asset.id, delivery: "hls" }],
-    );
-    await checkLink(files[0].url, asset);
-    return id;
+  await step("the lesson saved before that hands out the stream, with no second save", async () => {
+    const { status, url, delivery } = await lessonVideo(lesson, asset);
+    assert.deepEqual({ status, delivery }, { status: "ready", delivery: "hls" });
+    await checkLink(url, asset);
   });
 
   const download = await ok(201, "POST", "/api/downloads", {
@@ -376,9 +407,9 @@ async function main() {
     }
     await deleteAsset(asset);
   });
-  await ok(200, "DELETE", `/api/modules/${module.id}`);
 
-  await failedVideo();
+  await failedVideo(module);
+  await ok(200, "DELETE", `/api/modules/${module.id}`);
 }
 
 try {
