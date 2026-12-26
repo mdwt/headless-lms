@@ -7,9 +7,6 @@
  * cookies; a route handler can, which is why the 401 path redirects here
  * (`lib/api/server-call.ts`) instead of to the login page.
  *
- * Any link can lead here, so the route asks the API itself whether it refuses
- * the session. One that still works is left alone, and the visitor goes to /.
- *
  * Sign-out is delegated to the API, which owns the cookie: we forward the raw
  * `Cookie:` header and relay its `Set-Cookie` responses verbatim. Nothing here
  * names a cookie, so prefixes (`__Secure-`), `crossSubDomainCookies` and the

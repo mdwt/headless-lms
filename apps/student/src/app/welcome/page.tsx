@@ -48,15 +48,18 @@ export default async function WelcomePage({
     }
   }
 
+  const session = await getServerSession();
+
   if (!invite) {
     return (
       <AuthShell>
-        <InviteProblem message="This invitation link is invalid or has expired." />
+        <InviteProblem
+          message="This invitation link has already been used or is no longer valid."
+          signedIn={session !== null}
+        />
       </AuthShell>
     );
   }
-
-  const session = await getServerSession();
 
   return (
     <AuthShell>

@@ -42,7 +42,6 @@ export function CreateAccountForm({
   /** The name on their record, if an admin added them. Editable — they get the
    *  last word on what they are called. */
   name?: string;
-  /** The account was made earlier in this visit, so a press only accepts. */
   accountCreated?: boolean;
   /** Resolves to an error message when the follow-up accept fails, else null. */
   onOutcome: (outcome: CreateAccountOutcome) => Promise<string | null>;

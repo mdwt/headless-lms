@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { unstable_rethrow, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,26 +59,27 @@ export function InviteView() {
   const params = useSearchParams();
   const token = params.get("token") ?? "";
   const [email, setEmail] = useState("");
-  const [stage, setStage] = useState<Stage>(token ? "activating" : "invalid");
+  const [stage, setStage] = useState<Stage>("activating");
   const [error, setError] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
   const loadStarted = useRef(false);
 
   useEffect(() => {
-    if (!token) return;
     // Strict-mode double-mount fires this effect twice; the invite load must run once.
     // Results apply unconditionally — the ref keeps the call single-flight, and the strict-mode remount wants this exact result.
     if (loadStarted.current) return;
     loadStarted.current = true;
-    getInvite(token)
+    (token ? getInvite(token) : Promise.resolve(null))
       .then(async (invite) => {
+        const session = await authClient.getSession();
+        setSignedIn(Boolean(session.data));
         if (!invite) {
           setStage("invalid");
           return;
         }
-        const session = await authClient.getSession();
         if (session.data) {
-          if (await acceptInvite(token)) {
+          if (await acceptInvite(token).catch(() => false)) {
             window.location.assign("/");
             return;
           }
@@ -90,7 +92,6 @@ export function InviteView() {
       })
       .catch((e: unknown) => {
         unstable_rethrow(e);
-        setError("This invitation link is invalid or has expired.");
         setStage("invalid");
       });
   }, [token]);
@@ -116,11 +117,31 @@ export function InviteView() {
               </h1>
               <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2.5 text-sm text-danger">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                <p>{error ?? "This invitation link is invalid or has expired."}</p>
+                <p>
+                  {error ?? "This invitation link has already been used or is no longer valid."}
+                </p>
               </div>
-              <p className="mt-3 text-sm text-ink-3 text-pretty">
-                Ask whoever invited you for a new invite.
-              </p>
+              {!signedIn && (
+                <p className="mt-3 text-sm text-ink-3 text-pretty">
+                  Already set up your account?{" "}
+                  <Link
+                    href="/login"
+                    className="font-medium text-brand underline-offset-4 hover:underline"
+                  >
+                    Sign in
+                  </Link>
+                </p>
+              )}
+              {(!signedIn || error) && (
+                <p className="mt-3 text-sm text-ink-3 text-pretty">
+                  Ask whoever invited you for a new invite.
+                </p>
+              )}
+              {signedIn && (
+                <Button asChild variant="primary" className="mt-4 w-full">
+                  <Link href="/">Go to overview</Link>
+                </Button>
+              )}
             </div>
           )}
 

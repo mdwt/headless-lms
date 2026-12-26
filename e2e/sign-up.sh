@@ -154,4 +154,13 @@ ab wait --fn "location.pathname === '/' && /^Good (morning|afternoon|evening), J
 shot 05-invited-dashboard
 pass
 
+step "the used invite link leads on, signed in and signed out"
+ab open "$ADMIN_URL/invite?token=$token"
+ab wait --text "Go to overview"
+ab close >/dev/null
+ab open "$ADMIN_URL/invite?token=$token"
+ab wait --fn "document.querySelector('a[href=\"/login\"]') !== null"
+shot 06-used-invite
+pass
+
 echo "sign-up checks passed with sign-up disabled" | tee -a "$LOG"
