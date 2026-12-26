@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signUp } from "@/lib/auth/client";
+import { SETUP_UNFINISHED } from "./messages";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter your name"),
@@ -33,12 +35,15 @@ export type CreateAccountOutcome = "created" | "account-exists";
 export function CreateAccountForm({
   email,
   name = "",
+  accountCreated = false,
   onOutcome,
 }: {
   email: string;
   /** The name on their record, if an admin added them. Editable — they get the
    *  last word on what they are called. */
   name?: string;
+  /** The account was made earlier in this visit, so a press only accepts. */
+  accountCreated?: boolean;
   /** Resolves to an error message when the follow-up accept fails, else null. */
   onOutcome: (outcome: CreateAccountOutcome) => Promise<string | null>;
 }) {
@@ -50,23 +55,30 @@ export function CreateAccountForm({
 
   async function onSubmit(values: Values) {
     setError(null);
-    const { error: authError } = await signUp.email({
-      email,
-      password: values.password,
-      name: values.name,
-    });
+    if (!accountCreated) {
+      const { error: authError } = await signUp.email({
+        email,
+        password: values.password,
+        name: values.name,
+      });
 
-    if (authError) {
-      if (isAlreadyRegistered(authError)) {
-        await onOutcome("account-exists");
+      if (authError) {
+        if (isAlreadyRegistered(authError)) {
+          await onOutcome("account-exists");
+          return;
+        }
+        setError(authError.message ?? "Couldn't create your account.");
         return;
       }
-      setError(authError.message ?? "Couldn't create your account.");
-      return;
     }
 
-    const failure = await onOutcome("created");
-    if (failure) setError(failure);
+    try {
+      const failure = await onOutcome("created");
+      if (failure) setError(failure);
+    } catch (e) {
+      unstable_rethrow(e);
+      setError(SETUP_UNFINISHED);
+    }
   }
 
   return (

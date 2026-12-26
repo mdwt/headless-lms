@@ -15,6 +15,8 @@ import { Logo } from "@/components/app-shell/logo";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+const SETUP_UNFINISHED = "We couldn't finish setting up your account. Try again.";
+
 type Stage = "activating" | "create" | "signin" | "invalid";
 
 async function getInvite(token: string): Promise<{ email: string } | null> {
@@ -58,6 +60,7 @@ export function InviteView() {
   const [email, setEmail] = useState("");
   const [stage, setStage] = useState<Stage>(token ? "activating" : "invalid");
   const [error, setError] = useState<string | null>(null);
+  const [accountCreated, setAccountCreated] = useState(false);
   const loadStarted = useRef(false);
 
   useEffect(() => {
@@ -133,6 +136,8 @@ export function InviteView() {
               <CreateAccountForm
                 email={email}
                 token={token}
+                accountCreated={accountCreated}
+                onAccountCreated={() => setAccountCreated(true)}
                 onAccountExists={() => setStage("signin")}
               />
               <p className="mt-4 text-center text-sm text-ink-3">
@@ -179,10 +184,14 @@ export function InviteView() {
 function CreateAccountForm({
   email,
   token,
+  accountCreated,
+  onAccountCreated,
   onAccountExists,
 }: {
   email: string;
   token: string;
+  accountCreated: boolean;
+  onAccountCreated: () => void;
   onAccountExists: () => void;
 }) {
   const [formError, setFormError] = useState<string | null>(null);
@@ -197,17 +206,29 @@ function CreateAccountForm({
 
   async function onSubmit(values: SignUpValues) {
     setFormError(null);
-    const { error } = await signUp.email({ email, password: values.password, name: values.name });
-    if (error && (error.code?.startsWith("USER_ALREADY_EXISTS") || error.status === 422)) {
-      onAccountExists();
-      return;
+    if (!accountCreated) {
+      const { error } = await signUp.email({
+        email,
+        password: values.password,
+        name: values.name,
+      });
+      if (error && (error.code?.startsWith("USER_ALREADY_EXISTS") || error.status === 422)) {
+        onAccountExists();
+        return;
+      }
+      if (error) {
+        setFormError(error.message ?? "Couldn't create your account");
+        return;
+      }
+      onAccountCreated();
     }
-    if (error) {
-      setFormError(error.message ?? "Couldn't create your account");
-      return;
-    }
-    if (!(await acceptInvite(token))) {
-      setFormError("Your account was created, but the invitation could not be accepted.");
+    try {
+      if (!(await acceptInvite(token))) {
+        setFormError("Your account was created, but the invitation could not be accepted.");
+        return;
+      }
+    } catch {
+      setFormError(SETUP_UNFINISHED);
       return;
     }
     // The membership landed on the session server-side; a full reload lets the
@@ -270,8 +291,13 @@ function SignInForm({ email, token }: { email: string; token: string }) {
       setFormError(error.message ?? "Invalid email or password");
       return;
     }
-    if (!(await acceptInvite(token))) {
-      setFormError("Signed in, but the invitation could not be accepted.");
+    try {
+      if (!(await acceptInvite(token))) {
+        setFormError("Signed in, but the invitation could not be accepted.");
+        return;
+      }
+    } catch {
+      setFormError(SETUP_UNFINISHED);
       return;
     }
     // The membership landed on the session server-side; full reload so the
