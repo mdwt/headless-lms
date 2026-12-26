@@ -4,6 +4,7 @@ import type { RecipientList, SubjectRef } from '../../../types/index.js';
 import { communityModerators, previousStatusOf } from '../../community-mail.js';
 import type { NotificationReads, RecipientRule } from '../../ports.js';
 import { actorOr, eventAt, listOf, Reasons, recipientsOf } from './recipients.js';
+import { accessGranted, communityWelcome } from './access.js';
 import { eventBase, eventDisplay } from './events.js';
 
 type Grant = { orgUserId: string; contentId: string | null; bundleId: string | null };
@@ -47,11 +48,13 @@ async function opensBeyond(
   grant: Grant,
   communityIds: Set<string>,
 ): Promise<boolean> {
-  if (grant.bundleId) {
-    const items = await reads.bundleContentIds(orgId, grant.bundleId);
-    return items.length === 0 || items.some((id) => !communityIds.has(id));
-  }
-  return !grant.contentId || !communityIds.has(grant.contentId);
+  const items = grant.bundleId
+    ? await reads.bundleContentIds(orgId, grant.bundleId)
+    : grant.contentId
+      ? [grant.contentId]
+      : [];
+  const published = await reads.publishedAmong(orgId, items);
+  return published.some((id) => !communityIds.has(id));
 }
 
 async function membershipEnded(
@@ -257,19 +260,12 @@ const entitlementCreated: RecipientRule = async (event, reads) => {
     welcomed.add(communityId);
     lists.push(
       ...listOf(
-        {
-          type: 'community.welcome',
-          scope: 'community',
-          actorId: actor,
+        communityWelcome(
           communityId,
-          spaceId: null,
-          subject: { type: 'community', id: communityId },
-          parent: null,
-          display: {
-            communityTitle: title,
-            spaceNames: await reads.openSpaceNames(orgId, grant.orgUserId, communityId),
-          },
-        },
+          title,
+          await reads.openSpaceNames(orgId, grant.orgUserId, communityId),
+          actor,
+        ),
         subject,
       ),
     );
@@ -278,21 +274,7 @@ const entitlementCreated: RecipientRule = async (event, reads) => {
     ? await grantSubject(reads, orgId, grant)
     : null;
   if (target) {
-    lists.unshift(
-      ...listOf(
-        {
-          type: 'access.granted',
-          scope: 'org',
-          actorId: actor,
-          communityId: null,
-          spaceId: null,
-          subject: target.ref,
-          parent: null,
-          display: { contentTitle: target.title, contentType: target.type },
-        },
-        subject,
-      ),
-    );
+    lists.unshift(...listOf(accessGranted(target.ref, target.title, target.type, actor), subject));
   }
   return lists;
 };
@@ -325,12 +307,11 @@ const entitlementEndingSoon: RecipientRule = async (event, reads) => {
   );
 };
 
-const entitlementDeleted: RecipientRule = async (event, reads) => {
-  const parsed = entitlementEvents.entitlementDeleted.safeParse(event);
-  if (!parsed.success) {
-    return [];
-  }
-  const grant = parsed.data.data;
+async function grantEnded(
+  event: DomainEvent,
+  reads: NotificationReads,
+  grant: Grant,
+): Promise<RecipientList[]> {
   const revokedFrom = await grantedEvent(reads, event.orgId, grant);
   if (revokedFrom) {
     if (
@@ -369,16 +350,16 @@ const entitlementDeleted: RecipientRule = async (event, reads) => {
     },
     await subjectOnly(event, reads, grant.orgUserId),
   );
+}
+
+const entitlementDeleted: RecipientRule = async (event, reads) => {
+  const parsed = entitlementEvents.entitlementDeleted.safeParse(event);
+  return parsed.success ? grantEnded(event, reads, parsed.data.data) : [];
 };
 
 const entitlementExpired: RecipientRule = async (event, reads) => {
   const parsed = entitlementEvents.entitlementExpired.safeParse(event);
-  if (!parsed.success) {
-    return [];
-  }
-  const grant = parsed.data.data;
-  const target = await grantSubject(reads, event.orgId, grant);
-  return (await membershipEnded(event, reads, grant, target?.ref ?? null)) ?? [];
+  return parsed.success ? grantEnded(event, reads, parsed.data.data) : [];
 };
 
 export const ENTITLEMENT_RULES: Record<string, RecipientRule> = {

@@ -16,6 +16,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       lookupEvent: reject,
       listContentTitles: reject,
       findBundleItems: reject,
+      publishedAmong: reject,
     },
     entitlements: {
       communitiesOpenedBy: reject,
@@ -50,6 +51,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       findMessage: reject,
     },
     settings: { switchedOn: reject },
+    notifications: { usersNotified: reject },
     bodies: { parse: (body: string) => ({ text: body, mentions: [], assetIds: [] }) },
     ...over,
   };
@@ -123,6 +125,68 @@ describe('notificationReads', () => {
     expect(lookupEvent).toHaveBeenCalledWith('org_1', 'evn_1');
     await expect(reads.eventAttendees('org_1', 'evn_1')).resolves.toEqual(['ou_james', 'ou_emma']);
     expect(grantedOrgUserIds).toHaveBeenCalledWith('org_1', 'evn_1');
+  });
+
+  it('names the spaces each person can open, with one read per space', async () => {
+    const spaceOpenersAmong = vi.fn(async (_orgId: string, spaceId: string) =>
+      spaceId === 'spc_1' ? ['ou_sarah', 'ou_james'] : ['ou_james'],
+    );
+    const reads = notificationReads(
+      deps({
+        content: {
+          ...base.content,
+          lookupSpaces: async () =>
+            [
+              { id: 'spc_1', name: 'Announcements' },
+              { id: 'spc_2', name: 'Practice' },
+            ] as never,
+        },
+        entitlements: { ...base.entitlements, spaceOpenersAmong },
+      }),
+    );
+    await expect(
+      reads.openSpaceNamesAmong('org_1', 'cmy_1', ['ou_sarah', 'ou_james', 'ou_emma']),
+    ).resolves.toEqual({
+      ou_sarah: ['Announcements'],
+      ou_james: ['Announcements', 'Practice'],
+    });
+    expect(spaceOpenersAmong).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers who was told of an item, and of a bundle with it before it was unpublished', async () => {
+    const usersNotified = vi.fn(async (_orgId: string, filter: { subjectIds: string[] }) =>
+      filter.subjectIds.includes('crs_1') ? ['usr_sarah'] : ['usr_james'],
+    );
+    const findBundleItems = vi.fn(async () => [{ bundleId: 'bnd_1', contentId: 'crs_1' }] as never);
+    const reads = notificationReads(
+      deps({
+        content: { ...base.content, findBundleItems },
+        organizations: {
+          ...base.organizations,
+          getOrgUsersByIds: async (_orgId, ids) =>
+            ids.map((id) => ({ id, userId: `usr_${id.slice(3)}` }) as OrgUser),
+        },
+        notifications: { usersNotified },
+      }),
+    );
+    const holders = ['ou_sarah', 'ou_james', 'ou_emma'];
+    const unpublishedAt = new Date('2026-11-02T09:00:00Z');
+    await expect(reads.toldOfAccess('org_1', 'crs_1', holders, null)).resolves.toEqual([
+      'ou_sarah',
+    ]);
+    expect(findBundleItems).not.toHaveBeenCalled();
+    await expect(reads.toldOfAccess('org_1', 'crs_1', holders, unpublishedAt)).resolves.toEqual([
+      'ou_sarah',
+      'ou_james',
+    ]);
+    expect(findBundleItems).toHaveBeenCalledWith('org_1', { contentIds: ['crs_1'] });
+    expect(usersNotified).toHaveBeenLastCalledWith('org_1', {
+      userIds: ['usr_sarah', 'usr_james', 'usr_emma'],
+      types: ['access.granted', 'community.welcome'],
+      subjectIds: ['bnd_1'],
+      before: unpublishedAt,
+    });
+    await expect(reads.toldOfAccess('org_1', 'crs_1', [], null)).resolves.toEqual([]);
   });
 
   it('names an activity with its module and course', async () => {

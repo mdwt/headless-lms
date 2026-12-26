@@ -1,9 +1,11 @@
 import { contentEvents, type Event } from '../../../content/index.js';
 import type { DomainEvent } from '../../../shared/ports.js';
+import type { RecipientList } from '../../../types/index.js';
 import type { NotificationReads, RecipientRule } from '../../ports.js';
 import { previousStatusOf } from '../../community-mail.js';
+import { accessGranted, communityWelcome } from './access.js';
 import { eventBase, eventDisplay } from './events.js';
-import { actorOr, eventAt, listOf, Reasons, recipientsOf } from './recipients.js';
+import { actorOr, eventAt, listOf, Reasons, recipientsOf, type Recipient } from './recipients.js';
 
 const activityPublished: RecipientRule = async (event, reads) => {
   const parsed = contentEvents.activityPublished.safeParse(event);
@@ -38,6 +40,77 @@ const activityPublished: RecipientRule = async (event, reads) => {
       { exclude: [actorOr(event, null)], at: eventAt(event) },
     ),
   );
+};
+
+function unpublishedAtOf(event: DomainEvent): Date | null {
+  const value = metadataText(event, 'unpublishedAt');
+  return value === undefined ? null : new Date(value);
+}
+
+async function welcomeTo(
+  reads: NotificationReads,
+  orgId: string,
+  community: { id: string; title: string },
+  actorId: string | null,
+  recipients: Recipient[],
+): Promise<RecipientList[]> {
+  const open = await reads.openSpaceNamesAmong(
+    orgId,
+    community.id,
+    recipients.map((recipient) => recipient.orgUserId),
+  );
+  const groups = new Map<string, { spaceNames: string[]; recipients: Recipient[] }>();
+  for (const recipient of recipients) {
+    const spaceNames = open[recipient.orgUserId] ?? [];
+    const key = JSON.stringify(spaceNames);
+    const group = groups.get(key) ?? { spaceNames, recipients: [] };
+    group.recipients.push(recipient);
+    groups.set(key, group);
+  }
+  return [...groups.values()].flatMap((group) =>
+    listOf(
+      communityWelcome(community.id, community.title, group.spaceNames, actorId),
+      group.recipients,
+    ),
+  );
+}
+
+const itemUpdated: RecipientRule = async (event, reads) => {
+  const parsed =
+    event.type === 'content.course.updated'
+      ? contentEvents.courseUpdated.safeParse(event)
+      : event.type === 'content.download.updated'
+        ? contentEvents.downloadUpdated.safeParse(event)
+        : contentEvents.communityUpdated.safeParse(event);
+  if (!parsed.success) {
+    return [];
+  }
+  const item = parsed.data.data;
+  if (item.status !== 'published' || previousStatusOf(event) !== 'draft') {
+    return [];
+  }
+  const orgId = event.orgId;
+  const actor = actorOr(event, null);
+  const holders = await reads.contentHolders(orgId, item.id);
+  const told = new Set(await reads.toldOfAccess(orgId, item.id, holders, unpublishedAtOf(event)));
+  const recipients = await recipientsOf(
+    reads,
+    orgId,
+    new Reasons().add(
+      holders.filter((orgUserId) => !told.has(orgUserId)),
+      'subject',
+    ),
+    { exclude: [actor], at: eventAt(event) },
+  );
+  if (recipients.length === 0) {
+    return [];
+  }
+  return item.type === 'community'
+    ? welcomeTo(reads, orgId, item, actor, recipients)
+    : listOf(
+        accessGranted({ type: item.type, id: item.id }, item.title, item.type, actor),
+        recipients,
+      );
 };
 
 const LEAD_TEXT = { '1d': '1 day', '1h': '1 hour' } as const;
@@ -130,6 +203,9 @@ const eventStartingSoon: RecipientRule = async (domainEvent, reads) => {
 
 export const CONTENT_RULES: Record<string, RecipientRule> = {
   'content.course.activity.published': activityPublished,
+  'content.course.updated': itemUpdated,
+  'content.download.updated': itemUpdated,
+  'content.community.updated': itemUpdated,
   'content.event.updated': eventUpdated,
   'content.event.starting_soon': eventStartingSoon,
 };

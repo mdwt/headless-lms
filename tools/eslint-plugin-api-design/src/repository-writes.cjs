@@ -110,6 +110,7 @@ const READS = [
   "ownerOrgUserId",
   "pendingDeliveriesForEvent",
   "pendingInviteEmails",
+  "publishedAmong",
   "publishedPostsBetween",
   "readMedia",
   "recentRecipients",
@@ -120,8 +121,10 @@ const READS = [
   "subscriptionsForViewer",
   "subscriptionsOfItem",
   "topicsInUse",
+  "unpublishedAt",
   "unreadSubjectIds",
   "unreadUsage",
+  "usersNotified",
   "videoUsageByOrg",
 ];
 
@@ -195,6 +198,7 @@ const WRITES = [
   "markRead",
   "markReadAbout",
   "markReady",
+  "markUnpublished",
   "markUsageRead",
   "markVideoReady",
   "moveActivity",

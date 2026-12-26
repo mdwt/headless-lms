@@ -53,6 +53,7 @@ function sameParams(a: ListParams, b: ListParams): boolean {
 
 function CommunityMembersTableInner({
   communityId,
+  draft,
   rows,
   total,
   params,
@@ -60,6 +61,7 @@ function CommunityMembersTableInner({
   showsEmail,
 }: {
   communityId: string;
+  draft: boolean;
   rows: MemberRow[];
   total: number;
   params: ListParams;
@@ -78,7 +80,12 @@ function CommunityMembersTableInner({
           it.
         </p>
         {canGrant && (
-          <GrantAccessButton contentId={communityId} contentNoun="community" variant="secondary" />
+          <GrantAccessButton
+            contentId={communityId}
+            contentNoun="community"
+            draft={draft}
+            variant="secondary"
+          />
         )}
       </div>
       <DataTable<MemberRow>
@@ -101,6 +108,7 @@ function CommunityMembersTableInner({
 
 export function CommunityMembersTable(props: {
   communityId: string;
+  draft: boolean;
   rows: MemberRow[];
   total: number;
   params: ListParams;

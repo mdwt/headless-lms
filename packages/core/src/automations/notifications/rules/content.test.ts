@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { contentEvents } from '../../../content/index.js';
 import type { DomainEvent } from '../../../shared/ports.js';
 import { emptyCommunityMail } from '../../community-mail.js';
 import type { NotificationReads } from '../../ports.js';
 import { CONTENT_RULES } from './content.js';
+import { communitySettingsDefaults } from '../../../types/schemas/index.js';
 import type { Event } from '../../../content/index.js';
 
 const ORG = 'org_1';
@@ -16,6 +17,10 @@ function fakeReads(activity = true, event: Event | null = null): NotificationRea
     communityMembers: async () => [],
     switchedOn: async () => [],
     courseMembers: async () => ['ou_sarah', 'ou_james', 'ou_olivia'],
+    contentHolders: async () => [],
+    publishedAmong: async () => [],
+    openSpaceNamesAmong: async () => ({}),
+    toldOfAccess: async () => [],
     event: async (_o, id) => (event?.id === id ? event : null),
     eventAttendees: async () => ['ou_james', 'ou_emma', 'ou_tom'],
     contentLostBy: async () => [],
@@ -89,6 +94,156 @@ describe('content.course.activity.published', () => {
     expect(
       await CONTENT_RULES['content.course.activity.published']!(published, fakeReads(false)),
     ).toEqual([]);
+  });
+});
+
+describe('publishing an item', () => {
+  const at = new Date('2026-11-01T00:00:00Z');
+  const base = {
+    orgId: ORG,
+    slug: 'item',
+    description: '',
+    status: 'published' as const,
+    thumbnailAssetId: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+  const course = {
+    ...base,
+    id: 'crs_1',
+    type: 'course' as const,
+    title: 'Spanish in 90 Days',
+    category: '',
+    settings: { transcriptDownloads: false },
+  };
+  const download = {
+    ...base,
+    id: 'dwn_1',
+    type: 'download' as const,
+    title: 'Workbook',
+    category: '',
+  };
+  const community = {
+    ...base,
+    id: 'cmy_1',
+    type: 'community' as const,
+    title: 'Spring cohort',
+    settings: communitySettingsDefaults,
+  };
+  const published = { actorId: 'ou_olivia', previousStatus: 'draft' };
+
+  function readsWith(over: Partial<NotificationReads> = {}): NotificationReads {
+    return {
+      ...fakeReads(),
+      contentHolders: async () => ['ou_sarah', 'ou_james', 'ou_olivia'],
+      ...over,
+    };
+  }
+
+  function run(event: DomainEvent, over: Partial<NotificationReads> = {}) {
+    return CONTENT_RULES[event.type]!(event, readsWith(over));
+  }
+
+  const courseEvent = (metadata: DomainEvent['metadata'], status?: 'draft') =>
+    ready(
+      contentEvents.courseUpdated.make({
+        orgId: ORG,
+        data: { ...course, ...(status ? { status } : {}) },
+      }),
+      metadata,
+    );
+
+  it('tells everyone who holds a course or a download that they can open it', async () => {
+    const recipients = [
+      { orgUserId: 'ou_sarah', userId: 'usr_sarah', reasons: ['subject'] },
+      { orgUserId: 'ou_james', userId: 'usr_james', reasons: ['subject'] },
+    ];
+    expect(await run(courseEvent(published))).toEqual([
+      {
+        type: 'access.granted',
+        scope: 'org',
+        actorId: 'ou_olivia',
+        communityId: null,
+        spaceId: null,
+        subject: { type: 'course', id: 'crs_1' },
+        parent: null,
+        display: { contentTitle: 'Spanish in 90 Days', contentType: 'course' },
+        recipients,
+      },
+    ]);
+    expect(
+      await run(
+        ready(contentEvents.downloadUpdated.make({ orgId: ORG, data: download }), published),
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        type: 'access.granted',
+        subject: { type: 'download', id: 'dwn_1' },
+        display: { contentTitle: 'Workbook', contentType: 'download' },
+        recipients,
+      }),
+    ]);
+  });
+
+  it('welcomes everyone who holds a community, with the spaces each can open', async () => {
+    const lists = await run(
+      ready(contentEvents.communityUpdated.make({ orgId: ORG, data: community }), published),
+      {
+        contentHolders: async () => ['ou_sarah', 'ou_james', 'ou_emma'],
+        openSpaceNamesAmong: async () => ({
+          ou_sarah: ['Announcements'],
+          ou_james: ['Announcements', 'Practice'],
+          ou_emma: ['Announcements'],
+        }),
+      },
+    );
+    expect(
+      lists.map((list) => [
+        list.type,
+        list.communityId,
+        list.display,
+        list.recipients?.map((recipient) => recipient.orgUserId),
+      ]),
+    ).toEqual([
+      [
+        'community.welcome',
+        'cmy_1',
+        { communityTitle: 'Spring cohort', spaceNames: ['Announcements'] },
+        ['ou_sarah', 'ou_emma'],
+      ],
+      [
+        'community.welcome',
+        'cmy_1',
+        { communityTitle: 'Spring cohort', spaceNames: ['Announcements', 'Practice'] },
+        ['ou_james'],
+      ],
+    ]);
+  });
+
+  it('leaves out who was told before, also when it was published before', async () => {
+    const toldOfAccess = vi.fn(async () => ['ou_sarah']);
+    const lists = await run(
+      courseEvent({ ...published, unpublishedAt: '2026-11-02T09:00:00.000Z' }),
+      { toldOfAccess },
+    );
+    expect(lists[0]?.recipients?.map((recipient) => recipient.orgUserId)).toEqual(['ou_james']);
+    expect(toldOfAccess).toHaveBeenCalledWith(
+      ORG,
+      'crs_1',
+      ['ou_sarah', 'ou_james', 'ou_olivia'],
+      new Date('2026-11-02T09:00:00.000Z'),
+    );
+    expect(
+      await run(courseEvent(published), { toldOfAccess: async () => ['ou_sarah', 'ou_james'] }),
+    ).toEqual([]);
+  });
+
+  it('says nothing for a change that does not publish the item', async () => {
+    expect(await run(courseEvent(undefined))).toEqual([]);
+    expect(await run(courseEvent({ ...published, previousStatus: 'published' }))).toEqual([]);
+    expect(await run(courseEvent({ ...published, previousStatus: 'published' }, 'draft'))).toEqual(
+      [],
+    );
   });
 });
 

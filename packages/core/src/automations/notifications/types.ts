@@ -327,7 +327,7 @@ export const NOTIFICATION_TYPES: NotificationTypeDeclaration[] = [
     display: { org: ['contentTitle'] },
     email: { org: { template: 'accessRevoked' } },
     push: {
-      org: { title: 'Access removed', body: 'You no longer have access to {{contentTitle}}' },
+      org: { title: 'Access ended', body: 'Your access to {{contentTitle}} has ended' },
     },
   },
   {

@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type {
   NewDelivery,
   NewNotification,
   NotificationsAbout,
+  NotifiedFilter,
 } from "@headless-lms/core/automations";
 import type {
   Delivery,
@@ -129,6 +130,29 @@ export async function insertNotifications(
       )
       .onConflictDoNothing();
   });
+}
+
+export async function usersNotified(
+  db: DbExecutor,
+  orgId: string,
+  filter: NotifiedFilter,
+): Promise<string[]> {
+  if (filter.userIds.length === 0 || filter.subjectIds.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .selectDistinct({ userId: n.userId })
+    .from(n)
+    .where(
+      and(
+        eq(n.orgId, orgId),
+        sql`${n.userId} = any(${sql.param(filter.userIds)}::text[])`,
+        inArray(n.type, filter.types),
+        inArray(n.subjectId, filter.subjectIds),
+        filter.before ? lt(n.createdAt, filter.before) : undefined,
+      ),
+    );
+  return rows.map((row) => row.userId);
 }
 
 export function pendingDeliveriesForEvent(

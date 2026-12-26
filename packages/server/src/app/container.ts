@@ -846,6 +846,7 @@ export async function buildContainer(
     chats,
     bodies,
     settings: notificationSettings,
+    notifications: automationsRepo,
   });
   const notificationProcessor = new NotificationProcessor({
     rules: RECIPIENT_RULES,

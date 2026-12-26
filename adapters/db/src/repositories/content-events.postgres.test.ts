@@ -152,6 +152,30 @@ describe.skipIf(!url)("DrizzleContentRepository events on Postgres", () => {
     await expect(repo.removeDownloadAsset(org, download.id, slides)).rejects.toThrow(NotFoundError);
   });
 
+  it("answers which items are published, and when one was last unpublished", async () => {
+    const course = await repo.createCourse(org, { title: "Verbs" }, genId("course"));
+    const download = await repo.createDownload(org, { title: "Verb list" }, genId("download"));
+    const community = await repo.createCommunity(org, { title: "Verb club" }, genId("community"));
+    const event = await create("Verb night", "2026-10-01T09:00:00Z", "2026-10-01T10:00:00Z");
+    const ids = [course.id, download.id, community.id, event.id];
+    expect(await repo.publishedAmong(org, ids)).toEqual([]);
+
+    await repo.updateCourse(org, course.id, { status: "published" });
+    await repo.updateDownload(org, download.id, { status: "published" });
+    await repo.updateCommunity(org, community.id, { status: "published" });
+    await repo.updateEvent(org, event.id, { status: "canceled" });
+    expect((await repo.publishedAmong(org, ids)).sort()).toEqual(
+      [course.id, download.id, community.id].sort(),
+    );
+    expect(await repo.publishedAmong(org, [download.id])).toEqual([download.id]);
+    expect(await repo.publishedAmong(org, [])).toEqual([]);
+
+    expect(await repo.unpublishedAt(org, course.id)).toBeNull();
+    await repo.markUnpublished(org, course.id);
+    expect(await repo.unpublishedAt(org, course.id)).toBeInstanceOf(Date);
+    expect(await repo.unpublishedAt(org, download.id)).toBeNull();
+  });
+
   it("deletes an event through the registry and its file links with it, keeping the files", async () => {
     const event = await create("Farewell", "2026-09-01T09:00:00Z", "2026-09-01T10:00:00Z");
     await repo.addEventAsset(org, event.id, { assetId: slides });

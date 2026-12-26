@@ -5,7 +5,10 @@ describe('RECIPIENT_RULES', () => {
   it('has one rule for every event that produces notifications', () => {
     expect(Object.keys(RECIPIENT_RULES).sort()).toEqual(
       [
+        'content.community.updated',
         'content.course.activity.published',
+        'content.course.updated',
+        'content.download.updated',
         'content.event.starting_soon',
         'content.event.updated',
         'discussion.chat.created',

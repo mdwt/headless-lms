@@ -21,7 +21,11 @@ export default async function DownloadAccessTab({
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
 
-  const page = await serverApi.contentEntitlements(downloadId, listParams);
+  const [page, download] = await Promise.all([
+    serverApi.contentEntitlements(downloadId, listParams),
+    serverApi.getDownload(downloadId),
+  ]);
+  const draft = download.status === "draft";
 
   return (
     <AccessGrantsList
@@ -30,11 +34,18 @@ export default async function DownloadAccessTab({
       params={listParams}
       emptyDescription="Students granted access to this download will appear here."
       action={
-        canGrant ? <GrantAccessButton contentId={downloadId} contentNoun="download" /> : undefined
+        canGrant ? (
+          <GrantAccessButton contentId={downloadId} contentNoun="download" draft={draft} />
+        ) : undefined
       }
       emptyAction={
         canGrant ? (
-          <GrantAccessButton contentId={downloadId} contentNoun="download" variant="secondary" />
+          <GrantAccessButton
+            contentId={downloadId}
+            contentNoun="download"
+            draft={draft}
+            variant="secondary"
+          />
         ) : undefined
       }
     />

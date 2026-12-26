@@ -38,9 +38,11 @@ The first group of templates covers accounts, access and courses. These are sent
 | `studentInvite`   | A person is invited with a role that holds no permissions, to the organization's app     |
 | `memberInvite`    | A person is invited with a role that holds permissions, to the admin app; names the role |
 | `roleAssigned`    | A person is given a role that adds permissions, on the organization or on one item       |
-| `accessGranted`   | A student is granted access; for a community the grant opens, only by an automation      |
-| `accessRevoked`   | A student's access to content is revoked                                                 |
+| `accessGranted`   | A student can open what they were granted; for a community, only by an automation        |
+| `accessRevoked`   | A student's access to content is revoked or runs out                                     |
 | `courseCompleted` | A student completes a course                                                             |
+
+A grant to a draft course, download or community sends nothing at first, because the student can't open it yet. Everyone who holds it is told when it is published: with `accessGranted` for a course or a download, and with `welcomeToCommunity` for a community. A bundle counts as open once one of its items is published. Taking an item back to draft and publishing it again doesn't tell the same people twice.
 
 The second group is the email version of notifications. A member gets one of these when email is switched on for that kind of notification.
 

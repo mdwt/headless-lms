@@ -2,7 +2,17 @@
 // outbound `ContentRepository` port). Org-scoped: every method takes the domain
 // `organizations.id` and constrains its queries to that tenant. Rows come back
 // as stored — derived counts and cross-entity composition live in reporting.
-import { eq, and, sql, asc, inArray, getTableColumns, type SQL, type AnyColumn } from "drizzle-orm";
+import {
+  eq,
+  and,
+  sql,
+  asc,
+  gt,
+  inArray,
+  getTableColumns,
+  type SQL,
+  type AnyColumn,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { DbExecutor, Tx } from "../client.js";
 import type {
@@ -363,6 +373,44 @@ export class DrizzleContentRepository implements ContentRepository {
         order by lower(title), id`,
     );
     return result.rows as { id: string; type: ContentType | "bundle"; title: string }[];
+  }
+
+  async publishedAmong(orgId: string, contentIds: string[]): Promise<string[]> {
+    if (contentIds.length === 0) {
+      return [];
+    }
+    const result = await this.db.execute(sql`select ${contentItems.id} as id
+      from ${contentItems}
+      left join ${courses} on ${courses.orgId} = ${contentItems.orgId} and ${courses.id} = ${contentItems.id}
+      left join ${downloads} on ${downloads.orgId} = ${contentItems.orgId} and ${downloads.id} = ${contentItems.id}
+      left join ${communities} on ${communities.orgId} = ${contentItems.orgId} and ${communities.id} = ${contentItems.id}
+      left join ${events} on ${events.orgId} = ${contentItems.orgId} and ${events.id} = ${contentItems.id}
+      where ${contentItems.orgId} = ${orgId}
+        and ${contentItems.id} = any(${sql.param(contentIds)}::text[])
+        and coalesce(${courses.status}, ${downloads.status}, ${communities.status}, ${events.status}) = 'published'`);
+    return (result.rows as { id: string }[]).map((row) => row.id);
+  }
+
+  async markUnpublished(orgId: string, contentId: string): Promise<void> {
+    await this.db
+      .update(contentItems)
+      .set({ updatedAt: sql`now()` })
+      .where(and(eq(contentItems.orgId, orgId), eq(contentItems.id, contentId)));
+  }
+
+  async unpublishedAt(orgId: string, contentId: string): Promise<Date | null> {
+    const [row] = await this.db
+      .select({ updatedAt: contentItems.updatedAt })
+      .from(contentItems)
+      .where(
+        and(
+          eq(contentItems.orgId, orgId),
+          eq(contentItems.id, contentId),
+          gt(contentItems.updatedAt, contentItems.createdAt),
+        ),
+      )
+      .limit(1);
+    return row?.updatedAt ?? null;
   }
 
   async findCourseById(orgId: string, id: string): Promise<Course | null> {

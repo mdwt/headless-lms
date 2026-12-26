@@ -16,11 +16,15 @@ export default async function CourseAccessTab({
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
 
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
-  const page = await serverApi.courseLearners(courseId, listParams);
+  const [page, course] = await Promise.all([
+    serverApi.courseLearners(courseId, listParams),
+    serverApi.getCourse(courseId),
+  ]);
 
   return (
     <CourseLearnersTable
       courseId={courseId}
+      draft={course.status === "draft"}
       rows={page.rows}
       total={page.total}
       counts={page.counts}

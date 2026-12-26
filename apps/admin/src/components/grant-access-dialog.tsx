@@ -24,6 +24,7 @@ import {
   grantEntitlementAction,
   searchStudentsAction,
 } from "@/app/(dashboard)/entitlements/actions";
+import { draftGrantNotice } from "@/lib/api/compose";
 import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 
 const FORM_ID = "grant-access-form";
@@ -48,11 +49,13 @@ export function GrantAccessDialog({
   onOpenChange,
   contentId,
   contentNoun,
+  draft,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contentId: string;
   contentNoun: string;
+  draft: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -118,7 +121,9 @@ export function GrantAccessDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Grant access"
-      description={`Grant a student access to this ${contentNoun}. They'll get immediate access.`}
+      description={`Grant a student access to this ${contentNoun}. ${
+        draft ? draftGrantNotice(contentNoun) : "They'll get immediate access."
+      }`}
       formId={FORM_ID}
       submitLabel="Grant access"
       pending={pending}

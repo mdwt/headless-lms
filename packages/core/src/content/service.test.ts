@@ -51,6 +51,9 @@ function makeRepo(): ContentRepository {
     findSettings: vi.fn().mockResolvedValue(null),
     patchSettings: vi.fn(),
     listContentTitles: vi.fn(),
+    publishedAmong: vi.fn().mockResolvedValue([]),
+    markUnpublished: vi.fn(),
+    unpublishedAt: vi.fn().mockResolvedValue(null),
     findCourseById: vi.fn(),
     createCourse: vi.fn(),
     updateCourse: vi.fn(),
@@ -319,6 +322,51 @@ describe('ContentServiceImpl', () => {
     expect(result).toEqual(updated);
     expect(appended).toEqual([
       { type: 'content.course.updated', version: 1, orgId: 'org1', data: updated },
+    ]);
+  });
+
+  it('says which status a course, a download and a community had before a status change', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse());
+    vi.mocked(repo.updateCourse).mockResolvedValue(makeCourse({ status: 'published' }));
+    vi.mocked(repo.getDownload).mockResolvedValue(makeDownload());
+    vi.mocked(repo.updateDownload).mockResolvedValue(makeDownload({ status: 'published' }));
+    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity());
+    vi.mocked(repo.updateCommunity).mockResolvedValue(makeCommunity({ status: 'published' }));
+
+    const { svc, appended } = build(repo);
+    const owner = ownerIn('org1');
+    await svc.updateCourse('c1', { status: 'published' }, owner);
+    await svc.updateDownload('d1', { status: 'published' }, owner);
+    await svc.updateCommunity('cmy1', { status: 'published' }, owner);
+
+    expect(appended.map((event) => [event.type, event.metadata])).toEqual([
+      ['content.course.updated', { actorId: 'ou_owner', previousStatus: 'draft' }],
+      ['content.download.updated', { actorId: 'ou_owner', previousStatus: 'draft' }],
+      ['content.community.updated', { actorId: 'ou_owner', previousStatus: 'draft' }],
+    ]);
+    expect(repo.markUnpublished).not.toHaveBeenCalled();
+  });
+
+  it('marks an item unpublished, and says when that was once it is published again', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCourseById)
+      .mockResolvedValueOnce(makeCourse({ status: 'published' }))
+      .mockResolvedValueOnce(makeCourse());
+    vi.mocked(repo.updateCourse)
+      .mockResolvedValueOnce(makeCourse())
+      .mockResolvedValueOnce(makeCourse({ status: 'published' }));
+    vi.mocked(repo.unpublishedAt).mockResolvedValue(AT);
+
+    const { svc, appended } = build(repo);
+    await svc.updateCourse('c1', { status: 'draft' }, ownerIn('org1'));
+    expect(repo.markUnpublished).toHaveBeenCalledWith('org1', 'c1');
+    await svc.updateCourse('c1', { status: 'published' }, ownerIn('org1'));
+
+    expect(repo.markUnpublished).toHaveBeenCalledTimes(1);
+    expect(appended.map((event) => event.metadata)).toEqual([
+      { actorId: 'ou_owner', previousStatus: 'published' },
+      { actorId: 'ou_owner', previousStatus: 'draft', unpublishedAt: AT.toISOString() },
     ]);
   });
 

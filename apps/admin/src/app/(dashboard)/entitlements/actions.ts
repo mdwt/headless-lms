@@ -26,6 +26,7 @@ export interface PickerTarget {
   title: string;
   type: ContentType | "bundle";
   itemTitles?: string[];
+  draft?: boolean;
 }
 
 export async function searchStudentsAction(
@@ -72,7 +73,12 @@ export async function searchGrantTargetsAction(search: string): Promise<PickerTa
         type: "bundle" as const,
         itemTitles: b.items.map((item) => item.title),
       })),
-      ...(content?.rows ?? []).map((c) => ({ id: c.id, title: c.title, type: c.type })),
+      ...(content?.rows ?? []).map((c) => ({
+        id: c.id,
+        title: c.title,
+        type: c.type,
+        draft: c.status === "draft",
+      })),
     ];
   });
 }

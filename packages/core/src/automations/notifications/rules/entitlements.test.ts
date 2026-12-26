@@ -43,6 +43,7 @@ const MEMBER = {
 type World = {
   opened?: string[];
   bundle?: string[];
+  drafts?: string[];
   held?: string[];
   lost?: string[];
   capacity?: number | null;
@@ -58,6 +59,10 @@ function fakeReads(world: World = {}): NotificationReads {
     communityMembers: async () => [],
     switchedOn: async () => [],
     courseMembers: async () => [],
+    contentHolders: async () => [],
+    publishedAmong: async (_o, ids) => ids.filter((id) => !(world.drafts ?? []).includes(id)),
+    openSpaceNamesAmong: async () => ({}),
+    toldOfAccess: async () => [],
     event: async (_o, id) => (world.event && world.event.id === id ? world.event : null),
     eventAttendees: async () => [],
     contentLostBy: async () => world.lost ?? ['crs_1'],
@@ -82,7 +87,7 @@ function fakeReads(world: World = {}): NotificationReads {
     spaceOpenersAmong: async (_o, _s, ids) =>
       ids.filter((id) => (world.openers ?? ['ou_mia', 'ou_olivia']).includes(id)),
     communitiesOpenedBy: async () => world.opened ?? [],
-    bundleContentIds: async () => world.bundle ?? [],
+    bundleContentIds: async () => world.bundle ?? ['crs_1'],
     memberCommunityIds: async () => world.held ?? [],
     communityTitle: async (_o, id) => TITLES[id] ?? null,
     openSpaceNames: async (_o, _u, communityId) =>
@@ -280,17 +285,43 @@ describe('entitlement.created', () => {
     ]);
   });
 
-  it('grants access for a community grant that opens no community', async () => {
+  it('says nothing for a grant to a draft community, download or course', async () => {
+    for (const contentId of ['cmy_draft', 'dwn_draft', 'crs_draft']) {
+      const lists = await run(
+        ready(
+          entitlementEvents.entitlementCreated.make({ orgId: ORG, data: { ...GRANT, contentId } }),
+        ),
+        { opened: [], drafts: [contentId] },
+      );
+      expect(lists).toEqual([]);
+    }
+  });
+
+  it('grants access to a bundle once one of its items is published, and not before', async () => {
+    const granted = ready(
+      entitlementEvents.entitlementCreated.make({
+        orgId: ORG,
+        data: { ...GRANT, contentId: null, bundleId: 'bnd_1' },
+      }),
+    );
+    const bundle = ['crs_1', 'crs_2'];
+    expect(await run(granted, { bundle, drafts: bundle })).toEqual([]);
+    expect((await run(granted, { bundle, drafts: ['crs_2'] })).map((list) => list.type)).toEqual([
+      'access.granted',
+    ]);
+  });
+
+  it('only welcomes the person for a bundle whose other items are drafts', async () => {
     const lists = await run(
       ready(
         entitlementEvents.entitlementCreated.make({
           orgId: ORG,
-          data: { ...GRANT, contentId: 'cmy_draft' },
+          data: { ...GRANT, contentId: null, bundleId: 'bnd_1' },
         }),
       ),
-      { opened: [] },
+      { opened: ['cmy_1'], bundle: ['crs_1', 'cmy_1'], drafts: ['crs_1'] },
     );
-    expect(lists.map((list) => list.type)).toEqual(['access.granted']);
+    expect(lists.map((list) => list.type)).toEqual(['community.welcome']);
   });
 
   it('grants access to a bundle with a course and welcomes the person to its community', async () => {
@@ -454,12 +485,31 @@ describe('grant endings', () => {
     expect(people(lists[0])).toEqual({ ou_sarah: ['subject'] });
   });
 
-  it('ends the membership when a grant expires, and says nothing for one without a community', async () => {
+  it('ends only the membership when an expired grant opened a community', async () => {
     const expired = ready(entitlementEvents.entitlementExpired.make({ orgId: ORG, data: GRANT }));
     expect((await run(expired, { opened: ['cmy_1'] })).map((list) => list.type)).toEqual([
       'community.membership_ended',
     ]);
-    expect(await run(expired)).toEqual([]);
+  });
+
+  it('tells the person their access ended when a course grant runs out', async () => {
+    const lists = await run(
+      ready(entitlementEvents.entitlementExpired.make({ orgId: ORG, data: GRANT })),
+    );
+    expect(lists).toEqual([
+      expect.objectContaining({
+        type: 'access.revoked',
+        actorId: null,
+        subject: { type: 'course', id: 'crs_1' },
+        display: { contentTitle: 'Spanish in 90 Days' },
+      }),
+    ]);
+    expect(people(lists[0])).toEqual({ ou_sarah: ['subject'] });
+  });
+
+  it('says nothing when an expired course grant leaves the course held through another grant', async () => {
+    const expired = ready(entitlementEvents.entitlementExpired.make({ orgId: ORG, data: GRANT }));
+    expect(await run(expired, { lost: [] })).toEqual([]);
   });
 });
 
@@ -569,6 +619,20 @@ describe('grants to an event', () => {
   it('tells a person the system removed', async () => {
     const lists = await run(deleted(), { event: EVENT, lost: ['evn_1'] });
     expect(lists.map((list) => list.type)).toEqual(['event.revoked']);
+  });
+
+  it('tells a person whose grant to the event ran out', async () => {
+    const expired = ready(
+      entitlementEvents.entitlementExpired.make({
+        orgId: ORG,
+        data: { ...eventGrant, expiresAt: T },
+      }),
+    );
+    const lists = await run(expired, { event: EVENT, lost: ['evn_1'] });
+    expect(lists.map((list) => [list.type, list.actorId])).toEqual([['event.revoked', null]]);
+    expect(people(lists[0])).toEqual({ ou_sarah: ['event_member'] });
+    const quiet = { ...EVENT, settings: { ...EVENT.settings, notifications: false } };
+    expect(await run(expired, { event: quiet, lost: ['evn_1'] })).toEqual([]);
   });
 
   it('tells nobody who canceled their own registration', async () => {
