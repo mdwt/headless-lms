@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/video-upload",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "The upload interface every headless LMS video upload package implements. Types only.",
   "type": "module",
   "sideEffects": false,
