@@ -1,5 +1,22 @@
 # @headless-lms/adapter-db
 
+## 0.19.0
+
+### Minor Changes
+
+- [#262](https://github.com/mdwt/headless-lms/pull/262) [`0891d59`](https://github.com/mdwt/headless-lms/commit/0891d5963e733509f2fe51f8d28c5a8e3e982de1) Thanks [@mdwt](https://github.com/mdwt)! - The member lists of a community and of a space no longer carry email addresses. Those who manage the members read them from two new lists.
+
+  - **Removed:** `email` is gone from the rows of `listCommunityMembers` and `listSpaceMembers`, and from the placement that adding, inviting, approving, removing, requesting and accepting a space member return. `search` on both lists matches names only.
+  - **New:** `GET /api/communities/{communityId}/members/contacts` (`listCommunityMemberContacts`) and `GET /api/spaces/{spaceId}/members/contacts` (`listSpaceMemberContacts`) take the same parameters and return the same rows with `email`, and their `search` matches it too. They require `communities:moderate` on the community, held by a member of it.
+  - **What to change:** an app that shows or searches by the email of members calls the new list for a person who holds `communities:moderate`. For everyone else it shows `displayName`, which is null for a person who has no name. A holder of `people:read` can still read a person's email with `getPerson` and `listPeople`.
+  - **MCP:** `list_community_members` and `list_space_members` follow, and `list_community_member_contacts` and `list_space_member_contacts` are new.
+  - **Core port:** `EntitlementsQueries` has the two new queries. An implementation of your own has to add them.
+
+### Patch Changes
+
+- Updated dependencies [[`b93ddbe`](https://github.com/mdwt/headless-lms/commit/b93ddbea003201872142774a911e22b878ca9777), [`0891d59`](https://github.com/mdwt/headless-lms/commit/0891d5963e733509f2fe51f8d28c5a8e3e982de1)]:
+  - @headless-lms/core@0.25.0
+
 ## 0.18.0
 
 ### Minor Changes
