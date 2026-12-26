@@ -1,72 +1,146 @@
 ---
-title: Proxies and live chat
-metaTitle: Run Headless LMS behind a proxy, CDN or load balancer
-description: What to set when a CDN or load balancer sits in front of the API, so that sign-in limits count real visitors and live chat stays connected.
+title: Reverse proxy
+metaTitle: Run the Headless LMS API behind a reverse proxy
+description: Forwarded headers, client IP resolution, trusted proxies and the live chat event stream for a Headless LMS API behind a reverse proxy or CDN.
 ---
 
-Once an installation is on the internet, there is usually something standing in front of the API: a load balancer that spreads requests over several copies, a CDN, or the web server your host puts before every app. These go-betweens are called proxies. They're useful, and they change two things that Headless LMS relies on.
+The API works behind a single reverse proxy that sets `X-Forwarded-For`, with no extra configuration. Two or more proxies in a row need `AUTH_TRUSTED_PROXIES`, and the live chat event stream has requirements for buffering, timeouts and HTTP/2 on any proxy.
 
-The first is knowing who is calling. In production, Headless LMS limits how often one visitor can try to sign in, so that nobody can keep trying passwords without end. With one proxy that works by itself. When a request passes through two or more, the API needs to be told which addresses are proxies before it can see the visitor behind them.
+## Forwarded headers
 
-The second is live chat. Members see new messages the moment they're sent because their browser keeps one connection to the API open. Proxies are built for short requests, and some of their defaults cut a long connection off or hold its contents back.
+| Header                       | Read by                | Purpose                                         |
+| ---------------------------- | ---------------------- | ----------------------------------------------- |
+| `X-Forwarded-For`            | API                    | The client IP address, for rate limits.         |
+| `Origin`, `Referer`          | API                    | The app domain or origin a request comes from.  |
+| `Host` or `X-Forwarded-Host` | Student app, admin app | The domain the visitor is on.                   |
+| `X-Forwarded-Proto`          | Student app, admin app | The scheme the visitor used, `http` or `https`. |
 
-This page covers both. You need the first part once you have two or more proxies in a row, and the second as soon as you use live chat behind any proxy. If the API runs alone on your computer, you can skip the page.
+The API doesn't read `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto`. It builds its own URLs from `BETTER_AUTH_URL`. A proxy in front of it has to pass `Origin` and `Referer` unchanged, because the API resolves the organization's [app](/docs/self-hosting/domains) and checks state-changing requests against them.
+
+The student app resolves the organization from the visitor's domain and answers `404` when the proxy doesn't forward it. See [Reverse proxy headers](/docs/self-hosting/domains#reverse-proxy-headers). The admin app's server uses the same headers to derive the origin it sends to the API when a request carries no `Origin`.
+
+Session cookies have the `Secure` attribute when `NODE_ENV` is `production`, so terminate TLS at the proxy. Neither the API nor the apps send `Strict-Transport-Security`.
 
 ## Client IP addresses
 
-The sign-in rate limits and the limit on [`GET /api/app`](/docs/api/apps/getApp) count requests per client IP address, which is the network address of the visitor's device. The API reads it from a header called `X-Forwarded-For`, which proxies add to say who they're forwarding for.
+The API counts these rate limits per client IP address:
 
-Reading the session of someone who is signed in isn't counted, so people who share an address, such as everyone in one office, don't use up each other's requests.
+- The auth routes, such as sign-in, when `NODE_ENV` is `production`. Session reads that carry a valid session cookie aren't counted, so people behind one address don't use up each other's limit.
+- [`GET /api/app`](/docs/api/apps/getApp): 100 requests in 10 seconds, then `429` with `Retry-After`.
+- The video provider notification route, `POST /api/video-hosts/:hostId/notifications`: 300 requests in 60 seconds.
 
-With more than one proxy in front of the API, such as a CDN and a load balancer, that header holds a chain of addresses: the visitor's and each proxy's. The API can't tell which one is the visitor until it knows which are the proxies. Until you tell it, every request that arrives through such a chain counts as one client, and all your members share a single sign-in limit.
+The client IP is read from `X-Forwarded-For`. With one address in the header, that address is the client. With two or more addresses and no trusted proxies configured, the API can't tell the client from the proxies, and every request that arrives through the chain counts as one client. All members then share a single sign-in limit.
 
-### Tell the API which addresses are proxies
+### Trusted proxies
 
-Headless LMS reads its settings from environment variables, usually from a file called `.env` or from your host's dashboard. Two of them describe the proxies in front of the API.
+| Variable                  | Description                                                | Default           |
+| ------------------------- | ---------------------------------------------------------- | ----------------- |
+| `AUTH_TRUSTED_PROXIES`    | IPs or CIDR ranges of the proxies, comma-separated.        | none              |
+| `AUTH_IP_ADDRESS_HEADERS` | Headers read for the client IP, in order, comma-separated. | `x-forwarded-for` |
 
-| Variable                  | Required | Default           | Notes                                                                                                                                                                            |
-| ------------------------- | -------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTH_TRUSTED_PROXIES`    | no       | none              | Comma-separated IPs or CIDR ranges of the proxies, e.g. `10.0.0.0/16,192.0.2.10`. The client IP is the first address in the chain, read from the right, that is not one of them. |
-| `AUTH_IP_ADDRESS_HEADERS` | no       | `x-forwarded-for` | Comma-separated headers read for the client IP, in order. Name a header only when a proxy sets it itself and drops any copy the client sent.                                     |
+```bash title=".env"
+AUTH_TRUSTED_PROXIES=10.0.0.0/16,192.0.2.10
+```
 
-A CIDR range is a way of writing a block of addresses, such as `10.0.0.0/16` for everything that starts with `10.0`.
+With `AUTH_TRUSTED_PROXIES` set, the client IP is the first address in the chain, read from the right, that isn't a trusted proxy. An address a client put in front of the chain is ignored.
 
-List the proxies' own addresses, and not a range that also covers visitors. If a visitor's address fell inside the range, the API would take it for a proxy and skip past it.
+List only the proxies' own addresses. A range that also covers clients makes the API skip those clients as if they were proxies.
 
-The API must also be reachable only through these proxies. A header is something the sender writes, so a client that reaches the API directly can put any address it likes in `X-Forwarded-For`, and the limits would count whatever it claims.
+Name a header in `AUTH_IP_ADDRESS_HEADERS` only when a proxy sets it itself and drops any copy the client sent.
 
-If you build your own project and write its configuration in code, the same two values are `trustedProxies` and `ipAddressHeaders` on the container config. A project made with `npm create headless-lms` already reads both variables.
+The API has to be reachable only through these proxies. A client that connects to it directly can send any `X-Forwarded-For`.
 
-### A frontend counts as a proxy too
+In code, the options are `trustedProxies` and `ipAddressHeaders` on the container config. A project made with `npm create headless-lms` reads both variables.
 
-A frontend that forwards `/api` to the API is standing in front of it as well, as described in [Serving a domain](/docs/self-hosting/domains#serving-a-domain). The student app handles this for you. It passes on the `X-Forwarded-For` it received, both on the calls it forwards and on the calls its own server makes, and when it received none it sends the address of the connection.
+### Frontends that forward `/api`
 
-That makes the student app only as trustworthy as what's in front of it. Run it behind a proxy that sets the header itself, or a client can name any address.
+A frontend that forwards `/api` to the API, as described in [Serving a domain](/docs/self-hosting/domains#serving-a-domain), is one more proxy in the chain. The student app passes on the `X-Forwarded-For` it received, on the requests it forwards and on the calls its own server makes. When a request arrives without the header, it sends the remote address of the connection.
+
+Run the student app behind a proxy that sets `X-Forwarded-For` itself, or a client can send any address.
 
 ## Live chat
 
-Members see new chat messages, edits, reactions, read marks and typing without reloading the page. Each browser holds one server-sent event stream to the API. That's an ordinary web request that the server keeps open and writes to whenever there's news.
+Live chat is a server-sent event stream, `GET /api/communities/:communityId/chats/events`. Each browser tab holds one stream open and receives new messages, edits, reactions, read marks and typing indicators on it.
 
-For this to work with more than one copy of the API, a message handled by one copy has to reach the browsers connected to all the others. Every copy receives every chat change through a part called the PubSub adapter. Live chat needs that adapter on every copy, even when there's only one. The API in the repository connects [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres), which sends the changes through the Postgres database you already have. Without a PubSub adapter the stream route answers `503`.
+### PubSub adapter
 
-### Give live chat a direct database connection
+Every API instance receives chat changes through a PubSub adapter and writes them to the streams connected to it. The adapter is required for live chat even with a single instance. Without one, the stream route returns `503`.
 
-The adapter listens on Postgres with a feature called `LISTEN`, and `LISTEN` only works on a connection that stays the adapter's own from start to finish. Many hosted databases are reached through a pooler, which hands each query to whichever connection is free. In its transaction mode a pooler breaks `LISTEN`. One setting lets you send live chat around it.
+The API in the repository uses [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres), which uses Postgres `LISTEN`/`NOTIFY`. A project made with `npm create headless-lms` starts without a PubSub adapter.
 
-| Variable              | Required | Default        | Notes                                                                                                                                                                                      |
-| --------------------- | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PUBSUB_DATABASE_URL` | no       | `DATABASE_URL` | The Postgres the adapter listens on. `LISTEN` needs a session connection: behind a transaction-mode pooler, point this at Postgres directly. On Neon, see [Neon](/docs/self-hosting/neon). |
+### Database connection
 
-### Set up the proxy for the stream
+`LISTEN` needs a session connection. A connection pooler in transaction mode breaks it.
 
-The stream is `GET /api/communities/:communityId/chats/events`. Three things about the proxy in front of the API decide whether it stays healthy.
+| Variable              | Description                                     | Default        |
+| --------------------- | ----------------------------------------------- | -------------- |
+| `PUBSUB_DATABASE_URL` | The Postgres connection the adapter listens on. | `DATABASE_URL` |
 
-Serve the API over HTTP/2. Over the older HTTP/1.1 a browser opens at most six connections to one address across all its tabs, and each open tab's stream holds one of them. A member with six tabs open would leave no connection for anything else, and every other request to the API would wait.
+When `DATABASE_URL` goes through a transaction-mode pooler, set `PUBSUB_DATABASE_URL` to a direct connection. For Neon's two connection strings, see [Neon](/docs/self-hosting/neon).
 
-Don't buffer the stream route. Buffering means the proxy collects a response before passing it on, which is fine for a page and fatal for a stream of small messages. The API sends `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform` on the stream to ask for this, and a proxy that buffers responses must not hold back this route's.
+### Proxy requirements
 
-Keep idle timeouts above 25 seconds. The API writes a heartbeat, a tiny message with no content, on every stream every 25 seconds so that a quiet chat doesn't look dead. That stays under the common 60 second proxy idle timeout. A proxy with a shorter timeout drops streams between heartbeats.
+Serve the API over HTTP/2. Over HTTP/1.1 a browser opens at most six connections per origin across all tabs, and each tab's stream holds one. Six open tabs leave no connection for other requests to the API.
 
-### What happens when the API restarts
+Don't buffer the stream. The API sends `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform` on it. A proxy that buffers responses and doesn't honor those headers needs buffering turned off for this route.
 
-On shutdown the API sends every open stream a `closed` event before it stops. Browsers take that as the cue to reconnect, and with several copies running they connect to another one.
+Keep the proxy's idle timeout above 25 seconds. The API writes a comment line to every stream every 25 seconds, which keeps a quiet stream under the common 60 second idle timeout.
+
+Browser code in the student app calls the API under `/api` on its own domain, so its streams pass through the proxy in front of the student app. The same three requirements apply there.
+
+### Restarts
+
+On shutdown the API sends a `closed` event on every open stream. Clients reconnect on it, and with several instances behind a load balancer they reach another instance. See [Graceful shutdown](/docs/self-hosting/server#graceful-shutdown).
+
+## nginx example
+
+This configuration puts nginx alone in front of an API on `127.0.0.1:8000`. It terminates TLS, serves HTTP/2, redirects HTTP to HTTPS, sends `Strict-Transport-Security` and replaces the client's `X-Forwarded-For` with the address of the connection. The `http2` directive needs nginx 1.25.1 or later.
+
+```nginx title="/etc/nginx/conf.d/api.example.com.conf"
+upstream headless_lms_api {
+    server 127.0.0.1:8000;
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    server_name api.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name api.example.com;
+
+    ssl_certificate     /etc/ssl/api.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/api.example.com/privkey.pem;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    location / {
+        proxy_pass http://headless_lms_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
+```
+
+The chat stream needs no location of its own. nginx turns off buffering for a response that carries `X-Accel-Buffering: no`, and its default `proxy_read_timeout` of 60 seconds is above the 25 second heartbeat. nginx passes `Origin`, `Referer` and `Cookie` through unchanged.
+
+Set `HOST=127.0.0.1` on the API so that it accepts connections only from nginx, and `BETTER_AUTH_URL=https://api.example.com`.
+
+Because nginx sends a single address in `X-Forwarded-For`, `AUTH_TRUSTED_PROXIES` isn't needed. When nginx itself is behind a CDN or a load balancer, replace `$remote_addr` with `$proxy_add_x_forwarded_for` and set `AUTH_TRUSTED_PROXIES` to the addresses of that CDN or load balancer.
+
+For the student app, which listens on port `8002`, forward the visitor's domain and scheme as well. Use this `location` in a `server` block like the one above, with `http2 on`, because the chat streams of members pass through it.
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8002;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```

@@ -1,27 +1,40 @@
 ---
-title: Tools
-metaTitle: Every tool an AI assistant can use in Headless LMS
-description: The full list of things a connected AI assistant can do in your school, grouped by area, with the information each one needs from you.
+title: MCP tools
+navTitle: Tools
+metaTitle: Headless LMS MCP tools, the full catalogue
+description: Every tool of the Headless LMS MCP server with its input, grouped by area, and how tool calls are authorized and refused.
 ---
 
-A tool is one thing a connected AI assistant can do in your school, such as listing your courses, creating an event or approving a post that is waiting for review. When you ask the assistant for something, it picks the tools that get it done and calls them one after another.
+The [MCP server](/docs/mcp) exposes one tool per operation. Each tool is one call to the same query or service method the REST API uses, so validation, events, workflows and webhooks behave as they do for a REST call.
 
-You don't call tools yourself, so you don't need to learn this list. It is here so you can see what an assistant is able to do, check whether a job you have in mind is covered, and understand a refusal when one comes back.
+## Tool kinds
 
-The tools fall into three kinds. Reads never change anything. Changes create, update, reorder or publish. Removes delete, revoke or take something down, so your assistant should ask you before it runs one.
+| Kind    | Description                               |
+| ------- | ----------------------------------------- |
+| Reads   | Returns data and changes nothing.         |
+| Changes | Creates, updates, reorders or publishes.  |
+| Removes | Deletes, revokes or takes something down. |
 
-## Which tools a connection can use
+The server sets the MCP annotations to match: `readOnlyHint` on tools that read and `destructiveHint` on tools that remove.
 
-Every connection sees every tool. That doesn't mean it can use them all. Each call is checked against the connection's [permissions](/docs/mcp/permissions) on the item it acts on, and a call it may not make is refused with the reason.
+## Authorization
 
-## The tool catalogue
+Every connection lists every tool. Each call is checked against the connection's [permissions](/docs/mcp/permissions) on the item it acts on, and a call the connection can't make is refused with the reason.
 
-The catalogue lists each tool with the input it takes. Two conventions run through it. Lists that take `page` and `pageSize` are paginated, which means they return one page of results at a time. And ids come from the matching list tool, such as `list_courses` or `list_spaces`, so an assistant looks something up before it acts on it.
+## Catalogue
+
+Lists that take `page` and `pageSize` are paginated. IDs come from the matching list tool, such as `list_courses` or `list_spaces`.
 
 <ToolCatalogue />
 
-## When a tool refuses
+## Errors
 
-A tool that answers "Not found" means the id isn't in this organization, or it's something the connection can't see. Any other refusal carries the same message the REST API returns, such as a space being full or a topic still in use.
+A refused call returns an MCP tool error with a text message.
 
-That is because each tool is one call into the core of Headless LMS, a query for a read and a service method for a change, with the same validation and errors as the REST API.
+| Message                         | Cause                                                              |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `Invalid input: …`              | The arguments failed the tool's input schema.                      |
+| `Not found.`                    | The ID isn't in this organization, or the connection can't see it. |
+| `Internal error (request <id>)` | The API failed. The request ID is in the API's logs.               |
+
+Any other refusal carries the `message` the REST API returns for the same error, such as a space being full or a topic still in use.

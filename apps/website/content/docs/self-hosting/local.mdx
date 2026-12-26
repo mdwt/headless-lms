@@ -1,26 +1,19 @@
 ---
-title: Run it on your computer
-metaTitle: Run Headless LMS locally with the admin and student apps
-description: Start the API, the admin app and the student app from the repository on your own computer, then sign up and open your first school.
+title: Local development
+metaTitle: Run Headless LMS locally from the repository
+description: Run the Headless LMS repository locally. Start Postgres, MinIO and Hatchet in Docker, then the API, the admin app and the student app.
 ---
 
-The quickest way to see all of Headless LMS working is to run the repository on your own computer. The repository holds the API with every service already connected, the admin app your team would use, and the student app your members would use. A handful of commands starts all three, together with the database and the other services they depend on.
+The repository contains the API with every adapter configured (`apps/api`), the admin app and the student app. This page runs all three locally, with Postgres, MinIO and Hatchet in Docker. To run only the API in a project of your own, use the [Quick start](/docs/quick-start).
 
-This is the right page if you want to click through a real school before deciding anything, if you're going to change the admin or student app, or if you want to work on Headless LMS itself. Nothing here is reachable from the internet and nothing costs money. It all runs on your machine and you can throw it away afterwards.
+## Requirements
 
-It isn't how you'd host a school for real members. For that, start at [Host Headless LMS yourself](/docs/self-hosting). And if you only want the API, to build your own frontend on, the [quick start](/docs/quick-start) gives you a smaller project of your own.
+- Node.js 22 or later.
+- pnpm 10.
+- Docker, running.
+- Git.
 
-By the end of this page you'll have signed up as the first person, created an organization, and opened its student app in your browser.
-
-## What you need
-
-Three things have to be installed first: Node.js version 22 or newer, pnpm version 10, which is the package manager the repository uses, and Docker, which runs the database and the other services in the background. Docker has to be running before you begin.
-
-You also need Git to download the repository.
-
-## Download the repository and install
-
-Clone the repository, which downloads the source to a folder called `headless-lms`, and install its packages. The install takes a while the first time because it covers the API, both apps and every package they share.
+## Install
 
 ```bash
 git clone https://github.com/mdwt/headless-lms.git
@@ -28,135 +21,132 @@ cd headless-lms
 pnpm install
 ```
 
+All commands on this page run in the repository root.
+
 ## Start the services
 
-The API depends on three services, and the repository has a Docker Compose file that starts all of them with one command.
-
 ```bash
-docker compose -f docker/docker-compose.yml up -d   # Postgres, MinIO, Hatchet
+docker compose -f docker/docker-compose.yml up -d
 ```
 
-Postgres is the database, where everything except files is kept. MinIO is a file storage server, where uploads go: course files, images and videos. Hatchet is a workflow engine, which runs the work that happens later or in the background, such as publishing a post at a set time or retrying a notification that failed. Each of them keeps its data in a Docker volume, so stopping and starting them loses nothing.
+This starts Postgres, MinIO for file storage and Hatchet as the workflow provider. Each keeps its data in a Docker volume.
 
-## Create your settings file
+## Environment variables
 
-Headless LMS reads its settings from environment variables, and locally those come from a file called `.env` in the root of the repository. The repository has a filled-in example called `.env.example`, which holds the local value of every setting a development run needs. Copy it.
-
-```bash
-cp .env.example .env        # set BETTER_AUTH_SECRET and CREDENTIAL_STORE_KEY
-                            # (openssl rand -base64 32 for each)
-```
-
-Many values in the copy are empty and can stay that way. Three of them need filling in before you start the API.
-
-### Set the two secrets
-
-`BETTER_AUTH_SECRET` signs people's sessions, and `CREDENTIAL_STORE_KEY` encrypts the credentials of integrations an organization connects. Both are long random strings that you generate yourself. Run this command twice and paste one result after each name in `.env`.
+The API reads `.env` in the repository root. `.env.example` has the values for the Docker services.
 
 ```bash
-openssl rand -base64 32
+cp .env.example .env
 ```
 
-### Create the Hatchet token
+Set three variables in `.env` before you start the API. Generate the two secrets with `openssl rand -base64 32`, once for each:
 
-The API signs in to Hatchet with a token, which is a long string that works like a password for one program. The Hatchet you started a moment ago can create one. Run this command and copy what it prints.
+```bash title=".env"
+BETTER_AUTH_SECRET=<first value>
+CREDENTIAL_STORE_KEY=<second value>
+```
+
+Create the Hatchet token with the Hatchet container:
 
 ```bash
 docker exec headless-lms-hatchet /hatchet-admin token create --config /config \
   --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52
 ```
 
-Paste it into `.env` as `HATCHET_CLIENT_TOKEN`. The line below it, `HATCHET_CLIENT_TLS_STRATEGY=none`, is already there. It tells the API to connect without encryption, which the local Hatchet needs.
-
 ```bash title=".env"
 HATCHET_CLIENT_TOKEN=<token>
 HATCHET_CLIENT_TLS_STRATEGY=none
 ```
 
-The API doesn't start while the token is empty, and it stops during startup if Hatchet refuses the connection, so do this before you go on.
+`HATCHET_CLIENT_TLS_STRATEGY=none` is already in `.env.example`. The local Hatchet doesn't use TLS. The API exits at startup when the token is empty or Hatchet refuses the connection.
 
-## Create the database tables
+The admin app and the student app don't read `.env`. Without configuration they call the API at `http://localhost:8000`.
 
-The database is running but empty. These two commands prepare it: the first brings the migration files, which describe the tables, up to date, and the second applies them to your database.
+## Run migrations
 
 ```bash
-pnpm db:generate && pnpm db:migrate
+pnpm db:migrate
 ```
 
 ## Start the API and the apps
 
-One command starts all three. It keeps running in your terminal and shows the log of each, and it restarts whichever one you edit.
-
 ```bash
-pnpm dev                    # api :8000 · admin :8001 · student :8002
+pnpm dev
 ```
 
-The two web apps don't read `.env`. Without any settings of their own they look for the API at `http://localhost:8000`, which is where it is.
+This starts the API on port `8000`, the admin app on `8001` and the student app on `8002`, and reloads each one when its source changes.
 
-## Sign up and create your school
+## Verify the setup
 
-Open the admin app at `http://localhost:8001` and sign up. You're the first person in this installation, so there's nothing to join yet. The admin app asks you to create an organization, which is one school with its own people and content.
-
-An organization starts without an address for its members. To give it one, go to **Settings → Apps** in the admin app and create an app with the domain `http://localhost:8002`. An app, in this sense, is a frontend that an organization runs on a domain, and [Apps and domains](/docs/self-hosting/domains) explains the idea in full.
-
-## Open the student app
-
-Go to `http://localhost:8002`. The student app asks the API which organization that address belongs to, finds the app you created, and shows your organization's sign-in page. Before the app exists, the same address answers with a "not found" page, because no organization has claimed it.
-
-To check the API by itself, ask for its health. It answers `{"status":"ok"}`.
+Check the API:
 
 ```bash
 curl -sS http://localhost:8000/health
 ```
 
-## What runs on which port
+It returns `{"status":"ok"}`. The OpenAPI reference is at `http://localhost:8000/docs`.
 
-Every port is in the 8000 range, so the local setup doesn't collide with other things you may be running.
+Then create an organization and open the student app:
 
-| Port   | What answers there                                                     |
-| ------ | ---------------------------------------------------------------------- |
-| `8000` | The API. Its interactive reference is at `http://localhost:8000/docs`. |
-| `8001` | The admin app.                                                         |
-| `8002` | The student app.                                                       |
-| `8005` | Postgres.                                                              |
-| `8006` | MinIO, where files are uploaded to and read from.                      |
-| `8007` | The MinIO console, a web page for looking into the storage.            |
-| `8008` | Hatchet, where the API connects (gRPC).                                |
-| `8009` | The Hatchet dashboard, a web page that shows the background work.      |
+1. Open the admin app at `http://localhost:8001`, sign up and create an organization.
+2. Go to **Settings → Apps** and create an app with the domain `http://localhost:8002`. An app is a frontend that an organization serves on a domain. See [Apps and domains](/docs/self-hosting/domains).
+3. Open `http://localhost:8002`. The student app shows the organization's sign-in page.
 
-The Hatchet dashboard, which you sign in to with `admin@example.com` and `Admin123!!`, is worth a look once the API is running: the recurring jobs appear there, and one of them runs every minute.
+The student app resolves the organization from the request's domain. Until an app with that domain exists, it responds with a not found page.
 
-## Read the emails it sends
+## Ports
 
-The example settings don't connect an email provider, so no real email goes out. If you want to see the emails Headless LMS would send, such as invites and password resets, set `EMAIL_SINK_DIR` in `.env` to a folder, for example `./tmp/emails`. The API then writes every email to that folder as a file. A path like that one starts from `apps/api`. The line is in `.env.example`, commented out.
+| Port   | Service                                   |
+| ------ | ----------------------------------------- |
+| `8000` | API. The OpenAPI reference is at `/docs`. |
+| `8001` | Admin app                                 |
+| `8002` | Student app                               |
+| `8005` | Postgres                                  |
+| `8006` | MinIO                                     |
+| `8007` | MinIO console                             |
+| `8008` | Hatchet (gRPC)                            |
+| `8009` | Hatchet dashboard                         |
 
-## Add a second organization
+The Postgres connection string is `postgres://postgres:postgres@localhost:8005/headless_lms`. The MinIO console login is `minioadmin` / `minioadmin`, and the Hatchet dashboard login is `admin@example.com` / `Admin123!!`.
 
-One student app serves every organization, and it tells them apart by the address in the browser. Locally you can give a second organization the domain `http://acme.localhost:8002`. Most browsers send a name that ends in `.localhost` to your own machine, so it reaches the same student app, which then shows the second organization.
+## Email
 
-## Run without a Hatchet server
+`.env.example` doesn't configure an email provider, so sending fails. To read the emails the API would send, set `EMAIL_SINK_DIR` in `.env`. The API then writes every email to that directory as a JSON file instead of sending it. A relative path resolves from `apps/api`.
 
-Hatchet is the default for background work, and it's the one the Docker Compose file starts. If you'd rather not run it, the API can use Cloudflare Workflows instead: set `WORKFLOW_ADAPTER=cloudflare` in `.env` and follow [Cloudflare Workflows](/docs/adapters/workflows/cloudflare), which includes a way to run its part on your computer. The API then ignores the Hatchet token.
+```bash title=".env"
+EMAIL_SINK_DIR=./tmp/emails
+```
 
-The API in the repository always needs one of the two. It doesn't start without the settings of a workflow provider.
+## Multiple organizations
 
-## Commands for the whole repository
+One student app serves every organization and resolves the organization from the request's domain. For a second organization, create an app with the domain `http://acme.localhost:8002`. Most browsers resolve names under `.localhost` to the local machine.
 
-The repository is a workspace of many packages, and a few commands run across all of them from the root.
+## Use Cloudflare Workflows
 
-| Command          | What it does                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm build`     | Builds every package and app.                                                                 |
-| `pnpm test`      | Runs the tests.                                                                               |
-| `pnpm lint`      | Checks the code against the lint rules, which include the rules on what may import what.      |
-| `pnpm typecheck` | Checks the types in every package.                                                            |
-| `pnpm gen:sdk`   | Regenerates the OpenAPI spec and the SDK from the API's routes. The database must be running. |
+To run without Hatchet, set `WORKFLOW_ADAPTER=cloudflare` in `.env` and follow [Cloudflare Workflows](/docs/adapters/workflows/cloudflare), which includes running the Worker locally. The API then doesn't read `HATCHET_CLIENT_TOKEN`.
 
-## Stop and clean up
+The API in the repository needs one of the two workflow providers and exits at startup without one.
 
-Stop `pnpm dev` with Ctrl+C. The services keep running in Docker until you stop them. The first command below stops them and keeps their data. The second also deletes the data, which gives you an empty installation next time.
+## Repository commands
+
+| Command          | Description                                               |
+| ---------------- | --------------------------------------------------------- |
+| `pnpm build`     | Builds every package and app.                             |
+| `pnpm test`      | Runs the tests.                                           |
+| `pnpm lint`      | Runs ESLint, including the import boundary rules.         |
+| `pnpm typecheck` | Type-checks every package.                                |
+| `pnpm gen:sdk`   | Regenerates the OpenAPI spec and the SDK. Needs Postgres. |
+
+## Stop and reset
+
+Stop `pnpm dev` with Ctrl+C. Stop the Docker services and keep their data:
 
 ```bash
-docker compose -f docker/docker-compose.yml down      # stop (keeps data)
-docker compose -f docker/docker-compose.yml down -v   # stop and wipe data
+docker compose -f docker/docker-compose.yml down
+```
+
+Stop them and delete their data:
+
+```bash
+docker compose -f docker/docker-compose.yml down -v
 ```

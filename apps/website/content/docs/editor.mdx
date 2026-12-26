@@ -1,43 +1,55 @@
 ---
 title: Custom editor
-metaTitle: Build a custom lesson editor for Headless LMS
-description: Replace the lesson editor with one of your own, by building the small set of parts the admin app and the student app expect from it.
+metaTitle: Build a custom activity editor for Headless LMS
+description: The EditorModule contract of @headless-lms/editor, the props a host passes, and how to register an editor in the admin and student apps.
 ---
 
-A lesson in Headless LMS is whatever your team writes in the lesson editor: text, images, videos, files. The editor that comes with it is [Plate](/docs/plugins/content-plate), which works like a block-based document. It isn't the only possibility. If your courses are built from something else, such as slides, quizzes of your own design or content that already exists in another format, you can put a different editor in its place.
+The API stores an activity's content as opaque JSON and returns it unchanged. Editing, validating and rendering that content is the job of an editor, a React package that implements the types in `@headless-lms/editor`. The repository ships the [Plate editor](/docs/plugins/content-plate). Replace it when your content has another format, or implement only [Host responsibilities](#host-responsibilities) when you render activities in your own frontend.
 
-This works because the API never looks inside a lesson. It stores the content as it was handed over and gives it back the same way. Everything that depends on the format, which is editing it, checking it and showing it to a learner, is done by the editor. The app around it only needs to know how to talk to the editor, and that agreement is what this page describes.
+## Editor and host
 
-Writing an editor is a job for a React developer, and most schools never need to. If you only want to use the editor that's included, read [Plate editor](/docs/plugins/content-plate). If you're building your own student frontend and want to show lessons in it, the last part of this page, on saving and rendering, is the part you need.
+The editor is your package. The host is the app the editor runs in: the admin app for editing, and the student app or your own frontend for rendering.
 
-By the end you'll know what an editor has to provide, what the app hosting it gives it in return, and where to register yours.
+The host owns everything that calls the API: loading and saving the activity, uploading files and opening the media library. The editor owns the content and its format. `@headless-lms/editor` contains types only, so an editor that doesn't satisfy the contract fails type checking.
 
-## Two sides: the editor and its host
+## EditorModule
 
-Two pieces of code work together. The editor is your package. The host is the app the editor runs inside, which is the admin app when a lesson is being written and the student app, or your own frontend, when it is being shown.
+An editor package default-exports one `EditorModule`.
 
-The host owns everything that touches the API: loading and saving the lesson, uploading files, opening the media library. The editor owns the content and its format. The contract between them is a set of TypeScript types in the `@headless-lms/editor` package, so an editor that doesn't fit fails to compile.
+```ts title="src/index.ts"
+import type { EditorModule } from "@headless-lms/editor";
+import { Editor } from "./editor";
+import { Renderer } from "./renderer";
+import { assetIds } from "./asset-ids";
 
-## What an editor provides
+const editor: EditorModule = {
+  Editor,
+  Renderer,
+  assetIds,
+  meta: { type: "my-editor", version: 1 },
+};
 
-An editor package default-exports one object, an `EditorModule`. It bundles the component that edits, the component that displays, and a few functions the host calls.
+export default editor;
+```
 
-| Member             | What it is                                                                                    |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| `Editor`           | Client component that edits the content.                                                      |
-| `Renderer`         | Server-safe component that displays it: `{ config, assetUrls }`.                              |
-| `assetIds(config)` | Required. The ids of the host assets the content uses, once each, in document order.          |
-| `validate(config)` | Optional structural check, run before a save.                                                 |
-| `slots`            | The host slots the editor fills: `toolbar`, `blocks`.                                         |
-| `meta`             | `{ type, version }` of the content format. Content in any other format is refused, not shown. |
+| Member             | Required | Description                                                           |
+| ------------------ | -------- | --------------------------------------------------------------------- |
+| `Editor`           | Yes      | Client component that edits the content.                              |
+| `Renderer`         | Yes      | Server-safe component. Props: `{ config, assetUrls }`.                |
+| `assetIds(config)` | Yes      | The ids of the assets the content uses, each once, in document order. |
+| `meta`             | Yes      | `{ type, version }` of the content format. `version` is optional.     |
+| `validate(config)` | No       | Structural check, run before a save.                                  |
+| `slots`            | No       | The host slots the editor fills: `toolbar`, `blocks`.                 |
 
-`config` is the lesson's content in your editor's own format. Nothing outside the editor reads it.
+The file that exports `Editor` needs the `"use client"` directive. `config` is the content in the editor's own format, and nothing outside the editor reads it.
 
-### Files are stored by id, never by URL
+The host stores `meta.type` and `meta.version` with every config. The admin app and the student app open content only when both match the installed editor's `meta`, and show a notice otherwise. Increase `version` on a breaking change to the config shape.
 
-A lesson usually shows files from the school's media library, and each of those files is called an asset. The rule for them is that a config stores the asset id of each media node and never a URL. Links to private files expire, so a URL saved inside a lesson would stop working.
+### Asset links
 
-The URL comes in from outside instead, at the moment the lesson is edited or shown. The host builds a map called `assetUrls` from the `files` the API returns on each activity, and passes it to the editor. Its type is `AssetUrls`, a map from asset id to `AssetLink`:
+An asset is a file in the organization's media library. A config stores the asset id of each media node and never a URL, because the URLs of private files are signed and expire.
+
+The host builds the URLs at edit and render time, from the `files` the API returns on each activity, and passes them to the editor as `assetUrls`. `@headless-lms/editor` exports both types.
 
 ```ts
 interface AssetLink {
@@ -51,69 +63,71 @@ interface AssetLink {
 type AssetUrls = Readonly<Record<string, AssetLink>>;
 ```
 
-`delivery` says how to play the link: `file` is the file itself, and `hls` is an HLS manifest, a playlist of small video segments that needs an HLS player. An editor's video player has to play both. See [Playback and downloads](/docs/video-hosting/playback#playback-and-delivery).
+`delivery` is `file` for the file itself and `hls` for an HLS manifest. An editor's video player has to play both. See [Video playback and downloads](/docs/video-hosting/playback#delivery).
 
-`status` is `ready` when it's left out. A lesson can hold a video that is still being encoded, so an editor has to show an asset without a link too:
+`status` is `ready` when it is absent. An activity can contain a video that is still being encoded, so the `Editor` and the `Renderer` have to render an asset without a URL.
 
-| `status`     | `url` and `delivery` | What to show                                                                                                                        |
-| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `processing` | null                 | That the video is on its way, in `Editor` and in `Renderer`. `percent` says how far the encoding is, when the host knows.           |
-| `ready`      | set                  | The file.                                                                                                                           |
-| `failed`     | null                 | To the author, that it failed, with the `reason` when there is one. To a learner, that the video isn't available, without a reason. |
+| `status`     | `url`, `delivery` | Render                                                        |
+| ------------ | ----------------- | ------------------------------------------------------------- |
+| `processing` | `null`            | A processing state, with `percent` when the host provides it. |
+| `ready`      | Set               | The file.                                                     |
+| `failed`     | `null`            | A failed state.                                               |
 
-### Why `assetIds` has to be complete
+For a `failed` asset, show the author the `reason` when there is one. Show members that the video isn't available, without the reason.
 
-`assetIds` is how the API knows which files a lesson may serve. A lesson's `files` holds only the files its last save listed, and the API returns no URL for any other file. So an editor whose `assetIds` misses a media node publishes a lesson with broken media, because the learner's app is never given a link for that file. An editor that embeds no host assets returns `[]`.
+### assetIds
 
-## What the host gives the editor
+`assetIds` tells the API which files an activity may serve. An activity's `files` contains only the files listed in its last save, and the API returns no URL for any other file. An editor whose `assetIds` misses a media node therefore produces activities with broken media. An editor that embeds no assets returns `[]`.
 
-The host renders your `Editor` component and passes it these props. They are how the editor gets the stored content, saves changes, and asks the host for files.
+## Editor props
 
-| Prop                                                      | What it is                                                                                 |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `initialConfig`                                           | The stored content. `null` or invalid starts empty.                                        |
-| `assetUrls`                                               | Links for the assets the content uses, as `AssetUrls`. Passed again when a video moves on. |
-| `onSave(config)`                                          | Persists the content. The config carries asset ids, not links.                             |
-| `onChange(config)`                                        | Called on every edit, for host-owned save buttons and dirty state.                         |
-| `uploadFile(file, { kind, onProgress, onStage, signal })` | Host upload. Resolves an `UploadedEditorFile`.                                             |
-| `pickAsset({ kind })`                                     | Host media library picker. Resolves the same shape, or `null` when cancelled.              |
-| `slots`                                                   | DOM elements for the `toolbar` and `blocks` slots.                                         |
+The host renders the `Editor` component with these props.
 
-A slot is a place in the host's screen that the editor may fill, such as a toolbar across the top. A host that lays out the editing screen itself passes the DOM elements for them in `slots`, and the editor says which ones it fills in `EditorModule.slots`.
+| Prop                        | Required | Description                                                       |
+| --------------------------- | -------- | ----------------------------------------------------------------- |
+| `initialConfig`             | Yes      | The stored content. `null` or an invalid value starts empty.      |
+| `assetUrls`                 | Yes      | `AssetUrls` for the content. Passed again when a video changes.   |
+| `onSave(config)`            | Yes      | Persists the content. The config has asset ids, not URLs.         |
+| `onChange(config)`          | No       | Called on every edit, for the host's save button and dirty state. |
+| `uploadFile(file, options)` | No       | Uploads through the host. Resolves an `UploadedEditorFile`.       |
+| `pickAsset({ kind })`       | No       | Opens the host's media library. Resolves a file, or `null`.       |
+| `slots`                     | No       | DOM elements for the `toolbar` and `blocks` slots.                |
 
-### Uploading a file
+A host that lays out the editing screen itself passes DOM elements in `slots`, and the editor renders its toolbar and block library into them. The editor lists the slots it fills in `EditorModule.slots`, and the admin app shows the toolbar and the Blocks panel only for those.
 
-When an author adds a file, the editor calls `uploadFile` and waits. The host does the upload and resolves with an `UploadedEditorFile`, which is `{ id, name, size, type }` and the fields of an `AssetLink`. `pickAsset` resolves with the same shape when the author chooses a file that is already in the library.
+### Uploads
 
-Store the `id` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned link is for showing the file during the editing session only, so leave it out of the config you hand to `onSave` and `onChange`, the `status` included.
+When an author adds a file, the editor calls `uploadFile` and awaits it. The host uploads the file and resolves with an `UploadedEditorFile`: `{ id, name, size, type }` plus the fields of an `AssetLink`. `pickAsset` resolves with the same shape when the author picks a file that is already in the library.
 
-### A video that is still processing
+Store the `id` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned link is for the editing session only. Leave the `url`, `delivery` and `status` out of the config passed to `onSave` and `onChange`.
 
-A video that has to be encoded can be saved on a lesson before it is ready. The host resolves `uploadFile` as soon as its library has the video as `processing`, with `url` and `delivery` null. The editor puts the block in the content at once, by its `id`, so a save from then on includes the video.
+`uploadFile` takes these options.
 
-The host then follows the video and passes the editor a new `assetUrls` each time it changes: with a higher `percent`, with the link once it's ready, or with the `reason` it failed. The editor updates what the block shows and does not call `onChange`, because the content is the same.
+| Option       | Description                                                            |
+| ------------ | ---------------------------------------------------------------------- |
+| `kind`       | The block type the file is for: `image`, `video`, `audio` or `file`.   |
+| `onProgress` | Called with the fraction of bytes sent.                                |
+| `onStage`    | Called with `"uploading"` or `"processing"`, and the encoding percent. |
+| `signal`     | An optional `AbortSignal` that cancels the upload.                     |
 
-`uploadFile` receives these options, which let the editor show progress and stop an upload:
+`"processing"` means that every byte is sent and the video is being encoded. The percent is present when the host reports one.
 
-| Option       | What it is                                                                                                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `kind`       | The kind of block the file is for: `image`, `video`, `audio` or `file`.                                                                                                  |
-| `onProgress` | Called with the fraction of the bytes sent.                                                                                                                              |
-| `onStage`    | Called with `"uploading"` or `"processing"`, and the encoding percent when the host reports one. `"processing"` means the bytes are sent and the video is being encoded. |
-| `signal`     | An `AbortSignal`, optional. The editor aborts it when the author deletes the block that is uploading.                                                                    |
+The editor aborts `signal` when the author deletes a block that is still uploading. A host passes `signal` on to its upload, such as the [`upload` of a video package](/docs/video-hosting/uploads#uploading-from-a-frontend), and rejects with the signal's reason. The editor shows nothing for an upload it aborted. The admin app then deletes the asset it registered, unless every byte was already sent, in which case the file stays in the library.
 
-A host passes `signal` on to its upload, such as the [`upload` of a video package](/docs/video-hosting/uploads#uploading-from-a-frontend), and rejects with the signal's reason. The editor shows nothing for an upload it stopped. The admin app then deletes the asset it registered, unless every byte was already sent, in which case the file stays in the library.
+### Processing videos
 
-### When an upload isn't ready yet
+A video that has to be encoded can be saved on an activity before it is ready. The host resolves `uploadFile` as soon as its library has the video as `processing`, with `url` and `delivery` set to `null`. The editor inserts the block with its `id` immediately, so a save from then on includes the video.
 
-Sometimes a file has arrived but the host can't put it in a lesson yet, for example because it could not confirm the upload. That isn't a failure, and the file doesn't have to be sent again. A host signals it by rejecting `uploadFile` with an `UploadNotReadyError`, an `Error` whose `code` says where the file is:
+The host then follows the video and passes a new `assetUrls` each time it changes: with a higher `percent`, with the URL once it is ready, or with the `reason` it failed. The editor updates the block and doesn't call `onChange`, because the content is unchanged.
 
-| `code`               | What it means                                                                   |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `upload_processing`  | The file is in the host's library, and the host can't link it until it's ready. |
-| `upload_unconfirmed` | Every byte was sent, but the host could not confirm yet that the file arrived.  |
+### UploadNotReadyError
 
-This is how a host throws one:
+A host rejects `uploadFile` with an `UploadNotReadyError` when the file arrived but can't be linked to the activity yet. It is an `Error` with a `code`.
+
+| `code`               | Description                                                               |
+| -------------------- | ------------------------------------------------------------------------- |
+| `upload_processing`  | The file is in the library, and the host can't link it until it is ready. |
+| `upload_unconfirmed` | Every byte was sent, and the host could not confirm the upload yet.       |
 
 ```ts
 import type { UploadNotReadyError } from "@headless-lms/editor";
@@ -123,55 +137,107 @@ throw Object.assign(new Error("The video is in the library and still processing.
 }) satisfies UploadNotReadyError;
 ```
 
-An editor shows the error's `message` and says that the file is in the library. It never asks for the file again, which would add a second copy. Any other error means that the upload failed: show its `message` and let the author choose the file again.
+The editor shows the error's `message` and states that the file is in the library. It must not upload the file again, which would create a second copy. Any other error means the upload failed: show its `message` and let the author choose the file again.
 
-### Reporting playback
+### Playback tracking
 
-The student app records how far a learner got in a video and resumes from there. An editor's media players take part through `EditorMediaModule.MediaProvider`, which passes `MediaTracking` to them: `onEvent` reports playback, and `startPosition(assetId)` gives the resume point.
+The student app records how far a member got in a video and resumes from there. An editor's media players take part through `EditorMediaModule.MediaProvider`, a client component that puts `MediaTracking` into context for them.
 
-## Register your editor
+- `onEvent(event)` reports playback. An event has the `assetId`, a `kind` of `play`, `pause`, `timeupdate`, `seeked` or `ended`, the position in `seconds` and the `duration`, which is `null` until the player knows it.
+- `startPosition(assetId)` returns the resume position in seconds.
 
-Each app in the repository installs exactly one editor, in a file called `src/editor.config.tsx`. To swap editors, change that file to import your package, and add your package to the app's dependencies and to `transpilePackages` in its Next.js config. The file is typed as an `EditorModule`, so a module that doesn't satisfy the contract fails the build there.
+## Register the editor
 
-The student app has a second file beside it, `src/editor-media.config.ts`, for the `MediaProvider`. Change both when you swap.
+Each app in the repository installs one editor, in `src/editor.config.tsx`.
 
-Existing lessons keep working as long as your module declares the format it can render in `meta`. Content in any other format is refused.
+```tsx title="apps/admin/src/editor.config.tsx"
+import type { EditorModule } from "@headless-lms/editor";
+import myEditor from "my-editor";
 
-## What the host does
+const editorModule: EditorModule = myEditor;
 
-This part is for the app around the editor. If you use the admin app and the student app as they are, it is already done. If you build your own frontend, these are the two things it has to do.
+export default editorModule;
+```
 
-### Save the content with its asset ids
+1. Add your package to the app's dependencies.
+2. Add it to `transpilePackages` in the app's `next.config.ts`.
+3. Import it in `src/editor.config.tsx`. A module that doesn't satisfy `EditorModule` fails the build at this file.
+4. Do the same in `apps/student`, and export your `MediaProvider` from `apps/student/src/editor-media.config.ts`.
 
-Send the content and `assetIds(config)` together, so the API learns which files the lesson uses at the same moment the content changes:
+```ts title="apps/student/src/editor-media.config.ts"
+import type { EditorMediaModule } from "@headless-lms/editor";
+import { MediaProvider } from "my-editor/media";
 
-```ts
+const editorMedia: EditorMediaModule = { MediaProvider };
+
+export default editorMedia;
+```
+
+The media entry is separate from the editor so that pages that only play content don't bundle the editor.
+
+Activities saved with the previous editor are refused by the new one unless its `meta` declares the same `type` and `version`.
+
+## Host responsibilities
+
+The admin app and the student app already do both of the following. A frontend of your own that edits or renders activities has to do the same. The samples use `@headless-lms/sdk`, configured as [API and SDK](/docs/api-reference) describes, and the `editor.config` file from [Register the editor](#register-the-editor).
+
+### Save content
+
+Send the content and `assetIds(config)` in one request, so the API learns which files the activity uses when the content changes. The call is [`updateActivity`](/docs/api/content/updateActivity) and requires `courses:write` on the activity's course.
+
+```ts title="save-activity.ts"
 import { Content, type JsonValueInput } from "@headless-lms/sdk";
 import editor from "./editor.config";
 
-await Content.updateActivity({
-  activityId,
-  settings: {
-    content: { type: editor.meta.type, version: editor.meta.version, config } as JsonValueInput,
-  },
-  assetIds: editor.assetIds(config),
-});
+export async function saveActivity(activityId: string, config: unknown): Promise<void> {
+  await Content.updateActivity({
+    activityId,
+    settings: {
+      content: { type: editor.meta.type, version: editor.meta.version, config } as JsonValueInput,
+    },
+    assetIds: editor.assetIds(config),
+  });
+}
 ```
 
-The API replaces only the settings keys sent, so the save leaves the activity's other settings as they are. A save without `assetIds` keeps the lesson's current list, so send it whenever the content changes.
+The API replaces only the settings keys sent, so the save leaves the activity's other settings as they are. `assetIds` replaces the activity's list of files. A save without `assetIds` keeps the current list, so send it whenever the content changes.
 
-Every id must be a file in the organization's media library that is ready, or a video there that is still `processing`. Anything else is refused with a `409` naming the ids. A video the course already uses is not checked again, so a lesson with a video that has since failed can still be saved. A file the course does not already use must have been uploaded for the course, or the caller needs `media:read`. Otherwise the save is refused with a `403`.
+The API checks each id that the course doesn't already use, on any of its activities or as its thumbnail.
 
-### Render the content with fresh links
+- The id must be a `ready` file in the organization's media library, or a video there that is still `processing`. The API refuses any other id with `409`.
+- The file must have been uploaded for this course, or the caller needs `media:read`. Otherwise the API refuses the save with `403`.
 
-Build `assetUrls` from the activity's `files`, read with [`getActivity`](/docs/api/content/getActivity), and pass it to the `Renderer`. Do this for learners and for previews in the admin app alike.
+Both responses name the refused ids. A file the course already uses is not checked again, so an activity with a video that has since failed can still be saved.
 
-```tsx
-const assetUrls = Object.fromEntries(
-  activity.files.map(({ assetId, status, url, delivery }) => [assetId, { status, url, delivery }]),
-);
+### Render content
 
-<Renderer config={content.config} assetUrls={assetUrls} />;
+Build `assetUrls` from the activity's `files`, read with [`getActivity`](/docs/api/content/getActivity), and pass it to the `Renderer`. Do this for members and for previews in the admin app.
+
+```tsx title="activity-content.tsx"
+import type { AssetUrls } from "@headless-lms/editor";
+import { Content } from "@headless-lms/sdk";
+import editor from "./editor.config";
+
+interface StoredContent {
+  type: string;
+  version?: number;
+  config: unknown;
+}
+
+export async function ActivityContent({ activityId }: { activityId: string }) {
+  const activity = await Content.getActivity({ activityId });
+  const { content } = activity.settings as { content?: StoredContent };
+  if (!content || content.type !== editor.meta.type || content.version !== editor.meta.version) {
+    return null;
+  }
+  const assetUrls: AssetUrls = Object.fromEntries(
+    activity.files.map(({ assetId, status, url, delivery }) => [
+      assetId,
+      { status, url, delivery },
+    ]),
+  );
+  return <editor.Renderer config={content.config} assetUrls={assetUrls} />;
+}
 ```
 
-Each URL is signed, by object storage or by the video host, and expires. Read the activity again for fresh ones. See [Building a frontend](/docs/building-a-frontend#files) for who gets each URL.
+Each URL is signed, by object storage or by the video host, and expires. Read the activity again for new ones. See [Building a frontend](/docs/building-a-frontend#files) for which caller gets each URL.

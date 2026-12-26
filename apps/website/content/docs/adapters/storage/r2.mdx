@@ -1,43 +1,36 @@
 ---
 title: Cloudflare R2
-metaTitle: Store LMS files in Cloudflare R2 object storage
-description: Keep the files of a Headless LMS installation in a Cloudflare R2 bucket, with public images on your own domain and everything else private.
+metaTitle: Cloudflare R2 file storage for Headless LMS
+description: Configure a Cloudflare R2 bucket as the file storage of Headless LMS, with CORS, a custom domain restricted to public/ and an R2 API token.
 ---
 
-[Cloudflare R2](https://developers.cloudflare.com/r2/) is Cloudflare's file storage service. You create a space there, called a bucket, and Headless LMS puts every uploaded file in it: course materials, cover images, profile photos and the attachments members share. Your videos go there too, unless you've set up a separate video provider.
+Headless LMS reaches Cloudflare R2 through its S3 storage adapter. The public files are served from a custom domain, so the setup needs a domain in the same Cloudflare account. [Cloudflare: R2, Stream and Workflows](/docs/self-hosting/cloudflare) combines this setup with video and workflows.
 
-It suits you if your domain is already with Cloudflare, or if you plan to use other Cloudflare services for your school. You do need a domain in your Cloudflare account, because that's how the public images are served. Almost everything in the bucket stays private, and the small public part goes out through an address on your own domain.
+## Requirements
 
-When you've finished this page you'll have a bucket that your apps can upload to, an address on your own domain that serves the public images and nothing else, and an installation that stores its files there. If you're still comparing, [Choose file storage](/docs/self-hosting/media/files) puts R2 next to the alternatives.
+- A Cloudflare account with R2 enabled.
+- A domain in that account, and a host name under it for the public files, such as `files.example.com`.
+- The origins of the apps that upload or display files, such as `https://admin.example.com` and `https://learn.example.com`.
+- Node.js. The commands run [Wrangler](https://developers.cloudflare.com/workers/wrangler/) through `npx`.
 
-## What you need
+## Create a bucket
 
-- A Cloudflare account with R2 turned on.
-- A domain in that account, and a name under it to give to the files, such as `files.example.com`.
-- The web addresses your apps run on, such as `https://admin.example.com` and `https://learn.example.com`.
-- Node.js on your machine. The commands use [Wrangler](https://developers.cloudflare.com/workers/wrangler/), Cloudflare's command-line tool, which runs through `npx` without being installed.
-- A Headless LMS installation to connect: the repository, or a project made with `npm create headless-lms`.
+Authenticate Wrangler with `npx wrangler login`. On a machine without a browser, set `CLOUDFLARE_API_TOKEN` to a Cloudflare API token instead.
 
-## Sign in and name the bucket
-
-Sign in to Cloudflare from your terminal with `npx wrangler login`, which opens a browser. Where there is no browser, such as on a server or in a CI job, set `CLOUDFLARE_API_TOKEN` to an API token instead.
-
-Then store your account id and the name you want for the bucket in two shell variables. The commands on this page use them. The account id is shown in the Cloudflare dashboard.
+Set the account id, shown in the Cloudflare dashboard, and the bucket name. The commands on this page use both.
 
 ```bash
 export CLOUDFLARE_ACCOUNT_ID=<account id>
 export BUCKET=your-bucket
+
+npx wrangler r2 bucket create "$BUCKET"
 ```
 
-## Create the bucket and let browsers upload
+## Set the CORS policy
 
-Files don't pass through your server. The API hands the browser a signed link, an address that carries a signature and stops working after a few minutes, and the browser sends the file straight to R2. Browsers only do that when the bucket says their website is allowed, through a rule called CORS (cross-origin resource sharing).
-
-The commands below create the bucket, write a CORS rule to a file and apply it. Before you run them, replace the two example addresses with the address of each app that uploads or shows files.
+Browsers send uploads to R2 directly, with a presigned URL from the API. Replace the two example origins with the origin of each app that uploads or displays files.
 
 ```bash
-npx wrangler r2 bucket create "$BUCKET"
-
 cat > cors.json <<'JSON'
 {
   "rules": [
@@ -55,36 +48,36 @@ JSON
 npx wrangler r2 bucket cors set "$BUCKET" --file cors.json
 ```
 
-## Serve the public images from your domain
+## Restrict the domain to `public/`
 
-Everything in the bucket is private except what is under `public/`. That part holds the profile photos and the thumbnails and covers of published items, which pages show to anyone.
+Profile photos and the thumbnails and covers of published items are stored under `public/` and read anonymously. Everything else in the bucket has to stay private.
 
-R2 has no way to open only one part of a bucket. When you connect a domain to a bucket, the whole bucket becomes readable through that domain. So the order of the next two steps matters: first put a rule on the domain that blocks everything outside `public/`, and only then connect it.
+R2 can't make a single prefix public. A custom domain connected to a bucket serves the whole bucket. Create the rule that blocks every path outside `public/` before you connect the domain.
 
-### Block everything outside `public/`
-
-Cloudflare's firewall for a domain is called WAF, and it lets you write your own rules. In the dashboard, open the domain, create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) with the action **Block**, and give it this expression, with your own host name in it:
+In the dashboard, open the domain and create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) with the action **Block** and this expression, with your host name:
 
 ```txt
 (http.host eq "files.example.com" and not starts_with(http.request.uri.path, "/public/"))
 ```
 
-### Connect the domain
+## Connect the domain
 
-Now connect the host name to the bucket. The second command turns off the bucket's `r2.dev` address, a public address Cloudflare can give every bucket. It has to stay off, because the firewall rule doesn't apply to it and it would open the whole bucket. The zone id is the id of your domain, shown on the domain's overview page in the dashboard.
+Connect the host name to the bucket, then disable the bucket's `r2.dev` URL. The WAF rule doesn't apply to the `r2.dev` URL, so with it enabled the whole bucket is public. The zone id is on the domain's overview page in the dashboard.
 
 ```bash
 npx wrangler r2 bucket domain add "$BUCKET" --domain files.example.com --zone-id <zone id>
 npx wrangler r2 bucket dev-url disable "$BUCKET"
 ```
 
-## Create an API token for the server
+Keep the WAF rule for as long as the domain is connected, and add the same rule for any other domain you connect to the bucket.
 
-The API needs credentials of its own to read and write the bucket. In the dashboard, under **R2**, open **Manage API tokens** and create a token with **Object Read & Write** for this bucket. Cloudflare shows you an Access Key ID and a Secret Access Key for it. Copy both. They go into the settings in the next step.
+## Create an API token
 
-## Connect Headless LMS to the bucket
+In the dashboard, open **R2 object storage**. Under **Account Details**, select **Manage** next to **API Tokens** and create an account API token with the permission **Object Read & Write**, scoped to this bucket. Copy the Access Key ID and the Secret Access Key. Cloudflare shows the secret once.
 
-Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. These point the API in the repository at your bucket:
+## Environment variables
+
+The API in the repository (`apps/api`) reads these. A project made with `npm create headless-lms` configures the adapter in code. See [Use it in your own project](#use-it-in-your-own-project).
 
 ```bash title=".env"
 STORAGE_ADAPTER=s3
@@ -96,48 +89,46 @@ STORAGE_SECRET_KEY=<secret access key>
 STORAGE_PUBLIC_URL=https://files.example.com
 ```
 
-`STORAGE_ADAPTER=s3` isn't a mistake. R2 speaks the S3 protocol, the way of talking to file storage that Amazon S3 introduced, so Headless LMS reaches it with its S3 code, and `s3` is the value that selects that code. `STORAGE_ENDPOINT` is what sends it to Cloudflare.
+R2 implements the S3 API, so `STORAGE_ADAPTER` is `s3` and `STORAGE_ENDPOINT` points the S3 adapter at your account.
 
-| Variable                | Required | Value                                                                                                          |
-| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `STORAGE_ADAPTER`       | yes      | `s3`.                                                                                                          |
-| `STORAGE_ENDPOINT`      | yes      | `https://<account id>.r2.cloudflarestorage.com`, with your account id.                                         |
-| `STORAGE_REGION`        | yes      | `auto`.                                                                                                        |
-| `STORAGE_BUCKET`        | yes      | The bucket's name. The bucket has to exist already.                                                            |
-| `STORAGE_ACCESS_KEY`    | yes      | The Access Key ID of the API token.                                                                            |
-| `STORAGE_SECRET_KEY`    | yes      | The Secret Access Key of the API token.                                                                        |
-| `STORAGE_PUBLIC_URL`    | yes      | The address of the domain you connected, as a full `https` URL.                                                |
-| `STORAGE_UPLOAD_EXPIRY` | no       | How long an upload link works, in seconds. Default 300. Unfinished member uploads older than this are removed. |
+| Variable                | Description                                      | Default  |
+| ----------------------- | ------------------------------------------------ | -------- |
+| `STORAGE_ADAPTER`       | Set to `s3`.                                     | `minio`  |
+| `STORAGE_ENDPOINT`      | `https://<account id>.r2.cloudflarestorage.com`. | required |
+| `STORAGE_REGION`        | `auto`.                                          | required |
+| `STORAGE_BUCKET`        | The bucket's name. The bucket has to exist.      | required |
+| `STORAGE_ACCESS_KEY`    | The Access Key ID of the API token.              | required |
+| `STORAGE_SECRET_KEY`    | The Secret Access Key of the API token.          | required |
+| `STORAGE_PUBLIC_URL`    | The connected domain, as a full `https` URL.     | required |
+| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.  | `300`    |
 
-Leave `STORAGE_FORCE_PATH_STYLE` unset for R2. `STORAGE_PORT` and `STORAGE_USE_SSL`, which the example settings file in the repository contains for local development, are not read with `STORAGE_ADAPTER=s3`, so you can remove them.
+Leave `STORAGE_FORCE_PATH_STYLE` unset. `STORAGE_PORT` and `STORAGE_USE_SSL`, which the repository's `.env.example` sets for MinIO, are not read with `STORAGE_ADAPTER=s3`.
 
-## Check that it works
+## Verify the setup
 
-Start with the domain, because a mistake there exposes private files. The first command asks for a path outside `public/` and has to print `403`, which is the firewall rule refusing it. The second asks for a file that doesn't exist inside `public/` and prints `404`, which shows that requests there get through to the bucket.
+Check the domain first, because a mistake there exposes private files. A path outside `public/` has to return `403` from the WAF rule. A missing object inside `public/` returns `404`, which shows the request reached the bucket.
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://files.example.com/org/check
 curl -s -o /dev/null -w '%{http_code}\n' https://files.example.com/public/check
 ```
 
-Then start the API. It reads the settings as it starts and stops with an error that names the variable if one is missing or malformed. Once it's up, ask it:
+Start the API. It validates the storage variables at startup and exits with an error that names the variable. It doesn't contact R2 at startup.
 
 ```bash
 curl -sS http://localhost:8000/health
 ```
 
-The answer is `{"status":"ok"}`.
+The response is `{"status":"ok"}`.
 
-Finally, upload an image in the media library of the admin app. It shows at once when the browser was allowed to upload and the API could reach the bucket.
+Then upload a file, for example an image in the media library of the admin app. A successful upload confirms the CORS policy and the API token.
 
-## Use R2 in your own project
+## Use it in your own project
 
-The API in the repository needs only the settings above. A project of your own, such as one made with `npm create headless-lms`, chooses its storage in code. R2 uses the same package as Amazon S3 there, `@headless-lms/adapter-storage-s3`, so follow [Setup in your own project](/docs/adapters/storage/s3#setup-in-your-own-project) on the Amazon S3 page and use the R2 values from the table above. Your project has no `STORAGE_ADAPTER` setting, so leave that one out.
+A project made with `npm create headless-lms` selects its storage adapter in code. R2 uses the same package as Amazon S3, `@headless-lms/adapter-storage-s3`. Follow [Use it in your own project](/docs/adapters/storage/s3#use-it-in-your-own-project) on the Amazon S3 page, and set the variables from the table above in the project's `.env`, without `STORAGE_ADAPTER`.
 
 ## Limits
 
-A single upload can be at most 5 GiB. The browser sends each file in one request, and that's the most R2 [accepts in one](https://developers.cloudflare.com/r2/platform/limits/). Headless LMS doesn't check the size beforehand, so for a larger file it's R2 that refuses the upload.
+A single upload can be at most 5 GiB. Each file is sent in one `PUT` request, and that is the most R2 [accepts in one](https://developers.cloudflare.com/r2/platform/limits/). The API doesn't check the size beforehand, so R2 rejects a larger upload.
 
-Calls from the API to R2 are cut off after 10 seconds. That applies to looking up a file, listing files and removing one, and it includes retries and every page of a long listing. The error that follows names the operation. Copying a file inside the bucket has no such limit.
-
-Public access can't be narrowed inside R2 itself, as described above. Keep the firewall rule in place for as long as the domain is connected, and add the same rule to any other domain you connect to the bucket.
+The adapter aborts object metadata, list and delete calls after 10 seconds, including the SDK's retries. Each page of a listing has its own 10 seconds. The error is `S3 did not answer in 10 s: <operation>`, where the operation is `stat`, `list` or `remove`. Copying an object has no such timeout.

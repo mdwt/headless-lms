@@ -8,7 +8,7 @@ The interface behind every browser video upload of the [headless LMS](https://gi
 pnpm add @headless-lms/video-upload
 ```
 
-## The types
+## Types
 
 ```ts
 export type UploadTicket =
@@ -46,7 +46,7 @@ An `UploadTicket` is the response of `POST /api/assets`, which the server return
 | `chunked-put` | Mux                                                                         | PUTs of `chunkSize` bytes in order, each with a `Content-Range` header.                                                                                  |
 | `tus`         | Cloudflare Stream and Bunny Stream                                          | The [tus](https://tus.io) protocol. With `create`, the browser creates the upload at `uploadUrl` with `metadata`; without it, the server has created it. |
 
-## Use the types
+## Usage
 
 A function that takes any provider's `upload`:
 
@@ -69,7 +69,7 @@ export async function send(
 }
 ```
 
-## What an implementation keeps to
+## Implementation contract
 
 - `onProgress` gets fractions that rise, and 1 only when the upload has succeeded. An error it throws neither stops nor fails the upload.
 - An aborted `signal` stops the upload and rejects with the signal's reason.
@@ -103,6 +103,6 @@ The `/server` entry of the same package is the provider's video host, for the AP
 
 ## Documentation
 
-- [Uploading from a frontend](https://headless-lms.dev/docs/video-hosting/uploads#uploading-from-a-frontend)
-- [The ticket and its protocols](https://headless-lms.dev/docs/video-hosting/uploads#the-ticket-and-its-protocols)
-- [When an upload fails](https://headless-lms.dev/docs/video-hosting/uploads#when-an-upload-fails)
+- [Upload from a frontend](https://headless-lms.dev/docs/video-hosting/uploads#uploading-from-a-frontend)
+- [Upload ticket](https://headless-lms.dev/docs/video-hosting/uploads#the-ticket-and-its-protocols)
+- [Failed uploads](https://headless-lms.dev/docs/video-hosting/uploads#when-an-upload-fails)

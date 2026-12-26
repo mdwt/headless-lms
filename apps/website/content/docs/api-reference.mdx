@@ -1,66 +1,103 @@
 ---
-title: API & SDK
-metaTitle: Headless LMS API and TypeScript SDK, first call and errors
-description: How to call the Headless LMS API from your own code with the typed SDK, and how to read the errors it sends back when a request is refused.
+title: API and SDK
+metaTitle: Headless LMS API and SDK, authentication and errors
+description: Base URL, authentication, request format, pagination, errors and rate limits of the Headless LMS REST API, and the generated TypeScript SDK.
 ---
 
-Everything the admin app and the student app do, they do by calling the API. The same API is open to your own code, so a website, a mobile app or a script on a server can read courses, grant access or post in a community in exactly the way the ready-made apps do.
+Headless LMS is a JSON REST API. Every endpoint is described by an OpenAPI spec, and the TypeScript SDK and the [API reference](/docs/api) are generated from that spec.
 
-You can call the API directly over HTTP from any language. If you write TypeScript or JavaScript, there is also an SDK, a small library that wraps each API call in a function and knows the shape of what goes in and what comes back. Your editor can then complete field names for you and catch a mistake before the code runs.
+## Base URL
 
-The SDK isn't written by hand. It is generated from the same description of the API that this documentation's [API reference](/docs/api) is generated from, so the three always agree. This page shows how to install the SDK and make a first call, and then how errors look, which is the same whether you use the SDK or plain HTTP.
-
-## What you need
-
-You need a running API and its address. If you don't have one yet, [Quick start](/docs/quick-start) shows how to start one.
-
-You also need a way to prove who is calling. A frontend uses the session of the person who signed in, which [Building a frontend](/docs/building-a-frontend) covers. A server or a script uses an [API key](/docs/api-keys).
-
-## Install the SDK
-
-The SDK is published to npm as `@headless-lms/sdk`. Add it to your project with your package manager:
+All endpoints are under `/api` on the API's public URL, which is the value of `BETTER_AUTH_URL`. A local API listens on `http://localhost:8000`.
 
 ```bash
-npm install @headless-lms/sdk
+curl https://api.example.com/api/installation
 ```
 
-## Make a first call
+| Path          | Serves                                             |
+| ------------- | -------------------------------------------------- |
+| `/api/*`      | The REST API                                       |
+| `/api/auth/*` | Sign-in and session routes, handled by Better Auth |
+| `/mcp`        | The [MCP server](/docs/mcp)                        |
+| `/docs`       | Swagger UI for the running API                     |
+| `/docs/json`  | The OpenAPI spec of the running API                |
+| `/health`     | Health check, `200` with `{"status":"ok"}`         |
 
-The SDK needs to know where your API is. You tell it once, when your app starts, by calling `configureSdk` with the API's origin as `baseUrl`. After that you call the service for the area you want. The example below points the SDK at an API and reads one person from the organization.
+A browser frontend calls the API under `/api` on its own domain, through a reverse proxy. See [Building a frontend](/docs/building-a-frontend#requests-from-your-domain).
 
-```ts title="usage.ts"
-import { configureSdk, People } from "@headless-lms/sdk";
+## Authentication
 
-configureSdk({ baseUrl });
+A request authenticates with one of three credentials.
 
-const person = await People.getPerson({ orgUserId });
+| Credential     | Sent as                                             | Used by                           |
+| -------------- | --------------------------------------------------- | --------------------------------- |
+| Session cookie | The cookie set by the `/api/auth` sign-in routes    | Frontends, for a signed-in person |
+| API key        | `x-api-key: <key>` or `Authorization: Bearer <key>` | Servers and scripts               |
+| Platform key   | `Authorization: Bearer <platform key>`              | The `/api/platform` routes only   |
+
+```bash
+curl https://api.example.com/api/courses \
+  -H "x-api-key: $LMS_API_KEY"
 ```
 
-Path, query and body parameters are passed flat in the first argument, as `orgUserId` is here. An optional second argument takes options for that one request, such as extra headers.
+The credential determines the organization. A session belongs to one organization and an API key was created in one, so no request carries an organization ID.
 
-There is one service for each area of the API, with the same names as the sections of the [API reference](/docs/api): `Organizations`, `Roles`, `People`, `Access`, `Apps`, `Content`, `Communities`, `Events`, `Posts`, `Chats`, `Discussion`, `Entitlements`, `Progress`, `Profile`, `Notifications`, `Reporting`, `Assets`, `Automations`, `Integrations` and `Platform`. Every function is fully typed, including its request payload and the shape of its response.
+A request that has an `x-api-key` or `Authorization` header is authenticated by that header alone. When the key is unknown, revoked or expired the request gets `401`, even when a valid session cookie is sent with it.
 
-### What `configureSdk` accepts
+A session needs an active organization. A session without one gets `401` with the message `Choose an organization to continue` on every endpoint except [`POST /api/organizations`](/docs/api/organizations/createOrganization) and [`POST /api/organizations/invites/accept`](/docs/api/people/acceptInvite), which set it. Those two accept a session only. [Limits](/docs/api-keys#limits) lists the other calls that refuse an API key.
 
-`configureSdk` takes three settings, and only the first is required.
+Three endpoints take no credential: [`GET /api/app`](/docs/api/apps/getApp), [`GET /api/installation`](/docs/api/installation/getInstallation) and [`GET /api/organizations/invites/{token}`](/docs/api/people/getInvite).
 
-| Option        | What it does                                                                                                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl`     | The API's origin, such as `https://api.example.com` or `http://localhost:8000`.                                                                                                         |
-| `credentials` | Whether the browser sends the session cookie with each request. It defaults to `"include"`, which sends it.                                                                             |
-| `onError`     | A function that turns a failed request into the error your app wants to throw. It receives the parsed response body and the `Response`, which is absent when the request never got one. |
+[Building a frontend](/docs/building-a-frontend#sign-in) covers sessions. [API keys](/docs/api-keys) covers API keys and the platform key.
 
-### When a call fails
+## Permissions
 
-A failed request throws. It never resolves to `undefined`, so you don't check the result of each call. A successful call resolves to the response body.
+Every request is checked against the permissions of the caller: the signed-in person, or the API key's role limited to what its creator holds. A request without the permission gets `403`.
 
-Without `onError`, what is thrown is the raw response body, which is the error envelope described below and not an `Error` object. Pass `onError` if you'd like your own error class with the status on it.
+Reads return only what the caller can see. A course, download, community or event the caller can't see is left out of lists and answers `404` when read by ID, so a response never confirms that it exists.
 
-## Read an error
+[`GET /api/access/permissions`](/docs/api/access/getMyPermissions) returns the caller's permissions. [MCP permissions](/docs/mcp/permissions) lists every permission and the default roles that hold it.
 
-Every response that is not a success carries the same envelope: an `error` code that your code can branch on, and a `message` that a person can read. The message is written for the screen, so it is never a stack trace or an internal code.
+## Requests
 
-This is what a refused request looks like when a field fails validation. `issues` lists each problem with the `path` of the field it is about.
+Send request bodies as JSON with `Content-Type: application/json`. Any other content type gets `415`, and a body over 1 MiB (1,048,576 bytes) gets `413`.
+
+Timestamps are RFC 3339 strings with an offset, such as `2026-10-29T12:00:00Z`.
+
+Query parameters are validated strictly. A list answers `400` to a parameter it doesn't declare, such as a misspelt `pageSize`. A path parameter longer than 100 characters also gets `400`.
+
+## Pagination
+
+List endpoints are paginated by page number. A few short lists, such as roles and API keys, return every row and take no page parameters.
+
+| Parameter  | Description                   | Default |
+| ---------- | ----------------------------- | ------- |
+| `page`     | The page to return, from 1.   | `1`     |
+| `pageSize` | Rows per page, from 1 to 100. | `20`    |
+
+```bash
+curl "https://api.example.com/api/courses?page=2&pageSize=50&sort=-updatedAt" \
+  -H "x-api-key: $LMS_API_KEY"
+```
+
+The response carries the rows of the page and the total number of rows that match the filters.
+
+```json
+{
+  "rows": [],
+  "total": 132,
+  "page": 2,
+  "pageSize": 50
+}
+```
+
+Most lists also take `search`, up to 200 characters, and `sort`. `sort` is a field name, with `-` in front for descending, such as `-updatedAt`. Each endpoint lists its sort keys and filters in the [API reference](/docs/api).
+
+A filter that takes several values is sent by repeating the parameter, such as `status=draft&status=published`. These filters also accept one comma-separated value, such as `status=draft,published`. The exception is `category` on the course and download lists, which takes repeated parameters only, because a category can contain a comma.
+
+## Errors
+
+Every response outside `2xx` has the same JSON body: an `error` code to branch on and a `message` for display.
 
 ```json title="400 validation"
 {
@@ -70,38 +107,141 @@ This is what a refused request looks like when a field fails validation. `issues
 }
 ```
 
-### Error codes
+`validation` and `unprocessable` responses carry `issues`, one entry per problem with the `path` of the field. `message` is the first of them.
 
-The table lists every general code, with the HTTP status it comes with and when you'll see it.
+| Status | `error`                  | Cause                                                             |
+| ------ | ------------------------ | ----------------------------------------------------------------- |
+| 400    | `validation`             | The body, query or path failed its schema.                        |
+| 400    | `invalid_body`           | The body is empty or not valid JSON.                              |
+| 400    | `invalid_input`          | The input breaks a rule that doesn't depend on current state.     |
+| 400    | `bad_request`            | The path is not a valid URL or a path parameter is too long.      |
+| 400    | `invalid_invite`         | The invite token is unknown or expired.                           |
+| 401    | `unauthorized`           | The credential is missing, not valid or for another organization. |
+| 403    | `forbidden`              | The caller isn't allowed to do this.                              |
+| 404    | `not_found`              | The route or the record doesn't exist in this organization.       |
+| 409    | `conflict` or a reason   | The request conflicts with the current state.                     |
+| 413    | `payload_too_large`      | The body is over 1 MiB.                                           |
+| 415    | `unsupported_media_type` | The body is not `application/json`.                               |
+| 422    | `unprocessable`          | The body passed its schema but its values were rejected.          |
+| 429    | `too_many_requests`      | The request is over a rate limit.                                 |
+| 500    | `internal_error`         | The API failed. The body carries `requestId`.                     |
+| 503    | `unavailable`            | A service the request needs isn't running, such as live chat.     |
 
-| Status | `error`                  | When                                                                                                                                                                                |
-| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation`             | The body, query or path failed its schema. `issues` lists each problem with its `path`, such as `body.topics[1].name`.                                                              |
-| 400    | `invalid_body`           | The body is empty or not valid JSON.                                                                                                                                                |
-| 400    | `invalid_input`          | The input breaks a rule that holds whatever the current state, such as an event that ends before it starts.                                                                         |
-| 400    | `bad_request`            | The path is not a valid URL, a path parameter is longer than 100 characters, or the request could not be processed.                                                                 |
-| 400    | `invalid_invite`         | The invitation token is unknown or expired.                                                                                                                                         |
-| 401    | `unauthorized`           | No session or API key, a key that is not valid, a session with no active organization, or a session for another organization.                                                       |
-| 403    | `forbidden`              | Signed in, but not allowed to do this.                                                                                                                                              |
-| 404    | `not_found`              | The route or the record does not exist in this organization.                                                                                                                        |
-| 409    | `conflict`, or a reason  | The request breaks a rule of the current state, such as a duplicate name. Some operations send a specific reason instead of `conflict`, such as `domain_taken`; each lists its own. |
-| 413    | `payload_too_large`      | The body is over the size limit.                                                                                                                                                    |
-| 415    | `unsupported_media_type` | The body is not sent as `application/json`.                                                                                                                                         |
-| 422    | `unprocessable`          | The body passed its schema but its values do not, such as a change to a locked notification channel. `issues` lists each problem.                                                   |
-| 429    | `too_many_requests`      | Over a rate limit.                                                                                                                                                                  |
-| 500    | `internal_error`         | Something failed on the server. `requestId` matches the server log line.                                                                                                            |
-| 503    | `unavailable`            | A part the request needs is not running, such as live chat.                                                                                                                         |
+An `invalid_input` example is an event that ends before it starts. An `unprocessable` example is a change to a locked notification channel.
 
-The integration and automation operations add their own codes, listed on each: `unknown_integration`, `invalid_config`, `invalid_trigger` and `reserved_action` (400), `already_connected` and `kind_mismatch` (409), and `action_failed` (502) when an integration does not respond as expected.
+`401` also covers a session with no active organization.
 
-Each operation in the [API reference](/docs/api) lists the statuses it can return.
+Some operations answer `409` with a specific code instead of `conflict`, such as `domain_taken` for a duplicate app domain or `already_registered` for an event. Each operation lists its codes in the [API reference](/docs/api).
 
-### Find a failed request in the logs
+The integration and automation endpoints add these codes.
 
-Every request is logged with its id, status and duration, and every refused request is logged with the code and message it was given. So a `requestId` from a response finds the matching line in the API's log.
+| Status | `error`                                                                       |
+| ------ | ----------------------------------------------------------------------------- |
+| 400    | `unknown_integration`, `invalid_config`, `invalid_trigger`, `reserved_action` |
+| 409    | `already_connected`, `kind_mismatch`                                          |
+| 502    | `action_failed`, when an integration didn't respond as expected               |
 
-## How the API, the spec and the SDK stay in step
+## Request IDs
 
-Every route validates its request and its response against shared Zod schemas. Zod is a library for describing the shape of data. Those schemas produce an OpenAPI spec, a standard file that describes every endpoint, and the typed SDK is generated from that spec. Because all three come from one source, the API, the docs and the client never drift.
+Every response has an `x-request-id` header. The API generates a UUID, or uses the `x-request-id` the request sent when it is 1 to 128 characters of letters, digits and `.`, `_`, `:`, `-`, starting with a letter or digit.
 
-You can browse every endpoint in the [API reference](/docs/api), which is generated from the same spec. A running API also serves its own interactive reference at `/docs`.
+The API logs each request with its ID, status and duration, and each refused request with the `error` and `message` it returned. A `500` response also carries the ID as `requestId` in the body.
+
+## Rate limits
+
+A rate-limited request gets `429` with a `Retry-After` header in seconds. These `/api` routes are limited.
+
+| Route                                | Limit                           |
+| ------------------------------------ | ------------------------------- |
+| `GET /api/app`                       | 100 in 10 seconds per client IP |
+| `POST /api/assets`                   | 120 a minute per person         |
+| `POST /api/assets/{assetId}/confirm` | 300 a minute per person         |
+
+The sign-in routes under `/api/auth` have Better Auth's rate limits when `NODE_ENV` is `production`. The limits by IP read the client address from `X-Forwarded-For`. See [Client IP addresses](/docs/self-hosting/proxies#client-ip-addresses).
+
+## Install the SDK
+
+The SDK is published to npm as `@headless-lms/sdk`. It has one typed function for each operation of the API.
+
+```bash
+npm install @headless-lms/sdk
+```
+
+Call `configureSdk` once at startup with the API's origin, then call the service of the resource.
+
+```ts title="usage.ts"
+import { configureSdk, Content, People } from "@headless-lms/sdk";
+
+configureSdk({ baseUrl: "https://api.example.com" });
+
+const courses = await Content.listCourses({ page: 1, pageSize: 50, sort: "-updatedAt" });
+const person = await People.getPerson({ orgUserId: "orm_2QZ4mKx9" });
+```
+
+Path, query and body parameters are passed flat in the first argument. The optional second argument takes options for that one request, such as `headers`.
+
+The services have the names of the sections of the [API reference](/docs/api): `Organizations`, `Roles`, `People`, `Access`, `Apps`, `Installation`, `Content`, `Communities`, `Events`, `Posts`, `Chats`, `Discussion`, `Entitlements`, `Progress`, `Profile`, `Notifications`, `Reporting`, `Assets`, `Automations`, `Integrations` and `Platform`.
+
+### SDK options
+
+| Option        | Description                                                         | Default     |
+| ------------- | ------------------------------------------------------------------- | ----------- |
+| `baseUrl`     | The API's origin, such as `https://api.example.com`.                | required    |
+| `credentials` | The `fetch` credentials mode. `"include"` sends the session cookie. | `"include"` |
+| `onError`     | Maps a failed request to the error that is thrown.                  | none        |
+
+### Authenticate with an API key
+
+In a browser the SDK sends the session cookie. On a server, set the API key as a default header on the exported `client`.
+
+```ts title="server.ts"
+import { client, configureSdk, Entitlements } from "@headless-lms/sdk";
+
+configureSdk({ baseUrl: "https://api.example.com" });
+client.setConfig({ headers: { "x-api-key": process.env.LMS_API_KEY } });
+
+await Entitlements.grantEntitlement({
+  orgUserId: "orm_2QZ4mKx9",
+  contentId: "crs_2QZ4mKx9",
+  expiresAt: null,
+});
+```
+
+A server that calls the API for different users passes each user's credentials in the per-request `headers` option. Don't put per-user state in `client.setConfig`, because the client is shared by every request in the process.
+
+### SDK errors
+
+A failed request throws, and a successful call resolves to the response body. Without `onError` the thrown value is the parsed error body, which is not an `Error` instance.
+
+`onError` receives the parsed body and the `Response`. The `Response` is undefined when the request never got one, such as on a network error. The value it returns is thrown.
+
+```ts title="errors.ts"
+import { configureSdk } from "@headless-lms/sdk";
+
+class ApiError extends Error {
+  constructor(
+    readonly status: number | undefined,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+configureSdk({
+  baseUrl: "https://api.example.com",
+  onError: (body, response) => {
+    const { error = "network_error", message = "The request failed" } = (body ?? {}) as {
+      error?: string;
+      message?: string;
+    };
+    return new ApiError(response?.status, error, message);
+  },
+});
+```
+
+## OpenAPI spec
+
+Every route validates its request and its response against Zod schemas. The OpenAPI spec is generated from those schemas, and the SDK and the [API reference](/docs/api) are generated from the spec.
+
+The spec of the current release is at [headless-lms.dev/openapi.json](https://headless-lms.dev/openapi.json). A running API serves its own at `/docs/json`, with Swagger UI at `/docs`.

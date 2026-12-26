@@ -408,3 +408,18 @@
   --color-fd-accent-foreground: var(--accent-foreground);
   --color-fd-ring: var(--ring);
 }
+
+@media (width < 40rem) {
+  .prose :where(th, td) {
+    padding: 0.5rem 0.625rem;
+  }
+
+  .prose :where(td) code {
+    font-size: 0.75rem;
+  }
+
+  .prose :where(td:not(:first-child)) code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

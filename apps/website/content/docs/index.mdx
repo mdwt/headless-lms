@@ -1,57 +1,56 @@
 ---
-title: What is Headless LMS?
-navTitle: Introduction
-metaTitle: "Headless LMS: an open source LMS you host yourself"
-description: An open source learning platform you run yourself, with an API at its center, an admin app for your team and a student app for your members.
+title: Introduction
+metaTitle: "Headless LMS: an open source headless LMS API"
+description: Headless LMS is an open source, self-hosted LMS API for courses, access, progress and communities. What it covers and how you use it.
 ---
 
-Headless LMS is an open source learning management system that you run yourself. It holds what a school or a course business needs to teach online: courses made of modules and activities, files to download, communities where members post and chat, events, and a record of who has access to what and how far they've got.
+Headless LMS is an open source learning management system built as an API. It provides courses, access control, progress tracking, communities, events and notifications over REST, and you build the frontend or integrate it into an existing product. You host it yourself on Node.js and Postgres, under the MIT license.
 
-It's built around an API, which is the part that stores everything and applies the rules. Two web apps come with it, one for the team that makes and runs the courses and one for the members who take them. You can use those apps as they are, change them, or leave them out and put your own website or product in front of the same API.
+## API areas
 
-This page explains what you get, what "headless" means in practice, and where to go next depending on what you want to do.
+| Area                                                                                           | Covers                                               |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [Content](/docs/api/content)                                                                   | Courses, modules, activities, downloads and bundles. |
+| [Entitlements](/docs/api/entitlements)                                                         | Access grants to content, communities and events.    |
+| [Progress](/docs/api/progress)                                                                 | Progress per member and per course.                  |
+| [Communities](/docs/api/communities), [Posts](/docs/api/posts), [Chats](/docs/api/chats)       | Spaces, posts, comments, reactions and live chat.    |
+| [Events](/docs/api/events)                                                                     | Scheduled live sessions and attendance.              |
+| [Organizations](/docs/api/organizations), [People](/docs/api/people), [Roles](/docs/api/roles) | Tenants, members, invites, roles and permissions.    |
+| [Assets](/docs/api/assets)                                                                     | File and video uploads.                              |
+| [Notifications](/docs/api/notifications)                                                       | In-app, email and push notifications.                |
+| [Automations](/docs/api/automations)                                                           | Event-triggered automations and webhooks.            |
+| [Reporting](/docs/api/reporting)                                                               | Analytics for an organization.                       |
+| [Platform](/docs/api/platform)                                                                 | Organizations created by your own backend.           |
 
-## What comes with it
+The [API reference](/docs/api) documents every endpoint. It is generated from the API's OpenAPI specification.
 
-Headless LMS has three pieces, and they all live in one [repository](https://github.com/mdwt/headless-lms).
+## Organizations
 
-The API is the server. It keeps the courses, the members, their access and their progress in a Postgres database, and everything else talks to it. Every action a person can take in the apps is something the API offers, so nothing is locked inside a screen.
+One installation hosts any number of organizations. An organization is a tenant with its own members, roles, content and domains. Access to content is an entitlement: a grant that gives a member access to a course, download, community, event or bundle. The API records the grant and doesn't handle payment, so a grant can come from your checkout, an invite or another system.
 
-The admin app is where your team works. They build courses, upload files and videos, invite people, give and end access, run communities and events, and see how members are getting on.
+## Interfaces
 
-The student app is where members sign in and learn. It shows them the courses and downloads they have access to and plays the lessons. One copy of the student app can serve many schools, each on its own domain.
+- **REST API.** Frontends authenticate with a session, and server-side code with an [API key](/docs/api-keys). See [API and SDK](/docs/api-reference).
+- **TypeScript SDK.** `@headless-lms/sdk` is generated from the OpenAPI specification and has a typed function for every endpoint.
+- **Webhooks.** The API delivers events, such as `entitlement.created` or `progress.record.completed`, to your URL as signed requests. See [Webhooks](/docs/webhooks).
+- **MCP server.** The API serves an MCP endpoint at `/mcp` for AI assistants and agents, limited to the permissions of the connecting member or API key. See [MCP server](/docs/mcp).
 
-## What headless means
+## Hosting
 
-Most learning platforms come as one product: the screens and the system behind them are joined, and you get the screens the vendor designed. A headless system separates the two. The system behind the screens is complete without them, and the screens are one of several things that can sit on top.
+The API is the `@headless-lms/server` npm package and runs as a Node.js process with Postgres. File storage, video hosting, email and workflows connect through adapters, and you choose the provider for each. See [Self-hosting Headless LMS](/docs/self-hosting).
 
-For you, that means the way your school looks and feels is yours to decide. You can run the student app that comes with it and have a working school. You can also build your own site, a mobile app, or a learning area inside a product you already have, and let Headless LMS do the work of courses, access and progress behind it.
+A [plugin](/docs/plugins) adds an integration, such as Slack, to an installation.
 
-## What you can do with it
+## Admin and student apps
 
-You can run an online school on it: publish courses, decide who gets access to them, and follow each member's progress. Access is recorded as a grant, so the API doesn't mind whether a member paid through your checkout, was invited by hand or was enrolled by another system.
+The [repository](https://github.com/mdwt/headless-lms) also contains two optional Next.js frontends that use the same API through the SDK. The admin app manages content, members, access and communities. The student app is the member-facing frontend, and one deployment serves every organization on its own domain. Use them as they are, change them, or replace them with [your own frontend](/docs/building-a-frontend).
 
-You can run a community beside your courses, with spaces, posts, comments, events and live chat between members, and send notifications in the app, by email and to phones.
+## Next steps
 
-You can connect it to the rest of your tools. [Webhooks](/docs/webhooks) tell your other systems when something happens, such as a member finishing a course. [API keys](/docs/api-keys) let your own code act on an organization's behalf. [Plugins](/docs/plugins) add integrations such as Slack, and an [AI assistant](/docs/mcp) can work with your courses and members within the permissions you give it.
-
-You can also change what it runs on. File storage, video, email and background work each come from a service you choose, and you can swap one for another without touching the rest. The code that connects a service is called an adapter, and [Adapters](/docs/adapters) lists the ones that exist.
-
-## Who runs it
-
-You do. Headless LMS is published under the MIT license. You install it on infrastructure you choose, and the data stays with you.
-
-One running copy is called an installation. An installation can hold a single school, or many organizations side by side, each with its own domain, its own people and its own content. That makes it suitable both for one business and for a platform that offers schools to its own customers.
-
-Running it yourself means you need a server and a Postgres database, and you decide which services hold your files and videos and send your email. [Host Headless LMS yourself](/docs/self-hosting) walks through those choices.
-
-## Where to go next
-
-| If you want to                   | Start here                                                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Try it                           | [Quick start](/docs/quick-start) creates a project of your own and gets the API running.                         |
-| See the admin and student apps   | [Run it on your computer](/docs/self-hosting/local) starts the API and both apps from the repository.            |
-| Host it for real                 | [Host Headless LMS yourself](/docs/self-hosting) explains the parts of an installation and who can provide them. |
-| Build your own frontend          | [Building a frontend](/docs/building-a-frontend) shows how a site or app signs members in and reads courses.     |
-| Connect an AI assistant          | [Connect an AI assistant](/docs/mcp) sets up an assistant that can work with your school.                        |
-| Understand how it's put together | [Architecture](/docs/architecture) describes the areas of the system and how they fit.                           |
+| Goal                                   | Page                                             |
+| -------------------------------------- | ------------------------------------------------ |
+| Run the API and make a request         | [Quick start](/docs/quick-start)                 |
+| Run the admin and student apps locally | [Local development](/docs/self-hosting/local)    |
+| Deploy an installation                 | [Self-hosting Headless LMS](/docs/self-hosting)  |
+| Build a frontend on the API            | [Building a frontend](/docs/building-a-frontend) |
+| Understand the design                  | [Architecture](/docs/architecture)               |

@@ -1,52 +1,68 @@
 ---
-title: Permissions
-metaTitle: Permissions for AI assistant connections in Headless LMS
-description: What each permission lets an AI assistant do in your school, which ones are ticked for you when you connect, and how every request is checked.
+title: MCP permissions
+navTitle: Permissions
+metaTitle: Headless LMS permissions for MCP connections and roles
+description: Every Headless LMS permission, the default roles that hold it, what the consent page selects by default and how each MCP call is authorized.
 ---
 
-When you connect an AI assistant to your school, you decide what it may do by ticking permissions. A permission is one kind of thing and one action on it, such as viewing courses or moderating a community. This page is the list of them, with what each one covers.
+A permission is a resource and an action joined by a colon, such as `courses:read` or `communities:moderate`. Roles are sets of permissions, an API key has a role, and an OAuth connection to the [MCP server](/docs/mcp) carries permissions as its scopes. All three use the same list.
 
-Permissions aren't special to assistants. They are the same ones that make up the roles of your team, so an Instructor's role is a set of them and so is an Admin's. An assistant's connection carries the ones you ticked, and it is always held to what you yourself are allowed to do at that moment.
+## Consent defaults
 
-Read this page before you connect if you want to know what you're agreeing to on the consent page. Come back to it when an assistant is refused something and you'd like to know which permission it was missing.
+The consent page lists the permissions that the client requested and the member holds. Every permission that ends in `:read` is selected, and every other permission is not. The `:delete` permissions are in a separate group under a warning.
 
-## What is ticked for you
+Some `:write` and `:moderate` permissions also remove things, and the consent page says so next to each of them:
 
-The consent page starts with every view permission ticked and every other permission cleared. Change permissions are opt-in. Delete permissions sit apart under a warning and are never ticked for you.
+- Deleting a course's modules and activities.
+- Taking down a lesson comment.
+- Taking a file out of a download or an item out of a bundle.
+- Revoking an entitlement.
+- Deleting a space or a space link.
+- Taking down a post or a comment in a community.
+- Removing someone from a space.
+- Locking a chat.
 
-Some change and moderate permissions can also remove things: deleting a course's modules and activities, taking down a lesson comment, taking a file out of a download or an item out of a bundle, revoking someone's access, deleting a space or a space link, taking down a post or a comment in a community, removing someone from a space, or locking a chat. The consent page says so next to each of them.
+## Permissions and default roles
 
-## The permissions and the roles that hold them
-
-Each permission is written as a resource and an action joined by a colon, such as `courses:read` or `communities:moderate`. The table below lists every permission and shows which of the product's default roles hold it.
+The table lists every permission and the default roles that hold it.
 
 <PermissionMatrix />
 
-Member holds no permissions, so a member's connection is refused every tool call except the ones any member may make, such as removing their own post. Your organization may have renamed its roles or changed what they hold, in which case the table won't match yours exactly.
+An organization can rename its roles and change the permissions they hold, so its roles may differ from the table.
 
-A permission is about the organization or about one content type. A role given on the whole organization covers every item, and a role given on one course or community covers that item only. An Instructor of one course can call `update_course`, and the call succeeds only for that course.
+The Member role holds no permissions. A member's connection is refused every tool call except the ones any member can make, such as removing their own post.
 
-## What the course permissions cover
+A permission applies to the organization or to one content type. A role given on the whole organization covers every item, and a role given on one course or community covers that item only. An Instructor of one course can call `update_course`, and the call succeeds only for that course.
 
-A few permissions cover more than their name suggests, so they are spelled out here.
+## Course permissions
 
-- `courses:read`, `courses:write` and `courses:delete` are the course and everything in it: modules, activities and files uploaded for it.
-- `courses:moderate` is the course's lesson comments: listing them, held ones included, approving, removing, restoring, replying and dismissing flags.
-- `progress:read` is the course's learners, their progress, the grants to the course with their holders, and the course's analytics.
+| Permission                                        | Scope                                                      |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| `courses:read`, `courses:write`, `courses:delete` | The course, its modules, activities and uploaded files.    |
+| `courses:moderate`                                | The course's lesson comments.                              |
+| `progress:read`                                   | Learners, progress, entitlements to the course, analytics. |
 
-## What the community permissions cover
+`courses:moderate` covers listing lesson comments, held ones included, and approving, removing, restoring, replying and dismissing flags.
 
-- `communities:read`, `communities:write` and `communities:delete` are the structure: the community itself, its messaging settings, and its spaces with their topics and links. Deleting a space is a change to the community, under `communities:write`.
-- `communities:moderate` is everything members post and who takes part: posts awaiting review, posts, comments, messages, flags, locked chats, space members and join requests, plus the grants to the community with their holders and the community's analytics.
+## Community permissions
 
-Granting access to a community is an access grant, under `access:write`, like a course or a download. Listing every grant needs `access:read` and `people:read`, while `communities:moderate` on the community lists the grants to it.
+| Permission                                                    | Scope                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------- |
+| `communities:read`, `communities:write`, `communities:delete` | The community, its messaging settings and its spaces. |
+| `communities:moderate`                                        | Member content, membership, entitlements, analytics.  |
 
-A community's member list is open only to its members: the people a grant opens the published community to, and holders of `communities:read` on it. A holder of `communities:moderate` who is not a member gets not found.
+The first group covers each space's topics and links. Deleting a space is a change to the community and needs `communities:write`.
 
-## How a connection is checked
+`communities:moderate` covers posts awaiting review, posts, comments, messages, flags, locked chats, space members and join requests, the entitlements to the community with their holders, and the community's analytics.
 
-This section is the precise version, for anyone who wants to know exactly what stands between an assistant and your data. Roles are made of permissions, an API key carries a role, and an app connection carries permissions as its scopes. It's one list throughout.
+Granting access to a community is an entitlement and needs `access:write`, like a course or a download. Listing every entitlement needs `access:read` and `people:read`. `communities:moderate` on a community lists the entitlements to that community.
 
-- **An app token carries permissions as scopes, and an API key carries a role.** You choose the scopes on the consent page from the permissions you hold, and a key's role from the roles whose permissions you hold.
-- **Each request is limited to your current permissions.** On every call, the connection holds its scopes, or its role's current permissions, and only those you hold at that moment. If your roles change, the connection changes with them on the next call. No connection can transfer ownership, even the owner's.
-- **Each tool call is checked by what it calls.** Every tool calls one query or one service method. The query's access rule, or the method, checks the connection's permissions on the item it acts on and refuses the call otherwise.
+A community's member list is readable only by its members: the people an entitlement opens the published community to, and holders of `communities:read` on it. A holder of `communities:moderate` who is not a member gets not found.
+
+## Authorization
+
+An OAuth access token carries permissions as scopes. The member selects them on the consent page from the permissions they hold. An API key carries a role, chosen from the roles whose permissions its creator holds.
+
+On every call, the connection holds its scopes, or its role's current permissions, limited to what the member holds at that moment. A change to the member's roles applies from the next call. No connection can transfer ownership, the owner's included.
+
+Each tool calls one query or one service method. The query's access rule, or the method, checks the connection's permissions on the item it acts on and refuses the call otherwise.

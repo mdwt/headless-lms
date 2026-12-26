@@ -1,121 +1,84 @@
 ---
-title: Host Headless LMS yourself
+title: Self-hosting Headless LMS
 navTitle: Overview
-metaTitle: Self-host Headless LMS with the providers you choose
-description: An overview of the parts that make up an installation, what each one does for your school, and which providers you can pick for it.
+metaTitle: "Self-hosting Headless LMS: components and providers"
+description: The components of a Headless LMS installation, the providers you can use for each, which ones are required and how to combine them.
 ---
 
-Hosting Headless LMS yourself means that you run it: on a server you rent, with a database you control, and with your members' files, videos and email handled by services you've chosen. You decide where the data lives and which companies are involved.
+A Headless LMS installation is the API and the services it uses: Postgres, file storage, a workflow provider, email and, optionally, a video host and push notifications. Each service is connected through an adapter, so you choose the provider for each one separately and can combine providers from different vendors.
 
-An installation isn't one big program on one machine. It's made of parts, and each part does one job: something runs the server, something stores the data, something keeps the files, something sends the email. Headless LMS treats each of those jobs as a slot that a provider fills. You might already pay for some of these providers, and you might prefer one over another for price or location. So you pick the provider for each part separately, and you can change one later without redoing the others.
+## Components
 
-That freedom also means there are a few decisions to make before you have a working school. This page is the map. It shows every part of an installation, says what it does for a learning platform and whether you need it on day one, and names the providers you can use for it today. Each part links to a page that helps you choose, and from there to a guide for the provider you settle on.
+| Component                                           | Required                      |
+| --------------------------------------------------- | ----------------------------- |
+| [API](/docs/self-hosting/server)                    | Yes                           |
+| [Database](/docs/self-hosting/database)             | Yes                           |
+| [File storage](/docs/self-hosting/media/files)      | Yes                           |
+| [Workflows](/docs/self-hosting/workflows)           | For the API in the repository |
+| [Email](/docs/self-hosting/email)                   | For invites and sign-in links |
+| [Video hosting](/docs/video-hosting)                | No                            |
+| [Push notifications](/docs/adapters/push/platforms) | No                            |
+| [Live chat](/docs/adapters/pubsub/postgres)         | No                            |
+| Admin and student apps                              | No                            |
 
-If you'd like to see Headless LMS working before you decide anything, [Run it on your computer](/docs/self-hosting/local) starts the whole thing on your own machine with nothing to sign up for.
+The providers for each component:
 
-## The parts at a glance
+- **API:** any host that runs a long-running process on Node.js 22 or later.
+- **Database:** any Postgres, such as [Neon](/docs/self-hosting/neon). Postgres is the only supported database.
+- **File storage:** [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) or [MinIO](/docs/adapters/storage/minio).
+- **Workflows:** [Hatchet](/docs/adapters/workflows/hatchet) or [Cloudflare Workflows](/docs/adapters/workflows/cloudflare).
+- **Email:** [Resend](/docs/adapters/email/resend) or [Amazon SES](/docs/adapters/email/ses).
+- **Video hosting:** [file storage](/docs/video-hosting/storage), [Cloudflare Stream](/docs/video-hosting/cloudflare), [Mux](/docs/video-hosting/mux), [Bunny Stream](/docs/video-hosting/bunny) or [AWS MediaConvert](/docs/video-hosting/mediaconvert).
+- **Push notifications:** APNs, FCM and Web Push.
+- **Live chat:** Postgres `LISTEN`/`NOTIFY` on the installation's database, with no separate service.
+- **Admin and student apps:** the [Next.js apps in the repository](/docs/self-hosting/server#deploy-the-admin-and-student-apps), or [your own frontend](/docs/building-a-frontend).
 
-| Part                                                | What it does for your school                                        | Do you need it?                                             | Providers today                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Server](/docs/self-hosting/server)                 | Runs the API, the admin app and the student app                     | Yes                                                         | Any host that runs Node.js                                                    |
-| [Database](/docs/self-hosting/database)             | Keeps your organizations, people, courses, progress, posts and chat | Yes                                                         | Any Postgres, with a guide for Neon                                           |
-| [File storage](/docs/self-hosting/media/files)      | Keeps uploaded files: worksheets, images, recordings                | Yes, as soon as anyone uploads a file                       | Amazon S3, Cloudflare R2, MinIO                                               |
-| [Video](/docs/video-hosting)                        | Prepares course videos and plays them to students                   | No. Videos play from your file storage until you add a host | Your own file storage, Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert |
-| [Workflows](/docs/self-hosting/workflows)           | Does the work that happens later or in the background               | Yes, when you run the API from the repository               | Hatchet, Cloudflare Workflows                                                 |
-| [Email](/docs/self-hosting/email)                   | Sends invites, sign-in links, password resets and notifications     | Yes, for a school with real members                         | Resend, Amazon SES                                                            |
-| [Push notifications](/docs/adapters/push/platforms) | Reaches members on their phone or in their browser                  | No                                                          | Apple, Google, browsers                                                       |
-| [Live chat](/docs/adapters/pubsub/postgres)         | Shows chat messages the moment they're sent                         | No                                                          | The Postgres database you already have                                        |
+## Combining providers
 
-The sections below go through the parts one at a time.
+Providers are independent of each other, with these exceptions:
 
-## Server
+- AWS MediaConvert needs Amazon S3 as file storage.
+- Cloudflare Workflows calls the API from a Worker, so the API needs a public URL. Hatchet doesn't, because the API connects out to it.
+- Live chat needs a session connection to Postgres. When `DATABASE_URL` goes through a transaction-mode connection pooler, set `PUBSUB_DATABASE_URL` to a direct connection.
+- The API in the repository sends email through Resend. Amazon SES is connected in your own project's code.
 
-The server is where Headless LMS itself runs. There are three programs: the API, which holds all the logic and talks to every other part, and two websites, the admin app for your team and the student app for your members.
+## Defaults
 
-You always need a server, and at the least it runs the API. It can be any host that keeps a Node.js program running, reaches your database, and has a public address with https. There isn't a guide for a particular hosting company yet, and none is needed to get going, because the requirements are short. [Where the server runs](/docs/self-hosting/server) lists them, together with the commands that build and start each program.
+What runs without configuration depends on which API you deploy: your own project, made with `npm create headless-lms`, or the API in the repository (`apps/api`).
 
-## Database
+| Component          | Your own project                         | The repository                           |
+| ------------------ | ---------------------------------------- | ---------------------------------------- |
+| File storage       | MinIO or S3-compatible, if chosen        | MinIO or Amazon S3                       |
+| Workflows          | In-process, one attempt, lost on restart | Hatchet or Cloudflare Workflows          |
+| Email              | Not connected, sends fail                | Resend, when `RESEND_API_KEY` is set     |
+| Video hosting      | File storage                             | File storage, or the configured host     |
+| Push notifications | Not connected                            | Per platform, when its variables are set |
+| Live chat          | Not connected, the stream returns `503`  | Postgres                                 |
 
-The database holds everything that isn't a file: your organizations, the people in them, courses and their structure, who has access to what, progress, posts, comments and chat. Headless LMS uses Postgres, and only Postgres.
+The API in the repository exits at startup without a configured workflow provider. In your own project you connect a provider by passing its adapter to `createContainer` in `src/main.ts`. [Adapters](/docs/adapters) shows how.
 
-You always need one. Any Postgres works, whether you run it yourself or rent it from a company that runs it for you. There's a step-by-step guide for [Neon](/docs/self-hosting/neon), which is a hosted Postgres. [Choose a database](/docs/self-hosting/database) explains what to look for if you use another.
+## Example combinations
 
-## Media providers
+| Setup          | Providers                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Single machine | Postgres, MinIO and Hatchet in Docker. See [Local development](/docs/self-hosting/local).   |
+| Cloudflare     | R2, Stream and Workflows. See [Cloudflare](/docs/self-hosting/cloudflare).                  |
+| AWS            | S3, MediaConvert with CloudFront, and SES. See [AWS](/docs/self-hosting/aws).               |
+| Mixed          | Neon for Postgres, S3 for files, Mux for video, Hatchet for workflows and Resend for email. |
 
-Media is the collective name for the files and videos that your team and your members upload. Headless LMS never keeps them on the server it runs on. It hands them to services built for holding large files and sending them quickly. There are two kinds, and [Choose where files and videos live](/docs/self-hosting/media) compares them in one place.
+In the Cloudflare and AWS setups the API and Postgres run on a host of your choice.
 
-### File storage
+## Setup order
 
-File storage holds every uploaded file: the worksheets and slides in a course, cover images, profile photos, and the pictures and recordings members share in a community. When someone uploads or downloads a file, their browser talks to the storage service directly, so large files don't pass through your server.
+The database and the API come first. The other components can be added in any order.
 
-You need file storage as soon as anyone uploads anything, which in practice means from the start. You can use Amazon S3, Cloudflare R2, or MinIO, which is a storage server you run yourself. [Choose file storage](/docs/self-hosting/media/files) helps you pick.
+1. Create a Postgres database. See [Database providers](/docs/self-hosting/database).
+2. Set up [file storage](/docs/self-hosting/media/files).
+3. Set up a [workflow provider](/docs/self-hosting/workflows).
+4. Set up an [email provider](/docs/self-hosting/email).
+5. [Deploy the API](/docs/self-hosting/server) with the environment variables from the steps above.
+6. Give each organization a domain. See [Apps and domains](/docs/self-hosting/domains).
+7. Configure the [reverse proxy](/docs/self-hosting/proxies) in front of the API.
+8. Add a [video host](/docs/video-hosting) and [push notifications](/docs/adapters/push/platforms) when you need them.
 
-### Video
-
-Course videos can be treated like any other file: stored as they were uploaded and played back as they are. That is what Headless LMS does when you set up nothing else.
-
-A video host does more. It converts each video into several qualities so that it plays smoothly on a slow connection as well as a fast one, and it delivers the result to students. You can use Cloudflare Stream, Mux, Bunny Stream or AWS MediaConvert, and you can add one later, after you've started with plain file storage. [Choose a video host](/docs/video-hosting) compares them, and [Compare video costs](/docs/video-hosting/pricing) puts numbers on the difference.
-
-## Workflows
-
-A learning platform has a lot of work that doesn't happen at the moment someone clicks. A post is written today and published on Monday at nine. A reminder goes out shortly before an event starts. A member's access ends on the day it expires. A webhook to another system fails because that system is down, and has to be tried again a little later. A notification email fails to send and needs a second attempt.
-
-All of that is background work, and a workflow provider is the service that carries it out. It remembers what's due and when, runs each piece of work, tries again when something fails, and keeps its place if your server restarts halfway through.
-
-How much you need one depends on how you run the API. The API in the repository requires a workflow provider and doesn't start without one. A project made with the [quick start](/docs/quick-start) starts without one. It does background work inside the API itself, where each piece of work gets one attempt and anything still waiting is lost when the API restarts. That's enough for trying things out and too fragile for a school that people rely on.
-
-You can use Hatchet, which you either rent as a cloud service or run yourself, or Cloudflare Workflows, which runs in your Cloudflare account. [Choose a workflow provider](/docs/self-hosting/workflows) sets them side by side.
-
-## Email
-
-Headless LMS sends email on your school's behalf: invitations to join, links to sign in, password resets, and notifications about things like a reply or a new post. An email provider is the service that delivers those messages and looks after whether they arrive.
-
-Without one, the API still runs, but anything that sends an email fails. Since inviting people depends on it, treat email as required for a school with real members. You can use Resend or Amazon SES. [Choose an email provider](/docs/self-hosting/email) covers both, and [Email templates](/docs/adapters/email/react-email) explains how the messages themselves are written.
-
-## Push notifications
-
-A push notification is the short message that appears on a phone's lock screen or in the corner of a browser. It lets a member know about a reply or a session that's about to start without opening the app.
-
-Push is optional, and there's no middleman to choose. Headless LMS sends straight to the services run by the device makers: Apple for iPhone and iPad apps, Google for Android apps, and Web Push for browsers. You turn on the ones you have an app or website for. [Push notifications](/docs/adapters/push/platforms) covers all three.
-
-## Live chat
-
-Members in a community can chat with each other, and live chat is what makes a new message appear on everyone's screen without a reload.
-
-It's the one part that doesn't need a provider of its own. Live chat runs on the same Postgres database as everything else, as long as the server can open a direct connection to it. [Postgres for live chat](/docs/adapters/pubsub/postgres) explains the connection, and [Proxies and live chat](/docs/self-hosting/proxies#live-chat) covers what to set when a load balancer or CDN stands in front of your server.
-
-## Some setups that work
-
-Because each part is chosen separately, there are many valid combinations. These four show the range. None is the recommended one. They're here so you can see what a complete installation looks like.
-
-### Everything on one machine
-
-The server, a Postgres database, MinIO for files and a Hatchet server for workflows all run side by side on one machine, and videos play from MinIO. This is what [Run it on your computer](/docs/self-hosting/local) sets up, with Docker running the database, MinIO and Hatchet. Email and push are the parts that still come from outside.
-
-### On Cloudflare
-
-Cloudflare R2 holds the files, Cloudflare Stream hosts the videos and Cloudflare Workflows does the background work, all in one Cloudflare account. The server and the Postgres database run wherever you choose to host them, because these guides don't cover running those two on Cloudflare. [Set up files, videos and workflows on Cloudflare](/docs/self-hosting/cloudflare) goes through this setup in order.
-
-### On AWS
-
-Amazon S3 holds the files, AWS MediaConvert converts the videos and Amazon CloudFront delivers them, and Amazon SES sends the email. SES is connected in your own project's code, because the API in the repository is set up for Resend. The server and the database run wherever you host them, on AWS or elsewhere, and workflows come from Hatchet or Cloudflare Workflows. [Set up files and videos on AWS](/docs/self-hosting/aws) covers the storage and video part.
-
-### Mixed
-
-Nothing ties the parts to one company. An installation can keep its database on Neon, its files on Amazon S3, its videos on Mux, its background work on Hatchet and its email on Resend. Each of those is set up from its own page, and none of them needs to know about the others. The one pairing to be aware of is AWS MediaConvert, which works only with files kept in Amazon S3.
-
-## The order to do it in
-
-Each step below is a page of its own. A database and a server are needed before anything runs, and the other parts can be done in the order that suits you.
-
-1. [Run it on your computer](/docs/self-hosting/local) first, if you haven't seen it working yet. It costs nothing and shows you what you're about to host.
-2. [Choose a database](/docs/self-hosting/database) and create it.
-3. [Choose file storage](/docs/self-hosting/media/files) and create the place your files will live.
-4. [Choose a workflow provider](/docs/self-hosting/workflows) and set it up.
-5. [Choose an email provider](/docs/self-hosting/email) so that invites and sign-in links can go out.
-6. [Decide where the server runs](/docs/self-hosting/server), then build and start the API and the two apps there with the settings from the steps before.
-7. [Give each organization its domain](/docs/self-hosting/domains), so members have an address to sign in at.
-8. If a load balancer or CDN sits in front of your server, read [Proxies and live chat](/docs/self-hosting/proxies).
-9. When you're ready, add a [video host](/docs/video-hosting) and [push notifications](/docs/adapters/push/platforms). Both can wait until the school is running.
-
-[Settings](/docs/self-hosting/settings) is the reference for every setting these pages mention, in one place.
+[Environment variables](/docs/self-hosting/settings) is the reference for every variable. To run everything on one machine first, see [Local development](/docs/self-hosting/local).

@@ -1,30 +1,37 @@
 ---
 title: Webhooks
-metaTitle: Headless LMS webhooks, signed event delivery to your URL
-description: Have Headless LMS tell your own systems the moment something happens in a school, such as a new enrollment or a finished lesson.
+metaTitle: Headless LMS webhooks, signed event delivery
+description: Subscribe an HTTP endpoint to Headless LMS events, verify the Standard Webhooks signature of each delivery, and handle retries and resends.
 ---
 
-A webhook is a way for Headless LMS to tell another system that something happened, at the moment it happens. You give it a web address that you control and choose the kinds of events you care about. From then on, each time one of those events occurs in your school, Headless LMS sends a short message describing it to that address.
+A webhook delivers the events of one organization to a URL as signed `POST` requests. Deliveries follow the [Standard Webhooks](https://www.standardwebhooks.com) spec.
 
-Say you keep your customers in a CRM. When someone is given access to a course, you'd like the CRM to record it, and when they complete a lesson you'd like it to know that too. Without a webhook, your CRM would have to keep asking the API whether anything is new. With one, it is told.
+To react to an event inside Headless LMS, such as sending an email or granting an entitlement, use a workflow under **Automations** in the admin app instead.
 
-Webhooks suit anything that should react to what happens in a school but lives outside it: a CRM, a mailing tool, your own reporting, a chat channel for the team. If what you want is to send an email or grant access inside Headless LMS when something happens, a workflow under **Automations** in the admin app does that without any code of yours.
+## Requirements
 
-This page takes you from creating a webhook to receiving its messages safely. Each message is signed, so your system can be sure it came from your school, and failed deliveries are kept in a history that you can resend from.
-
-## What you need
-
-You need a place for the messages to go: an endpoint, which is a public URL on a server of yours that accepts a `POST` request. It has to be reachable from the internet over `http` or `https`.
-
-You also need to be allowed to manage automations in the organization. Creating or changing a webhook takes the `automations:write` permission, plus the read permission of each event it subscribes to. For example, `entitlement.*` events need `access:read`, `asset.*` events need `media:read`, and `organization.*` and `identity.*` events need `people:read`.
-
-If you host Headless LMS yourself, the API needs `CREDENTIAL_STORE_KEY` set, because each webhook's signing secret is encrypted before it is stored. See [Settings](/docs/self-hosting/settings).
+- An endpoint with a public `http` or `https` URL that accepts `POST`.
+- The `automations:write` permission, plus the read permission of each subscribed event. See [Event permissions](#event-permissions).
+- `CREDENTIAL_STORE_KEY` set on the API. Each webhook's signing secret is encrypted with it. See [Environment variables](/docs/self-hosting/settings).
 
 ## Create a webhook
 
-In the admin app, go to **Automations → Webhooks → Add webhook**, enter the URL and tick the events.
+In the admin app, open **Automations → Webhooks → Add webhook**, enter the URL and select the events.
 
-You can do the same from code with the [SDK](/docs/api-reference). The example below creates a webhook that hears about new access grants and completed progress records, and keeps the secret that comes back.
+Through the API, call [`POST /api/automations/webhooks`](/docs/api/automations/createWebhook).
+
+```bash
+curl https://api.example.com/api/automations/webhooks \
+  -H "x-api-key: $LMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://crm.example.com/hooks/lms",
+    "events": ["entitlement.created", "progress.record.completed"],
+    "description": "CRM sync"
+  }'
+```
+
+The same call with the [SDK](/docs/api-reference#install-the-sdk), configured with an [API key](/docs/api-reference#authenticate-with-an-api-key):
 
 ```ts
 import { Automations } from "@headless-lms/sdk";
@@ -34,19 +41,47 @@ const webhook = await Automations.createWebhook({
   events: ["entitlement.created", "progress.record.completed"],
   description: "CRM sync",
 });
-
-webhook.secret; // whsec_…, keep it to verify deliveries
 ```
 
-The `secret` is what you'll use to check that a message is genuine, so store it somewhere your endpoint can read it.
+The `201` response is the webhook with its signing secret in `secret`, which starts with `whsec_`. No other response of the webhook carries the secret. The webhook is enabled as soon as it is created.
 
-Two rules apply to what you send. `events` must be event types the system emits. [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists them, and it is the same list the workflow editor offers. Automation events (`automation.*`) can't be subscribed to.
+| Field         | Required | Description                                   |
+| ------------- | -------- | --------------------------------------------- |
+| `url`         | yes      | A public `http` or `https` address.           |
+| `events`      | yes      | 1 to 100 event types. Duplicates are dropped. |
+| `description` | no       | Up to 1,000 characters.                       |
 
-`url` must be a public `http` or `https` address. Localhost and private network addresses are refused when the webhook is saved, and again when a delivery is sent, so a webhook can't be pointed at a machine inside your own network.
+`events` takes the event types that [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists. The `automation.*` events can't be subscribed to. An unknown or reserved event gets `400`.
 
-## Receive a delivery
+A URL that names `localhost` or a private IP address gets `400` when the webhook is saved. When a delivery is sent, the host name is resolved, and the delivery fails when it resolves to a loopback, private network or cloud metadata address.
 
-Each time a subscribed event happens, your endpoint receives a `POST` request. That request is called a delivery. Its body is the event, as JSON:
+For local development, `WEBHOOK_ALLOW_PRIVATE_NETWORK=true` turns off the check at delivery. The check at save stays, so use a host name that resolves to your receiver, such as `host.docker.internal`. See [Webhooks](/docs/self-hosting/settings#webhooks) in the environment variables.
+
+### Event permissions
+
+Creating a webhook, or changing its `events`, gets `403` unless the caller holds the read permission of every subscribed event.
+
+| Event type                                     | Permission                                 |
+| ---------------------------------------------- | ------------------------------------------ |
+| `organization.created`, `.updated`, `.deleted` | `organizations:read`                       |
+| `organization.role.*`                          | `roles:read` and `people:read`             |
+| Other `organization.*`, `identity.*`           | `people:read`                              |
+| `entitlement.space_member.*`                   | `communities:moderate`                     |
+| Other `entitlement.*`                          | `access:read`                              |
+| `progress.*`                                   | `progress:read`                            |
+| `content.course.*`                             | `courses:read`                             |
+| `content.download.*`                           | `downloads:read`                           |
+| `content.bundle.*`                             | `bundles:read`                             |
+| `content.community.*`                          | `communities:read`                         |
+| `content.event.*`                              | `events:read`                              |
+| `discussion.comment.*`                         | `courses:moderate`, `communities:moderate` |
+| Other `discussion.*`                           | `communities:moderate`                     |
+| `asset.*`                                      | `media:read`                               |
+| `integration.*`                                | `integrations:read`                        |
+
+## Delivery format
+
+Each subscribed event is sent as one `POST` request with the event as its JSON body.
 
 ```json
 {
@@ -59,30 +94,43 @@ Each time a subscribed event happens, your endpoint receives a `POST` request. T
 }
 ```
 
-`type` tells you what happened and `data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, `data` is the entitlement, which is the record of someone's access to a piece of content.
+`data` is the record the event is about, with the field names and types the API uses. For `entitlement.created` it is the entitlement.
 
-The request also carries four headers. You need the last three to verify it.
+| Header              | Value                                               |
+| ------------------- | --------------------------------------------------- |
+| `content-type`      | `application/json`                                  |
+| `webhook-id`        | The event ID. The same across retries and resends.  |
+| `webhook-timestamp` | Unix time in seconds when the attempt was signed.   |
+| `webhook-signature` | `v1,` followed by the base64 HMAC-SHA256 signature. |
 
-| Header              | Value                                                                              |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `content-type`      | `application/json`                                                                 |
-| `webhook-id`        | The event id. It stays the same across retries and resends; use it to deduplicate. |
-| `webhook-timestamp` | Unix time, in seconds, when the attempt was signed.                                |
-| `webhook-signature` | `v1,` followed by the base64 HMAC-SHA256 signature.                                |
+Respond with a `2xx` status within 10 seconds, and process the event after responding.
 
-Answer with a `2xx` status as soon as the request is received, and do the processing afterwards. Headless LMS waits 10 seconds for the answer, and a slow endpoint counts as a failed attempt.
+### Omitted fields
 
-### What is left out of an event
+These fields are never sent in `data`.
 
-Fields that only matter inside the system are never sent. Those are an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, `externalId` on users and organizations, `createdBy` and `metadata` on organizations, a community's `settings`, an event's `location` and `recording`, a message's `body` and `clientId`, the `reason` of a message report, and an asset's `key`, `contentId`, `uploadExpiresAt` and `checkedAt`.
+| Record          | Omitted fields                                     |
+| --------------- | -------------------------------------------------- |
+| Activity        | `settings`, which holds its content                |
+| Progress record | `position`                                         |
+| Invite          | `tokenHash`, `firstName`, `lastName`               |
+| Connection      | `credentialRef`                                    |
+| User            | `externalId`                                       |
+| Profile         | `imageAssetOrgId`, `imageAssetId`, `extra`         |
+| Organization    | `externalId`, `createdBy`, `metadata`              |
+| Community       | `settings`                                         |
+| Event           | `location`, `recording`                            |
+| Message         | `body`, `clientId`                                 |
+| Message report  | `reason`                                           |
+| Asset           | `key`, `contentId`, `uploadExpiresAt`, `checkedAt` |
 
-`organization.created`, `organization.updated` and `organization.deleted` carry no owner. The owner is the org user who holds the owner role, and it moves only with `organization.ownership.transferred`.
+`organization.created`, `organization.updated` and `organization.deleted` carry no owner. The owner is the org user with the owner role, and it changes only with `organization.ownership.transferred`.
 
-## Verify a delivery
+## Verify the signature
 
-Your endpoint is a public URL, so anyone could send a request to it. The signature is how you tell a real delivery from a forged one: it can only be produced by someone who holds the webhook's secret.
+The signed content is `{webhook-id}.{webhook-timestamp}.{body}`. The key is the base64-decoded part of the secret after `whsec_`, and the signature is the HMAC-SHA256 of the content in base64. Any Standard Webhooks library verifies it.
 
-Signatures follow the [Standard Webhooks](https://www.standardwebhooks.com) spec, so any Standard Webhooks library can verify them. If you'd like to do it yourself, the signed content is `{webhook-id}.{webhook-timestamp}.{body}`, and the key is the base64-decoded part of the secret after `whsec_`. The function below does that check in Node.js and returns whether the delivery is genuine.
+Without a library, in Node.js:
 
 ```ts title="verify.ts"
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -110,53 +158,85 @@ export function verifyWebhook(secret: string, headers: Headers, rawBody: string)
 }
 ```
 
-Verify against the raw request body, byte for byte, before parsing it. A body that has been parsed and written out again may differ by a space, and then the signature won't match. The timestamp check rejects replayed requests, which are old deliveries that someone captured and sent again.
+Verify against the raw request body, before parsing it. A body that was parsed and serialized again can differ from the bytes that were signed.
 
-## What happens when a delivery fails
+The timestamp check rejects replayed deliveries. The sample accepts a timestamp within five minutes of the current time.
 
-A delivery succeeds when your endpoint answers with a `2xx` status within 10 seconds. Any other status, a redirect (redirects are not followed), a timeout or a connection error is a failed attempt.
+A handler that takes a Fetch API `Request`, with the secret in an environment variable of your own:
 
-How many attempts are made depends on the workflow engine your installation uses, which is the part that runs background work. With the [Hatchet adapter](/docs/adapters/workflows/hatchet), a failed delivery is retried up to 3 times. With the [Cloudflare Workflows adapter](/docs/adapters/workflows/cloudflare) it is retried up to 3 times as well, 5, 25 and 125 seconds apart. The default in-process engine makes a single attempt. A delivery that fails every attempt is recorded as failed.
+```ts title="handler.ts"
+import { verifyWebhook } from "./verify";
 
-Because a delivery can arrive more than once, use the `webhook-id` header to recognize one you've already handled.
-
-## See past deliveries and resend one
-
-Every delivery is recorded with its event, status and time, plus the error when it failed. You can see them on the webhook's **Deliveries** tab, or with [`GET /api/automations/{automationId}/runs`](/docs/api/automations/listAutomationRuns), passing the webhook's id. Deliveries of an event the caller may not read are left out.
-
-To resend a delivery, choose **Resend** on it, or call the SDK with the delivery's id:
-
-```ts
-await Automations.rerunAutomationRun({ runId });
+export async function POST(request: Request): Promise<Response> {
+  const rawBody = await request.text();
+  if (!verifyWebhook(process.env.LMS_WEBHOOK_SECRET ?? "", request.headers, rawBody)) {
+    return new Response(null, { status: 401 });
+  }
+  const event = JSON.parse(rawBody) as { id: string; type: string; data: unknown };
+  console.log(event.type, event.id);
+  return new Response(null, { status: 204 });
+}
 ```
 
-Resending sends the same delivery again: to the webhook's current URL, signed with its current secret, with the original `webhook-id`. The delivery's status and error are replaced by the new attempt's. A delivery that is still sending can't be resent. Deleting a webhook keeps its delivery history.
+## Retries
+
+A delivery succeeds when the endpoint responds with a `2xx` status within 10 seconds. Any other status, a redirect, a timeout or a connection error is a failed attempt. Redirects are not followed.
+
+The number of attempts depends on the [workflow provider](/docs/self-hosting/workflows).
+
+| Workflow provider                                           | Retries after a failed attempt       |
+| ----------------------------------------------------------- | ------------------------------------ |
+| [Hatchet](/docs/adapters/workflows/hatchet)                 | Up to 3                              |
+| [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) | Up to 3, after 5, 25 and 125 seconds |
+| None configured, the in-process engine                      | None                                 |
+
+A delivery whose attempts all fail is recorded as failed.
+
+An endpoint can receive the same event more than once. Deduplicate on the `webhook-id` header.
+
+## Delivery history
+
+Every delivery is recorded with its event, status and time, and with the error when it failed. The admin app shows them on the webhook's **Deliveries** tab.
+
+[`GET /api/automations/{automationId}/runs`](/docs/api/automations/listAutomationRuns) lists them, with the webhook's ID as `automationId`. `status` filters by `running`, `completed` or `failed`. Deliveries of an event the caller can't read are left out. Deleting a webhook keeps its delivery history.
+
+## Resend a delivery
+
+Select **Resend** on a delivery in the admin app, or call [`POST /api/automations/runs/{runId}/rerun`](/docs/api/automations/rerunAutomationRun) with the delivery's ID.
+
+```ts
+import { Automations } from "@headless-lms/sdk";
+
+await Automations.rerunAutomationRun({ runId: "run_2QZ4mKx9" });
+```
+
+The delivery is sent again to the webhook's current URL, signed with its current secret, with the original `webhook-id`. The new attempt's status and error replace the delivery's previous ones. A delivery that is still running gets `409`.
 
 ## Rotate the secret
 
-If a secret may have leaked, replace it. **Rotate secret** on the webhook's settings, or [`POST /api/automations/webhooks/{webhookId}/secret/rotate`](/docs/api/automations/rotateWebhookSecret), replaces the secret immediately. Every delivery after that is signed with the new secret, so update your endpoint at the same time.
+**Rotate secret** in the webhook's settings, or [`POST /api/automations/webhooks/{webhookId}/secret/rotate`](/docs/api/automations/rotateWebhookSecret), replaces the secret and returns the new one. The old secret stops working immediately and the next delivery is signed with the new one, so update the endpoint at the same time.
 
-[`GET /api/automations/webhooks/{webhookId}/secret`](/docs/api/automations/getWebhookSecret) reveals the current secret. It needs `automations:write`.
+[`GET /api/automations/webhooks/{webhookId}/secret`](/docs/api/automations/getWebhookSecret) returns the current secret. Both calls need `automations:write`. Deleting a webhook needs `automations:delete`.
 
-## How webhooks relate to automations
+## Webhooks and automations
 
-Inside Headless LMS, a webhook is an automation of kind `webhook` whose only step delivers the event. Its deliveries are that automation's runs, which is why they get the same run history, retries and reruns as workflows, and why the history endpoints below sit under `/api/automations`.
+A webhook is stored as an automation of kind `webhook`, and its deliveries are that automation's runs. That is why the delivery endpoints are under `/api/automations` and take the webhook's ID as `automationId`.
 
-A webhook is read and changed only through the webhook endpoints. [`GET /api/automations`](/docs/api/automations/listAutomations) lists workflows only, `GET /api/automations/{automationId}` answers `404` for a webhook, and `PATCH` and `DELETE /api/automations/{automationId}` answer `409` for one.
+The automation endpoints don't read or change a webhook. [`GET /api/automations`](/docs/api/automations/listAutomations) lists workflows only, `GET /api/automations/{automationId}` answers `404` for a webhook, and `PATCH` and `DELETE /api/automations/{automationId}` answer `409`.
 
-## API
+## Endpoints
 
-These are the endpoints for webhooks and their deliveries. Each is described in full in the [Automations API reference](/docs/api/automations).
+Each endpoint is documented in the [Automations API reference](/docs/api/automations).
 
-| Endpoint                                                   | Does                                               |
-| ---------------------------------------------------------- | -------------------------------------------------- |
-| `GET /api/automations/webhooks`                            | List the organization's webhooks                   |
-| `POST /api/automations/webhooks`                           | Create a webhook; the response includes its secret |
-| `GET /api/automations/webhooks/{webhookId}`                | Get a webhook                                      |
-| `PATCH /api/automations/webhooks/{webhookId}`              | Change `url`, `events`, `description` or `enabled` |
-| `DELETE /api/automations/webhooks/{webhookId}`             | Delete a webhook and its secret                    |
-| `GET /api/automations/webhooks/{webhookId}/secret`         | Reveal the signing secret                          |
-| `POST /api/automations/webhooks/{webhookId}/secret/rotate` | Replace the signing secret                         |
-| `GET /api/automations/{automationId}/runs`                 | List deliveries, filterable by `status`            |
-| `GET /api/automations/runs/{runId}`                        | Get a delivery                                     |
-| `POST /api/automations/runs/{runId}/rerun`                 | Resend a delivery                                  |
+| Endpoint                                                   | Description                                         |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| `GET /api/automations/webhooks`                            | List the organization's webhooks.                   |
+| `POST /api/automations/webhooks`                           | Create a webhook. Returns its secret.               |
+| `GET /api/automations/webhooks/{webhookId}`                | Get a webhook.                                      |
+| `PATCH /api/automations/webhooks/{webhookId}`              | Change `url`, `events`, `description` or `enabled`. |
+| `DELETE /api/automations/webhooks/{webhookId}`             | Delete a webhook and its secret.                    |
+| `GET /api/automations/webhooks/{webhookId}/secret`         | Return the signing secret.                          |
+| `POST /api/automations/webhooks/{webhookId}/secret/rotate` | Replace the signing secret.                         |
+| `GET /api/automations/{automationId}/runs`                 | List deliveries.                                    |
+| `GET /api/automations/runs/{runId}`                        | Get a delivery.                                     |
+| `POST /api/automations/runs/{runId}/rerun`                 | Resend a delivery.                                  |
