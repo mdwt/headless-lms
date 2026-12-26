@@ -17,6 +17,10 @@ The editor has blocks for text and for media.
 - **Text blocks**: paragraphs, headings, blockquote, code blocks with syntax highlighting, bulleted, numbered and to-do lists, toggle, callout, columns, tables, dates, emoji, links, and font and background color.
 - **Media**: image, video, audio, file and URL embeds, with captions, resize, preview, and upload placeholders.
 
+A toggle keeps the blocks indented under it out of sight. Learners see its title, and a click on the title shows or hides the rest, so it suits the answer to a question or a long aside.
+
+A File block shows the name of its file, and learners click the name to open it. When you paste a link under "Embed link", the name is taken from the address. You can click the name in the block and change it.
+
 ## How you work in it
 
 The editing experience follows Notion's. Typing `/` opens a menu of blocks. Each block has a drag handle, and you can drop it somewhere else on the page or select several blocks at once. Right-clicking a block opens a menu to turn it into another kind, color it, align it, duplicate it or delete it. Selecting text shows a floating formatting toolbar. Autoformat shortcuts turn what you type into a block as you go: `#`, `>`, ` ``` `, `-` and others.
@@ -60,3 +64,5 @@ A config stores the asset id of a media node and never its URL. The editor remov
 A host that lays out the editing screen itself passes `slots` to the `Editor`: DOM elements for the `toolbar` and the `blocks` library. An editor lists the slots it fills in `EditorModule.slots`, and the admin app shows the matching toolbar and Blocks panel only for those.
 
 Plate fills both. Given a `toolbar` slot, a fixed toolbar replaces the floating one and switches between text formatting and media options for the selected block. Given a `blocks` slot, it shows a block library where blocks are clicked in at the cursor or dragged onto the page.
+
+The editor draws the handles of a block to the left of the text, over the margin of the page around it. Leave at least 56 pixels free there, or 32 pixels on screens narrower than 640 pixels, where only the drag handle shows.
