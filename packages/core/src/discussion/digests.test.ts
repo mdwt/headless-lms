@@ -123,6 +123,42 @@ describe('DigestService.openDue', () => {
     expect(appended).toEqual([]);
   });
 
+  it('emits the first slot of a community with no row, for one cadence', async () => {
+    const { svc, runs, appended } = harness([
+      spring,
+      { orgId: 'org_1', communityId: 'cmy_autumn', digest: daily(7, 'Europe/Madrid') },
+    ]);
+    await svc.openDue(at('2026-11-05T06:00:03Z'));
+    expect(appended.map((event) => event.data)).toEqual([
+      {
+        communityId: 'cmy_spring',
+        from: at('2026-10-29T06:00:00Z'),
+        to: at('2026-11-05T06:00:00Z'),
+      },
+      {
+        communityId: 'cmy_autumn',
+        from: at('2026-11-04T06:00:00Z'),
+        to: at('2026-11-05T06:00:00Z'),
+      },
+    ]);
+    expect(runs.get('org_1:cmy_spring')?.lastDueAt).toEqual(at('2026-11-05T06:00:00Z'));
+  });
+
+  it('starts the window one cadence back, in local time, when the last run is older', async () => {
+    const { svc, appended } = harness(
+      [spring],
+      [{ orgId: 'org_1', communityId: 'cmy_spring', lastDueAt: at('2026-10-01T05:00:00Z') }],
+    );
+    await svc.openDue(at('2026-10-29T06:00:03Z'));
+    expect(appended.map((event) => event.data)).toEqual([
+      {
+        communityId: 'cmy_spring',
+        from: at('2026-10-22T05:00:00Z'),
+        to: at('2026-10-29T06:00:00Z'),
+      },
+    ]);
+  });
+
   it('emits discussion.digest.due v2 once for the window when a slot falls due', async () => {
     const { svc, appended, runs } = harness(
       [spring],
