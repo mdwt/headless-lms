@@ -15,7 +15,11 @@ import {
 } from '../schemas/shared.js';
 import pkg from '../../../package.json' with { type: 'json' };
 
-const PUBLIC_ROUTES = new Set(['GET /api/organizations/invites/:token', 'GET /api/app']);
+const PUBLIC_ROUTES = new Set([
+  'GET /api/organizations/invites/:token',
+  'GET /api/app',
+  'GET /api/installation',
+]);
 
 export const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -139,6 +143,10 @@ export function registerOpenApi(app: FastifyInstance, config: ServerConfig): voi
         {
           name: 'Platform',
           description: 'Organizations and their API keys, created with the platform key',
+        },
+        {
+          name: 'Installation',
+          description: 'How this installation is set up, for a frontend to read before sign-in',
         },
       ],
     },

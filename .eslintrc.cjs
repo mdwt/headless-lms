@@ -99,6 +99,11 @@ const READ_EXCEPTIONS = [
   },
   {
     method: "GET",
+    url: "/api/installation",
+    reason: "configuration: whether sign-up is disabled, read before sign-in",
+  },
+  {
+    method: "GET",
     url: "/api/member/push-config",
     reason: "configuration: the push providers the installation is set up with",
   },

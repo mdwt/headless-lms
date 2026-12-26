@@ -181,6 +181,8 @@ import type {
   GetEventCalendarResponses,
   GetEventErrors,
   GetEventResponses,
+  GetInstallationErrors,
+  GetInstallationResponses,
   GetInviteErrors,
   GetInviteResponses,
   GetMemberCommunityNotificationSettingsErrors,
@@ -554,7 +556,7 @@ export class Organizations {
   /**
    * Create an organization and make it active
    *
-   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use. 403 for everyone when the installation turned this off; organizations are then created with the platform key, by `createPlatformOrganization`.
+   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use. 403 for everyone when the installation has sign-up disabled, which `getInstallation` tells; organizations are then created with the platform key, by `createPlatformOrganization`.
    */
   public static createOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2299,6 +2301,28 @@ export class Apps {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+}
+
+export class Installation {
+  /**
+   * Read how the installation is set up
+   *
+   * Public: no session and no key. Tells a frontend whether to offer sign-up and creating an organization.
+   */
+  public static getInstallation<ThrowOnError extends boolean = false>(
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetInstallationResponses, GetInstallationErrors, ThrowOnError, "data"> {
+    return (options?.client ?? client).get<
+      GetInstallationResponses,
+      GetInstallationErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/installation",
+      ...options,
     });
   }
 }

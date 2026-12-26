@@ -4060,6 +4060,40 @@ export type UpdateAppResponses = {
 
 export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
 
+export type GetInstallationData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/installation";
+};
+
+export type GetInstallationErrors = {
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetInstallationError = GetInstallationErrors[keyof GetInstallationErrors];
+
+export type GetInstallationResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * When true, only a person with an open invite can sign up, and only the platform key creates organizations.
+     */
+    signUpDisabled: boolean;
+  };
+};
+
+export type GetInstallationResponse = GetInstallationResponses[keyof GetInstallationResponses];
+
 export type ListContentData = {
   body?: never;
   path?: never;

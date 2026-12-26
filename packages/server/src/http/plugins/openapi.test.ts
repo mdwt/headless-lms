@@ -42,6 +42,7 @@ type Document = {
 const STAFFLESS = new Set([
   'createOrganization',
   'getApp',
+  'getInstallation',
   'getInvite',
   'acceptInvite',
   'getMemberProfile',
@@ -51,7 +52,7 @@ const STAFFLESS = new Set([
   'updatePlatformOrganization',
 ]);
 
-const PUBLIC = new Set(['getInvite', 'getApp']);
+const PUBLIC = new Set(['getInvite', 'getApp', 'getInstallation']);
 
 const anything: unknown = new Proxy(() => anything, { get: () => anything });
 

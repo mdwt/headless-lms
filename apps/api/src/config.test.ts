@@ -230,39 +230,29 @@ describe("loadPlatformConfig", () => {
   });
 });
 
-describe("open sign-up and organization creation", () => {
-  const NAMES = ["OPEN_SIGN_UP", "OPEN_ORGANIZATION_CREATION"] as const;
-
-  beforeEach(() => {
-    for (const name of NAMES) {
-      vi.stubEnv(name, "");
-    }
-  });
+describe("DISABLE_SIGN_UP", () => {
+  const read = (value: string) => {
+    vi.stubEnv("DISABLE_SIGN_UP", value);
+    return loadServerConfig().container.disableSignUp;
+  };
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("are left to the server's default when unset", () => {
-    const { container } = loadServerConfig();
-    expect(container.openSignUp).toBeUndefined();
-    expect(container.openOrganizationCreation).toBeUndefined();
+  it("is left to the server's default when unset", () => {
+    expect(read("")).toBeUndefined();
   });
 
-  it("are read each on their own", () => {
-    vi.stubEnv("OPEN_SIGN_UP", "off");
-    vi.stubEnv("OPEN_ORGANIZATION_CREATION", "on");
-    const { container } = loadServerConfig();
-    expect(container.openSignUp).toBe(false);
-    expect(container.openOrganizationCreation).toBe(true);
+  it("is true or false", () => {
+    expect(read("true")).toBe(true);
+    expect(read("false")).toBe(false);
   });
 
-  it("refuse a value that is neither on nor off", () => {
-    for (const name of NAMES) {
-      vi.stubEnv(name, "no");
-      expect(() => loadServerConfig()).toThrow(`invalid ${name}`);
-      vi.stubEnv(name, "");
-    }
+  it.each(["on", "off", "yes", "1", "ture"])("refuses %s", (value) => {
+    expect(() => read(value)).toThrow(
+      `invalid DISABLE_SIGN_UP "${value}" (expected true or false)`,
+    );
   });
 });
 

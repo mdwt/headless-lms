@@ -59,18 +59,18 @@ function parseDeliveryExpiry(): number {
   return value;
 }
 
-function parseSwitch(name: string): boolean | undefined {
+function parseFlag(name: string): boolean | undefined {
   const raw = process.env[name]?.trim().toLowerCase();
   if (raw === undefined || raw === "") {
     return undefined;
   }
-  if (raw === "on" || raw === "true") {
+  if (raw === "true") {
     return true;
   }
-  if (raw === "off" || raw === "false") {
+  if (raw === "false") {
     return false;
   }
-  throw new Error(`invalid ${name} "${process.env[name]}" (expected on or off)`);
+  throw new Error(`invalid ${name} "${process.env[name]}" (expected true or false)`);
 }
 
 /** A comma-separated variable as a list; unset or empty → undefined. */
@@ -122,8 +122,7 @@ function loadContainerConfig(): ContainerConfig {
     ipAddressHeaders: parseList("AUTH_IP_ADDRESS_HEADERS"),
     adminAppUrl: process.env.ADMIN_APP_URL ?? "http://localhost:8001",
     platform: loadPlatformConfig(),
-    openSignUp: parseSwitch("OPEN_SIGN_UP"),
-    openOrganizationCreation: parseSwitch("OPEN_ORGANIZATION_CREATION"),
+    disableSignUp: parseFlag("DISABLE_SIGN_UP"),
   };
 }
 

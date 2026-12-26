@@ -15,9 +15,9 @@ const PLATFORM_KEY = 'p'.repeat(40);
 const PASSWORD = 'correct horse battery';
 const emailOf = (name: string) => `${name.toLowerCase()}-${tag}@example.com`;
 
-type Settings = Pick<Config, 'openSignUp' | 'openOrganizationCreation'>;
+type Settings = Pick<Config, 'disableSignUp'>;
 
-describe.skipIf(!url)('sign-up and organization creation, end to end on Postgres', () => {
+describe.skipIf(!url)('disabling sign-up, end to end on Postgres', () => {
   const servers: FastifyInstance[] = [];
   let pool: ReturnType<typeof createDb>['$client'];
 
@@ -121,6 +121,12 @@ describe.skipIf(!url)('sign-up and organization creation, end to end on Postgres
     (await pool.query('select id from users where email = $1 and external_id is not null', [email]))
       .rowCount;
 
+  const installation = async (app: FastifyInstance) => {
+    const res = await app.inject({ method: 'GET', url: '/api/installation' });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  };
+
   beforeAll(() => {
     pool = createDb(url!).$client;
   });
@@ -130,34 +136,43 @@ describe.skipIf(!url)('sign-up and organization creation, end to end on Postgres
     await pool?.end();
   });
 
-  describe('with neither setting', () => {
+  describe.each([{}, { disableSignUp: false }])('with %j', (settings) => {
     let app: FastifyInstance;
 
     beforeAll(async () => {
-      app = await serve({});
+      app = await serve(settings);
+    });
+
+    it('says that sign-up is open', async () => {
+      expect(await installation(app)).toEqual({ signUpDisabled: false });
     });
 
     it('lets anyone sign up and create an organization they own', async () => {
-      const signedUp = await signUp(app, 'Emma');
+      const name = 'disableSignUp' in settings ? 'Ella' : 'Emma';
+      const signedUp = await signUp(app, name);
       expect(signedUp.statusCode).toBe(200);
 
       const created = await post(
         app,
         '/api/organizations',
-        { name: 'Acme', slug: `acme-${tag}` },
+        { name: 'Acme', slug: `${name.toLowerCase()}-${tag}` },
         { cookie: cookieOf(signedUp) },
       );
       expect(created.statusCode).toBe(201);
     });
   });
 
-  describe('with both off', () => {
+  describe('with sign-up disabled', () => {
     let app: FastifyInstance;
     let key: string;
 
     beforeAll(async () => {
-      app = await serve({ openSignUp: false, openOrganizationCreation: false });
+      app = await serve({ disableSignUp: true });
       key = (await provision(app, 'yoga')).apiKey.key;
+    });
+
+    it('says so to a caller with no session', async () => {
+      expect(await installation(app)).toEqual({ signUpDisabled: true });
     });
 
     it('refuses a person with no invite and stores nothing of them', async () => {
@@ -254,28 +269,5 @@ describe.skipIf(!url)('sign-up and organization creation, end to end on Postgres
       expect(social.statusCode).toBe(404);
       expect(await accounts(email)).toBe(0);
     });
-  });
-
-  it('switches each off on its own', async () => {
-    const byInvite = await serve({ openSignUp: false });
-    const { apiKey } = await provision(byInvite, 'dance');
-    expect((await signUp(byInvite, 'Mia')).statusCode).toBe(403);
-    await invite(byInvite, apiKey.key, 'Ava');
-    const ava = cookieOf(await signUp(byInvite, 'Ava'));
-    const organization = { name: 'Ava', slug: `ava-${tag}` };
-    expect(
-      (await post(byInvite, '/api/organizations', organization, { cookie: ava })).statusCode,
-    ).toBe(201);
-
-    const provisioned = await serve({ openOrganizationCreation: false });
-    const mia = await signUp(provisioned, 'Mia');
-    expect(mia.statusCode).toBe(200);
-    const refused = await post(
-      provisioned,
-      '/api/organizations',
-      { name: 'Mia', slug: `mia-${tag}` },
-      { cookie: cookieOf(mia) },
-    );
-    expect(refused.statusCode).toBe(403);
   });
 });

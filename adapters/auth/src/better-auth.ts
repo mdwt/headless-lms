@@ -241,7 +241,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
     onPasswordReset,
     sendMagicLink,
     beforeUserCreate,
-    maySignUp,
+    hasOpenInvite,
     beforeCreateSession,
   } = opts.hooks;
   const detached =
@@ -360,7 +360,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
         roles,
         creatorRole: OWNER_MEMBERSHIP,
         membershipLimit: Number.MAX_SAFE_INTEGER,
-        allowUserToCreateOrganization: opts.openOrganizationCreation ?? true,
+        allowUserToCreateOrganization: !opts.disableSignUp,
         organizationHooks: opts.hooks,
       }),
       jwt({
@@ -410,9 +410,9 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
     databaseHooks: {
       user: {
         create: {
-          before: maySignUp
+          before: opts.disableSignUp
             ? async (user, ctx) => {
-                if ((ctx?.request || ctx?.headers) && !(await maySignUp(user.email))) {
+                if ((ctx?.request || ctx?.headers) && !(await hasOpenInvite?.(user.email))) {
                   opts.logger.warn("sign-up refused: the address has no open invite");
                   throw new APIError("FORBIDDEN", {
                     code: "SIGN_UP_BY_INVITATION",
