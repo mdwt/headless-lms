@@ -8,10 +8,10 @@ import { useEffect } from "react";
 
 export default function GlobalError({
   error,
-  reset,
+  unstable_retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  unstable_retry: () => void;
 }) {
   useEffect(() => {
     console.error("global error:", error);
@@ -40,7 +40,7 @@ export default function GlobalError({
           The app couldn&apos;t be loaded. Try again, or reload the page.
         </p>
         <button
-          onClick={reset}
+          onClick={() => unstable_retry()}
           style={{
             marginTop: "4px",
             padding: "9px 18px",

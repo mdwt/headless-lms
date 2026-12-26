@@ -20,6 +20,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { API_URL } from "@/lib/api/api-url";
+import { ApiError } from "@/lib/api/shared";
 import { visitorHeaders } from "@/lib/api/visitor";
 import { requireCourseApp } from "@/lib/app";
 
@@ -36,7 +37,8 @@ export const getServerSession = cache(async (): Promise<ServerSession | null> =>
     headers: { cookie, ...visitorHeaders(await headers()) },
     cache: "no-store",
   });
-  if (!res.ok) return null;
+  if (res.status === 401) return null;
+  if (!res.ok) throw new ApiError(res.status, "Your session could not be checked");
   const data = (await res.json()) as {
     user?: SessionPerson;
   } | null;
