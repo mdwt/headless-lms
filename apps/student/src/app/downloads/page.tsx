@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Download as DownloadIcon, Inbox } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/server-session";
@@ -10,6 +11,8 @@ function pageOf(raw: string | string[] | undefined): number {
   return Number.isInteger(value) && value > 1 ? value : 1;
 }
 
+const pageHref = (page: number) => (page === 1 ? "/downloads" : `/downloads?page=${page}`);
+
 export default async function DownloadsPage({
   searchParams,
 }: {
@@ -20,6 +23,7 @@ export default async function DownloadsPage({
   await requireAuth(downloadsPromise);
   const { rows: downloads, total } = await downloadsPromise;
   const lastPage = Math.max(1, Math.ceil(total / DOWNLOADS_PAGE_SIZE));
+  if (page > lastPage) redirect(pageHref(lastPage));
 
   return (
     <div className="mx-auto max-w-[1180px] px-7 pb-[70px] pt-[30px]">
@@ -68,11 +72,7 @@ export default async function DownloadsPage({
         </div>
       )}
       <div className="mt-6">
-        <Pager
-          page={page}
-          lastPage={lastPage}
-          hrefOf={(next) => (next === 1 ? "/downloads" : `/downloads?page=${next}`)}
-        />
+        <Pager page={page} lastPage={lastPage} hrefOf={pageHref} />
       </div>
     </div>
   );

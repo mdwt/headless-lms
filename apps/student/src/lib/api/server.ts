@@ -69,14 +69,6 @@ export const memberApi = {
     const headers = await authHeaders();
     return Content.listCourses({ granted: true, ...query }, headers);
   },
-  async countCourses(progress?: CourseProgressState): Promise<number> {
-    const headers = await authHeaders();
-    const page = await Content.listCourses(
-      { granted: true, progress, page: 1, pageSize: 1 },
-      headers,
-    );
-    return page.total;
-  },
   async org(): Promise<Org> {
     return await Organizations.getOrganization(await authHeaders());
   },

@@ -8,6 +8,8 @@ import { coverLetter } from "@/lib/covers";
 import { ProgressBar } from "@/components/primitives/progress-bar";
 import { buttonVariants } from "@/components/ui/button";
 
+const lessonsOf = (count: number) => `${count} ${count === 1 ? "lesson" : "lessons"}`;
+
 /** "Continue learning" resume hero (handoff §3). */
 export function ContinueHero({ course, percent, done }: CourseView) {
   const lessonsLeft = Math.max(0, course.lessonCount - done);
@@ -32,7 +34,7 @@ export function ContinueHero({ course, percent, done }: CourseView) {
         </div>
         <h3 className="mb-1.5 text-[24px] font-semibold tracking-[-0.01em]">{course.title}</h3>
         <div className="mb-5 text-[14.5px] text-ink-2">
-          {done} of {course.lessonCount} lessons complete
+          {done} of {lessonsOf(course.lessonCount)} complete
         </div>
         <div className="mb-[22px] flex max-w-[440px] items-center gap-3.5">
           <ProgressBar percent={percent} trackClassName="h-[7px]" />
@@ -46,7 +48,7 @@ export function ContinueHero({ course, percent, done }: CourseView) {
             <Play className="size-[17px]" fill="currentColor" strokeWidth={0} />
             Continue learning
           </Link>
-          <span className="text-[13.5px] text-ink-3">{lessonsLeft} lessons left</span>
+          <span className="text-[13.5px] text-ink-3">{lessonsOf(lessonsLeft)} left</span>
         </div>
       </div>
     </section>
