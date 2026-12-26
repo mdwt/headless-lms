@@ -14,7 +14,7 @@ class FakeApiError extends Error {
 describe("saveRefusal", () => {
   it("carries the conflict message the API gave", () => {
     const message =
-      "An activity can only use ready files from the media library. Not available: ast_gone";
+      "An activity can only use ready files and processing videos from the media library. Not available: ast_gone";
     expect(saveRefusal(new FakeApiError(409, message))).toEqual({ refused: message });
   });
 

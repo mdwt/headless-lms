@@ -20,7 +20,7 @@ import type {
   Module,
 } from './model.js';
 import type { NewDomainEvent, OutboxAppender } from '../shared/ports.js';
-import type { AssetKind } from '../types/index.js';
+import type { AssetKind, AssetStatus } from '../types/index.js';
 import type { AssetFiles } from '../assets/index.js';
 import { actorWith } from '../organizations/index.js';
 const AT = new Date('2026-01-01T00:00:00.000Z');
@@ -143,6 +143,7 @@ function library(
   contentId: string | null = null,
   kindOf: (id: string) => AssetKind = () => 'image',
   downloadable = true,
+  statusOf: (id: string) => AssetStatus = () => 'ready',
 ) {
   return {
     libraryAssetsFor: vi.fn(async (_orgId: string, assetIds: string[]) =>
@@ -150,6 +151,7 @@ function library(
         id,
         contentId,
         kind: kindOf(id),
+        status: statusOf(id),
         downloadable,
       })),
     ),
@@ -646,10 +648,87 @@ describe('activities', () => {
         ownerIn('org1'),
       ),
     ).rejects.toThrow(
-      'An activity can only use ready files from the media library. Not available: ast_member, ast_gone',
+      'An activity can only use ready files and processing videos from the media library. Not available: ast_member, ast_gone',
     );
     expect(repo.saveActivity).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
+  });
+
+  describe('files that are not ready', () => {
+    const unready = (kind: AssetKind, status: AssetStatus) =>
+      library(
+        () => true,
+        null,
+        () => kind,
+        true,
+        () => status,
+      );
+
+    it('takes a processing video on a lesson, when it is created and when it is changed', async () => {
+      const repo = makeRepo();
+      vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+      vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+      vi.mocked(repo.saveActivity).mockResolvedValue({ modules: [], activity: makeActivity() });
+      const { svc } = build(repo, unready('video', 'processing'));
+
+      await svc.createActivity('m1', { assetIds: ['ast_video'] }, ownerIn('org1'));
+      await svc.updateActivity('act1', { assetIds: ['ast_video'] }, ownerIn('org1'));
+
+      expect(repo.saveActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['video', 'pending'],
+      ['video', 'failed'],
+      ['document', 'pending'],
+      ['audio', 'pending'],
+    ] as const)('refuses a %s that is %s on a lesson', async (kind, status) => {
+      const repo = makeRepo();
+      vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+      const { svc } = build(repo, unready(kind, status));
+
+      await expect(
+        svc.updateActivity('act1', { assetIds: ['ast_1'] }, ownerIn('org1')),
+      ).rejects.toThrow('Not available: ast_1');
+      expect(repo.saveActivity).not.toHaveBeenCalled();
+    });
+
+    it('refuses a processing video everywhere else', async () => {
+      const repo = makeRepo();
+      vi.mocked(repo.findEventById).mockResolvedValue(makeEvent());
+      vi.mocked(repo.findSpace).mockResolvedValue(makeSpace());
+      const { svc } = build(repo, unready('video', 'processing'));
+      const owner = ownerIn('org1');
+      const image = { thumbnailAssetId: 'ast_1' };
+
+      for (const refused of [
+        svc.updateCourse('c1', image, owner),
+        svc.updateDownload('d1', image, owner),
+        svc.updateEvent('evn_1', image, owner),
+        svc.updateCommunity('cmy1', image, owner),
+        svc.updateSpace('spc_1', { coverAssetId: 'ast_1' }, owner),
+        svc.addDownloadAsset('d1', { assetId: 'ast_1' }, owner),
+        svc.addEventAsset('evn_1', { assetId: 'ast_1' }, owner),
+      ]) {
+        await expect(refused).rejects.toThrow(
+          'can only use ready files from the media library. Not available: ast_1',
+        );
+      }
+    });
+
+    it('re-saves a lesson that already holds a video that failed', async () => {
+      const repo = makeRepo();
+      vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+      vi.mocked(repo.saveActivity).mockResolvedValue({ modules: [], activity: makeActivity() });
+      vi.mocked(repo.listActivityAssetsForCourse).mockResolvedValue([
+        { orgId: 'org1', activityId: 'act1', assetId: 'ast_video' },
+      ] as Awaited<ReturnType<ContentRepository['listActivityAssetsForCourse']>>);
+      const { svc } = build(repo, unready('video', 'failed'));
+
+      await svc.updateActivity('act1', { assetIds: ['ast_video'] }, ownerIn('org1'));
+
+      expect(repo.saveActivity).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('refuses a thumbnail or download file that is not a ready library file of the org', async () => {
@@ -1825,6 +1904,7 @@ describe('space images', () => {
           id,
           contentId: id === 'ast_own' ? 'cmy_1' : null,
           kind: 'image' as const,
+          status: 'ready' as const,
           downloadable: true,
         })),
       ),
@@ -2085,6 +2165,7 @@ describe('permissions', () => {
           id,
           contentId: id === 'ast_own' ? 'crs_1' : null,
           kind: 'document' as const,
+          status: 'ready' as const,
           downloadable: true,
         })),
       ),

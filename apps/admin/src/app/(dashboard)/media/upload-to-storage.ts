@@ -133,12 +133,9 @@ export function followedUploads({
   };
 }
 
-export function waitUntilReady(
+export function waitUntilTaken(
   asset: Asset,
-  options: {
-    onStage?: (stage: "processing", percent: number | null) => void;
-    signal?: AbortSignal;
-  } = {},
+  options: { signal?: AbortSignal } = {},
 ): Promise<Asset | Refusal> {
-  return waitForVideo(asset, options, deps);
+  return waitForVideo(asset, { ...options, until: "processing" }, deps);
 }

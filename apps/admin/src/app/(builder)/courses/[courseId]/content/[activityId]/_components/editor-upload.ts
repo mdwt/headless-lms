@@ -5,8 +5,9 @@ import type {
   UploadNotReadyError,
 } from "@headless-lms/editor";
 
+import { editorLink, isLinkable } from "@/app/(dashboard)/media/asset-state";
 import { isNotReady } from "@/app/(dashboard)/media/upload-flow";
-import { waitUntilReady, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
+import { waitUntilTaken, type SendFile } from "@/app/(dashboard)/media/upload-to-storage";
 import { isRefusal, UNREACHABLE, type Refusal } from "@/lib/api/refusal";
 import type { Asset } from "@/lib/api/types";
 import { joinSignals } from "@/lib/join-signals";
@@ -23,7 +24,7 @@ interface EditorUploadOptions {
 async function sendAndWait(
   courseId: string,
   file: File,
-  { send, kind, onProgress, onStage, signal, leaveSignal }: EditorUploadOptions,
+  { send, kind, onProgress, signal, leaveSignal }: EditorUploadOptions,
 ): Promise<Asset | Refusal> {
   const sent = await send(file, {
     contentId: courseId,
@@ -33,7 +34,7 @@ async function sendAndWait(
   });
   if (isRefusal(sent)) return sent;
   const joined = joinSignals([signal, leaveSignal]);
-  return waitUntilReady(sent, { onStage, signal: joined.signal });
+  return waitUntilTaken(sent, { signal: joined.signal });
 }
 
 function rejectionOf(refusal: Refusal): Error {
@@ -55,7 +56,7 @@ export async function uploadEditorFile(
     throw new Error(UNREACHABLE);
   });
   if (isRefusal(asset)) throw rejectionOf(asset);
-  if (!asset.url || !asset.delivery) {
+  if (!isLinkable(asset)) {
     throw new Error(`${file.name} is in the library, but it can't be opened right now`);
   }
 
@@ -64,7 +65,6 @@ export async function uploadEditorFile(
     name: file.name,
     size: file.size,
     type: file.type,
-    url: asset.url,
-    delivery: asset.delivery,
+    ...editorLink(asset),
   };
 }

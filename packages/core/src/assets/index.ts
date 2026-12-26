@@ -21,6 +21,7 @@ export type {
   AssetsService,
   AssetsRepository,
   ContentTypeReader,
+  LibraryAsset,
   LibraryAssetReader,
   LibraryVideo,
   LibraryVideos,

@@ -801,7 +801,7 @@ describe('AssetsService', () => {
     await expect(svc.remove(member.asset.id, admin())).resolves.toBeUndefined();
   });
 
-  it('answers which ids are ready library assets of the org, in the order asked', async () => {
+  it('answers which ids are library assets of the org and their status, in the order asked', async () => {
     const { svc } = service({ storage: fakeStorage({ size: 10, contentType: 'image/png' }) });
     const upload = (filename: string) =>
       svc.requestUpload({ filename, contentType: 'image/png' }, admin('ou_staff'));
@@ -825,8 +825,21 @@ describe('AssetsService', () => {
         first.asset.id,
       ]),
     ).toEqual([
-      { id: second.asset.id, contentId: null, kind: 'image', downloadable: true },
-      { id: first.asset.id, contentId: null, kind: 'image', downloadable: true },
+      {
+        id: second.asset.id,
+        contentId: null,
+        kind: 'image',
+        status: 'ready',
+        downloadable: true,
+      },
+      {
+        id: pending.asset.id,
+        contentId: null,
+        kind: 'image',
+        status: 'pending',
+        downloadable: true,
+      },
+      { id: first.asset.id, contentId: null, kind: 'image', status: 'ready', downloadable: true },
     ]);
   });
 
@@ -3396,7 +3409,11 @@ describe('library videos and their hosts', () => {
       };
       const provider = { deliveredSeconds: 600, storedSeconds: 780, storedBytes: null };
       vi.mocked(repo.firstUsageDay).mockResolvedValue('2026-12-20');
-      vi.mocked(repo.reportedUsageDays).mockResolvedValue(['2026-12-20', '2026-12-21', '2026-12-22']);
+      vi.mocked(repo.reportedUsageDays).mockResolvedValue([
+        '2026-12-20',
+        '2026-12-21',
+        '2026-12-22',
+      ]);
       vi.mocked(repo.unreadUsage).mockImplementation(async (host, day) =>
         host === 'cloudflare' && day === '2026-12-22' ? [unread] : [],
       );

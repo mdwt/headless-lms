@@ -92,7 +92,12 @@ type ActivityRecord = {
 
 type PlayedAs = Pick<ActivityFile, "url" | "delivery">;
 
+const NOT_PLAYED: PlayedAs = { url: null, delivery: null };
+
 async function playedAs(ports: ContentQueryPorts, file: LinkedFile): Promise<PlayedAs | null> {
+  if (file.status !== "ready") {
+    return NOT_PLAYED;
+  }
   if (!isLibraryVideo(file)) {
     return { url: await ports.links.sign(file.key, file.filename), delivery: "file" };
   }
@@ -119,6 +124,7 @@ function signedOnce(ports: ContentQueryPorts) {
         contentType: file.contentType,
         size: file.size,
         kind: file.kind,
+        status: file.status,
         ...played,
       }
     );
@@ -158,11 +164,12 @@ async function readActivities(
           'contentType', f.content_type,
           'size', f.size,
           'kind', f.kind,
+          'status', f.status,
           'host', f.host,
           'source', f.source)
         order by aa.seq, aa.id) as files
       from activity_assets aa
-      join assets f on f.org_id = aa.org_id and f.id = aa.asset_id and f.status = 'ready'
+      join assets f on f.org_id = aa.org_id and f.id = aa.asset_id and f.status <> 'pending'
       where aa.org_id = a.org_id and aa.activity_id = a.id
     ) linked on true
     where c.org_id = ${scope.orgId} and c.id = ${courseId} and ${seesItem(scope, sql`c`)}

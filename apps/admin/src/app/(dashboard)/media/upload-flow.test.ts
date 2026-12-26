@@ -386,6 +386,16 @@ describe("waitForVideo", () => {
     ]);
   });
 
+  it("ends at processing when that is all the caller waits for", async () => {
+    const processing = asset({ status: "processing" });
+    const d = deps({ confirm: answers(asset({ status: "pending" }), processing) });
+    const pending = asset({ status: "pending" });
+
+    expect(await waitForVideo(pending, { until: "processing" }, d)).toBe(processing);
+    expect(d.read).not.toHaveBeenCalled();
+    expect(d.sleep).toHaveBeenCalledTimes(1);
+  });
+
   it("reports the processing stage first and then each new percent", async () => {
     const onStage = vi.fn();
     const d = deps({

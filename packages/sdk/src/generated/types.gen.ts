@@ -20550,7 +20550,7 @@ export type ListActivitiesResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.
+     * The library files the activity uses, in the order recorded when it was saved. A video that is `processing` or `failed` is listed without a link. Leaves out a `ready` video whose link could not be signed. Empty when it uses none.
      */
     files: Array<{
       /**
@@ -20562,13 +20562,17 @@ export type ListActivitiesResponses = {
        */
       seq: number;
       /**
-       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.
+       * `ready` when the file can be shown or played. `processing` while the video host encodes a video. `failed` when a video could not be encoded, or its video host no longer has it. Always `ready` for a file that is not a video.
        */
-      url: string;
+      status: "processing" | "ready" | "failed";
       /**
-       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.
+       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again. Null unless `ready`.
        */
-      delivery: "file" | "hls";
+      url: string | null;
+      /**
+       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+       */
+      delivery: "file" | "hls" | null;
       /**
        * The name the file was uploaded with.
        */
@@ -20785,7 +20789,7 @@ export type GetActivityResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * The library files the activity uses, in the order recorded when it was saved. Leaves out a file that is not `ready` and a video whose link could not be signed. Empty when it uses none.
+     * The library files the activity uses, in the order recorded when it was saved. A video that is `processing` or `failed` is listed without a link. Leaves out a `ready` video whose link could not be signed. Empty when it uses none.
      */
     files: Array<{
       /**
@@ -20797,13 +20801,17 @@ export type GetActivityResponses = {
        */
       seq: number;
       /**
-       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again.
+       * `ready` when the file can be shown or played. `processing` while the video host encodes a video. `failed` when a video could not be encoded, or its video host no longer has it. Always `ready` for a file that is not a video.
        */
-      url: string;
+      status: "processing" | "ready" | "failed";
       /**
-       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video.
+       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. For a video with `delivery: hls`, the link of its HLS manifest. It expires; read the activity again. Null unless `ready`.
        */
-      delivery: "file" | "hls";
+      url: string | null;
+      /**
+       * How `url` is played. `file`: it is the file itself. `hls`: it is an HLS manifest, for an HLS player. Always `file` for a file that is not a video. Null when `url` is null.
+       */
+      delivery: "file" | "hls" | null;
       /**
        * The name the file was uploaded with.
        */
@@ -20832,7 +20840,7 @@ export type UpdateActivityData = {
       [key: string]: JsonValueInput;
     };
     /**
-     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out keeps them.
+     * The library files the activity uses, in order. A video may still be `processing`; every other file must be `ready`. Replaces the recorded files; leaving it out keeps them.
      */
     assetIds?: Array<string>;
   };
@@ -21603,7 +21611,7 @@ export type CreateActivityData = {
       [key: string]: JsonValueInput;
     } | null;
     /**
-     * The ready library files the activity uses, in order. Leaving it out records none.
+     * The library files the activity uses, in order. A video may still be `processing`; every other file must be `ready`. Leaving it out records none.
      */
     assetIds?: Array<string>;
   };

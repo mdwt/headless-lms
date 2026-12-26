@@ -79,6 +79,30 @@ describe("the library picker while a video is processing", () => {
     expect(listAssetsAction).toHaveBeenCalledTimes(3);
   });
 
+  it("lets a caller that takes processing videos choose one at once", async () => {
+    listAssetsAction.mockResolvedValue(page(clip({}), clip({ id: "ast_2", status: "failed" })));
+    const onSelect = vi.fn();
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <AssetPickerDialog
+            open
+            kind="video"
+            takesProcessing
+            onOpenChange={() => {}}
+            onSelect={onSelect}
+          />
+        </TooltipProvider>,
+      ),
+    );
+    await pass(0);
+    const cards = document.querySelectorAll<HTMLButtonElement>('[aria-label="Select clip.mp4"]');
+
+    expect([...cards].map((found) => found.disabled)).toEqual([false, true]);
+    await act(async () => cards[0]!.click());
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "ast_1" }));
+  });
+
   it("keeps its rows through an answer that is lost, and goes on", async () => {
     listAssetsAction
       .mockResolvedValueOnce(page(clip({})))

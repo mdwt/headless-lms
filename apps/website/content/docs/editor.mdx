@@ -41,14 +41,25 @@ The URL comes in from outside instead, at the moment the lesson is edited or sho
 
 ```ts
 interface AssetLink {
-  url: string;
-  delivery: "file" | "hls";
+  status?: "processing" | "ready" | "failed";
+  url: string | null;
+  delivery: "file" | "hls" | null;
+  percent?: number | null;
+  reason?: string | null;
 }
 
 type AssetUrls = Readonly<Record<string, AssetLink>>;
 ```
 
 `delivery` says how to play the link: `file` is the file itself, and `hls` is an HLS manifest, a playlist of small video segments that needs an HLS player. An editor's video player has to play both. See [Playback and downloads](/docs/video-hosting/playback#playback-and-delivery).
+
+`status` is `ready` when it's left out. A lesson can hold a video that is still being encoded, so an editor has to show an asset without a link too:
+
+| `status`     | `url` and `delivery` | What to show                                                                                                                        |
+| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `processing` | null                 | That the video is on its way, in `Editor` and in `Renderer`. `percent` says how far the encoding is, when the host knows.           |
+| `ready`      | set                  | The file.                                                                                                                           |
+| `failed`     | null                 | To the author, that it failed, with the `reason` when there is one. To a learner, that the video isn't available, without a reason. |
 
 ### Why `assetIds` has to be complete
 
@@ -58,23 +69,29 @@ type AssetUrls = Readonly<Record<string, AssetLink>>;
 
 The host renders your `Editor` component and passes it these props. They are how the editor gets the stored content, saves changes, and asks the host for files.
 
-| Prop                                                      | What it is                                                                    |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `initialConfig`                                           | The stored content. `null` or invalid starts empty.                           |
-| `assetUrls`                                               | Links for the assets the initial content uses, as `AssetUrls`.                |
-| `onSave(config)`                                          | Persists the content. The config carries asset ids, not links.                |
-| `onChange(config)`                                        | Called on every edit, for host-owned save buttons and dirty state.            |
-| `uploadFile(file, { kind, onProgress, onStage, signal })` | Host upload. Resolves an `UploadedEditorFile`.                                |
-| `pickAsset({ kind })`                                     | Host media library picker. Resolves the same shape, or `null` when cancelled. |
-| `slots`                                                   | DOM elements for the `toolbar` and `blocks` slots.                            |
+| Prop                                                      | What it is                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `initialConfig`                                           | The stored content. `null` or invalid starts empty.                                        |
+| `assetUrls`                                               | Links for the assets the content uses, as `AssetUrls`. Passed again when a video moves on. |
+| `onSave(config)`                                          | Persists the content. The config carries asset ids, not links.                             |
+| `onChange(config)`                                        | Called on every edit, for host-owned save buttons and dirty state.                         |
+| `uploadFile(file, { kind, onProgress, onStage, signal })` | Host upload. Resolves an `UploadedEditorFile`.                                             |
+| `pickAsset({ kind })`                                     | Host media library picker. Resolves the same shape, or `null` when cancelled.              |
+| `slots`                                                   | DOM elements for the `toolbar` and `blocks` slots.                                         |
 
 A slot is a place in the host's screen that the editor may fill, such as a toolbar across the top. A host that lays out the editing screen itself passes the DOM elements for them in `slots`, and the editor says which ones it fills in `EditorModule.slots`.
 
 ### Uploading a file
 
-When an author adds a file, the editor calls `uploadFile` and waits. The host does the upload and resolves with an `UploadedEditorFile`, which is `{ id, name, size, type, url, delivery }`. `pickAsset` resolves with the same shape when the author chooses a file that is already in the library.
+When an author adds a file, the editor calls `uploadFile` and waits. The host does the upload and resolves with an `UploadedEditorFile`, which is `{ id, name, size, type }` and the fields of an `AssetLink`. `pickAsset` resolves with the same shape when the author chooses a file that is already in the library.
 
-Store the `id` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned `url` and `delivery` are for showing the file during the editing session only.
+Store the `id` on the media node. It is what `assetIds` returns and what `assetUrls` is keyed by. The returned link is for showing the file during the editing session only, so leave it out of the config you hand to `onSave` and `onChange`, the `status` included.
+
+### A video that is still processing
+
+A video that has to be encoded can be saved on a lesson before it is ready. The host resolves `uploadFile` as soon as its library has the video as `processing`, with `url` and `delivery` null. The editor puts the block in the content at once, by its `id`, so a save from then on includes the video.
+
+The host then follows the video and passes the editor a new `assetUrls` each time it changes: with a higher `percent`, with the link once it's ready, or with the `reason` it failed. The editor updates what the block shows and does not call `onChange`, because the content is the same.
 
 `uploadFile` receives these options, which let the editor show progress and stop an upload:
 
@@ -89,12 +106,12 @@ A host passes `signal` on to its upload, such as the [`upload` of a video packag
 
 ### When an upload isn't ready yet
 
-Sometimes a file has arrived but can't be used yet, for example a video that is still being encoded. That isn't a failure, and the file doesn't have to be sent again. A host signals it by rejecting `uploadFile` with an `UploadNotReadyError`, an `Error` whose `code` says where the file is:
+Sometimes a file has arrived but the host can't put it in a lesson yet, for example because it could not confirm the upload. That isn't a failure, and the file doesn't have to be sent again. A host signals it by rejecting `uploadFile` with an `UploadNotReadyError`, an `Error` whose `code` says where the file is:
 
-| `code`               | What it means                                                                  |
-| -------------------- | ------------------------------------------------------------------------------ |
-| `upload_processing`  | The file is in the host's library, and the host is still preparing it.         |
-| `upload_unconfirmed` | Every byte was sent, but the host could not confirm yet that the file arrived. |
+| `code`               | What it means                                                                   |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `upload_processing`  | The file is in the host's library, and the host can't link it until it's ready. |
+| `upload_unconfirmed` | Every byte was sent, but the host could not confirm yet that the file arrived.  |
 
 This is how a host throws one:
 
@@ -143,7 +160,7 @@ await Content.updateActivity({
 
 The API replaces only the settings keys sent, so the save leaves the activity's other settings as they are. A save without `assetIds` keeps the lesson's current list, so send it whenever the content changes.
 
-Every id must be a ready file in the organization's media library. Anything else is refused with a `409` naming the ids. A file the course does not already use must have been uploaded for the course, or the caller needs `media:read`. Otherwise the save is refused with a `403`.
+Every id must be a file in the organization's media library that is ready, or a video there that is still `processing`. Anything else is refused with a `409` naming the ids. A video the course already uses is not checked again, so a lesson with a video that has since failed can still be saved. A file the course does not already use must have been uploaded for the course, or the caller needs `media:read`. Otherwise the save is refused with a `403`.
 
 ### Render the content with fresh links
 
@@ -151,7 +168,7 @@ Build `assetUrls` from the activity's `files`, read with [`getActivity`](/docs/a
 
 ```tsx
 const assetUrls = Object.fromEntries(
-  activity.files.map((file) => [file.assetId, { url: file.url, delivery: file.delivery }]),
+  activity.files.map(({ assetId, status, url, delivery }) => [assetId, { status, url, delivery }]),
 );
 
 <Renderer config={content.config} assetUrls={assetUrls} />;

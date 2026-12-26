@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import type { EditorMediaKind, UploadedEditorFile } from "@headless-lms/editor";
 
 import { AssetPickerDialog } from "@/app/(dashboard)/media/_components/asset-picker-dialog";
+import { editorLink, isLinkable } from "@/app/(dashboard)/media/asset-state";
 import type { Asset } from "@/lib/api/types";
 
 import { pickFilters } from "./editor-pick-filters";
@@ -50,7 +51,7 @@ export function useAssetPicker(contentId: string): {
 
   const onSelect = useCallback(
     (asset: Asset) => {
-      if (!asset.url || !asset.delivery) {
+      if (!isLinkable(asset)) {
         toast.error("Couldn't open that file", { description: asset.filename });
         settle(null);
         return;
@@ -60,8 +61,7 @@ export function useAssetPicker(contentId: string): {
         name: asset.filename,
         size: asset.size,
         type: asset.contentType,
-        url: asset.url,
-        delivery: asset.delivery,
+        ...editorLink(asset),
       });
     },
     [settle],

@@ -10,6 +10,12 @@ describe("videoProblem", () => {
     expect(videoProblem(undefined, null)).toBe("missing");
   });
 
+  it("is processing only while there is no link", () => {
+    expect(videoProblem(undefined, null, "processing")).toBe("processing");
+    expect(videoProblem(url, null, "processing")).toBeNull();
+    expect(videoProblem(undefined, null, "failed")).toBe("missing");
+  });
+
   it("is the failure of the current link", () => {
     expect(videoProblem(url, { url, problem: "failed" })).toBe("failed");
     expect(videoProblem(url, { url, problem: "unsupported" })).toBe("unsupported");

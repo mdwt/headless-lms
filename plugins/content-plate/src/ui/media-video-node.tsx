@@ -8,10 +8,14 @@ import { PlateElement, type PlateElementProps, useEditorMounted, withHOC } from 
 import LiteYouTubeEmbed from "react-lite-youtube-embed";
 import ReactPlayer from "react-player";
 
+import type { AssetLink, AssetLinkStatus } from "@headless-lms/editor";
+
+import { useAssetLink } from "../hooks/use-asset-links";
 import { cn } from "../lib/utils";
 
 import { Caption, CaptionTextarea } from "./caption";
 import { MediaToolbar } from "./media-toolbar";
+import { AuthoredVideoStatus } from "./media-video-authoring";
 import { onVideoKeyDown, onVideoPaste } from "./media-video-editing";
 import { MediaVideoPlayer } from "./media-video-player";
 import { mediaResizeHandleVariants, Resizable, ResizeHandle } from "./resize-handle";
@@ -30,10 +34,15 @@ export const MediaVideoElement = withHOC(
     } = useMediaState({
       urlParsers: [parseTwitterUrl, parseVideoUrl],
     });
-    const { assetId, delivery } = props.element as {
+    const { assetId, delivery, status } = props.element as {
       assetId?: unknown;
       delivery?: "file" | "hls";
+      status?: AssetLinkStatus;
     };
+    const served = useAssetLink(typeof assetId === "string" ? assetId : undefined);
+    const link: Partial<AssetLink> = unsafeUrl
+      ? { url: unsafeUrl, delivery }
+      : (served ?? { url: null, status });
     const block = { editor: props.editor, element: props.element, readOnly };
     const width = useResizableValue("width");
 
@@ -101,12 +110,16 @@ export const MediaVideoElement = withHOC(
                   onKeyDown={(event) => onVideoKeyDown(block, event)}
                   onPaste={(event) => onVideoPaste(block, event)}
                 >
-                  <MediaVideoPlayer
-                    assetId={assetId}
-                    delivery={delivery}
-                    name={name}
-                    url={unsafeUrl}
-                  />
+                  {!link.url && link.status && link.status !== "ready" ? (
+                    <AuthoredVideoStatus {...link} />
+                  ) : (
+                    <MediaVideoPlayer
+                      assetId={assetId}
+                      delivery={link.delivery ?? undefined}
+                      name={name}
+                      url={link.url ?? undefined}
+                    />
+                  )}
                 </div>
               )}
 

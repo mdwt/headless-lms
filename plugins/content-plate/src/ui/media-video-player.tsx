@@ -1,6 +1,13 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { VideoOffIcon } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { ClockIcon, VideoOffIcon } from "lucide-react";
 import {
   HLSProviderLoader,
   isHLSSrc,
@@ -12,6 +19,8 @@ import {
 import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
+
+import type { AssetLinkStatus } from "@headless-lms/editor";
 
 import { cn } from "../lib/utils";
 import { useMediaTracking, type MediaTrackingEvent } from "../media";
@@ -25,11 +34,11 @@ import {
   videoSource,
 } from "./media-playback";
 
-type Problem = "missing" | "failed" | "unsupported";
+type Problem = "missing" | "processing" | "failed" | "unsupported";
 
 interface VideoFailure {
   url: string;
-  problem: Exclude<Problem, "missing">;
+  problem: "failed" | "unsupported";
 }
 
 interface VideoProps {
@@ -42,6 +51,7 @@ interface VideoProps {
 const PROBLEM_TEXT: Record<Problem, string> = {
   failed: "This video could not be loaded. Reload the page to try again.",
   missing: "This video is not available.",
+  processing: "This video is still processing. Reload the page a little later to watch it.",
   unsupported:
     "This browser cannot play this video. Open the page in a current version of Chrome, Edge, Firefox or Safari.",
 };
@@ -49,29 +59,43 @@ const PROBLEM_TEXT: Record<Problem, string> = {
 export function videoProblem(
   url: string | undefined,
   failure: VideoFailure | null,
+  status?: AssetLinkStatus,
 ): Problem | null {
-  if (!url) return "missing";
+  if (!url) return status === "processing" ? "processing" : "missing";
   return failure?.url === url ? failure.problem : null;
 }
 
-export function VideoProblem({ problem }: { problem: Problem }) {
+export function VideoNotice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <div
       aria-label="Video"
       className="flex aspect-video w-screen max-w-full select-none flex-col items-center justify-center gap-2 rounded-sm bg-muted p-4 text-center text-muted-foreground text-sm"
       role="group"
     >
-      <VideoOffIcon aria-hidden className="size-6 shrink-0" />
-      <p className="max-w-[45ch] text-pretty" role="alert">
-        {PROBLEM_TEXT[problem]}
-      </p>
+      {icon}
+      {children}
     </div>
   );
 }
 
-export function MediaVideoPlayer({ url, ...props }: Omit<VideoProps, "url"> & { url?: string }) {
+export function VideoProblem({ problem }: { problem: Problem }) {
+  const Icon = problem === "processing" ? ClockIcon : VideoOffIcon;
+  return (
+    <VideoNotice icon={<Icon aria-hidden className="size-6 shrink-0" />}>
+      <p className="max-w-[45ch] text-pretty" role={problem === "processing" ? "status" : "alert"}>
+        {PROBLEM_TEXT[problem]}
+      </p>
+    </VideoNotice>
+  );
+}
+
+export function MediaVideoPlayer({
+  url,
+  status,
+  ...props
+}: Omit<VideoProps, "url"> & { url?: string; status?: AssetLinkStatus }) {
   const [failure, setFailure] = useState<VideoFailure | null>(null);
-  const problem = videoProblem(url, failure);
+  const problem = videoProblem(url, failure, status);
   const onFailure = useCallback(
     (next: VideoFailure["problem"]) => {
       if (!url) return;

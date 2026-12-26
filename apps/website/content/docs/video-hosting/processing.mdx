@@ -4,7 +4,7 @@ metaTitle: Video processing status and events in Headless LMS
 description: How an uploaded video becomes ready to play, how Headless LMS keeps track of it, and the events you can follow along the way.
 ---
 
-A video isn't ready the moment its upload finishes. A [video host](/docs/video-hosting) that encodes needs time to turn the file into the versions it streams. During that time the video exists in the library but can't be played or added to a lesson yet.
+A video isn't ready the moment its upload finishes. A [video host](/docs/video-hosting) that encodes needs time to turn the file into the versions it streams. During that time the video exists in the library but can't be played yet. It can already be added to a lesson.
 
 Headless LMS keeps track of where each video stands and moves it along without anyone watching. It asks the host about videos that are still in progress, and the host can also tell Headless LMS when something has changed. The author who uploaded the video can close the browser, and the video still becomes ready.
 
@@ -23,7 +23,19 @@ Every video has a `status`. The table lists the four values in the order a video
 
 `processing` and `failed` happen only to library videos, which are the videos in an organization's own media as opposed to a member's own upload. A video kept in file storage has nothing to encode, so it goes from `pending` to `ready` when the upload is confirmed.
 
-A video that fails after it was put in a lesson leaves the files of that lesson, so no student gets a dead link. Deleting the failed video answers 409 until it's taken out of the lesson.
+## A lesson with a video that is still processing
+
+An author can save a lesson while its video is `processing`, and one save is enough. Reading the lesson lists the video in the activity's `files` with its `status`:
+
+| `status`     | `url` and `delivery`                        | What the student app shows    |
+| ------------ | ------------------------------------------- | ----------------------------- |
+| `processing` | Null. The host is not asked to sign a link. | The video is still processing |
+| `ready`      | The signed link and how to play it          | The video                     |
+| `failed`     | Null                                        | The video is not available    |
+
+The status comes from the video itself and not from the lesson, so the first read after the video becomes `ready` has the link.
+
+A video that is `pending` or `failed` can't be added to a lesson: the save answers 409 and names it. A video that fails later stays in the lesson's `files` as `failed`, so no student gets a dead link and the author can see which video to replace. The lesson can still be saved with it. Deleting the failed video answers 409 until it's taken out of the lesson.
 
 ## The refresh job
 

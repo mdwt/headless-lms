@@ -10,7 +10,9 @@ export async function copyActivityFiles(
   activity: Pick<Activity, "files" | "settings">,
   create: (assetIds: string[]) => Promise<void>,
 ): Promise<boolean> {
-  const files = activity.files.map((file) => file.assetId);
+  const files = activity.files
+    .filter((file) => file.status !== "failed")
+    .map((file) => file.assetId);
   const { content } = (activity.settings ?? {}) as ActivitySettings;
   const used = activityAssetIds(editor, content);
   if (!used?.length) {
@@ -32,6 +34,6 @@ export function copyNotice(lessons: string[]): string | null {
   if (lessons.length === 0) return null;
   const names = new Intl.ListFormat("en-GB").format(lessons.map((title) => `“${title}”`));
   return lessons.length === 1
-    ? `A video in ${names} was not ready and is missing from the copy. Remove its block there and add the video again.`
-    : `Videos in ${names} were not ready and are missing from the copy. Remove their blocks there and add the videos again.`;
+    ? `A video in ${names} is not available and is missing from the copy. Remove its block there and add the video again.`
+    : `Videos in ${names} are not available and are missing from the copy. Remove their blocks there and add the videos again.`;
 }

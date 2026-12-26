@@ -1,7 +1,7 @@
 import type { Asset, AssetUsageReport, RequestUploadInput } from './model.js';
 import type { OutboxAppender, UnitOfWork, VideoNotificationRequest } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetKind, AssetUse, ContentType } from '../types/index.js';
+import type { AssetKind, AssetStatus, AssetUse, ContentType } from '../types/index.js';
 
 export interface MemberImageReader {
   ownsImage(orgId: string, assetId: string, orgUserId: string): Promise<boolean>;
@@ -20,11 +20,16 @@ export interface MemberUploadReader {
   memberUploads(orgId: string, assetIds: string[]): Promise<MemberUpload[]>;
 }
 
+export interface LibraryAsset {
+  id: string;
+  contentId: string | null;
+  kind: AssetKind;
+  status: AssetStatus;
+  downloadable: boolean;
+}
+
 export interface LibraryAssetReader {
-  libraryAssetsFor(
-    orgId: string,
-    assetIds: string[],
-  ): Promise<{ id: string; contentId: string | null; downloadable: boolean }[]>;
+  libraryAssetsFor(orgId: string, assetIds: string[]): Promise<LibraryAsset[]>;
 }
 
 export interface ReadyFile {

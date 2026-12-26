@@ -39,6 +39,7 @@ export function AssetPickerDialog({
   kind,
   downloadable,
   delivery,
+  takesProcessing,
   onOpenChange,
   onSelect,
   contentId,
@@ -47,6 +48,7 @@ export function AssetPickerDialog({
   kind?: AssetKind;
   downloadable?: true;
   delivery?: "file" | "hls";
+  takesProcessing?: true;
   onOpenChange: (open: boolean) => void;
   onSelect: (asset: Asset) => void;
   contentId?: string;
@@ -180,7 +182,12 @@ export function AssetPickerDialog({
           ) : (
             <div className="grid max-h-[26rem] grid-cols-2 gap-x-4 gap-y-5 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
               {rows.map((asset) => (
-                <AssetCard key={asset.id} asset={asset} onSelect={onSelect} />
+                <AssetCard
+                  key={asset.id}
+                  asset={asset}
+                  onSelect={onSelect}
+                  takesProcessing={takesProcessing}
+                />
               ))}
             </div>
           )}

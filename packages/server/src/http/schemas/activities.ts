@@ -70,7 +70,7 @@ export const SaveActivity = saveActivityInputSchema
       'The whole settings of the activity: a free-form JSON object holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out, or null, stores null.',
     ),
     assetIds: saveActivityInputSchema.shape.assetIds.describe(
-      'The ready library files the activity uses, in order. Leaving it out records none.',
+      'The library files the activity uses, in order. A video may still be `processing`; every other file must be `ready`. Leaving it out records none.',
     ),
   })
   .strict();
@@ -82,7 +82,7 @@ export const UpdateActivity = updateActivityInputSchema
       'Settings to change, as free-form JSON keys such as `title`, `content`, `completion` and `published` (false makes it a draft). Each key sent replaces that key of the stored settings; keys left out keep their stored value. Leaving `settings` out keeps all of them.',
     ),
     assetIds: updateActivityInputSchema.shape.assetIds.describe(
-      'The ready library files the activity uses, in order. Replaces the recorded files; leaving it out keeps them.',
+      'The library files the activity uses, in order. A video may still be `processing`; every other file must be `ready`. Replaces the recorded files; leaving it out keeps them.',
     ),
   })
   .strict();

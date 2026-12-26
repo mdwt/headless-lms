@@ -78,7 +78,8 @@ bash e2e/video/run-fake.sh mux
 ```
 
 Starts the fake, starts an API with `VIDEO_HOST` set to the provider, and runs `api-flow.mjs`. Prints a
-`PASS` line per step and ends with `ok <provider>`. A second video gets forged notifications, which must
+`PASS` line per step and ends with `ok <provider>`. A lesson is saved while its video is processing, and must
+list it without a link until it is ready and with its link after that, with no second save. A second video gets forged notifications, which must
 answer 401 and change nothing, and then a failed encode, whose reason must show on the asset. The forged
 ones have a wrong signature, a changed body, no signature or a day-old time, where the provider has them.
 A failed or interrupted run deletes its videos through the API. For Mux, the first confirm comes
@@ -112,10 +113,12 @@ bash e2e/video/run-fake.sh bunny sleep 600
 E2E_VIDEO_FILE=clip.mp4 bash e2e/video/browser-cloudflare.sh
 ```
 
-Signs in to the admin, drops the file into a new lesson, waits while the block shows `Processing`, checks
-which provider holds the video, plays it, saves, then signs in to the student app, plays the lesson and
-reloads to see playback resume. The clip must be longer than about eight seconds. Prints a `PASS` line per
-step and writes `video-01-admin.png` to `video-09-student-resumed.png` into `E2E_RESULTS_DIR`. A failure
+Signs in to both apps, drops the file into a new lesson, waits until the block shows `Processing`, checks
+which provider holds the video and saves. The student app must then say that the video is still processing.
+Once it is ready the block plays it with nothing left to save, and the student app plays the lesson after a
+reload and resumes after another. The clip must be longer than about eight seconds, and its encoding must
+take longer than the save and the student's first look, about 20 seconds. Prints a `PASS` line per step and
+writes `video-01-admin.png` to `video-10-student-resumed.png` into `E2E_RESULTS_DIR`. A failure
 writes `video-failure.png`.
 
 When it ends, passed or failed, it deletes the lesson and the video through the API, and exits 1 if it
@@ -133,7 +136,7 @@ domain. It does serve MediaConvert playback. To run the script with no account, 
 apps against the API's port, from `next build` and `next start`, then:
 
 ```bash
-FAKE_HLS_DIR=/path/to/hls FAKE_AUTO_FINISH_SECONDS=8 E2E_VIDEO_FILE=clip.mp4 \
+FAKE_HLS_DIR=/path/to/hls FAKE_AUTO_FINISH_SECONDS=40 E2E_VIDEO_FILE=clip.mp4 \
   bash e2e/video/run-fake.sh mediaconvert bash e2e/video/browser-cloudflare.sh
 ```
 

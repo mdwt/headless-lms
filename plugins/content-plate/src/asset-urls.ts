@@ -1,4 +1,4 @@
-import type { AssetUrls } from "@headless-lms/editor";
+import type { AssetLink, AssetUrls } from "@headless-lms/editor";
 
 type Node = Record<string, unknown> & { children?: unknown };
 
@@ -16,8 +16,15 @@ function mapNodes<T>(nodes: T[], at: (node: Node) => Node): T[] {
   });
 }
 
-function withoutLink({ url: _url, delivery: _delivery, ...node }: Node): Node {
+function withoutLink({ url: _url, delivery: _delivery, status: _status, ...node }: Node): Node {
   return node;
+}
+
+export function linkProps({ url, delivery, status }: AssetLink) {
+  return {
+    ...(url !== null && delivery !== null && { url, delivery }),
+    ...(status !== undefined && status !== "ready" && { status }),
+  };
 }
 
 export function withAssetUrls<T>(nodes: T[], assetUrls: AssetUrls): T[] {
@@ -26,7 +33,7 @@ export function withAssetUrls<T>(nodes: T[], assetUrls: AssetUrls): T[] {
       return node;
     }
     const link = assetUrls[node.assetId];
-    return link ? { ...node, url: link.url, delivery: link.delivery } : withoutLink(node);
+    return link ? { ...withoutLink(node), ...linkProps(link) } : withoutLink(node);
   });
 }
 

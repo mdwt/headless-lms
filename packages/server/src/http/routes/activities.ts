@@ -24,7 +24,7 @@ const NO_COURSE = '404 when the course does not exist or the caller cannot see i
 const NOT_ACTIVE = '403 for a person who has not accepted their invite to the organization.';
 const TREE = "Returns the course's modules with their activities, as `listModules` reads them.";
 const FILES =
-  'Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise).';
+  'Each file in `assetIds` must be a ready library file, or a library video that is still `processing` (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise).';
 
 export async function activitiesRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -56,7 +56,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       operationId: 'listActivities',
       tags,
       summary: "List a course's activities",
-      description: `${SEES_COURSE} Returns every activity with its whole settings and the files it uses, each file with a signed link and \`delivery\`, which says whether the link is the file itself (\`file\`) or the HLS manifest of a video (\`hls\`), ordered by module and then by position in the module. A file that is not ready and a video whose link could not be signed are left out. A caller without \`courses:read\` on the course gets the published activities only. Not paged or filtered. ${NO_COURSE} ${NOT_ACTIVE}`,
+      description: `${SEES_COURSE} Returns every activity with its whole settings and the files it uses, each ready file with a signed link and \`delivery\`, which says whether the link is the file itself (\`file\`) or the HLS manifest of a video (\`hls\`), ordered by module and then by position in the module. A video that is still \`processing\` or has \`failed\` is listed with that \`status\` and no link; once it is \`ready\` it is listed with its link, without another save. A \`ready\` video whose link could not be signed is left out. A caller without \`courses:read\` on the course gets the published activities only. Not paged or filtered. ${NO_COURSE} ${NOT_ACTIVE}`,
       params: CourseIdPathParam,
       response: { 200: ActivityList, ...refusals(403, 404) },
     },
@@ -72,7 +72,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       operationId: 'getActivity',
       tags,
       summary: 'Get one activity',
-      description: `For a caller who holds \`courses:read\` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link and \`delivery\`, which says whether the link is the file itself (\`file\`) or the HLS manifest of a video (\`hls\`). A file that is not ready and a video whose link could not be signed are left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold \`courses:read\` on the course. ${NOT_ACTIVE}`,
+      description: `For a caller who holds \`courses:read\` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each ready one with a signed link and \`delivery\`, which says whether the link is the file itself (\`file\`) or the HLS manifest of a video (\`hls\`). A video that is still \`processing\` or has \`failed\` is listed with that \`status\` and no link; once it is \`ready\` it is listed with its link, without another save. A \`ready\` video whose link could not be signed is left out. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold \`courses:read\` on the course. ${NOT_ACTIVE}`,
       params: ActivityPathParam,
       response: { 200: ActivityDetail, ...refusals(403, 404) },
     },

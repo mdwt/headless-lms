@@ -259,8 +259,7 @@ function MediaPlaceholderPopover({
     (file: UploadedFile) => {
       const path = editor.api.findPath(element);
 
-      setMediaNode(
-        editor,
+      editor.tf.setNodes(
         mediaNodeProps(file, mediaType!, {
           placeholderId: element.id as string,
           size,

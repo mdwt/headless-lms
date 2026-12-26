@@ -84,7 +84,8 @@ import { noopLogger } from "@headless-lms/core/shared/logger";
 import { NotFoundError, ConflictError } from "@headless-lms/core/shared/errors";
 import { pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 
-const LIBRARY_ONLY = "An activity can only use ready files from the media library";
+const LIBRARY_ONLY =
+  "An activity can only use ready files and processing videos from the media library";
 const MISSING_ASSET_DETAIL = /^Key \(org_id, asset_id\)=\((?:[^,]+), (.+?)\) is not present/;
 
 function assetAlreadyLinked(err: unknown, message: string): ConflictError | undefined {

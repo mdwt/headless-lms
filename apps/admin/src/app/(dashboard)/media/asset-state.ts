@@ -1,3 +1,5 @@
+import type { AssetLink } from "@headless-lms/editor";
+
 import type { Asset } from "@/lib/api/types";
 
 import { NOT_READY_TEXT } from "./upload-flow";
@@ -30,6 +32,30 @@ export function statusText(
 
 export function isSelectable(asset: Pick<Asset, "status" | "url">): boolean {
   return asset.status === "ready" && asset.url !== null;
+}
+
+export function isPickable(asset: Pick<Asset, "status" | "url">, takesProcessing = false): boolean {
+  return isSelectable(asset) || (takesProcessing && asset.status === "processing");
+}
+
+export function isLinkable(asset: Pick<Asset, "status" | "url">): boolean {
+  return isPickable(asset, true);
+}
+
+export function editorLink({
+  status,
+  url,
+  delivery,
+  processingPercent,
+  failureReason,
+}: Pick<Asset, "status" | "url" | "delivery" | "processingPercent" | "failureReason">): AssetLink {
+  return {
+    status: status === "pending" ? "processing" : status,
+    url,
+    delivery,
+    percent: processingPercent,
+    reason: failureReason,
+  };
 }
 
 export function isVideo(asset: Pick<Asset, "kind">): boolean {

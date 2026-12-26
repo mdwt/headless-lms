@@ -24,7 +24,7 @@ import type {
   Space,
   SpaceAggregate,
 } from './model.js';
-import type { AssetKind, AssetUse } from '../types/index.js';
+import type { AssetKind, AssetStatus, AssetUse } from '../types/index.js';
 import type {
   AddDownloadAssetInput,
   AddEventAssetInput,
@@ -84,6 +84,7 @@ export interface LibraryAssetRef {
   id: string;
   contentId: string | null;
   kind: AssetKind;
+  status: AssetStatus;
   downloadable: boolean;
 }
 

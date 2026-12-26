@@ -11,7 +11,10 @@ const editor = {
 
 function activity(files: string[], content?: { ids: string[]; type?: string }): Activity {
   return {
-    files: files.map((assetId) => ({ assetId })),
+    files: files.map((assetId) => ({
+      assetId,
+      status: assetId === "ast_failed" ? "failed" : "ready",
+    })),
     settings: content
       ? { content: { type: content.type ?? "plate", version: 1, config: { ids: content.ids } } }
       : { title: "Welcome" },
@@ -53,7 +56,7 @@ describe("copyActivityFiles", () => {
     }
   });
 
-  it("copies the lesson with its files when a video in its content is not ready", async () => {
+  it("copies the lesson with its files when a video in its content is not available", async () => {
     const create = vi
       .fn<(assetIds: string[]) => Promise<void>>()
       .mockRejectedValueOnce(new FakeApiError(409, "Not available: ast_video"))
@@ -64,6 +67,20 @@ describe("copyActivityFiles", () => {
       create,
     );
     expect(create.mock.calls).toEqual([[["ast_image", "ast_video"]], [["ast_image"]]]);
+    expect(complete).toBe(false);
+  });
+
+  it("copies the lesson without a video that failed", async () => {
+    const create = vi
+      .fn<(assetIds: string[]) => Promise<void>>()
+      .mockRejectedValueOnce(new FakeApiError(409, "Not available: ast_failed"))
+      .mockResolvedValueOnce(undefined);
+    const complete = await copyActivityFiles(
+      editor,
+      activity(["ast_image", "ast_failed"], { ids: ["ast_image", "ast_failed"] }),
+      create,
+    );
+    expect(create.mock.calls).toEqual([[["ast_image", "ast_failed"]], [["ast_image"]]]);
     expect(complete).toBe(false);
   });
 
@@ -87,12 +104,12 @@ describe("copyNotice", () => {
     expect(copyNotice([])).toBeNull();
   });
 
-  it("names each lesson whose video was not ready and says what to do", () => {
+  it("names each lesson whose video is not available and says what to do", () => {
     expect(copyNotice(["Welcome"])).toBe(
-      "A video in “Welcome” was not ready and is missing from the copy. Remove its block there and add the video again.",
+      "A video in “Welcome” is not available and is missing from the copy. Remove its block there and add the video again.",
     );
     expect(copyNotice(["Welcome", "Week 1", "Week 2"])).toBe(
-      "Videos in “Welcome”, “Week 1” and “Week 2” were not ready and are missing from the copy. Remove their blocks there and add the videos again.",
+      "Videos in “Welcome”, “Week 1” and “Week 2” are not available and are missing from the copy. Remove their blocks there and add the videos again.",
     );
   });
 });

@@ -6,8 +6,10 @@ export interface PickFilters {
   kind?: AssetKind;
   downloadable?: true;
   delivery?: "file";
+  takesProcessing?: true;
 }
 
 export function pickFilters(kind: EditorMediaKind): PickFilters {
-  return kind === "file" ? { downloadable: true, delivery: "file" } : { kind };
+  if (kind === "file") return { downloadable: true, delivery: "file" };
+  return kind === "video" ? { kind, takesProcessing: true } : { kind };
 }

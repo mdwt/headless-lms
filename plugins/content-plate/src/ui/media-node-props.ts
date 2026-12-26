@@ -1,5 +1,6 @@
 import { KEYS, nanoid } from "platejs";
 
+import { linkProps } from "../asset-urls";
 import type { UploadedFile } from "../hooks/use-upload-file";
 
 export interface MediaNodeSize {
@@ -20,8 +21,7 @@ export function mediaNodeProps(
     name: mediaType === KEYS.file ? file.name : "",
     placeholderId: opts.placeholderId,
     type: mediaType,
-    url: file.url,
-    delivery: file.delivery,
+    ...linkProps(file),
     ...(file.id ? { assetId: file.id } : {}),
   };
 }

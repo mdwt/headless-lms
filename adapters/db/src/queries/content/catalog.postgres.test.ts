@@ -695,6 +695,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             contentType: "video/mp4",
             size: 5000,
             kind: "video",
+            status: "ready",
           },
           {
             assetId: files.slides,
@@ -705,6 +706,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             contentType: "application/pdf",
             size: 300,
             kind: "document",
+            status: "ready",
           },
         ],
       });
@@ -787,6 +789,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         contentType: "video/mp4",
         size: 5000,
         kind: "video",
+        status: "ready",
       });
     });
 
@@ -821,8 +824,8 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         const read = await reads.getActivity(lesson, admin);
 
         expect(activityDetailSchema.parse(read)).toEqual(read);
-        const video = { contentType: "video/mp4", size: 5000, kind: "video" };
-        expect(read.files.filter((file) => file.assetId !== videos.streamed)).toEqual([
+        const video = { contentType: "video/mp4", size: 5000, kind: "video", status: "ready" };
+        expect(read.files.filter((file) => file.seq >= 3)).toEqual([
           {
             assetId: videos.handout,
             seq: 3,
@@ -832,6 +835,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             contentType: "application/pdf",
             size: 300,
             kind: "document",
+            status: "ready",
           },
           {
             ...video,
@@ -885,7 +889,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
           [lessons.numbers, []],
           [lessons.verbs, []],
           [lessons.draft, []],
-          [lesson, [videos.streamed, videos.handout]],
+          [lesson, Object.values(videos)],
         ]);
         expect(entries).toEqual([logged]);
 
@@ -900,11 +904,74 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       }
     });
 
-    it("a processing or failed video leaves the activity's files", async () => {
-      expect((await filesOf()).map((file) => file.assetId)).toEqual([
-        videos.streamed,
-        videos.handout,
-      ]);
+    it.each([
+      ["processing", videos.encoding, 1, "lesson-2.mp4"],
+      ["failed", videos.failed, 2, "lesson-3.mp4"],
+    ])(
+      "a %s video is listed with its status, and its host signs no link",
+      async (status, id, seq, filename) => {
+        const video = vi.fn(links.video);
+        const reads = new DrizzleContentQueries(drizzle(pool), {
+          roles: orgRoleSet(),
+          fileUrls,
+          links: { ...links, video },
+          categoryLists,
+          logger: noopLogger,
+        });
+
+        const read = await reads.getActivity(lesson, admin);
+
+        expect(activityDetailSchema.parse(read)).toEqual(read);
+        expect(read.files.find((file) => file.assetId === id)).toEqual({
+          assetId: id,
+          seq,
+          status,
+          url: null,
+          delivery: null,
+          filename,
+          contentType: "video/mp4",
+          size: 5000,
+          kind: "video",
+        });
+        expect(video.mock.calls.map(([file]) => file.id)).toEqual([videos.streamed]);
+      },
+    );
+
+    it("a processing video gets its link once it is ready, with no write to the activity", async () => {
+      const status = (value: string) =>
+        pool.query("update assets set status = $3 where org_id = $1 and id = $2", [
+          org,
+          videos.encoding,
+          value,
+        ]);
+      await status("ready");
+      try {
+        expect((await filesOf())[1]).toMatchObject({
+          assetId: videos.encoding,
+          status: "ready",
+          url: `https://cloudflare.test/${videos.encoding}/${org}/${videos.encoding}.m3u8?as=lesson-2.mp4`,
+          delivery: "hls",
+        });
+      } finally {
+        await status("processing");
+      }
+    });
+
+    it("a file that has not arrived is left out", async () => {
+      const pending = genId("asset");
+      await asset(pending, "lesson-7.mp4", "video/mp4", 5000, "pending", "cloudflare");
+      await pool.query(
+        "insert into activity_assets (org_id, id, activity_id, asset_id, seq) values ($1, $2, $3, $4, 9)",
+        [org, genId("activityAsset"), lesson, pending],
+      );
+      try {
+        expect((await filesOf()).map((file) => file.assetId)).toEqual(Object.values(videos));
+      } finally {
+        await pool.query("delete from activity_assets where org_id = $1 and asset_id = $2", [
+          org,
+          pending,
+        ]);
+      }
     });
   });
 

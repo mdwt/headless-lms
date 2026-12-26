@@ -54,6 +54,32 @@ describe("withAssetUrls", () => {
     });
   });
 
+  it.each(["processing", "failed"] as const)(
+    "marks a %s video, which has no link yet",
+    (status) => {
+      const [node] = withAssetUrls([{ type: "video", assetId: "asset_1", children: [] }], {
+        asset_1: { status, url: null, delivery: null, percent: 40, reason: "bad input" },
+      });
+
+      expect(node).toEqual({ type: "video", assetId: "asset_1", status, children: [] });
+    },
+  );
+
+  it("drops an old status once the asset is ready", () => {
+    const [node] = withAssetUrls(
+      [{ type: "video", assetId: "asset_1", status: "processing", children: [] }],
+      { asset_1: { status: "ready", url: "https://play.test/m.m3u8", delivery: "hls" } },
+    );
+
+    expect(node).toEqual({
+      type: "video",
+      assetId: "asset_1",
+      url: "https://play.test/m.m3u8",
+      delivery: "hls",
+      children: [],
+    });
+  });
+
   it("strips both from a node whose asset has no link", () => {
     const [node] = withAssetUrls(
       [{ type: "video", assetId: "asset_1", url: "https://x", delivery: "hls", children: [] }],
@@ -93,6 +119,12 @@ describe("withoutAssetUrls", () => {
       { type: "toggle", children: [{ type: "file", assetId: "ast_file", children: [] }] },
       { type: "video", url: "https://youtube.com/watch?v=1", children: [{ text: "" }] },
     ]);
+  });
+
+  it("keeps the asset id of a processing video and not its status", () => {
+    expect(
+      withoutAssetUrls([{ type: "video", assetId: "asset_1", status: "processing", children: [] }]),
+    ).toEqual([{ type: "video", assetId: "asset_1", children: [] }]);
   });
 
   it("withoutAssetUrls strips the url and the delivery", () => {
