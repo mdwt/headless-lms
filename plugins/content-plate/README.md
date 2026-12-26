@@ -28,6 +28,7 @@ src/
   validate.ts       # shallow node-array check
   asset-ids.ts      # contract assetIds — host asset ids the content shows
   asset-urls.ts     # applies the host's assetUrls (url, delivery) to asset nodes
+  toggle-groups.ts  # wraps a toggle and its indented blocks for the renderer
   editor/
     editor-kit.tsx        # assembled interactive plugin kit
     editor-base-kit.tsx   # assembled static (server) kit

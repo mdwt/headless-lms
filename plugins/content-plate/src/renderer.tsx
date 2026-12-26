@@ -9,6 +9,7 @@ import type { AssetUrls } from "@headless-lms/editor";
 
 import { withAssetUrls } from "./asset-urls";
 import { BaseEditorKit } from "./editor/editor-base-kit";
+import { withToggleGroups } from "./toggle-groups";
 import { EditorStatic } from "./ui/editor-static";
 import { isNodeList } from "./validate";
 import { withoutComboboxInputs } from "./combobox-inputs";
@@ -17,7 +18,7 @@ export function Renderer({ config, assetUrls }: { config: unknown; assetUrls: As
   const editor = createSlateEditor({
     plugins: BaseEditorKit,
     value: isNodeList(config)
-      ? withAssetUrls(withoutComboboxInputs(config as Value), assetUrls)
+      ? withToggleGroups(withAssetUrls(withoutComboboxInputs(config as Value), assetUrls))
       : [],
   });
 
