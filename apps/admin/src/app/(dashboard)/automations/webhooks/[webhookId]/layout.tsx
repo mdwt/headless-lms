@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
-import { notFound } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/server-permissions";
+import { foundById } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { ApiError } from "@/lib/api/http";
-import type { Webhook } from "@/lib/api/types";
 
 import { WebhookHeader } from "./_components/webhook-header";
 
@@ -19,15 +17,7 @@ export default async function WebhookLayout({
 
   await requirePermission("automations:read");
 
-  const webhookPromise = serverApi.getWebhook(webhookId);
-
-  let webhook: Webhook;
-  try {
-    webhook = await webhookPromise;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) notFound();
-    throw err;
-  }
+  const webhook = await foundById(serverApi.getWebhook(webhookId));
 
   return (
     <div className="flex flex-col gap-8">

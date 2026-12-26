@@ -1,4 +1,4 @@
-import { found } from "@/lib/api/found";
+import { foundById } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { parseListParams } from "@/lib/table/parse-list-params";
@@ -26,15 +26,14 @@ export default async function StudentDetailPage({
   const { permissions } = await requirePermission("people:read");
   const canSeeAccess = permissions.has("access:read");
 
-  const [student, entitlements, progress] = await found(
-    Promise.all([
-      serverApi.getPerson(studentId),
-      canSeeAccess
-        ? serverApi.studentEntitlements(studentId, listParams)
-        : Promise.resolve({ rows: [], total: 0, page: 1, pageSize: listParams.pageSize }),
-      serverApi.personProgress(studentId),
-    ]),
+  const entitlementsPromise = canSeeAccess
+    ? serverApi.studentEntitlements(studentId, listParams)
+    : Promise.resolve({ rows: [], total: 0, page: 1, pageSize: listParams.pageSize });
+  entitlementsPromise.catch(() => {});
+  const [student, progress] = await foundById(
+    Promise.all([serverApi.getPerson(studentId), serverApi.personProgress(studentId)]),
   );
+  const entitlements = await entitlementsPromise;
 
   return (
     <StudentDetailView

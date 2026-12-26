@@ -2,11 +2,15 @@ import { notFound } from "next/navigation";
 
 import { ApiError } from "./http";
 
-export async function found<T>(read: Promise<T>): Promise<T> {
+export function isUnknownId(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || err.status === 400);
+}
+
+export async function foundById<T>(read: Promise<T>): Promise<T> {
   try {
     return await read;
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) notFound();
+    if (isUnknownId(err)) notFound();
     throw err;
   }
 }
