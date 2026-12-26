@@ -55,6 +55,19 @@ export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessa
     spaceId: string | null,
   ): Promise<string[]>;
   courseMembers(orgId: string, courseId: string): Promise<string[]>;
+  contentHolders(orgId: string, contentId: string): Promise<string[]>;
+  publishedAmong(orgId: string, contentIds: string[]): Promise<string[]>;
+  openSpaceNamesAmong(
+    orgId: string,
+    communityId: string,
+    orgUserIds: string[],
+  ): Promise<Record<string, string[]>>;
+  toldOfAccess(
+    orgId: string,
+    contentId: string,
+    orgUserIds: string[],
+    unpublishedAt: Date | null,
+  ): Promise<string[]>;
   event(orgId: string, eventId: string): Promise<Event | null>;
   eventAttendees(orgId: string, eventId: string): Promise<string[]>;
   contentLostBy(
@@ -80,6 +93,7 @@ export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessa
       postId: string;
       spaceId: string;
       title: string;
+      authorId: string | null;
       authorName: string;
       spaceName: string;
       commentCount: number;
@@ -183,6 +197,7 @@ export interface AutomationsRepository {
     rows: NewNotification[],
     deliveries: NewDelivery[],
   ): Promise<void>;
+  usersNotified(orgId: string, filter: NotifiedFilter): Promise<string[]>;
   pendingDeliveriesForEvent(orgId: string, sourceEventId: string): Promise<{ id: string }[]>;
   findDelivery(
     orgId: string,
@@ -202,6 +217,13 @@ export interface AutomationsRepository {
     about: NotificationsAbout,
     at: Date,
   ): Promise<number>;
+}
+
+export interface NotifiedFilter {
+  userIds: string[];
+  types: string[];
+  subjectIds: string[];
+  before?: Date;
 }
 
 export interface NotificationsAbout {

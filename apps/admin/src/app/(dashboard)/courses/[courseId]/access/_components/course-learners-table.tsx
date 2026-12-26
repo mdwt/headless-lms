@@ -120,6 +120,7 @@ function StatusTabs({ state, counts }: { state: DataTableState; counts: LearnerC
 
 function CourseLearnersTableInner({
   courseId,
+  draft,
   rows,
   total,
   counts,
@@ -127,6 +128,7 @@ function CourseLearnersTableInner({
   canGrant,
 }: {
   courseId: string;
+  draft: boolean;
   rows: CourseLearner[];
   total: number;
   counts: LearnerCounts;
@@ -144,7 +146,12 @@ function CourseLearnersTableInner({
           Everyone granted this course, on its own or in a bundle, and how far they are.
         </p>
         {canGrant && (
-          <GrantAccessButton contentId={courseId} contentNoun="course" variant="secondary" />
+          <GrantAccessButton
+            contentId={courseId}
+            contentNoun="course"
+            draft={draft}
+            variant="secondary"
+          />
         )}
       </div>
       <StatusTabs state={table} counts={counts} />
@@ -168,6 +175,7 @@ function CourseLearnersTableInner({
 
 export function CourseLearnersTable(props: {
   courseId: string;
+  draft: boolean;
   rows: CourseLearner[];
   total: number;
   counts: LearnerCounts;

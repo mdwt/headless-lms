@@ -4,6 +4,7 @@ import {
   activityAssetUrls,
   activityPublished,
   contentTypeOf,
+  draftGrantNotice,
   grantTargetOf,
   grantTargetValue,
 } from "./compose";
@@ -25,6 +26,17 @@ describe("activityPublished", () => {
     expect(activityPublished({})).toBe(true);
     expect(activityPublished({ published: true })).toBe(true);
     expect(activityPublished({ published: false })).toBe(false);
+  });
+});
+
+describe("draftGrantNotice", () => {
+  it("says a person is told at publishing, except for an event, which tells them at once", () => {
+    expect(draftGrantNotice("course")).toBe(
+      "This course is a draft. The person will be told when it is published.",
+    );
+    expect(draftGrantNotice("event")).toBe(
+      "This event is a draft. The person can open it once it is published.",
+    );
   });
 });
 

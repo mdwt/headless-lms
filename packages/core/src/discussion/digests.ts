@@ -55,6 +55,17 @@ function instantOf(timeZone: string, year: number, month: number, day: number, h
   return new Date(wall - offsetAt(guess, timeZone));
 }
 
+function slotBefore(schedule: DigestSchedule, slot: Date): Date {
+  const day = wallTimeIn(slot, schedule.timeZone);
+  const back = schedule.cadence === 'weekly' ? 7 : 1;
+  return instantOf(schedule.timeZone, day.year, day.month, day.day - back, schedule.hour);
+}
+
+function windowStart(schedule: DigestSchedule, dueAt: Date, previous: Date | null): Date {
+  const before = slotBefore(schedule, dueAt);
+  return previous !== null && previous.getTime() > before.getTime() ? previous : before;
+}
+
 export function latestDueAt(schedule: DigestSchedule, now: Date): Date {
   const today = wallTimeIn(now, schedule.timeZone);
   const weekday = new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay();
@@ -105,17 +116,17 @@ export class DigestServiceImpl implements DigestService {
       if (previous !== null && dueAt.getTime() <= previous.getTime()) {
         continue;
       }
-      const emits = previous !== null && now.getTime() - dueAt.getTime() <= HOUR_MS;
+      const emits = now.getTime() - dueAt.getTime() <= HOUR_MS;
       try {
         const advanced = await this.uow.run(async ({ discussion, outbox }) => {
           if (!(await discussion.advanceDigestRun(orgId, communityId, dueAt))) {
             return false;
           }
-          if (emits && previous !== null) {
+          if (emits) {
             await outbox.append([
               discussionEvents.digestDue.make({
                 orgId,
-                data: { communityId, from: previous, to: dueAt },
+                data: { communityId, from: windowStart(digest, dueAt, previous), to: dueAt },
               }),
             ]);
           }

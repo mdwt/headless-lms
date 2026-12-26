@@ -251,6 +251,36 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     await expect(repo.claimDelivery(org, delivery.id)).resolves.toBe(false);
   });
 
+  it("answers which users have a notification of a type about a subject, before a time", async () => {
+    const subject = { type: "course" as const, id: genId("course") };
+    const told = (over: Partial<NewNotification>) =>
+      notification({ type: "access.granted", subject, inApp: false, ...over });
+    await repo.insertNotifications(
+      org,
+      [
+        told({ userId: sarah.user, createdAt: new Date("2026-11-01T00:00:00Z") }),
+        told({ userId: james.user, createdAt: new Date("2026-11-03T00:00:00Z") }),
+      ],
+      [],
+    );
+    const filter = {
+      userIds: [sarah.user, james.user],
+      types: ["access.granted", "community.welcome"],
+      subjectIds: [subject.id],
+    };
+
+    expect((await repo.usersNotified(org, filter)).sort()).toEqual([...filter.userIds].sort());
+    await expect(
+      repo.usersNotified(org, { ...filter, before: new Date("2026-11-02T00:00:00Z") }),
+    ).resolves.toEqual([sarah.user]);
+    await expect(repo.usersNotified(org, { ...filter, userIds: [james.user] })).resolves.toEqual([
+      james.user,
+    ]);
+    await expect(repo.usersNotified(org, { ...filter, types: ["mention"] })).resolves.toEqual([]);
+    await expect(repo.usersNotified(org, { ...filter, subjectIds: [] })).resolves.toEqual([]);
+    await expect(repo.usersNotified(other, filter)).resolves.toEqual([]);
+  });
+
   it("marks only the person's in-app notifications read, keeping the first read time", async () => {
     const own = [
       notification({ userId: james.user, createdAt: new Date("2026-11-01T00:00:00Z") }),

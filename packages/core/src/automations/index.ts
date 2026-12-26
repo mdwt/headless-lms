@@ -74,6 +74,7 @@ export type {
   NewDelivery,
   NewNotification,
   NotificationsAbout,
+  NotifiedFilter,
   ChatDebounce,
   NotificationCategories,
   NotificationReads,

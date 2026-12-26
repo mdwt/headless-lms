@@ -59,6 +59,7 @@ export interface ContentService
     orgId: string,
     query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
   ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
+  publishedAmong(orgId: string, contentIds: string[]): Promise<string[]>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   assetUses(orgId: string, assetId: string): Promise<AssetUse[]>;
@@ -229,6 +230,9 @@ export interface ContentRepository {
     orgId: string,
     query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
   ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
+  publishedAmong(orgId: string, contentIds: string[]): Promise<string[]>;
+  markUnpublished(orgId: string, contentId: string): Promise<void>;
+  unpublishedAt(orgId: string, contentId: string): Promise<Date | null>;
   findSettings(orgId: string, scopeId: string): Promise<Record<string, unknown> | null>;
   patchSettings(
     orgId: string,

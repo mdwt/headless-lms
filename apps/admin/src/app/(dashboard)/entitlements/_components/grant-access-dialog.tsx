@@ -12,7 +12,7 @@ import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
-import { grantTargetOf, grantTargetValue } from "@/lib/api/compose";
+import { draftGrantNotice, grantTargetOf, grantTargetValue } from "@/lib/api/compose";
 import {
   Select,
   SelectContent,
@@ -99,8 +99,11 @@ export function GrantAccessDialog({
           label: c.title,
           description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
           group: GROUP_LABEL[c.type],
+          notice: c.draft ? draftGrantNotice(c.type) : undefined,
         }));
   }, open);
+  const contentId = useWatch({ control, name: "contentId" });
+  const draftNotice = targets.optionFor(contentId)?.notice;
 
   const onSubmit = handleSubmit((values) => {
     const input = {
@@ -132,7 +135,11 @@ export function GrantAccessDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Grant access"
-      description="Grant a student access to a course, download, community, event or bundle manually. They'll get immediate access."
+      description={
+        draftNotice
+          ? "Grant a student access to a course, download, community, event or bundle manually."
+          : "Grant a student access to a course, download, community, event or bundle manually. They'll get immediate access."
+      }
       formId={FORM_ID}
       submitLabel="Grant access"
       pending={pending}
@@ -163,7 +170,13 @@ export function GrantAccessDialog({
           control={control}
           name="contentId"
           render={({ field }) => (
-            <Field id="contentId" label="Content" required error={errors.contentId?.message}>
+            <Field
+              id="contentId"
+              label="Content"
+              required
+              error={errors.contentId?.message}
+              hint={draftNotice}
+            >
               <Combobox
                 id="contentId"
                 value={field.value}

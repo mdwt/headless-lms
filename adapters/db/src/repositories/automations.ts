@@ -16,6 +16,7 @@ import type {
   NewDelivery,
   NewNotification,
   NotificationsAbout,
+  NotifiedFilter,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
 import type {
@@ -235,6 +236,10 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     deliveries: NewDelivery[],
   ): Promise<void> {
     return notificationQueries.insertNotifications(this.db, orgId, rows, deliveries);
+  }
+
+  usersNotified(orgId: string, filter: NotifiedFilter): Promise<string[]> {
+    return notificationQueries.usersNotified(this.db, orgId, filter);
   }
 
   pendingDeliveriesForEvent(orgId: string, sourceEventId: string): Promise<{ id: string }[]> {

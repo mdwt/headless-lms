@@ -30,6 +30,12 @@ export function contentTypeOf(contentId: string): ContentType | null {
   return CONTENT_TYPE_BY_PREFIX[prefix] ?? null;
 }
 
+export function draftGrantNotice(noun: string): string {
+  return noun === "event"
+    ? "This event is a draft. The person can open it once it is published."
+    : `This ${noun} is a draft. The person will be told when it is published.`;
+}
+
 export function grantTargetValue(target: { id: string; type: ContentType | "bundle" }): string {
   return `${target.type}:${target.id}`;
 }

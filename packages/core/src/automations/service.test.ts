@@ -165,6 +165,7 @@ function fakeRepo(over?: Partial<AutomationsRepository>): AutomationsRepository 
     }),
     recentRecipients: vi.fn().mockResolvedValue([]),
     insertNotifications: vi.fn().mockResolvedValue(undefined),
+    usersNotified: vi.fn().mockResolvedValue([]),
     pendingDeliveriesForEvent: vi.fn().mockResolvedValue([]),
     findDelivery: vi.fn().mockResolvedValue(null),
     claimDelivery: vi.fn().mockResolvedValue(true),

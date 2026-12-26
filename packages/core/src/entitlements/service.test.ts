@@ -131,6 +131,7 @@ function fakeRepo(
   return {
     insert: vi.fn().mockResolvedValue(SAMPLE),
     lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE),
+    setExpiry: vi.fn().mockResolvedValue(SAMPLE),
     revoke: vi.fn().mockResolvedValue(SAMPLE),
     listGrantTargets: vi.fn(listGrantTargets),
     holdsAnyGrant: vi.fn().mockResolvedValue(false),
@@ -259,15 +260,13 @@ describe('EntitlementsService', () => {
   it('emits entitlement.updated when an active grant gets another expiry', async () => {
     const expiresAt = new Date('2099-01-01T00:00:00Z');
     const renewed = { ...SAMPLE, expiresAt };
-    const { svc, repo, appended } = build(fakeRepo({ insert: vi.fn().mockResolvedValue(renewed) }));
+    const { svc, repo, appended } = build(
+      fakeRepo({ setExpiry: vi.fn().mockResolvedValue(renewed) }),
+    );
     const result = await svc.grant({ orgUserId: 's1', contentId: 'c1', expiresAt }, admin);
     expect(result).toBe(renewed);
-    expect(repo.insert).toHaveBeenCalledWith('org-1', {
-      orgUserId: 's1',
-      contentId: 'c1',
-      expiresAt,
-      source: 'manual',
-    });
+    expect(repo.setExpiry).toHaveBeenCalledWith('org-1', SAMPLE.id, expiresAt);
+    expect(repo.insert).not.toHaveBeenCalled();
     expect(appended.map((event) => [event.type, event.data])).toEqual([
       ['entitlement.updated', renewed],
     ]);

@@ -410,6 +410,8 @@ describe("ReactEmailTemplateRenderer", () => {
     expect(content.text).toContain("Welcome, everyone");
     expect(content.text).toContain("Sam in Announcements · 1 comment");
     expect(content.text).toContain("Ana in Speaking partners · 3 comments");
+    expect(content.text).toContain("The latest posts from other members.");
+    expect(content.text).not.toContain("haven't seen");
   });
 
   it("names every community a membership ended in, and links one to its page", async () => {

@@ -125,6 +125,22 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     expect((refused?.reason as ConflictError).code).toBe("full");
   });
 
+  it("keeps when and how access was given when only its end date changes", async () => {
+    const repo = new DrizzleEntitlementsRepository(drizzle(pool));
+    const key = { orgUserId: emma, contentId: await publishedEvent(1) };
+    const given = await repo.insert(org, { ...key, expiresAt: null, source: "automation" });
+    const expiresAt = new Date("2099-01-01T00:00:00Z");
+
+    const changed = await repo.setExpiry(org, given.id, expiresAt);
+    expect(changed).toEqual({ ...given, expiresAt, updatedAt: expect.any(Date) });
+
+    await repo.revoke(org, given.id);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const again = await repo.insert(org, { ...key, expiresAt: null, source: "manual" });
+    expect(again).toMatchObject({ id: given.id, source: "manual", status: "active" });
+    expect(again.grantedAt.getTime()).toBeGreaterThan(given.grantedAt.getTime());
+  });
+
   it("answers not found for a person who is not in the org", async () => {
     const eventId = await publishedEvent(5);
     await expect(

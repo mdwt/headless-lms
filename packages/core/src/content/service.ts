@@ -192,6 +192,27 @@ export class ContentService
     }
   }
 
+  private async statusChange(
+    content: ContentRepository,
+    actor: Actor,
+    id: string,
+    previous: 'draft' | 'published' | undefined,
+    next: 'draft' | 'published',
+  ): Promise<EventMetadata> {
+    const metadata: EventMetadata = {
+      ...actorMetadata(actor),
+      ...(previous ? { previousStatus: previous } : {}),
+    };
+    if (previous === 'published' && next === 'draft') {
+      await content.markUnpublished(actor.orgId, id);
+    }
+    if (previous === 'draft' && next === 'published') {
+      const unpublishedAt = await content.unpublishedAt(actor.orgId, id);
+      return unpublishedAt ? { ...metadata, unpublishedAt: unpublishedAt.toISOString() } : metadata;
+    }
+    return metadata;
+  }
+
   private syncThumbnail(item: WithThumbnail): Promise<void> {
     return this.files.syncPublicImages(
       item.orgId,
@@ -340,6 +361,10 @@ export class ContentService
     return this.repo.listContentTitles(orgId, query);
   }
 
+  async publishedAmong(orgId: string, contentIds: string[]): Promise<string[]> {
+    return contentIds.length > 0 ? this.repo.publishedAmong(orgId, contentIds) : [];
+  }
+
   async findBundleItems(
     orgId: string,
     query: { bundleIds?: string[]; contentIds?: string[] },
@@ -390,6 +415,7 @@ export class ContentService
     );
     const { settings, ...fields } = patch;
     const course = await this.uow.run(async ({ content, outbox }) => {
+      const previous = fields.status === undefined ? null : await content.findCourseById(orgId, id);
       const updated = await content.updateCourse(orgId, id, fields);
       if (!updated) {
         this.logger.warn('course update rejected — not found', { orgId, courseId: id });
@@ -398,7 +424,16 @@ export class ContentService
       const course: Course = settings
         ? { ...updated, settings: await content.patchCourseSettings(orgId, id, settings) }
         : updated;
-      await outbox.append([contentEvents.courseUpdated.make({ orgId, data: course })]);
+      await outbox.append([
+        contentEvents.courseUpdated.make({
+          orgId,
+          data: course,
+          metadata:
+            fields.status === undefined
+              ? undefined
+              : await this.statusChange(content, actor, id, previous?.status, course.status),
+        }),
+      ]);
       return course;
     });
     this.logger.info('course updated', {
@@ -779,12 +814,22 @@ export class ContentService
       'image',
     );
     const download = await this.uow.run(async ({ content, outbox }) => {
+      const previous = patch.status === undefined ? null : await content.getDownload(orgId, id);
       const updated = await content.updateDownload(orgId, id, patch);
       if (!updated) {
         this.logger.warn('download update rejected — not found', { orgId, downloadId: id });
         throw new NotFoundError('Download', id);
       }
-      await outbox.append([contentEvents.downloadUpdated.make({ orgId, data: updated })]);
+      await outbox.append([
+        contentEvents.downloadUpdated.make({
+          orgId,
+          data: updated,
+          metadata:
+            patch.status === undefined
+              ? undefined
+              : await this.statusChange(content, actor, id, previous?.status, updated.status),
+        }),
+      ]);
       return updated;
     });
     this.logger.info('download updated', {
@@ -1412,6 +1457,8 @@ export class ContentService
     );
     const { settings, ...fields } = patch;
     const community = await this.uow.run(async ({ content, outbox }) => {
+      const previous =
+        fields.status === undefined ? null : await content.findCommunityById(orgId, id);
       const changed = await content.updateCommunity(orgId, id, fields);
       const updated =
         changed && settings ? await content.patchCommunitySettings(orgId, id, settings) : changed;
@@ -1427,7 +1474,10 @@ export class ContentService
         contentEvents.communityUpdated.make({
           orgId,
           data: updated,
-          metadata: actorMetadata(actor),
+          metadata:
+            fields.status === undefined
+              ? actorMetadata(actor)
+              : await this.statusChange(content, actor, id, previous?.status, updated.status),
         }),
       ]);
       return updated;

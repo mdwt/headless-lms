@@ -10,10 +10,12 @@ import { GrantAccessDialog } from "./grant-access-dialog";
 export function GrantAccessButton({
   contentId,
   contentNoun,
+  draft,
   variant = "primary",
 }: {
   contentId: string;
   contentNoun: string;
+  draft: boolean;
   variant?: "primary" | "secondary";
 }) {
   const [open, setOpen] = useState(false);
@@ -28,6 +30,7 @@ export function GrantAccessButton({
         onOpenChange={setOpen}
         contentId={contentId}
         contentNoun={contentNoun}
+        draft={draft}
       />
     </>
   );

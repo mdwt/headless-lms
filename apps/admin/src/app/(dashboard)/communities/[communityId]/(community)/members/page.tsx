@@ -22,10 +22,12 @@ export default async function CommunityMembersTab({
   const page = showsEmail
     ? await serverApi.communityMemberContacts(communityId, listParams)
     : await serverApi.communityMembers(communityId, listParams);
+  const draft = canGrant && (await serverApi.getCommunity(communityId)).status === "draft";
 
   return (
     <CommunityMembersTable
       communityId={communityId}
+      draft={draft}
       rows={page.rows}
       total={page.total}
       params={listParams}
