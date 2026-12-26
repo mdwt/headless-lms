@@ -1,117 +1,68 @@
 ---
-title: Choose a video host
-metaTitle: Video hosting for a self-hosted LMS
-description: What a video host does for your course videos, the five places Headless LMS can keep them, and how to pick the one that suits your school.
+title: Video hosting
+metaTitle: Video hosting for Headless LMS
+description: The five video hosts Headless LMS supports, compared on encoding, uploads, limits and downloads, and the behaviour that all of them share.
 ---
 
-Most courses are built around video, and video files are large. When an author uploads a lesson, that file has to be kept somewhere, and every student who opens the lesson has to get it onto their screen. If all you keep is the file the author uploaded, every student receives that same file at its full size. On a fast connection that works well. On a phone or a slow line it means waiting, stalling, or giving up.
+A video host stores an installation's library videos and serves them for playback. Headless LMS has five. The storage host keeps each video as a file in your [file storage](/docs/self-hosting/media/files) and is active until you configure another one. Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert encode each video into adaptive HLS.
 
-A video host is a service that takes this off your hands. It receives the upload, encodes it into several versions at different picture qualities, and streams it, so each student's player picks the quality their connection can carry and switches as the connection changes. Some hosts also let a large upload carry on after a dropped connection instead of starting over.
+## Hosts
 
-You don't need one to get going. With nothing set up, Headless LMS keeps videos in the [file storage](/docs/self-hosting/media/files) you already chose, and they play as the file that was uploaded. You can add a video host later, and the videos you already have keep playing from where they are.
+| Host                                                 | `VIDEO_HOST`   | Playback                   | Upload                       |
+| ---------------------------------------------------- | -------------- | -------------------------- | ---------------------------- |
+| [Storage host](/docs/video-hosting/storage)          | `storage`      | The uploaded file          | One PUT, not resumable       |
+| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | `cloudflare`   | Adaptive HLS               | tus, resumable               |
+| [Mux](/docs/video-hosting/mux)                       | `mux`          | Adaptive HLS               | Chunked PUT, resumable       |
+| [Bunny Stream](/docs/video-hosting/bunny)            | `bunny`        | Adaptive HLS               | tus, resumable               |
+| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | `mediaconvert` | Adaptive HLS on CloudFront | One PUT to S3, not resumable |
 
-This page describes the five options, compares them on the points that usually decide it, and answers the questions people ask first. Each option has its own setup page, and [Compare video costs](/docs/video-hosting/pricing) works out what each one would cost for a school of your size.
+| Host              | Upload limits    | Download | Provider usage figures          |
+| ----------------- | ---------------- | -------- | ------------------------------- |
+| Storage host      | 5 GiB on S3      | Yes      | None                            |
+| Cloudflare Stream | 30 GB, 4 hours   | No       | Delivered and stored seconds    |
+| Mux               | 12 hours         | No       | Delivered seconds               |
+| Bunny Stream      | 230 GB, 72 hours | No       | Delivered seconds, stored bytes |
+| AWS MediaConvert  | 5 GiB            | Yes      | None                            |
 
-## How to choose
+A resumable upload continues from the bytes the provider already holds, while the page that started it stays open. A Mux upload restarts from the first byte in [one case](/docs/video-hosting/mux#limits). An upload that is not resumable restarts from the first byte after a dropped connection. [Video uploads](/docs/video-hosting/uploads) describes retries and offline behaviour.
 
-Start with your students. If many of them watch on phones or on slow or changing connections, you want a host that encodes, which is every option except your own file storage. If your videos are short and your students are mostly on good connections, file storage may be all you need for now.
+The limits of [Cloudflare Stream](https://developers.cloudflare.com/stream/faq/), [Mux](https://www.mux.com/docs/guides/minimize-processing-time) and [Bunny Stream](https://bunny.net/docs/stream/video-specification) are the ones in each provider's documentation. Cloudflare's 30 GB is its default, and the 4 hours is the default of `CLOUDFLARE_STREAM_MAX_DURATION_SECONDS`. Mux documents no maximum file size. On the storage host, a store other than S3 has its own limit.
 
-Then think about your authors. A long recording can be several gigabytes, and on some hosts an upload that loses its connection starts again from the beginning. Cloudflare Stream and Bunny Stream carry on from where the upload stopped, and Mux usually does too, which matters when files are large or the author's connection is unreliable.
+AWS MediaConvert encodes with a built-in ladder or with your own job template. It keeps the uploaded original in the bucket, which is why its videos can be downloaded.
 
-If you want people to be able to save a video, check the download column in the comparison below. Hosts that only stream have no file to hand out, though an author can always upload a second copy that is meant for saving.
+Provider usage figures are what the provider counts per organization. Headless LMS counts each organization's videos, their total duration and their total size itself on every host. [Video usage and watch time](/docs/video-hosting/usage) describes both.
 
-Where the rest of your installation runs can settle it too. If you're already on Amazon's cloud or on Cloudflare, the guides for [AWS](/docs/self-hosting/aws) and [Cloudflare](/docs/self-hosting/cloudflare) set up files and videos together. And if you use the admin app from the repository as it comes, it uploads to your own file storage, Cloudflare Stream and AWS MediaConvert without changes, while Mux and Bunny Stream need one package in it replaced.
+## Choose a host
 
-Cost often decides between the hosts that are left. They charge in different ways, so the cheapest one depends on how much video you keep and how much your students watch. The [cost comparison](/docs/video-hosting/pricing) has a calculator for that.
+The storage host needs no account and no configuration. Every viewer receives the uploaded file at its original bitrate, so it fits short videos and viewers on good connections.
 
-## The five options
+The four providers encode several renditions, and the player switches between them as the connection changes. They differ in these points:
 
-### Your own file storage
+- **Large uploads.** Cloudflare Stream, Mux and Bunny Stream resume an interrupted upload. The storage host and AWS MediaConvert take one PUT of at most 5 GiB.
+- **Downloads.** Only the storage host and AWS MediaConvert keep a file that can be downloaded.
+- **Infrastructure.** AWS MediaConvert keeps everything in your AWS account and requires the [Amazon S3 storage adapter](/docs/adapters/storage/s3). It doesn't work with MinIO. The [AWS](/docs/self-hosting/aws) and [Cloudflare](/docs/self-hosting/cloudflare) guides set up file storage and video together.
+- **Cost.** The providers bill on different units. [Video hosting pricing](/docs/video-hosting/pricing) has a calculator and the published prices.
 
-Videos stay as files in the storage your installation already uses, such as Amazon S3, Cloudflare R2 or MinIO. There's no extra account and nothing to set up. Each video plays as the file that was uploaded, at its one quality, and people can download it. Read more on [Your own file storage](/docs/video-hosting/storage).
+The admin app in the repository uploads videos to Cloudflare Stream, and with a single PUT to the storage host and AWS MediaConvert. It does not upload to Mux or Bunny Stream.
 
-### Cloudflare Stream
+## Active host
 
-Cloudflare's video service takes the upload straight from the author's browser, encodes it and streams it. Uploads resume after an interruption, and Cloudflare charges by the minute of video you keep and the minute your students watch. The admin app in the repository is built for it. Set it up on the [Cloudflare Stream](/docs/video-hosting/cloudflare) page.
+The active host is the one that new videos go to. The API in the repository sets it per installation with the `VIDEO_HOST` environment variable, and an organization can't choose its own.
 
-### Mux
+```bash title=".env"
+VIDEO_HOST=cloudflare
+```
 
-Mux encodes and streams each video, and takes videos of up to 12 hours. Uploads usually resume after an interruption. Mux charges by the minute, and its published prices include a monthly allowance of delivered minutes before delivery is charged, which the [cost comparison](/docs/video-hosting/pricing) takes into account. Set it up on the [Mux](/docs/video-hosting/mux) page.
+Each provider also needs its own variables, listed on its page. With `VIDEO_HOST` unset, the API uses the one provider that is configured, or the storage host when none is. [Change the video host](/docs/video-hosting/changing-provider#active-host) has the full rules and the cases in which the API exits at startup.
 
-### Bunny Stream
+A project made with `npm create headless-lms` doesn't read `VIDEO_HOST`. It passes the active host to `createContainer` in code, as each provider's page shows.
 
-Bunny Stream encodes and streams each video and charges for the gigabytes you keep and the gigabytes delivered. It takes files of up to 230 GB and videos of up to 72 hours, and uploads resume after an interruption. Set it up on the [Bunny Stream](/docs/video-hosting/bunny) page.
+## Behaviour on every host
 
-### AWS MediaConvert
-
-MediaConvert is Amazon's encoding service. It suits you if you want everything to stay inside your own AWS account: the uploaded file goes to your S3 bucket, MediaConvert encodes it into the same bucket, and Amazon CloudFront, its delivery network, streams the result. Because the original file stays in the bucket, people can download it. It needs Amazon S3 as your file storage, so it isn't an option on MinIO. Set it up on the [AWS MediaConvert](/docs/video-hosting/mediaconvert) page.
-
-## The hosts compared
-
-The table puts the five side by side. The columns mean this:
-
-- **Adapts quality** says whether the host encodes the video into several qualities, so playback can follow the student's connection.
-- **After a dropped connection** is what happens to an upload when the author's connection fails part-way.
-- **Limits** are the largest file and the longest video the host takes.
-- **Can people download it** says whether the host keeps a file that can be saved, which you need to add the video to a download or attach it to an event.
-- **Usage figures** are what the host itself counts for each organization, on top of what Headless LMS counts. You'd use them to see, or bill, how much each school on your installation consumes.
-
-| Host                                                 | Adapts quality                                        | After a dropped connection                                                                             | Limits                                                          | Can people download it     | Usage figures from the host        |
-| ---------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | -------------------------- | ---------------------------------- |
-| [Your own file storage](/docs/video-hosting/storage) | No. The uploaded file plays at its one quality        | The upload starts again from the first byte                                                            | 5 GiB on S3; another store has its own limit                    | Yes, the stored file       | None                               |
-| [Cloudflare Stream](/docs/video-hosting/cloudflare)  | Yes                                                   | The upload goes on from where it stopped                                                               | 30 GB by default, and four hours unless you set another maximum | No                         | Delivered and stored seconds       |
-| [Mux](/docs/video-hosting/mux)                       | Yes                                                   | The upload goes on from the last byte Mux reports, or [from the first](/docs/video-hosting/mux#limits) | 12 hours. Mux's documentation gives no figure for the size      | No                         | Delivered seconds                  |
-| [Bunny Stream](/docs/video-hosting/bunny)            | Yes                                                   | The upload goes on from where it stopped                                                               | 230 GB and 72 hours                                             | No                         | Delivered seconds and stored bytes |
-| [AWS MediaConvert](/docs/video-hosting/mediaconvert) | Yes, as its built-in ladder or your job template says | The upload starts again from the first byte                                                            | 5 GiB                                                           | Yes, the uploaded original | None                               |
-
-An upload to Cloudflare Stream, Mux or Bunny Stream goes on from where it stopped only while the page that started it stays open, because nothing is saved that a later visit could continue from. While the author's browser is offline the upload waits, and it carries on when the connection is back. [Upload videos](/docs/video-hosting/uploads#offline-is-a-pause) has the detail.
-
-The limits of [Cloudflare Stream](https://developers.cloudflare.com/stream/faq/), [Mux](https://www.mux.com/docs/guides/minimize-processing-time) and [Bunny Stream](https://bunny.net/docs/stream/video-specification) are the ones their own documentation gives.
-
-Whichever host you choose, Headless LMS counts each organization's videos, their total length and their total size itself. [Usage and watch time](/docs/video-hosting/usage) explains both sets of figures. What each host costs is on the [cost comparison](/docs/video-hosting/pricing) page.
-
-## Common questions
-
-### Do I need a video host?
-
-No. Without one, videos stay in your file storage and play as the file that was uploaded, at its one quality. A video host encodes each video and adapts the quality to the viewer's connection, so it's something you add when your students need that.
-
-### Can I use a host that isn't listed?
-
-Yes, if you or a developer write the code that connects it. Headless LMS talks to every host through the same small interface, and [Change video provider](/docs/video-hosting/changing-provider#writing-your-own-host) lists what a new host has to do.
-
-### How do I turn a host on?
-
-Through your installation's settings. You add the settings the host's page lists, and one setting that names the host new videos go to. Each host's page walks through it.
-
-### Who chooses the host?
-
-The installation does. Whoever runs it sets one host for new videos, and every organization on that installation uses it. An organization can't choose its own.
-
-### Can I change host later?
-
-Yes. New uploads go to the new host, and the videos you already have keep playing from the old one for as long as its settings stay in place. No video is moved. See [Change video provider](/docs/video-hosting/changing-provider).
-
-### Are videos private?
-
-Headless LMS gives a playback link only to someone who has access to the content, and the link is signed, which means it carries a code that makes it valid for a limited time. Until it expires, anyone who has the link can play the video. [Playback and downloads](/docs/video-hosting/playback) explains how long a link lasts.
-
-### Do uploads pass through my server?
-
-No. The author's browser sends the file straight to the video host, or to your file storage. The server only arranges the upload and hears the result, so a large video doesn't load it.
-
-### Can people download a video?
-
-They can when the host keeps a file: your own file storage and AWS MediaConvert do. Cloudflare Stream, Mux and Bunny Stream only stream. On those, an author who wants people to save a video uploads it for the download or event it belongs to, and that copy is kept in file storage. See [downloads](/docs/video-hosting/playback#downloads).
-
-## How video works
-
-These pages are for the people who build on or run an installation. They describe what happens to a video in more detail than you need to choose a host.
-
-| Page                                                           | What it covers                                                                          |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [Upload videos](/docs/video-hosting/uploads)                   | How a frontend uploads a video, and what to do when an upload fails                     |
-| [Processing and status](/docs/video-hosting/processing)        | How a video goes from uploaded to ready, and the events you can follow                  |
-| [Playback and downloads](/docs/video-hosting/playback)         | How a player gets a video, how long links last, and which videos can be saved           |
-| [Usage and watch time](/docs/video-hosting/usage)              | The daily usage figures for each organization, and the events for what students watch   |
-| [Change video provider](/docs/video-hosting/changing-provider) | Moving to another host, the rules for which host is active, and writing a host yourself |
+- **Uploads bypass the API.** The browser sends the file to the provider or to file storage. The API issues the upload ticket and records the result. See [Video uploads](/docs/video-hosting/uploads).
+- **Processing is tracked by the API.** A refresh job polls the provider, and a provider webhook shortens the wait. See [Video processing](/docs/video-hosting/processing).
+- **Status changes emit events.** [Webhooks](/docs/webhooks) can subscribe to the [asset events](/docs/video-hosting/processing#events), to a daily usage report per organization and to each member's watch time. See [Video usage and watch time](/docs/video-hosting/usage).
+- **Playback URLs are signed.** The API returns a playback URL only to a member with access to the content, and the URL expires after `DELIVERY_URL_EXPIRY`. Until then, anyone who has the URL can play the video. See [Video playback and downloads](/docs/video-hosting/playback).
+- **Some videos always go to the storage host.** A video registered with `asFile`, and a video uploaded for a download or an event, is stored as a file whatever the active host is. On a host without downloads, upload the video for the download or event it belongs to. See [downloads](/docs/video-hosting/playback#downloads).
+- **Changing host moves nothing.** New uploads go to the new host, and existing videos keep playing from the old one while its variables stay set. See [Change the video host](/docs/video-hosting/changing-provider).
+- **Other providers need an adapter.** A host is an implementation of the `VideoHost` port. See [Custom video hosts](/docs/video-hosting/changing-provider#custom-video-hosts).

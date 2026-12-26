@@ -1,68 +1,61 @@
 ---
 title: Plate editor
-metaTitle: Plate editor, the lesson editor in Headless LMS
-description: What your team can put in a lesson with the editor that comes with Headless LMS, and how it handles the images, videos and files they add.
+metaTitle: Plate editor, the default activity editor of Headless LMS
+description: The blocks, upload handling and video states of the Plate editor in the admin and student apps, and how it implements the editor contract.
 ---
 
-The Plate editor is where your team writes lessons in the admin app. It works like the block-based documents many people know from Notion: a lesson is a page of blocks, such as a heading, a paragraph, an image or a video, and you add, move and restyle them as you write. The student app shows the same page to learners, read-only.
+`@headless-lms/content-plate` is the activity editor installed in the admin app and the student app of the repository. It is built on [Plate](https://platejs.org) and implements the editor contract of `@headless-lms/editor`. The package is in `plugins/content-plate` and is not published on npm. To replace it, see [Custom editor](/docs/editor).
 
-It comes with Headless LMS and is already switched on in the admin app and the student app, so there is nothing to install or set up. This page tells you what you can put in a lesson and how the editor treats the files you add. It is built on [Plate](https://platejs.org), an open source editor framework.
+## Blocks
 
-Headless LMS doesn't depend on this particular editor. If your lessons need something else, a developer can replace it, and the second half of this page explains what Plate does at the points where an editor and the rest of the system meet. The full description of those points is on [Custom editor](/docs/editor).
+- Text: paragraphs, headings, blockquote, code blocks with syntax highlighting, bulleted, numbered and to-do lists, toggle, callout, columns, tables, dates, emoji, links, and font and background color.
+- Media: image, video, audio, file and URL embeds, with captions, resize, preview and upload placeholders.
 
-## What you can put in a lesson
+A toggle hides the blocks indented under it. In the student app a click on its title shows or hides them.
 
-The editor has blocks for text and for media.
+A file block shows the name of its file as a link that opens it. For a file added by URL the name is taken from the URL, and the author can edit it in the block.
 
-- **Text blocks**: paragraphs, headings, blockquote, code blocks with syntax highlighting, bulleted, numbered and to-do lists, toggle, callout, columns, tables, dates, emoji, links, and font and background color.
-- **Media**: image, video, audio, file and URL embeds, with captions, resize, preview, and upload placeholders.
+## Editing
 
-A toggle keeps the blocks indented under it out of sight. Learners see its title, and a click on the title shows or hides the rest, so it suits the answer to a question or a long aside.
+Typing `/` opens the block menu. Each block has a drag handle, and several blocks can be selected at once. The context menu of a block turns it into another type, colors, aligns, duplicates or deletes it. Selecting text shows a floating formatting toolbar. Autoformat shortcuts such as `#`, `>`, ` ``` ` and `-` create the matching block.
 
-A File block shows the name of its file, and learners click the name to open it. When you paste a link under "Embed link", the name is taken from the address. You can click the name in the block and change it.
+## Uploads
 
-## How you work in it
+A file added to an activity is stored in the organization's media library, and the content references it by asset id. Images, audio and other files are uploaded to object storage with a presigned URL. Videos go to the active [video host](/docs/video-hosting). A video placed in a file block is stored as a file to download and isn't encoded.
 
-The editing experience follows Notion's. Typing `/` opens a menu of blocks. Each block has a drag handle, and you can drop it somewhere else on the page or select several blocks at once. Right-clicking a block opens a menu to turn it into another kind, color it, align it, duplicate it or delete it. Selecting text shows a floating formatting toolbar. Autoformat shortcuts turn what you type into a block as you go: `#`, `>`, ` ``` `, `-` and others.
+## Processing videos
 
-## Where uploaded files go
+A video block can be saved before the video is encoded. After the upload the block shows "Processing" with the percentage when the video host reports one, and the author can save and leave. Save after the upload itself has finished: content saved while the file is still uploading doesn't contain the video.
 
-A file you add to a lesson is uploaded to your school's media library and not kept inside the lesson. Images, audio and other files go to file storage through the [storage adapter](/docs/adapters/storage/minio)'s presigned URLs, which are short-lived links that let the browser send a file straight to storage. Videos go to the active [video host](/docs/video-hosting). The exception is a video placed in a File block, which is stored as it is, as a file to download.
+In the student app a video that is still processing shows "This video is still processing. Reload the page a little later to watch it."
 
-## Videos that are still processing
+When processing fails, the block shows the reason to the author, and the student app shows "This video is not available." Delete the block and add the video again.
 
-You don't have to wait for a video. Once it's uploaded, its block shows that it's processing and how far it is, and you can save the lesson and leave. Learners who open the lesson before then read that the video is still processing, and it plays for them once it's ready.
+## Editor contract
 
-Save after the upload itself has finished. A lesson saved while the file is still being sent doesn't have the video in it yet.
+The package default-exports an `EditorModule` with `meta: { type: "plate", version: 1 }`. The stored content is the Plate node array. The API stores it without interpreting it.
 
-If the video can't be processed, its block says why. Learners read that the video isn't available. Delete the block and add the video again.
+The module provides the client-side `Editor`, a `Renderer` that runs in a React Server Component, `validate`, `assetIds` and `slots: ["toolbar", "blocks"]`. The `MediaProvider` for playback tracking is a separate entry, `@headless-lms/content-plate/media`.
 
-## How it fits the editor contract
+### Asset ids
 
-The rest of this page is for developers. `@headless-lms/content-plate` is the Plate-based implementation of the swappable lesson editor. It default-exports an `EditorModule` that satisfies `@headless-lms/editor`. The content it stores is the Plate node array, and the backend stores it opaquely: the server never interprets it. The package lives in the repository under `plugins/content-plate` and is not published to npm.
+`assetIds(config)` returns the `assetId` of every node in the content that has one, each id once. Image, video, audio and file nodes that reference a media library file carry it.
 
-### What the module contains
+The admin app sends these ids as the activity's `assetIds` on every save. The API accepts files from the organization's media library that are ready and videos there that are still `processing`. It refuses any other id with `409` and names the ids. See [Save content](/docs/editor#save-content) for the full rules.
 
-An `EditorModule` bundles the client-side `Editor`, an RSC-safe `Renderer` (one that can run in a React Server Component), an optional `validate` function, a required `assetIds` function, and `meta: { type, version }` identifying the content format.
+### Asset URLs
 
-To replace Plate entirely, implement the contract and register your module in the frontend. Existing content keeps working as long as your module declares the format it can render. See [Custom editor](/docs/editor) for the full contract.
+The API returns each activity with `files`: the `assetId`, `status`, signed `url` and `delivery` of every file the activity links. A video that is `processing` or `failed` has no `url`. The admin and student apps build a map from `assetId` to `{ status, url, delivery }` and pass it to the `Editor` and the `Renderer` as `assetUrls`.
 
-### Which files a lesson uses
+A media node stores its asset id and never a URL. The editor strips URLs and statuses from every config it passes to `onSave` and `onChange`, and a media node renders the URL from the map. When the app passes a new map, a video block without a URL takes its new one and `onChange` isn't called.
 
-`assetIds(config)` is a pure function that returns the ids of the media library files a config shows: every image, video, audio or file node that names a host asset. The Plate editor collects every node's `assetId`. An editor that embeds no host assets returns `[]`.
+Only the files listed in `assetIds` get a URL, so a file the editor shows but `assetIds` omits never reaches the student app.
 
-When an activity's content is saved, the admin app sends exactly these ids as the activity's `assetIds`. The server accepts ready files from the organization's media library and videos there that are still `processing`, and otherwise refuses the save with `409`, naming the ids.
+### Slots
 
-### How a file gets its link
+The admin app passes `slots` to the `Editor`: DOM elements for the `toolbar` and the `blocks` library. Plate fills both.
 
-The API returns each activity with `files`: the `assetId`, the `status`, a signed `url` and its `delivery` for every file the activity links. A video that is `processing` or has `failed` has no `url`. The host builds a map from each `assetId` to `{ status, url, delivery }` and passes it to the `Editor` and to the `Renderer` as `assetUrls`.
+- With a `toolbar` slot, a fixed toolbar replaces the floating one. It switches between text formatting and media options for the selected block.
+- With a `blocks` slot, Plate renders a block library. A block is inserted at the cursor on click or dragged onto the page.
 
-A config stores the asset id of a media node and never its URL. The editor removes URLs and statuses from every config it hands to `onSave` and `onChange`, and a media node shows the URL from the map. When the host passes a new map, a video block without a link takes its new one, and `onChange` isn't called. Only linked files get a URL, so a file the editor shows but `assetIds` leaves out never reaches students.
-
-### Toolbar and block library slots
-
-A host that lays out the editing screen itself passes `slots` to the `Editor`: DOM elements for the `toolbar` and the `blocks` library. An editor lists the slots it fills in `EditorModule.slots`, and the admin app shows the matching toolbar and Blocks panel only for those.
-
-Plate fills both. Given a `toolbar` slot, a fixed toolbar replaces the floating one and switches between text formatting and media options for the selected block. Given a `blocks` slot, it shows a block library where blocks are clicked in at the cursor or dragged onto the page.
-
-The editor draws the handles of a block to the left of the text, over the margin of the page around it. Leave at least 56 pixels free there, or 32 pixels on screens narrower than 640 pixels, where only the drag handle shows.
+The editor draws the block handles to the left of the text, in the page margin. Leave at least 56 pixels free there, or 32 pixels on screens narrower than 640 pixels, where only the drag handle shows.

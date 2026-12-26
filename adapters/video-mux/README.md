@@ -205,4 +205,4 @@ The error of a failed request names the operation: `Mux did not answer in 10 s: 
 
 - [Mux](https://headless-lms.dev/docs/video-hosting/mux): the full setup, limits and cost
 - [Video hosting](https://headless-lms.dev/docs/video-hosting): how a video goes from upload to playback on any host
-- [Changing provider](https://headless-lms.dev/docs/video-hosting/changing-provider)
+- [Change the video host](https://headless-lms.dev/docs/video-hosting/changing-provider)

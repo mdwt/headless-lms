@@ -1,28 +1,23 @@
 ---
-title: Compare video costs
-metaTitle: LMS video hosting costs compared
-description: What Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, S3 and R2 cost a month for course videos, with a calculator and the published prices behind it.
+title: Video hosting pricing
+navTitle: Pricing
+metaTitle: LMS video hosting pricing compared
+description: Monthly cost of Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, S3 and R2 for course videos, with a calculator and the published prices.
 ---
 
-Video is charged for in three places: keeping the files, converting them into the versions that get streamed, and sending them to the students who watch. Every provider prices those three differently. Some charge by the minute of video and others by the gigabyte of data, and some include a monthly allowance before they charge at all. That makes their price lists hard to compare by reading them.
+Monthly cost of each [video host](/docs/video-hosting) for a given library and audience: Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, and plain files in Amazon S3 or Cloudflare R2.
 
-This page does the comparison for you. It turns each provider's published prices into a monthly total for a school of a given size, for all five places Headless LMS can keep videos: Cloudflare Stream, Mux, Bunny Stream, AWS MediaConvert, and plain files in Amazon S3 or Cloudflare R2. If you haven't looked at the options yet, [Choose a video host](/docs/video-hosting) explains what each one does.
+All prices are the ones each provider published on 2026-12-23, in US dollars, before tax. AWS prices are for US East (N. Virginia). The totals compare the options and are not a quote. Check the pages linked in the [price sheet](#price-sheet) before you budget.
 
-You can use the page in two ways. The calculator takes your own numbers and shows what each option would cost you a month. Below it, four example schools, from a solo creator to a platform with hundreds of organizations, show how the ranking changes with size. The rest of the page is the working: how each total is calculated, every price used and where it was published, and the assumptions behind the sizes.
+## Calculator
 
-The prices are the ones each provider published on 2026-12-23, in US dollars, before tax. Treat the totals as a way to compare the options and not as a quote.
-
-## Estimate your monthly cost
-
-Start from the example closest to you, then change four numbers: how many videos you have, how long they are on average, how many students are active in a month, and how many minutes each of them watches. The calculator shows the cheapest host that adapts quality and the cheapest way to keep plain files, followed by the total for every option. You can copy a link to your estimate to share it.
+Start from a scenario, then set the number of videos, their average length, the active students in a month and the minutes each of them watches. The calculator shows the cheapest host with adaptive quality, the cheapest option for plain files, and the total for every option. The estimate can be shared as a link.
 
 <VideoPricingCalculator />
 
-The AWS prices on this page are for US East (N. Virginia). Providers change prices, so check the page linked in the [price sheet](#price-sheet) before you budget.
+## Cost drivers
 
-## What drives each bill
-
-Each option has one or two things that make up most of its bill, and knowing them tells you what to watch as you grow. A few terms come up throughout. Minutes stored is the total length of all the videos you keep, and minutes delivered is the total time your students spend watching in a month. GB stored and GB delivered measure the same two things as data: the size of the files you keep, and the amount of data sent to viewers. Egress is another word for data leaving a provider's network, so an egress charge is a charge for GB delivered. A backend, in the tables on this page, is one way of keeping and delivering videos, which is sometimes a single service and sometimes several used together. CloudFront is Amazon's delivery network, which sits in front of S3.
+In the tables on this page a backend is one way to store and deliver videos, either a single service or several used together. Minutes stored is the total length of the library, and minutes delivered is the total time watched in a month. GB stored and GB delivered are the same two quantities as data.
 
 | Backend                        | What drives the bill                                                  |
 | ------------------------------ | --------------------------------------------------------------------- |
@@ -33,25 +28,19 @@ Each option has one or two things that make up most of its bill, and knowing the
 | Bunny Stream                   | GB delivered: by region on Standard, one rate on Volume               |
 | MediaConvert + S3 + CloudFront | GB delivered, by viewer region                                        |
 
-### What that means at four sizes
+What the [scenarios](#scenarios) show:
 
-The [four scenarios](#four-scenarios) below put numbers to this. These are the main things they show.
+- **Cloudflare R2** has the lowest monthly total in every scenario except the smallest, where Mux costs nothing. R2 charges no egress, so the bill is almost entirely storage. Each video is one mp4 at one bitrate, with no encoding and no adaptive quality.
+- **Bunny Stream on its Volume network** is the cheapest backend with adaptive quality in the two largest scenarios. Encoding is free and delivery is $0.005 per GB in every region.
+- **At the growing school size**, Bunny Volume ($40.92) and Mux basic ($47.50) are close. MediaConvert is $38.89 on CloudFront's $15 plan, but the [setup in these docs](/docs/video-hosting/mediaconvert#create-the-bucket) needs the $200 plan, which makes it $209.51.
+- **Mux** is free for the solo creator, because 100,000 delivered minutes a month are free and the $20 monthly credit covers the storage. Above that, delivery drives the bill.
+- **Cloudflare Stream** costs $5 per 1,000 minutes stored and $1 per 1,000 minutes delivered, wherever viewers are and whatever the bitrate.
+- **CloudFront delivery** is the largest cost in both AWS setups above the free 1 TB a month. MediaConvert itself is under 2% of its total in the three larger scenarios.
+- **CloudFront's flat-rate plans** change the AWS result. On the $15 plan, the growing school falls from $1,067.38 to $20.77 a month for plain files, and from $518.95 to $38.89 with MediaConvert. With the setups in these docs, which need the $200 plan, the totals are $200.02 and $209.51. See [CloudFront flat-rate plans](#cloudfront-flat-rate-plans).
 
-Cloudflare R2 has the lowest monthly total in every scenario except the smallest, where Mux costs nothing. R2 charges no egress, so the bill is almost entirely storage. In exchange, each lesson is one mp4 at one bitrate: there is no encoding, and a student on a slow connection gets the same file as everyone else.
+## Scenarios
 
-Among the backends that encode and adapt quality, Bunny Stream on its Volume network is cheapest for the two largest scenarios, because encoding is free and delivery is $0.005 per GB in every region. At the growing school size Bunny Volume ($40.92) and Mux basic ($47.50) are close. MediaConvert is too, at $38.89 on CloudFront's $15 plan, but the [setup in these docs](/docs/video-hosting/mediaconvert#set-up-the-provider) needs the $200 plan, which makes it $209.51.
-
-Mux is free for a solo creator, because 100,000 delivered minutes a month are free and the $20 monthly credit covers the storage. Above that, delivery drives the bill.
-
-Cloudflare Stream is the easiest to predict. It costs $5 per 1,000 minutes stored and $1 per 1,000 minutes delivered, wherever viewers are and whatever the bitrate.
-
-CloudFront delivery is the largest cost in both AWS setups once you pass the free 1 TB a month. MediaConvert itself is under 2% of its total in the three larger scenarios.
-
-CloudFront's flat-rate plans change the AWS result. On the $15 plan, the growing school falls from $1,067.38 to $20.77 a month for plain files, and from $518.95 to $38.89 with MediaConvert. With the setups in these docs, which need the $200 plan, the totals are $200.02 and $209.51. See [CloudFront flat-rate plans](#cloudfront-flat-rate-plans).
-
-## Four scenarios
-
-To show how the options compare as a school grows, the rest of this page works through four example schools. Each one is also an example you can start from in the calculator. The table gives their sizes: how much video each keeps, how much is added in a month, and how much its students watch. "NA" in the last column is North America, and where viewers are matters because some providers charge more to deliver to some regions.
+The four scenarios are also the presets of the calculator. The sizes are illustrative, not measurements. NA is North America.
 
 | Scenario              | Library                | Minutes stored | New minutes a month | Active students | Minutes each | Minutes delivered | Viewers                                                  |
 | --------------------- | ---------------------- | -------------: | ------------------: | --------------: | -----------: | ----------------: | -------------------------------------------------------- |
@@ -60,8 +49,6 @@ To show how the options compare as a school grows, the rest of this page works t
 | Large academy         | 3,000 videos × 12 min  |         36,000 |               1,200 |          30,000 |          120 |         3,600,000 | 40% NA and Europe, 40% Southeast Asia, 20% South America |
 | Multi-tenant platform | 30,000 videos × 10 min |        300,000 |              10,000 |         200,000 |           60 |        12,000,000 | NA and Europe                                            |
 
-These are illustrative sizes, not measurements of real schools. This is what each one stands for:
-
 - **Solo creator:** two courses of about 25 short lessons. A student watches seven or eight lessons a month.
 - **Growing school:** around 20 courses, with one more added each month. Students watch about 20 minutes a week.
 - **Large academy:** around 100 courses. Students follow a programme and watch about 30 minutes a week. This scenario shows regional pricing.
@@ -69,7 +56,7 @@ These are illustrative sizes, not measurements of real schools. This is what eac
 
 ### Monthly totals
 
-The first table is the one most readers want: what each option costs each example school in a month. The amounts are in USD at published rates, with CloudFront on pay as you go, which means paying for what was delivered with no plan. Mux appears twice because its basic and plus tiers charge differently for new uploads, and Bunny appears twice because it has two delivery networks, Standard and Volume.
+USD at published rates, with CloudFront on pay as you go. Mux is listed with its basic and plus tiers, which price new uploads differently. Bunny is listed with its Standard and Volume delivery networks.
 
 | Scenario              | S3 + CloudFront |      R2 | Cloudflare Stream | Mux basic |   Mux plus | Bunny Standard | Bunny Volume | MediaConvert + S3 + CloudFront |
 | --------------------- | --------------: | ------: | ----------------: | --------: | ---------: | -------------: | -----------: | -----------------------------: |
@@ -78,7 +65,9 @@ The first table is the one most readers want: what each option costs each exampl
 | Large academy         |      $20,213.77 |  $39.78 |         $3,780.00 | $2,578.00 |  $2,615.50 |      $2,782.35 |      $595.35 |                     $10,619.68 |
 | Multi-tenant platform |      $37,424.42 | $333.54 |        $13,500.00 | $9,696.60 | $10,001.29 |      $4,050.00 |    $2,227.50 |                     $24,236.88 |
 
-The second table divides each total by the minutes delivered, which makes schools of different sizes comparable. It shows the cost per 1,000 minutes delivered, with storage and encoding included:
+### Cost per 1,000 minutes delivered
+
+The monthly total divided by the minutes delivered, with storage and encoding included.
 
 | Scenario              | S3 + CloudFront |     R2 | Cloudflare Stream | Mux basic | Mux plus | Bunny Standard | Bunny Volume | MediaConvert + S3 + CloudFront |
 | --------------------- | --------------: | -----: | ----------------: | --------: | -------: | -------------: | -----------: | -----------------------------: |
@@ -87,9 +76,11 @@ The second table divides each total by the minutes delivered, which makes school
 | Large academy         |          $5.615 | $0.011 |            $1.050 |    $0.716 |   $0.727 |         $0.773 |       $0.165 |                         $2.950 |
 | Multi-tenant platform |          $3.119 | $0.028 |            $1.125 |    $0.808 |   $0.833 |         $0.338 |       $0.186 |                         $2.020 |
 
-The next four sections split each school's total into its parts. Storage is the cost of keeping the files. Encoding is the cost of converting new uploads. Delivery is the cost of sending video to viewers. Requests and other covers the small per-request charges some providers add. The last column before the total holds a plan's monthly fee, a credit that is taken off, or a minimum charge.
+### Cost breakdown
 
-### Solo creator
+Storage is the cost of keeping the files, encoding the cost of converting new uploads, and delivery the cost of sending video to viewers. Requests and other covers per-request charges. The last column before the total is a plan's monthly fee, a credit or a minimum charge.
+
+#### Solo creator
 
 | Backend                        | Storage | Encoding | Delivery | Requests and other | Plan fee, credit or minimum |      Total |
 | ------------------------------ | ------: | -------: | -------: | -----------------: | --------------------------: | ---------: |
@@ -102,7 +93,7 @@ The next four sections split each school's total into its parts. Storage is the 
 | Bunny Volume                   |   $0.54 |    $0.00 |    $0.91 |              $0.00 |                       $0.00 |  **$1.45** |
 | MediaConvert + S3 + CloudFront |   $1.24 |    $1.50 |    $0.00 |              $0.01 |                       $0.00 |  **$2.75** |
 
-### Growing school
+#### Growing school
 
 | Backend                        | Storage | Encoding |  Delivery | Requests and other | Plan fee, credit or minimum |         Total |
 | ------------------------------ | ------: | -------: | --------: | -----------------: | --------------------------: | ------------: |
@@ -115,7 +106,7 @@ The next four sections split each school's total into its parts. Storage is the 
 | Bunny Volume                   |   $6.75 |    $0.00 |    $34.17 |              $0.00 |                       $0.00 |    **$40.92** |
 | MediaConvert + S3 + CloudFront |  $15.53 |    $9.38 |   $493.88 |              $0.17 |                       $0.00 |   **$518.95** |
 
-### Large academy
+#### Large academy
 
 | Backend                        | Storage | Encoding |   Delivery | Requests and other | Plan fee, credit or minimum |          Total |
 | ------------------------------ | ------: | -------: | ---------: | -----------------: | --------------------------: | -------------: |
@@ -128,7 +119,7 @@ The next four sections split each school's total into its parts. Storage is the 
 | Bunny Volume                   |  $48.60 |    $0.00 |    $546.75 |              $0.00 |                       $0.00 |    **$595.35** |
 | MediaConvert + S3 + CloudFront | $111.78 |   $45.00 | $10,421.45 |             $41.45 |                       $0.00 | **$10,619.68** |
 
-The same academy with all viewers in North America and Europe:
+The same scenario with all viewers in North America and Europe:
 
 | Viewers                                          | S3 + CloudFront |     R2 | Cloudflare Stream | Mux basic |  Mux plus | Bunny Standard | Bunny Volume | MediaConvert + S3 + CloudFront |
 | ------------------------------------------------ | --------------: | -----: | ----------------: | --------: | --------: | -------------: | -----------: | -----------------------------: |
@@ -137,7 +128,7 @@ The same academy with all viewers in North America and Europe:
 
 Viewer location changes the CloudFront and Bunny Standard totals only.
 
-### Multi-tenant platform
+#### Multi-tenant platform
 
 | Backend                        |   Storage | Encoding |   Delivery | Requests and other | Plan fee, credit or minimum |          Total |
 | ------------------------------ | --------: | -------: | ---------: | -----------------: | --------------------------: | -------------: |
@@ -154,7 +145,7 @@ Mux and Cloudflare both offer negotiated prices at this size. These totals use p
 
 ### CloudFront flat-rate plans
 
-Amazon sells CloudFront in two ways. Pay as you go charges for each GB delivered. A flat-rate plan is a fixed monthly price that includes an allowance of data and requests. The tables above use the pay-as-you-go rates. This one uses the cheapest flat-rate plan whose allowance covers the traffic and that supports KeyValueStore, a CloudFront feature the MediaConvert setup uses, where the setup needs it. S3 storage beyond the plan's credit, S3 requests and MediaConvert are added on top.
+CloudFront is sold pay as you go, per GB delivered, or as a flat-rate plan with a fixed monthly price and an allowance of data and requests. The tables above use pay as you go. This table uses the cheapest flat-rate plan whose allowance covers the traffic and that supports KeyValueStore where the setup needs it, which the MediaConvert setup does. S3 storage beyond the plan's credit, S3 requests and MediaConvert are added on top.
 
 | Scenario              |                   Plan for S3 + CloudFront | Total on plan | Pay as you go | Plan for MediaConvert setup | Total on plan | Pay as you go |
 | --------------------- | -----------------------------------------: | ------------: | ------------: | --------------------------: | ------------: | ------------: |
@@ -165,16 +156,16 @@ Amazon sells CloudFront in two ways. Pay as you go charges for each GB delivered
 
 A flat-rate plan has the same price wherever viewers are. For the solo creator, pay as you go is cheaper, because the free 1 TB covers all the traffic.
 
-The Pro plan takes no custom cache, origin request or response headers policy, and both setups in these docs use one: a cache policy for [signed file links](/docs/adapters/storage/s3#serving-through-cloudfront), and a response headers policy that names your apps' origins for [MediaConvert](/docs/video-hosting/mediaconvert#set-up-the-provider). Set up that way, the two smaller scenarios need Business at $200 instead of Pro at $15:
+The Pro plan takes no custom cache, origin request or response headers policy, and both setups in these docs use one: a cache policy for [signed file links](/docs/adapters/storage/s3#serve-files-through-cloudfront), and a response headers policy that names your apps' origins for [MediaConvert](/docs/video-hosting/mediaconvert#create-the-bucket). Set up that way, the two smaller scenarios need Business at $200 instead of Pro at $15:
 
 | Scenario       | S3 + CloudFront on Business | MediaConvert setup on Business |
 | -------------- | --------------------------: | -----------------------------: |
 | Solo creator   |                     $200.00 |                        $201.51 |
 | Growing school |                     $200.02 |                        $209.51 |
 
-### The size of the uploaded file
+### Upload bitrate
 
-Bitrate is the amount of data per second of video, and an author sets it when they export a file. With object storage, where the uploaded file is what gets stored and sent, the upload bitrate sets both storage and delivery. Exporting at 4 Mbps instead of 8, which often suits screen recordings and slides, cuts the S3 + CloudFront total by 39% to 54% in the three larger scenarios. The last column is S3 with presigned links and no CloudFront.
+With object storage, the uploaded file is what is stored and delivered, so the upload bitrate sets both costs. Exporting at 4 Mbps instead of 8, which often suits screen recordings and slides, cuts the S3 + CloudFront total by 39% to 54% in the three larger scenarios. The last column is S3 with presigned links and no CloudFront.
 
 | Scenario              | S3 + CloudFront, 8 Mbps | S3 + CloudFront, 4 Mbps | R2, 8 Mbps | R2, 4 Mbps | S3 without CloudFront, 8 Mbps |
 | --------------------- | ----------------------: | ----------------------: | ---------: | ---------: | ----------------------------: |
@@ -183,9 +174,9 @@ Bitrate is the amount of data per second of video, and an author sets it when th
 | Large academy         |              $20,213.77 |              $10,320.91 |     $39.78 |     $19.80 |                    $14,737.37 |
 | Multi-tenant platform |              $37,424.42 |              $22,817.23 |    $333.54 |    $167.04 |                    $40,305.38 |
 
-### Importing an existing library
+### Library import
 
-If you already have a library of videos somewhere else, bringing it in is a one-time cost on top of the monthly ones. The monthly tables cover new uploads only, and moving an existing library in means encoding it once. R2, S3, Cloudflare Stream, Mux basic and Bunny's standard encoding charge nothing for that step. The two that do:
+The monthly tables cover new uploads only. Importing an existing library encodes it once. R2, S3, Cloudflare Stream, Mux basic and Bunny's standard encoding charge nothing for that. The two that do:
 
 | Scenario              | Minutes encoded | MediaConvert |  Mux plus |
 | --------------------- | --------------: | -----------: | --------: |
@@ -194,17 +185,17 @@ If you already have a library of videos somewhere else, bringing it in is a one-
 | Large academy         |          36,000 |    $1,174.00 | $1,051.57 |
 | Multi-tenant platform |         300,000 |    $7,420.00 | $8,476.57 |
 
-### Other settings that change a total
+### Other variations
 
-Three more things move a total up or down. They aren't part of the tables above.
+These are not part of the tables above.
 
 - **R2 at the old storage rate** ($0.015, for subscriptions started before 2027-01-01, until 2027-03-15): solo creator $0.21, growing school $4.35, large academy $32.25, multi-tenant platform $270.57.
 - **Mux cold storage.** Mux's calculator assumes 60% cold, 10% infrequent and 30% frequent storage. With that mix, monthly storage usage falls as follows: solo creator $1.20 to $0.72, growing school $15.00 to $9.00, large academy $108.00 to $64.80, multi-tenant platform $865.00 to $519.00.
 - **Bunny replication.** A second storage region doubles the storage line.
 
-### How each total is calculated
+## Calculation method
 
-This section shows the arithmetic behind the totals, so you can check a figure or redo it with your own numbers. Each backend has its formula first and then the formula worked through for one school. The example is the growing school: 5,000 minutes stored, 250 new, 225,000 delivered. Where a provider has volume tiers, the formula shows the first rate. The [price sheet](#price-sheet) lists the rest, and the calculator applies them.
+Each backend has its formula, then the formula worked through for the growing school: 5,000 minutes stored, 250 new, 225,000 delivered. Where a provider has volume tiers, the formula shows the first rate. The [price sheet](#price-sheet) lists the rest, and the calculator applies them.
 
 **S3 + CloudFront**
 `GB stored × $0.023 + billable GB delivered × regional rate + requests`
@@ -259,7 +250,7 @@ Totals are rounded once, at the end, so a row can differ from the sum of its rou
 
 ## Price sheet
 
-These are the prices every total on this page is built from, one section per provider, with links to the pages they were taken from. Use it to check a rate against the provider's current page. All pages were read on 2026-12-23.
+The prices behind every total on this page, with their sources. All pages were read on 2026-12-23.
 
 ### Amazon S3 and CloudFront
 
@@ -408,11 +399,11 @@ This page uses the **Basic tier at up to 30 fps**. AWS lists multi-pass encoding
 
 ## Size model and assumptions
 
-Providers that charge by the gigabyte need to know how large a minute of video is, and that depends on how the video was encoded. This section gives the sizes the page assumes and the other choices that had to be made to reach a total.
+Per-GB prices need a size per minute of video. These are the bitrates and the other assumptions behind the totals.
 
 ### Bitrates
 
-The table lists the bitrate assumed for the uploaded file and for each rendition, which is one encoded version of a video at a given quality, and what that bitrate means in file size.
+A rendition is one encoded version of a video at a given quality.
 
 | File                               | Bitrate, video and audio | MB per minute | GB per hour |
 | ---------------------------------- | -----------------------: | ------------: | ----------: |
@@ -441,7 +432,7 @@ Mux's own calculator splits 1080p video evenly between its 720p and 1080p rates,
 - Minutes watched equal minutes delivered. Players also buffer ahead, and all backends bill for that, so real bills run somewhat higher.
 - The library size is the month-end total and is held all month. It includes that month's uploads.
 - 1 GB is 1,000 MB. AWS and Bunny volume tiers are read as 1 TB = 1,024 GB, and 1 PB = 1,024 TB.
-- The MediaConvert setup keeps the original, as does Bunny (its "Keep original files" option). The setup on the [Bunny Stream page](/docs/video-hosting/bunny#set-up-the-provider) turns that option off, which makes Bunny's storage line 44% lower than the one shown here. Bunny uses one storage region.
+- The MediaConvert setup keeps the original, as does Bunny (its "Keep original files" option). The setup on the [Bunny Stream page](/docs/video-hosting/bunny#create-a-video-library) turns that option off, which makes Bunny's storage line 44% lower than the one shown here. Bunny uses one storage region.
 - HLS segments are 6 seconds, the target duration Apple recommends, so one minute watched is 10 requests. Audio is muxed into the video segments. Playlist requests are ignored.
 - Each HLS request through CloudFront runs one function and one KeyValueStore read.
 - Object storage makes one read request per minute watched.
@@ -451,9 +442,9 @@ Mux's own calculator splits 1080p video evenly between its 720p and 1080p rates,
 - Mux videos are stored at 1080p and never get the cold-storage discount. The free 100,000 minutes come off both resolutions evenly, before the volume tiers start. We use whichever published plan is cheapest.
 - New AWS customer credits are not counted.
 
-## What the comparison leaves out
+## Exclusions
 
-A monthly total can't cover everything a provider might charge for or everything that sets the providers apart. These things are not in the numbers:
+The totals don't include:
 
 - Taxes, support plans, negotiated and enterprise discounts, and new-customer credits.
 - The cost of running the LMS itself, including the API calls it makes and the webhooks it receives.
@@ -461,9 +452,9 @@ A monthly total can't cover everything a provider might charge for or everything
 - Captions, DRM, custom domains, premium encoding, live video and downloads.
 - Quality. The backends encode differently, so equal minutes do not mean equal picture quality. Object storage has no adaptive quality at all.
 
-### What the providers' pages do not settle
+### Open points in the published prices
 
-In a few places the published pages leave room for more than one reading. These are the open points and, where one had to be picked, the reading this page uses.
+Where a provider's pages allow more than one reading, this is the reading the page uses.
 
 - How CloudFront's free 1 TB is divided when traffic spans several regions. The pay-as-you-go page also contradicts itself on free requests: the free tier and the price table say 10 million a month, while its examples say 20 million. We use 10 million.
 - Whether Mux's free 100,000 minutes count towards the first volume tier, and how they divide between resolutions.

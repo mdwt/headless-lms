@@ -1,70 +1,68 @@
 ---
-title: Choose file storage
-metaTitle: "LMS file storage compared: Amazon S3, R2 or MinIO"
-description: What Headless LMS stores as files, how it keeps them private, and how Amazon S3, Cloudflare R2 and MinIO compare as the place to keep them.
+title: File storage
+metaTitle: "Headless LMS file storage: Amazon S3, R2 or MinIO"
+description: How Headless LMS uses object storage (uploads, the public prefix, signed URLs, CORS, limits) and how Amazon S3, Cloudflare R2 and MinIO compare.
 ---
 
-A learning platform collects a lot of files: worksheets and slides, cover images, profile photos, the pictures and attachments members share in posts and messages. Headless LMS doesn't keep any of them on the server it runs on. It hands them to a storage service, which is built for holding large files safely and sending them out quickly.
+Headless LMS keeps every uploaded file in one bucket of an S3-compatible object store. It has adapters for Amazon S3, Cloudflare R2 and MinIO. Course videos are stored in the same bucket unless a [video host](/docs/video-hosting) is configured.
 
-Every installation needs one, and there are three you can use today: Amazon S3, Cloudflare R2 and MinIO. They differ in who runs them and in what you have to set up. This page explains how Headless LMS uses storage, then puts the three side by side so you can pick one and go to its guide.
+## Providers
 
-If course videos are your main concern, read [Choose where files and videos live](/docs/self-hosting/media) first. Videos can go to a separate service.
+| Property            | [Amazon S3](/docs/adapters/storage/s3) | [Cloudflare R2](/docs/adapters/storage/r2) | [MinIO](/docs/adapters/storage/minio) |
+| ------------------- | -------------------------------------- | ------------------------------------------ | ------------------------------------- |
+| Operated by         | AWS                                    | Cloudflare                                 | You                                   |
+| `STORAGE_ADAPTER`   | `s3`                                   | `s3`                                       | `minio`                               |
+| Bucket created by   | You                                    | You                                        | The adapter, on first use             |
+| `public/` opened by | Bucket policy or CloudFront            | Custom domain and a WAF rule               | The adapter, with a bucket policy     |
+| Largest upload      | 5 GiB                                  | 5 GiB                                      | MinIO's own limit                     |
 
-## How Headless LMS uses storage
+Amazon S3 is the only file storage that works with AWS MediaConvert. It can also sign private file URLs for a CloudFront distribution in place of S3.
 
-It helps to know four things about how files are handled, because they explain most of what the provider guides ask you to set up.
+Cloudflare R2 is reached through the S3 adapter. R2 can't make a single prefix public, so the public files are served from a custom domain with a WAF rule that blocks every path outside `public/`. That requires a domain in the same Cloudflare account.
 
-### What is stored
+MinIO is the default of the API in the repository and of a project made with `npm create headless-lms`, and the development setup runs it in Docker. The MinIO repository was archived in April 2026 and the free version gets no more updates or security fixes.
 
-Everything that is uploaded ends up in one place in the storage service, called a bucket. That covers the files your team adds to the media library for courses, downloads and events, and the images and files members upload themselves. Videos are kept here too unless you've set up a [video provider](/docs/video-hosting).
+## Bucket layout
 
-### Private by default, with a small public part
+One bucket holds everything. Private objects are stored under `org/<organization id>/`. Public copies are stored under `public/<organization id>/`.
 
-Nothing in the bucket can be opened by guessing its address, with one exception. Profile photos, and the thumbnails and covers of published items, are copied into a part of the bucket named `public/` that anyone can read. They appear on pages all the time, often before someone has signed in, so they're served as ordinary public images.
+The `public/` prefix holds profile photos and the thumbnails and covers of published items. These are read anonymously, at a URL that doesn't expire, from the origin in `STORAGE_PUBLIC_URL`. They are written with `Cache-Control: public, max-age=31536000, immutable`. A changed image gets a new key, so a cached copy is never stale.
 
-Each provider has its own way of opening that one part while keeping the rest closed, and it's the step that takes the most care in every guide.
+Nothing outside `public/` may be publicly readable. The S3 adapter never changes bucket access, so on Amazon S3 and Cloudflare R2 you configure it. The MinIO adapter sets the bucket policy itself.
 
-### Links that expire
+## Uploads
 
-When a signed-in person opens a private file, the API checks that they're allowed to and then gives their browser a signed link: an address with a signature and an end time built in. The link works for six hours by default and for nobody after that. You can change the time with the `DELIVERY_URL_EXPIRY` setting, described under [Settings](/docs/self-hosting/settings).
+File content doesn't pass through the API. The API returns a presigned `PUT` URL and the client sends the file to the bucket in one request, with the headers the API returned. The URL is valid for `STORAGE_UPLOAD_EXPIRY` seconds, 300 by default.
 
-### Uploads go straight to storage
+The upload is a single request. It isn't multipart and can't be resumed.
 
-Files don't travel through your server. When someone uploads, the API hands the browser a short-lived link, valid for five minutes by default, and the browser sends the file directly to the storage service. Downloads work the same way in the other direction. Your server stays small however large the files are.
+## Signed URLs
 
-It also means the storage service has to accept requests from the web addresses of your apps. Browsers enforce this with a mechanism called CORS, and each guide has a step that lists your apps' addresses for it.
+A private file is returned as a signed `GET` URL after the API has checked the caller's access. The URL is valid for `DELIVERY_URL_EXPIRY` seconds, counted from the response that carried it. The default is 21600, six hours, and the allowed range is 1 to 604800. Responses to signed URLs carry `Cache-Control: public, max-age=31536000, immutable`.
 
-## The three options
+## CORS
 
-|                               | [Amazon S3](/docs/adapters/storage/s3)                               | [Cloudflare R2](/docs/adapters/storage/r2)                                                     | [MinIO](/docs/adapters/storage/minio)                            |
-| ----------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| What it is                    | The storage service of Amazon Web Services                           | The storage service of Cloudflare, which speaks the same protocol as S3                        | Open source storage software that speaks the same protocol as S3 |
-| Who runs it                   | Amazon                                                               | Cloudflare                                                                                     | You, on a machine of your own                                    |
-| Who creates the bucket        | You, before the first start                                          | You, before the first start                                                                    | Headless LMS, on first use                                       |
-| How the public part is opened | A bucket policy, or a CloudFront distribution in front of the bucket | A domain of yours in Cloudflare, with a firewall rule that blocks everything outside `public/` | Headless LMS sets the bucket policy itself                       |
-| Largest single upload         | 5 GiB                                                                | 5 GiB                                                                                          | MinIO's own limit                                                |
-| Guide                         | [Amazon S3](/docs/adapters/storage/s3)                               | [Cloudflare R2](/docs/adapters/storage/r2)                                                     | [MinIO](/docs/adapters/storage/minio)                            |
+Browsers upload to and read from the bucket directly, so the bucket needs a CORS policy that allows the origin of every app that uploads or displays files:
 
-### Amazon S3
+- methods `PUT` and `GET`
+- the request header `Content-Type`
 
-S3 is Amazon's storage service, and Amazon runs it for you. You create the bucket and decide who may read it, and Headless LMS only ever reads and writes files inside it. Optionally, private files can be delivered through CloudFront, Amazon's delivery network, which caches them close to your learners.
+Each provider's page has the policy in that provider's format.
 
-It's also the only file storage that works with AWS MediaConvert, so choose it if you plan to prepare your course videos on AWS.
+## Permissions
 
-### Cloudflare R2
+The API's credentials need to put, get, delete and list objects in the bucket. Listing is used by an hourly job that removes two kinds of leftovers: objects under `org/<organization id>/uploads/` that are older than `STORAGE_UPLOAD_EXPIRY` and belong to no file, and public copies whose file no longer exists.
 
-R2 is Cloudflare's equivalent, and it understands the same requests as S3, so Headless LMS reaches it with the same code. The difference that matters during setup is how public access works. R2 can't open a single part of a bucket by itself, so you connect a domain you manage in Cloudflare and add a firewall rule that only lets `public/` through. You need a domain in your Cloudflare account for that.
+## Limits
 
-### MinIO
+The API limits member uploads to 10 MiB for an image and 100 MiB for any other file. `MEMBER_IMAGE_MAX_BYTES` and `MEMBER_FILE_MAX_BYTES` change the limits. They are checked when the upload is finalized, after the file is in the bucket.
 
-MinIO is software, not a service. You run it yourself, in Docker or on a server, and you're responsible for the disk and the backups under it. In return there's nothing to prepare: Headless LMS creates the bucket and opens its public part on first use. The free version of MinIO is no longer maintained by its makers and gets no security fixes, so it's a better fit for your own computer than for a live school.
+Other uploads aren't checked for size by the API. The provider's limit for a single `PUT` applies: 5 GiB on Amazon S3 and on Cloudflare R2.
 
-It's what the development setup runs, and what a project made with `npm create headless-lms` connects unless you change it. The same code works with another S3-compatible store, as long as that store supports bucket policies.
+All of these variables are listed under [File storage](/docs/self-hosting/settings#file-storage).
 
-## Size limits for member uploads
+## Other S3-compatible stores
 
-Whatever storage you pick, Headless LMS limits what members may upload: 10 MiB for an image and 100 MiB for any other file, by default. The two settings, `MEMBER_IMAGE_MAX_BYTES` and `MEMBER_FILE_MAX_BYTES`, are described under [Settings](/docs/self-hosting/settings).
+A store that implements the S3 API works with the S3 adapter and `STORAGE_ENDPOINT`. See [S3-compatible stores](/docs/adapters/storage/s3#s3-compatible-stores). The MinIO adapter works with a store that supports bucket policies. See [Other S3-compatible stores](/docs/adapters/storage/minio#other-s3-compatible-stores).
 
-## If none of the three fits
-
-A storage service that speaks the S3 protocol usually works with one of the existing guides. The [Amazon S3](/docs/adapters/storage/s3#other-s3-compatible-stores) page has a section on other S3-compatible stores, and the [MinIO](/docs/adapters/storage/minio#use-another-s3-compatible-store) page says when its code fits. For anything else you can write your own storage adapter, as described under [Adapters](/docs/adapters).
+For any other store, implement the `ObjectStorage` port and pass it in the `storage` adapter slot. See [Adapters](/docs/adapters).

@@ -1,77 +1,104 @@
 ---
-title: Your own file storage
-metaTitle: Keep LMS course videos in S3 or MinIO
-description: Keep course videos as plain files in the storage you already use, with no extra service to set up. This is what Headless LMS does until you add a video host.
+title: Storage host
+metaTitle: Storage host for Headless LMS videos
+description: The built-in video host that keeps videos as files in your file storage, with its upload behaviour, limits and the videos that always use it.
 ---
 
-Until you choose a [video host](/docs/video-hosting), Headless LMS keeps each video the way it keeps any other file: in the [file storage](/docs/self-hosting/media/files) your installation already uses. An author uploads a video, it's stored as it is, and a student who opens the lesson plays that same file.
+The storage host keeps each video as an object in the installation's [file storage](/docs/self-hosting/media/files) and serves the uploaded file through a presigned URL. Nothing is encoded, so every viewer receives the file at its original bitrate. It is the active host when no video provider is configured. To compare it with the other hosts, see [Video hosting](/docs/video-hosting).
 
-There's no extra account and nothing to configure, so you can start with it straight away. What you give up is encoding. The video isn't converted into several qualities, so every student gets the uploaded file at its full size, whatever their connection. A large upload also has to arrive in one go, so a dropped connection means starting over.
+## Requirements
 
-This page explains how videos behave when they live in file storage, the limits to keep in mind, and when it's worth moving to a host that encodes. Even after you add one, some videos stay here on purpose, and the page covers those too.
+- A configured storage adapter: [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) or [MinIO](/docs/adapters/storage/minio). The storage host uses that adapter and is always available, so there is nothing to install.
+- An [API key](/docs/api-keys) whose role has `media:write` and `media:delete`, to verify the setup.
 
-## What you need
+## Environment variables
 
-You need file storage that works, and nothing else. If your installation can store a worksheet or a cover image, it can store a video. The storage pages cover the setup: [Amazon S3](/docs/adapters/storage/s3), [Cloudflare R2](/docs/adapters/storage/r2) and [MinIO](/docs/adapters/storage/minio).
+| Variable                | Description                                                    | Default   |
+| ----------------------- | -------------------------------------------------------------- | --------- |
+| `VIDEO_HOST`            | Set to `storage` to make this host active.                     | see below |
+| `STORAGE_UPLOAD_EXPIRY` | Lifetime of a presigned upload URL, in seconds.                | `300`     |
+| `STORAGE_ADAPTER`       | Storage adapter of the API in the repository: `minio` or `s3`. | `minio`   |
 
-## Use it
-
-There is nothing to turn on. Headless LMS builds this host on top of whatever file storage the installation has, and it's always present. It's the active host, the one new videos go to, whenever no video provider is configured.
-
-Headless LMS reads its settings from environment variables, usually in a file called `.env`. If you've configured a provider and want new videos to go to file storage anyway, name this host in the setting that picks the active one:
+With `VIDEO_HOST` unset, the storage host is active when no video provider is configured. Set it when a provider is configured and new videos should go to file storage anyway. `VIDEO_HOST` and `STORAGE_ADAPTER` are read by the API in the repository. A project made with `npm create headless-lms` runs on the storage host until it passes another host to `createContainer`.
 
 ```bash title=".env"
 VIDEO_HOST=storage
 ```
 
-In the code and the API this host is called the storage host. Its id is `storage`, which is the value you see in a video's `host` field, and its class is `StorageVideoHost`. The API in the repository (`apps/api`) chooses the file storage underneath with `STORAGE_ADAPTER`, which is `minio` by default or `s3`.
+## Verify the setup
 
-## How uploads behave
+Register a video. This creates an asset and uploads nothing:
 
-The author's browser sends the whole file straight to storage in one request, using a presigned link. That's a link the server signs so that the browser may upload to that one place for a short time. Because it's a single request, a dropped connection starts the upload again from the first byte.
+```bash
+export LMS_API_URL=http://localhost:8000
+export LMS_API_KEY=hlms_...
 
-Two limits follow from that. The upload has to start before the link runs out, which is 300 seconds after it was issued unless you change `STORAGE_UPLOAD_EXPIRY`. And on S3 one request takes at most 5 GiB. Headless LMS doesn't check the size for this host, so a larger video is registered and S3 then refuses the upload. Another storage service has its own limit.
+curl -sS -X POST "$LMS_API_URL/api/assets" \
+  -H "x-api-key: $LMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename":"check.mp4","contentType":"video/mp4","size":1048576}'
+```
 
-The video becomes `ready` when the browser confirms the upload. Nothing checks on it in the background: the [refresh job](/docs/video-hosting/processing#the-refresh-job) that follows videos on other hosts doesn't ask this one. So a video whose upload never arrives stays `pending`, and if storage reports an error, that error is the answer to the confirm request.
+The response has `"protocol":"put"`, and its `asset` has `"host":"storage"`. Delete that asset, with the `id` from the response. The status is 204:
 
-## How playback behaves
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \
+  -H "x-api-key: $LMS_API_KEY" "$LMS_API_URL/api/assets/<asset-id>"
+```
 
-A student gets the file that was uploaded, at one bitrate, whatever their connection. Bitrate is the amount of data per second of video, so a file exported at a high bitrate is heavy for everyone. Since nothing is encoded here, the export settings an author chooses decide both how the video looks and how much data each viewing takes. The [cost comparison](/docs/video-hosting/pricing#the-size-of-the-uploaded-file) shows what halving the bitrate does to a bill.
+## Reference
 
-The player receives a presigned link to the file, and the video's `delivery` field says `file`. [Playback and downloads](/docs/video-hosting/playback) explains links and how long they last.
+| Property               | Value                                                        |
+| ---------------------- | ------------------------------------------------------------ |
+| Host ID                | `storage`, the value of `VIDEO_HOST` and an asset's `host`   |
+| Class                  | `StorageVideoHost` in `@headless-lms/adapter-defaults/video` |
+| Upload protocol        | `put`                                                        |
+| Video key              | The object's storage key                                     |
+| `delivery`             | `file`                                                       |
+| Provider usage figures | None                                                         |
 
-## Downloads
+### Upload
 
-Every video here is a file, so every video here can be downloaded. It can be added to a download or attached to an event.
+The browser sends the whole file in one PUT to a presigned URL. A dropped connection restarts the upload from the first byte, and the upload has to start before the URL expires.
 
-## Videos that stay here when you use another host
+The video becomes `ready` when the upload is confirmed. The [refresh job](/docs/video-hosting/processing#refresh-job) doesn't poll this host, so a video whose upload never arrives stays `pending`, and a storage error is returned as the response to the confirm request.
 
-Adding a video provider doesn't empty this host. Videos that were uploaded before the change keep playing from file storage. And two kinds of new video always come here, because they're meant to be saved and not streamed:
+### Playback and downloads
 
-- a video registered with `asFile`, such as an mp4 offered in a lesson's File block
+Playback uses a presigned URL to the stored object. [Video hosting pricing](/docs/video-hosting/pricing#upload-bitrate) shows the effect of the upload bitrate on delivery cost.
+
+Every video on this host is a file, so it can be added to a download or attached to an event. [Video playback and downloads](/docs/video-hosting/playback) covers URL lifetime.
+
+### Usage figures
+
+The daily [`asset.usage.reported`](/docs/video-hosting/usage#usage-events) event carries the figures Headless LMS counts itself. The `provider` figures are null, and the host reports no duration for a video.
+
+### Port methods
+
+The host implements the [`VideoHost` port](/docs/video-hosting/changing-provider#custom-video-hosts) as follows. It has no `notification`, `check` or `usage`.
+
+| Method         | Behaviour                                                         |
+| -------------- | ----------------------------------------------------------------- |
+| `createUpload` | Presigns a PUT to the storage key.                                |
+| `uploaded`     | Object missing: awaiting upload. Present: `ready`, with its size. |
+| `status`       | Same as `uploaded`.                                               |
+| `playback`     | Presigned URL to the object.                                      |
+| `download`     | Presigned URL that downloads the object under its filename.       |
+| `remove`       | Deletes the object.                                               |
+
+`uploaded` also returns the content type when storage reports one.
+
+## Videos that always use this host
+
+With another host active, these videos are still stored here:
+
+- videos uploaded before the change, which keep playing from file storage
+- a video registered with `asFile`, such as an mp4 in a lesson's File block
 - a video uploaded for a download or an event
 
-## Usage figures
+## Limits
 
-This host's videos are counted in the daily [`asset.usage.reported`](/docs/video-hosting/usage#usage-events) event with the figures Headless LMS keeps itself. The provider figures are null, because there's no provider to ask, and the host reports no duration for a video.
+- One PUT to Amazon S3 takes at most 5 GiB. The size is not checked when the upload is registered, so a larger video gets a ticket and S3 rejects the PUT. Other stores have their own limit.
+- There is one rendition, at the bitrate of the uploaded file.
 
-## What the host does for each call
-
-This table is reference for developers. Headless LMS talks to every video host through the same set of methods, described on [Change video provider](/docs/video-hosting/changing-provider#writing-your-own-host), and this is what the storage host does for each one.
-
-| Port method    | Does                                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createUpload` | Presigns a PUT to the file's storage key. The ticket's `protocol` is `put`.                                                                                               |
-| `uploaded`     | Looks up the object. Missing: still waiting for the upload. Present: `ready`, with the stored size and the content type when storage reports one. It reports no duration. |
-| `status`       | The same as `uploaded`.                                                                                                                                                   |
-| `playback`     | A presigned link to the object. `delivery` is `file`.                                                                                                                     |
-| `download`     | A presigned download link that saves the file under its name.                                                                                                             |
-| `remove`       | Removes the object.                                                                                                                                                       |
-
-It has no `notification`, `check` or `usage`.
-
-## When to move to a video host
-
-Move when students need quality that adapts to their connection, or when the cost of delivering full files grows past what an encoding host costs. The [cost comparison](/docs/video-hosting/pricing) works out both with your own numbers, and [Choose a video host](/docs/video-hosting) describes the options.
-
-When you do move, nothing has to be migrated. [Change video provider](/docs/video-hosting/changing-provider) has the steps, and the videos already in storage keep playing from there.
+For adaptive streaming, configure one of the [other hosts](/docs/video-hosting). [Change the video host](/docs/video-hosting/changing-provider) has the steps. The videos already in file storage keep playing from there.

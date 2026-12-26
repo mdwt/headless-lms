@@ -1,68 +1,35 @@
 ---
-title: Connect an AI assistant
-metaTitle: Connect Claude or ChatGPT to Headless LMS with MCP
-description: Let an AI assistant such as Claude or ChatGPT help run your school, working as you and with only the permissions you choose to give it.
+title: MCP server
+metaTitle: Headless LMS MCP server for Claude, ChatGPT and Cursor
+description: Connect Claude, ChatGPT, Claude Code, Cursor or another MCP client to the Headless LMS MCP endpoint with OAuth or an API key.
 ---
 
-Running a school involves a lot of small jobs: setting up a course outline, granting a batch of people access, checking which posts are waiting for review, looking up how a community is doing. An AI assistant such as Claude or ChatGPT can do these for you when you ask in plain language, once it is connected to your school.
+The API serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. An MCP client connected to it manages one organization through [tools](/docs/mcp/tools): courses, downloads, events, communities, entitlements, workflows, webhooks, moderation and analytics.
 
-A connected assistant can set up courses, downloads, events and communities, grant access, manage workflows and webhooks, moderate posts, comments and messages, and read analytics. It works in one organization at a time.
+A connection acts as the member who made it, limited to the [permissions](/docs/mcp/permissions) that member granted it.
 
-The assistant acts as you. It doesn't get an account of its own, and it can never do more than you can. When you connect it, you see a list of your own permissions and tick the ones it may use. Viewing is ticked for you, and anything that changes or deletes is left for you to switch on. You can disconnect it at any time.
-
-This page shows how to connect an assistant by signing in, how to connect a script or other unattended program with an API key, and what a connection is never able to do. If you host Headless LMS yourself, the last sections cover the settings behind it.
-
-## What you need
-
-You need an account in the organization you want the assistant to work in. Any active member can connect, and each call is checked against the permissions that member holds.
-
-You also need an assistant that supports MCP, the [Model Context Protocol](https://modelcontextprotocol.io). MCP is a standard way for an AI assistant to use the tools of another system. Claude, ChatGPT, Claude Code and Cursor all support it.
-
-## The server URL
-
-Every assistant asks for one thing: the address of the MCP server. Headless LMS serves it from the API, next to the REST API, at the path `/mcp`. Replace the host with the address of your own API.
+## Endpoint
 
 ```txt title="Server URL"
-https://<your-api-host>/mcp
+https://api.example.com/mcp
 ```
 
-## How a connection works
+The URL is the API's public URL, `BETTER_AUTH_URL`, followed by `/mcp`. The transport is Streamable HTTP.
 
-Connecting follows the same four steps in every assistant.
+## Requirements
 
-<Steps>
-<Step>
+- An account that is an active member of the organization. Each call is checked against the permissions that member holds.
+- An MCP client: Claude, ChatGPT, Claude Code, Cursor or any client that supports Streamable HTTP.
+- For OAuth sign-in, an API whose `BETTER_AUTH_URL` is `https`, or `http` on `localhost` for local development. See [Environment variables](#environment-variables). API keys work without it.
 
-**Add the server URL to your assistant.** It discovers the sign-in details from the URL on its own.
+## Connect a client
 
-</Step>
-<Step>
-
-**Sign in with your admin account.** The assistant opens the admin app's sign-in page. If you belong to more than one organization, choose the one to connect.
-
-</Step>
-<Step>
-
-**Choose what it may do.** The consent page lists the [permissions](/docs/mcp/permissions) you hold. View permissions are ticked for you. Change and delete permissions are opt-in.
-
-</Step>
-<Step>
-
-**Start asking.** The assistant sees every [tool](/docs/mcp/tools), and each call is checked against the permissions you granted.
-
-</Step>
-</Steps>
-
-To widen or narrow a connection, connect again and tick a different set. To end one, disconnect it in **Settings → Connected apps**. A connection belongs to one organization, so to work in another, connect again.
-
-## Connect your assistant
-
-Where you paste the URL differs from one assistant to the next. Pick yours below.
+Add the server URL to the client. The client discovers the authorization server from the URL and opens the sign-in page.
 
 <Tabs items={["Claude", "ChatGPT", "Claude Code", "Cursor and others"]}>
 <Tab value="Claude">
 
-In Claude, open **Settings → Connectors**, choose **Add custom connector**, and paste the server URL. Claude opens the sign-in page when you connect.
+In Claude, open **Settings → Connectors**, choose **Add custom connector** and paste the server URL. Claude opens the sign-in page when you connect.
 
 </Tab>
 <Tab value="ChatGPT">
@@ -73,36 +40,42 @@ Turn on developer mode in ChatGPT's settings, then create an app with the server
 <Tab value="Claude Code">
 
 ```bash
-claude mcp add --transport http headless-lms https://<your-api-host>/mcp
+claude mcp add --transport http headless-lms https://api.example.com/mcp
 ```
 
-Then run `/mcp` in Claude Code and choose **Authenticate** to sign in.
+Then run `/mcp` in Claude Code and choose **Authenticate**.
 
 </Tab>
 <Tab value="Cursor and others">
 
-Clients that speak Streamable HTTP take the URL directly. In Cursor, add it to `.cursor/mcp.json`:
+Clients that support Streamable HTTP take the URL directly. In Cursor, add it to `.cursor/mcp.json`:
 
 ```json title=".cursor/mcp.json"
 {
   "mcpServers": {
-    "headless-lms": { "url": "https://<your-api-host>/mcp" }
+    "headless-lms": { "url": "https://api.example.com/mcp" }
   }
 }
 ```
 
-Clients without client ID metadata documents register themselves dynamically, including ones that redirect to `localhost`.
+Clients without a client ID metadata document register themselves dynamically, including clients that redirect to `localhost`.
 
 </Tab>
 </Tabs>
 
+The sign-in has three steps, in the admin app.
+
+1. Sign in with your account.
+2. If you belong to more than one organization, choose the one to connect. A connection belongs to one organization.
+3. On the consent page, select the [permissions](/docs/mcp/permissions) the connection gets. The page lists the permissions you hold. The `:read` permissions are selected, and all others are not. See [Consent defaults](/docs/mcp/permissions#consent-defaults).
+
+The client then lists every [tool](/docs/mcp/tools). Each call is checked against the permissions you granted.
+
 ## Connect with an API key
 
-Signing in needs a person at the screen. Where nobody is present, such as in a script, in CI or with the Claude API's MCP connector, use an API key instead. An API key is a long secret that a program sends with each request.
+Use an [API key](/docs/api-keys) where nobody can sign in: a script, CI, or the MCP connector of the Claude API. Create the key in the admin app under **Settings → API keys**, with a role that holds the permissions the connection needs.
 
-Create one in **Settings → API keys**. A key belongs to you, works in the organization you created it in, and carries one of its roles. It holds that role's permissions, and never more than you hold yourself. You can choose only a role whose permissions you hold. The key is shown once, so copy it when you create it. See [API keys](/docs/api-keys) for the details.
-
-Send the key as a bearer token, or in the `x-api-key` header. The tabs show how in three common places.
+Send the key as `Authorization: Bearer <key>` or in the `x-api-key` header.
 
 <Tabs items={["Claude API", "Claude Code", "HTTP"]}>
 <Tab value="Claude API">
@@ -113,7 +86,7 @@ Add the server to the request's `mcp_servers`, with the key as its authorization
 {
   "type": "url",
   "name": "headless-lms",
-  "url": "https://<your-api-host>/mcp",
+  "url": "https://api.example.com/mcp",
   "authorization_token": "<your API key>"
 }
 ```
@@ -122,7 +95,7 @@ Add the server to the request's `mcp_servers`, with the key as its authorization
 <Tab value="Claude Code">
 
 ```bash
-claude mcp add --transport http headless-lms https://<your-api-host>/mcp \
+claude mcp add --transport http headless-lms https://api.example.com/mcp \
   --header "Authorization: Bearer $LMS_API_KEY"
 ```
 
@@ -130,7 +103,7 @@ claude mcp add --transport http headless-lms https://<your-api-host>/mcp \
 <Tab value="HTTP">
 
 ```bash
-curl https://<your-api-host>/mcp \
+curl https://api.example.com/mcp \
   -H "Authorization: Bearer $LMS_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -140,45 +113,60 @@ curl https://<your-api-host>/mcp \
 </Tab>
 </Tabs>
 
-## What a connection can never do
+A key holds its role's permissions, limited to what its creator holds. It has no consent step, so it can delete whatever its role allows. Give the key a role without delete permissions to rule that out.
 
-These limits hold for every connection.
+## Change or remove a connection
 
-- **Go beyond your permissions.** A permission is offered only if you hold it, and every call is limited to what you hold at that moment. If your roles change, the connection changes on the next call. See [how a connection is checked](/docs/mcp/permissions#how-a-connection-is-checked).
-- **Transfer ownership.** That needs the owner's own session. No token can do it, the owner's included.
-- **Delete without asking.** When you connect an app, delete permissions are never ticked for you, and without them every delete that needs one is refused. An API key can delete what its role allows, so give an assistant's key a role without delete permissions if you don't want that.
-- **Outlive your access.** Access tokens last 15 minutes and every call reads your membership from the database. Removing someone from the organization, or disconnecting the app, cuts it off on the next call.
-- **Handle secrets or files.** There are no tools for uploads, integration credentials or webhook secrets. Lesson content can't be written. Those stay in the admin app.
+To grant a connection more or fewer permissions, connect again and select a different set. To work in another organization, connect again and choose it.
 
-## How a tool call is carried out
+To remove a connection, disconnect it in the admin app under **Settings → Connected apps**. To remove an API key's access, revoke the key.
 
-Each tool is one call into the core of Headless LMS, to the same service method or query that the SDK and the admin app reach. So when an assistant creates a course, validation, events, workflows and webhooks behave exactly as they do when you create it in the admin app.
+## Limits
 
-## Run it yourself
+- A connection never exceeds the member's permissions. The consent page offers only permissions the member holds, and every call is limited to what the member holds at that moment. A change to the member's roles applies from the next call. See [Authorization](/docs/mcp/permissions#authorization).
+- Ownership can't be transferred. That takes the owner's own session, and no token or key can do it, the owner's included.
+- An OAuth connection deletes only with a delete permission, and those are never selected by default on the consent page.
+- Access tokens last 15 minutes, and every call reads the member's membership from the database. Removing the member from the organization, or disconnecting the client, ends access with the next call.
+- There are no tools for file uploads, integration credentials or webhook secrets, and lesson content can't be written.
 
-If you host Headless LMS yourself, the MCP endpoint is part of the API, so there is nothing extra to deploy. It uses two settings that your installation already has. Headless LMS reads its settings from environment variables, usually in a file called `.env`.
+## Transport
 
-| Variable          | Used for                                                                                                    |
-| ----------------- | ----------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_URL` | The API's public origin. The server URL is this plus `/mcp`, and the token issuer is this plus `/api/auth`. |
-| `ADMIN_APP_URL`   | Where assistants send people to sign in, choose an organization and consent.                                |
+`/mcp` accepts `POST` only and keeps no session between requests. `GET` and `DELETE` get `405` with `Allow: POST`.
 
-Signing in from an assistant uses OAuth, the standard behind "Sign in with" buttons. OAuth is on only when `BETTER_AUTH_URL` is `https`, or a loopback address such as `http://localhost:8000` for local work. Otherwise the API logs one warning at start-up and `/mcp` accepts API keys only.
+A request without a valid token or API key gets `401` with a `WWW-Authenticate: Bearer` header that carries `resource_metadata`, the URL of the protected resource metadata. A caller who is not an active member of the organization gets `403`.
 
-Assistants find the authorization server, which is where the sign-in happens, from two documents that the API serves at the domain root:
+## Environment variables
+
+The MCP server is part of the API. It uses two variables the API already has.
+
+| Variable          | Description                                   | Default                          |
+| ----------------- | --------------------------------------------- | -------------------------------- |
+| `BETTER_AUTH_URL` | The API's public URL.                         | `http://localhost:8000`          |
+| `ADMIN_APP_URL`   | The admin app's URL, for sign-in and consent. | The first `CLIENT_ORIGIN` origin |
+
+The server URL is `BETTER_AUTH_URL` followed by `/mcp`, and the token issuer is `BETTER_AUTH_URL` followed by `/api/auth`.
+
+OAuth is enabled only when `BETTER_AUTH_URL` is `https`, or `http` on `localhost` or a loopback address for local development. Otherwise the API logs this warning at startup, and `/mcp` accepts API keys only:
+
+```txt
+MCP OAuth is off: BETTER_AUTH_URL must be https or a loopback host; /mcp accepts API keys only
+```
+
+With OAuth enabled, the API serves the discovery documents at the root of its domain:
 
 - `/.well-known/oauth-protected-resource/mcp`
+- `/.well-known/oauth-protected-resource`
 - `/.well-known/oauth-authorization-server/api/auth`
 
-## When something goes wrong
+## Troubleshooting
 
-The table lists what you might see in your assistant and what it means.
+| Symptom                                 | Cause                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| A tool call is refused for a permission | The connection lacks it, or the member doesn't hold it.               |
+| `401` on every call                     | The token expired and didn't refresh, or the client was disconnected. |
+| `403` on every call                     | The member is no longer active in the organization.                   |
+| The sign-in link has expired            | The sign-in took too long. Start again from the client.               |
+| A tool answers `Not found.`             | The ID isn't in this organization, or the connection can't see it.    |
+| `Internal error (request <id>)`         | The API failed. The request ID is in the API's logs.                  |
 
-| What you see                            | What it means                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| A tool call is refused for a permission | The connection lacks the permission, or you don't hold it. Connect again and tick it. |
-| `401` on every call                     | The token expired and could not refresh, or the app was disconnected.                 |
-| `403` on every call                     | You're no longer an active member of the organization.                                |
-| The sign-in link has expired            | The sign-in took too long. Start connecting again from the assistant.                 |
-| A tool answers "Not found"              | The id doesn't exist in this organization, or it's something you can't see.           |
-| Internal error with a request id        | Something failed on the server. Quote the request id; it's in the API's logs.         |
+To add a missing permission, connect again and select it.

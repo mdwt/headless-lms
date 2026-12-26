@@ -1,65 +1,63 @@
 ---
-title: Choose a workflow provider
-metaTitle: Choose a workflow provider to run Headless LMS jobs
-description: What a workflow provider does for a learning platform, how Hatchet and Cloudflare Workflows differ, and what happens when you run without one.
+title: Workflow providers
+metaTitle: Workflow providers for Headless LMS background jobs
+description: Compare Hatchet and Cloudflare Workflows for running Headless LMS automations, notification deliveries and scheduled jobs, and select one.
 ---
 
-A lot of what a learning platform does happens when nobody is clicking a button. A post that was written on Friday is published on Monday at nine. Members get a reminder a little before a live session starts. Access to a course ends on the day it runs out. A notification goes out as an email and as a push message. An organization's own automations run when something happens in its school, and a webhook that couldn't be delivered because the other side was down is tried again a little later.
+A workflow provider runs the API's deferred and recurring work with retries and keeps it across restarts. That work is automation runs, webhook deliveries, the email and push deliveries of notifications, one-off jobs such as publishing a scheduled post, and recurring jobs such as ending expired access. Headless LMS has adapters for [Hatchet](/docs/adapters/workflows/hatchet) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare), and both run the same work.
 
-All of that is work that runs later or in the background, and it has to happen even if the server was restarted in between. A workflow provider is the service that looks after it. It keeps a record of what is waiting, starts each piece of work at the right time, and tries again when a step fails.
+## Requirements
 
-This work shouldn't sit in the memory of the server that runs Headless LMS, because a server's memory is emptied every time it restarts. Each deploy and each crash would then lose the scheduled posts and reminders that were waiting, and a failed email would never get a second try. A workflow provider keeps the work outside the server, so a restart changes nothing for your members.
+The API in the repository needs one of the two providers and exits at startup when the selected one isn't configured. A project made with `npm create headless-lms` starts [without a provider](#without-a-provider).
 
-You can use one of two providers, [Hatchet](/docs/adapters/workflows/hatchet) or [Cloudflare Workflows](/docs/adapters/workflows/cloudflare). They do the same work for Headless LMS, so the choice comes down to what you'd rather run. This page explains the difference, and each provider has its own page with the steps to set it up.
+- Hatchet: a tenant on Hatchet Cloud or on a Hatchet you host. The API connects out to Hatchet, so the API needs no public URL for it.
+- Cloudflare Workflows: a Cloudflare account to deploy a Worker to, and a public URL for the API, because the Worker calls it.
 
-## The two providers
+## Comparison
 
-Hatchet is a service made for running background work. You can use Hatchet Cloud, where it is run for you, or run Hatchet on a server of your own next to its database. The API connects out to Hatchet, so nothing has to be reachable from the internet for it to work. The repository's Docker Compose file starts a Hatchet for you to develop against.
+| Topic                    | Hatchet                                         | Cloudflare Workflows                  |
+| ------------------------ | ----------------------------------------------- | ------------------------------------- |
+| What you run             | Hatchet Cloud or a self-hosted Hatchet          | A Worker in your Cloudflare account   |
+| Connection               | The API connects out to Hatchet                 | The Worker calls the API's public URL |
+| Execution                | A Hatchet worker inside the API process         | The API, on each call from the Worker |
+| Action retries           | 3, with no delay set by the adapter             | 3, after 5, 25 and 125 seconds        |
+| Delivery and job retries | 3, after 5, 25 and 125 seconds                  | 3, after 5, 25 and 125 seconds        |
+| Automation schedules     | One Hatchet cron each, synced by the API        | Read from the API every minute        |
+| Run history              | The Hatchet dashboard                           | Workflows in the Cloudflare dashboard |
+| Local development        | Hatchet in the repository's Docker Compose file | `wrangler dev`, no account needed     |
 
-Cloudflare Workflows runs inside your Cloudflare account. You deploy one small program there, which Cloudflare calls a Worker, and there is no other server to look after. The Worker calls your API to carry out each step, so your API needs an address that Cloudflare can reach. It suits you if you already use Cloudflare, or if you don't want to run or rent a Hatchet.
+The run history that the API records for each automation is the same with both. The provider's own run history shows individual attempts and their errors.
 
-| Provider                                                    | What you run                                               | Set up                                                              |
-| ----------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
-| [Hatchet](/docs/adapters/workflows/hatchet)                 | Hatchet Cloud, or your own Hatchet server and its database | Create a tenant and a token, and give the token to the API          |
-| [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) | A Worker in your Cloudflare account                        | Deploy the Worker, and give the API its address and a shared secret |
+## Environment variables
 
-## How they differ
-
-Your members and your team see no difference between the two. The run history in the admin app is the same with both, and so is the work that gets done. The table below lists what differs for you as the person who runs the installation.
-
-| Topic                     | Cloudflare Workflows                                    | Hatchet                                                    |
-| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- |
-| What you run              | A Worker in your Cloudflare account                     | Hatchet Cloud, or your own Hatchet server and its database |
-| Direction of the calls    | The Worker calls the API, so the API needs a public URL | The API connects out to Hatchet                            |
-| Automation action retries | 3, after 5, 25 and 125 seconds                          | 3, with no wait set by the adapter                         |
-| Schedules                 | Read from the API every minute                          | One Hatchet cron per schedule, kept in step by the API     |
-| Run history               | The Workflows page of the Cloudflare dashboard          | The Hatchet dashboard                                      |
-
-A cron, in the Schedules row, is a rule that repeats work on a timetable, such as every hour. The Run history row is about the provider's own record of each run, which is where you look when you want to see why a step failed.
-
-## Tell Headless LMS which one you use
-
-Headless LMS reads its settings from environment variables, usually in a file called `.env`. In the API that comes with the repository, one of them picks the provider:
+The API in the repository selects the provider with `WORKFLOW_ADAPTER`.
 
 ```bash title=".env"
 WORKFLOW_ADAPTER=hatchet
 ```
 
-| Value        | Provider             | What else the API needs                                      |
-| ------------ | -------------------- | ------------------------------------------------------------ |
-| `hatchet`    | Hatchet              | `HATCHET_CLIENT_TOKEN`                                       |
-| `cloudflare` | Cloudflare Workflows | `CLOUDFLARE_WORKFLOWS_URL` and `CLOUDFLARE_WORKFLOWS_SECRET` |
+| Variable                      | Description                 | Default   |
+| ----------------------------- | --------------------------- | --------- |
+| `WORKFLOW_ADAPTER`            | `hatchet` or `cloudflare`.  | `hatchet` |
+| `HATCHET_CLIENT_TOKEN`        | Required with `hatchet`.    | none      |
+| `CLOUDFLARE_WORKFLOWS_URL`    | Required with `cloudflare`. | none      |
+| `CLOUDFLARE_WORKFLOWS_SECRET` | Required with `cloudflare`. | none      |
 
-When you leave `WORKFLOW_ADAPTER` out, the API uses Hatchet. Any other value stops the API when it starts, with a message that names the two values it accepts. The provider pages explain the other variables.
+Any other value of `WORKFLOW_ADAPTER` stops the API at startup with `invalid WORKFLOW_ADAPTER "<value>" (expected one of hatchet, cloudflare)`. The provider pages describe the other variables.
 
-## What happens without one
+A project made with `npm create headless-lms` doesn't read `WORKFLOW_ADAPTER`. There the provider is the adapter passed to `createContainer` in the `workflows` slot. See "Use it in your own project" on the [Hatchet](/docs/adapters/workflows/hatchet#use-it-in-your-own-project) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare#use-it-in-your-own-project) pages.
 
-The answer depends on what you run.
+## Without a provider
 
-The API in the repository needs one of the two. With Hatchet selected it doesn't start while `HATCHET_CLIENT_TOKEN` is empty, and with Cloudflare Workflows selected it doesn't start while either of its two variables is missing.
+When no adapter is passed in the `workflows` slot, the API runs the work in its own process. This is how a project made with `npm create headless-lms` starts, so that it needs nothing but a database.
 
-A project you made with `npm create headless-lms` starts without a provider, so that it runs against nothing but a database. Headless LMS then does the background work inside the server itself. Automations and notification deliveries run straight away with one attempt and no retry, and if the server stops in the middle of a run, that run isn't picked up again. Scheduled work, such as a post waiting for its time, is held as a timer in the server's memory, and a restart loses it. That is fine while you build and try things out. Add a provider before real members depend on the installation, by following the "Your own installation" section of the [Hatchet](/docs/adapters/workflows/hatchet#your-own-installation) or the [Cloudflare Workflows](/docs/adapters/workflows/cloudflare#your-own-installation) page.
+- Automation runs and notification deliveries execute immediately, with one attempt and no retry.
+- A run that is interrupted when the process stops isn't resumed.
+- One-off jobs, such as a post waiting for its publish time, are timers in the process's memory. A restart loses them.
+- Automation schedules and recurring jobs are checked once a minute in the process.
 
-## Changing from one to the other
+Use this for development, and add a provider before the installation goes to production.
 
-You can change provider later. Work that is already waiting on the old provider stays there, so there are a few things to do around the change. [Changing from Hatchet](/docs/adapters/workflows/cloudflare#changing-from-hatchet) on the Cloudflare Workflows page explains them.
+## Switching providers
+
+Work already queued on the old provider stays there when you switch. [Migrate from Hatchet](/docs/adapters/workflows/cloudflare#migrate-from-hatchet) on the Cloudflare Workflows page lists what to do around the change.

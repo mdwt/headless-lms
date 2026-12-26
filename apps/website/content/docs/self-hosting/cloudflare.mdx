@@ -1,53 +1,46 @@
 ---
-title: Set up files, videos and workflows on Cloudflare
+title: "Cloudflare: R2, Stream and Workflows"
 navTitle: Cloudflare
-metaTitle: Self-host an LMS with Cloudflare services
-description: Set up one Cloudflare account to keep your school's files, play its course videos and run its background work, one service at a time.
+metaTitle: Headless LMS on Cloudflare R2, Stream and Workflows
+description: Command sequence for one Cloudflare account, with R2 for file storage, Stream for course videos and Workflows as the workflow provider of Headless LMS.
 ---
 
-Cloudflare can take care of three jobs for a Headless LMS installation. [R2](https://developers.cloudflare.com/r2/) keeps your files: course materials, cover images, profile photos and everything members upload. [Stream](https://developers.cloudflare.com/stream/) takes each course video you upload and turns it into a video that plays on any device, at a quality that follows the viewer's connection. [Workflows](https://developers.cloudflare.com/workflows/) does the background work, such as running your automations, delivering webhooks and notifications, and publishing a post at the time you scheduled it.
+This guide sets up three Cloudflare services for Headless LMS: R2 as file storage, Stream as video host and Workflows as workflow provider. The three sections are independent, so run only the ones you use. Deploying the API and its database is covered in [Deploy the API](/docs/self-hosting/server) and [Database providers](/docs/self-hosting/database).
 
-The three are independent. You can use one, two or all of them, and combine them with other providers for the rest. Each has its own part on this page, with its own settings and its own check, so skip the parts you don't want.
+The commands assume the repository. Each section says what differs in a project made with `npm create headless-lms`. Reference material for each service is on its own page: [Cloudflare R2](/docs/adapters/storage/r2), [Cloudflare Stream](/docs/video-hosting/cloudflare) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare).
 
-What this page doesn't cover is the server itself. The Headless LMS API is a program that runs somewhere you choose, and it needs a Postgres database. [Where the server runs](/docs/self-hosting/server) and [Choose a database](/docs/self-hosting/database) help with those two.
-
-When you're done, you'll have the Cloudflare side created and the installation's settings pointing at it. Each part ends at the point where that service works. The finer points of each one, such as limits, errors and how to connect it in a project of your own, are on the pages for [Cloudflare R2](/docs/adapters/storage/r2), [Cloudflare Stream](/docs/video-hosting/cloudflare) and [Cloudflare Workflows](/docs/adapters/workflows/cloudflare).
-
-## What you need
+## Requirements
 
 - A Cloudflare account.
-- Node.js on your machine. The commands use [Wrangler](https://developers.cloudflare.com/workers/wrangler/), Cloudflare's command-line tool, which runs through `npx` without being installed.
-- A Headless LMS installation. The steps assume the repository, and each part says what is different in a project made with `npm create headless-lms`.
-- For files on R2: a domain in your Cloudflare account, and the web addresses your apps run on.
-- For videos on Stream: Stream is a paid service, so be ready to turn it on and buy storage minutes.
-- For Workflows: an API that is reachable from the internet at an `https` address, because Cloudflare calls it.
+- Node.js. The commands run [Wrangler](https://developers.cloudflare.com/workers/wrangler/) through `npx`.
+- For R2: a domain in the Cloudflare account, and the origins of the apps that upload or display files.
+- For Stream: Stream enabled on the account, with storage minutes purchased. Stream is a paid service.
+- For Workflows: an API that Cloudflare can reach at a public `https` URL.
 
-## Sign in from your terminal
+## Authenticate Wrangler
 
-Sign in to Cloudflare with `npx wrangler login`, which opens a browser. Where there is no browser, such as on a server or in a CI job, set `CLOUDFLARE_API_TOKEN` to an API token instead.
+Run `npx wrangler login`. On a machine without a browser, set `CLOUDFLARE_API_TOKEN` to a Cloudflare API token instead.
 
-Then store your account id, which the dashboard shows, and the name you want for the files bucket in two shell variables. The commands below use them. If you're skipping the R2 part, you only need the first.
+Set the account id, shown in the Cloudflare dashboard, and the name of the bucket. `BUCKET` is only used in the R2 section.
 
 ```bash
 export CLOUDFLARE_ACCOUNT_ID=<account id>
 export BUCKET=your-bucket
 ```
 
-One more thing before you start. Headless LMS reads its settings from environment variables, usually kept in a file called `.env` next to the server. Each part below ends with a short block of settings to add to that file.
+## R2
 
-## Keep files in R2
-
-R2 stores files in a space called a bucket. In this part you create one, allow your apps to upload to it, and give the public images an address on your own domain while everything else stays private.
-
-### Create the bucket and let browsers upload
-
-Files don't pass through your server. The API gives the browser a signed link, an address that carries a signature and stops working after a few minutes, and the browser sends the file straight to R2. A browser only does that when the bucket says its website is allowed, through a rule called CORS (cross-origin resource sharing).
-
-These commands create the bucket, write a CORS rule to a file and apply it. Replace the two example addresses with the address of each app that uploads or shows files.
+### Create the bucket
 
 ```bash
 npx wrangler r2 bucket create "$BUCKET"
+```
 
+### Set the CORS policy
+
+Browsers send uploads to R2 directly, with a presigned URL from the API. Replace the two example origins with the origin of each app that uploads or displays files.
+
+```bash
 cat > cors.json <<'JSON'
 {
   "rules": [
@@ -65,32 +58,34 @@ JSON
 npx wrangler r2 bucket cors set "$BUCKET" --file cors.json
 ```
 
-### Serve the public images from your domain
+### Restrict the domain to `public/`
 
-Everything in the bucket is private except what is under `public/`, which holds profile photos, thumbnails and covers. Those are shown to anyone, so they need a public address.
+Profile photos and the thumbnails and covers of published items are stored under `public/` and read anonymously. Everything else in the bucket has to stay private.
 
-R2 can't open only one part of a bucket. Connecting a domain makes the whole bucket readable through it. So block everything outside `public/` on the domain first, and connect it second.
+R2 can't make a single prefix public. A custom domain connected to a bucket serves the whole bucket. Create the rule that blocks every path outside `public/` before you connect the domain.
 
-1. In the dashboard, open the domain and create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/), which is a rule of your own in Cloudflare's firewall. Give it the action **Block** and this expression, with your own host name:
+In the dashboard, open the domain and create a [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) with the action **Block** and this expression, with your host name:
 
-   ```txt
-   (http.host eq "files.example.com" and not starts_with(http.request.uri.path, "/public/"))
-   ```
+```txt
+(http.host eq "files.example.com" and not starts_with(http.request.uri.path, "/public/"))
+```
 
-2. Connect the host name to the bucket, and turn off the bucket's `r2.dev` address. That is a second public address Cloudflare can give a bucket. The firewall rule doesn't cover it, so it has to stay off. The zone id is the id of your domain, shown on its overview page in the dashboard.
+### Connect the domain
 
-   ```bash
-   npx wrangler r2 bucket domain add "$BUCKET" --domain files.example.com --zone-id <zone id>
-   npx wrangler r2 bucket dev-url disable "$BUCKET"
-   ```
+Connect the host name to the bucket, then disable the bucket's `r2.dev` URL. The WAF rule doesn't apply to the `r2.dev` URL, so with it enabled the whole bucket is public. The zone id is on the domain's overview page in the dashboard.
 
-### Create an API token for the server
+```bash
+npx wrangler r2 bucket domain add "$BUCKET" --domain files.example.com --zone-id <zone id>
+npx wrangler r2 bucket dev-url disable "$BUCKET"
+```
 
-The API needs credentials to read and write the bucket. In the dashboard, under **R2**, open **Manage API tokens** and create a token with **Object Read & Write** for this bucket. Copy the Access Key ID and the Secret Access Key that Cloudflare shows. They go into the settings next.
+### Create an R2 API token
 
-### Settings for R2
+In the dashboard, open **R2 object storage**. Under **Account Details**, select **Manage** next to **API Tokens** and create an account API token with the permission **Object Read & Write**, scoped to this bucket. Copy the Access Key ID and the Secret Access Key. Cloudflare shows the secret once.
 
-Add these to the `.env` of the API:
+### R2 environment variables
+
+Add these to the API's `.env`. All seven are required.
 
 ```bash title=".env"
 STORAGE_ADAPTER=s3
@@ -102,47 +97,52 @@ STORAGE_SECRET_KEY=<secret access key>
 STORAGE_PUBLIC_URL=https://files.example.com
 ```
 
-`STORAGE_ADAPTER=s3` is correct for R2. R2 speaks the S3 protocol, a common way for programs to talk to file storage, so Headless LMS reaches it with its S3 code, and `s3` is the value that selects that code. `STORAGE_ENDPOINT` is what sends it to Cloudflare. All seven are required. The two keys are those of the token you created, and `STORAGE_PUBLIC_URL` is the domain you connected.
+R2 implements the S3 API, so `STORAGE_ADAPTER` is `s3` and `STORAGE_ENDPOINT` points the S3 storage adapter at your account. `STORAGE_PUBLIC_URL` is the domain you connected.
 
-In a project made with `npm create headless-lms` there is no `STORAGE_ADAPTER`. You connect the storage in code, as the [Cloudflare R2](/docs/adapters/storage/r2#use-r2-in-your-own-project) page explains.
+A project made with `npm create headless-lms` has no `STORAGE_ADAPTER` and configures the adapter in code. See [Use it in your own project](/docs/adapters/storage/r2#use-it-in-your-own-project).
 
-### Check the files
+### Verify R2
 
-Check the domain first, because a mistake there exposes private files. The first command asks for a path outside `public/` and has to print `403`. The second asks for a file that doesn't exist inside `public/` and prints `404`.
+Check the domain first, because a mistake there exposes private files. The first command requests a path outside `public/` and has to print `403`. The second requests a missing object inside `public/` and prints `404`.
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://files.example.com/org/check
 curl -s -o /dev/null -w '%{http_code}\n' https://files.example.com/public/check
 ```
 
-Then restart the API and upload an image in the media library of the admin app. It shows at once.
+Restart the API and upload a file, for example an image in the media library of the admin app.
 
-## Host course videos on Stream
+## Stream
 
-Without a video service, a course video is stored as the file you uploaded and plays at that one quality. Stream receives each upload straight from the browser, prepares versions at several qualities, and serves them so the player can switch between them as the connection changes. Videos stay private: every playback link is signed by your server, and a video's id alone plays nothing.
+Stream takes video uploads directly from the browser, encodes them and serves an adaptive stream. Every playback URL is signed by the API, and a video ID alone plays nothing.
 
-### Turn on Stream and note your customer code
+### Get the customer code
 
-Turn on Stream for the account and buy storage minutes. Then note the customer code from the **Stream** page of the dashboard. It's the `<code>` in `customer-<code>.cloudflarestream.com`, and it's the same for every video in the account.
+Note the customer code from the **Stream** page of the dashboard. It is the `<code>` in `customer-<code>.cloudflarestream.com` and is the same for every video in the account.
 
-### Create an API token
+### Create a Stream API token
 
-The API talks to Stream with an API token. Create an account API token with two permissions: **Stream: Edit**, which covers uploads, the state of a video and deleting one, and **Account Analytics: Read**, which the daily usage figures need.
+Create an account API token with two permissions:
+
+- **Stream: Edit**, for uploads, video status and deletions.
+- **Account Analytics: Read**, for the daily usage figures.
 
 ### Create the signing key
 
-Playback links are signed with a key that only your server holds. You create it once with a call to Cloudflare's API. Put the API token from the previous step in a shell variable named `CLOUDFLARE_STREAM_API_TOKEN` first, because the command reads it from there.
+Create the key once with Cloudflare's API. The command reads the API token from `CLOUDFLARE_STREAM_API_TOKEN`.
 
 ```bash
+export CLOUDFLARE_STREAM_API_TOKEN=<api token>
+
 curl -X POST -H "Authorization: Bearer $CLOUDFLARE_STREAM_API_TOKEN" \
   "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/stream/keys"
 ```
 
-The answer contains `result.id` and `result.pem`. Save both now, because Cloudflare never shows the key again. Keep `result.pem` exactly as it was returned, which is a long base64 string. Don't decode it.
+Save `result.id` and `result.pem` from the response. Cloudflare returns the key only once. Keep `result.pem` exactly as returned, as one base64 string, and don't decode it.
 
-### Settings for Stream
+### Stream environment variables
 
-Add these to the `.env` of the API:
+Add these to the API's `.env`:
 
 ```bash title=".env"
 VIDEO_HOST=cloudflare
@@ -153,23 +153,25 @@ CLOUDFLARE_STREAM_SIGNING_KEY_ID=<result.id>
 CLOUDFLARE_STREAM_SIGNING_KEY=<result.pem>
 ```
 
-The five `CLOUDFLARE_STREAM_` settings are required together. With only some of them the API doesn't start. `VIDEO_HOST=cloudflare` sends new course videos to Stream, and you may leave it out when Stream is the only video provider you've set up. The optional settings are listed on the [Cloudflare Stream](/docs/video-hosting/cloudflare#environment-variables) page, which also shows how to connect Stream in [a project of your own](/docs/video-hosting/cloudflare#your-own-installation).
+The five `CLOUDFLARE_STREAM_*` variables are required together. With only some of them set, the API exits at startup. `VIDEO_HOST=cloudflare` is optional when Stream is the only video host configured.
 
-### Check the videos
+The optional variables are listed under [Environment variables](/docs/video-hosting/cloudflare#environment-variables) on the Cloudflare Stream page. For a project made with `npm create headless-lms`, see [Use it in your own project](/docs/video-hosting/cloudflare#use-it-in-your-own-project) on the same page.
 
-Restart the API and upload a short video in the media library of the admin app. It plays once Cloudflare has finished preparing it. The same check with `curl`, step by step, is under [Verify](/docs/video-hosting/cloudflare#verify) on the Stream page.
+### Verify Stream
 
-Stream can also tell your server the moment a video is ready, so it doesn't have to ask. That is optional and is set up under [Notifications](/docs/video-hosting/cloudflare#notifications). Cloudflare allows one such webhook per account, so two installations that both want notifications need two Cloudflare accounts.
+Restart the API and upload a short video in the media library of the admin app. It plays once Stream has finished encoding it. The same check with `curl` is under [Verify the setup](/docs/video-hosting/cloudflare#verify-the-setup).
 
-## Run background work on Workflows
+Stream can also notify the API by webhook when a video is ready. See [Notifications](/docs/video-hosting/cloudflare#notifications). Cloudflare allows one Stream webhook per account, so two deployments that both use notifications need two Cloudflare accounts.
 
-Some of what a learning platform does happens outside any request: an automation you've set up, a webhook delivered to another system, a notification sent out, a post published at its scheduled time. Something has to run that work and retry it when it fails. With Cloudflare Workflows that something is a Worker, a small program that runs in your Cloudflare account, so there is no extra server for you to keep running.
+## Workflows
 
-The Worker doesn't do the work itself. It calls your API at the right moments, which is why the API has to be reachable at a public `https` address. A shared secret proves to each side that the call comes from the other.
+With Cloudflare Workflows as workflow provider, a Worker in your account schedules and retries the API's background work: automations, webhook and notification deliveries and scheduled jobs. The Worker calls the API over HTTPS, and both sides authenticate with a shared secret.
 
 ### Deploy the Worker
 
-In the repository, the Worker is in `apps/api/worker`. Open its `wrangler.jsonc` and set `API_URL` to the public address of your API. Then run these three commands in `apps/api`:
+The Worker is in `apps/api/worker` of the repository. Set `API_URL` in `apps/api/worker/wrangler.jsonc` to the API's public URL. The file ships with `http://localhost:8000`.
+
+Then run these commands in `apps/api`:
 
 ```bash
 openssl rand -hex 32
@@ -177,32 +179,32 @@ pnpm workflows:deploy
 pnpm wrangler secret put WORKFLOWS_SECRET -c worker/wrangler.jsonc
 ```
 
-The first command prints a new secret. Copy it. The second deploys the Worker and prints its address, which you need for the settings. The third asks you for a value: paste the secret, and Cloudflare stores it with the Worker.
+The first command prints a new secret. The second deploys the Worker and prints its URL. The third prompts for a value: paste the secret.
 
-A project made with `npm create headless-lms` doesn't contain the Worker. [Your own installation](/docs/adapters/workflows/cloudflare#your-own-installation) on the Workflows page shows what to copy and connect.
+A project made with `npm create headless-lms` doesn't contain the Worker. See [Use it in your own project](/docs/adapters/workflows/cloudflare#use-it-in-your-own-project) on the Cloudflare Workflows page.
 
-### Settings for Workflows
+### Workflows environment variables
 
-Add these to the `.env` of the API:
+Add these to the API's `.env`. All three are required.
 
 ```bash title=".env"
 WORKFLOW_ADAPTER=cloudflare
-CLOUDFLARE_WORKFLOWS_URL=<address of the Worker>
+CLOUDFLARE_WORKFLOWS_URL=<URL of the Worker>
 CLOUDFLARE_WORKFLOWS_SECRET=<the secret you generated>
 ```
 
-All three are required. `CLOUDFLARE_WORKFLOWS_SECRET` has to be the same value you gave the Worker as `WORKFLOWS_SECRET`, and at least 32 characters long, which the command above takes care of. With `WORKFLOW_ADAPTER=cloudflare` the API no longer reads `HATCHET_CLIENT_TOKEN`, a setting of the default workflow engine that the example settings file contains, so you can remove it.
+`CLOUDFLARE_WORKFLOWS_SECRET` has to equal the Worker's `WORKFLOWS_SECRET` and be at least 32 characters long. With `WORKFLOW_ADAPTER=cloudflare`, the API doesn't read `HATCHET_CLIENT_TOKEN`.
 
-### Check the background work
+### Verify Workflows
 
-Restart the API and look at its log. At startup it writes `cloudflare workflows worker answered` when it reached the Worker and the secret matched. [Check that it works](/docs/adapters/workflows/cloudflare#check-that-it-works) on the Workflows page has two more checks, one for the Worker and one for the route of the API that the Worker calls.
+Restart the API. It logs `cloudflare workflows worker answered` at startup when it reached the Worker and the secret matched. More checks are under [Verify the setup](/docs/adapters/workflows/cloudflare#verify-the-setup) on the Cloudflare Workflows page.
 
-## Check the whole installation
+## Verify the setup
 
-Whatever parts you set up, the API should start and answer. It reads its settings as it starts and stops with an error that names the variable when one is missing or malformed. Once it's running, ask it:
+The API validates its environment variables at startup and exits with an error that names the variable. Once it runs:
 
 ```bash
 curl -sS http://localhost:8000/health
 ```
 
-The answer is `{"status":"ok"}`.
+The response is `{"status":"ok"}`.

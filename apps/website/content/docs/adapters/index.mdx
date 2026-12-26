@@ -1,35 +1,56 @@
 ---
 title: Adapters
-metaTitle: Adapters, the swappable services of Headless LMS
-description: What an adapter is, which ones exist, how a server puts them together, and how to write your own for a service that isn't covered yet.
+metaTitle: Headless LMS adapters and how to write your own
+description: The adapter slots of createContainer, the packages for each, what an empty slot does, and how to implement a port yourself.
 ---
 
-Headless LMS leans on outside services for a lot of its work. It needs somewhere to keep files, something to send email, something to host video, and something to run work in the background. It doesn't decide for you which company provides each of those. For every such job there is a small, fixed description of what Headless LMS needs done, and a separate piece of code that does it with one particular service. That piece of code is called an adapter.
+An adapter implements one of the core's outbound ports for a specific provider: object storage, email, video, workflows, push or pub/sub. Your entry file passes adapters to `createContainer`, each in a named slot. To choose providers for a deployment of the repository's API through environment variables, see [Self-hosting Headless LMS](/docs/self-hosting).
 
-The system is built this way so that you're never tied to one provider. Sending email through Resend and sending it through Amazon SES are two adapters for the same job, and the rest of Headless LMS can't tell them apart. You can change one service without touching anything else, and if the service you want isn't covered, you can write an adapter for it yourself without changing Headless LMS.
+## Wire adapters
 
-This is a page for developers. Use it when you wire services into a project of your own, when you want to know what your installation does while a service isn't connected, or when you write a new adapter. If you only want to choose providers for an installation, [Host Headless LMS yourself](/docs/self-hosting) is the better place to start, because it goes through the choices one at a time.
+`createContainer(config, { adapters })` builds the container once at startup. Every slot is optional, and an empty slot uses the default listed under [Defaults](#defaults).
 
-## How a server puts adapters together
+The example is a `src/main.ts` for a project made with `npm create headless-lms`, with eight slots filled and reduced to the wiring. The generated file also sets `pluginsDir` and exits when a startup step fails. `loadServerConfig` and `loadStorageConfig` are in the `src/config.ts` the scaffolder generates. The Resend key and the Web Push keys are read from environment variables whose names are your choice, because the adapters read none themselves. `apps/api/src/main.ts` in the repository is the same file with every adapter selected by environment variables.
 
-A Headless LMS server is assembled once, when it starts. Your entry file builds each adapter and hands them all to `createContainer`, which connects them to the rest of the system. Each adapter goes into a named place called a slot: `email`, `storage`, `workflows` and so on.
+```bash
+pnpm add @headless-lms/adapter-email-resend @headless-lms/adapter-email-templates \
+  @headless-lms/adapter-workflow-hatchet @headless-lms/adapter-push \
+  @headless-lms/adapter-pubsub-postgres @headless-lms/adapter-body-markdown
+```
 
-The example below is close to what the API in the repository does. It fills most slots, then checks the video hosts, builds the HTTP server and starts the parts that run in the background:
-
-```ts title="main.ts"
-import { createContainer, buildServer } from "@headless-lms/server";
-import { ResendEmailAdapter } from "@headless-lms/adapter-email-resend";
-import { MinioStorageAdapter } from "@headless-lms/adapter-storage-minio";
-import { ReactEmailTemplateRenderer } from "@headless-lms/adapter-email-templates";
-import { HatchetAutomationEngine } from "@headless-lms/adapter-workflow-hatchet";
-import { PushAdapter } from "@headless-lms/adapter-push";
-import { PostgresPubSub } from "@headless-lms/adapter-pubsub-postgres";
+```ts title="src/main.ts"
+import {
+  buildServer,
+  closeOnSignals,
+  createContainer,
+  type PushConfig,
+} from "@headless-lms/server";
 import { MarkdownBodyParser } from "@headless-lms/adapter-body-markdown";
+import { ResendEmailAdapter } from "@headless-lms/adapter-email-resend";
+import { ReactEmailTemplateRenderer } from "@headless-lms/adapter-email-templates";
+import { PostgresPubSub } from "@headless-lms/adapter-pubsub-postgres";
+import { PushAdapter } from "@headless-lms/adapter-push";
+import { MinioStorageAdapter } from "@headless-lms/adapter-storage-minio";
+import { HatchetAutomationEngine } from "@headless-lms/adapter-workflow-hatchet";
+import { loadServerConfig, loadStorageConfig } from "./config.js";
+
+const config = loadServerConfig();
+const storageConfig = loadStorageConfig();
+const pushConfig: PushConfig = {
+  webpush: {
+    publicKey: process.env.VAPID_PUBLIC_KEY!,
+    privateKey: process.env.VAPID_PRIVATE_KEY!,
+    subject: process.env.VAPID_SUBJECT!,
+  },
+};
 
 const container = await createContainer(config, {
   adapters: {
-    email: new ResendEmailAdapter({ apiKey, from }),
-    storage: new MinioStorageAdapter(storageConfig),
+    email: new ResendEmailAdapter({
+      apiKey: process.env.RESEND_API_KEY!,
+      from: process.env.EMAIL_FROM ?? "onboarding@resend.dev",
+    }),
+    storage: storageConfig && new MinioStorageAdapter(storageConfig),
     templates: new ReactEmailTemplateRenderer(),
     workflows: (logger) => new HatchetAutomationEngine(undefined, logger),
     push: pushConfig,
@@ -43,69 +64,127 @@ await container.automationEngine.start();
 const app = await buildServer(config, container);
 
 await app.listen({ port: config.port, host: config.host });
+closeOnSignals(app);
 await container.pubsub?.start();
 await container.chatHub?.start();
 container.outboxRelay.start();
 ```
 
-Every slot is optional. A slot you leave empty falls back to a built-in behavior, which the next table lists, so a server starts with nothing passed at all and you add adapters as you need them. Some of those fallbacks do the job in a simpler way, and others refuse the work with an error so that a missing service can't go unnoticed.
+The `workflows`, `pubsub` and `eventBus` slots also accept a function that receives the container's logger and returns the adapter.
+
+`createContainer` starts nothing. The entry file starts the workflow engine, the HTTP server, pub/sub, the chat hub and the outbox relay, in the order of the example.
 
 ## Available adapters
 
-The table has one row for each slot. "Port" is the name the code gives to the description of the job, which is the interface an adapter implements. The third column links to the adapters that exist for the slot, and the last column says what the server does when you pass nothing.
+| Slot                   | Port                           | Packages                                                                                                 |
+| ---------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `email`                | `EmailSender`                  | [Resend](/docs/adapters/email/resend), [Amazon SES](/docs/adapters/email/ses)                            |
+| `templates`            | `TemplateRenderer`             | [Email templates](/docs/adapters/email/react-email)                                                      |
+| `storage`              | `ObjectStorage`                | [Amazon S3](/docs/adapters/storage/s3), [MinIO](/docs/adapters/storage/minio)                            |
+| `video`                | `VideoHost`                    | [Video hosting](/docs/video-hosting)                                                                     |
+| `videoHosts`           | `VideoHost[]`                  | [Video hosting](/docs/video-hosting)                                                                     |
+| `workflows`            | `AutomationEngine & Scheduler` | [Hatchet](/docs/adapters/workflows/hatchet), [Cloudflare Workflows](/docs/adapters/workflows/cloudflare) |
+| `push`                 | `PushConfig`                   | None. A configuration object, see [Push](#push).                                                         |
+| `pushSender`           | `PushSender`                   | [Push notifications](/docs/adapters/push/platforms)                                                      |
+| `pubsub`               | `PubSub`                       | [Live chat with Postgres](/docs/adapters/pubsub/postgres)                                                |
+| `bodyParser`           | `BodyParser`                   | `@headless-lms/adapter-body-markdown`                                                                    |
+| `notificationChannels` | `NotificationChannel[]`        | None. See [Notification channels](#notification-channels).                                               |
+| `webhooks`             | `WebhookSender`                | None. The default is built in.                                                                           |
+| `eventBus`             | `EventBus`                     | None. The default is built in.                                                                           |
 
-| Slot                   | Port                             | Adapters you can pass                                                                                                                                              | With nothing passed                                           |
-| ---------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `email`                | `EmailSender`                    | [`@headless-lms/adapter-email-resend`](/docs/adapters/email/resend) or [`@headless-lms/adapter-email-ses`](/docs/adapters/email/ses)                               | Stub that fails loudly on send                                |
-| `templates`            | `TemplateRenderer`               | [`@headless-lms/adapter-email-templates`](/docs/adapters/email/react-email)                                                                                        | Stub that fails loudly on render                              |
-| `storage`              | `ObjectStorage`                  | [`@headless-lms/adapter-storage-minio`](/docs/adapters/storage/minio) or [`@headless-lms/adapter-storage-s3`](/docs/adapters/storage/s3)                           | Stub that fails loudly on use                                 |
-| `video`                | `VideoHost`                      | [`@headless-lms/adapter-video-*`](/docs/video-hosting)                                                                                                             | The storage host, `StorageVideoHost` from `adapter-defaults`  |
-| `videoHosts`           | `VideoHost[]`                    | [`@headless-lms/adapter-video-*`](/docs/video-hosting)                                                                                                             | No other host holds videos                                    |
-| `workflows`            | `AutomationEngine` & `Scheduler` | [`@headless-lms/adapter-workflow-hatchet`](/docs/adapters/workflows/hatchet) or [`@headless-lms/adapter-workflow-cloudflare`](/docs/adapters/workflows/cloudflare) | In-process engine and timers, one attempt, lost on restart    |
-| `push`, `pushSender`   | `PushConfig`, `PushSender`       | [`@headless-lms/adapter-push`](/docs/adapters/push/platforms)                                                                                                      | No `push` notification channel; devices can't register        |
-| `pubsub`               | `PubSub`                         | [`@headless-lms/adapter-pubsub-postgres`](/docs/adapters/pubsub/postgres)                                                                                          | No live chat; the chat stream answers 503                     |
-| `notificationChannels` | `NotificationChannel[]`          | None                                                                                                                                                               | In-app, email (with a mailer) and push (with a provider) only |
-| `webhooks`             | `WebhookSender`                  | Built in                                                                                                                                                           | `fetch`, 10 s timeout, no redirects                           |
-| `bodyParser`           | `BodyParser`                     | `@headless-lms/adapter-body-markdown`                                                                                                                              | The body is its text; mentions read, no images                |
-| `eventBus`             | `EventBus`                       | Built in                                                                                                                                                           | Outbox events delivered to subscribers in the same process    |
+[Cloudflare R2](/docs/adapters/storage/r2) uses the Amazon S3 package.
 
-"Fails loudly" means that the operation throws an error and writes it to the log. Nothing is dropped in silence, so you find out the first time the missing service is needed.
+## Defaults
 
-## Notes on some slots
+| Slot                   | With the slot empty                                             |
+| ---------------------- | --------------------------------------------------------------- |
+| `email`                | Every send throws.                                              |
+| `templates`            | Every render throws.                                            |
+| `storage`              | Every operation except listing throws. Listing returns nothing. |
+| `video`                | New videos go to object storage, through `StorageVideoHost`.    |
+| `videoHosts`           | No other host holds videos.                                     |
+| `workflows`            | In-process engine and timers, one attempt, lost on restart.     |
+| `push`                 | No provider is configured. Device registration answers `422`.   |
+| `pushSender`           | No push channel. Nothing is sent to registered devices.         |
+| `pubsub`               | No live chat. The chat stream answers `503`.                    |
+| `bodyParser`           | A post body is plain text. Mentions are read, images are not.   |
+| `notificationChannels` | In-app, plus email and push when those slots are filled.        |
+| `webhooks`             | HTTP POST, 10-second timeout, redirects not followed.           |
+| `eventBus`             | In-process bus fed by the outbox relay.                         |
 
-Most slots take one adapter and need no explanation beyond the page the table links to. Three of them work a little differently.
+The `email`, `templates` and `storage` defaults log an error and throw `not implemented` or `no template renderer configured` when they are used. The API starts without them, and the first request that needs the missing adapter fails.
 
-### Video takes two slots
+The default webhook sender refuses URLs that resolve to a private address. See [Webhooks](/docs/webhooks).
 
-The `video` slot holds the [video host](/docs/video-hosting) that new course videos go to. It is one of `@headless-lms/adapter-video-cloudflare`, `@headless-lms/adapter-video-mux`, `@headless-lms/adapter-video-bunny` or `@headless-lms/adapter-video-mediaconvert`, imported from the package's `/server` entry. The `/client` entry of the same package is the upload code for a frontend.
+There is no default `PubSub` implementation. Live chat needs an adapter in the `pubsub` slot.
 
-`videoHosts` holds the other hosts that still have videos on them, which matters after you change host. [Change video provider](/docs/video-hosting/changing-provider#wiring-hosts-yourself) explains how the two slots work together.
+## Video hosts
 
-Await `container.assets.auditVideoHosts()` before the server listens, as the example above does. It checks each host and throws when a check fails, so a host that isn't set up correctly stops the server before it takes requests.
+The `video` slot holds the [video host](/docs/video-hosting) that receives new course videos. It is one of `@headless-lms/adapter-video-cloudflare`, `@headless-lms/adapter-video-mux`, `@headless-lms/adapter-video-bunny` or `@headless-lms/adapter-video-mediaconvert`, imported from the package's `/server` entry. The `/client` entry of the same package is the browser upload for a frontend.
 
-### Workflows are one object for two ports
+`videoHosts` holds the other hosts that still serve videos uploaded earlier. See [Change the video host](/docs/video-hosting/changing-provider#use-it-in-your-own-project).
 
-A workflow adapter implements two ports. `AutomationEngine` runs automations and notification deliveries. `Scheduler` runs the jobs that Headless LMS defines at a time or on a cron, which is a repeating timetable, such as publishing a scheduled post or ending access grants that have run out. One object implements both, and it goes in the `workflows` slot. [Choose a workflow provider](/docs/self-hosting/workflows) explains what this work is and what the fallback means for it.
+Await `container.assets.auditVideoHosts()` before the server listens. It checks each host and throws when a check fails, so a misconfigured host stops the API before it accepts requests.
 
-This is a breaking change for a third-party engine adapter that was written against `AutomationEngine` alone. Before it fits the `workflows` slot it must add `registerJobs`, `at` and `cancel`, and its `start()` must arm the recurring jobs.
+## Push
 
-### Adding a notification channel
+Push takes two slots. `push` is a `PushConfig`, the credentials per provider under the keys `apns`, `fcm` and `webpush`. It is configuration and not a port. `pushSender` is the `PushSender` adapter that delivers to devices.
 
-Headless LMS notifies members in the app, by email and by push. An installation adds another channel, such as SMS or a chat app, by passing `NotificationChannel` objects in `notificationChannels`. Each one works out its own recipient address and sends. Its key must not repeat `inApp`, `email` or `push`.
+The device endpoints read only `push`. A device registers when its provider has an entry in `push`, whether or not `pushSender` is set, and registration answers `422` for a provider without an entry. The `push` notification channel exists only when `push` has at least one provider and `pushSender` is set. With `push` alone, devices register and receive nothing. With `pushSender` alone, there is no channel and no device can register.
 
-## Writing your own adapter
+Pass the same `PushConfig` to both, as the example does. See [Push notifications](/docs/adapters/push/platforms).
 
-Each slot is an interface, so you can replace any adapter with your own implementation. Implement the port and pass your object in the same slot. The ports are exported from two places:
+## Workflows
 
-| Import from                       | Ports                                                                                                |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `@headless-lms/core/types`        | `EmailSender`, `ObjectStorage`, `VideoHost`, `TemplateRenderer`, `AutomationEngine`, `WebhookSender` |
-| `@headless-lms/core/shared/ports` | `Scheduler`, `PushSender`, `PubSub`, `NotificationChannel`, `BodyParser`, `EventBus`                 |
+A workflow adapter is one object that implements two ports. `AutomationEngine` runs automations and notification deliveries. `Scheduler` runs the jobs the core defines at a set time or on a cron schedule, such as publishing a scheduled post or expiring access grants. See [Workflow providers](/docs/self-hosting/workflows).
 
-For example, system emails are sent through Resend in the repository's API. To use an email service that has no adapter yet, write a class with the one method `EmailSender` asks for, `send(message)`, and pass it in the `email` slot. The pages for [Resend](/docs/adapters/email/resend#using-a-different-provider) and [Email templates](/docs/adapters/email/react-email#using-your-own-templates) show the two email ports in a little more detail.
+An engine written against `AutomationEngine` alone doesn't fit the `workflows` slot. It also has to implement `registerJobs`, `at` and `cancel`, and its `start()` has to arm the recurring jobs.
 
-## What a new project starts with
+## Notification channels
 
-A project made with `npm create headless-lms` comes with one adapter wired: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot sits on its fallback, so a fresh project starts against nothing but Postgres. Add the adapters above as you need them.
+The built-in channels are in-app, email and push. To add another, such as SMS, pass `NotificationChannel` objects in `notificationChannels`. Each channel resolves its own recipient address in `recipient()` and sends in `deliver()`. Its `key` must not be `inApp`, `email` or `push`.
 
-The API in the repository, in `apps/api`, is the fully wired reference to copy from. It wires Resend, MinIO or S3, the four video providers, React Email, Hatchet or Cloudflare Workflows, push, Postgres PubSub and Markdown bodies.
+## Write an adapter
+
+Implement the port and pass the object in its slot. The ports are exported from two entries of `@headless-lms/core`.
+
+- `@headless-lms/core/types` exports `EmailSender`, `ObjectStorage`, `VideoHost`, `TemplateRenderer`, `AutomationEngine`, `WebhookSender` and the `PushConfig` type.
+- `@headless-lms/core/shared/ports` exports `Scheduler`, `PushSender`, `PubSub`, `NotificationChannel`, `BodyParser` and `EventBus`.
+
+`EmailSender` is the smallest port, with one method.
+
+```ts title="src/email.ts"
+import type { EmailMessage, EmailSender } from "@headless-lms/core/types";
+
+export class ExampleEmailSender implements EmailSender {
+  constructor(private readonly apiKey: string) {}
+
+  async send(message: EmailMessage): Promise<void> {
+    const response = await fetch("https://api.example.com/v1/send", {
+      method: "POST",
+      headers: { authorization: `Bearer ${this.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`email send failed: ${response.status}`);
+    }
+  }
+}
+```
+
+Throw when the provider refuses the message. The API treats a `send` that resolves as delivered. `EmailMessage` also carries an optional `fromName` and an `idempotencyKey` that is stable per delivery, for providers that deduplicate retries.
+
+Pass the adapter in its slot, here `email: new ExampleEmailSender(process.env.EXAMPLE_API_KEY!)`.
+
+[Email providers](/docs/self-hosting/email#custom-adapters) and [Email templates](/docs/adapters/email/react-email#custom-templates) cover the two email ports in more detail.
+
+## Default wiring
+
+A project made with `npm create headless-lms` wires one adapter: MinIO storage, and only when `STORAGE_ENDPOINT` is set. Every other slot is empty, so the project runs with Postgres alone until you add adapters.
+
+The API in the repository, `apps/api`, fills these slots: Resend for email when `RESEND_API_KEY` is set, or a file sink when `EMAIL_SINK_DIR` is set, MinIO or S3 storage, the four video hosts, the React Email templates, Hatchet or Cloudflare Workflows, push, Postgres pub/sub and Markdown bodies.
