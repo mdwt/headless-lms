@@ -233,6 +233,10 @@ The command that deleted the parent still emits its own event.
 
 What the foreign key should do depends on what the row means without its parent. A row that means nothing on its own should cascade, and a row that should outlive its parent should keep existing with its reference set to null. Use restrict only where the row has to stop the parent from being deleted.
 
+### Rule 6: no screens in the API
+
+Never add an endpoint, parameter or field for a screen. Lists return lists. Counts come from a summary endpoint.
+
 ### The short rule for agents
 
 > Commands stay inside one context and go through its domain. Queries may join across contexts, but they never write and hold no business rules.
