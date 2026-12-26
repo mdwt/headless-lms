@@ -5,7 +5,7 @@ fake of Cloudflare Stream, Mux, Bunny Stream and AWS MediaConvert. No provider a
 
 | Script                   | What it checks                                                         | Needs                                                           |
 | ------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `selftest.mjs`           | Each adapter against the fake, from ticket to delete                   | Built adapters, MinIO                                           |
+| `selftest.mjs`           | Each adapter against the fake, from ticket to delete                   | Built adapters, RustFS                                          |
 | `upload-packages.sh`     | Each upload package from a real browser, with failures on the way      | The above, built upload packages, `agent-browser`, `jq`         |
 | `run-fake.sh <provider>` | The API with that provider, from upload to delete, and a failed encode | The above, a built API, a migrated Postgres database, Hatchet   |
 | `browser-cloudflare.sh`  | A video from the admin's lesson builder to a learner's screen          | A running API, admin app and student app, `agent-browser`, `jq` |
@@ -23,7 +23,7 @@ A pass does not show that:
 - the provider encodes the video. The fake encodes nothing.
 - the usage report works. The fake does not answer the usage endpoints.
 - AWS accepts the request signatures. The AWS SDK makes them, and the fake reads only the region and the service they name.
-- an S3 bucket takes uploads from a browser. The PUT goes to MinIO, which needs no CORS rule. A bucket without one would not show here.
+- an S3 bucket takes uploads from a browser. The PUT goes to RustFS, which allows every origin here. A bucket without one would not show here.
 
 ## Build
 
@@ -88,18 +88,18 @@ before Mux has made the asset.
 The API reads the root `.env`. The script sets the port, storage and video variables over it, and empties
 those of the other providers.
 
-| Variable                                                                       | Default                                  |                                                                                                                |
-| ------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `API_PORT`                                                                     | `8000`                                   | Must be free. Stop a running API or pick another port.                                                         |
-| `DATABASE_URL`                                                                 | the one in `.env`                        |                                                                                                                |
-| `STORAGE_BUCKET`                                                               | `vh-e2e-fake`                            | Created when missing.                                                                                          |
-| `STORAGE_ENDPOINT`, `STORAGE_PORT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | the MinIO of `docker/docker-compose.yml` | For MediaConvert the API uses the S3 adapter on the same MinIO.                                                |
-| `HATCHET_CLIENT_NAMESPACE`                                                     | `e2e_video`                              | Keeps this API's jobs apart from those of another API on the same Hatchet.                                     |
-| `E2E_SEED_FILE`                                                                | `e2e/.seed.json`                         | When the file is missing, `e2e/api.e2e.mjs` runs first and writes it. It must belong to the database in use.   |
-| `E2E_RESULTS_DIR`                                                              | `e2e/results`                            | Logs: `api-<provider>.log`, `fake-<provider>.log`, `seed.log`.                                                 |
-| `DELIVERY_URL_EXPIRY`                                                          | `21600`                                  | Set for the API. The links must last this long, and at most 24 hours on Cloudflare Stream.                     |
-| `E2E_ENV_FILE`                                                                 | the root `.env`                          |                                                                                                                |
-| `E2E_FINISH_VIA`                                                               | `notify`                                 | `notify` sends the provider's notification. `job` sends none and waits up to four minutes for the refresh job. |
+| Variable                                                                       | Default                                   |                                                                                                                |
+| ------------------------------------------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `API_PORT`                                                                     | `8000`                                    | Must be free. Stop a running API or pick another port.                                                         |
+| `DATABASE_URL`                                                                 | the one in `.env`                         |                                                                                                                |
+| `STORAGE_BUCKET`                                                               | `vh-e2e-fake`                             | Created when missing.                                                                                          |
+| `STORAGE_ENDPOINT`, `STORAGE_PORT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | the RustFS of `docker/docker-compose.yml` | For MediaConvert the API uses the S3 adapter on the same RustFS.                                               |
+| `HATCHET_CLIENT_NAMESPACE`                                                     | `e2e_video`                               | Keeps this API's jobs apart from those of another API on the same Hatchet.                                     |
+| `E2E_SEED_FILE`                                                                | `e2e/.seed.json`                          | When the file is missing, `e2e/api.e2e.mjs` runs first and writes it. It must belong to the database in use.   |
+| `E2E_RESULTS_DIR`                                                              | `e2e/results`                             | Logs: `api-<provider>.log`, `fake-<provider>.log`, `seed.log`.                                                 |
+| `DELIVERY_URL_EXPIRY`                                                          | `21600`                                   | Set for the API. The links must last this long, and at most 24 hours on Cloudflare Stream.                     |
+| `E2E_ENV_FILE`                                                                 | the root `.env`                           |                                                                                                                |
+| `E2E_FINISH_VIA`                                                               | `notify`                                  | `notify` sends the provider's notification. `job` sends none and waits up to four minutes for the refresh job. |
 
 A command after the provider runs in place of `api-flow.mjs`, with the fake and the API up:
 

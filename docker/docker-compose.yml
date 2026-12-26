@@ -34,20 +34,20 @@ services:
   # S3-compatible object storage for uploads + content (private bucket, served
   # via presigned URLs). Matches the STORAGE_* defaults in .env.example.
   #   API:     http://localhost:8006
-  #   Console: http://localhost:8007  (login minioadmin / minioadmin)
-  minio:
-    image: minio/minio:latest
-    container_name: headless-lms-minio
+  #   Console: http://localhost:8007/rustfs/console/  (login minioadmin / minioadmin)
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    container_name: headless-lms-rustfs
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      RUSTFS_ACCESS_KEY: minioadmin
+      RUSTFS_SECRET_KEY: minioadmin
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
     ports:
       - "8006:9000"
       - "8007:9001"
     volumes:
-      - minio-data:/data
+      - rustfs-data:/data
 
   # Hatchet Lite — durable execution for the automations engine.
   #   Dashboard: http://localhost:8009  (login admin@example.com / Admin123!!)
@@ -81,5 +81,5 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  rustfs-data:
   hatchet-config:
