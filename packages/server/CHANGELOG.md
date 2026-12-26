@@ -1,5 +1,21 @@
 # @headless-lms/server
 
+## 0.23.1
+
+### Patch Changes
+
+- [#307](https://github.com/mdwt/headless-lms/pull/307) [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37) Thanks [@mdwt](https://github.com/mdwt)! - A person is told that they have access when they can open the item, and also when their access runs out.
+
+  - **Drafts:** a grant to a draft course, download or community sends no notice. When the item goes from draft to published, everyone who holds an active grant that opens it is told: `access.granted` for a course or a download, `community.welcome` for a community. Nobody is told twice when an item is unpublished and published again. A bundle sends its notice only when it holds a published item that the community welcomes don't already cover.
+  - **Access that runs out:** a grant for a course, a download, an event or a bundle that reaches its `expiresAt` now sends the same notice as one that is ended by hand: `access.revoked`, or `event.revoked` for an event. The push text of `access.revoked` is now "Access ended" and "Your access to {{contentTitle}} has ended".
+  - **Core ports:** `ContentRepository` has `publishedAmong`, `markUnpublished` and `unpublishedAt`, and `AutomationsRepository` has `usersNotified`. An implementation of your own has to add them.
+
+- Updated dependencies [[`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`855f0b4`](https://github.com/mdwt/headless-lms/commit/855f0b4dc7158b0172964f0e3d97c57d47658524)]:
+  - @headless-lms/core@0.26.0
+  - @headless-lms/adapter-db@0.20.0
+  - @headless-lms/adapter-auth@0.8.1
+  - @headless-lms/adapter-defaults@0.6.5
+
 ## 0.23.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @headless-lms/adapter-auth
 
+## 0.8.1
+
+### Patch Changes
+
+- [#304](https://github.com/mdwt/headless-lms/pull/304) [`855f0b4`](https://github.com/mdwt/headless-lms/commit/855f0b4dc7158b0172964f0e3d97c57d47658524) Thanks [@mdwt](https://github.com/mdwt)! - Reading a session no longer runs into the rate limit for a signed-in person. `GET /api/auth/get-session`, `/list-sessions`, `/organization/list` and `/organization/get-active-member` were counted per IP address, so people who share one, such as an office or a school, used up one count together and were refused. A request with a session cookie the API signed is no longer counted on these four routes. Requests without one are limited as before, and so is signing in.
+
+- Updated dependencies [[`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37)]:
+  - @headless-lms/core@0.26.0
+  - @headless-lms/adapter-db@0.20.0
+
 ## 0.8.0
 
 ### Minor Changes

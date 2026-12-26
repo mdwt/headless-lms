@@ -1,5 +1,12 @@
 # @headless-lms/adapter-storage-minio
 
+## 0.4.20
+
+### Patch Changes
+
+- Updated dependencies [[`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37), [`4fb40a3`](https://github.com/mdwt/headless-lms/commit/4fb40a38e40875d878a9eedc3571050e4fd3ca37)]:
+  - @headless-lms/core@0.26.0
+
 ## 0.4.19
 
 ### Patch Changes
