@@ -55,6 +55,8 @@ const SORTS: Record<string, SQL> = {
   lastActivityAt: sql`case when m.granted then m.last_activity_at end`,
 };
 
+const PROGRESS_SORTS = ["progress", "lastActivityAt"];
+
 const PROGRESS_STATES: Record<CourseProgressState, SQL> = {
   completed: sql`mine.progress >= 100`,
   not_started: sql`(mine.progress < 100 and mine.completed_activities = 0 and mine.started_activities = 0)`,
@@ -140,18 +142,21 @@ async function readCourses(
 ): Promise<Page<CourseListItem>> {
   const { key, way } = sortOf(filter.sort, "-createdAt");
   const viewer = sql`${scope.viewerId}`;
-  const result = await db.execute<CourseRecord>(sql`
-    with matched as (
-      select c.*,
-        ${opensByGrant(scope, sql`c`)} as granted,
-        mine.total_activities as lesson_count,
+  const picksByProgress = filter.progress !== undefined || PROGRESS_SORTS.includes(key);
+  const progress = sql`mine.total_activities as lesson_count,
         mine.completed_activities as completed_lessons,
         mine.started_activities as started_lessons,
         mine.progress as percent,
         mine.completed_at as progress_completed_at,
-        mine.last_activity_at
+        mine.last_activity_at`;
+  const progressJoin = sql`left join lateral ${courseProgressOf(sql`c.org_id`, viewer, sql`c.id`)} mine on true`;
+  const result = await db.execute<CourseRecord>(sql`
+    with matched as (
+      select c.*,
+        ${opensByGrant(scope, sql`c`)} as granted
+        ${picksByProgress ? sql`, ${progress}` : sql``}
       from courses c
-      left join lateral ${courseProgressOf(sql`c.org_id`, viewer, sql`c.id`)} mine on true
+      ${picksByProgress ? progressJoin : sql``}
       where ${sql.join(conditionsOf(scope, filter), sql` and `)}
     ),
     ${pagedSelect({
@@ -162,15 +167,21 @@ async function readCourses(
         c.thumbnail_asset_id, c.created_at, c.updated_at,
         stored.value as settings,
         cover.key as thumbnail_key,
-        c.lesson_count, c.granted, c.completed_lessons, c.started_lessons, c.percent,
-        c.progress_completed_at, c.last_activity_at`,
+        c.granted,
+        ${
+          picksByProgress
+            ? sql`c.lesson_count, c.completed_lessons, c.started_lessons, c.percent,
+              c.progress_completed_at, c.last_activity_at`
+            : progress
+        }`,
       joins: sql`left join matched c on c.id = paged.id
         left join settings stored
           on stored.org_id = c.org_id
           and stored.namespace = ${CONTENT_SETTINGS_NAMESPACE}
           and stored.scope_id = c.id
         left join assets cover
-          on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'`,
+          on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'
+        ${picksByProgress ? sql`` : progressJoin}`,
     })}
   `);
   const page = toPage(result.rows, request, (row) => row);

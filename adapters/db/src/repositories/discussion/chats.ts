@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
   ChatGuard,
@@ -476,6 +489,25 @@ export async function messageHasAttachments(
     .where(and(eq(messageAttachments.orgId, orgId), eq(messageAttachments.messageId, messageId)))
     .limit(1);
   return row !== undefined;
+}
+
+export async function detachUnlessFlagged(
+  db: DbExecutor,
+  orgId: string,
+  messageId: string,
+): Promise<void> {
+  await db.delete(messageAttachments).where(
+    and(
+      eq(messageAttachments.orgId, orgId),
+      eq(messageAttachments.messageId, messageId),
+      notExists(
+        db
+          .select({ id: messageFlags.id })
+          .from(messageFlags)
+          .where(and(eq(messageFlags.orgId, orgId), eq(messageFlags.messageId, messageId))),
+      ),
+    ),
+  );
 }
 
 export async function attachToMessage(

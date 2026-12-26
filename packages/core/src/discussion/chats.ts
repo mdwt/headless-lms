@@ -528,6 +528,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
         throw new ConflictError('This message was deleted');
       }
       await discussion.removeMentions(orgId, 'message', messageId);
+      await discussion.detachUnlessFlagged(orgId, messageId);
       await discussion.resolveMessageFlags(orgId, messageId, {
         resolvedAt: now,
         resolvedBy: actor.id,

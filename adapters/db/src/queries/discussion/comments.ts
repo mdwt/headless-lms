@@ -32,6 +32,7 @@ import { grantOpensLesson } from "../lessons.js";
 import {
   personBadge,
   personCtes,
+  personName,
   personNameMatches,
   type PersonBadgeRecord,
 } from "../organizations/sql.js";
@@ -208,7 +209,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
           order by m.created_at, m.org_user_id
         ) as people
         from mentions m
-        join lateral ${personBadge(defaults, orgId, sql`m.org_user_id`, sql`null`)} named on true
+        join lateral ${personName(orgId, sql`m.org_user_id`)} named on true
         where m.org_id = l.org_id and m.item_type = 'comment' and m.item_id = l.id
       ) mentioned on ${moderation ? sql`true` : sql`l.status <> 'removed'`}
       ${

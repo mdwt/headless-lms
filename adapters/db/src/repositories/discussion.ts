@@ -279,6 +279,10 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.messageHasAttachments(this.db, orgId, messageId);
   }
 
+  detachUnlessFlagged(orgId: string, messageId: string): Promise<void> {
+    return chatQueries.detachUnlessFlagged(this.db, orgId, messageId);
+  }
+
   attachToMessage(
     orgId: string,
     communityId: string,

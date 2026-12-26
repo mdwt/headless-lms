@@ -1,9 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
-import {
-  UNNAMED,
-  type FlagsQueries,
-} from "@headless-lms/core/discussion";
+import { UNNAMED, type FlagsQueries } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
@@ -20,7 +17,7 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personName, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, type Counted } from "../page.js";
 import { badgeJson, toAuthor, toFlag, type FlagRecord } from "./badge.js";
@@ -224,7 +221,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
                 'name', coalesce(named.display_name, ${UNNAMED}::text))
               order by mn.created_at, mn.org_user_id)
             from mentions mn
-            join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} named on true
+            join lateral ${personName(orgId, sql`mn.org_user_id`)} named on true
             where mn.org_id = ${orgId} and mn.item_type = paged.type and mn.item_id = paged.item_id
           ), '[]'::json) as mentions,
           coalesce(post.body, comment.body, message.body) as body,

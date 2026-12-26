@@ -136,6 +136,7 @@ const WRITES = [
   "advanceDigestRun",
   "applySettings",
   "attachToMessage",
+  "detachUnlessFlagged",
   "blockMember",
   "bookmarkPost",
   "claimDelivery",

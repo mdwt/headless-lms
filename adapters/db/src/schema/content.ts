@@ -227,6 +227,10 @@ export const activities = pgTable(
       foreignColumns: [modules.orgId, modules.id, modules.courseId],
     }).onDelete("cascade"),
     seqUq: unique().on(t.orgId, t.moduleId, t.seq),
+    courseIdx: index("activities_course_idx").on(t.orgId, t.courseId),
+    publishedIdx: index("activities_published_course_idx")
+      .on(t.orgId, t.courseId, t.id)
+      .where(sql`(${t.settings} -> 'published') is distinct from 'false'::jsonb`),
   }),
 );
 
