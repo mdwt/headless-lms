@@ -136,6 +136,7 @@ export interface OrganizationService {
     person: { id: string; email: string },
     domains: readonly string[],
   ): Promise<SessionOrganization>;
+  hasOpenInvite(email: string): Promise<boolean>;
   acceptsSession(at: AppAt, authOrgId: string): boolean;
   acceptsSwitch(at: AppAt, to: { id?: string | null; slug?: string }): boolean;
   linkDomain(email: string, returnTo: string | null, named: readonly string[]): Promise<LinkDomain>;

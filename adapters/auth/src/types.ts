@@ -18,6 +18,7 @@ export type Hooks = NonNullable<OrganizationOptions["organizationHooks"]> & {
         data: User;
       }
   >;
+  hasOpenInvite?: (email: string) => Promise<boolean>;
   beforeCreateSession?: (
     session: Session & Record<string, unknown>,
     from: RequestDomains,
@@ -76,6 +77,7 @@ export interface CreateAuthOptions {
   logger: Logger;
   /** Handlers for what the engine reports. The adapter owns no rules. */
   hooks: Hooks;
+  disableSignUp?: boolean;
   mcp: McpAuthOptions;
   /** Parent domain for cross-subdomain session cookies (e.g. ".example.com"); undefined → host-only cookie, set for whichever host served the request. A request from an app's domain outside it gets host-only cookies too. */
   cookieDomain?: string;

@@ -546,6 +546,20 @@ function parseSwitch(name: string): boolean | undefined {
   throw new Error(`invalid ${name} "${process.env[name]}" (expected on or off)`);
 }
 
+function parseFlag(name: string): boolean | undefined {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (raw === undefined || raw === "") {
+    return undefined;
+  }
+  if (raw === "true") {
+    return true;
+  }
+  if (raw === "false") {
+    return false;
+  }
+  throw new Error(`invalid ${name} "${process.env[name]}" (expected true or false)`);
+}
+
 export function parseDatabasePool(): NonNullable<ContainerConfig["databasePool"]> {
   const max = parseCount("DATABASE_POOL_MAX", 1);
   const idleTimeoutMillis = parseCount("DATABASE_POOL_IDLE_TIMEOUT_MS", 0);
@@ -645,6 +659,7 @@ function loadContainerConfig(): ContainerConfig {
     },
     webhookAllowPrivateNetwork: process.env.WEBHOOK_ALLOW_PRIVATE_NETWORK === "true",
     platform: loadPlatformConfig(),
+    disableSignUp: parseFlag("DISABLE_SIGN_UP"),
   };
 }
 

@@ -1,0 +1,7 @@
+{
+  "title": "Installation",
+  "description": "How this installation is set up, for a frontend to read before sign-in",
+  "pages": [
+    "getInstallation"
+  ]
+}

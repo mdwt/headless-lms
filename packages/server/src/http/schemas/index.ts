@@ -13,6 +13,7 @@ export * from './entitlements.js';
 export * from './automations.js';
 export * from './organizations.js';
 export * from './apps.js';
+export * from './installation.js';
 export * from './members.js';
 export * from './invites.js';
 export * from './dashboard.js';

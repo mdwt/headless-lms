@@ -24,7 +24,7 @@ import type { AppDomains, CreateAuthOptions, SessionUse } from "./types.js";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import * as authSchema from "@headless-lms/adapter-db/schema/better-auth";
 import { prefixId } from "@headless-lms/core/shared/id";
-import { ConflictError, NotFoundError } from "@headless-lms/core/shared/errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { jwt, magicLink, organization } from "better-auth/plugins";
 import { getOrgAdapter } from "better-auth/plugins/organization";
 import {
@@ -78,6 +78,7 @@ const JWT_ALG = "EdDSA";
 export const API_KEY_PREFIX = "hlms_";
 const API_KEY_NAME_MAX = 80;
 const DAY_SECONDS = 24 * 60 * 60;
+const CREATION_NOT_ALLOWED = "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION";
 
 const OPEN_ORG_ENDPOINTS = new Set([
   "/organization/set-active",
@@ -240,6 +241,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
     onPasswordReset,
     sendMagicLink,
     beforeUserCreate,
+    hasOpenInvite,
     beforeCreateSession,
   } = opts.hooks;
   const detached =
@@ -358,6 +360,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
         roles,
         creatorRole: OWNER_MEMBERSHIP,
         membershipLimit: Number.MAX_SAFE_INTEGER,
+        allowUserToCreateOrganization: !opts.disableSignUp,
         organizationHooks: opts.hooks,
       }),
       jwt({
@@ -407,7 +410,18 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
     databaseHooks: {
       user: {
         create: {
-          before: beforeUserCreate,
+          before: opts.disableSignUp
+            ? async (user, ctx) => {
+                if ((ctx?.request || ctx?.headers) && !(await hasOpenInvite?.(user.email))) {
+                  opts.logger.warn("sign-up refused: the address has no open invite");
+                  throw new APIError("FORBIDDEN", {
+                    code: "SIGN_UP_BY_INVITATION",
+                    message: "Sign-up is by invitation only",
+                  });
+                }
+                return beforeUserCreate(user, ctx);
+              }
+            : beforeUserCreate,
         },
       },
       session: {
@@ -826,10 +840,18 @@ export class BetterAuth
     headers: AuthHeaders,
     input: NewOrganizationInput,
   ): Promise<AuthOrganization> {
-    const org = await this.auth.api.createOrganization({
-      body: { name: input.name, slug: input.slug },
-      headers: fromNodeHeaders(headers),
-    });
+    let org: Awaited<ReturnType<Auth["api"]["createOrganization"]>>;
+    try {
+      org = await this.auth.api.createOrganization({
+        body: { name: input.name, slug: input.slug },
+        headers: fromNodeHeaders(headers),
+      });
+    } catch (err) {
+      if (err instanceof APIError && err.body?.code === CREATION_NOT_ALLOWED) {
+        throw new ForbiddenError("You cannot create an organization here");
+      }
+      throw err;
+    }
     if (!org) {
       throw new Error(`Couldn't create organization`);
     }

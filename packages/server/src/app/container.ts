@@ -243,6 +243,7 @@ export interface Config {
   /** Let the default webhook sender reach loopback and private network addresses. Local development only. */
   webhookAllowPrivateNetwork?: boolean;
   platform?: PlatformConfig;
+  disableSignUp?: boolean;
 }
 
 /** Tuning for the transactional-outbox relay. Every field is optional; the
@@ -294,6 +295,7 @@ export interface Container {
   identity: IdentityServiceImpl;
   organizations: OrganizationServiceImpl;
   apps: OrgApps;
+  installation: { signUpDisabled: boolean };
   content: ContentService;
   entitlements: EntitlementsServiceImpl;
   progress: ProgressServiceImpl;
@@ -1005,6 +1007,9 @@ export async function buildContainer(
           },
         };
       }),
+      hasOpenInvite: authHook('hasOpenInvite', (email: string) =>
+        organizations.hasOpenInvite(email),
+      ),
       beforeCreateSession: authHook('beforeCreateSession', async (session, { domains }) => {
         const person = await identity.getUserByExternalId(session.userId);
         if (!person) {
@@ -1050,6 +1055,7 @@ export async function buildContainer(
         await organizations.removeOrgUser(member.organizationId, member.userId);
       }),
     },
+    disableSignUp: config.disableSignUp,
     logger: authLogger,
     cookieDomain: config.cookieDomain,
     secureCookies: config.secureCookies,
@@ -1065,6 +1071,7 @@ export async function buildContainer(
     identity,
     organizations,
     apps,
+    installation: { signUpDisabled: config.disableSignUp ?? false },
     // Better Auth owns org writes; the same instance fulfils the OrgAdmin port.
     orgProvider: auth,
     content,

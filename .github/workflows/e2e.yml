@@ -186,6 +186,9 @@ jobs:
       - name: Browser end-to-end checks
         run: bash e2e/browser.sh
 
+      - name: Sign-up pages with sign-up open
+        run: bash e2e/sign-up.sh open
+
       - name: Stop the API before the video runs, which start their own
         run: |
           pkill -f "dist/main.js" || true
@@ -195,6 +198,19 @@ jobs:
           done
           echo "the API still listens on 8000"
           exit 1
+
+      - name: Sign-up pages with sign-up disabled
+        run: |
+          (cd apps/api && exec env DISABLE_SIGN_UP=true node --env-file=../../.env dist/main.js) \
+            > "$LOG_DIR/api-sign-up-disabled.log" 2>&1 &
+          api=$!
+          for i in $(seq 1 90); do
+            curl -fsS -o /dev/null http://localhost:8000/health && break
+            sleep 1
+          done
+          bash e2e/sign-up.sh disabled
+          kill "$api"
+          wait "$api" || true
 
       - name: Video adapters against the fake providers
         env:

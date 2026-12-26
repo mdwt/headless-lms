@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { isSignUpDisabled } from "@/lib/api/installation";
 import { loginRedirect } from "@/lib/auth/oauth-flow";
 import { getServerSession } from "@/lib/auth/server-session";
 import { LoginForm } from "./login-form";
@@ -18,6 +19,7 @@ export default async function LoginPage({
 }) {
   const target = loginRedirect(await searchParams, Boolean(await getServerSession()));
   if (target) redirect(target);
+  const signUpDisabled = await isSignUpDisabled();
 
   return (
     <>
@@ -30,12 +32,17 @@ export default async function LoginPage({
         </p>
       </div>
       <LoginForm />
-      <p className="mt-6 text-center text-sm text-ink-3">
-        New here?{" "}
-        <Link href="/signup" className="font-medium text-brand underline-offset-4 hover:underline">
-          Create an account
-        </Link>
-      </p>
+      {!signUpDisabled && (
+        <p className="mt-6 text-center text-sm text-ink-3">
+          New here?{" "}
+          <Link
+            href="/signup"
+            className="font-medium text-brand underline-offset-4 hover:underline"
+          >
+            Create an account
+          </Link>
+        </p>
+      )}
     </>
   );
 }

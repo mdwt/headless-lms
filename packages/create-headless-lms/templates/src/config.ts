@@ -59,6 +59,20 @@ function parseDeliveryExpiry(): number {
   return value;
 }
 
+function parseFlag(name: string): boolean | undefined {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (raw === undefined || raw === "") {
+    return undefined;
+  }
+  if (raw === "true") {
+    return true;
+  }
+  if (raw === "false") {
+    return false;
+  }
+  throw new Error(`invalid ${name} "${process.env[name]}" (expected true or false)`);
+}
+
 /** A comma-separated variable as a list; unset or empty → undefined. */
 export function parseList(name: string): string[] | undefined {
   const values = (process.env[name] ?? "")
@@ -108,6 +122,7 @@ function loadContainerConfig(): ContainerConfig {
     ipAddressHeaders: parseList("AUTH_IP_ADDRESS_HEADERS"),
     adminAppUrl: process.env.ADMIN_APP_URL ?? "http://localhost:8001",
     platform: loadPlatformConfig(),
+    disableSignUp: parseFlag("DISABLE_SIGN_UP"),
   };
 }
 

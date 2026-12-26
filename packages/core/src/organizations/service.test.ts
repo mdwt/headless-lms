@@ -2622,6 +2622,38 @@ describe('people on a domain', () => {
       });
     });
 
+    it('tells whether an address has an open invite to any organization', async () => {
+      await globex();
+      const liam = await w.actor(s.liam.orgUser.id);
+      await w.service.createInvite({ email: 'emma.new@example.com' }, liam, s.liam.person.id);
+      const emma = [...w.people.values()].find((p) => p.email === 'emma.new@example.com')!;
+      expect(await w.service.hasOpenInvite('emma.new@example.com')).toBe(true);
+      expect(await w.service.hasOpenInvite('nobody@example.com')).toBe(false);
+      expect(await w.service.hasOpenInvite(s.james.person.email)).toBe(false);
+
+      const invite = [...w.invites.values()].find((i) => i.email === emma.email)!;
+      for (const closed of [
+        { expiresAt: new Date(Date.now() - 1000) },
+        { status: 'canceled' as const },
+        { status: 'accepted' as const },
+      ]) {
+        w.invites.set(invite.id, { ...invite, ...closed });
+        expect(await w.service.hasOpenInvite(emma.email)).toBe(false);
+      }
+
+      await w.repo.createOrgUser({ orgId: GLOBEX, userId: emma.id, status: 'invited' });
+      await w.repo.upsertPendingInvite(GLOBEX, {
+        email: emma.email,
+        firstName: null,
+        lastName: null,
+        roleKey: 'member',
+        invitedBy: s.liam.person.id,
+        tokenHash: 'hash',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      expect(await w.service.hasOpenInvite(emma.email)).toBe(true);
+    });
+
     it("takes the first domain that is an app's", async () => {
       await globex();
       await inGlobex('Sarah');

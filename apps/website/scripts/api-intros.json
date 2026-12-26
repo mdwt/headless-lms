@@ -82,5 +82,9 @@
   "platform": {
     "description": "Create an organization for each of your own customers and get an API key for it, using the platform key.",
     "intro": "The platform endpoints are for a business that runs Headless LMS for its own customers and gives each of them a separate organization. They are called with the platform key, a secret set on the installation, and never with an ordinary API key.\n\nWith them you create an organization and receive its first API key, find an organization again by its slug, change how the platform's account appears in it, and create a replacement key. [The platform key](/docs/api-keys#the-platform-key) walks through an example."
+  },
+  "installation": {
+    "description": "Read how a Headless LMS installation is set up before anyone signs in, such as whether new people can sign up.",
+    "intro": "An installation is one running copy of Headless LMS, which can hold many organizations. Some of its settings change what a frontend should show to a person who hasn't signed in yet.\n\nThe one endpoint here needs no session and no key. It tells whether sign-up is disabled, so that a sign-in page can leave out a link that would lead nowhere. [Who can sign up](/docs/self-hosting/settings#who-can-sign-up) explains the setting behind it."
   }
 }

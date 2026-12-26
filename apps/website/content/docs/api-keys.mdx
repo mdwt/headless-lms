@@ -80,6 +80,8 @@ Headless LMS reads its settings from environment variables, usually in a file ca
 
 Send the platform key as `Authorization: Bearer <platform key>`. It works only on the platform routes, and an API key never works on them.
 
+The platform key doesn't close the other way in. Anyone can still sign up and create an organization until you set `DISABLE_SIGN_UP=true`. [Who can sign up](/docs/self-hosting/settings#who-can-sign-up) explains the setting.
+
 ### Create an organization for a customer
 
 [`POST /api/platform/organizations`](/docs/api/platform/createPlatformOrganization) creates an organization, and with it an API key for the platform account that has the Owner role and no expiry.

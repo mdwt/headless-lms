@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, verify } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   loadHatchetClientToken,
@@ -227,6 +227,32 @@ describe("loadPlatformConfig", () => {
     process.env.PLATFORM_KEY = "k".repeat(40);
     delete process.env.PLATFORM_ACCOUNT_EMAIL;
     expect(() => loadPlatformConfig()).toThrow(/PLATFORM_ACCOUNT_EMAIL/);
+  });
+});
+
+describe("DISABLE_SIGN_UP", () => {
+  const read = (value: string) => {
+    vi.stubEnv("DISABLE_SIGN_UP", value);
+    return loadServerConfig().container.disableSignUp;
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is left to the server's default when unset", () => {
+    expect(read("")).toBeUndefined();
+  });
+
+  it("is true or false", () => {
+    expect(read("true")).toBe(true);
+    expect(read("false")).toBe(false);
+  });
+
+  it.each(["on", "off", "yes", "1", "ture"])("refuses %s", (value) => {
+    expect(() => read(value)).toThrow(
+      `invalid DISABLE_SIGN_UP "${value}" (expected true or false)`,
+    );
   });
 });
 
