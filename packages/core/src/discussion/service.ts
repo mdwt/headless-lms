@@ -1,5 +1,10 @@
 import { genId } from '../shared/id.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  InvalidInputError,
+  NotFoundError,
+} from '../shared/errors.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import type { EffectivePermissions } from '../shared/actor.js';
@@ -195,6 +200,7 @@ export class DiscussionServiceImpl implements DiscussionService {
   }
 
   async postComment(input: PostCommentInput, actor: Actor): Promise<string> {
+    this.assertContent(input.body);
     if (input.postId) {
       return this.postOnPost(input.postId, input, actor);
     }
@@ -203,6 +209,12 @@ export class DiscussionServiceImpl implements DiscussionService {
       throw new NotFoundError('Activity', activityId ?? '');
     }
     return this.postOnActivity(activityId, input, actor);
+  }
+
+  private assertContent(body: string): void {
+    if (body.trim() === '') {
+      throw new InvalidInputError('A comment needs text');
+    }
   }
 
   private async postOnActivity(
@@ -421,6 +433,7 @@ export class DiscussionServiceImpl implements DiscussionService {
   }
 
   async edit(commentId: string, body: string, actor: Actor): Promise<void> {
+    this.assertContent(body);
     const orgId = actor.orgId;
     const { comment, config } = await this.loadWithConfig(commentId, actor);
     if (!config.enabled) {

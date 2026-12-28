@@ -120,7 +120,12 @@ export type ActivityCommentsPage = z.infer<typeof ActivityCommentsPage>;
 
 export const CreateComment = z
   .object({
-    body: z.string().min(1).max(10_000).describe('The text. Mention a person as `<@orgUserId>`.'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(10_000)
+      .describe('The text. Mention a person as `<@orgUserId>`.'),
     parentId: idSchema
       .nullable()
       .default(null)
@@ -135,6 +140,7 @@ export const EditComment = z
   .object({
     body: z
       .string()
+      .trim()
       .min(1)
       .max(10_000)
       .describe('The new text, in place of the old. Mention a person as `<@orgUserId>`.'),

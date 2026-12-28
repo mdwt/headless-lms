@@ -307,6 +307,22 @@ describe('comment commands', () => {
     ]);
   });
 
+  it('refuses a comment or an edit that holds only spaces', async () => {
+    const before = calls.length;
+    const responses = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/api/activities/act_1/comments',
+        payload: { body: '   ' },
+      }),
+      app.inject({ method: 'POST', url: '/api/posts/pst_1/comments', payload: { body: ' \n ' } }),
+      app.inject({ method: 'PATCH', url: '/api/comments/cmt_2', payload: { body: '  ' } }),
+    ]);
+
+    expect(responses.map((res) => res.statusCode)).toEqual([400, 400, 400]);
+    expect(calls).toHaveLength(before);
+  });
+
   it('returns when an edited comment was edited', async () => {
     const res = await app.inject({
       method: 'PATCH',

@@ -15,7 +15,12 @@ import type { NewDiscussionEvent } from './events.js';
 import type { ReactionEmoji } from './types.js';
 import { actorWith, type ActorShape } from '../organizations/index.js';
 import type { CourseSettings, PostStatus } from '../types/index.js';
-import { ConflictError, NotFoundError, ForbiddenError } from '../shared/errors.js';
+import {
+  ConflictError,
+  NotFoundError,
+  ForbiddenError,
+  InvalidInputError,
+} from '../shared/errors.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
@@ -405,6 +410,25 @@ async function openCourse(options?: HarnessOptions) {
 function say(service: DiscussionServiceImpl, activityId: string, actor: Actor = learner) {
   return service.postComment({ activityId, parentId: null, body: 'hello' }, actor);
 }
+
+describe('blank comments', () => {
+  it('refuses a comment that holds only whitespace', async () => {
+    const s = await openCourse();
+    for (const body of ['', '   ', ' \n\t ']) {
+      await expect(
+        s.service.postComment({ activityId: 'a1', parentId: null, body }, learner),
+      ).rejects.toBeInstanceOf(InvalidInputError);
+    }
+    expect(s.appended).toHaveLength(0);
+  });
+
+  it('refuses to edit a comment to whitespace and keeps the text', async () => {
+    const s = await openCourse();
+    const posted = await say(s.service, 'a1');
+    await expect(s.service.edit(posted, '   ', learner)).rejects.toBeInstanceOf(InvalidInputError);
+    expect(s.row(posted).body).toBe('hello');
+  });
+});
 
 describe('settings', () => {
   it('is off for a course that has never been configured', async () => {
