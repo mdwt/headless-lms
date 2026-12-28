@@ -4,7 +4,7 @@ import type { EnrollmentSeriesScope } from "@headless-lms/core/entitlements";
 import type { EnrollmentPoint, EnrollmentSeriesQuery } from "@headless-lms/core/types";
 import { grantOpensItem } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { textArray } from "../../sql/values.js";
+import { itemPeopleFound } from "./grants.js";
 
 type PointRecord = {
   date: string;
@@ -30,12 +30,7 @@ export async function listEnrollmentSeries(
       select ${
         contentId === undefined
           ? sql`true`
-          : sql`exists (
-              select 1 from content_items ci
-              where ci.org_id = ${orgId}
-                and ci.id = ${contentId}
-                and ci.type = any(${textArray(scope.item?.types ?? [])})
-            )`
+          : itemPeopleFound(scope, { id: contentId, types: scope.item?.types ?? [] })
       } as found
     ) item
     left join entitlements e

@@ -29,7 +29,8 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
   const elsewhere = genId("organization");
   const run = genId("user").slice(-8).toLowerCase();
   const emailOf = (name: string) => `${name}.${run}@example.com`;
-  const scope = { orgId: org, viewerId: "ou_viewer" };
+  const nobody = { reads: { org: false, content: [] }, moderates: { org: false, content: [] } };
+  const scope = { orgId: org, viewerId: "ou_viewer", communities: nobody };
   const staff: EntitlementsScope = { ...scope, item: null };
   const people = {
     sarah: genId("orgUser"),
@@ -522,7 +523,6 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     const reach = (over: Partial<EntitlementScope["items"]> = {}): EntitlementScope["items"] => ({
       course: none,
       event: none,
-      community: none,
       ...over,
     });
     const as = (over: Partial<EntitlementScope> = {}): EntitlementScope => ({
@@ -561,7 +561,10 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         queries.getEntitlement(grant.id, as({ items: reach({ course: { org: true, content: [] } }) })),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getEntitlement(grant.id, as({ items: reach({ community: { org: true, content: [] } }) })),
+        queries.getEntitlement(
+          grant.id,
+          as({ communities: { reads: { org: true, content: [] }, moderates: { org: true, content: [] } } }),
+        ),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         queries.getEntitlement(
@@ -919,7 +922,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     it("reads one organization only", async () => {
       const theirs = await queries.listEnrollmentSeries(
         { days: 2 },
-        { orgId: elsewhere, viewerId: "ou_viewer", item: null },
+        { orgId: elsewhere, viewerId: "ou_viewer", communities: nobody, item: null },
       );
 
       expect(theirs.map((point) => point.count)).toEqual([0, 1]);

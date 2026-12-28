@@ -5,7 +5,7 @@ import { communityAnalyticsSchema, overviewSchema } from "@headless-lms/core/sch
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
-import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
 import { DbQueryError } from "../sql/pg-errors.js";
 import { DrizzleReportingQueries } from "./reporting.js";
@@ -18,7 +18,12 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
   const org = genId("organization");
   const elsewhere = genId("organization");
   const quiet = genId("organization");
-  const scope: QueryScope = { orgId: org, viewerId: "ou_viewer" };
+  const everywhere = { org: true, content: [] };
+  const scope: CommunityScope = {
+    orgId: org,
+    viewerId: "ou_viewer",
+    communities: { reads: everywhere, moderates: everywhere },
+  };
   const people = {
     sarah: genId("orgUser"),
     james: genId("orgUser"),
@@ -402,7 +407,11 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
 
     it("reads one organization only", async () => {
       expect(
-        await queries.getCommunityAnalytics(items.theirs, { orgId: elsewhere, viewerId: outsider }),
+        await queries.getCommunityAnalytics(items.theirs, {
+          ...scope,
+          orgId: elsewhere,
+          viewerId: outsider,
+        }),
       ).toEqual({
         communityId: items.theirs,
         memberCount: 1,

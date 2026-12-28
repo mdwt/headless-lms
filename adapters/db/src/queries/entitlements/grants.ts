@@ -1,5 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { EntitlementScope, EntitlementsScope } from "@headless-lms/core/entitlements";
+import type {
+  EntitlementScope,
+  EntitlementsScope,
+  ItemPeople,
+} from "@headless-lms/core/entitlements";
+import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   EntitlementDetail,
@@ -11,7 +16,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { covers, grantStatus } from "../access.js";
+import { covers, grantStatus, viewerStanding } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import type { EntitlementsQueryPorts } from "../entitlements.js";
@@ -100,6 +105,16 @@ function conditionsOf(query: EntitlementsQuery): SQL[] {
   return conditions;
 }
 
+export function itemPeopleFound(scope: CommunityScope, item: ItemPeople): SQL {
+  return sql`exists (
+    select 1 from content_items fi
+    where fi.org_id = ${scope.orgId}
+      and fi.id = ${item.id}
+      and fi.type = any(${textArray(item.types)})
+      and (fi.type <> 'community' or ${viewerStanding(scope).at(sql`fi.id`).moderates})
+  )`;
+}
+
 export async function listEntitlements(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
@@ -108,14 +123,7 @@ export async function listEntitlements(
 ): Promise<Page<EntitlementListItem>> {
   const orgId = scope.orgId;
   const item = scope.item;
-  const found = item
-    ? sql`exists (
-        select 1 from content_items fi
-        where fi.org_id = ${orgId}
-          and fi.id = ${item.id}
-          and fi.type = any(${textArray(item.types)})
-      )`
-    : sql`true`;
+  const found = item ? itemPeopleFound(scope, item) : sql`true`;
   const conditions = conditionsOf(query);
   const result = await db.execute<GrantRecord & { found: boolean }>(sql`
     with ${personCtes(orgId)},
@@ -208,7 +216,7 @@ export async function getEntitlement(
   const reached = sql`(
     (i.type = 'course' and ${covers(scope.items.course, sql`e.content_id`)})
     or (i.type = 'event' and ${covers(scope.items.event, sql`e.content_id`)})
-    or (i.type = 'community' and ${covers(scope.items.community, sql`e.content_id`)})
+    or (i.type = 'community' and ${viewerStanding(scope).at(sql`e.content_id`).moderates})
   )`;
   const own = sql`e.org_user_id = ${scope.viewerId}`;
   const result = await db.execute<Omit<GrantRecord, "total" | "position">>(sql`

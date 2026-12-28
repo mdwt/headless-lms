@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { ReportingQueries } from "@headless-lms/core/reporting";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
-import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { CommunityScope, QueryScope } from "@headless-lms/core/shared/queries";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type { CommunityAnalytics, Overview } from "@headless-lms/core/types";
 import {
@@ -12,6 +12,7 @@ import {
   grantStatus,
   holdsActiveGrant,
   openItems,
+  viewerStanding,
 } from "./access.js";
 import type { QueryDb } from "./db.js";
 import { translateDbErrors } from "../sql/pg-errors.js";
@@ -81,7 +82,10 @@ export class DrizzleReportingQueries implements ReportingQueries {
     };
   }
 
-  async getCommunityAnalytics(communityId: string, scope: QueryScope): Promise<CommunityAnalytics> {
+  async getCommunityAnalytics(
+    communityId: string,
+    scope: CommunityScope,
+  ): Promise<CommunityAnalytics> {
     const orgId = sql`${scope.orgId}`;
     const community = sql`${communityId}`;
     const result = await this.db.execute<CommunityAnalyticsRecord>(sql`
@@ -127,7 +131,9 @@ export class DrizzleReportingQueries implements ReportingQueries {
       select
         exists (
           select 1 from communities found
-          where found.org_id = ${orgId} and found.id = ${community}
+          where found.org_id = ${orgId}
+            and found.id = ${community}
+            and ${viewerStanding(scope).at(sql`found.id`).moderates}
         ) as found,
         (
           select count(*)::int from org_users ou

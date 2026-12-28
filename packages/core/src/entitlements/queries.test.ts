@@ -7,6 +7,10 @@ import { entitlementsQueryAccess } from './queries.js';
 const page = { page: 1, pageSize: 20 };
 const who = { id: 'ou_emma', orgId: 'org_acme' };
 const base = { orgId: 'org_acme', viewerId: 'ou_emma' };
+const nowhere = { org: false, content: [] };
+const communities = (moderates: { org: boolean; content: string[] } = nowhere) => ({
+  communities: { reads: nowhere, moderates },
+});
 
 const entries: [string, (actor: Actor) => unknown][] = [
   ['listEntitlements', (actor) => entitlementsQueryAccess.listEntitlements(actor, page)],
@@ -131,11 +135,11 @@ describe('entitlementsQueryAccess', () => {
 
       expect(entitlementsQueryAccess.getEntitlement(actorWith(who), 'ent_1')).toEqual({
         ...base,
+        ...communities(),
         everyGrant: false,
         items: {
           course: { org: false, content: [] },
           event: { org: false, content: [] },
-          community: { org: false, content: [] },
         },
       });
       expect(entitlementsQueryAccess.getEntitlement(staff, 'ent_1')).toMatchObject({
@@ -145,10 +149,10 @@ describe('entitlementsQueryAccess', () => {
         entitlementsQueryAccess.getEntitlement(actorWith({ ...who, org: ['access:read'] }), 'ent_1'),
       ).toMatchObject({ everyGrant: false });
       expect(entitlementsQueryAccess.getEntitlement(host, 'ent_1')).toMatchObject({
+        ...communities({ org: false, content: ['cmy_1'] }),
         items: {
           course: { org: false, content: ['crs_1'] },
           event: { org: false, content: ['evn_1'] },
-          community: { org: false, content: ['cmy_1'] },
         },
       });
     });
@@ -158,9 +162,14 @@ describe('entitlementsQueryAccess', () => {
     it('opens every grant with access:read and people:read together', () => {
       const staff = actorWith({ ...who, org: ['access:read', 'people:read'] });
 
-      expect(entitlementsQueryAccess.listEntitlements(staff, page)).toEqual({ ...base, item: null });
+      expect(entitlementsQueryAccess.listEntitlements(staff, page)).toEqual({
+        ...base,
+        ...communities(),
+        item: null,
+      });
       expect(entitlementsQueryAccess.listEntitlements(staff, { ...page, contentId: 'crs_1' })).toEqual({
         ...base,
+        ...communities(),
         item: null,
       });
       expect(() =>
@@ -178,16 +187,21 @@ describe('entitlementsQueryAccess', () => {
         },
       });
 
+      const moderates = communities({ org: false, content: ['cmy_1'] });
+
       expect(entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'crs_1' })).toEqual({
         ...base,
+        ...moderates,
         item: { id: 'crs_1', types: ['course'] },
       });
       expect(entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'evn_1' })).toEqual({
         ...base,
+        ...moderates,
         item: { id: 'evn_1', types: ['event'] },
       });
       expect(entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'cmy_1' })).toEqual({
         ...base,
+        ...moderates,
         item: { id: 'cmy_1', types: ['community'] },
       });
       expect(() =>
@@ -249,14 +263,15 @@ describe('entitlementsQueryAccess', () => {
 
     expect(entitlementsQueryAccess.listEnrollmentSeries(analyst, { days: 30 })).toEqual({
       ...base,
+      ...communities(),
       item: null,
     });
     expect(
       entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 7, contentId: 'crs_1' }),
-    ).toEqual({ ...base, item: { id: 'crs_1', types: ['course'] } });
+    ).toEqual({ ...base, ...communities(), item: { id: 'crs_1', types: ['course'] } });
     expect(
       entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 7, contentId: 'evn_1' }),
-    ).toEqual({ ...base, item: { id: 'evn_1', types: ['event'] } });
+    ).toEqual({ ...base, ...communities(), item: { id: 'evn_1', types: ['event'] } });
     expect(() => entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 30 })).toThrow(
       ForbiddenError,
     );

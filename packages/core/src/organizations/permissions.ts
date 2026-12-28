@@ -275,7 +275,7 @@ export const PERMISSIONS = {
     group: 'communities',
     label: 'Moderate communities',
     description:
-      "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
+      "Counts only for a member of the community: a holder of communities:read on it, or of an active grant to it while it is published. Lets that member see the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
     about: 'community',
   },
   'events:read': {

@@ -231,7 +231,18 @@ beforeEach(() => {
   calls.length = 0;
 });
 
-const GRANTS_SCOPE = { ...SCOPE, item: null };
+const NOWHERE = { org: false, content: [] };
+const COMMUNITY_SCOPE = { ...SCOPE, communities: { reads: NOWHERE, moderates: NOWHERE } };
+const GRANTS_SCOPE = { ...COMMUNITY_SCOPE, item: null };
+const MODERATOR = actorWith({
+  id: orgUser.id,
+  orgId: ORG.id,
+  content: { cmy_1: ['communities:moderate'] },
+});
+const MODERATOR_SCOPE = {
+  ...SCOPE,
+  communities: { reads: NOWHERE, moderates: { org: false, content: ['cmy_1'] } },
+};
 
 describe('grant list route', () => {
   it('lists grants with the default page, in the shape the schema declares', async () => {
@@ -307,7 +318,23 @@ describe('grant list route', () => {
       [
         'listEntitlements',
         { page: 1, pageSize: 20, contentId: 'crs_1' },
-        { ...SCOPE, item: { id: 'crs_1', types: ['course'] } },
+        { ...COMMUNITY_SCOPE, item: { id: 'crs_1', types: ['course'] } },
+      ],
+    ]);
+  });
+
+  it("passes a community moderator's reach to the query, which finds the community for a member only", async () => {
+    actor = MODERATOR;
+    const own = await app.inject({ method: 'GET', url: '/api/entitlements?contentId=cmy_1' });
+    const other = await app.inject({ method: 'GET', url: '/api/entitlements?contentId=cmy_2' });
+
+    expect(own.statusCode).toBe(200);
+    expect(other.statusCode).toBe(403);
+    expect(calls).toEqual([
+      [
+        'listEntitlements',
+        { page: 1, pageSize: 20, contentId: 'cmy_1' },
+        { ...MODERATOR_SCOPE, item: { id: 'cmy_1', types: ['community'] } },
       ],
     ]);
   });
@@ -322,7 +349,9 @@ describe('enrollment series route', () => {
       { date: '2026-10-01', count: 0 },
       { date: '2026-10-02', count: 3 },
     ]);
-    expect(calls).toEqual([['listEnrollmentSeries', { days: 30 }, { ...SCOPE, item: null }]]);
+    expect(calls).toEqual([
+      ['listEnrollmentSeries', { days: 30 }, { ...COMMUNITY_SCOPE, item: null }],
+    ]);
   });
 
   it("counts one item's grants for a progress:read holder on it", async () => {
@@ -344,7 +373,24 @@ describe('enrollment series route', () => {
       [
         'listEnrollmentSeries',
         { days: 7, contentId: 'crs_1' },
-        { ...SCOPE, item: { id: 'crs_1', types: ['course'] } },
+        { ...COMMUNITY_SCOPE, item: { id: 'crs_1', types: ['course'] } },
+      ],
+    ]);
+  });
+
+  it("passes a community moderator's reach to the query, which finds the community for a member only", async () => {
+    actor = MODERATOR;
+    const own = await app.inject({
+      method: 'GET',
+      url: '/api/entitlements/series?contentId=cmy_1',
+    });
+
+    expect(own.statusCode).toBe(200);
+    expect(calls).toEqual([
+      [
+        'listEnrollmentSeries',
+        { days: 30, contentId: 'cmy_1' },
+        { ...MODERATOR_SCOPE, item: { id: 'cmy_1', types: ['community'] } },
       ],
     ]);
   });

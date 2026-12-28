@@ -408,7 +408,19 @@ describe('community analytics route', () => {
     expect(own.json()).not.toHaveProperty('commentsPerPost');
     expect(own.json()).not.toHaveProperty('postsPerSpace');
     expect(other.statusCode).toBe(403);
-    expect(calls).toEqual([['getCommunityAnalytics', 'cmy_1', SCOPE]]);
+    expect(calls).toEqual([
+      [
+        'getCommunityAnalytics',
+        'cmy_1',
+        {
+          ...SCOPE,
+          communities: {
+            reads: { org: false, content: [] },
+            moderates: { org: false, content: ['cmy_1'] },
+          },
+        },
+      ],
+    ]);
   });
 
   it('answers 404 for a community that does not exist', async () => {

@@ -28,8 +28,17 @@ describe('reportingQueryAccess', () => {
     const host = actorWith({ ...who, content: { cmy_1: ['communities:moderate'] } });
     const staff = actorWith({ ...who, org: ['communities:moderate'] });
 
-    expect(reportingQueryAccess.getCommunityAnalytics(host, 'cmy_1')).toEqual(base);
-    expect(reportingQueryAccess.getCommunityAnalytics(staff, 'cmy_2')).toEqual(base);
+    expect(reportingQueryAccess.getCommunityAnalytics(host, 'cmy_1')).toEqual({
+      ...base,
+      communities: {
+        reads: { org: false, content: [] },
+        moderates: { org: false, content: ['cmy_1'] },
+      },
+    });
+    expect(reportingQueryAccess.getCommunityAnalytics(staff, 'cmy_2')).toEqual({
+      ...base,
+      communities: { reads: { org: false, content: [] }, moderates: { org: true, content: [] } },
+    });
     expect(() => reportingQueryAccess.getCommunityAnalytics(host, 'cmy_2')).toThrow(ForbiddenError);
     expect(() => reportingQueryAccess.getCommunityAnalytics(actorWith(who), 'cmy_1')).toThrow(
       ForbiddenError,
