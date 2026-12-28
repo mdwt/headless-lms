@@ -2221,38 +2221,39 @@ describe("BunnyStreamVideoHost usage", () => {
   for (const [name, { answer, error }] of Object.entries(fatalAnswers)) {
     it(`sends no waiting retry after ${name} on a last attempt`, async () => {
       const { sent, usage, respond } = await answeredOnLastAttempt(22, 21, answer);
-      expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
+      const before = [...sent];
 
       respond();
       await expect(usage).rejects.toThrow(error);
       await settled();
 
-      expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
-      expect(sent.filter((guid) => guid === 22)).toHaveLength(1);
+      expect(sent).toEqual(before);
+      expect(sent.filter((guid) => guid === 21)).toHaveLength(2);
     });
 
     it(`starts no waiting video after ${name} on a last attempt`, async () => {
       const { sent, usage, respond } = await answeredOnLastAttempt(30, 11, answer);
-      expect(sent).toHaveLength(9 * 2 + 1 + 2);
+      const before = [...sent];
 
       respond();
       await expect(usage).rejects.toThrow(error);
       await settled();
 
-      expect(sent).toHaveLength(9 * 2 + 1 + 2);
-      expect(Math.max(...sent)).toBe(11);
+      expect(sent).toEqual(before);
+      expect(sent.filter((guid) => guid === 11)).toHaveLength(2);
     });
   }
 
   for (const [name, answer] of Object.entries(refusedReads)) {
     it(`counts ${name} on a last attempt as the tenth failed read`, async () => {
       const { sent, usage, respond } = await answeredOnLastAttempt(22, 21, answer);
+      const before = [...sent];
 
       respond();
       expect((await usage).org_1).toEqual(figures(null));
       await settled();
 
-      expect(sent).toHaveLength(9 * 2 + 11 + 2 + 1);
+      expect(sent).toEqual(before);
     });
   }
 });
