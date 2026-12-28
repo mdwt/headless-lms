@@ -85,6 +85,8 @@ const LEARNER: CourseLearner = {
   lastName: 'Park',
   email: 'james@example.com',
   image: null,
+  contentId: 'course_1',
+  bundleId: null,
   status: 'active',
   source: 'manual',
   grantedAt: GRANTED,

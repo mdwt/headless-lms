@@ -25236,6 +25236,14 @@ export type ListCourseLearnersResponses = {
        */
       image: string | null;
       /**
+       * The content item that grant is to; null when it is to a bundle.
+       */
+      contentId: string | null;
+      /**
+       * The bundle that grant is to; null when it is to the course itself.
+       */
+      bundleId: string | null;
+      /**
        * The status of the grant that opens the course to them. Of several grants, the active one is shown before an expired one, and an expired one before a revoked one.
        */
       status: "active" | "expired" | "revoked";

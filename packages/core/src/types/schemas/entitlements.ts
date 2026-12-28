@@ -150,6 +150,12 @@ export const courseLearnerSchema = z
   .object({
     id: idSchema.describe('The org user id of the learner.'),
     ...holderFields,
+    contentId: idSchema
+      .nullable()
+      .describe('The content item that grant is to; null when it is to a bundle.'),
+    bundleId: idSchema
+      .nullable()
+      .describe('The bundle that grant is to; null when it is to the course itself.'),
     status: grantStatusSchema.describe(
       'The status of the grant that opens the course to them. Of several grants, the active one is shown before an expired one, and an expired one before a revoked one.',
     ),

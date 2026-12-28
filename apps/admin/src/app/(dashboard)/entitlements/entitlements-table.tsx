@@ -1,21 +1,18 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { unstable_rethrow, useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { Suspense, useMemo, useOptimistic, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useEntitlementActions } from "@/components/use-entitlement-actions";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
-import { isRefusal, UNREACHABLE } from "@/lib/api/refusal";
 import type { Entitlement, ListParams } from "@/lib/api/types";
 
 import { entitlementColumns } from "./entitlements-columns";
 import { personLines } from "@/lib/format";
 import { GrantAccessDialog } from "./_components/grant-access-dialog";
-import { grantEntitlementAction, revokeEntitlementAction } from "./actions";
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
  *  the same `parseListParams`, so key order is stable). */
@@ -50,64 +47,20 @@ function EntitlementsTableInner({
       state.map((e) => (e.id === patch.id ? { ...e, status: patch.status } : e)),
   );
 
-  const [isPending, startTransition] = useTransition();
-
   const [grantOpen, setGrantOpen] = useState(false);
-  const [revokeTarget, setRevokeTarget] = useState<Entitlement | null>(null);
 
-  const onRevoke = useCallback((e: Entitlement) => setRevokeTarget(e), []);
-
-  const onReinstate = useCallback(
-    (e: Entitlement) => {
-      startTransition(async () => {
-        applyOptimistic({ id: e.id, status: "active" });
-        try {
-          const refusal = await grantEntitlementAction({
-            orgUserId: e.orgUserId,
-            contentId: e.contentId,
-            bundleId: e.bundleId,
-            expiresAt: e.expiresAt,
-          });
-          if (refusal) {
-            toast.error("Couldn't update access", { description: refusal.refused });
-            return;
-          }
-          toast.success("Access reinstated");
-        } catch (e) {
-          unstable_rethrow(e);
-          toast.error("Couldn't update access", { description: UNREACHABLE });
-        }
-      });
-    },
-    [applyOptimistic],
-  );
-
-  const confirmRevoke = useCallback(() => {
-    if (!revokeTarget) return;
-    const target = revokeTarget;
-    startTransition(async () => {
-      applyOptimistic({ id: target.id, status: "revoked" });
-      try {
-        const revoked = await revokeEntitlementAction({
-          orgUserId: target.orgUserId,
-          contentId: target.contentId,
-          bundleId: target.bundleId,
-        });
-        if (isRefusal(revoked)) {
-          toast.error("Couldn't update access", { description: revoked.refused });
-          return;
-        }
-        toast.success("Access revoked");
-        setRevokeTarget(null);
-      } catch (e) {
-        unstable_rethrow(e);
-        toast.error("Couldn't update access", { description: UNREACHABLE });
-      }
-    });
-  }, [revokeTarget, applyOptimistic]);
+  const { isPending, onRevoke, onReinstate, revokeDialog } = useEntitlementActions(applyOptimistic);
 
   const columns = useMemo(
-    () => entitlementColumns(onRevoke, onReinstate).filter((c) => canGrant || c.id !== "actions"),
+    () =>
+      entitlementColumns(
+        (e) =>
+          onRevoke(
+            e,
+            `${personLines(e, "This student").name} will immediately lose access to ${e.target.title}. You can reinstate it later.`,
+          ),
+        onReinstate,
+      ).filter((c) => canGrant || c.id !== "actions"),
     [onRevoke, onReinstate, canGrant],
   );
 
@@ -172,20 +125,7 @@ function EntitlementsTableInner({
 
       <GrantAccessDialog open={grantOpen} onOpenChange={setGrantOpen} />
 
-      <ConfirmDialog
-        open={!!revokeTarget}
-        onOpenChange={(o) => !o && setRevokeTarget(null)}
-        title="Revoke access?"
-        description={
-          revokeTarget
-            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.target.title}. You can reinstate it later.`
-            : ""
-        }
-        confirmLabel="Revoke access"
-        destructive
-        pending={isPending}
-        onConfirm={confirmRevoke}
-      />
+      {revokeDialog}
     </div>
   );
 }

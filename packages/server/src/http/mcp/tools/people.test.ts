@@ -42,6 +42,8 @@ const LEARNER = {
   lastName: 'Park',
   email: 'james@acme.test',
   image: null,
+  contentId: 'crs_1',
+  bundleId: null,
   status: 'active',
   source: 'manual',
   grantedAt: NOW,
