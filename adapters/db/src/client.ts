@@ -3,6 +3,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { describeError, noopLogger } from "@headless-lms/core/shared/logger";
+import { openTransaction } from "./open-transaction.js";
 
 /** Transaction executor — the same query surface as the root db.
  *  (Promoted from the structure.ts repository's local alias.) */
@@ -43,5 +44,15 @@ export function createDb(
   pool.on("error", (error) => {
     logger.warn("database connection lost", { error: describeError(error) });
   });
-  return drizzle(pool);
+  return joinOpenTransaction(drizzle(pool));
+}
+
+function joinOpenTransaction<D extends NodePgDatabase>(db: D): D {
+  return new Proxy(db, {
+    get(target, prop, receiver) {
+      const source = (prop !== "$client" && openTransaction(receiver)) || target;
+      const value: unknown = Reflect.get(source, prop);
+      return typeof value === "function" ? value.bind(source) : value;
+    },
+  });
 }
