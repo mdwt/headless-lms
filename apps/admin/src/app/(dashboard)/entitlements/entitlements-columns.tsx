@@ -5,9 +5,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { EntitlementStatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { NameAvatar } from "@/components/ui/avatar";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ColumnHeader } from "@/components/data-table/column-header";
-import { RowActions } from "@/components/data-table/row-actions";
+import { EntitlementRowActions } from "@/components/entitlement-row-actions";
 import { personLines, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Entitlement } from "@/lib/api/types";
@@ -103,29 +102,13 @@ export function entitlementColumns(
       enableSorting: false,
       enableHiding: false,
       meta: { align: "right" },
-      cell: ({ row }) => {
-        const e = row.original;
-        const canReinstate = e.status === "revoked" || e.status === "expired";
-        return (
-          <div className="flex justify-end">
-            <RowActions>
-              {e.status === "active" ? (
-                <DropdownMenuItem variant="danger" onSelect={() => onRevoke(e)}>
-                  Revoke access
-                </DropdownMenuItem>
-              ) : null}
-              {canReinstate ? (
-                <>
-                  {e.status === "active" ? <DropdownMenuSeparator /> : null}
-                  <DropdownMenuItem onSelect={() => onReinstate(e)}>
-                    Reinstate access
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </RowActions>
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <EntitlementRowActions
+          status={row.original.status}
+          onRevoke={() => onRevoke(row.original)}
+          onReinstate={() => onReinstate(row.original)}
+        />
+      ),
     },
   ];
 }

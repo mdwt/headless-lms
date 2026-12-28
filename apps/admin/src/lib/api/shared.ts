@@ -70,3 +70,7 @@ export function entitlementsQuery(params: ListParams, now: number): Record<strin
     expiresBefore: soon ? new Date(now + EXPIRING_SOON_DAYS * 86_400_000).toISOString() : undefined,
   };
 }
+
+export function reinstatedExpiry(expiresAt: string | null, now: number): string | null {
+  return expiresAt && Date.parse(expiresAt) > now ? expiresAt : null;
+}

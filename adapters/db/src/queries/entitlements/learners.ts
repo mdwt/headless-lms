@@ -27,6 +27,8 @@ type LearnerRecord = Counted & {
   last_name: string | null;
   email: string | null;
   image_asset_id: string | null;
+  content_id: string | null;
+  bundle_id: string | null;
   status: GrantStatus;
   source: string;
   granted_at: Date | string;
@@ -87,7 +89,7 @@ export async function listCourseLearners(
     ),
     learner_grant as (
       select distinct on (e.org_user_id)
-        e.org_user_id, ${status} as status, e.source, e.granted_at, e.expires_at, e.revoked_at
+        e.org_user_id, e.content_id, e.bundle_id, ${status} as status, e.source, e.granted_at, e.expires_at, e.revoked_at
       from entitlements e
       where e.org_id = ${orgId}
         and exists (select 1 from course)
@@ -104,7 +106,7 @@ export async function listCourseLearners(
         and ${activityIsPublished(sql`a`)}
     ),
     learner as (
-      select g.org_user_id, g.status, g.source, g.granted_at, g.expires_at, g.revoked_at,
+      select g.org_user_id, g.content_id, g.bundle_id, g.status, g.source, g.granted_at, g.expires_at, g.revoked_at,
         p.first_name, p.last_name, p.email, p.image_asset_id
         ${
           sortsByProgress
@@ -145,12 +147,12 @@ export async function listCourseLearners(
       },
       columns: sortsByProgress
         ? sql`paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
-        paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
+        paged.content_id, paged.bundle_id, paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
         paged.completed_activities,
         ${courseProgressPercent(sql`paged.completed_activities`, sql`counted.total_activities`)} as progress,
         paged.last_activity_at, paged.completed_at`
         : sql`paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
-        paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
+        paged.content_id, paged.bundle_id, paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
         ${pageCompleted} as completed_activities,
         ${courseProgressPercent(pageCompleted, sql`counted.total_activities`)} as progress,
         cp.last_activity_at, cp.completed_at`,
@@ -171,6 +173,8 @@ export async function listCourseLearners(
     image: row.image_asset_id
       ? ports.fileUrls.publicImage(orgId, row.org_user_id, row.image_asset_id)
       : null,
+    contentId: row.content_id,
+    bundleId: row.bundle_id,
     status: row.status,
     source: row.source,
     grantedAt: toDate(row.granted_at),

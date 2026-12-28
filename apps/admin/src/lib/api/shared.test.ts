@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { entitlementsQuery, knownValues, toQuery } from "./shared";
+import { entitlementsQuery, knownValues, reinstatedExpiry, toQuery } from "./shared";
 
 const NOW = Date.parse("2026-12-01T00:00:00.000Z");
 const IN_14_DAYS = "2026-12-15T00:00:00.000Z";
@@ -33,6 +33,21 @@ describe("entitlementsQuery", () => {
         expiresBefore: undefined,
       }),
     );
+  });
+});
+
+describe("reinstatedExpiry", () => {
+  it("keeps an expiry that is still ahead", () => {
+    expect(reinstatedExpiry(IN_14_DAYS, NOW)).toBe(IN_14_DAYS);
+  });
+
+  it("drops an expiry that has passed, which the API would refuse", () => {
+    expect(reinstatedExpiry("2026-11-30T00:00:00.000Z", NOW)).toBeNull();
+    expect(reinstatedExpiry("2026-12-01T00:00:00.000Z", NOW)).toBeNull();
+  });
+
+  it("keeps a grant without an expiry as it is", () => {
+    expect(reinstatedExpiry(null, NOW)).toBeNull();
   });
 });
 

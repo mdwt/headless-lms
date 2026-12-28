@@ -60283,6 +60283,18 @@
                             "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
+                          "contentId": {
+                            "nullable": true,
+                            "description": "The content item that grant is to; null when it is to a bundle.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "bundleId": {
+                            "nullable": true,
+                            "description": "The bundle that grant is to; null when it is to the course itself.",
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -60350,6 +60362,8 @@
                           "lastName",
                           "email",
                           "image",
+                          "contentId",
+                          "bundleId",
                           "status",
                           "source",
                           "grantedAt",

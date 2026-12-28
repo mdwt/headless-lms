@@ -693,6 +693,8 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         lastName: "Park",
         email: emailOf("james"),
         image: null,
+        contentId: null,
+        bundleId: bundles.pass,
         status: "active",
         source: "checkout",
         grantedAt: new Date("2020-03-02T09:00:00Z"),
@@ -722,6 +724,16 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         lastName: null,
         email: emailOf("isla").toUpperCase(),
       });
+    });
+
+    it("carries the content item or bundle of the grant each row shows", async () => {
+      const page = await learners();
+      const of = (id: string) => page.rows.find((row) => row.id === id);
+
+      expect(of(people.tom)).toMatchObject({ contentId: null, bundleId: bundles.pass });
+      expect(of(people.isla)).toMatchObject({ contentId: items.course, bundleId: null });
+      expect(of(people.emma)).toMatchObject({ contentId: items.course, bundleId: null });
+      expect(of(people.oliver)).toMatchObject({ contentId: null, bundleId: bundles.pass });
     });
 
     it("counts progress over the published activities only", async () => {
