@@ -1,4 +1,5 @@
 import type { CourseProgressState, CourseProgressSummary, CourseSort } from "./api/types";
+import { pageOf } from "./pagination";
 import type { CourseSummaryVM } from "./types";
 
 export type CourseState = "in-progress" | "not-started" | "completed" | "expired";
@@ -52,11 +53,6 @@ function pick<T extends string>(
 function searchOf(raw: string | string[] | undefined): string {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return (value ?? "").trim().slice(0, MAX_SEARCH);
-}
-
-function pageOf(raw: string | string[] | undefined): number {
-  const value = Number(Array.isArray(raw) ? raw[0] : raw);
-  return Number.isInteger(value) && value > 1 ? value : DEFAULT_PARAMS.page;
 }
 
 export function parseDashboardParams(sp: SearchParams): DashboardParams {

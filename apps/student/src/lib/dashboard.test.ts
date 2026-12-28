@@ -57,6 +57,13 @@ describe("parseDashboardParams", () => {
   it("takes the first entry of a repeated param", () => {
     expect(parseDashboardParams({ filter: ["completed", "all"] }).filter).toBe("completed");
   });
+
+  it.each(["9007199254740992", "99999999999999999999", "1e300"])(
+    "keeps an oversized page %s within the API limit for the last-page redirect",
+    (page) => {
+      expect(courseQueryOf(parseDashboardParams({ page })).page).toBe(Number.MAX_SAFE_INTEGER);
+    },
+  );
 });
 
 describe("dashboardHref", () => {

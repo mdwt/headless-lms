@@ -18,6 +18,7 @@ vi.mock("@/lib/api/server", () => ({
 }));
 vi.mock("@/lib/dashboard", () => import("../lib/dashboard"));
 vi.mock("@/lib/library", () => import("../lib/library"));
+vi.mock("@/lib/pagination", () => import("../lib/pagination"));
 vi.mock("@/components/primitives/pager", () => ({ Pager: () => null }));
 vi.mock("@/components/dashboard/dashboard-header", () => ({ DashboardHeader: () => null }));
 vi.mock("@/components/dashboard/greeting-stats", () => ({ GreetingStats: () => null }));
@@ -54,6 +55,19 @@ describe("a page past the last one", () => {
 
   it("leads to the last page of downloads", async () => {
     await expect(downloads({ page: "999" })).rejects.toThrow("redirect /downloads?page=3");
+  });
+
+  it("keeps oversized page numbers within the API limit before redirecting", async () => {
+    const page = "9007199254740992";
+
+    await expect(courses({ page })).rejects.toThrow("redirect /?page=3");
+    expect(listCourses).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ page: Number.MAX_SAFE_INTEGER }),
+    );
+
+    await expect(downloads({ page })).rejects.toThrow("redirect /downloads?page=3");
+    expect(listDownloads).toHaveBeenCalledWith(Number.MAX_SAFE_INTEGER);
   });
 });
 
