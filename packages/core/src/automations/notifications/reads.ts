@@ -41,7 +41,6 @@ export type CommunityMailDeps = {
     | 'countActiveSpaceMembers'
     | 'communityIdsOpenedFor'
     | 'grant'
-    | 'openSpacesFor'
   >;
   organizations: Pick<
     OrganizationService,
@@ -119,12 +118,14 @@ export function communityMailReads(deps: CommunityMailDeps): {
         : null;
     },
     async openSpaceNames(orgId, orgUserId, communityId) {
-      const person = await deps.organizations.actorFor(orgId, orgUserId);
-      if (!person) {
-        return [];
+      const names: string[] = [];
+      for (const space of await deps.content.lookupSpaces(orgId, communityId)) {
+        const openers = await deps.entitlements.spaceOpenersAmong(orgId, space.id, [orgUserId]);
+        if (openers.includes(orgUserId)) {
+          names.push(space.name);
+        }
       }
-      const spaces = await deps.entitlements.openSpacesFor(communityId, person);
-      return spaces.map((space) => space.name);
+      return names;
     },
     communitiesOpenedBy: (orgId, grant) => deps.entitlements.communitiesOpenedBy(orgId, grant),
     async bundleContentIds(orgId, bundleId) {
