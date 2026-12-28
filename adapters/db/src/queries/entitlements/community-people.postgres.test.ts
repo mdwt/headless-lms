@@ -5,6 +5,7 @@ import { createFileUrls, fakeAssetLinks } from "@headless-lms/core/assets";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   communityMemberContactSchema,
+  communityMemberDetailSchema,
   communityMemberListItemSchema,
   spaceMemberContactsPageSchema,
   spaceMemberDetailSchema,
@@ -875,6 +876,61 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         await expect(contacts({}, scope)).rejects.toBeInstanceOf(NotFoundError);
       }
       await expect(contacts({}, staff, "spc_missing")).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("getCommunityMember", () => {
+    const read = (orgUserId: string, scope: CommunityScope = staff, communityId = cohort) =>
+      queries.getCommunityMember(communityId, orgUserId, scope);
+
+    it("reads one member as the list shows them", async () => {
+      for (const scope of [staff, as("james")]) {
+        for (const row of (await members({}, scope)).rows) {
+          const one = await read(row.orgUserId, scope);
+          expect(one).toEqual(row);
+          expect(communityMemberDetailSchema.parse(one)).toEqual(one);
+        }
+      }
+    });
+
+    it("reads a team member, a plain member and an invited person", async () => {
+      expect(await read(people.oliver, as("james"))).toMatchObject({
+        orgUserId: people.oliver,
+        team: true,
+        roleName: "Moderator",
+        opensEverySpace: true,
+      });
+      expect(await read(people.james, as("james"))).toMatchObject({
+        orgUserId: people.james,
+        displayName: "James Park",
+        team: false,
+        roleName: null,
+      });
+      expect(await read(people.isla, as("james"))).toMatchObject({
+        orgUserId: people.isla,
+        displayName: null,
+        headline: null,
+      });
+    });
+
+    it("does not find a person who is not a member of the community", async () => {
+      for (const orgUserId of [people.liam, people.noah, people.ruby, outsider, "ou_missing"]) {
+        await expect(read(orgUserId, as("james"))).rejects.toBeInstanceOf(NotFoundError);
+      }
+      await expect(read(people.james, staff, draft)).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("does not find anyone for a caller who is not a member of the community", async () => {
+      await expect(read(people.james, as("liam", { moderates: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+      for (const stranger of ["liam", "noah", "ruby"] as const) {
+        await expect(read(people.james, as(stranger))).rejects.toBeInstanceOf(NotFoundError);
+      }
+      await expect(read(people.james, staff, "cmy_missing")).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        read(people.james, { ...staff, orgId: elsewhere, communities: { reads: nowhere, moderates: nowhere } }),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

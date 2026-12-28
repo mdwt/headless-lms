@@ -10,6 +10,7 @@ import {
 } from '../shared/queries.js';
 import type {
   CommunityMemberContact,
+  CommunityMemberDetail,
   CommunityMemberListItem,
   ContentType,
   CommunityMembersQuery,
@@ -82,6 +83,11 @@ export interface EntitlementsQueries {
     query: CommunityMembersQuery,
     scope: CommunityScope,
   ): Promise<Page<CommunityMemberContact>>;
+  getCommunityMember(
+    communityId: string,
+    orgUserId: string,
+    scope: CommunityScope,
+  ): Promise<CommunityMemberDetail>;
   listSpaceMembers(
     spaceId: string,
     query: SpaceMembersQuery,
@@ -165,6 +171,7 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     return { ...scopeOf(actor), item };
   },
   listCommunityMembers: communityScope,
+  getCommunityMember: communityScope,
   listCommunityMemberContacts: (actor, communityId) => {
     actor.permissions.require('communities:moderate', communityId);
     return communityScope(actor);

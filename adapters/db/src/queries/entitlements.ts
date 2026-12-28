@@ -9,6 +9,7 @@ import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   CommunityMemberContact,
+  CommunityMemberDetail,
   CommunityMemberListItem,
   CommunityMembersQuery,
   CourseLearnersPage,
@@ -30,7 +31,11 @@ import type {
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type { QueryDb } from "./db.js";
 import { listEventAttendees } from "./entitlements/attendees.js";
-import { listCommunityMemberContacts, listCommunityMembers } from "./entitlements/community-members.js";
+import {
+  getCommunityMember,
+  listCommunityMemberContacts,
+  listCommunityMembers,
+} from "./entitlements/community-members.js";
 import { getEventAnalytics } from "./entitlements/event-analytics.js";
 import { getEntitlement, listEntitlements } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
@@ -98,6 +103,14 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
     scope: CommunityScope,
   ): Promise<Page<CommunityMemberContact>> {
     return listCommunityMemberContacts(this.db, this.ports, communityId, query, scope);
+  }
+
+  getCommunityMember(
+    communityId: string,
+    orgUserId: string,
+    scope: CommunityScope,
+  ): Promise<CommunityMemberDetail> {
+    return getCommunityMember(this.db, this.ports, communityId, orgUserId, scope);
   }
 
   listSpaceMemberContacts(

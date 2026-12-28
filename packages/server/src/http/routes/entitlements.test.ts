@@ -155,6 +155,9 @@ const port: EntitlementsQueries = {
   listCommunityMemberContacts: async () => {
     throw new Error('not used');
   },
+  getCommunityMember: async () => {
+    throw new Error('not used');
+  },
   listSpaceMemberContacts: async () => {
     throw new Error('not used');
   },

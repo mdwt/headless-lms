@@ -3,6 +3,7 @@ import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   CommunityMemberContact,
+  CommunityMemberDetail,
   CommunityMemberListItem,
   CommunityMemberSort,
   CommunityMembersQuery,
@@ -72,6 +73,7 @@ async function memberRows(
   query: CommunityMembersQuery,
   scope: CommunityScope,
   contacts: boolean,
+  orgUserId?: string,
 ): Promise<CommunityMemberRecord[]> {
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
@@ -102,6 +104,7 @@ async function memberRows(
           : sql``
       }
       where ou.org_id = ${orgId}
+        ${orgUserId === undefined ? sql`` : sql`and ou.id = ${orgUserId}`}
         and v.found
         and ${communityMember(peopleStanding(defaults, org, sql`ou.id`), community)}
     ),
@@ -161,4 +164,20 @@ export async function listCommunityMemberContacts(
     ...toCommunityMember(ports, scope.orgId, row),
     email: row.email ?? null,
   }));
+}
+
+export async function getCommunityMember(
+  db: QueryDb,
+  ports: EntitlementsQueryPorts,
+  communityId: string,
+  orgUserId: string,
+  scope: CommunityScope,
+): Promise<CommunityMemberDetail> {
+  const one = { page: 1, pageSize: 1 };
+  const rows = await memberRows(db, ports, communityId, one, scope, false, orgUserId);
+  const [member] = toPage(rows, one, (row) => toCommunityMember(ports, scope.orgId, row)).rows;
+  if (!member) {
+    throw new NotFoundError("Community member", orgUserId);
+  }
+  return member;
 }

@@ -22,6 +22,7 @@ export type {
   SpaceMemberSource,
   SpaceMemberStatus,
   CommunityMemberContact,
+  CommunityMemberDetail,
   CommunityMemberListItem,
   CommunityMemberSort,
   CommunityMembersQuery,
