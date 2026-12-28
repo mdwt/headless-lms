@@ -740,6 +740,16 @@ describe('posts', () => {
     expect(restored.publishedAt).toBeInstanceOf(Date);
   });
 
+  it('keeps the original publish time when a removed post is restored', async () => {
+    const { svc } = harness();
+    const created = await svc.create(draftInput(), member);
+    await svc.remove(created.id, member);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const restored = await svc.restore(created.id, staff);
+    expect(restored.status).toBe('published');
+    expect(restored.publishedAt).toEqual(created.publishedAt);
+  });
+
   it('restores a member post to review when the space requires it', async () => {
     const { svc, calls, setSpaces } = harness();
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
