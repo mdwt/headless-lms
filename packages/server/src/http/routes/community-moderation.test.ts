@@ -14,6 +14,7 @@ import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { CommunityMemberListItem, SpaceMemberDetail } from '@headless-lms/core/types';
 import {
   CommunityMemberContactsPage,
+  CommunityMemberDetail,
   CommunityMembersPage,
   SpaceMember,
   SpaceMemberContactsPage,
@@ -102,6 +103,12 @@ const port: EntitlementsQueries = {
     const { page, pageSize } = query as { page: number; pageSize: number };
     return { rows: [{ ...SARAH, ...EMAIL }], total: 1, page, pageSize };
   }) as EntitlementsQueries['listCommunityMemberContacts'],
+  getCommunityMember: record('getCommunityMember', (_communityId, orgUserId) => {
+    if (orgUserId !== SARAH.orgUserId) {
+      throw new NotFoundError('Community member', orgUserId as string);
+    }
+    return SARAH;
+  }) as EntitlementsQueries['getCommunityMember'],
   listSpaceMemberContacts: record('listSpaceMemberContacts', (_spaceId, query) => {
     const { page, pageSize } = query as { page: number; pageSize: number };
     return {
@@ -213,6 +220,20 @@ describe('community moderation routes', () => {
 
   it('answers 404 for a community that does not exist', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_x/members' });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('reads one member of a community through one query', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/members/ou_sarah' });
+    expect(res.statusCode).toBe(200);
+    expect(CommunityMemberDetail.parse(res.json())).toEqual(SARAH);
+    expect(calls).toEqual([
+      { method: 'getCommunityMember', args: ['cmy_1', 'ou_sarah', SCOPE] },
+    ]);
+  });
+
+  it('answers 404 for a person the query does not find', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/members/ou_james' });
     expect(res.statusCode).toBe(404);
   });
 

@@ -30,6 +30,10 @@ const communityEntries: [string, (actor: Actor) => unknown][] = [
     'listCommunityMembers',
     (actor) => entitlementsQueryAccess.listCommunityMembers(actor, 'cmy_1', page),
   ],
+  [
+    'getCommunityMember',
+    (actor) => entitlementsQueryAccess.getCommunityMember(actor, 'cmy_1', 'ou_james'),
+  ],
   ['listSpaceMembers', (actor) => entitlementsQueryAccess.listSpaceMembers(actor, 'spc_1', page)],
   ['getSpaceMember', (actor) => entitlementsQueryAccess.getSpaceMember(actor, 'spc_1', 'ou_james')],
 ];

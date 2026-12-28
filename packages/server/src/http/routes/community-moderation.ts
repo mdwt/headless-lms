@@ -6,6 +6,8 @@ import { resolveActor } from '../scope.js';
 import {
   CommunityIdParam,
   CommunityMemberContactsPage,
+  CommunityMemberDetail,
+  CommunityMemberParam,
   CommunityMembersPage,
   CommunityMembersQuery,
   OrgUserBody,
@@ -61,6 +63,24 @@ export async function communityModerationRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return queries.listCommunityMemberContacts(req.params.communityId, req.query, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/communities/:communityId/members/:orgUserId',
+    schema: {
+      operationId: 'getCommunityMember',
+      tags,
+      summary: 'Get one member of a community',
+      description:
+        'For a member of the community, as `listCommunityMembers`. The row `listCommunityMembers` returns for this person. 404 when the caller is not a member of the community, as for a community that does not exist, and when the person is not a member of it.',
+      params: CommunityMemberParam,
+      response: { 200: CommunityMemberDetail, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return queries.getCommunityMember(req.params.communityId, req.params.orgUserId, actor);
     },
   });
 

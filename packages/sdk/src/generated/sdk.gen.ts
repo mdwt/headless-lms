@@ -162,6 +162,8 @@ import type {
   GetCommunityAnalyticsErrors,
   GetCommunityAnalyticsResponses,
   GetCommunityErrors,
+  GetCommunityMemberErrors,
+  GetCommunityMemberResponses,
   GetCommunityNotificationCategoriesErrors,
   GetCommunityNotificationCategoriesResponses,
   GetCommunityResponses,
@@ -4455,6 +4457,42 @@ export class Communities {
     >({
       responseStyle: "data",
       url: "/api/communities/{communityId}/members/contacts",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Get one member of a community
+   *
+   * For a member of the community, as `listCommunityMembers`. The row `listCommunityMembers` returns for this person. 404 when the caller is not a member of the community, as for a community that does not exist, and when the person is not a member of it.
+   */
+  public static getCommunityMember<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetCommunityMemberResponses, GetCommunityMemberErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "orgUserId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      GetCommunityMemberResponses,
+      GetCommunityMemberErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/members/{orgUserId}",
       ...options,
       ...params,
     });

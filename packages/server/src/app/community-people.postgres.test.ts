@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
   CommunityMemberContactsPage,
+  CommunityMemberDetail,
   CommunityMembersPage,
   Organization,
   RoleList,
@@ -23,23 +24,32 @@ const ADMIN = 'https://admin.platform.test';
 describe.skipIf(!url)('community people and the caller, end to end on Postgres', () => {
   let app: FastifyInstance;
   const cookies = new Map<string, string>();
+  const emmaCookies = new Map<string, string>();
+  const inviteUrls = new Map<string, string>();
   const emails = {
     sarah: `sarah-${tag}@example.com`,
     james: `james-${tag}@example.com`,
+    emma: `emma-${tag}@example.com`,
   };
   let sarah = '';
   let james = '';
+  let emma = '';
   let community = '';
   let space = '';
 
-  async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown) {
+  async function call(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    path: string,
+    body?: unknown,
+    jar = cookies,
+  ) {
     const res = await app.inject({
       method,
       url: path,
       headers: {
         origin: ADMIN,
-        ...(cookies.size > 0 && {
-          cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join('; '),
+        ...(jar.size > 0 && {
+          cookie: [...jar].map(([key, value]) => `${key}=${value}`).join('; '),
         }),
       },
       ...(body !== undefined && { payload: body as object }),
@@ -49,9 +59,9 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
       const [pair, ...attributes] = line.split(';');
       const [key, ...value] = pair!.split('=');
       if (attributes.some((attribute) => /max-age=0/i.test(attribute))) {
-        cookies.delete(key!.trim());
+        jar.delete(key!.trim());
       } else {
-        cookies.set(key!.trim(), value.join('='));
+        jar.set(key!.trim(), value.join('='));
       }
     }
     return res;
@@ -81,7 +91,15 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
     const container = await buildContainer(config, {
       adapters: {
         email: { send: async () => {} },
-        templates: { render: async (id) => ({ subject: id, html: id, text: id }) },
+        templates: {
+          render: async (id, ctx, params) => {
+            const inviteUrl = (params as { inviteUrl?: string }).inviteUrl;
+            if (inviteUrl) {
+              inviteUrls.set(ctx.recipient.email, inviteUrl);
+            }
+            return { subject: id, html: id, text: id };
+          },
+        },
       },
     });
     const server: ServerConfig = {
@@ -131,6 +149,37 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
       expiresAt: null,
     });
     expect(granted.statusCode).toBe(201);
+
+    const learn = await call('POST', '/api/apps', {
+      name: 'Acme',
+      slug: 'acme',
+      domain: `https://learn.acme-${tag}.test`,
+      courses: true,
+      community: true,
+    });
+    expect(learn.statusCode).toBe(201);
+    const invitedEmma = await call('POST', '/api/organizations/invites', {
+      email: emails.emma,
+      roleKey: 'member',
+    });
+    expect(invitedEmma.statusCode).toBe(201);
+    emma = (invitedEmma.json() as { id: string }).id;
+    const token = new URL(inviteUrls.get(emails.emma)!).searchParams.get('token');
+    const emmaSignedUp = await call(
+      'POST',
+      '/api/auth/sign-up/email',
+      { email: emails.emma, password: 'correct horse battery', name: 'Emma Stone' },
+      emmaCookies,
+    );
+    expect(emmaSignedUp.statusCode).toBe(200);
+    const accepted = await call(
+      'POST',
+      '/api/organizations/invites/accept',
+      { token },
+      emmaCookies,
+    );
+    expect(accepted.statusCode).toBe(200);
+    await call('GET', '/api/auth/get-session?disableCookieCache=true', undefined, emmaCookies);
   });
 
   afterAll(async () => {
@@ -150,6 +199,32 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
     expect(page.rows[0]).toMatchObject({ roleName: 'Owner', displayName: 'Sarah Lee' });
     const detail = await call('GET', `/api/communities/${community}`);
     expect((detail.json() as { memberCount: number }).memberCount).toBe(page.total);
+  });
+
+  it('reads one member of the community as the member list shows them', async () => {
+    const listed = CommunityMembersPage.parse(
+      (await call('GET', `/api/communities/${community}/members`)).json(),
+    );
+
+    for (const row of listed.rows) {
+      const res = await call('GET', `/api/communities/${community}/members/${row.orgUserId}`);
+      expect(res.statusCode).toBe(200);
+      expect(CommunityMemberDetail.parse(res.json())).toEqual(row);
+    }
+  });
+
+  it('does not find a person who is not a member, nor any member for a caller who is not one', async () => {
+    for (const orgUserId of [emma, 'ou_missing']) {
+      const res = await call('GET', `/api/communities/${community}/members/${orgUserId}`);
+      expect(res.statusCode, orgUserId).toBe(404);
+    }
+    const stranger = await call(
+      'GET',
+      `/api/communities/${community}/members/${james}`,
+      undefined,
+      emmaCookies,
+    );
+    expect(stranger.statusCode).toBe(404);
   });
 
   it('returns no email address with the members, and one per person with their contacts', async () => {

@@ -355,6 +355,9 @@ export const communityMemberListItemSchema = z
   .strict();
 export type CommunityMemberListItem = z.infer<typeof communityMemberListItemSchema>;
 
+export const communityMemberDetailSchema = communityMemberListItemSchema;
+export type CommunityMemberDetail = z.infer<typeof communityMemberDetailSchema>;
+
 const contactFields = {
   email: z
     .string()

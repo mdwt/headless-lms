@@ -3825,6 +3825,29 @@
       ]
     },
     {
+      "name": "get_community_member",
+      "title": "Get community member",
+      "description": "Read one member of a community by their org user id: the row list_community_members returns for them. For a member of the community only; anyone else gets not found, as for a community that does not exist. Not found too when the person is not a member of the community.",
+      "group": "Community members",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "communityId",
+          "type": "string",
+          "required": true,
+          "description": "The community id."
+        },
+        {
+          "name": "orgUserId",
+          "type": "string",
+          "required": true,
+          "description": "The org user id of the member."
+        }
+      ]
+    },
+    {
       "name": "list_space_members",
       "title": "List space members",
       "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. No email address: list_space_member_contacts has it. Filter by status, search by name, sort by createdAt, updatedAt or name, with - in front for descending.",

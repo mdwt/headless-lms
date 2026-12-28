@@ -1,6 +1,8 @@
 import {
   CommunityIdParam,
   CommunityMemberContactsPage,
+  CommunityMemberDetail,
+  CommunityMemberParam,
   CommunityMembersPage,
   CommunityMembersQuery,
   OrgUserBody,
@@ -39,6 +41,19 @@ export const communityMemberTools: Tool[] = [
     output: CommunityMemberContactsPage,
     call: ({ communityId, ...query }, { container, caller }) =>
       container.queries.entitlements.listCommunityMemberContacts(communityId, query, caller.actor),
+  }),
+  defineTool({
+    name: 'get_community_member',
+    title: 'Get community member',
+    description:
+      'Read one member of a community by their org user id: the row list_community_members returns for them. For a member of the community only; anyone else gets not found, as for a community that does not exist. Not found too when the person is not a member of the community.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: CommunityMemberParam,
+    output: CommunityMemberDetail,
+    call: ({ communityId, orgUserId }, { container, caller }) =>
+      container.queries.entitlements.getCommunityMember(communityId, orgUserId, caller.actor),
   }),
   defineTool({
     name: 'list_space_members',

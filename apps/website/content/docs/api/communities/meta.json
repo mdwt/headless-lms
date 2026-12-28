@@ -21,6 +21,7 @@
     "reorderSpaceLinks",
     "listCommunityMembers",
     "listCommunityMemberContacts",
+    "getCommunityMember",
     "listSpaceMembers",
     "addSpaceMember",
     "listSpaceMemberContacts",

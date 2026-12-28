@@ -126,6 +126,7 @@ const NAMES = [
   'get_community_analytics',
   'list_community_members',
   'list_community_member_contacts',
+  'get_community_member',
   'list_space_members',
   'list_space_member_contacts',
   'add_space_member',

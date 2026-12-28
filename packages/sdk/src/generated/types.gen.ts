@@ -8438,6 +8438,125 @@ export type ListCommunityMemberContactsResponses = {
 export type ListCommunityMemberContactsResponse =
   ListCommunityMemberContactsResponses[keyof ListCommunityMemberContactsResponses];
 
+export type GetCommunityMemberData = {
+  body?: never;
+  path: {
+    /**
+     * The community id.
+     */
+    communityId: string;
+    /**
+     * The org user id of the member.
+     */
+    orgUserId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/members/{orgUserId}";
+};
+
+export type GetCommunityMemberErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetCommunityMemberError = GetCommunityMemberErrors[keyof GetCommunityMemberErrors];
+
+export type GetCommunityMemberResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The org user id: the person in this organization.
+     */
+    orgUserId: string;
+    /**
+     * For an invited person, the first name on the organization's own invite. Null when not set.
+     */
+    firstName: string | null;
+    /**
+     * For an invited person, the last name on the organization's own invite. Null when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. For an invited person, the first and last name on the organization's own invite. Null when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * Whether the person opens every space of the community, and so holds no place in its spaces: they hold `communities:read` on it, or hold `communities:moderate` on it and an active grant opens it to them.
+     */
+    opensEverySpace: boolean;
+  };
+};
+
+export type GetCommunityMemberResponse =
+  GetCommunityMemberResponses[keyof GetCommunityMemberResponses];
+
 export type ListSpaceMembersData = {
   body?: never;
   path: {

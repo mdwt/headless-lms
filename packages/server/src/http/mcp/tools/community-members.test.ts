@@ -51,6 +51,13 @@ const cases: ToolCase[] = [
     },
   },
   {
+    tool: 'get_community_member',
+    args: { communityId: 'cmy_1', orgUserId: 'ou_9' },
+    service: 'queries.entitlements.getCommunityMember',
+    expected: ['cmy_1', 'ou_9', OWNER],
+    returns: { ...PERSON, opensEverySpace: false },
+  },
+  {
     tool: 'list_space_members',
     args: { spaceId: 'spc_1', page: 2, status: 'active' },
     service: 'queries.entitlements.listSpaceMembers',
@@ -118,6 +125,7 @@ describe('community member tools', () => {
     expect(toolSpecs(communityMemberTools)).toEqual([
       ['list_community_members', 'read', true, false],
       ['list_community_member_contacts', 'read', true, false],
+      ['get_community_member', 'read', true, false],
       ['list_space_members', 'read', true, false],
       ['list_space_member_contacts', 'read', true, false],
       ['add_space_member', 'write', false, false],

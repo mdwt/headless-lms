@@ -4,6 +4,7 @@ import {
   communityDetailSchema,
   communityListItemSchema,
   communityMemberContactSchema,
+  communityMemberDetailSchema,
   communityMemberListItemSchema,
   communityMemberSortSchema,
   communitySortSchema,
@@ -83,6 +84,9 @@ export const SpaceIdParam = z.object({ spaceId: z.string().describe('The space i
 export const SpaceLinkParam = SpaceIdParam.extend({
   linkId: z.string().describe('The link id.'),
 });
+export const CommunityMemberParam = CommunityIdParam.extend({
+  orgUserId: z.string().describe('The org user id of the member.'),
+});
 export const SpaceMemberParam = SpaceIdParam.extend({
   orgUserId: z.string().describe('The org user id of the member.'),
 });
@@ -123,6 +127,7 @@ type _CommunityMembersQueryMatches = Matches<
   z.infer<typeof CommunityMembersQuery>
 >;
 export const CommunityMembersPage = paginated(CommunityMember);
+export const CommunityMemberDetail = communityMemberDetailSchema;
 export const CommunityMemberContactsPage = paginated(communityMemberContactSchema);
 
 export const SpaceMember = spaceMemberDetailSchema;
