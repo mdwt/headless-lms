@@ -35,7 +35,7 @@ Both sources share the registry row, the storage key, the presigned upload, the 
 - **Asset** — the registry entry for a stored object: its org, storage location, filename, content type, size, `kind`, `source`, status, who uploaded it, and when. Every asset belongs to an org, and all access is scoped to that org.
   - `kind` is the media class and nothing else: `image`, `video`, `audio` or `document`. The server derives it from the content type at upload. The client never chooses it.
   - `source` is where the file came from: `library` or `member`.
-  - `status` is `pending` until the upload is confirmed, then `ready`. Only a ready asset is ever served or attached.
+  - `status` is `pending` until the upload is confirmed, then `ready`. A library video is `processing` from its confirmation until the video host has it ready, and `failed` when its upload or processing fails or the host no longer has it. Only a ready asset is ever served. Only a ready asset is attached, except that a lesson can attach a video that is still processing; a video already attached stays attached when it fails.
   - `uploaded_by` is the org user who uploaded it, for both sources.
   - A library file uploaded for a course, a download or a community records that item.
 
