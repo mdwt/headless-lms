@@ -38060,6 +38060,136 @@
         }
       }
     },
+    "/api/member/progress/summary": {
+      "get": {
+        "operationId": "getMemberProgressSummary",
+        "summary": "Your course totals by progress",
+        "tags": [
+          "Progress"
+        ],
+        "description": "The caller's own totals over the published courses an active grant opens to them, through a grant to the course or to a bundle that holds it; each course counts once. `total` is those courses, `notStarted` the ones where the caller opened no published activity, `inProgress` the ones they opened a published activity of and whose progress is below 100 percent, and `completed` the ones whose progress is 100 percent. The last three add up to `total`, and each matches the `total` of the course list filtered by that `progress` state. Unpublished activities are left out of every figure. 401 when the session is for another organization than the one this domain serves. 403 when you have not accepted your invitation to the organization.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Published courses an active grant opens to the caller, through a grant to the course or to a bundle that holds it. Each course counts once."
+                    },
+                    "notStarted": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of those courses, the ones where the caller opened no published activity."
+                    },
+                    "inProgress": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of those courses, the ones where the caller opened a published activity and their progress is below 100 percent."
+                    },
+                    "completed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of those courses, the ones where the caller's progress is 100 percent."
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "notStarted",
+                    "inProgress",
+                    "completed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/member/notifications": {
       "get": {
         "operationId": "listMemberNotifications",

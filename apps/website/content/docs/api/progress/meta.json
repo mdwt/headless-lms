@@ -4,6 +4,7 @@
   "pages": [
     "reportProgress",
     "getCourseProgress",
+    "getMemberProgressSummary",
     "getCourseAnalytics",
     "getPersonProgress"
   ]

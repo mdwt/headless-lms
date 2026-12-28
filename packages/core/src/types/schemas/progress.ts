@@ -198,6 +198,36 @@ export const personProgressSchema = z
   .strict();
 export type PersonProgress = z.output<typeof personProgressSchema>;
 
+export const memberProgressSummarySchema = z
+  .object({
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'Published courses an active grant opens to the caller, through a grant to the course or to a bundle that holds it. Each course counts once.',
+      ),
+    notStarted: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Of those courses, the ones where the caller opened no published activity.'),
+    inProgress: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'Of those courses, the ones where the caller opened a published activity and their progress is below 100 percent.',
+      ),
+    completed: z
+      .number()
+      .int()
+      .min(0)
+      .describe("Of those courses, the ones where the caller's progress is 100 percent."),
+  })
+  .strict();
+export type MemberProgressSummary = z.output<typeof memberProgressSummarySchema>;
+
 export const courseActivityEngagementSchema = z
   .object({
     activityId: idSchema,
