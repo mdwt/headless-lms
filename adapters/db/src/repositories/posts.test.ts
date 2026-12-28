@@ -97,7 +97,7 @@ describe("DrizzleDiscussionRepository.publishedBetween", () => {
     const { text, params } = statements[0]!;
     expect(text).toContain('"posts"."published_at" > $');
     expect(text).toContain('"posts"."published_at" <= $');
-    expect(text).toContain('from "comments" where');
+    expect(text).toContain('from "comments" c where');
     expect(text).toContain("'published'");
     expect(params).toEqual(
       expect.arrayContaining(["org1", "cmy_1", "published", from.toISOString(), to.toISOString()]),

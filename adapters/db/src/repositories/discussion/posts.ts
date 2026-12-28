@@ -205,7 +205,7 @@ export async function publishedPostsBetween(
       spaceId: posts.spaceId,
       title: posts.title,
       orgUserId: posts.orgUserId,
-      commentCount: sql<number>`(select count(*)::int from ${comments} where ${comments.orgId} = ${posts.orgId} and ${comments.postId} = ${posts.id} and ${comments.status} = 'published')`,
+      commentCount: sql<number>`(select count(*)::int from ${comments} c where c.org_id = ${sql.identifier("posts")}.org_id and c.post_id = ${sql.identifier("posts")}.id and c.status = 'published')`,
     })
     .from(posts)
     .where(
