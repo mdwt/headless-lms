@@ -42,6 +42,7 @@ import type {
 import { STORAGE_HOST, publicImageKey, publicImagePrefix } from './file-urls.js';
 import { describeError, noopLogger } from '../shared/logger.js';
 import { assetEvents } from './events.js';
+import { IMAGE_SIGNATURE_BYTES, matchesImageType } from './image-signature.js';
 import { answerInRange, usageInRange } from './host-answers.js';
 import { VIDEOS_REMOVE_JOB } from './jobs.js';
 import { inUseMessage } from './uses.js';
@@ -1212,7 +1213,13 @@ export class AssetsServiceImpl implements AssetsService {
         ? 'The uploaded file is not the declared type'
         : stat.size > limit
           ? `This ${kind === 'image' ? 'image' : 'file'} is over the ${sizeLabel(limit)} limit`
-          : null;
+          : kind === 'image' &&
+              !matchesImageType(
+                contentType,
+                await this.storage.readStart(key, IMAGE_SIGNATURE_BYTES),
+              )
+            ? 'The uploaded file is not the declared type'
+            : null;
     if (reason || contentType === null) {
       const message = reason ?? 'The uploaded file is not the declared type';
       await this.removeObject(orgId, asset.id, key);

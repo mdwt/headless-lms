@@ -62,6 +62,8 @@ export interface ObjectStorage {
   presignDownload(input: PresignDownloadInput): Promise<string>;
   /** Object metadata, or null if it does not exist. */
   stat(key: string): Promise<StoredObjectInfo | null>;
+  /** Up to the first `length` bytes of an object; fewer when the object is shorter. */
+  readStart(key: string, length: number): Promise<Uint8Array>;
   list(prefix: string): Promise<StoredObjectInfo[]>;
   copy(input: { from: string; to: string }): Promise<void>;
   publish(input: { from: string; to: string }): Promise<void>;

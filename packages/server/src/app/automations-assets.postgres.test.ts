@@ -79,6 +79,10 @@ describe.skipIf(!url)(
         const object = stored.get(key);
         return object ? { key, ...object } : null;
       },
+      readStart: async (key) =>
+        stored.get(key)?.contentType === 'image/png'
+          ? new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+          : new Uint8Array(),
       list: async (prefix) =>
         [...stored]
           .filter(([key]) => key.startsWith(prefix))

@@ -323,6 +323,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       presignUpload: vi.fn(),
       presignDownload: vi.fn(async () => "https://storage/download"),
       stat: vi.fn(async () => null),
+      readStart: vi.fn(async () => new Uint8Array()),
       list: vi.fn(async () => []),
       copy: vi.fn(async () => {}),
       publish: vi.fn(async () => {}),

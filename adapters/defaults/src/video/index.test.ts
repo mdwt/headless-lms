@@ -31,6 +31,7 @@ function memoryStorage() {
       const object = objects.get(key);
       return object ? { key, ...object } : null;
     }),
+    readStart: async () => new Uint8Array(),
     list: async () => [],
     copy: async () => undefined,
     publish: async () => undefined,

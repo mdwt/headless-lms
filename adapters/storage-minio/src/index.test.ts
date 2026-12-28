@@ -44,6 +44,27 @@ describe("MinioStorageAdapter", () => {
     vi.restoreAllMocks();
   });
 
+  it("reads the first bytes of an object", async () => {
+    const read = vi
+      .spyOn(Client.prototype, "getPartialObject")
+      .mockResolvedValue(
+        Readable.from([Buffer.from([0x89, 0x50]), Buffer.from([0x4e, 0x47])]) as never,
+      );
+    expect(await adapter().readStart("org/o/image/a/me.png", 64)).toEqual(
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+    );
+    expect(read).toHaveBeenCalledWith("lms", "org/o/image/a/me.png", 0, 64);
+    vi.restoreAllMocks();
+  });
+
+  it("reads no bytes of an empty object", async () => {
+    vi.spyOn(Client.prototype, "getPartialObject").mockRejectedValue(
+      Object.assign(new Error("range"), { code: "InvalidRange" }),
+    );
+    expect(await adapter().readStart("org/o/image/a/me.png", 64)).toEqual(new Uint8Array());
+    vi.restoreAllMocks();
+  });
+
   it("copies an object with its stored metadata", async () => {
     vi.spyOn(Client.prototype, "bucketExists").mockResolvedValue(true);
     vi.spyOn(Client.prototype, "setBucketPolicy").mockResolvedValue();

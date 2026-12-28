@@ -29,6 +29,10 @@ export class StorageAdapter implements ObjectStorage {
     return this.fail("stat");
   }
 
+  async readStart(_key: string, _length: number): Promise<Uint8Array> {
+    return this.fail("readStart");
+  }
+
   async list(_prefix: string): Promise<StoredObjectInfo[]> {
     return [];
   }

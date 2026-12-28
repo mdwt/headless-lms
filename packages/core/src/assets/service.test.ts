@@ -52,8 +52,23 @@ function uploader(id: string, orgId = 'org-1') {
   return actorWith({ id, orgId });
 }
 
+const IMAGE_BYTES: Record<string, Uint8Array> = {
+  'image/png': new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]),
+  'image/jpeg': new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]),
+  'image/gif': new TextEncoder().encode('GIF89a\x01\x00\x01\x00'),
+  'image/webp': new TextEncoder().encode('RIFF\x24\x00\x00\x00WEBPVP8 '),
+  'image/avif': new Uint8Array([
+    0,
+    0,
+    0,
+    0x20,
+    ...new TextEncoder().encode('ftypmif1\0\0\0\0mif1miafavifMA1B'),
+  ]),
+};
+
 function fakeStorage(
   stat: { size: number; contentType: string } = { size: 42, contentType: 'video/mp4' },
+  head: Uint8Array = IMAGE_BYTES[stat.contentType] ?? new Uint8Array(),
 ) {
   const storage: ObjectStorage = {
     uploadExpirySeconds: 300,
@@ -66,6 +81,7 @@ function fakeStorage(
     })),
     presignDownload: vi.fn(async () => 'https://storage/download'),
     stat: vi.fn(async (key: string) => ({ key, ...stat })),
+    readStart: vi.fn(async (_key: string, length: number) => head.subarray(0, length)),
     list: vi.fn(async () => []),
     copy: vi.fn(async () => {}),
     publish: vi.fn(async () => {}),
@@ -482,6 +498,61 @@ describe('AssetsService', () => {
     expect(await fake.repo.findById('org-1', spoofed.asset.id)).toBeNull();
   });
 
+  const imageTypes = Object.keys(IMAGE_BYTES);
+
+  async function confirmMemberImage(contentType: string, head: Uint8Array) {
+    const fake = service({ storage: fakeStorage({ size: 10, contentType }, head) });
+    const ticket = await fake.svc.requestUpload(
+      { source: 'member', filename: 'me', contentType },
+      uploader('ou_1'),
+    );
+    const confirmed = fake.svc.confirm(ticket.asset.id, uploader('ou_1'));
+    return { ...fake, ticket, confirmed };
+  }
+
+  it.each(imageTypes)('finalizes a member %s whose bytes are that format', async (type) => {
+    const { storage, confirmed } = await confirmMemberImage(type, IMAGE_BYTES[type]!);
+    expect(await confirmed).toMatchObject({ status: 'ready', kind: 'image', contentType: type });
+    expect(storage.readStart).toHaveBeenCalledWith(expect.stringContaining('/image/'), 64);
+  });
+
+  it.each(imageTypes)(
+    'discards a member %s whose bytes are another format, as a wrong type',
+    async (type) => {
+      const other = imageTypes.find((candidate) => candidate !== type)!;
+      for (const head of [IMAGE_BYTES[other]!, new TextEncoder().encode('not an image at all')]) {
+        const { storage, repo, appended, ticket, confirmed } = await confirmMemberImage(type, head);
+        await expect(confirmed).rejects.toThrow(
+          new InvalidInputError('The uploaded file is not the declared type'),
+        );
+        const copied = vi.mocked(storage.copy).mock.calls[0]![0].to;
+        expect(storage.remove).toHaveBeenCalledWith(copied);
+        expect(storage.remove).toHaveBeenCalledWith(ticket.asset.key);
+        expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
+        expect(appended.map((e) => e.type)).toEqual(['asset.created', 'asset.deleted']);
+      }
+    },
+  );
+
+  it.each(imageTypes)('discards a member %s cut short of its signature', async (type) => {
+    const bytes = IMAGE_BYTES[type]!;
+    const cut = type === 'image/webp' ? 10 : type === 'image/avif' ? 8 : 2;
+    const { repo, ticket, confirmed } = await confirmMemberImage(type, bytes.subarray(0, cut));
+    await expect(confirmed).rejects.toThrow(
+      new InvalidInputError('The uploaded file is not the declared type'),
+    );
+    expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
+  });
+
+  it('reads no bytes of a member file that is not an image', async () => {
+    const { storage, confirmed } = await confirmMemberImage(
+      'application/pdf',
+      new TextEncoder().encode('anything'),
+    );
+    expect(await confirmed).toMatchObject({ status: 'ready', kind: 'document' });
+    expect(storage.readStart).not.toHaveBeenCalled();
+  });
+
   it('leaves storage untouched when the references refuse the delete', async () => {
     const { repo, assets, readers } = fakeRepo(new Set(['asset_used']));
     const { uow } = fakeUow(repo);
@@ -886,7 +957,10 @@ describe('AssetsService', () => {
   });
 
   it('accepts a stored object whose type is the declared type repeated', async () => {
-    const storage = fakeStorage({ size: 10, contentType: 'image/png, image/png' });
+    const storage = fakeStorage(
+      { size: 10, contentType: 'image/png, image/png' },
+      IMAGE_BYTES['image/png'],
+    );
     const { svc } = service({ storage });
     const ticket = await svc.requestUpload(
       { source: 'member', filename: 'me.png', contentType: 'image/png' },

@@ -23,6 +23,7 @@ const storage: ObjectStorage = {
   }),
   presignDownload: async ({ key }) => `https://storage.test/get/${key}`,
   stat: async (key) => ({ key, size: 10, contentType: 'application/pdf' }),
+  readStart: async () => new Uint8Array(),
   list: async () => [],
   copy: async () => {},
   publish: async () => {},

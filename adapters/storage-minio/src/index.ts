@@ -114,6 +114,21 @@ export class MinioStorageAdapter implements ObjectStorage {
     }
   }
 
+  async readStart(key: string, length: number): Promise<Uint8Array> {
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of await this.client.getPartialObject(this.bucket, key, 0, length)) {
+        chunks.push(chunk as Buffer);
+      }
+      return new Uint8Array(Buffer.concat(chunks));
+    } catch (err) {
+      if ((err as { code?: string }).code === "InvalidRange") {
+        return new Uint8Array();
+      }
+      throw err;
+    }
+  }
+
   async list(prefix: string): Promise<StoredObjectInfo[]> {
     await this.ensureBucket();
     const objects: StoredObjectInfo[] = [];

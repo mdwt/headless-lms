@@ -192,6 +192,7 @@ describe("S3StorageAdapter against a server", () => {
   const KEY = "org/o/video/a/hls/index.m3u8";
   const calls: [string, (s3: S3StorageAdapter) => Promise<unknown>][] = [
     ["stat", (s3) => s3.stat(KEY)],
+    ["readStart", (s3) => s3.readStart(KEY, 64)],
     ["list", (s3) => s3.list("org/o/video/a/")],
     ["remove", (s3) => s3.remove(KEY)],
   ];
@@ -215,7 +216,7 @@ describe("S3StorageAdapter against a server", () => {
     await expect(call(s3)).rejects.toThrow(`S3 did not answer in 0.1 s: ${operation}`);
   });
 
-  it("closes the connections of a stat, a list and a remove at the limit", async () => {
+  it("closes the connections of a stat, a read, a list and a remove at the limit", async () => {
     const received: string[] = [];
     const closedAfter = new Map<string, number>();
     let called = 0;
@@ -229,10 +230,13 @@ describe("S3StorageAdapter against a server", () => {
         expect(call(s3)).rejects.toThrow(`S3 did not answer in 3 s: ${operation}`),
       ),
     );
-    expect(received.sort()).toEqual(["DELETE", "GET", "HEAD"]);
-    await vi.waitFor(() => expect([...closedAfter.keys()].sort()).toEqual(received), {
-      timeout: 5000,
-    });
+    expect(received.sort()).toEqual(["DELETE", "GET", "GET", "HEAD"]);
+    await vi.waitFor(
+      () => expect([...closedAfter.keys()].sort()).toEqual(["DELETE", "GET", "HEAD"]),
+      {
+        timeout: 5000,
+      },
+    );
     expect(Math.min(...closedAfter.values())).toBeGreaterThan(2950);
   }, 20_000);
 
@@ -280,7 +284,7 @@ describe("S3StorageAdapter against a server", () => {
     expect(listed.map(({ key }) => key)).toEqual(["org/o/1", "org/o/2", "org/o/3", "org/o/4"]);
   }, 20_000);
 
-  it("gives stat, list and remove ten seconds each, and copies and links no limit", async () => {
+  it("gives stat, readStart, list and remove ten seconds each, and copies and links no limit", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     vi.spyOn(S3Client.prototype, "send").mockResolvedValue({} as never);
     const s3 = adapter();
@@ -292,7 +296,7 @@ describe("S3StorageAdapter against a server", () => {
     for (const [, call] of calls) {
       await call(s3);
     }
-    expect(timeout.mock.calls).toEqual([[10_000], [10_000], [10_000]]);
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000], [10_000], [10_000]]);
   });
 
   it("lets a copy take longer than the limit", async () => {
@@ -325,6 +329,36 @@ describe("S3StorageAdapter against a server", () => {
       lastModified: "2026-10-22T10:00:00.000Z",
     });
     expect(requests).toEqual([`HEAD /lms/${KEY}`]);
+  });
+
+  it("readStart asks for the first bytes and answers them", async () => {
+    const ranges: (string | undefined)[] = [];
+    const s3 = await serving((request, response) => {
+      ranges.push(request.headers.range);
+      response
+        .writeHead(206, { "Content-Length": "4", "Content-Range": "bytes 0-3/4" })
+        .end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    });
+    expect(await s3.readStart(KEY, 64)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    expect(ranges).toEqual(["bytes=0-63"]);
+  });
+
+  it("readStart answers no bytes for an empty object", async () => {
+    const s3 = await serving((_, response) => {
+      response
+        .writeHead(416, { "Content-Type": "application/xml" })
+        .end("<Error><Code>InvalidRange</Code></Error>");
+    });
+    expect(await s3.readStart(KEY, 64)).toEqual(new Uint8Array());
+  });
+
+  it("readStart throws when S3 refuses the read", async () => {
+    const s3 = await serving((_, response) => {
+      response.writeHead(403).end();
+    });
+    await expect(s3.readStart(KEY, 64)).rejects.toMatchObject({
+      $metadata: { httpStatusCode: 403 },
+    });
   });
 
   it("stat answers null for an object that is not there", async () => {
