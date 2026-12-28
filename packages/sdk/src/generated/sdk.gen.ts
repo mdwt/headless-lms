@@ -197,6 +197,8 @@ import type {
   GetMemberNotificationUnreadCountsResponses,
   GetMemberProfileErrors,
   GetMemberProfileResponses,
+  GetMemberProgressSummaryErrors,
+  GetMemberProgressSummaryResponses,
   GetMemberPushConfigErrors,
   GetMemberPushConfigResponses,
   GetMyPermissionsErrors,
@@ -5660,6 +5662,31 @@ export class Progress {
       url: "/api/member/courses/{courseId}/progress",
       ...options,
       ...params,
+    });
+  }
+
+  /**
+   * Your course totals by progress
+   *
+   * The caller's own totals over the published courses an active grant opens to them, through a grant to the course or to a bundle that holds it; each course counts once. `total` is those courses, `notStarted` the ones where the caller opened no published activity, `inProgress` the ones they opened a published activity of and whose progress is below 100 percent, and `completed` the ones whose progress is 100 percent. The last three add up to `total`, and each matches the `total` of the course list filtered by that `progress` state. Unpublished activities are left out of every figure. 401 when the session is for another organization than the one this domain serves. 403 when you have not accepted your invitation to the organization.
+   */
+  public static getMemberProgressSummary<ThrowOnError extends boolean = false>(
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    GetMemberProgressSummaryResponses,
+    GetMemberProgressSummaryErrors,
+    ThrowOnError,
+    "data"
+  > {
+    return (options?.client ?? client).get<
+      GetMemberProgressSummaryResponses,
+      GetMemberProgressSummaryErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/member/progress/summary",
+      ...options,
     });
   }
 

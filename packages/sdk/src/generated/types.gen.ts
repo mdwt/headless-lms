@@ -15391,6 +15391,70 @@ export type GetCourseProgressResponses = {
 export type GetCourseProgressResponse =
   GetCourseProgressResponses[keyof GetCourseProgressResponses];
 
+export type GetMemberProgressSummaryData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/member/progress/summary";
+};
+
+export type GetMemberProgressSummaryErrors = {
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetMemberProgressSummaryError =
+  GetMemberProgressSummaryErrors[keyof GetMemberProgressSummaryErrors];
+
+export type GetMemberProgressSummaryResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * Published courses an active grant opens to the caller, through a grant to the course or to a bundle that holds it. Each course counts once.
+     */
+    total: number;
+    /**
+     * Of those courses, the ones where the caller opened no published activity.
+     */
+    notStarted: number;
+    /**
+     * Of those courses, the ones where the caller opened a published activity and their progress is below 100 percent.
+     */
+    inProgress: number;
+    /**
+     * Of those courses, the ones where the caller's progress is 100 percent.
+     */
+    completed: number;
+  };
+};
+
+export type GetMemberProgressSummaryResponse =
+  GetMemberProgressSummaryResponses[keyof GetMemberProgressSummaryResponses];
+
 export type ListMemberNotificationsData = {
   body?: never;
   path?: never;

@@ -9,12 +9,14 @@ import type { OwnProgressScope } from "@headless-lms/core/progress";
 import {
   courseAnalyticsSchema,
   courseProgressSchema,
+  memberProgressSummarySchema,
   personProgressSchema,
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { ListCoursesQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentQueries } from "./content.js";
 import { DrizzleProgressQueries } from "./progress.js";
@@ -650,6 +652,147 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
 
       expect(theirs).toMatchObject({ enrolled: 1, started: 1, completed: 0, avgProgress: 100 });
       expect(theirs.courses.map((row) => row.title)).toEqual(["Glass Blowing"]);
+    });
+  });
+
+  describe("getMemberProgressSummary", () => {
+    const school = genId("organization");
+    const hannah = genId("orgUser");
+    const george = genId("orgUser");
+    const membership = genId("bundle");
+    const titles = [
+      "Raku",
+      "Handbuilding",
+      "Slip Casting",
+      "Sgraffito",
+      "Mosaics",
+      "Firing",
+      "Porcelain",
+      "Stoneware",
+      "Earthenware",
+    ] as const;
+    const shelf = Object.fromEntries(titles.map((title) => [title, genId("course")])) as Record<
+      (typeof titles)[number],
+      string
+    >;
+    const steps = Object.fromEntries(
+      titles.map((title) => [title, [genId("activity"), genId("activity")]]),
+    ) as Record<(typeof titles)[number], [string, string]>;
+    const mine = (viewerId: string, orgId = school): QueryScope => ({ orgId, viewerId });
+
+    async function opened(
+      orgUserId: string,
+      activityId: string,
+      completed: boolean,
+    ): Promise<void> {
+      await record(
+        orgUserId,
+        ["activity", activityId],
+        completed
+          ? { started: "2021-02-01T09:00:00Z", completed: "2021-02-02T09:00:00Z" }
+          : { started: "2021-02-01T09:00:00Z" },
+        null,
+        school,
+      );
+    }
+
+    beforeAll(async () => {
+      const owner = genId("user");
+      await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Clay Works', $1, $2)",
+        [school, owner],
+      );
+      await person(school, hannah);
+      await person(school, george);
+      for (const title of titles) {
+        await course(school, shelf[title], title, title === "Porcelain" ? "draft" : "published");
+        const unit = genId("module");
+        await module(school, unit, shelf[title], "Unit", 0);
+        await lesson(school, steps[title][0], unit, shelf[title], 1, { title: "One" });
+        await lesson(school, steps[title][1], unit, shelf[title], 2, { title: "Two" });
+      }
+      await pool.query(
+        "insert into bundles (org_id, id, name) values ($1, $2, 'Studio Membership')",
+        [school, membership],
+      );
+      for (const title of ["Handbuilding", "Slip Casting", "Mosaics"] as const) {
+        await pool.query(
+          "insert into bundle_items (org_id, bundle_id, content_id) values ($1, $2, $3)",
+          [school, membership, shelf[title]],
+        );
+      }
+      await grant(hannah, { bundleId: membership }, "active", school);
+      for (const title of ["Raku", "Slip Casting", "Sgraffito", "Firing", "Porcelain"] as const) {
+        await grant(hannah, { contentId: shelf[title] }, "active", school);
+      }
+      await grant(hannah, { contentId: shelf.Earthenware }, "expired", school);
+      await grant(george, { contentId: shelf.Raku }, "active", school);
+
+      await opened(hannah, steps.Handbuilding[0], true);
+      await opened(hannah, steps["Slip Casting"][0], false);
+      for (const title of [
+        "Sgraffito",
+        "Mosaics",
+        "Firing",
+        "Porcelain",
+        "Stoneware",
+        "Earthenware",
+      ] as const) {
+        await opened(hannah, steps[title][0], true);
+        await opened(hannah, steps[title][1], true);
+      }
+      await opened(george, steps.Raku[0], true);
+      await opened(george, steps.Raku[1], true);
+    });
+
+    it("counts the published courses an active grant opens, each by the caller's progress, as the schema says", async () => {
+      const summary = await queries.getMemberProgressSummary(mine(hannah));
+
+      expect(memberProgressSummarySchema.parse(summary)).toEqual(summary);
+      expect(summary).toEqual({ total: 6, notStarted: 1, inProgress: 2, completed: 3 });
+    });
+
+    it("answers zeros to a caller with no grant", async () => {
+      const outsiderOfSchool = genId("orgUser");
+      await person(school, outsiderOfSchool);
+
+      expect(await queries.getMemberProgressSummary(mine(outsiderOfSchool))).toEqual({
+        total: 0,
+        notStarted: 0,
+        inProgress: 0,
+        completed: 0,
+      });
+    });
+
+    it("matches the totals of the course list filtered by each progress state", async () => {
+      const content = new DrizzleContentQueries(db, {
+        roles: orgRoleSet(),
+        fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+        links: fakeAssetLinks({ sign: async (key) => `https://signed.test/${key}` }),
+        categoryLists,
+        logger: noopLogger,
+      });
+      const viewers: [string, string][] = [
+        [school, hannah],
+        [school, george],
+        ...Object.values(people).map((id): [string, string] => [org, id]),
+        [elsewhere, outsider],
+      ];
+      for (const [orgId, viewerId] of viewers) {
+        const scope: ReadScope = { orgId, viewerId, reads: { org: false, content: [] } };
+        const totalOf = async (filter: Partial<ListCoursesQuery>) =>
+          (await content.listCourses({ page: 1, pageSize: 1, ...filter }, scope)).total;
+        const summary = await queries.getMemberProgressSummary(mine(viewerId, orgId));
+
+        expect(summary).toEqual({
+          total: await totalOf({ granted: true }),
+          notStarted: await totalOf({ progress: "not_started" }),
+          inProgress: await totalOf({ progress: "in_progress" }),
+          completed: await totalOf({ progress: "completed" }),
+        });
+        expect(summary.notStarted + summary.inProgress + summary.completed).toBe(summary.total);
+      }
     });
   });
 

@@ -41,7 +41,7 @@
   },
   "progress": {
     "description": "Report a member's progress in a course and read progress per member, per person and per course, with course analytics.",
-    "intro": "Progress records what a member has opened and completed in a course. A client reports usage per activity, and the API derives the completion of the activity, its module and the course. These endpoints accept the reports and return the caller's progress in a course, one person's progress across courses, and a course's analytics."
+    "intro": "Progress records what a member has opened and completed in a course. A client reports usage per activity, and the API derives the completion of the activity, its module and the course. These endpoints accept the reports and return the caller's progress in a course, the caller's course totals by progress, one person's progress across courses, and a course's analytics."
   },
   "discussion": {
     "description": "Comments on course activities, comment reactions and flags, and the moderation of comments on activities and posts.",

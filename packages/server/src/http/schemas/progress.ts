@@ -3,6 +3,7 @@ import {
   courseActivityEngagementSchema,
   courseAnalyticsSchema,
   courseProgressSchema,
+  memberProgressSummarySchema,
   personCourseProgressSchema,
   personProgressSchema,
 } from '@headless-lms/core/schemas';
@@ -13,6 +14,9 @@ export type ActivityProgress = z.infer<typeof ActivityProgress>;
 
 export const CourseProgress = courseProgressSchema;
 export type CourseProgress = z.infer<typeof CourseProgress>;
+
+export const MemberProgressSummary = memberProgressSummarySchema;
+export type MemberProgressSummary = z.infer<typeof MemberProgressSummary>;
 
 export const PersonCourseProgress = personCourseProgressSchema;
 export type PersonCourseProgress = z.infer<typeof PersonCourseProgress>;

@@ -4,6 +4,7 @@ export type {
   CourseActivityEngagement,
   CourseAnalytics,
   CourseProgress,
+  MemberProgressSummary,
   PersonCourseProgress,
   PersonProgress,
   ProgressMedia,

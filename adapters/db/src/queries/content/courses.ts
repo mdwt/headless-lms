@@ -6,7 +6,6 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   CourseDetail,
   CourseListItem,
-  CourseProgressState,
   CourseSettings,
   CourseStatus,
   ListCoursesQuery,
@@ -18,7 +17,7 @@ import type { QueryDb } from "../db.js";
 import { textArray, toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
-import { courseProgressOf } from "../progress/sql.js";
+import { courseProgressOf, courseProgressStates } from "../progress/sql.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
 
@@ -57,11 +56,7 @@ const SORTS: Record<string, SQL> = {
 
 const PROGRESS_SORTS = ["progress", "lastActivityAt"];
 
-const PROGRESS_STATES: Record<CourseProgressState, SQL> = {
-  completed: sql`mine.progress >= 100`,
-  not_started: sql`(mine.progress < 100 and mine.completed_activities = 0 and mine.started_activities = 0)`,
-  in_progress: sql`(mine.progress < 100 and (mine.completed_activities > 0 or mine.started_activities > 0))`,
-};
+const PROGRESS_STATES = courseProgressStates(sql`mine`);
 
 interface CourseFilter extends Omit<ListCoursesQuery, "page" | "pageSize"> {
   id?: string;

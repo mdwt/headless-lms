@@ -11,8 +11,13 @@ describe('progressQueryAccess', () => {
     expect(Object.keys(progressQueryAccess).sort()).toEqual([
       'getCourseAnalytics',
       'getCourseProgress',
+      'getMemberProgressSummary',
       'getPersonProgress',
     ]);
+  });
+
+  it('getMemberProgressSummary refuses nobody and scopes the query to the caller', () => {
+    expect(progressQueryAccess.getMemberProgressSummary(actorWith(who))).toEqual(base);
   });
 
   it('getCourseProgress refuses nobody, and tells the query whether the caller reads the course', () => {

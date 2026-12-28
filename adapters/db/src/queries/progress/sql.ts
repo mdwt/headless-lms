@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import type { CourseProgressState } from "@headless-lms/core/types";
 
 export function activityIsPublished(activity: SQL): SQL {
   return sql`((${activity}.settings -> 'published') is distinct from 'false'::jsonb)`;
@@ -53,4 +54,12 @@ export function courseProgressOf(orgId: SQL, orgUserId: SQL, courseId: SQL): SQL
         and ${activityIsPublished(sql`cp_activity`)}
     ) cp_lesson
   )`;
+}
+
+export function courseProgressStates(progress: SQL): Record<CourseProgressState, SQL> {
+  return {
+    completed: sql`${progress}.progress >= 100`,
+    not_started: sql`(${progress}.progress < 100 and ${progress}.completed_activities = 0 and ${progress}.started_activities = 0)`,
+    in_progress: sql`(${progress}.progress < 100 and (${progress}.completed_activities > 0 or ${progress}.started_activities > 0))`,
+  };
 }

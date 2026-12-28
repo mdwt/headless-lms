@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { ContentListScope, ReadScope } from "@headless-lms/core/content";
+import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   ContentListItem,
   ContentType,
@@ -12,7 +13,7 @@ import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
 
-export function opensByGrant(scope: ReadScope, item: SQL): SQL {
+export function opensByGrant(scope: QueryScope, item: SQL): SQL {
   return sql`(${item}.status = 'published' and ${holdsActiveGrant(
     sql`${scope.orgId}`,
     sql`${scope.viewerId}`,

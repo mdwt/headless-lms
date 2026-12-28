@@ -11,6 +11,7 @@ import type {
   CommunityAnalytics,
   CourseAnalytics,
   CourseProgress,
+  MemberProgressSummary,
   Overview,
   PersonProgress,
 } from '@headless-lms/core/types';
@@ -22,6 +23,7 @@ import {
   CommunityAnalytics as CommunityAnalyticsSchema,
   CourseAnalytics as CourseAnalyticsSchema,
   CourseProgress as CourseProgressSchema,
+  MemberProgressSummary as MemberProgressSummarySchema,
   Overview as OverviewSchema,
   PersonProgress as PersonProgressSchema,
 } from '../schemas/index.js';
@@ -43,6 +45,11 @@ const MEMBER = actorWith(who);
 const STARTED = new Date('2026-10-01T09:00:00.000Z');
 const ACTIVE = new Date('2026-10-04T09:00:00.000Z');
 let actor: Actor = STAFF;
+const SESSION = {
+  user: { id: 'usr_1', email: 'a@b.c' },
+  session: { activeOrganizationId: ORG.id },
+};
+let session: typeof SESSION | null = SESSION;
 
 const COURSE_PROGRESS: CourseProgress = {
   courseId: 'crs_1',
@@ -78,6 +85,12 @@ const COURSE_PROGRESS: CourseProgress = {
       position: null,
     },
   ],
+};
+const SUMMARY: MemberProgressSummary = {
+  total: 6,
+  notStarted: 1,
+  inProgress: 2,
+  completed: 3,
 };
 const PERSON_PROGRESS: PersonProgress = {
   orgUserId: 'ou_james',
@@ -157,6 +170,10 @@ const progress: ProgressQueries = {
     calls.push(['getCourseProgress', courseId, scope]);
     return found('Course', courseId, 'crs_1', COURSE_PROGRESS);
   },
+  getMemberProgressSummary: async (scope) => {
+    calls.push(['getMemberProgressSummary', scope]);
+    return SUMMARY;
+  },
   getPersonProgress: async (orgUserId, scope) => {
     calls.push(['getPersonProgress', orgUserId, scope]);
     return found('Person', orgUserId, 'ou_james', PERSON_PROGRESS);
@@ -184,10 +201,7 @@ const container = {
     adminAppUrl: 'https://admin.example.com',
   }),
   auth: {
-    verify: async () => ({
-      user: { id: 'usr_1', email: 'a@b.c' },
-      session: { activeOrganizationId: ORG.id },
-    }),
+    verify: async () => session,
   },
   organizations: {
     getByExternalId: async () => ORG,
@@ -235,6 +249,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   actor = STAFF;
+  session = SESSION;
   calls.length = 0;
 });
 
@@ -270,6 +285,25 @@ describe("the caller's own course progress route", () => {
     const res = await get('/api/member/courses/crs_9/progress');
 
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe("the caller's own progress summary route", () => {
+  it('returns the totals in the shape the schema declares, to a caller who holds nothing', async () => {
+    actor = MEMBER;
+    const res = await get('/api/member/progress/summary');
+
+    expect(res.statusCode).toBe(200);
+    expect(MemberProgressSummarySchema.parse(res.json())).toEqual(SUMMARY);
+    expect(calls).toEqual([['getMemberProgressSummary', SCOPE]]);
+  });
+
+  it('answers 401 without a session', async () => {
+    session = null;
+    const res = await get('/api/member/progress/summary');
+
+    expect(res.statusCode).toBe(401);
+    expect(calls).toEqual([]);
   });
 });
 
