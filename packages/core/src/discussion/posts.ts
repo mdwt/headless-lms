@@ -504,7 +504,7 @@ export class PostServiceImpl implements PostService {
         discussion,
         post,
         'This post was not removed',
-        this.submissionOf(space.settings.requireReview, skips, now),
+        this.submissionOf(space.settings.requireReview, skips, post.publishedAt ?? now),
       );
       const metadata = this.meta(actor, post.status);
       await outbox.append([
