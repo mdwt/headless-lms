@@ -11,6 +11,13 @@ describe("rosterPageOf", () => {
     expect(rosterPageOf({ members: "x" }, "active")).toBe(1);
     expect(rosterPageOf({}, "invited")).toBe(1);
   });
+
+  it.each(["9007199254740992", "99999999999999999999", "1e300"])(
+    "keeps an oversized page %s within the API limit",
+    (page) => {
+      expect(rosterPageOf({ members: page }, "active")).toBe(Number.MAX_SAFE_INTEGER);
+    },
+  );
 });
 
 describe("rosterHref", () => {

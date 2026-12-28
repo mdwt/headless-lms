@@ -65,10 +65,12 @@ function makeGetters(input: SearchParamsInput): Getters {
   };
 }
 
-function toInt(value: string | null, fallback: number): number {
+const MAX_PAGE_SIZE = 100;
+
+function toInt(value: string | null, fallback: number, max: number): number {
   if (value == null) return fallback;
   const n = Number.parseInt(value, 10);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback;
 }
 
 /** Parse a `sort` token list (`-field,other`) into a `SortingState`. */
@@ -93,8 +95,8 @@ export function parseListParams(
 ): ListParams {
   const g = makeGetters(input);
 
-  const page = toInt(g.get("page"), 1);
-  const pageSize = toInt(g.get("pageSize"), defaults.pageSize);
+  const page = toInt(g.get("page"), 1, Number.MAX_SAFE_INTEGER);
+  const pageSize = toInt(g.get("pageSize"), defaults.pageSize, MAX_PAGE_SIZE);
   const search = g.get("q") || undefined;
 
   const sortRaw = g.get("sort");
