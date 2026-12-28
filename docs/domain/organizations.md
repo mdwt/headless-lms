@@ -87,6 +87,7 @@ Instructor on the org covers every course; on one course, that course. Moderator
 A platform that runs the LMS for its own customers creates an org for each of them with the platform key, a secret in the deployment's configuration. The platform key creates orgs and API keys for them, finds an org it created by its slug, sets where its notification emails go, and does nothing else.
 
 - The **platform account** is one person, owner of every org the platform creates. It has no password, and no sign-in method can start a session for it; it acts only through its API keys.
+- Inside each org the platform account is shown by the name and email the platform gave it for that org, and the org has no other owner. The person behind that name and email never uses the LMS.
 - Creating an org with the platform key creates the org, its roles, the platform account as owner, and an API key for the platform account carrying Owner, without expiry. The platform calls every other route with that key.
 - The platform can store key-value metadata with each org it creates.
 - The platform key also creates another key for an org whose owner, or an active member, is the platform account, to replace a lost or leaked one.
