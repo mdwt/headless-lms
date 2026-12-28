@@ -156,6 +156,23 @@ export class S3StorageAdapter implements ObjectStorage {
     }
   }
 
+  async readStart(key: string, length: number): Promise<Uint8Array> {
+    try {
+      return await this.answered("readStart", async (abortSignal) => {
+        const object = await this.client.send(
+          new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: `bytes=0-${length - 1}` }),
+          { abortSignal },
+        );
+        return object.Body ? await object.Body.transformToByteArray() : new Uint8Array();
+      });
+    } catch (err) {
+      if (isEmptyRange(err)) {
+        return new Uint8Array();
+      }
+      throw err;
+    }
+  }
+
   async list(prefix: string): Promise<StoredObjectInfo[]> {
     const objects: StoredObjectInfo[] = [];
     let token: string | undefined;
@@ -250,4 +267,9 @@ function encodeKey(key: string): string {
 function isNotFound(err: unknown): boolean {
   const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
   return e?.name === "NotFound" || e?.name === "NoSuchKey" || e?.$metadata?.httpStatusCode === 404;
+}
+
+function isEmptyRange(err: unknown): boolean {
+  const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return e?.name === "InvalidRange" || e?.$metadata?.httpStatusCode === 416;
 }

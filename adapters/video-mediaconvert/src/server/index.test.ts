@@ -245,6 +245,9 @@ class MemoryStorage implements ObjectStorage {
     this.calls += 1;
     return this.objects.has(key) ? { key, size: CONTRACT_UPLOAD.size } : null;
   }
+  async readStart(): Promise<Uint8Array> {
+    throw new Error("not used");
+  }
   async list(prefix: string) {
     this.calls += 1;
     return [...this.objects]
