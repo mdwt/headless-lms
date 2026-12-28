@@ -1,5 +1,28 @@
 # @headless-lms/adapter-db
 
+## 0.22.0
+
+### Minor Changes
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`0f916e1`](https://github.com/mdwt/headless-lms/commit/0f916e1aea96e84728aa63e26aecc961a675f919) Thanks [@mdwt](https://github.com/mdwt)! - `GET /api/communities/{communityId}/members/{orgUserId}` (`getCommunityMember`) returns one member of a community: the row `listCommunityMembers` returns for that person, read with the same statement. Like the list, it is for members of the community; it answers 404 when the caller is not a member of the community and when the person is not a member of it. The MCP server has the same read as `get_community_member`. `EntitlementsQueries` has `getCommunityMember(communityId, orgUserId, scope)`, returning a `CommunityMemberDetail`.
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`ee95bea`](https://github.com/mdwt/headless-lms/commit/ee95bea506f34e5b133bac0eb67044db0a408ef7) Thanks [@mdwt](https://github.com/mdwt)! - Each row of a course's learners, `listCourseLearners`, carries `contentId` and `bundleId` of the grant it shows, so a caller can revoke or reinstate that grant with `revokeEntitlement` and `grantEntitlement`. `contentId` is null when the grant is to a bundle that holds the course, and `bundleId` is null when it is to the course itself.
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`a982582`](https://github.com/mdwt/headless-lms/commit/a9825825de7840ad249f64d857cd46b7f8e3f7a7) Thanks [@mdwt](https://github.com/mdwt)! - `GET /api/member/progress/summary` (`getMemberProgressSummary`) returns the caller's own course totals: `total`, the published courses an active grant opens to them, directly or through a bundle, and of those `notStarted`, `inProgress` and `completed`. Each figure matches the `total` of the course list filtered by that `progress` state.
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`74ad521`](https://github.com/mdwt/headless-lms/commit/74ad52187e1a0619b4ac16fdee5bc77effeb1c10) Thanks [@mdwt](https://github.com/mdwt)! - `communities:moderate` counts on the community's analytics and grants only for a member of the community, as it does on its other reads. A member holds `communities:read` on the community, or an active grant to it while it is published. A holder of `communities:moderate` who is not a member gets 404 from `getCommunityAnalytics`, from `listEntitlements` and `listEnrollmentSeries` with the community as `contentId`, and from `getEntitlement` for a grant to the community, as for a community that does not exist. A caller with `access:read` and `people:read` still lists every grant, and `analytics:read` still reads the organization's enrollment series. The description of `communities:moderate` in the permission catalog says it counts only for a member.
+
+  **Core port:** `EntitlementsScope`, `EntitlementScope` and `EnrollmentSeriesScope` extend `CommunityScope`, `ItemPeopleReach` has no `community`, and `ReportingQueries.getCommunityAnalytics` takes a `CommunityScope`. An implementation of your own has to read the community reach from `communities`.
+
+### Patch Changes
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`6a8fe2e`](https://github.com/mdwt/headless-lms/commit/6a8fe2eb3f68e84bea9cffc8ca47c3e9b857af48) Thanks [@mdwt](https://github.com/mdwt)! - Count each post's own published comments in the community digest instead of always reporting zero.
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`afa9426`](https://github.com/mdwt/headless-lms/commit/afa9426026112685db9bf5283c53991ba223a75b) Thanks [@mdwt](https://github.com/mdwt)! - A unit of work started while another one is open on the same database joins its transaction instead of opening a second one. Everything inside commits once at the end of the outer unit, and a failure in any of them rolls back all of it, outbox events included, even when the outer work catches the inner error. Repositories built on the `createDb` database read and write through that open transaction, so they see its uncommitted rows. Work that is not nested still gets its own transaction.
+
+- Updated dependencies [[`eed1bab`](https://github.com/mdwt/headless-lms/commit/eed1bab1ad7d02bd049014a2506ea8efbfda4bbc), [`0f916e1`](https://github.com/mdwt/headless-lms/commit/0f916e1aea96e84728aa63e26aecc961a675f919), [`ee95bea`](https://github.com/mdwt/headless-lms/commit/ee95bea506f34e5b133bac0eb67044db0a408ef7), [`93a725c`](https://github.com/mdwt/headless-lms/commit/93a725cf42361a564a00faba786172520a2d9c30), [`a982582`](https://github.com/mdwt/headless-lms/commit/a9825825de7840ad249f64d857cd46b7f8e3f7a7), [`74ad521`](https://github.com/mdwt/headless-lms/commit/74ad52187e1a0619b4ac16fdee5bc77effeb1c10), [`31fcea7`](https://github.com/mdwt/headless-lms/commit/31fcea754a5ebdb76d18be56f3695c24248a3a3d), [`a79cf43`](https://github.com/mdwt/headless-lms/commit/a79cf433f93b51eff7198b5f3ebb8bba935cf949)]:
+  - @headless-lms/core@0.28.0
+
 ## 0.21.0
 
 ### Minor Changes
