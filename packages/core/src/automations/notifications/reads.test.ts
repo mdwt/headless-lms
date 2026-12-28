@@ -26,7 +26,6 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       countActiveSpaceMembers: reject,
       communityIdsOpenedFor: reject,
       grant: reject,
-      openSpacesFor: reject,
       communityMemberIds: reject,
       grantedOrgUserIds: reject,
       contentLostBy: reject,

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { communityMailReads } from "@headless-lms/core/automations";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import {
   ALL_PERMISSIONS,
@@ -833,6 +834,31 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       expect(await openers(spaces.lounge)).toEqual(["james", "kai", "liam", "noah", "sarah"]);
       expect(await openers(spaces.draftOpen)).toEqual(["james", "lucy", "sarah"]);
       expect(await openers(genId("space"))).toEqual([]);
+    });
+
+    it("names in the community welcome the spaces a grant opens, before and after the invitation is accepted", async () => {
+      const content = contentReader(new DrizzleContentRepository(db));
+      const { mail } = communityMailReads({
+        content: content as never,
+        entitlements,
+        organizations,
+      } as never);
+      const emma = await organizations.actorFor(org, people.emma);
+
+      expect(await mail.openSpaceNames(org, people.ruby, items.cohort)).toEqual(["Welcome"]);
+      expect(await mail.openSpaceNames(org, people.emma, items.cohort)).toEqual([
+        "Welcome",
+        "Clinic",
+      ]);
+      expect(await mail.openSpaceNames(org, people.emma, items.cohort)).toEqual(
+        (await entitlements.openSpacesFor(items.cohort, emma!)).map((space) => space.name),
+      );
+      expect(await mail.openSpaceNames(org, people.james, items.cohort)).toEqual([
+        "Welcome",
+        "Clinic",
+        "Lounge",
+      ]);
+      expect(await mail.openSpaceNames(org, people.tom, items.cohort)).toEqual([]);
     });
   });
 
