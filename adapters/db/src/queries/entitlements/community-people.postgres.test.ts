@@ -601,10 +601,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       const reporting = new DrizzleReportingQueries(drizzle(pool), { roles: orgRoleSet() });
 
       for (const id of [cohort, draft]) {
-        const analytics = await reporting.getCommunityAnalytics(id, {
-          orgId: org,
-          viewerId: people.sarah,
-        });
+        const analytics = await reporting.getCommunityAnalytics(id, staff);
         expect(analytics.memberCount).toBe((await members({}, staff, id)).total);
       }
     });
@@ -623,6 +620,67 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(welcome.accessRule).toBe("all_members");
       expect(welcome.memberCount).toBe((await members({}, staff, cohort)).total);
       expect(welcome.memberCount).toBe(9);
+    });
+  });
+
+  describe("a holder of communities:moderate who is not a member", () => {
+    const reporting = () => new DrizzleReportingQueries(drizzle(pool), { roles: orgRoleSet() });
+    const item = { id: cohort, types: ["community" as const] };
+    const grants = (scope: CommunityScope) =>
+      queries.listEntitlements({ ...page, contentId: cohort }, { ...scope, item });
+    const series = (scope: CommunityScope) =>
+      queries.listEnrollmentSeries({ days: 7, contentId: cohort }, { ...scope, item });
+    const grantRead = (grantId: string, scope: CommunityScope, everyGrant = false) =>
+      queries.getEntitlement(grantId, {
+        ...scope,
+        everyGrant,
+        items: { course: everywhere, event: everywhere },
+      });
+
+    it("does not find the community's analytics, which a moderator who is a member reads", async () => {
+      expect((await reporting().getCommunityAnalytics(cohort, as("oliver", { moderates: true }))).memberCount).toBe(9);
+      expect(
+        (await reporting().getCommunityAnalytics(cohort, as("liam", { reads: true, moderates: true })))
+          .memberCount,
+      ).toBe(9);
+      for (const scope of [as("liam", { moderates: true }), as("james"), as("liam", { reads: true })]) {
+        await expect(reporting().getCommunityAnalytics(cohort, scope)).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+      }
+    });
+
+    it("does not find the grants to the community, which a moderator who is a member lists", async () => {
+      expect((await grants(as("oliver", { moderates: true }))).total).toBe(9);
+      expect((await grants(as("liam", { reads: true, moderates: true }))).total).toBe(9);
+      await expect(grants(as("liam", { moderates: true }))).rejects.toBeInstanceOf(NotFoundError);
+      expect(
+        (
+          await queries.listEntitlements(
+            { ...page, contentId: cohort },
+            { ...as("liam", { moderates: true }), item: null },
+          )
+        ).total,
+      ).toBe(9);
+    });
+
+    it("does not find the community's enrollment series, which a moderator who is a member reads", async () => {
+      expect(await series(as("oliver", { moderates: true }))).toHaveLength(7);
+      await expect(series(as("liam", { moderates: true }))).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("does not find a grant to the community, which a moderator who is a member reads", async () => {
+      const [first] = (await grants(staff)).rows;
+      const grant = first!;
+
+      expect(await grantRead(grant.id, as("oliver", { moderates: true }))).toEqual(grant);
+      expect(await grantRead(grant.id, as("liam", { moderates: true }), true)).toEqual(grant);
+      await expect(grantRead(grant.id, as("liam", { moderates: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+      await expect(grantRead(grant.id, as("liam", { reads: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
     });
   });
 

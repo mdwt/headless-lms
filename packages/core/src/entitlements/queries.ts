@@ -37,22 +37,21 @@ export interface ItemPeople {
   types: ContentType[];
 }
 
-export interface EntitlementsScope extends QueryScope {
+export interface EntitlementsScope extends CommunityScope {
   item: ItemPeople | null;
 }
 
 export interface ItemPeopleReach {
   course: PermissionReach;
   event: PermissionReach;
-  community: PermissionReach;
 }
 
-export interface EntitlementScope extends QueryScope {
+export interface EntitlementScope extends CommunityScope {
   everyGrant: boolean;
   items: ItemPeopleReach;
 }
 
-export interface EnrollmentSeriesScope extends QueryScope {
+export interface EnrollmentSeriesScope extends CommunityScope {
   item: ItemPeople | null;
 }
 
@@ -106,13 +105,13 @@ export interface EntitlementsQueries {
   getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics>;
 }
 
-const ITEM_PEOPLE: Record<keyof ItemPeopleReach, Permission> = {
+const ITEM_PEOPLE = {
   course: 'progress:read',
   event: 'events:read',
   community: 'communities:moderate',
-};
+} as const satisfies Record<string, Permission>;
 
-const ITEM_TYPES = Object.keys(ITEM_PEOPLE) as (keyof ItemPeopleReach)[];
+const ITEM_TYPES = Object.keys(ITEM_PEOPLE) as (keyof typeof ITEM_PEOPLE)[];
 
 function itemPeople(actor: Actor, contentId: string): ItemPeople {
   return {
@@ -128,7 +127,7 @@ function seesEveryGrant(actor: Actor): boolean {
 export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
   listEntitlements: (actor, query) => {
     if (seesEveryGrant(actor)) {
-      return { ...scopeOf(actor), item: null };
+      return { ...communityScope(actor), item: null };
     }
     const item = query.contentId === undefined ? null : itemPeople(actor, query.contentId);
     if (!item || item.types.length === 0) {
@@ -138,15 +137,14 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
           : "You need access:read and people:read, or the item's people permission: progress:read on a course, events:read on an event, communities:moderate on a community",
       );
     }
-    return { ...scopeOf(actor), item };
+    return { ...communityScope(actor), item };
   },
   getEntitlement: (actor) => ({
-    ...scopeOf(actor),
+    ...communityScope(actor),
     everyGrant: seesEveryGrant(actor),
     items: {
       course: actor.permissions.where(ITEM_PEOPLE.course),
       event: actor.permissions.where(ITEM_PEOPLE.event),
-      community: actor.permissions.where(ITEM_PEOPLE.community),
     },
   }),
   listEventAttendees: (actor, eventId) => {
@@ -160,7 +158,7 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
   listEnrollmentSeries: (actor, query) => {
     if (query.contentId === undefined) {
       actor.permissions.require('analytics:read');
-      return { ...scopeOf(actor), item: null };
+      return { ...communityScope(actor), item: null };
     }
     const item = itemPeople(actor, query.contentId);
     if (item.types.length === 0) {
@@ -168,7 +166,7 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
         "You need the item's people permission: progress:read on a course, events:read on an event, communities:moderate on a community",
       );
     }
-    return { ...scopeOf(actor), item };
+    return { ...communityScope(actor), item };
   },
   listCommunityMembers: communityScope,
   getCommunityMember: communityScope,

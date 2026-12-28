@@ -15,14 +15,15 @@ _openapi:
           the organization with its holder. Without them, a caller who holds the
           item's people permission on the item named in `contentId`
           (`progress:read` on a course, `events:read` on an event,
-          `communities:moderate` on a community) gets the grants to that item;
-          404 when the item is not of a type the caller holds that permission
-          for. Any other caller gets 403. Returns a page of grants, each with
-          its status as it reads now (`active`, `expired` or `revoked`), the
-          holder's name, email and photo, and `target`: the type, id and title
-          of the content item or bundle the grant is to. An invited holder shows
-          only the email of the organization's invite. Filters: `search` (holder
-          name or email, or the target's title), `status`, `source`,
+          `communities:moderate` on a community, held by a member of it) gets
+          the grants to that item; 404 when the item is not of a type the caller
+          holds that permission for, or is a community the caller is not a
+          member of. Any other caller gets 403. Returns a page of grants, each
+          with its status as it reads now (`active`, `expired` or `revoked`),
+          the holder's name, email and photo, and `target`: the type, id and
+          title of the content item or bundle the grant is to. An invited holder
+          shows only the email of the organization's invite. Filters: `search`
+          (holder name or email, or the target's title), `status`, `source`,
           `orgUserId`, `contentId` (grants to that item, not to a bundle that
           holds it), `bundleId`, `type` (grants to a content item of that type)
           and `expiresBefore` (grants that end at or before that time; grants

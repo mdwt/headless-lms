@@ -565,7 +565,7 @@
       "resource": "communities",
       "action": "moderate",
       "label": "Moderate communities",
-      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
+      "description": "Counts only for a member of the community: a holder of communities:read on it, or of an active grant to it while it is published. Lets that member see the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
       "about": "community",
       "implies": [],
       "roles": [
@@ -1823,7 +1823,7 @@
     {
       "name": "list_entitlements",
       "title": "List access",
-      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status, source or expiresBefore (grants that end at or before that date-time). Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
+      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status, source or expiresBefore (grants that end at or before that date-time). Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community, held by a member of it) opens the grants to that item.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -1974,7 +1974,7 @@
     {
       "name": "list_enrollment_series",
       "title": "Get enrollment trend",
-      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community (a download is refused). A grant made active again counts on that day.",
+      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community, held by a member of it (a download is refused). A grant made active again counts on that day.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -3692,7 +3692,7 @@
     {
       "name": "get_community_analytics",
       "title": "Get community analytics",
-      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:moderate on the community.",
+      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:moderate on the community, held by a member of it.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,

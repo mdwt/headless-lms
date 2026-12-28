@@ -22,7 +22,7 @@ export const peopleTools: Tool[] = [
     name: 'list_entitlements',
     title: 'List access',
     description:
-      "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status, source or expiresBefore (grants that end at or before that date-time). Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
+      "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status, source or expiresBefore (grants that end at or before that date-time). Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community, held by a member of it) opens the grants to that item.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -77,7 +77,7 @@ export const peopleTools: Tool[] = [
     name: 'list_enrollment_series',
     title: 'Get enrollment trend',
     description:
-      'Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community (a download is refused). A grant made active again counts on that day.',
+      'Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community, held by a member of it (a download is refused). A grant made active again counts on that day.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
