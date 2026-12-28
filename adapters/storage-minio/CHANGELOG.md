@@ -1,5 +1,18 @@
 # @headless-lms/adapter-storage-minio
 
+## 0.5.0
+
+### Minor Changes
+
+- [#328](https://github.com/mdwt/headless-lms/pull/328) [`93a725c`](https://github.com/mdwt/headless-lms/commit/93a725cf42361a564a00faba786172520a2d9c30) Thanks [@mdwt](https://github.com/mdwt)! - Confirming a member upload declared as a PNG, JPEG, GIF, WebP or AVIF image now reads the file's first 64 bytes and refuses it when they are not that format, with the same "The uploaded file is not the declared type" error and cleanup as a wrong stored type. A plain-text file named `x.png` can no longer become a profile photo or a post cover.
+
+  `ObjectStorage` has a new method, `readStart(key, length)`, that answers up to the first `length` bytes of an object, and no bytes for an empty one. The S3 and MinIO adapters implement it with a ranged read. A custom storage adapter needs to implement it too.
+
+### Patch Changes
+
+- Updated dependencies [[`eed1bab`](https://github.com/mdwt/headless-lms/commit/eed1bab1ad7d02bd049014a2506ea8efbfda4bbc), [`0f916e1`](https://github.com/mdwt/headless-lms/commit/0f916e1aea96e84728aa63e26aecc961a675f919), [`ee95bea`](https://github.com/mdwt/headless-lms/commit/ee95bea506f34e5b133bac0eb67044db0a408ef7), [`93a725c`](https://github.com/mdwt/headless-lms/commit/93a725cf42361a564a00faba786172520a2d9c30), [`a982582`](https://github.com/mdwt/headless-lms/commit/a9825825de7840ad249f64d857cd46b7f8e3f7a7), [`74ad521`](https://github.com/mdwt/headless-lms/commit/74ad52187e1a0619b4ac16fdee5bc77effeb1c10), [`31fcea7`](https://github.com/mdwt/headless-lms/commit/31fcea754a5ebdb76d18be56f3695c24248a3a3d), [`a79cf43`](https://github.com/mdwt/headless-lms/commit/a79cf433f93b51eff7198b5f3ebb8bba935cf949)]:
+  - @headless-lms/core@0.28.0
+
 ## 0.4.21
 
 ### Patch Changes
